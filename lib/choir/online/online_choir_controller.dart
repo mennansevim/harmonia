@@ -93,6 +93,10 @@ class OnlineChoirController extends ChangeNotifier {
 
   Future<void> signOut() => act((b) => b.signOut());
 
+  /// Deletes the account; [OnlineMirrorSync] then removes the online choirs
+  /// from this device, as on sign-out.
+  Future<void> deleteAccount() => act((b) => b.deleteAccount());
+
   @override
   void dispose() {
     _auth?.cancel();

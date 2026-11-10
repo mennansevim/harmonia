@@ -36,9 +36,33 @@ flutter test --no-pub test/choir/online_backend_integration_test.dart
 ## Edge Functions
 
 - `drive-oauth`: şef tarayıcıda koro hesabıyla Google'a izin verir
-  (`drive.file`); refresh token Vault'ta, klasörler `Vocalart · <Koro>` altında.
+  (`drive.file`); refresh token Vault'ta. İzinde yalnız koro klasörü açılır,
+  alt klasörler ilk yüklemede (`_shared/layout.ts`, id'ler `choir_drive.folders`
+  önbelleğinde):
+
+  ```
+  Vocalart/<Koro>/                       (koro klasörü choirId app property ile bulunur)
+    Eserler/<Eser>/MIDI ve nota/         repertuvar (upload: kind=repertoire, work)
+    Eserler/<Eser>/Kayıtlar/<Parti>/     "2026-11-10 · Ad · Ödev · deneme N.wav",
+                                          sesli not: "… · Ad notu · Korist.wav"
+    Kaynaklar/Notalar | Prova kayıtları | Diğer   (repertoire + shelf, work yok)
+  ```
+
+  Eser adı büyük/küçük harf duyarsız tek klasördür; korist kaydının partisi
+  sunucudaki üyelikten gelir, sesli notta `part` istemciden.
 - `media`: `upload` (izin + Drive yükleme adresi), `finalize` (dosya bu
   medya kaydına mı ait, boyut doğru mu), `GET /media/<id>` (`can_read_media`).
+- `account`: `POST /account/delete` hesap silme. Şef korosu dururken 409;
+  kişinin kendi dosyaları koro Drive'ından kalıcı silinir, sonra
+  `_delete_account` (service role) kullanıcıyı ve bağlı satırları siler. Drive
+  hata verirse hesap kalır (502); o ana kadar silinen dosyalar gider, yeniden
+  denemede Drive'da olmayan dosya sorun değildir.
+
+Gerçek Google ile yerel deneme (sırlar `functions/.env.local`, git dışı):
+`supabase functions serve --env-file supabase/functions/.env.local`; secret key
+ile test şefi/korist oluştur, `create_choir` → `drive-oauth/start` adresini
+koro hesabı tarayıcıda onaylar (10 dk geçerli); sonra `media/upload` →
+`uploadUrl`'e PUT → `finalize` → `GET`. Betikler repoda değil.
 
 Yerelde Google yerine disk klasörü (yalnız yerel adreste çalışır):
 

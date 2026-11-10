@@ -1,5 +1,36 @@
 # Resonia — Current Roadmap
 
+**2026-11-11 — CHOIR-B4 hesap silme (App Store 5.1.1(v), ADR-041):**
+Çevrimiçi koroda giriş yapan herkes koro sekmesinden **Hesabı sil** der, onay
+penceresinde ne silineceğini görür. Sunucu: Edge Function `account/delete`
+(şef koro sahibi olduğu sürece 409, kişinin kendi kayıt/sesli not dosyaları
+koronun Drive'ından kalıcı silinir, Drive hata verirse hesap kalır) ve
+`_delete_account` (yalnız service role; yazdığı geri bildirimler + kullanıcı;
+üyelik, istek, kayıt, medya satırı cascade). Şef önce koroyu siler. Silinince
+cihaz çıkış yapar, çevrimiçi korolar cihazdan kalkar. **pgTAP 84/84** (+14),
+**Deno 7/7** (+2: şef reddi, Drive hatasında hesap kalır, dosya Drive'dan
+kalkar, liderin notu kalır), entegrasyon **4/4** (gerçek yerel Supabase +
+Edge Functions, disk-Drive), ekran testleri 2 yeni, kalite kapısı **1596 test
++ 6 skip**. Açık: gerçek Google Drive'da silme denenmedi; şefin repertuvar
+dosyaları ve koro silinince Drive temizliği hâlâ yok; uzak projede
+`account` fonksiyonu deploy edilmedi; hesap silmenin mağaza incelemesi
+yapılmadı.
+
+**2026-11-10 — CHOIR-B2 Drive klasör yerleşimi, gerçek Drive'da doğrulandı
+(ADR-041):** Koro dosyaları koro hesabının Drive'ında
+`Vocalart/<Koro>/Eserler/<Eser>/{MIDI ve nota, Kayıtlar/<Parti>}` ve
+`Vocalart/<Koro>/Kaynaklar/{Notalar, Prova kayıtları, Diğer}` altında;
+dosya adı "tarih · ad · ödev · deneme N", sesli not kaydın yanında
+(`_shared/layout.ts`, `media/upload` `work`/`shelf`/`part` alır, klasör id'leri
+önbellekte). Yerel sunucu + gerçek Google: koro hesabı izni verdi; şef MIDI ve
+nota (eser + Kaynaklar), soprano korist kaydı, soprano partisyon şefinin sesli
+notu → **6/6 upload → finalize → GET aynı bayt**, Drive API ile listelenen ağaç
+tasarımla birebir. Dosyalar sentetik baytlardı (çalınabilir ses/nota değil).
+**pgTAP 70/70, Deno 5/5, kalite kapısı 1594 test + 5 skip.** Açık: uygulama
+ekranlarıyla (simülatör/cihaz) gerçek Drive akışı, uzak proje, Drive'da elle
+silinen klasörün önbellekte kalması, eser adı değişince eski klasör, koro
+silinince Drive temizliği; iki deneme klasörü koro Drive'ında duruyor.
+
 **2026-11-10 — CHOIR-B2 gerçek Google Drive denemesi (yerel sunucu):** Koro
 hesabının (agoravoiceschoir@gmail.com) Google Cloud projesinde Web OAuth
 istemcisi oluşturuldu; uygulama "Testing" durumunda, koro hesabı test

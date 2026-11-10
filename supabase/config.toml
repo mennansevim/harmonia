@@ -431,3 +431,7 @@ verify_jwt = false
 
 [functions.drive-oauth]
 verify_jwt = false
+
+# Checks the caller's token itself, like media.
+[functions.account]
+verify_jwt = false

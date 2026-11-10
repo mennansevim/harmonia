@@ -39,6 +39,24 @@ class SupabaseChoirBackend implements ChoirBackend {
   Future<void> signOut() => _call(() => client.auth.signOut());
 
   @override
+  Future<void> deleteAccount() => _call(() async {
+    try {
+      await client.functions.invoke('account/delete', body: const {});
+    } on FunctionException catch (e) {
+      if (e.status == 409) {
+        throw const ChoirBackendException(BackendProblem.conductsChoir);
+      }
+      rethrow;
+    }
+    // The user is gone on the server; only this device's session is left.
+    try {
+      await client.auth.signOut(scope: SignOutScope.local);
+    } on AuthException {
+      // Already invalid: nothing more to end.
+    }
+  });
+
+  @override
   Future<List<OnlineChoir>> myChoirs() => _call(() async {
     final me = userId;
     if (me == null) return const <OnlineChoir>[];
