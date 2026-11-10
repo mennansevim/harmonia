@@ -1,7 +1,7 @@
 -- Account deletion (_delete_account). Run: supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(16);
 
 -- 1 conductor, 2 soprano leader, 3 soprano, 4 alto.
 insert into auth.users (id, email) values
@@ -92,6 +92,13 @@ select is((select count(*)::int from members where user_id = '00000000-0000-0000
 select is((select count(*)::int from submissions where member_id = '00000000-0000-0000-0000-000000000003'), 0, 'takes gone');
 select is((select count(*)::int from media where owner_id = '00000000-0000-0000-0000-000000000003'), 0, 'media rows gone');
 select is((select count(*)::int from submissions where id = (select v::uuid from ids where k = 's4')), 1, 'another singer''s take stays');
+
+-- Deleting a choir takes its Drive token out of Vault too.
+select pg_temp.as_admin();
+select _store_drive((select v::uuid from ids where k = 'c'), 'koro@gmail.com', 'refresh-x', 'root-x', '{}', '00000000-0000-0000-0000-000000000001');
+select is((select count(*)::int from vault.secrets where name = 'drive-' || (select v from ids where k = 'c')), 1, 'the Drive token is in Vault');
+delete from choirs where id = (select v::uuid from ids where k = 'c');
+select is((select count(*)::int from vault.secrets where name = 'drive-' || (select v from ids where k = 'c')), 0, 'and leaves with the choir');
 
 select * from finish();
 rollback;

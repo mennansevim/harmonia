@@ -757,6 +757,21 @@ class CT {
   String get accountDeleted =>
       _('Hesabın silindi.', 'Your account was deleted.');
   String get signInTitle => _('E-postayla giriş', 'Sign in with email');
+  String get consentText => _(
+    'Gizlilik politikasını ve KVKK aydınlatma metnini okudum. Çevrimiçi koro '
+        'için e-postam, adım ve gönderdiğim kayıtların yurt dışındaki '
+        'sunuculara (Supabase, Hindistan; Resend, Japonya; koronun Google '
+        'Drive\'ı) aktarılmasına açık rıza veriyorum.',
+    'I have read the privacy policy. For the online choir I consent to my '
+        'email, name and the takes I send being transferred to servers outside '
+        'Türkiye (Supabase, India; Resend, Japan; the choir\'s Google Drive).',
+  );
+  String get privacyLink =>
+      _('Gizlilik politikası ve KVKK metni', 'Privacy policy');
+  String get privacyUrl => _(
+    'https://vocalart.app/gizlilik.html',
+    'https://vocalart.app/privacy.html',
+  );
   String get signInBody => _(
     'E-posta adresine 6 haneli bir kod göndereceğiz. Şifre yok.',
     'We will email you a 6-digit code. No password.',

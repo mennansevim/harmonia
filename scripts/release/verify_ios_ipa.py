@@ -23,6 +23,25 @@ MAX_UNCOMPRESSED_BYTES = 1_000_000_000
 MAX_PLIST_BYTES = 2_000_000
 FILE_TIMESTAMP_API = "NSPrivacyAccessedAPICategoryFileTimestamp"
 FILE_TIMESTAMP_REASON = "C617.1"
+
+
+def _collected(kind: str) -> dict:
+    return {
+        "NSPrivacyCollectedDataType": f"NSPrivacyCollectedDataType{kind}",
+        "NSPrivacyCollectedDataTypeLinked": True,
+        "NSPrivacyCollectedDataTypeTracking": False,
+        "NSPrivacyCollectedDataTypePurposes": [
+            "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+        ],
+    }
+
+
+# The online choir (ADR-041) keeps these on the server, linked to the
+# account, for app functionality only. Plugins still declare nothing.
+EXPECTED_COLLECTED_DATA = [
+    _collected(kind)
+    for kind in ("EmailAddress", "Name", "UserID", "AudioData", "OtherUserContent")
+]
 MICROPHONE_DESCRIPTIONS = {
     "en": (
         "Vocalart uses the microphone only when you start a recording, "
@@ -90,7 +109,7 @@ def verify_app_privacy_manifest(archive: zipfile.ZipFile, app_root: str) -> None
         raise VerificationError("privacy manifest tracking=false olmali")
     if manifest.get("NSPrivacyTrackingDomains") != []:
         raise VerificationError("privacy manifest tracking domain icermemeli")
-    if manifest.get("NSPrivacyCollectedDataTypes") != []:
+    if manifest.get("NSPrivacyCollectedDataTypes") != EXPECTED_COLLECTED_DATA:
         raise VerificationError("privacy manifest veri toplama beyanini ihlal ediyor")
     accessed = manifest.get("NSPrivacyAccessedAPITypes")
     expected_accessed = [
@@ -129,7 +148,8 @@ def verify_all_privacy_manifests(
             raise VerificationError("paketlenmis privacy manifest tracking iceriyor")
         if manifest.get("NSPrivacyTrackingDomains") != []:
             raise VerificationError("paketlenmis privacy manifest tracking domain iceriyor")
-        if manifest.get("NSPrivacyCollectedDataTypes") != []:
+        expected = EXPECTED_COLLECTED_DATA if path == root_path else []
+        if manifest.get("NSPrivacyCollectedDataTypes") != expected:
             raise VerificationError("paketlenmis privacy manifest veri topluyor")
         accessed = manifest.get("NSPrivacyAccessedAPITypes", [])
         if not isinstance(accessed, list):

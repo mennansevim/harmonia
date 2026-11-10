@@ -70,7 +70,7 @@ class VerifyIosIpaTest(unittest.TestCase):
         return {
             "NSPrivacyTracking": False,
             "NSPrivacyTrackingDomains": [],
-            "NSPrivacyCollectedDataTypes": [],
+            "NSPrivacyCollectedDataTypes": MODULE.EXPECTED_COLLECTED_DATA,
             "NSPrivacyAccessedAPITypes": [
                 {
                     "NSPrivacyAccessedAPIType": (
@@ -230,7 +230,23 @@ class VerifyIosIpaTest(unittest.TestCase):
                 signature_verifier=lambda *_: self._signature(),
             )
 
+        # A plugin that says it collects data is refused too.
+        plugin_collects = self._privacy_manifest()
+        self._write_ipa(embedded_privacy_manifest=plugin_collects)
+        with self.assertRaisesRegex(MODULE.VerificationError, "veri topluyor"):
+            MODULE.verify_ipa(
+                self.ipa,
+                expected_app_id="com.mennansevim.vocalart",
+                expected_name="Vocalart",
+                expected_version="1.0.0",
+                expected_build="2",
+                expected_team_id="L3Z9U2B39K",
+                provision_decoder=lambda _: self._profile(),
+                signature_verifier=lambda *_: self._signature(),
+            )
+
         malformed = self._privacy_manifest() | {
+            "NSPrivacyCollectedDataTypes": [],
             "NSPrivacyAccessedAPITypes": [
                 {"NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults"}
             ]

@@ -135,6 +135,17 @@ void main() {
         'sef@koro.org',
       );
       await tester.pump();
+      // No code without consent to the privacy notice and the transfer.
+      await tap(tester, find.byKey(const Key('sign_in_send')));
+      expect(server.sentCodes, isEmpty);
+      final opened = <Uri>[];
+      online.openUrl = (url) async {
+        opened.add(url);
+        return true;
+      };
+      await tap(tester, find.text('Gizlilik politikası ve KVKK metni'));
+      expect(opened, [Uri.parse('https://vocalart.app/gizlilik.html')]);
+      await tap(tester, find.byKey(const Key('sign_in_consent')));
       await tap(tester, find.byKey(const Key('sign_in_send')));
       expect(server.sentCodes['sef@koro.org'], '123456');
 

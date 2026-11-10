@@ -82,6 +82,19 @@ cd supabase/functions && SUPABASE_URL=<API_URL> SUPABASE_ANON_KEY=<ANON_KEY> \
   SUPABASE_SERVICE_ROLE_KEY=<SERVICE_ROLE_KEY> deno test -A tests/
 ```
 
+Uzak proje (2026-11-11): `vocalart-koro`, ref `wyzbfossrdvnocgsnfuw`, bölge
+ap-south-1 (Mumbai). 4 migration yüklü, `media`/`drive-oauth`/`account`
+deploy edili, 4 sır girili; OAuth istemcisinde uzak yönlendirme
+`https://wyzbfossrdvnocgsnfuw.supabase.co/functions/v1/drive-oauth/callback`.
+Güncelleme: `supabase db push --linked`, `supabase functions deploy media
+drive-oauth account --project-ref wyzbfossrdvnocgsnfuw --use-api`. SMTP (Resend,
+`koro@mail.vocalart.app`) ve 6 haneli kod şablonları panelden kuruldu
+(2026-11-11); `config push` kullanılmadı, uzak auth ayarı panelde.
+
+Gizlilik sayfaları `site/` → Cloudflare Pages `vocalart` → `https://vocalart.app`
+(güncelleme: `npx wrangler pages deploy site --project-name vocalart`). Google
+OAuth uygulaması "In production" (2026-11-11).
+
 Uzak projede gereken sırlar: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (Google
 Cloud "Web application" OAuth istemcisi; yönlendirme adresi
 `<FUNCTIONS_PUBLIC_URL>/drive-oauth/callback`), `DRIVE_STATE_SECRET`,
