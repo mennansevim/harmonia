@@ -1,5 +1,59 @@
 # Resonia — Current Roadmap
 
+**2026-11-11 — CHOIR-B8 site yayında, Google uygulaması üretimde:** `site/`
+Cloudflare Pages projesi `vocalart`a yüklendi (wrangler, kullanıcı OAuth
+onayıyla), `vocalart.app` özel alan adı bağlandı; ana sayfa, `/gizlilik`,
+`/privacy` panede açıldı. Kullanıcı veri sorumlusu (Mennan Sevim) ve iletişim
+adresini (agoravoiceschoir@gmail.com) onayladı. Google Auth Platform: ana
+sayfa `https://vocalart.app`, gizlilik `https://vocalart.app/privacy.html`,
+izinli alan adı `vocalart.app` kaydedildi; yayın durumu **In production**
+(logo yok, yalnız `drive.file` → doğrulama gerekmedi). Bundan sonra Drive
+izni 7 günde düşmez; Testing'de verilmiş eski izinler bir kez yeniden
+bağlanmalı. Açık: site güncellemesi elle `wrangler pages deploy site
+--project-name vocalart`; KVKK metninin hukukçu kontrolü (alan adı otomatik
+yenileme açık).
+
+**2026-11-11 — CHOIR-B7 uzak sunucuda uygulama denemesi, KVKK onayı,
+gizlilik sayfaları:** Simülatör derlemesi uzak `vocalart-koro`ya bağlı:
+e-posta kodu ile giriş (kod Gmail'e geldi), koro kurma, koronun Drive'ını
+bağlama (Safari'de koro hesabı izni, uygulama "Connected · agoravoiceschoir"),
+koroyu silme ve hesabı silme uygulamadan çalıştı; uzak DB'de kullanıcı/koro/
+Drive satırı 0. Bulunan açık: koro silinince Google yenileme anahtarı Vault'ta
+kalıyordu → `20261111120000_drive_secret_cleanup.sql` (tetikleyici + sahipsiz
+anahtar temizliği), yerelde pgTAP 86/86, **uzak projeye uygulandı** (sahipsiz anahtar 0).
+Yeni: giriş ekranında KVKK açık rıza kutusu + gizlilik bağlantısı (kutu
+işaretlenmeden kod gitmez); iOS gizlilik manifesti e-posta, ad, kullanıcı
+kimliği, ses ve kullanıcı içeriği beyan ediyor (hesaba bağlı, yalnız işlev,
+takip yok), `verify_ios_ipa.py` bu listeyi şart koşuyor (16/16); `site/`
+altında ana sayfa, Türkçe gizlilik+KVKK, İngilizce gizlilik (yayında değil).
+Kalite kapısı **1596 test + 6 skip**. Açık: simülatörde dosya olmadığından
+uygulamadan uzak yükleme denenmedi (sunucu yolu gerçek Drive'da yerelde
+doğrulanmıştı); siteyi `vocalart.app`'te yayınlama; Google uygulamasını
+yayına alma; KVKK metninin hukukçu kontrolü (yurt dışı aktarım dayanağı:
+açık rıza mı standart sözleşme mi); alan adı otomatik yenileme.
+
+**2026-11-11 — CHOIR-B6 giriş e-postası (Resend SMTP):** Kullanıcı
+`vocalart.app` alan adını Cloudflare'de aldı, `mail.vocalart.app` Resend'de
+doğrulandı (bölge ap-northeast-1), Supabase özel SMTP'si açıldı (gönderen
+`koro@mail.vocalart.app`). "Magic link or OTP" ve "Confirm sign up"
+şablonları 6 haneli kod şablonu; uzak projede kod uzunluğu 8'den **6**'ya
+(uygulama 6 bekliyor), süre 3600'den 600 sn'ye indirildi; e-posta sınırı
+30/saat, aynı adrese 60 sn. Gerçek deneme: `auth/v1/otp` 200, kod e-postası
+kullanıcının Gmail'ine ulaştı. Açık: uygulama içinden kodla giriş ve tüm koro
+akışı uzak sunucuda denenmedi; test kullanıcısı (kullanıcının Gmail'i) uzak
+projede duruyor; alan adında otomatik yenileme kapalı (kullanıcıda).
+
+**2026-11-11 — CHOIR-B5 uzak Supabase kuruldu (Mumbai):** Kullanıcı var olan
+`vocalart-koro` projesini (ap-south-1) seçti; ADR-041'deki AB bölgesi kararı
+buna göre güncellendi (KVKK yurt dışı aktarım açık). `db push` 4 migration,
+`media`/`drive-oauth`/`account` deploy (verify_jwt kapalı, token fonksiyonda),
+sırlar (Google istemcisi, yeni `DRIVE_STATE_SECRET`, `FUNCTIONS_PUBLIC_URL`),
+Google OAuth istemcisine uzak yönlendirme adresi eklendi. Duman testi: üç
+fonksiyon giriş yokken 401, bozuk callback 400. Açık: SMTP (Resend) + 6 haneli
+kod şablonu (kayıtlı olmayanlara giriş e-postası gitmez), auth ayarlarının
+uzak projeye aktarılması, uzak sunucuyla uygulama derlemesi ve uçtan uca
+deneme, Google uygulamasının yayına alınması, KVKK metni.
+
 **2026-11-11 — CHOIR-B4 hesap silme (App Store 5.1.1(v), ADR-041):**
 Çevrimiçi koroda giriş yapan herkes koro sekmesinden **Hesabı sil** der, onay
 penceresinde ne silineceğini görür. Sunucu: Edge Function `account/delete`

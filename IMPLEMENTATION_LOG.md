@@ -5208,3 +5208,78 @@ Neden: cevap penceresi sabit 8 sn idi; erken bitiş yalnız "Bitirdim" ile.
   kapısı 1596 test + 6 skip, format/analyze temiz.
 - Sınırlar: gerçek Google Drive'da silme denenmedi; uzak deploy yok; şefin
   repertuvarı Drive'da koro silinince kalır; mağaza incelemesi yapılmadı.
+
+## 2026-11-11 — CHOIR-B5 uzak Supabase kurulumu
+
+- Kullanıcı yetkisi: "supabase'i sen onayla"; bölge sorusunda var olan Mumbai
+  projesi, kapsamda DB + fonksiyonlar + sırlar; Google yönlendirme adresini
+  ekleyip kaydetme ayrıca onaylandı. SMTP ertelenmiş kalıyor.
+- `supabase link --project-ref wyzbfossrdvnocgsnfuw`; `db push --dry-run`
+  sonra `db push`: 4 migration uygulandı.
+- `supabase secrets set` (değerler yazdırılmadan, geçici dosya silindi):
+  GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET (yerel `.env.local`'daki istemci),
+  yeni `DRIVE_STATE_SECRET` (openssl rand), FUNCTIONS_PUBLIC_URL.
+- `functions deploy media drive-oauth account --use-api`: üçü ACTIVE,
+  verify_jwt false. Duman: giriş yokken 401 ×3, bozuk callback 400.
+- Google Cloud `Vocalart Supabase` istemcisi: yönlendirmeler yerel + uzak,
+  kaydedildi ve yeniden açınca doğrulandı.
+- Sınırlar: uzak projede gerçek giriş, Drive bağlama, yükleme ve hesap silme
+  denenmedi; SMTP yok; `config.toml` auth ayarları uzağa aktarılmadı; veri
+  Mumbai'de (KVKK aydınlatma/açık rıza gerekiyor).
+
+## 2026-11-11 — CHOIR-B6 Resend SMTP ve kod şablonları (uzak)
+
+- Kullanıcı: `vocalart.app` (Cloudflare, otomatik yenileme kapalı), Resend'de
+  `mail.vocalart.app` (Cloudflare domain connect ile 2 CNAME + DKIM TXT,
+  Verified), Sending access API anahtarı, Supabase SMTP Settings (anahtarı
+  kullanıcı girdi).
+- Panede (kullanıcı oturumu): şablonlar `supabase/templates/sign_in_code.html`
+  ile; konu "Vocalart giriş kodu / sign-in code"; Email provider
+  `MAILER_OTP_LENGTH` 8 → 6, `MAILER_OTP_EXP` 3600 → 600 (ilk kaydetme
+  tutmadı, ikinci kaydetme yeniden açınca doğrulandı). Rate limits zaten
+  e-posta 30/saat, SMTP max frequency 60 sn; değiştirilmedi.
+- Deneme: publishable key ile `POST /auth/v1/otp` → 200; kullanıcı kod
+  e-postasının geldiğini doğruladı. Kodla doğrulama (verify) ve uygulama içi
+  giriş henüz denenmedi.
+- Not: e-posta adresleri Resend Tokyo bölgesinden, veriler Supabase Mumbai'de;
+  KVKK aydınlatma metnine ikisi de girmeli.
+
+## 2026-11-11 — CHOIR-B7 uzak deneme, KVKK onayı, gizlilik manifesti, site
+
+- Simülatör (`flutter build ios --simulator --debug` + uzak SUPABASE_URL ve
+  publishable key): giriş ekranında yeni KVKK açık rıza kutusu → kod istendi →
+  kullanıcı kodu verdi → giriş; "Vocalart Test" korosu kuruldu; Drive kartı
+  Safari'de Google iznini açtı, kullanıcı koro hesabıyla onayladı, uzak
+  `choir_drive` satırı ve kök klasör oluştu, uygulama bağlı gösterdi; koro
+  silindi; hesap silindi (uygulama giriş ekranına döndü). Uzak DB sorgusu:
+  kullanıcı 0, koro 0, choir_drive 0, Vault'ta `drive-%` 1 → açık bulundu.
+- `20261111120000_drive_secret_cleanup.sql`: choir_drive silinince Vault
+  anahtarı da silinir; sahipsiz anahtarlar temizlenir. pgTAP +2 (86/86).
+  Kullanıcı onayıyla uzak projeye uygulandı: tetikleyici var, sahipsiz anahtar 0.
+- Uygulama: `SignInScreen` `_consent` kutusu (`sign_in_consent`), gizlilik
+  bağlantısı (`CT.privacyUrl`, TR gizlilik.html / EN privacy.html); test
+  güncellendi (onaysız kod gitmez, bağlantı doğru adresi açar).
+- `ios/Runner/PrivacyInfo.xcprivacy`: EmailAddress, Name, UserID, AudioData,
+  OtherUserContent (linked, tracking yok, AppFunctionality);
+  `scripts/release/verify_ios_ipa.py` `EXPECTED_COLLECTED_DATA`, eklenti
+  manifestleri hâlâ boş olmalı; Python testleri 16/16.
+- `site/`: index.html, gizlilik.html (KVKK aydınlatma), privacy.html,
+  style.css. Yayında değil; veri sorumlusu ve iletişim adresi kullanıcı
+  onayı bekliyor; hukuki dayanak hukukçu kontrolü bekliyor.
+- Kalite kapısı 1596 test + 6 skip. Simülatörde iOS metin enjeksiyonunda "@"
+  karakteri önceki metni seçip siliyordu (araç sorunu; uygulama değil).
+
+## 2026-11-11 — CHOIR-B8 site yayını ve Google OAuth üretim
+
+- Cloudflare: `npx wrangler@3.90.0 login` (kullanıcı tarayıcıda onayladı;
+  kapsam account/user read, pages write, zone read), `pages project create
+  vocalart`, `pages deploy site` (4 dosya). Panede (kullanıcı oturumu)
+  Custom domains → `vocalart.app` → CNAME (proxied) → Activate. Panede
+  `https://vocalart.app/`, `/gizlilik`, `/privacy` açıldı. Bu makineden
+  curl `*.pages.dev`'e bağlanamadı (ağ), doğrulama tarayıcı panesinde.
+- Google Auth Platform (koro hesabı): Branding'e ana sayfa ve gizlilik
+  bağlantısı, izinli alan adı `vocalart.app`; kaydedildi ve yeniden açınca
+  doğrulandı. Audience → Publish app → Confirm → "In production".
+- Kullanıcı gizlilik metnindeki veri sorumlusu ve iletişim adresini onayladı.
+
+- Kullanıcı `vocalart.app` otomatik yenilemesini açtı (2026-11-11).

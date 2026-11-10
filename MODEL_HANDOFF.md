@@ -1,5 +1,10 @@
 # Resonia — Model devir ve genel işleyiş notu
 
+**2026-11-11 CHOIR-B5 uzak proje:** `vocalart-koro` (`wyzbfossrdvnocgsnfuw`,
+Mumbai) bağlı; migration ve fonksiyon değişiklikleri artık uzak projeye de
+gitmeli (`supabase/README.md`). Deploy, sır ve `config push` kullanıcı
+onayıyla. SMTP olmadan yalnız proje ekibinin e-postasına giriş kodu gider.
+
 **2026-11-11 CHOIR-B4 hesap silme:** `account/delete` Edge Function +
 `_delete_account` SQL. Yeni bir tabloya `auth.users` FK'si eklerken ya
 `on delete cascade` verin ya da `_delete_account` içinde silin; yoksa hesap

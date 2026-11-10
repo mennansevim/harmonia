@@ -276,6 +276,10 @@ class _SignInScreenState extends State<SignInScreen> {
   var _sent = false;
   var _busy = false;
 
+  /// Explicit consent to the privacy notice and the transfer abroad (KVKK
+  /// m.9): the servers are outside Türkiye. No code is sent without it.
+  var _consent = false;
+
   static final _emailShape = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
   @override
@@ -318,7 +322,7 @@ class _SignInScreenState extends State<SignInScreen> {
               key: const Key('sign_in_send'),
               label: text.sendCode,
               busy: _busy,
-              onPressed: _emailShape.hasMatch(email) && !_busy
+              onPressed: _emailShape.hasMatch(email) && _consent && !_busy
                   ? () => _go(
                       () => online.backend.sendEmailCode(email),
                       () => setState(() => _sent = true),
@@ -326,7 +330,7 @@ class _SignInScreenState extends State<SignInScreen> {
                   : null,
             ),
       children: [
-        if (!_sent)
+        if (!_sent) ...[
           TextField(
             key: const Key('sign_in_email'),
             controller: _email,
@@ -335,8 +339,29 @@ class _SignInScreenState extends State<SignInScreen> {
             autofillHints: const [AutofillHints.email],
             onChanged: (_) => setState(() {}),
             decoration: choirField(text.emailField),
-          )
-        else ...[
+          ),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Checkbox(
+                key: const Key('sign_in_consent'),
+                value: _consent,
+                onChanged: (v) => setState(() => _consent = v ?? false),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(text.consentText, style: TT.small),
+                ),
+              ),
+            ],
+          ),
+          TextLink(
+            text.privacyLink,
+            onTap: () => online.openUrl(Uri.parse(text.privacyUrl)),
+          ),
+        ] else ...[
           TextField(
             key: const Key('sign_in_code'),
             controller: _code,

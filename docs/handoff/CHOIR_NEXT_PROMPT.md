@@ -45,10 +45,11 @@ yalnız benim açık onayımla yapılır.
    --dart-define=SUPABASE_URL=<yerel API_URL> --dart-define=SUPABASE_KEY=<PUBLISHABLE_KEY>`;
    giriş kodu Mailpit'ten (`MAILPIT_URL`). Şef: koro kur → Drive'ı bağla → ödev + MIDI;
    korist: katıl → kayıt gönder; partisyon şefi: Şefe gönder; şef: dinle/geri dön.
-3. **Benim tarafımda bekleyenler (hatırlat, zorlama)**: uzak Supabase projesi (AB) + `db push` +
-   `functions deploy` + sırlar (onayımla); Resend SMTP + 6 haneli kod şablonları (ertelendi);
+3. **Benim tarafımda bekleyenler (hatırlat, zorlama)**: uzak proje kuruldu (2026-11-11,
+   `vocalart-koro`, Mumbai; DB, fonksiyonlar, sırlar, Google yönlendirme tamam); Resend SMTP
+   kuruldu ve kod e-postası ulaştı (`mail.vocalart.app`, 6 hane/10 dk); eski not: + 6 haneli kod şablonları (ertelendi);
    Google uygulamasını yayına almak için ana sayfa + gizlilik politikası (KVKK metniyle birlikte);
-   uzak yönlendirme adresini OAuth istemcisine eklemek;
+   KVKK yurt dışı aktarım (veri Mumbai'de); auth ayarlarını uzak projeye aktarmak;
    `rotori-app/design/vocalartdata/client_secret_*.json` dosyasını repo dışına almak.
 4. **Faz 4 adayları**: kayıt ekranında PDF nota (şef ölçü aralığına sayfa atar); AAC sıkıştırma
    (2 dk WAV ≈ 10 MB); kaldığı yerden yükleme + çevrimdışı kuyruk; push bildirim; koro/üye
