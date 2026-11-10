@@ -140,9 +140,50 @@ class OnlineChoirSection extends StatelessWidget {
             ),
           ],
         ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            key: const Key('online_delete_account'),
+            style: TextButton.styleFrom(foregroundColor: TC.red),
+            onPressed: () => _deleteAccount(context, online),
+            child: Text(text.deleteAccount),
+          ),
+        ),
       ],
     );
   }
+}
+
+/// Asks once, then deletes the account; the screens fall back to sign-in.
+Future<void> _deleteAccount(
+  BuildContext context,
+  OnlineChoirController online,
+) async {
+  final text = CT.of(context);
+  final ok =
+      await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: Text(text.deleteAccount),
+          content: Text(text.deleteAccountBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: Text(text.cancel),
+            ),
+            TextButton(
+              key: const Key('confirm_delete_account'),
+              style: TextButton.styleFrom(foregroundColor: TC.red),
+              onPressed: () => Navigator.pop(dialog, true),
+              child: Text(text.deleteAccount),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+  if (!ok || !context.mounted) return;
+  final done = await runOnline(context, online.deleteAccount);
+  if (done && context.mounted) toast(context, text.accountDeleted);
 }
 
 String _role(CT text, ChoirMember me) {

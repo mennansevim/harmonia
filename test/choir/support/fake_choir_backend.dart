@@ -17,6 +17,9 @@ class FakeChoirServer {
 
   /// choir id → the connected Drive account.
   final drives = <String, String>{};
+
+  /// Users whose account was deleted.
+  final deletedAccounts = <String>{};
   var _seq = 0;
   DateTime now = DateTime.utc(2026, 11, 10, 18);
 
@@ -83,6 +86,18 @@ class FakeChoirBackend implements ChoirBackend {
     _user = null;
     _email = null;
     _changes.add(null);
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    final me = _me();
+    if (server.choirs.any((c) => c.conductorId == me)) {
+      _deny('conducts a choir');
+    }
+    server.members.removeWhere((m) => m.userId == me);
+    server.requests.removeWhere((r) => r.userId == me);
+    server.deletedAccounts.add(me);
+    await signOut();
   }
 
   @override

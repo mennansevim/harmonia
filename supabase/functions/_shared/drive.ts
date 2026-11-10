@@ -32,6 +32,8 @@ export interface DriveApi {
   }): Promise<string>;
   getFile(id: string): Promise<DriveFile | null>;
   download(id: string): Promise<Response>;
+  /** Removes a file for good (not to the bin); already gone is fine. */
+  deleteFile(id: string): Promise<void>;
 }
 
 const API = "https://www.googleapis.com/drive/v3";
@@ -137,6 +139,15 @@ export class GoogleDrive implements DriveApi {
     });
     if (!res.ok) throw new Error(`drive download ${res.status}`);
     return res;
+  }
+
+  async deleteFile(id: string): Promise<void> {
+    const res = await fetch(`${API}/files/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      headers: this.headers(),
+    });
+    await res.body?.cancel();
+    if (!res.ok && res.status !== 404) throw new Error(`drive delete ${res.status}`);
   }
 }
 

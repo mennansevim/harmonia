@@ -63,6 +63,10 @@ void main() {
         ).problem,
         BackendProblem.wrongCode,
       );
+      expect(
+        ChoirBackendException.fromMessage('conducts a choir').problem,
+        BackendProblem.conductsChoir,
+      );
     });
   });
 
@@ -266,6 +270,63 @@ void main() {
       await tap(tester, find.byKey(const Key('confirm_yes')));
       expect(server.member(choirId, 'ece'), isNull);
       expect(find.byKey(Key('online_choir_$choirId')), findsNothing);
+    });
+
+    testWidgets('a singer deletes their account after confirming', (
+      tester,
+    ) async {
+      final sef = FakeChoirBackend(server, signedInAs: 'sef');
+      final choirId = await sef.createChoir('Koro', 'Şef');
+      final code = await sef.createInvite(choirId);
+      final ece = FakeChoirBackend(server, signedInAs: 'ece');
+      final request = await ece.requestJoin(code, 'Ece', ChoirPart.alto);
+      await sef.decideJoin(request, approve: true);
+
+      final online = await device(tester, ece);
+      expect(find.byKey(Key('online_choir_$choirId')), findsOneWidget);
+
+      // Cancel leaves everything as it was.
+      await tap(tester, find.byKey(const Key('online_delete_account')));
+      expect(find.textContaining('Bu geri alınamaz'), findsOneWidget);
+      await tap(tester, find.text('Vazgeç'));
+      expect(server.member(choirId, 'ece'), isNotNull);
+      expect(online.signedIn, isTrue);
+
+      await tap(tester, find.byKey(const Key('online_delete_account')));
+      await tap(tester, find.byKey(const Key('confirm_delete_account')));
+      expect(server.deletedAccounts, {'ece'});
+      expect(server.member(choirId, 'ece'), isNull);
+      expect(online.signedIn, isFalse);
+      expect(find.text('Hesabın silindi.'), findsOneWidget);
+      expect(find.byKey(const Key('online_sign_in')), findsOneWidget);
+    });
+
+    testWidgets('a conductor is told to delete the choir first', (
+      tester,
+    ) async {
+      final sef = FakeChoirBackend(server, signedInAs: 'sef');
+      final choirId = await sef.createChoir('Koro', 'Şef');
+      final online = await device(tester, sef);
+
+      await tap(tester, find.byKey(const Key('online_delete_account')));
+      await tap(tester, find.byKey(const Key('confirm_delete_account')));
+      expect(
+        find.text(
+          'Şefi olduğun koro duruyor. Önce koroyu sil, sonra hesabını silebilirsin.',
+        ),
+        findsOneWidget,
+      );
+      expect(server.deletedAccounts, isEmpty);
+      expect(online.signedIn, isTrue);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      await sef.deleteChoir(choirId);
+      await online.refresh();
+      await tester.pumpAndSettle();
+      await tap(tester, find.byKey(const Key('online_delete_account')));
+      await tap(tester, find.byKey(const Key('confirm_delete_account')));
+      expect(server.deletedAccounts, {'sef'});
     });
 
     testWidgets('no connection is said plainly and can be retried', (

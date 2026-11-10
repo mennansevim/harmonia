@@ -361,4 +361,35 @@ void main() {
     }),
     skip: _skip ?? (_functions == null ? 'set RESONIA_FUNCTIONS_URL' : null),
   );
+  test(
+    'account deletion: conductor first deletes the choir, singer goes at once',
+    _online(() async {
+      final sef = await person('sil-sef');
+      final ece = await person('sil-ece');
+      final choirId = await sef.createChoir('Silinecek Koro', 'Şef');
+      final code = await sef.createInvite(choirId);
+      final request = await ece.requestJoin(code, 'Ece', ChoirPart.alto);
+      await sef.decideJoin(request, approve: true);
+      final eceId = ece.userId!;
+
+      await expectLater(
+        sef.deleteAccount(),
+        refused(BackendProblem.conductsChoir),
+      );
+
+      await ece.deleteAccount();
+      expect(ece.userId, isNull, reason: 'signed out on this device');
+      final admin = _client(_secret!);
+      await expectLater(
+        admin.auth.admin.getUserById(eceId),
+        throwsA(isA<AuthException>()),
+      );
+      expect(await sef.members(choirId), hasLength(1));
+
+      await sef.deleteChoir(choirId);
+      await sef.deleteAccount();
+      expect(sef.userId, isNull);
+    }),
+    skip: _skip ?? (_functions == null ? 'set RESONIA_FUNCTIONS_URL' : null),
+  );
 }

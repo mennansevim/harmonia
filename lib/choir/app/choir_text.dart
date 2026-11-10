@@ -744,6 +744,18 @@ class CT {
   );
   String get signIn => _('Giriş yap', 'Sign in');
   String get signOut => _('Çıkış yap', 'Sign out');
+  String get deleteAccount => _('Hesabı sil', 'Delete account');
+  String get deleteAccountBody => _(
+    'Hesabın kalıcı olarak silinir: koro üyeliklerin, katılma isteklerin, '
+        'gönderdiğin kayıtlar (koronun Drive\'ındakiler dahil), yazdığın notlar '
+        've geri bildirimler. Bu geri alınamaz. Şefsen önce koronu silmelisin.',
+    'Your account is deleted for good: your choir memberships, join requests, '
+        'the takes you sent (including those in the choir\'s Drive), and the '
+        'notes and feedback you wrote. This cannot be undone. If you conduct a '
+        'choir, delete it first.',
+  );
+  String get accountDeleted =>
+      _('Hesabın silindi.', 'Your account was deleted.');
   String get signInTitle => _('E-postayla giriş', 'Sign in with email');
   String get signInBody => _(
     'E-posta adresine 6 haneli bir kod göndereceğiz. Şifre yok.',
@@ -868,6 +880,10 @@ class CT {
     BackendProblem.wrongCode => _(
       'Kod yanlış ya da süresi dolmuş.',
       'The code is wrong or expired.',
+    ),
+    BackendProblem.conductsChoir => _(
+      'Şefi olduğun koro duruyor. Önce koroyu sil, sonra hesabını silebilirsin.',
+      'You still conduct a choir. Delete the choir first, then your account.',
     ),
     BackendProblem.driveMissing => _(
       'Şef koronun Google Drive hesabını henüz bağlamadı.',

@@ -22,6 +22,12 @@ abstract interface class ChoirBackend {
 
   Future<void> signOut();
 
+  /// Deletes the account for good: the person's own recordings leave the
+  /// choir's Drive, their memberships, requests, takes and notes leave the
+  /// server, and they are signed out. A conductor deletes their choir first
+  /// ([BackendProblem.conductsChoir]).
+  Future<void> deleteAccount();
+
   /// Choirs the user is an approved member of, with their own row.
   Future<List<OnlineChoir>> myChoirs();
 
@@ -115,6 +121,9 @@ enum BackendProblem {
 
   /// The conductor has not connected the choir's Google Drive yet.
   driveMissing,
+
+  /// A conductor's account goes only after their choir is deleted.
+  conductsChoir,
   offline,
   unknown,
 }
@@ -131,6 +140,7 @@ class ChoirBackendException implements Exception {
       _ when m.contains('invite not valid') => BackendProblem.inviteInvalid,
       _ when m.contains('already a member') => BackendProblem.alreadyMember,
       _ when m.contains('already decided') => BackendProblem.alreadyDecided,
+      _ when m.contains('conducts a choir') => BackendProblem.conductsChoir,
       _
           when m.contains('not allowed') ||
               m.contains('only the conductor') ||

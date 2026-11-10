@@ -1,5 +1,21 @@
 # Resonia — Model devir ve genel işleyiş notu
 
+**2026-11-11 CHOIR-B4 hesap silme:** `account/delete` Edge Function +
+`_delete_account` SQL. Yeni bir tabloya `auth.users` FK'si eklerken ya
+`on delete cascade` verin ya da `_delete_account` içinde silin; yoksa hesap
+silme FK hatasıyla düşer (`choir_account_test.sql` yakalar). Şef koro
+dururken silemez (409 → `BackendProblem.conductsChoir`).
+
+**2026-11-10 CHOIR-B2 Drive yerleşimi:** Drive klasörleri
+`supabase/functions/_shared/layout.ts` içinde (ADR-041 "Drive klasör
+yerleşimi"); `media/upload` `work` (parça başlığı), `shelf`, `part` alır.
+Yeni bir dosya türü eklerken `placeOf` (media_core.ts) ve README'deki ağaç
+birlikte değişir; klasör id'leri `choir_drive.folders` içinde yol anahtarıyla
+önbellekte, Drive'da elle silinen klasör önbellekte kalırsa yükleme o id'ye
+gider (henüz ele alınmadı). Yerel gerçek-Google denemesi geçti; uygulama
+ekranlarıyla (simülatör) gerçek Drive akışı sıradaki iş:
+`docs/handoff/CHOIR_NEXT_PROMPT.md`.
+
 **2026-11-10 CHOIR-B2/B3:** Çevrimiçi koro işleri mevcut koro ekranlarından
 geçer; `ChoirStore.remote` + `onlineChoirIds` çevrimiçi korolarda her yazımı
 önce sunucuya gönderir, sonra `syncOnline` ile aynayı yeniler. Medya id'leri

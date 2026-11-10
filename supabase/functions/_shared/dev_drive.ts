@@ -129,6 +129,12 @@ export class DiskDrive implements DriveApi {
     return new Response(await Deno.readFile(this.path(id)));
   }
 
+  async deleteFile(id: string): Promise<void> {
+    for (const p of [this.path(id), `${this.path(id)}.json`]) {
+      await Deno.remove(p).catch(() => {});
+    }
+  }
+
   /** For tests: the folder a file went to, and its name. */
   async describe(id: string) {
     return await this.readMeta(id);

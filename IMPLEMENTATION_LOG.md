@@ -5144,3 +5144,67 @@ Neden: cevap penceresi sabit 8 sn idi; erken bitiş yalnız "Bitirdim" ile.
 - Açık: yayına alma (ana sayfa + gizlilik politikası), uzak proje yönlendirme
   adresi, uygulama ekranlarıyla gerçek Drive denemesi, deneme koro klasörünün
   Drive'dan silinmesi.
+
+## 2026-11-10 — CHOIR-B2 Drive klasör yerleşimi ve gerçek Drive denemesi
+
+- Kullanıcı kararı: önce eser, sonra parti. `supabase/functions/_shared/layout.ts`
+  (`choirRoot` choirId app property ile koro klasörünü bulur, `ensurePath` yol
+  anahtarıyla `choir_drive.folders` önbelleği); `media_core.ts` `placeOf`:
+  repertuvar `Eserler/<Eser>/MIDI ve nota` veya `Kaynaklar/<raf>`, kayıt ve
+  sesli not `Eserler/<Eser>/Kayıtlar/<Parti>`. Korist kaydının partisi sunucudaki
+  üyelikten gelir. Uygulama `work` (parça başlığı), `shelf`, `part` gönderir.
+- Gerçek Google (yerel Edge Functions, `.env.local`): yeni test korosu, koro
+  hesabı izni panede verdi → "Drive bağlandı". 6 yükleme (şef: eser MIDI, eser
+  PDF, Notalar PDF, Prova kaydı; korist: kayıt; partisyon şefi: sesli not) →
+  hepsi PUT 200, finalize 200, GET aynı bayt. Drive API ağacı:
+  `Vocalart/Drive Deneme Korosu/Eserler/Gloria/{Kayıtlar/Soprano, MIDI ve nota}`,
+  `Kaynaklar/{Notalar, Prova kayıtları}`, adlar beklendiği gibi
+  ("2026-11-10 · Elif Yılmaz · Gloria 1–24 · deneme 1.wav").
+- Doğrulama: `supabase test db` 70/70, Deno 5/5, `dart tool/quality_check.dart`
+  1594 test + 5 skip, format/analyze temiz.
+- Sınırlar: dosyalar sentetik bayt; uygulama ekranlarından gerçek Drive akışı
+  yok; elle silinen Drive klasörü önbellekte kalır; eser adı değişirse eski klasör
+  kalır; koro silinince Drive temizlenmez; OAuth Testing'de (7 gün). Koro
+  Drive'ında `Vocalart · Drive Deneme` ve `Vocalart/Drive Deneme Korosu` deneme
+  klasörleri duruyor (silme kullanıcı kararı). Betikler repoya eklenmedi.
+
+## 2026-11-10 — iOS IPA 1.0.0+21
+
+- `pubspec.yaml` 1.0.0+20 → 1.0.0+21; önceki IPA `build/ios/ipa-1.0.0+20/`.
+  Kaynak: `main` (`4b24b5c`, koro çevrimiçi + ses aralığı kadranı + ezgi tekrarı)
+  + yalnız doküman değişiklikleri; kalite kapısı 1594 test + 5 skip.
+- `flutter build ipa --release --dart-define=RESONIA_CHANNEL=beta
+  --export-options-plist=<+20 ExportOptions>` exit 0. `SUPABASE_URL` verilmedi:
+  çevrimiçi koro bu derlemede kapalı, koro modülü cihaz içi çalışır.
+- `build/ios/ipa/Vocalart.ipa` 36601399 byte, SHA-256
+  `17311abb7f23120d816def6c65678a46d0a17aa5b9510fef2ca239047eadd449`.
+  `verify_ios_ipa.py`: passed — 1.0.0 (21), Apple Distribution L3Z9U2B39K,
+  4 Mach-O bundle, 12 privacy manifest.
+- Upload, TestFlight ve fiziksel cihaz denemesi yapılmadı. Sürüm artışı commit'siz.
+
+## 2026-11-11 — CHOIR-B4 hesap silme
+
+- Neden: hesap açan uygulamada App Store uygulama içi hesap silme ister
+  (5.1.1(v)); çevrimiçi koroda yalnız "Çıkış yap" vardı.
+- Karar (bu oturumda, tersine çevrilebilir): şef korosu dururken hesabını
+  silemez, önce koroyu siler (tek şef, devretme yok; koroyu silmek 35 kişinin
+  işini silerdi). Lider notları (yazdığı geri bildirim) hesapla birlikte silinir.
+- Sunucu: `supabase/migrations/20261111090000_delete_account.sql`
+  (`_delete_account(u)`, service role); `supabase/functions/account`
+  (`_shared/account_core.ts`): token → şef mi (409) → kişinin `media`
+  dosyalarını koro Drive'ından `deleteFile` (kalıcı, 404 sorun değil; hata →
+  502, hesap kalır) → `_delete_account`. `DriveApi.deleteFile` (Google DELETE,
+  DiskDrive). `config.toml` `[functions.account] verify_jwt = false` (token
+  fonksiyonda doğrulanır, media gibi).
+- Uygulama: `ChoirBackend.deleteAccount`, `BackendProblem.conductsChoir`,
+  `OnlineChoirController.deleteAccount`, koro sekmesinde kırmızı "Hesabı sil"
+  + onay penceresi + "Hesabın silindi." Silince yerel oturum kapanır;
+  `OnlineMirrorSync` çevrimiçi koroları cihazdan siler.
+- Testler: `supabase/tests/choir_account_test.sql` (14), Deno
+  `tests/account_test.ts`, `online_choir_test.dart` (2 ekran + hata eşleme),
+  `online_backend_integration_test.dart` (gerçek yerel sunucu).
+- Doğrulama: pgTAP 84/84, Deno 7/7, entegrasyon 4/4 (disk-Drive ile; gerçek
+  Google sunucusuyla Drive uçtan uca testi beklendiği gibi düşer), kalite
+  kapısı 1596 test + 6 skip, format/analyze temiz.
+- Sınırlar: gerçek Google Drive'da silme denenmedi; uzak deploy yok; şefin
+  repertuvarı Drive'da koro silinince kalır; mağaza incelemesi yapılmadı.
