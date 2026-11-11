@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../infrastructure/storage/json_file_store.dart';
+import '../audio/audio_codec.dart';
 import '../domain/assignment.dart';
 import '../domain/choir.dart';
 import '../domain/choir_access.dart';
@@ -87,6 +88,9 @@ class ChoirStore extends ChangeNotifier {
 
   /// The choir server, once the person signed in (ADR-041).
   ChoirRemote? remote;
+
+  /// Shrinks a WAV before it goes to the choir's Drive. Null sends it as is.
+  AudioCodec? codec;
 
   /// Choirs whose rows mirror the server.
   final onlineChoirIds = <String>{};
@@ -334,16 +338,43 @@ class ChoirStore extends ChangeNotifier {
     String? shelf,
     String? part,
   }) async {
-    final id = await remote!.upload(
-      choirId,
-      kind,
-      File(await mediaPath(localId)),
-      label: label,
-      work: work,
-      shelf: shelf,
-      part: part,
-    );
-    return _adopt(localId, id);
+    final source = await mediaPath(localId);
+    final shrunk = await _compressed(localId);
+    final String id;
+    try {
+      id = await remote!.upload(
+        choirId,
+        kind,
+        File(shrunk?.path ?? source),
+        label: label,
+        work: work,
+        shelf: shelf,
+        part: part,
+      );
+    } catch (_) {
+      if (shrunk != null) await deleteMedia(shrunk.id);
+      rethrow;
+    }
+    if (shrunk == null) return _adopt(localId, id);
+    // The device keeps what the choir hears; the WAV is not needed again.
+    await deleteMedia(localId);
+    return _adopt(shrunk.id, id);
+  }
+
+  /// A WAV goes to Drive as AAC, about seven times smaller. Null when there
+  /// is nothing to shrink or the platform could not: the WAV goes as it is,
+  /// so a take is never lost to the codec.
+  Future<({String id, String path})?> _compressed(String localId) async {
+    final codec = this.codec;
+    if (codec == null || !localId.endsWith('.wav')) return null;
+    final id = '${localId.substring(0, localId.length - 4)}.m4a';
+    final path = await mediaPath(id);
+    try {
+      await codec.compress(await mediaPath(localId), path);
+      if (await File(path).length() > 0) return (id: id, path: path);
+    } catch (_) {}
+    await deleteMedia(id);
+    return null;
   }
 
   // Online mirror

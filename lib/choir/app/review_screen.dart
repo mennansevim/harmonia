@@ -73,7 +73,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
       final path = await store.ensureMedia(id);
       final length = await _player.open(path);
       if (mounted) setState(() => _length = length);
-      final peaks = await peaksOfFile(path, _waveBars);
+      final peaks = await peaksOfFile(path, _waveBars, codec: store.codec);
       if (mounted) setState(() => _peaks = peaks);
     } catch (_) {
       if (mounted) setState(() => _openFailed = true);

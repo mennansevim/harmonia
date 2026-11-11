@@ -7,6 +7,7 @@ import '../../app/app_services.dart';
 import '../../application/practice_reminder.dart';
 import '../../application/result_history.dart';
 import '../../choir/app/choir_scope.dart';
+import '../../choir/audio/audio_codec.dart';
 import '../../choir/data/choir_store.dart';
 import '../../choir/online/online_choir_controller.dart';
 import '../../choir/online/supabase_choir_backend.dart';
@@ -74,14 +75,15 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
   // A test that injects its own trainer store gets a throwaway choir store.
   late final ChoirStore _choir =
       widget.choir ??
-      ChoirStore(
-        persistence: widget.store == null
-            ? FileChoirPersistence()
-            : MemoryChoirPersistence(),
-        mediaRoot: widget.store == null
-            ? getApplicationSupportDirectory
-            : getTemporaryDirectory,
-      );
+            ChoirStore(
+              persistence: widget.store == null
+                  ? FileChoirPersistence()
+                  : MemoryChoirPersistence(),
+              mediaRoot: widget.store == null
+                  ? getApplicationSupportDirectory
+                  : getTemporaryDirectory,
+            )
+        ..codec = widget.store == null ? const PlatformAudioCodec() : null;
   // Only the real app (no injected store) talks to the configured server.
   late final OnlineChoirController? _online =
       widget.online ??

@@ -15,6 +15,26 @@ test skip edildi**.
 Bu model gerçek eğitimci kapasitesi, fiyat, teslim süresi, talep veya kârlılık
 kanıtı değildir.
 
+**2026-11-11 — CHOIR-B9 kayıtlar Drive'a sıkıştırılmış gider:** Kayıtlar
+44,1 kHz mono WAV (≈5,3 MB/dk); ücretsiz 15 GB Drive kotası aktif bir koroda
+bir sezonda dolabilirdi. Artık her WAV yüklemesi (deneme kaydı, sesli not,
+şefin WAV prova kaydı) önce AAC-LC 96 kbps M4A'ya çevrilir (≈0,7 MB/dk);
+cihazda da M4A kalır, WAV silinir. Kodlayıcı yerel: iOS `AudioCodec.swift`
+(AVAudioFile), Android `AudioCodec.kt` (MediaCodec/MediaMuxer), kanal
+`vocalart/audio_codec`. Kodlayıcı hata verirse WAV olduğu gibi gönderilir;
+yükleme düşerse WAV kalır, M4A silinir. Dinleme ekranının dalga görüntüsü
+M4A'yı aynı kodlayıcıyla mono PCM16'ya açar. Kayıt, hizalama ve miks WAV'da
+kalır; ölçüm/puan yok, değişmedi. Sunucu M4A'yı zaten kabul ediyordu (MIME
+`audio/mp4`). Kanıt: birim 5 yeni test (sıkıştırma, sesli not, kodlayıcı
+hatası, yükleme hatası, M4A dalgası); `integration_test/audio_codec_test.dart`
+iOS 26.5 simülatörde geçti (20 sn sentetik ton: WAV 1764044 B → M4A
+158775 B, `ftyp` başlığı, just_audio süresi ±200 ms, geri açılan WAV ve
+sessiz/yüksek dalga doğru). Android: `AudioCodec.kt` `app:assembleDebug` ile derlendi; emülatör/cihazda
+çalıştırılmadı (doğrulanmadı). Kalite kapısı **1601 test + 6 skip**.
+Açık: fiziksel cihazda gerçek şarkı kaydıyla dinleme kalitesi, gerçek
+Drive'a M4A yüklemesi ve eski WAV kayıtlarının dönüştürülmesi (yapılmıyor;
+eskiler WAV kalır).
+
 **2026-11-11 — CHOIR-B8 site yayında, Google uygulaması üretimde:** `site/`
 Cloudflare Pages projesi `vocalart`a yüklendi (wrangler, kullanıcı OAuth
 onayıyla), `vocalart.app` özel alan adı bağlandı; ana sayfa, `/gizlilik`,

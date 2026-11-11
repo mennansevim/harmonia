@@ -5284,6 +5284,51 @@ Neden: cevap penceresi sabit 8 sn idi; erken bitiş yalnız "Bitirdim" ile.
 
 - Kullanıcı `vocalart.app` otomatik yenilemesini açtı (2026-11-11).
 
+## 2026-11-11 — iOS IPA 1.0.22+22 (çevrimiçi koro açık)
+
+- `pubspec.yaml` 1.0.0+21 → 1.0.22+22 (kullanıcı kararı: sürüm adı build numarasını izler, 1.0.<build>); önceki IPA `build/ios/ipa-1.0.0+21/`.
+  Kaynak: `main` `c76fcbc` (hesap silme, KVKK onayı, gizlilik manifesti).
+- `flutter build ipa --release --dart-define=RESONIA_CHANNEL=beta
+  --dart-define=SUPABASE_URL=https://wyzbfossrdvnocgsnfuw.supabase.co
+  --dart-define=SUPABASE_KEY=<publishable>`: çevrimiçi koro bu derlemede açık
+  (uzak `vocalart-koro`, Mumbai). Uygulamada yalnız publishable anahtar var.
+- `build/ios/ipa/Vocalart.ipa` 36614699 byte, SHA-256
+  `9bda68b777fe0ccd4b387f0bb3792a07100ceeda6638adc4672f9577f7a83138`.
+  `verify_ios_ipa.py`: passed — 1.0.22 (22), Apple Distribution L3Z9U2B39K,
+  12 privacy manifest (uygulama manifesti beklenen veri türlerini beyan ediyor).
+- Upload, TestFlight ve fiziksel cihaz denemesi yapılmadı. Sürüm artışı commit'siz.
+  App Store Connect'te gizlilik etiketleri (e-posta, ad, kullanıcı kimliği,
+  ses, kullanıcı içeriği; hesaba bağlı, takip yok) ve gizlilik politikası
+  adresi `https://vocalart.app/privacy.html` girilmeli.
+
+## 2026-11-11 — CHOIR-B9 Drive'a sıkıştırılmış kayıt (AAC/M4A)
+
+Neden: kayıtlar sıkıştırılmamış WAV (≈5,3 MB/dk); 30 kişilik bir koroda
+sezonluk ≈900 kayıt ≈14 GB eder, koronun ücretsiz 15 GB kotasını doldurur.
+Kullanıcı kararı: sıkıştıralım.
+
+- `lib/choir/audio/audio_codec.dart`: `AudioCodec` (compress, decodeToWav) ve
+  `PlatformAudioCodec` (MethodChannel `vocalart/audio_codec`; boş çıktı hata).
+- `ChoirStore.codec`; `_uploadLocal` WAV'ı M4A'ya çevirip yükler, M4A'yı
+  sunucu kimliğiyle tutar, WAV'ı siler. Kodlayıcı hatası → WAV gönderilir;
+  yükleme hatası → M4A silinir, WAV kalır. Uygulama yalnız gerçek uygulamada
+  `PlatformAudioCodec` takar (testler/enjekte depo: null).
+- `peaksOfFile(..., codec:)`: WAV olmayan dosyayı geçici WAV'a açıp dalgayı
+  çıkarır; dinleme ekranı `store.codec` verir.
+- iOS `ios/Runner/AudioCodec.swift` (AVAudioFile; AAC 96 kbps/kanal; decode
+  kanalları ortalar) — `AppDelegate` kaydeder, Xcode projesine eklendi.
+- Android `AudioCodec.kt` (PCM16 WAV okur, MediaCodec AAC-LC + MediaMuxer
+  MPEG-4; decode MediaExtractor + MediaCodec, mono ortalama) — `MainActivity`.
+- Testler: `test/choir/online_work_test.dart` +5;
+  `integration_test/audio_codec_test.dart` iOS 26.5 simülatör: geçti
+  (WAV 1764044 B → M4A 158775 B, 20 sn ton). Android: `./gradlew app:assembleDebug` geçti (Kotlin derleniyor);
+  emülatörde test başka bir Flutter işleminin kilidi yüzünden koşmadı,
+  kullanıcı kararıyla geçildi — Android kodlayıcısı doğrulanmadı.
+- `dart tool/quality_check.dart`: format, analyze, **1601 test + 6 skip** geçti.
+- Sınırlar: gerçek cihaz ve gerçek şarkı kaydıyla dinleme kalitesi ve
+  gerçek Drive'a M4A yüklemesi denenmedi. Eski WAV kayıtları dönüştürülmez.
+  Sürüm/commit yok.
+
 ## 2026-11-11 — HUM-07a kapasite ve birim maliyet stres kapısı
 
 - `HumanReviewCapacityAssumptions/Report`; aktif Plus abonesi, hak ve kullanım

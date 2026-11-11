@@ -1,6 +1,11 @@
 import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:resonia/choir/app/piece_audio.dart';
+import 'package:resonia/choir/audio/audio_codec.dart';
+import 'package:resonia/choir/audio/wav_io.dart';
 import 'package:resonia/choir/data/choir_remote.dart';
 import 'package:resonia/choir/data/choir_store.dart';
 import 'package:resonia/choir/domain/assignment.dart';
@@ -344,4 +349,112 @@ void main() {
     expect(uuidOfMedia(id), uuid);
     expect(() => uuidOfMedia('abc.wav'), throwsArgumentError);
   });
+
+  group('takes go to Drive compressed', () {
+    test('a WAV take is sent as M4A and the device keeps the M4A', () async {
+      final a = await publishWork();
+      final codec = FakeAudioCodec();
+      ece.store.codec = codec;
+      final sent = await sendTake(ece, a, [1, 2, 3, 4]);
+
+      expect(codec.compressed, hasLength(1));
+      expect(sent.recordingId, endsWith('.m4a'));
+      final local = File(await ece.store.mediaPath(sent.recordingId!));
+      expect(await local.readAsBytes(), FakeAudioCodec.shrink([1, 2, 3, 4]));
+      final media = Directory('${tmp.path}/ece/choir_media').listSync();
+      expect(media.map((f) => f.path), everyElement(isNot(endsWith('.wav'))));
+
+      await ayse.store.syncOnline(choirId);
+      final heard = ayse.store.reviewQueue(choirId).single;
+      expect(
+        await File(
+          await ayse.store.ensureMedia(heard.recordingId!),
+        ).readAsBytes(),
+        FakeAudioCodec.shrink([1, 2, 3, 4]),
+      );
+    });
+
+    test('a voice note is compressed too', () async {
+      final a = await publishWork();
+      await sendTake(ece, a, [5, 5]);
+      final codec = FakeAudioCodec();
+      ayse.store.codec = codec;
+      await ayse.store.syncOnline(choirId);
+      final voice = await ayse.store.addMedia(
+        await file('note.wav', [9, 9]),
+        'voice.wav',
+      );
+      final forwarded = await ayse.store.leaderDecide(
+        submission: ayse.store.reviewQueue(choirId).single,
+        forward: true,
+        voiceNoteId: voice,
+      );
+      expect(forwarded.feedback.single.voiceNoteId, endsWith('.m4a'));
+      expect(codec.compressed, hasLength(1));
+    });
+
+    test('when the codec fails, the WAV is sent as it is', () async {
+      final a = await publishWork();
+      ece.store.codec = FakeAudioCodec(fail: true);
+      final sent = await sendTake(ece, a, [1, 2, 3]);
+      expect(sent.recordingId, endsWith('.wav'));
+      expect(
+        await File(await ece.store.mediaPath(sent.recordingId!)).readAsBytes(),
+        [1, 2, 3],
+      );
+    });
+
+    test('a failed upload keeps the WAV and drops the M4A', () async {
+      final a = await publishWork();
+      ece.store.codec = FakeAudioCodec();
+      await ece.store.syncOnline(choirId);
+      final draft = await ece.store.keepTake(
+        assignment: a,
+        piece: a.pieces.single,
+        sourcePath: await file('take.wav', [7, 7]),
+        fileName: 'take.wav',
+        durationMs: 1000,
+        kind: TakeKind.accompaniedMix,
+      );
+      server.drives.remove(choirId);
+      await expectLater(ece.store.markSent(draft), throwsA(anything));
+      expect(
+        await File(await ece.store.mediaPath(draft.recordingId!)).exists(),
+        isTrue,
+      );
+      final m4a = draft.recordingId!.replaceFirst('.wav', '.m4a');
+      expect(await File(await ece.store.mediaPath(m4a)).exists(), isFalse);
+    });
+
+    test('the outline of an M4A is read through the codec', () async {
+      final path = await file('take.m4a', [0]);
+      expect(await peaksOfFile(path, 4), isEmpty, reason: 'no codec');
+      final peaks = await peaksOfFile(path, 4, codec: FakeAudioCodec());
+      expect(peaks, hasLength(4));
+      expect(peaks.reduce(max), greaterThan(0));
+    });
+  });
+}
+
+/// Shrinks by a fixed rule so a test can tell compressed bytes apart, and
+/// decodes to a loud mono WAV.
+class FakeAudioCodec implements AudioCodec {
+  FakeAudioCodec({this.fail = false});
+  final bool fail;
+  final compressed = <String>[];
+
+  static List<int> shrink(List<int> bytes) => [0xAA, ...bytes.reversed];
+
+  @override
+  Future<void> compress(String wavPath, String m4aPath) async {
+    if (fail) throw StateError('no encoder');
+    compressed.add(wavPath);
+    await File(m4aPath).writeAsBytes(shrink(await File(wavPath).readAsBytes()));
+  }
+
+  @override
+  Future<void> decodeToWav(String path, String wavPath) async {
+    final samples = Int16List.fromList(List.filled(4410, 12000));
+    await File(wavPath).writeAsBytes(encodeWav(samples, 44100));
+  }
 }
