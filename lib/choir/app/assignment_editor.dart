@@ -49,7 +49,7 @@ class _AssignmentEditorState extends State<AssignmentEditor> {
       context: nav,
       initialTime: const TimeOfDay(hour: 23, minute: 59),
     );
-    if (time == null) return;
+    if (time == null || !mounted) return;
     setState(() {
       _due = DateTime(day.year, day.month, day.day, time.hour, time.minute);
     });
@@ -59,7 +59,7 @@ class _AssignmentEditorState extends State<AssignmentEditor> {
     final piece = await Navigator.of(context).push<AssignmentPiece>(
       MaterialPageRoute(builder: (_) => PieceEditor(choir: widget.choir)),
     );
-    if (piece != null) setState(() => _pieces.add(piece));
+    if (piece != null && mounted) setState(() => _pieces.add(piece));
   }
 
   Future<void> _publish(BuildContext button) async {

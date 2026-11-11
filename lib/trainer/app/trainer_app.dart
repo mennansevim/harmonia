@@ -24,6 +24,7 @@ import '../state/trainer_store.dart';
 import 'reminder_context.dart';
 import '../ui/kit.dart';
 import 'scope.dart';
+import 'store_recovery_screen.dart';
 
 /// Ear-trainer app root: loading → onboarding → tabbed home.
 /// Largest system text scale the trainer honours.
@@ -117,6 +118,7 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
       _online.start();
     }
     WidgetsBinding.instance.addObserver(this);
+    _day = dayKey(_store.now);
     _language = _store.language;
     _store.addListener(_languageChanged);
     final sweep =
@@ -128,6 +130,9 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
   }
 
   String? _language;
+
+  /// Local day the screens were last built for.
+  late String _day;
 
   /// Rebuilds the app only when the Settings language changes.
   void _languageChanged() {
@@ -157,7 +162,22 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
   /// cards and choir work are known. Failures leave the old schedule.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.paused || !_store.loaded) return;
+    if (state == AppLifecycleState.resumed) {
+      // Left open overnight: today's steps, the streak and due cards read
+      // the clock, and nothing else tells them the day changed.
+      final today = dayKey(_store.now);
+      if (today != _day) {
+        _day = today;
+        _store.clockMoved();
+      }
+      return;
+    }
+    // A failed load has nothing trustworthy to plan from.
+    if (state != AppLifecycleState.paused ||
+        !_store.loaded ||
+        _store.loadFailed) {
+      return;
+    }
     replanReminders(
       _store,
       _reminders,
@@ -220,8 +240,10 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
               listenable: _store,
               builder: (context, _) {
                 if (!_store.loaded) {
+                  // Same cream as the native launch screen: no white flash
+                  // between the two.
                   return const Scaffold(
-                    backgroundColor: Colors.white,
+                    backgroundColor: TC.canvas,
                     body: Center(
                       child: TrainerBadge(
                         color: TC.primary,
@@ -229,6 +251,12 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
                         size: 84,
                       ),
                     ),
+                  );
+                }
+                if (_store.loadFailed) {
+                  return StoreRecoveryScreen(
+                    store: _store,
+                    onLoaded: () => _audio.timbre = _store.timbre,
                   );
                 }
                 if (!_store.onboardingDone) {

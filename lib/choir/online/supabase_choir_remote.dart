@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -20,6 +21,7 @@ class SupabaseChoirRemote implements ChoirRemote {
     required this.functionsUrl,
     required this.apiKey,
     http.Client? httpClient,
+    this.requestTimeout = const Duration(seconds: 30),
   }) : _http = httpClient ?? http.Client();
 
   final SupabaseClient client;
@@ -28,6 +30,10 @@ class SupabaseChoirRemote implements ChoirRemote {
   final String functionsUrl;
   final String apiKey;
   final http.Client _http;
+
+  /// Longest wait for one of the function's short JSON answers. File bytes
+  /// (upload and download) are not bounded by it: their size varies.
+  final Duration requestTimeout;
 
   @override
   String? get userId => client.auth.currentUser?.id;
@@ -39,24 +45,42 @@ class SupabaseChoirRemote implements ChoirRemote {
 
   Future<Map<String, dynamic>> _post(String path, Map<String, Object?> body) =>
       _guard(() async {
-        final res = await _http.post(
-          Uri.parse('$functionsUrl/$path'),
-          headers: {..._auth, 'content-type': 'application/json'},
-          body: jsonEncode(body),
-        );
-        final data = res.body.isEmpty
-            ? const <String, dynamic>{}
-            : jsonDecode(res.body) as Map<String, dynamic>;
+        final res = await _http
+            .post(
+              Uri.parse('$functionsUrl/$path'),
+              headers: {..._auth, 'content-type': 'application/json'},
+              body: jsonEncode(body),
+            )
+            .timeout(requestTimeout);
+        final data = _jsonObject(res.body);
+        if (res.statusCode == 200 && data == null) {
+          throw const ChoirBackendException(
+            BackendProblem.unknown,
+            'answer is not a JSON object',
+          );
+        }
         if (res.statusCode != 200) {
           throw ChoirBackendException(switch (res.statusCode) {
             401 || 403 || 404 => BackendProblem.notAllowed,
-            409 when data['error'] == 'drive not connected' =>
+            409 when data?['error'] == 'drive not connected' =>
               BackendProblem.driveMissing,
             _ => BackendProblem.unknown,
-          }, '${data['error'] ?? res.statusCode}');
+          }, '${data?['error'] ?? res.statusCode}');
         }
-        return data;
+        return data!;
       });
+
+  /// The function answers with a JSON object; a gateway in front of it may
+  /// answer with an error page or nothing. Null for anything else.
+  static Map<String, dynamic>? _jsonObject(String body) {
+    if (body.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(body);
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } on FormatException {
+      return null;
+    }
+  }
 
   @override
   Future<String> upload(
@@ -353,6 +377,9 @@ class SupabaseChoirRemote implements ChoirRemote {
       throw ChoirBackendException(BackendProblem.offline, e.message);
     } on http.ClientException catch (e) {
       throw ChoirBackendException(BackendProblem.offline, e.message);
+    } on TimeoutException catch (e) {
+      // A stalled connection: the caller can retry, as with no connection.
+      throw ChoirBackendException(BackendProblem.offline, '$e');
     }
   }
 }

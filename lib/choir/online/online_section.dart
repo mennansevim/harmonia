@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../trainer/ui/kit.dart';
 import '../app/choir_scope.dart';
@@ -10,6 +11,7 @@ import 'online_choir_screen.dart';
 import 'online_join.dart';
 
 /// Runs a server call; shows the refusal as a toast. True when it worked.
+/// Never throws: every caller resets its busy state on the result.
 Future<bool> runOnline(
   BuildContext context,
   Future<void> Function() call,
@@ -20,6 +22,21 @@ Future<bool> runOnline(
     return true;
   } on ChoirBackendException catch (e) {
     if (context.mounted) toast(context, text.backendProblem(e.problem));
+    return false;
+  } catch (error, stack) {
+    // Not a refusal the server model knows (a file error, a malformed
+    // answer). It is reported as a defect, but the caller still gets its
+    // "false" so no button is left spinning without a word.
+    FlutterError.reportError(
+      FlutterErrorDetails(
+        exception: error,
+        stack: stack,
+        library: 'online choir',
+      ),
+    );
+    if (context.mounted) {
+      toast(context, text.backendProblem(BackendProblem.unknown));
+    }
     return false;
   }
 }
@@ -239,6 +256,8 @@ class _CreateOnlineSheetState extends State<_CreateOnlineSheet> {
           TextField(
             key: const Key('online_choir_name'),
             controller: _choir,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.next,
             onChanged: (_) => setState(() {}),
             decoration: choirField(text.choirName),
           ),
@@ -246,6 +265,12 @@ class _CreateOnlineSheetState extends State<_CreateOnlineSheet> {
           TextField(
             key: const Key('online_my_name'),
             controller: _name,
+            textCapitalization: TextCapitalization.words,
+            autofillHints: const [AutofillHints.name],
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) {
+              if (ready && !_busy) _create();
+            },
             onChanged: (_) => setState(() {}),
             decoration: choirField(text.yourName),
           ),
@@ -302,6 +327,18 @@ class _SignInScreenState extends State<SignInScreen> {
     final online = OnlineChoirScope.of(context);
     final text = CT.of(context);
     final email = _email.text.trim();
+    final send = _emailShape.hasMatch(email) && _consent && !_busy
+        ? () => _go(
+            () => online.backend.sendEmailCode(email),
+            () => setState(() => _sent = true),
+          )
+        : null;
+    final verify = _code.text.trim().length == 6 && !_busy
+        ? () => _go(
+            () => online.backend.verifyEmailCode(email, _code.text),
+            () => Navigator.of(context).pop(),
+          )
+        : null;
     return ChoirPage(
       title: text.signInTitle,
       crumb: text.tabLabel,
@@ -311,23 +348,13 @@ class _SignInScreenState extends State<SignInScreen> {
               key: const Key('sign_in_verify'),
               label: text.verify,
               busy: _busy,
-              onPressed: _code.text.trim().length == 6 && !_busy
-                  ? () => _go(
-                      () => online.backend.verifyEmailCode(email, _code.text),
-                      () => Navigator.of(context).pop(),
-                    )
-                  : null,
+              onPressed: verify,
             )
           : BigButton(
               key: const Key('sign_in_send'),
               label: text.sendCode,
               busy: _busy,
-              onPressed: _emailShape.hasMatch(email) && _consent && !_busy
-                  ? () => _go(
-                      () => online.backend.sendEmailCode(email),
-                      () => setState(() => _sent = true),
-                    )
-                  : null,
+              onPressed: send,
             ),
       children: [
         if (!_sent) ...[
@@ -336,7 +363,12 @@ class _SignInScreenState extends State<SignInScreen> {
             controller: _email,
             keyboardType: TextInputType.emailAddress,
             autocorrect: false,
+            enableSuggestions: false,
+            textCapitalization: TextCapitalization.none,
             autofillHints: const [AutofillHints.email],
+            // Return sends the code once the address and consent are in.
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => send?.call(),
             onChanged: (_) => setState(() {}),
             decoration: choirField(text.emailField),
           ),
@@ -365,9 +397,15 @@ class _SignInScreenState extends State<SignInScreen> {
           TextField(
             key: const Key('sign_in_code'),
             controller: _code,
+            // The code screen has one job: the keyboard is up on arrival and
+            // only takes the six digits (pasted spaces are dropped).
+            autofocus: true,
             keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             maxLength: 6,
             autofillHints: const [AutofillHints.oneTimeCode],
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => verify?.call(),
             onChanged: (_) => setState(() {}),
             decoration: choirField(text.codeField),
           ),

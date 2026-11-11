@@ -13,7 +13,12 @@ import 'choir_backend.dart';
 class OnlineConfig {
   static const url = String.fromEnvironment('SUPABASE_URL');
   static const key = String.fromEnvironment('SUPABASE_KEY');
-  static bool get enabled => url.isNotEmpty && key.isNotEmpty;
+
+  /// The server client could not be started on this launch (AUDIT-05). The
+  /// personal trainer still opens; the online choir is off until relaunch.
+  static bool startFailed = false;
+
+  static bool get enabled => url.isNotEmpty && key.isNotEmpty && !startFailed;
 }
 
 /// The signed-in person's choirs and requests, refreshed on sign-in/out and

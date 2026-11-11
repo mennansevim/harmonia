@@ -19,7 +19,13 @@ import '../ui/round_streak.dart' show passPercentChoices;
 abstract interface class TrainerPersistence {
   Future<Map<String, Object?>?> read();
   Future<void> write(Map<String, Object?> document);
+
+  /// Removes the document and any copy set aside by [setAside].
   Future<void> delete();
+
+  /// Moves an unreadable document out of the way without destroying it, so
+  /// the learner can start over and the old file can still be recovered.
+  Future<void> setAside();
 }
 
 class FileTrainerPersistence implements TrainerPersistence {
@@ -30,18 +36,32 @@ class FileTrainerPersistence implements TrainerPersistence {
   Future<void> write(Map<String, Object?> document) => _store.write(document);
   @override
   Future<void> delete() => _store.delete();
+  @override
+  Future<void> setAside() => _store.setAside();
 }
 
 class MemoryTrainerPersistence implements TrainerPersistence {
   MemoryTrainerPersistence([this.document]);
   Map<String, Object?>? document;
+
+  /// The document moved away by [setAside], if any.
+  Map<String, Object?>? aside;
   @override
   Future<Map<String, Object?>?> read() async => document;
   @override
   Future<void> write(Map<String, Object?> document) async =>
       this.document = document;
   @override
-  Future<void> delete() async => document = null;
+  Future<void> delete() async {
+    document = null;
+    aside = null;
+  }
+
+  @override
+  Future<void> setAside() async {
+    aside = document;
+    document = null;
+  }
 }
 
 class NodeProgress {
@@ -122,6 +142,11 @@ class TrainerStore extends ChangeNotifier {
   DateTime get now => _clock();
 
   bool loaded = false;
+
+  /// The stored document exists but could not be read. While this is set
+  /// nothing is written: a save would replace the learner's progress with
+  /// an empty start. The app shows a recovery screen ([load] again, or
+  /// [startFresh]) instead of onboarding.
   bool loadFailed = false;
 
   // Onboarding and setup.
@@ -281,6 +306,8 @@ class TrainerStore extends ChangeNotifier {
   /// Serialised, coalesced writes so rapid answers never interleave.
   void save() {
     notifyListeners();
+    // Never write over a document that could not be read.
+    if (loadFailed) return;
     _dirty = true;
     _pending ??= _flush();
   }
@@ -306,9 +333,26 @@ class TrainerStore extends ChangeNotifier {
     }
   }
 
+  /// Starts with an empty document after a failed [load]. The unreadable
+  /// file is moved aside, not deleted; "delete my data" ([resetAll]) removes
+  /// it. Throws when the file cannot be moved, leaving [loadFailed] set.
+  Future<void> startFresh() async {
+    if (!loadFailed) return;
+    await _persistence.setAside();
+    loadFailed = false;
+    notifyListeners();
+  }
+
+  /// Tells listeners that the clock moved on (the app came back on another
+  /// day): today's steps, the streak and due cards all read [now].
+  void clockMoved() {
+    if (loaded) notifyListeners();
+  }
+
   Future<void> resetAll() async {
     await flush();
     await _persistence.delete();
+    loadFailed = false;
     onboardingDone = false;
     setupDone = false;
     answers.clear();
@@ -527,7 +571,9 @@ class TrainerStore extends ChangeNotifier {
   /// Consecutive active days ending today (or yesterday if not yet today).
   int get streak {
     var cursor = DateTime(now.year, now.month, now.day);
-    if (!days.containsKey(dayKey(cursor))) {
+    // Today may hold a session without questions (a voice-count round):
+    // that must not hide a run that reached yesterday.
+    if (!activeOn(cursor)) {
       cursor = cursor.subtract(const Duration(days: 1));
     }
     var count = 0;

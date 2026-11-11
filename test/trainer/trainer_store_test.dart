@@ -73,6 +73,23 @@ void main() {
     },
   );
 
+  test('a session without questions today keeps yesterday\'s streak', () {
+    // AUDIT-02: a finished voice-count round records a session but no
+    // question; the day entry it created hid the run until an answer came.
+    final s = make();
+    now = DateTime(2026, 10, 28, 10);
+    s.recordAnswer(TrainerKind.pitch, '0', true);
+    now = DateTime(2026, 10, 29, 8);
+    s.recordSession();
+    expect(s.streak, 1);
+    s.recordAnswer(TrainerKind.pitch, '0', true);
+    expect(s.streak, 2);
+    // A session alone is still not an active day.
+    now = DateTime(2026, 10, 31, 8);
+    s.recordSession();
+    expect(s.streak, 0);
+  });
+
   test('answers feed item stats, XP and the per-trainer trend', () {
     final s = make();
     s.recordAnswer(TrainerKind.interval, 'P5', true);

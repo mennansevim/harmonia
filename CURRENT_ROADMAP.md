@@ -1,5 +1,26 @@
 # Resonia — Current Roadmap
 
+**2026-11-12 — AUDIT-01–06 iOS kalite denetimi (kod + test):** Uçtan uca
+denetimde bulunan hatalar önce başarısız testle kanıtlanıp düzeltildi.
+**Veri koruma:** kişisel ilerleme dosyası okunamazsa uygulama artık ilk açılış
+gibi davranıp üzerine yazmıyor; "Kayıtlı ilerlemen okunamadı" ekranı yeniden
+denemeyi veya onaylı sıfırdan başlamayı sunar, okunamayan dosya silinmez
+(`ear_trainer.unreadable.json`). **Seri:** soru içermeyen bir oturum (Kaç ses)
+dünkü seriyi 0'a düşürmüyor. **Gün dönümü:** arka planda geceyi geçiren
+uygulama dönünce Bugün sekmesini yeniler. **Çevrimiçi koro:** JSON olmayan
+sunucu yanıtı ve asılı kalan istek ekranı meşgul bırakmıyor; `runOnline` hiçbir
+hatayı dışarı fırlatmıyor; sunucu istemcisi başlatılamazsa kişisel çalışma yine
+açılır. **Cila:** giriş ekranında klavye return'ü çalışır, kod alanı odaklı ve
+yalnız rakam; açılışta beyaz parlama yok. Kalite kapısı format 489/0, analyze
+temiz, **1658 test geçti ve 6 opt-in test skip edildi** (baseline 1643).
+Sınırlar: gerçek cihazda denenmedi; `Supabase.initialize` hatası ve gerçek
+sunucu zaman aşımı üretilerek denenmedi (yalnız sahte istemci). Açık bulgular
+(kod değişmedi, karar/dış kaynak ister): Supabase oturumu Keychain yerine
+varsayılan depoda; yükleme tüm dosyayı belleğe okuyor; iPad hedef ailesinde ama
+iPad düzeni denetlenmedi; `integration_test` yolculuklarının ikisi kaldırılmış
+`tab_3` anahtarını arıyor. Ayrıntı ve kanıt: IMPLEMENTATION_LOG "AUDIT-01–06".
+Commit yok.
+
 **2026-11-12 — HUM-01a eğitimci uzmanlığı doğrulama sınırı:** Eğitimciyi
 yalnız istemci token'ı veya kendi beyanıyla “doğrulanmış” saymayan saf domain
 sözleşmesi eklendi. Opaque kanıt/verifier/rubrik referansı, UTC doğrulama ve
@@ -8,7 +29,8 @@ geçerlilik penceresi ile geri çekme sınırı taşınır; konservatuvar işitm
 qualification token'ına, hedef uzmanlığa ve doğrulama penceresine birebir
 uymalı; erişim qualification süresi veya geri çekme anını aşamaz. Backend
 yokken gateway fail-closed. 8 yeni adversarial test ve HUM-04a regresyonları
-hedefli geçti; scoped analyze temiz. Bu kod kimliği, diplomayı, öğretme
+hedefli geçti. Tam kalite kapısı format 485/0, analyze temiz, **1643 test
+geçti ve 6 opt-in test skip edildi**. Bu kod kimliği, diplomayı, öğretme
 yetkinliğini veya insan yazarlığını doğrulamaz; gerçek doğrulayıcı, kanıt,
 RBAC/audit ve eğitimci pilotu dış kapıdır.
 

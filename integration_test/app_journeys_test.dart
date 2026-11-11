@@ -5,8 +5,10 @@
 // microphone and is not device/mic/human QA (see AUDIO_TESTING.md).
 import 'dart:io';
 
+import 'package:flutter/cupertino.dart' show CupertinoDialogAction;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:resonia/domain/lang.dart';
 import 'package:resonia/infrastructure/storage/file_practice_preferences.dart';
 import 'package:resonia/trainer/app/trainer_app.dart';
 import 'package:resonia/trainer/domain/curriculum.dart';
@@ -69,9 +71,16 @@ Future<Map<String, Object?>?> storedDoc() => FileTrainerPersistence().read();
 const _returning = {'onboardingDone': true, 'setupDone': true};
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(wipeAppData);
+  // The journeys read Turkish wording, whatever language the simulator is
+  // set to (as test/flutter_test_config.dart does for the unit tests).
+  setUp(() async {
+    binding.platformDispatcher.localesTestValue = const [Locale('tr', 'TR')];
+    Lang.en = false;
+    await wipeAppData();
+  });
+  tearDown(binding.platformDispatcher.clearLocalesTestValue);
 
   testWidgets('new singer onboards, tours the tabs and is remembered', (
     tester,
@@ -93,10 +102,13 @@ void main() {
 
     expect(find.byKey(const Key('daily_plan')), findsOneWidget);
     await tapKey(tester, 'tab_1');
-    expect(find.text('Ses Atölyesi'), findsWidgets);
+    expect(find.byKey(const Key('koro_range')), findsOneWidget);
     await tapKey(tester, 'tab_2');
-    await tapKey(tester, 'tab_3');
+    // Settings sits behind the profile button on each tab (DESIGN-09).
+    await tapKey(tester, 'open_settings');
     expect(find.byKey(const Key('settings_part')), findsOneWidget);
+    await tester.tap(find.byTooltip('Geri').last);
+    await settle(tester);
     await tapKey(tester, 'tab_0');
 
     final doc = await storedDoc();
@@ -112,14 +124,15 @@ void main() {
     tester,
   ) async {
     await launch(tester);
+    // Welcome → name → goal → level (WIDE-01 order); quit on the level step.
     await tapKey(tester, 'get_started');
-    await tapKey(tester, 'opt_singer');
+    await tapKey(tester, 'ob_continue'); // Name is optional.
+    await tapKey(tester, 'goal_choir');
     await tapKey(tester, 'ob_continue');
-    await tapKey(tester, 'ob_continue');
-    await tapKey(tester, 'ob_continue');
+    expect(find.byKey(const Key('level_beginner')), findsOneWidget);
     await launch(tester);
     expect(find.byKey(const Key('get_started')), findsNothing);
-    expect(find.byKey(const Key('opt_voice')), findsOneWidget);
+    expect(find.byKey(const Key('level_beginner')), findsOneWidget);
   });
 
   testWidgets('today lesson finishes the intro and survives a restart', (
@@ -149,6 +162,8 @@ void main() {
   ) async {
     await seedStore(_returning);
     await launch(tester);
+    // The skills live on the Exercises tab since DESIGN-09.
+    await tapKey(tester, 'tab_1');
     await tapKey(tester, 'skill_pitch');
     await tapKey(tester, 'skill_free');
     await tapKey(tester, 'practice_now', settleMs: 1500);
@@ -192,6 +207,46 @@ void main() {
     expect(find.text('2 / 10'), findsOneWidget);
   });
 
+  testWidgets('unreadable progress stays on disk and can be recovered', (
+    tester,
+  ) async {
+    // AUDIT-01 on the real file system: a document the app cannot read is
+    // never replaced by a fresh one.
+    final support = await getApplicationSupportDirectory();
+    await support.create(recursive: true);
+    final doc = File('${support.path}/ear_trainer.json');
+    const broken = '{"onboardingDone": true, "xp": 480';
+    await doc.writeAsString(broken);
+
+    await launch(tester);
+    expect(find.byKey(const Key('store_recovery')), findsOneWidget);
+    expect(find.byKey(const Key('get_started')), findsNothing);
+    await tapKey(tester, 'store_recovery_retry', settleMs: 1000);
+    expect(find.byKey(const Key('store_recovery')), findsOneWidget);
+    expect(await doc.readAsString(), broken);
+
+    // The file becomes readable again: retry brings the progress back.
+    await doc.writeAsString(
+      '{"onboardingDone": true, "setupDone": true, "xp": 480}',
+    );
+    await tapKey(tester, 'store_recovery_retry', settleMs: 1000);
+    expect(find.byKey(const Key('store_recovery')), findsNothing);
+    expect(find.byKey(const Key('daily_plan')), findsOneWidget);
+    expect((await storedDoc())?['xp'], 480);
+
+    // Starting over moves the unreadable bytes aside instead of deleting.
+    await doc.writeAsString(broken);
+    await launch(tester);
+    await tapKey(tester, 'store_recovery_fresh');
+    await tester.tap(find.byType(CupertinoDialogAction).last);
+    await settle(tester, 1000);
+    expect(find.byKey(const Key('get_started')), findsOneWidget);
+    expect(
+      await File('${support.path}/ear_trainer.unreadable.json').readAsString(),
+      broken,
+    );
+  });
+
   testWidgets('deleting data returns to welcome and clears the disk', (
     tester,
   ) async {
@@ -209,7 +264,7 @@ void main() {
     );
     await File('${leftover.path}/take.wav').writeAsString('audio');
     await launch(tester);
-    await tapKey(tester, 'tab_3');
+    await tapKey(tester, 'open_settings');
     await tapKey(tester, 'delete_data');
     await tester.tap(find.text('Sil'));
     await settle(tester, 1500);

@@ -5450,8 +5450,97 @@ Kullanıcı kararı: sıkıştıralım.
   penceresini fail-closed denetler; blocker kümesi immutable'dır.
 - Unavailable gateway backend yokken qualification döndürmez. 8 yeni
   adversarial test + HUM-04a regresyonları olmak üzere hedefli 16 test geçti;
-  scoped analyze temiz.
+  tam kalite kapısı format 485/0, analyze temiz, **1643 test geçti ve 6 opt-in
+  test skip edildi**.
 - Bu yerel sözleşme gerçek kimlik, belge, pedagojik yetkinlik veya insan
   yazarlığı kanıtı değildir. Gerçek doğrulayıcı/eğitimci, evidence storage,
   RBAC/audit, sözleşme/ücret ve pilot dış kapıları açık. API/ödeme/commit/push/
   deploy yok; Agora değiştirilmedi.
+
+## 2026-11-12 — AUDIT-01–06 iOS kalite denetimi: veri koruma, seri, gün dönümü, çevrimiçi hata yolları
+
+**Kullanıcı isteği:** Uygulamanın uçtan uca denetimi ve en yüksek etkili
+düzeltmelerin küçük, test edilmiş dilimlerle uygulanması. Önce baseline alındı
+(format 485/0, analyze temiz, 1643 test + 6 skip). Düzenlemeden önce çalışma
+ağacı dal/commit geçmişine dokunmadan `refs/checkpoints/pre-ios-audit` altına
+anlık görüntü olarak kaydedildi (`git diff refs/checkpoints/pre-ios-audit`
+bu turun değişikliklerini gösterir). Commit/push/deploy yok.
+
+### Bulunan ve düzeltilen hatalar (hepsi önce başarısız testle kanıtlandı)
+
+- **AUDIT-01 (P0, veri kaybı):** `TrainerStore.load()` hata verince
+  (`FormatException`, IO hatası) `loadFailed` set ediliyor ama hiçbir yerde
+  okunmuyordu; uygulama ilk açılış gibi onboarding gösteriyor ve ilk `save()`
+  okunamayan `ear_trainer.json` dosyasının üzerine boş ilerleme yazıyordu.
+  Koro deposu aynı durumu zaten koruyordu ("Never wipe unreadable data").
+  Düzeltme: `loadFailed` iken hiçbir yazım yapılmaz; uygulama onboarding
+  yerine `StoreRecoveryScreen` gösterir ("Yeniden dene" / onaylı "Sıfırdan
+  başla"). Sıfırdan başlamak dosyayı silmez, `ear_trainer.unreadable.json`
+  olarak kenara alır (`JsonFileStore.setAside`); "verilerimi sil" bu kopyayı
+  da siler. `TrainerPersistence` arayüzüne `setAside()` eklendi.
+- **AUDIT-02 (P1):** Günlük seri, bugünün kaydı soru içermeden var olduğunda
+  (ör. biten "Kaç ses" turu `recordSession()` çağırır) dünü saymıyor, 0
+  gösteriyordu. `streak` artık bugünün *etkin* olup olmadığına bakar.
+- **AUDIT-03 (P1):** Uygulama arka planda geceyi geçirince Bugün sekmesi
+  (seri, günün adımları, tekrar kartları) bir sonraki kayda kadar dünü
+  gösteriyordu. `resumed` olayında gün anahtarı değiştiyse
+  `TrainerStore.clockMoved()` dinleyicileri uyarır.
+- **AUDIT-04 (P1):** `SupabaseChoirRemote._post` JSON olmayan gövdede (geçit
+  hata sayfası, dizi, düz metin) `FormatException`/`TypeError` fırlatıyor,
+  isteklerde zaman aşımı yoktu; `runOnline` yalnız `ChoirBackendException`
+  yakaladığı için çağıran ekranın meşgul durumu açık kalıyordu. Artık gövde
+  güvenli çözülür, kısa JSON isteklerinde 30 sn zaman aşımı "bağlantı yok"a
+  döner ve `runOnline` beklenmeyen hatayı raporlayıp (`FlutterError`) genel
+  mesajla `false` döner. Dosya baytları (yükleme/indirme) zaman aşımına
+  bağlanmadı.
+- **AUDIT-05 (P1, sertleştirme):** `Supabase.initialize` hata verirse `main()`
+  `runApp`'ten önce bitiyordu. Artık hata yerel günlüğe yazılır,
+  `OnlineConfig.startFailed` çevrimiçi koroyu o açılış için kapatır, kişisel
+  çalışma açılır. Kod okumasıyla bulundu; gerçek bir başlatma hatası
+  üretilerek denenmedi.
+- **Dispose sonrası setState:** `review_screen` (sesli not durdurma),
+  `library_screen` (dosya/tarih seçimi), `assignment_editor` (saat/parça)
+  await sonrası `mounted` kontrolü aldı.
+
+### Deneyim cilası
+
+- **AUDIT-06:** Giriş ekranında klavyenin return tuşu kodu gönderir/doğrular
+  (KVKK onayı olmadan göndermez); kod alanı ekrana gelince odaklıdır ve yalnız
+  rakam alır. Koro kurma formunda adlar büyük harfle başlar, return ilerletir.
+- Açılış: yükleme ekranı beyaz yerine native açılış ekranıyla aynı krem
+  (`TC.canvas`); krem → beyaz → krem geçişi kalktı.
+
+### Testler
+
+- Yeni: `test/trainer/store_recovery_test.dart` (6),
+  `test/trainer/day_rollover_test.dart` (1),
+  `test/choir/supabase_choir_remote_test.dart` (4); eklenen:
+  `trainer_store_test` (seri), `file_profile_repository_test` (kenara alma),
+  `online_choir_test` (klavye, beklenmeyen hata),
+  `integration_test/app_journeys_test.dart` (gerçek dosya sisteminde
+  okunamayan ilerleme).
+
+### Doğrulama
+
+- `dart tool/quality_check.dart`: format 489/0, analyze temiz, **1658 test
+  geçti, 6 opt-in skip** (baseline 1643). `integration_test` dahil format ve
+  analyze ayrıca temiz.
+- iOS 26.5 simülatör (iPhone 17 Pro): `flutter build ios --simulator --debug`
+  başarılı; `integration_test/app_journeys_test.dart` **7/7 geçti** (gerçek
+  dosya sistemi ve gerçek ses eklentileri; mikrofon açılmaz). Uygulama
+  açılıp karşılama ekranı görüldü.
+- Yolculuk testleri bu turdan önce bayattı: ilk koşuda 7'den 2'si geçti.
+  Kaldırılmış `tab_3`/`opt_singer` anahtarları, Egzersizler sekmesine taşınan
+  beceriler ve İngilizce simülatörde Türkçe metin beklentisi düzeltildi
+  (test yereli Türkçe'ye sabitlendi). Uygulama kodu bunun için değişmedi.
+
+### Sınırlar ve açık bulgular (kod değişmedi)
+
+- Gerçek cihaz, VoiceOver, mikrofon ve performans profili (soğuk açılış, kare
+  süresi) ölçülmedi; bu turda performans iddiası yok.
+- AUDIT-05 ve gerçek ağ zaman aşımı yalnız kod okuması/sahte istemciyle.
+- Güvenlik: Supabase oturumu varsayılan depoda (Keychain değil); yeni paket
+  kararı ister. Yükleme tüm dosyayı belleğe okur (büyük prova kaydı/PDF).
+- iPad hedef ailesinde, iPad düzeni denetlenmedi. `.maestro` akışları ve
+  `choir_journey_test` bu turda koşulmadı.
+- Commit/push/deploy yok; Agora değiştirilmedi.

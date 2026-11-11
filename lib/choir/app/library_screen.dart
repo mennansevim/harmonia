@@ -263,7 +263,7 @@ class _AddSheetState extends State<_AddSheet> {
 
   Future<void> _pick() async {
     final picked = await ChoirScope.read(context).files.pick();
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
     setState(() {
       _file = picked;
       if (_title.text.trim().isEmpty) {
@@ -280,7 +280,7 @@ class _AddSheetState extends State<_AddSheet> {
       lastDate: now,
       initialDate: now,
     );
-    if (day != null) setState(() => _day = day);
+    if (day != null && mounted) setState(() => _day = day);
   }
 
   bool get _ready =>

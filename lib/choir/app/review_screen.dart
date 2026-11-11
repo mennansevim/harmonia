@@ -160,7 +160,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
     final text = CT.of(context);
     if (_recordingVoice) {
       await _capture.stop();
-      setState(() => _recordingVoice = false);
+      // The screen may have been left while the recorder was stopping.
+      if (mounted) setState(() => _recordingVoice = false);
       return;
     }
     if (!await _capture.requestPermission()) {

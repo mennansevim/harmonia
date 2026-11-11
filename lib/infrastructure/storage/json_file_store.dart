@@ -42,8 +42,17 @@ class JsonFileStore {
     await temp.rename((await _file('.json')).path);
   }
 
+  /// Moves the document to `<name>.unreadable.json`, replacing an earlier
+  /// copy, so a caller can start over without destroying data it could not
+  /// read. No-op when there is no document.
+  Future<void> setAside() async {
+    final file = await _file('.json');
+    if (!await file.exists()) return;
+    await file.rename((await _file('.unreadable.json')).path);
+  }
+
   Future<void> delete() async {
-    for (final suffix in ['.json', '.json.tmp']) {
+    for (final suffix in ['.json', '.json.tmp', '.unreadable.json']) {
       final file = await _file(suffix);
       if (await file.exists()) await file.delete();
     }
