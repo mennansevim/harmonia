@@ -1,6 +1,7 @@
 // Wiring for the deployed functions. Secrets come from the function env:
 // GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, DRIVE_STATE_SECRET,
 // FUNCTIONS_PUBLIC_URL (e.g. https://<ref>.supabase.co/functions/v1).
+// DRIVE_RESULT_URL (optional) overrides the page the Drive callback ends on.
 // RESONIA_DEV_DRIVE=1 swaps Google for a disk folder on a local stack only.
 
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
@@ -23,6 +24,11 @@ export const stateSecret = env("DRIVE_STATE_SECRET");
 export const devDrive = env("RESONIA_DEV_DRIVE") === "1" && devDriveAllowed(supabaseUrl)
   ? new DiskDrive("/tmp/resonia-dev-drive", `${publicUrl}/media/dev-upload`)
   : null;
+
+// Hosted functions cannot serve HTML, so the callback ends on the site; a
+// local stack (dev drive) keeps the inline page.
+export const driveResultUrl = env("DRIVE_RESULT_URL") ||
+  (devDrive ? undefined : "https://vocalart.app/drive.html");
 
 const tokens = new Map<string, { token: string; until: number }>();
 

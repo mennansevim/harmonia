@@ -120,6 +120,10 @@ void main() {
     await tapKey(tester, 'today_begin');
     await settle(tester, 3000);
     await tapKey(tester, 'breath_pause');
+    // The step strip under the page can push the guide's buttons below a
+    // small test screen; scroll the clock back into view.
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, 600));
+    await settle(tester);
     final clock = tester
         .widget<Text>(find.byKey(const Key('breath_clock')))
         .data;

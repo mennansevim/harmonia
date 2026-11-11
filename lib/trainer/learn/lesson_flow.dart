@@ -16,8 +16,10 @@ import '../sing/trainer_pitch_sing_mobile.dart';
 import '../sing/trainer_pitch_sing_session.dart';
 import '../ui/interval_keyboard.dart';
 import '../ui/kit.dart';
+import 'pitch_sing_card.dart';
 import 'session_end.dart';
 import '../../domain/lang.dart';
+import '../home/today_steps.dart';
 
 /// Resonia lesson: Dinle (meet each new sound) → Söyle (sing it back,
 /// self-paced and unmeasured) → Ayırt et (scored listening practice).
@@ -119,16 +121,7 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
   void _continue() {
     final next = TrainerScope.of(context).store.nextNode(kind);
     if (next == null) return;
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<bool>(
-        builder: (_) => LessonFlow(
-          node: next,
-          random: widget.random,
-          pitchSingSessionFactory: widget.pitchSingSessionFactory,
-        ),
-      ),
-      result: _passed,
-    );
+    _replaceWith(next, result: _passed);
   }
 
   /// A failed gate: the lesson right before it, or the gate again.
@@ -139,16 +132,24 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
     return prev.kind == NodeKind.lesson ? prev : null;
   }
 
-  void _openReplacing(LessonNode target) {
+  void _openReplacing(LessonNode target) => _replaceWith(target, result: false);
+
+  /// Inside today's walk the page is swapped in place, so the walk keeps
+  /// its step; elsewhere the route is replaced as before.
+  void _replaceWith(LessonNode target, {required bool result}) {
+    final page = LessonFlow(
+      node: target,
+      random: widget.random,
+      pitchSingSessionFactory: widget.pitchSingSessionFactory,
+    );
+    final frame = TodayStepFrame.maybeOf(context);
+    if (frame != null) {
+      frame.swap(page);
+      return;
+    }
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute<bool>(
-        builder: (_) => LessonFlow(
-          node: target,
-          random: widget.random,
-          pitchSingSessionFactory: widget.pitchSingSessionFactory,
-        ),
-      ),
-      result: false,
+      MaterialPageRoute<bool>(builder: (_) => page),
+      result: result,
     );
   }
 
@@ -818,93 +819,55 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
     final active = session != null && _singActive(session);
     final calibrated = session?.calibration?.isUsable == true;
     final outcome = session?.diagnosticOutcome;
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(Ic.mic, color: color),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  tr('İsteğe bağlı ses kontrolü', 'Optional voice check'),
-                  style: TT.title,
-                ),
-              ),
-              Text(tr('PUANSIZ', 'UNSCORED'), style: TT.caps),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Text(tr('Hedef nota', 'Target note'), style: TT.small),
-              const SizedBox(width: 8),
-              Text(
-                _label(item, long: false),
-                key: const Key('sing_target'),
-                style: TT.h3,
-              ),
-            ],
-          ),
-          if (session != null) ...[
-            const SizedBox(height: 12),
-            SingSteps(phase: session.phase),
-          ],
-          const SizedBox(height: 10),
-          Text(
-            session == null
-                ? _singUnavailable
-                      ? tr(
-                          'Ses kontrolü bu cihazda başlatılamadı · istersen adımı geç',
-                          'The voice check could not start on this device · skip the step if you like',
-                        )
-                      : tr(
-                          'Mikrofon yalnız sen başlatırsan açılır. Bu kontrol ders sonucunu değiştirmez.',
-                          'The microphone opens only if you start it. This check does not change the lesson result.',
-                        )
-                : _singPhaseLabel(session),
-            key: const Key('sing_diagnostic_status'),
-            style: TT.small,
-            semanticsLabel: session == null
-                ? _singUnavailable
-                      ? tr(
-                          'İsteğe bağlı ses kontrolü kullanılamıyor',
-                          'Optional voice check unavailable',
-                        )
-                      : tr(
-                          'İsteğe bağlı ses kontrolü hazır',
-                          'Optional voice check ready',
-                        )
-                : _singPhaseLabel(session),
-          ),
-          if (outcome != null && !active) ...[
-            const SizedBox(height: 12),
-            outcome.needsRetry || outcome.deviation == null
+    final String status;
+    final String statusSemantics;
+    if (session != null) {
+      status = statusSemantics = _singPhaseLabel(session);
+    } else if (_singUnavailable) {
+      status = tr(
+        'Ses kontrolü bu cihazda başlatılamadı · istersen adımı geç',
+        'The voice check could not start on this device · skip the step if you like',
+      );
+      statusSemantics = tr(
+        'İsteğe bağlı ses kontrolü kullanılamıyor',
+        'Optional voice check unavailable',
+      );
+    } else {
+      status = tr(
+        'Mikrofon yalnız sen başlatırsan açılır. Bu kontrol ders sonucunu değiştirmez.',
+        'The microphone opens only if you start it. This check does not change the lesson result.',
+      );
+      statusSemantics = tr(
+        'İsteğe bağlı ses kontrolü hazır',
+        'Optional voice check ready',
+      );
+    }
+    return PitchSingCard(
+      targetLabel: _label(item, long: false),
+      color: color,
+      session: session,
+      status: status,
+      statusSemantics: statusSemantics,
+      result: outcome != null && !active
+          ? outcome.needsRetry || outcome.deviation == null
                 ? const SingNotCounted()
-                : SingDeviationScale(deviation: outcome.deviation!),
-          ],
-          if (outcome?.evidence != null) ...[
-            const SizedBox(height: 6),
-            Text(
-              tr(
-                'Kaynak: ${_sourceLabel(outcome!.evidence!.provenance.source)}',
-                'Source: ${_sourceLabel(outcome.evidence!.provenance.source)}',
-              ),
-              key: const Key('sing_diagnostic_source'),
-              style: TT.small,
+                : SingDeviationScale(deviation: outcome.deviation!)
+          : null,
+      source: outcome?.evidence == null
+          ? null
+          : tr(
+              'Kaynak: ${_sourceLabel(outcome!.evidence!.provenance.source)}',
+              'Source: ${_sourceLabel(outcome.evidence!.provenance.source)}',
             ),
-          ],
-          const SizedBox(height: 12),
-          if (active)
-            OutlinedButton.icon(
+      action: active
+          ? OutlinedButton.icon(
               key: const Key('sing_cancel'),
               onPressed: () => session.cancel(),
               icon: const Icon(Ic.circleStop),
               label: Text(tr('Durdur', 'Stop')),
             )
-          else if (!calibrated)
-            OutlinedButton.icon(
+          : !calibrated
+          ? OutlinedButton.icon(
               key: const Key('sing_calibrate'),
               onPressed: () => _calibrateSing(item),
               icon: const Icon(Ic.settings2),
@@ -912,8 +875,7 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
                 tr('Ortamı ölç ve hazırla', 'Measure the room and get ready'),
               ),
             )
-          else
-            FilledButton.icon(
+          : FilledButton.icon(
               key: const Key('sing_start'),
               style: FilledButton.styleFrom(backgroundColor: color),
               onPressed: () => _startSing(item),
@@ -924,8 +886,6 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
                     : tr('Tekrar dene', 'Try again'),
               ),
             ),
-        ],
-      ),
     );
   }
 
@@ -1069,69 +1029,6 @@ class ScaleLadder extends StatelessWidget {
       },
     ),
   );
-}
-
-/// Where the attempt is: Dinle → Bekle → Söyle → Kontrol. Mirrors the
-/// session phase; the status line below carries the spoken text.
-class SingSteps extends StatelessWidget {
-  const SingSteps({super.key, required this.phase});
-  final SingleToneSessionPhase phase;
-
-  int get _at => switch (phase) {
-    SingleToneSessionPhase.referencePlaying => 0,
-    SingleToneSessionPhase.waiting => 1,
-    SingleToneSessionPhase.responding => 2,
-    SingleToneSessionPhase.assessing || SingleToneSessionPhase.analyzing => 3,
-    SingleToneSessionPhase.finished => 4,
-    _ => -1,
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final labels = [
-      tr('Dinle', 'Listen'),
-      tr('Bekle', 'Wait'),
-      tr('Söyle', 'Sing'),
-      tr('Kontrol', 'Check'),
-    ];
-    final at = _at;
-    return ExcludeSemantics(
-      child: Row(
-        children: [
-          for (var i = 0; i < labels.length; i++)
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(right: i < labels.length - 1 ? 6 : 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: i < at
-                            ? TC.ink
-                            : i == at
-                            ? TC.primary
-                            : TC.line,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      labels[i],
-                      style: TT.small.copyWith(
-                        color: i == at ? TC.primary : TC.muted,
-                        fontWeight: i == at ? FontWeight.w700 : FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
 }
 
 /// Neutral state for an attempt that produced no usable pitch: no colour,

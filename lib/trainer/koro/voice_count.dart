@@ -6,6 +6,7 @@ import '../app/scope.dart';
 import '../domain/trainers.dart';
 import '../quiz/quiz_view.dart';
 import '../ui/kit.dart';
+import '../ui/round_streak.dart';
 import '../../domain/lang.dart';
 
 /// Builds a close-voiced choir-like chord of [voices] notes (2–4) inside
@@ -39,6 +40,7 @@ class _VoiceCountScreenState extends State<VoiceCountScreen> {
   bool? _frame;
   int? _picked;
   bool _done = false;
+  final RoundStreak _streak = RoundStreak();
 
   @override
   void initState() {
@@ -66,11 +68,14 @@ class _VoiceCountScreenState extends State<VoiceCountScreen> {
       _picked = n;
       _frame = ok;
       if (ok) _correct++;
+      _streak.record(ok);
     });
     Future<void>.delayed(const Duration(milliseconds: 1100), () {
       if (!mounted) return;
       if (_index == widget.length - 1) {
-        TrainerScope.of(context).store.recordSession();
+        TrainerScope.of(context).store
+          ..recordSession()
+          ..markVoiceDone();
         setState(() => _done = true);
         return;
       }
@@ -98,6 +103,41 @@ class _VoiceCountScreenState extends State<VoiceCountScreen> {
                       const Text('🎼', style: TextStyle(fontSize: 60)),
                       const SizedBox(height: 10),
                       Text('$_correct / ${widget.length}', style: TT.h1),
+                      const SizedBox(height: 6),
+                      Builder(
+                        builder: (context) {
+                          final ratio = roundRatio(
+                            right: _correct,
+                            expected: widget.length,
+                          );
+                          final bar = TrainerScope.of(
+                            context,
+                          ).store.passPercent;
+                          final pct = ratio == null ? 0 : ratioPercent(ratio);
+                          return Text(
+                            meetsPassBar(ratio, bar)
+                                ? tr(
+                                    '%$pct doğru · başarı ölçün %$bar: geçtin',
+                                    '$pct% right · your bar $bar%: passed',
+                                  )
+                                : tr(
+                                    '%$pct doğru · başarı ölçün %$bar: biraz daha',
+                                    '$pct% right · your bar $bar%: a bit more',
+                                  ),
+                            key: const Key('voices_pass'),
+                            textAlign: TextAlign.center,
+                            style: TT.title,
+                          );
+                        },
+                      ),
+                      if (_streak.best >= RoundStreak.opensAt)
+                        Text(
+                          tr(
+                            'En uzun serin: ${_streak.best} üst üste',
+                            'Longest streak: ${_streak.best} in a row',
+                          ),
+                          style: TT.small,
+                        ),
                       const SizedBox(height: 6),
                       Text(
                         tr(
@@ -161,6 +201,13 @@ class _VoiceCountScreenState extends State<VoiceCountScreen> {
                       : tr('Doğrusu $_answer ses', 'It was $_answer voices'),
                   style: TT.title,
                 ),
+                if (_frame == true && _streak.active) ...[
+                  const SizedBox(height: 10),
+                  StreakBanner(
+                    count: _streak.count,
+                    percent: ratioPercent(_correct / (_index + 1)),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),

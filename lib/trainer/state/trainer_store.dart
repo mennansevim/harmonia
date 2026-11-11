@@ -13,6 +13,7 @@ import '../domain/review_memory.dart';
 import '../domain/trainers.dart';
 import '../home/daily_route.dart';
 import '../koro/range_score.dart' show rangeScoreModelVersion;
+import '../ui/round_streak.dart' show passPercentChoices;
 
 /// Where the local document lives. Tests use [MemoryTrainerPersistence].
 abstract interface class TrainerPersistence {
@@ -216,6 +217,11 @@ class TrainerStore extends ChangeNotifier {
   /// `clapStyle`, which saved 0 even for learners who never picked.
   String? clapLook;
 
+  /// Success bar for the koro exercises, in percent of the round's events
+  /// (claps, melody notes) that must be right. Picked in Settings; 100 keeps
+  /// the original rule (every event right, nothing extra). Practice only.
+  int passPercent = 100;
+
   /// App language picked in Settings: 'tr', 'en', or null for the device's.
   String? language;
 
@@ -245,6 +251,15 @@ class TrainerStore extends ChangeNotifier {
   void markEchoDone(EchoStep kind) {
     echoLast = kind;
     echoDay = dayKey(now);
+    save();
+  }
+
+  /// Day key of the last finished voice step (a full voice-count round or a
+  /// measured range). "Done", not "measured": it ticks the route step only.
+  String? voiceDay;
+  bool get voicedToday => voiceDay == dayKey(now);
+  void markVoiceDone() {
+    voiceDay = dayKey(now);
     save();
   }
 
@@ -323,9 +338,11 @@ class TrainerStore extends ChangeNotifier {
     melodyEchoLevel = 0;
     clapLevel = 0;
     clapLook = null;
+    passPercent = 100;
     breathDay = null;
     echoLast = null;
     echoDay = null;
+    voiceDay = null;
     language = null;
     memory.clear();
     reviewDay = null;
@@ -609,9 +626,11 @@ class TrainerStore extends ChangeNotifier {
     'melodyEchoLevel': melodyEchoLevel,
     'clapLevel': clapLevel,
     'clapLook': clapLook,
+    'passPercent': passPercent,
     'breathDay': breathDay,
     'echoLast': echoLast?.id,
     'echoDay': echoDay,
+    'voiceDay': voiceDay,
     'language': language,
     'memoryModel': memoryModelVersion,
     'memory': {
@@ -743,9 +762,13 @@ class TrainerStore extends ChangeNotifier {
     melodyEchoLevel = (get<int>(doc, 'melodyEchoLevel') ?? 0).clamp(0, 99);
     clapLevel = (get<int>(doc, 'clapLevel') ?? 0).clamp(0, 99);
     clapLook = get<String>(doc, 'clapLook');
+    passPercent = passPercentChoices.contains(get<int>(doc, 'passPercent'))
+        ? get<int>(doc, 'passPercent')!
+        : 100;
     breathDay = get<String>(doc, 'breathDay');
     echoLast = EchoStepInfo.fromId(get<String>(doc, 'echoLast'));
     echoDay = get<String>(doc, 'echoDay');
+    voiceDay = get<String>(doc, 'voiceDay');
     memory.clear();
     // Another model version's half-lives mean something else: start over
     // rather than reinterpret them.

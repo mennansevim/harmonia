@@ -155,6 +155,58 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('a lower success bar passes a melody with one wrong note', (
+    tester,
+  ) async {
+    final store = memoryStore({
+      'onboardingDone': true,
+      'setupDone': true,
+      'passPercent': 60,
+    });
+    await store.load();
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+    late _Backend backend;
+    Navigator.of(tester.element(find.byType(HomeShell))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MelodyEchoScreen(
+          random: math.Random(4),
+          worker: FakeRecordingPitchWorker.new,
+          backendFactory: (reference) => backend = _Backend(reference),
+        ),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('echo_start')));
+    await tester.pump();
+    backend.nextClip(List.filled(32000, 0.0));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    await tester.pump();
+    final hz = [...backend.reference.frequenciesHz];
+    // The last note three semitones sharp: a wrong pitch, not an octave.
+    hz[hz.length - 1] *= math.pow(2, 3 / 12);
+    backend.nextClip(_sung(hz));
+    backend.playbackEnd.complete();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('echo_finish')));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+    expect(hz.length, inInclusiveRange(3, 5));
+    expect(
+      tester.widget<Text>(find.byKey(const Key('echo_status'))).data,
+      'Ezgiyi tuttun',
+    );
+    expect(store.melodyEchoLevel, 1);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   test('the echo level is read back from the saved document', () async {
     final store = memoryStore({'melodyEchoLevel': 3});
     await store.load();

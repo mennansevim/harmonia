@@ -1,6 +1,7 @@
 import { createOAuthHandler, googleExchange } from "../_shared/oauth_core.ts";
 import {
-  admin, anonKey, clientId, clientSecret, devDrive, driveWith, publicUrl,
+  admin, anonKey, clientId, clientSecret, devDrive, driveResultUrl, driveWith,
+  publicUrl,
   stateSecret, supabaseUrl,
 } from "../_shared/env.ts";
 
@@ -20,6 +21,7 @@ const handle = createOAuthHandler({
   driveWith,
   now: () => Date.now(),
   devConsent: !!devDrive,
+  resultUrl: driveResultUrl,
 });
 
 Deno.serve(handle);

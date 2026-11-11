@@ -79,6 +79,13 @@ Future<void> _toSing(WidgetTester tester) async {
   expect(find.text('SÖYLE'), findsOneWidget);
 }
 
+Future<void> _tapKey(WidgetTester tester, String key) async {
+  final finder = find.byKey(Key(key));
+  await tester.ensureVisible(finder);
+  await tester.pump();
+  await tester.tap(finder);
+}
+
 void main() {
   testWidgets('pitch diagnostic is opt-in, unscored and source-labelled', (
     tester,
@@ -115,14 +122,14 @@ void main() {
     expect(store.isComplete(node.id), isFalse);
 
     backend.nextClip(_noise(2));
-    await tester.tap(find.byKey(const Key('sing_calibrate')));
+    await _tapKey(tester, 'sing_calibrate');
     await tester.pump(const Duration(milliseconds: 5));
     await tester.pumpAndSettle();
     expect(target, isNotNull);
     expect(find.byKey(const Key('sing_start')), findsOneWidget);
 
     backend.nextClip(_answer(target!.frequencyHz));
-    await tester.tap(find.byKey(const Key('sing_start')));
+    await _tapKey(tester, 'sing_start');
     await tester.pump(const Duration(milliseconds: 5));
     expect(player.calls, contains('play'));
     player.completion.complete();
@@ -174,7 +181,7 @@ void main() {
       ),
     );
     await _toSing(tester);
-    await tester.tap(find.byKey(const Key('sing_calibrate')));
+    await _tapKey(tester, 'sing_calibrate');
     await tester.pumpAndSettle();
     expect(find.textContaining('bu cihazda başlatılamadı'), findsOneWidget);
     expect(find.byKey(const Key('lesson_next')), findsOneWidget);
@@ -206,10 +213,10 @@ void main() {
     );
     await _toSing(tester);
     backend.nextClip(_noise(2));
-    await tester.tap(find.byKey(const Key('sing_calibrate')));
+    await _tapKey(tester, 'sing_calibrate');
     await tester.pump(const Duration(milliseconds: 5));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('sing_start')));
+    await _tapKey(tester, 'sing_start');
     await tester.pump(const Duration(milliseconds: 5));
     expect(player.calls, contains('play'));
 
@@ -262,11 +269,11 @@ void main() {
     await _toSing(tester);
     expect(find.byKey(const Key('sing_target')), findsOneWidget);
     backend.nextClip(_noise(2));
-    await tester.tap(find.byKey(const Key('sing_calibrate')));
+    await _tapKey(tester, 'sing_calibrate');
     await tester.pump(const Duration(milliseconds: 5));
     await tester.pumpAndSettle();
     backend.nextClip(clip(target!.frequencyHz));
-    await tester.tap(find.byKey(const Key('sing_start')));
+    await _tapKey(tester, 'sing_start');
     await tester.pump(const Duration(milliseconds: 5));
     player.completion.complete();
     await tester.pump(const Duration(milliseconds: 20));

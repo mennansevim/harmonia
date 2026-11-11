@@ -16,6 +16,7 @@ import '../home/daily_route.dart';
 import '../state/trainer_store.dart';
 import '../stats/stats_tab.dart';
 import '../ui/kit.dart';
+import '../ui/round_streak.dart';
 import '../prepare/mic_check_screen.dart';
 import 'membership_screen.dart';
 import '../../domain/audio/mic_check.dart';
@@ -328,6 +329,27 @@ class SettingsTab extends StatelessWidget {
                       (m) => tr('$m dk', '$m min'),
                       (m) => store
                         ..dailyMinutes = m
+                        ..save(),
+                    ),
+                  ),
+                  _Item(
+                    key: const Key('settings_pass_percent'),
+                    icon: Ic.percent,
+                    title: tr('Başarı ölçüsü', 'Success bar'),
+                    value: '%${store.passPercent}',
+                    onTap: () => _pick<int>(
+                      context,
+                      tr(
+                        'Başarı ölçüsü · egzersizlerde doğru oranı',
+                        'Success bar · share right in exercises',
+                      ),
+                      passPercentChoices,
+                      store.passPercent,
+                      (p) => p == 100
+                          ? tr('%100 · hepsi doğru', '100% · all right')
+                          : '%$p',
+                      (p) => store
+                        ..passPercent = p
                         ..save(),
                     ),
                   ),

@@ -19,6 +19,7 @@ import '../app/scope.dart';
 import '../ui/applause_burst.dart';
 import '../ui/kit.dart';
 import '../ui/rhythm_track.dart';
+import '../ui/round_streak.dart';
 import 'aksak_patterns.dart';
 import 'clap_stage.dart';
 import 'your_turn.dart';
@@ -27,35 +28,100 @@ enum RhythmFamily { western, turkish }
 
 /// One rhythm to clap: onsets in beats at [bpm] beats per minute.
 class ClapRhythm {
-  const ClapRhythm(this.id, this.title, this.family, this.beats, this.bpm);
+  const ClapRhythm(
+    this.id,
+    this.title,
+    this.family,
+    this.beats,
+    this.bpm, {
+    this.barBeats,
+    this.closing = false,
+  });
   final String id;
   final String title;
   final RhythmFamily family;
   final List<double> beats;
   final double bpm;
 
+  /// One bar in beats when the rhythm repeats bar by bar, else null (it is
+  /// then never lengthened). [closing]: a last downbeat after the final bar
+  /// (the aksak drafts end on the next bar's "one").
+  final double? barBeats;
+  final bool closing;
+
   List<int> get onsetsMs => [for (final b in beats) (b * 60000 / bpm).round()];
 
-  factory ClapRhythm.of(RhythmPattern p, RhythmFamily family) => ClapRhythm(
+  factory ClapRhythm.of(
+    RhythmPattern p,
+    RhythmFamily family, {
+    double? barBeats,
+    bool closing = false,
+  }) => ClapRhythm(
     p.exercise.exercise.id,
     p.title,
     family,
     p.exercise.protocol.rhythmOnsetsBeats,
     p.exercise.protocol.tempoBpm,
+    barBeats: barBeats,
+    closing: closing,
   );
+
+  List<double> _bars(List<double> one, double bar, int n) => [
+    for (var k = 0; k < n; k++)
+      for (final b in one) b + k * bar,
+    if (closing) n * bar,
+  ];
+
+  /// The same rhythm with whole bars added until it has at least
+  /// [minClaps] claps. Unchanged when it is long enough, has no bar, or its
+  /// claps do not repeat bar by bar (nothing is guessed).
+  ClapRhythm extendedTo(int minClaps) {
+    final bar = barBeats;
+    if (bar == null || bar <= 0 || beats.length >= minClaps) return this;
+    final one = [
+      for (final b in beats)
+        if (b < bar) b,
+    ];
+    if (one.isEmpty) return this;
+    var n = ((closing ? beats.last : beats.last + 1e-9) / bar).ceil();
+    if (!_sameBeats(_bars(one, bar, n), beats)) return this;
+    var out = beats;
+    while (out.length < minClaps && n < 32) {
+      out = _bars(one, bar, ++n);
+    }
+    return ClapRhythm(
+      id,
+      title,
+      family,
+      List.unmodifiable(out),
+      bpm,
+      barBeats: bar,
+      closing: closing,
+    );
+  }
+
+  static bool _sameBeats(List<double> a, List<double> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if ((a[i] - b[i]).abs() > 1e-9) return false;
+    }
+    return true;
+  }
 }
 
 /// Developer drafts, like the patterns they extend; not educator-approved.
 /// Western: the rhythm-echo drafts plus tresillo, son clave and a waltz.
 /// Turkish: the aksak drafts plus sofyan (düm – te ke).
 List<ClapRhythm> get clapRhythms => [
-  for (final p in draftRhythmPatterns) ClapRhythm.of(p, RhythmFamily.western),
+  for (final p in draftRhythmPatterns)
+    ClapRhythm.of(p, RhythmFamily.western, barBeats: 4),
   ClapRhythm(
     'draft-clap-tresillo',
     tr('Tresillo (3+3+2)', 'Tresillo (3+3+2)'),
     RhythmFamily.western,
     const [0, 1.5, 3, 4, 5.5, 7],
     90,
+    barBeats: 4,
   ),
   ClapRhythm(
     'draft-clap-son-clave',
@@ -63,6 +129,7 @@ List<ClapRhythm> get clapRhythms => [
     RhythmFamily.western,
     const [0, 1.5, 3, 5, 6],
     100,
+    barBeats: 8,
   ),
   ClapRhythm(
     'draft-clap-waltz',
@@ -70,14 +137,23 @@ List<ClapRhythm> get clapRhythms => [
     RhythmFamily.western,
     const [0, 1, 2, 3, 4, 5],
     120,
+    barBeats: 3,
   ),
-  for (final p in draftAksakPatterns) ClapRhythm.of(p, RhythmFamily.turkish),
+  // Two bars plus the closing downbeat: one bar is half the last onset.
+  for (final p in draftAksakPatterns)
+    ClapRhythm.of(
+      p,
+      RhythmFamily.turkish,
+      barBeats: p.exercise.protocol.rhythmOnsetsBeats.last / 2,
+      closing: true,
+    ),
   ClapRhythm(
     'draft-clap-sofyan',
     tr('Sofyan (4/4: düm – te ke)', 'Sofyan (4/4: düm – te ke)'),
     RhythmFamily.turkish,
     const [0, 2, 3, 4, 6, 7],
     90,
+    barBeats: 4,
   ),
 ];
 
@@ -129,6 +205,27 @@ List<ClapRhythm> get clapRhythmsEasyToHard {
   });
   return [for (final e in all) e.$2];
 }
+
+/// Fewest claps on ladder level [level] (0-based): the rhythm grows by whole
+/// bars until it has this many, and never has fewer than the level before.
+int clapLadderMinClaps(int level) => 4 + level ~/ 2;
+
+/// The clap ladder: [clapRhythmsEasyToHard], each rhythm lengthened by whole
+/// bars so the clap count grows with the level.
+List<ClapRhythm> get clapLadder {
+  final out = <ClapRhythm>[];
+  var previous = 0;
+  for (final (i, r) in clapRhythmsEasyToHard.indexed) {
+    final x = r.extendedTo(math.max(clapLadderMinClaps(i), previous));
+    out.add(x);
+    previous = x.beats.length;
+  }
+  return out;
+}
+
+/// From this ladder level (0-based) on the rhythm is shown without dots:
+/// no beat dots while it plays, no reference/you track; ears only.
+int clapDotsHiddenFrom(int ladderLength) => ladderLength ~/ 2;
 
 /// Free-tempo claps (no metronome in the learner's turn) drift, so the first
 /// clap is the anchor and, when the learner clapped exactly as many times as
@@ -429,7 +526,7 @@ class ClapRhythmScreen extends StatefulWidget {
 
 class _ClapRhythmScreenState extends State<ClapRhythmScreen>
     with TickerProviderStateMixin {
-  late final List<ClapRhythm> _ladder = clapRhythmsEasyToHard;
+  late final List<ClapRhythm> _ladder = clapLadder;
   late int _level;
   late ClapRhythm _rhythm;
   final ClapCue _cue = ClapCue();
@@ -447,6 +544,7 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
   double? _spanRatio;
   int _run = 0;
   int _cheers = 0;
+  final RoundStreak _streak = RoundStreak();
 
   @override
   void initState() {
@@ -583,7 +681,13 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
         if (!mounted || run != _run || _step != _Step.yourTurn) return;
         _bang();
         setState(() => _claps.add(ms));
-        _armFinish(run);
+        // Every clap is in: judge now, so a sound after the last clap
+        // (an echo, a stray clap) is never counted as extra.
+        if (_claps.length >= _rhythm.onsetsMs.length) {
+          _judge(run);
+        } else {
+          _armFinish(run);
+        }
       });
     } catch (_) {
       if (mounted) setState(() => _step = _Step.denied);
@@ -644,6 +748,7 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
         store.save();
       }
     }
+    if (result != null) _streak.record(passed);
     setState(() {
       _result = result;
       _spanRatio = clapSpanRatio(reference, _claps.take(256).toList());
@@ -652,11 +757,20 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
     });
   }
 
+  double? _ratio(RhythmAnalysisResult? r) => r == null
+      ? null
+      : roundRatio(
+          right: r.matchedCount,
+          expected: _rhythm.onsetsMs.length,
+          extra: r.extraCount,
+        );
+
+  /// The learner's success bar (Settings). At 100 % this is the original
+  /// rule: every clap matched, none missing, none extra.
   bool _passed(RhythmAnalysisResult? r) =>
-      r != null &&
-      r.matchedCount == _rhythm.onsetsMs.length &&
-      r.missedCount == 0 &&
-      r.extraCount == 0;
+      meetsPassBar(_ratio(r), TrainerScope.read(context).store.passPercent);
+
+  bool get _dots => _level < clapDotsHiddenFrom(_ladder.length);
 
   void _moveTo(int level) {
     _run++;
@@ -757,8 +871,28 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
                           style: TT.small,
                         ),
                       ],
+                      if (_step == _Step.result &&
+                          result != null &&
+                          _streak.active &&
+                          _passed(result)) ...[
+                        const SizedBox(height: 14),
+                        StreakBanner(
+                          count: _streak.count,
+                          percent: ratioPercent(_ratio(result)!),
+                        ),
+                      ],
                       const SizedBox(height: 20),
-                      if (_step == _Step.result || _step == _Step.yourTurn)
+                      if (!_dots)
+                        Text(
+                          tr(
+                            'İleri seviye: noktalar yok, yalnız kulağınla.',
+                            'Advanced level: no dots, ears only.',
+                          ),
+                          key: const Key('clap_ears_only'),
+                          textAlign: TextAlign.center,
+                          style: TT.small,
+                        )
+                      else if (_step == _Step.result || _step == _Step.yourTurn)
                         _ClapCompare(
                           reference: r.onsetsMs,
                           claps: _claps,

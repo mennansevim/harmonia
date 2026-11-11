@@ -9,7 +9,9 @@ TrainerPitchSingSession createMobileTrainerPitchSingSession(
   TrainerPitchSingTarget target,
 ) => TrainerPitchSingSession(
   target: target,
-  capture: PluginAudioLabBackend(),
+  // Live PCM only feeds the display-only pitch hint; the owned WAV and its
+  // analysis are unchanged.
+  capture: PluginAudioLabBackend(livePcm: true),
   referencePlayer: JustAudioClipPlayer(),
   worker: IsolateRecordingPitchWorker(),
 );

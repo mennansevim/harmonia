@@ -5346,3 +5346,112 @@ Kullanıcı kararı: sıkıştıralım.
   analyze temiz, **1612 test geçti ve 6 opt-in test skip edildi**.
 - Gerçek pilot, kapasite, ücret, talep, güncel mağaza/vergi, ödeme isteği,
   hukuk/fiyat onayı yoktur. Agora değiştirilmedi; API/ödeme/commit/push/deploy yok.
+
+## 2026-11-11 — Koro: başarı ölçüsü, seri modu, alkış ritmi uzunluğu
+
+- `lib/trainer/ui/round_streak.dart`: `roundRatio` (doğru ÷ beklenen+fazla),
+  `meetsPassBar`, `passPercentChoices` [60,70,80,90,100], ekran içi
+  `RoundStreak` (2 üst üste ile açılır) ve `StreakBanner`.
+- `TrainerStore.passPercent` (varsayılan 100; listede olmayan değer 100'e
+  döner). Ayarlar > "Başarı ölçüsü" seçicisi.
+- Alkışla ritim: beklenen sayıda alkış gelince mikrofon kapanır ve hemen
+  değerlendirilir (sondaki ses fazla sayılmaz). `clapLadder`: kolaydan zora
+  sıra korunur; `ClapRhythm.extendedTo` tam ölçü ekler, aksakta kapanış
+  vuruşunu korur, ölçüye göre tekrarlamayan ritme dokunmaz. Seviye başına en az
+  `4 + seviye ~/ 2` alkış ve öncekinden az değil: 4,6,7,7,7,9,9,9,10,12,15,15.
+  `clapDotsHiddenFrom` = merdivenin yarısı (seviye 7+): nokta/izler gizli.
+  `clapLevel` sırası değişmedi.
+- Ezgi tekrarı: doğru nota ÷ hizalama adımları (yanlış oktav ve fazla nota
+  aleyhte). Ses sayma: soru başına seri, sonuçta yüzde ve başarı ölçüsü.
+- Testler: `test/trainer/clap_streak_test.dart` (yeni), `melody_echo_test.dart`
+  +1. Tam kalite kapısı: format 481/0, analyze temiz, **1631 test + 6 skip**
+  geçti (aynı klasördeki Bugün ekranı oturumunun değişiklikleri dahil; ilk
+  koşuda goal_onboarding testi bir kez düştü, tek başına ve tekrar koşuda geçti).
+- Sınırlar: gerçek cihaz/mikrofon denemesi yok; eşik ve uzunluklar benchmark
+  değil. `RhythmImitationScreen` (ritim tekrarı/aksak) ve Dinle ve söyle bu
+  ölçü ve seriyi kullanmıyor. Commit yok.
+
+## 2026-11-11 — Bugün kartı yeniden tasarım ve adım atlama
+
+- İstek: bugün hangi egzersizlerin/derslerin yapılacağı belli olsun; ders
+  başladıktan sonra egzersizler arasında "bu dersi atla" denebilsin; tasarım
+  iyileşsin.
+- `lib/trainer/home/today_steps.dart`: `TodayStep` (ad, açıklama, ikon, bugün
+  yapıldı mı, sayfası), `walkToday` (ilk açık adımdan ya da dokunulan adımdan
+  sırayla yürür) ve `TodayStepFrame` (sayfanın altında "ADIM n/N · Sırada: X"
+  şeridi ve "Atla"/"Sıradaki"/"Bitir" düğmesi). Geri/kapat yürüyüşü bitirir;
+  adım o arada yapıldıysa ya da sayfa "devam" (true) dediyse sıradakine geçer.
+- `home_shell.dart`: `todaySteps` rotanın adımlarını tek listede kurar; kart
+  bu listeyi numaralı satırlar, "Şimdi" işareti, ince ilerleme çubuğu ve tek
+  ana düğmeyle gösterir ("Devam et · Ses" gibi). Halka süsleri metnin üstüne
+  bindiği için kaldırıldı; ayrı adım kartları kaldırıldı (`route_*` anahtarları
+  satırlarda duruyor).
+- `LessonFlow`: yürüyüş içindeyken "Devam et"/kapı tekrarı sayfayı yerinde
+  değiştirir (`TodayStepFrame.swap`), böylece yürüyüş adımını kaybetmez.
+- `ReviewSession`: tekrar kartları tek sayfada (kartlar → özet), yürüyüş onu
+  bekleyebilir. `startReview` aynı sayfayı açar.
+- `TrainerStore.voiceDay/voicedToday/markVoiceDone`: "Kaç ses" turunun sonu ve
+  ölçülmüş ses aralığı ses adımını bugün için tamamlar (ölçüm değil, işaret).
+- Testler: `test/trainer/today_steps_test.dart` (adlar ve "Şimdi", atla ile
+  üç adımı gezip hiçbir şeyi işaretlememe, dokunulan adımdan başlama, nefes
+  bitince "Derse başla", `voiceDay` kalıcılığı). Nefes duraklatma testi küçük
+  test ekranında saati geri kaydırır (şerit yüksekliği yüzünden).
+- Kalite kapısı: format temiz, analyze temiz, 1631 test geçti, 6 atlandı
+  (aynı klasördeki koro egzersizi oturumunun o anki değişiklikleri dahil).
+- Sınırlar: gerçek cihazda denenmedi. İsteğe bağlı `screenshot_tour_test`
+  ders tanıtımında takılıyor; bu değişiklikten önceki ders akışı
+  değişikliklerine göre güncellenmemiş, bu işte düzeltilmedi. Commit yok.
+
+### 2026-11-11 · Nota eğitimi "Söyle" kartı canlandırıldı (PitchSingCard)
+- Yeni `lib/trainer/learn/pitch_sing_card.dart`: ikonlu Dinle→Bekle→Söyle→Kontrol çubuğu (aktif adım büyür/renklenir), dinleme/söyleme boyunca `AudioReactiveOrb` canlı seviye, Söyle aşamasında `LivePitchTracker` ile canlı Pes–Tiz göstergesi (yalnız görüntü; eşiksiz, yanlış oktavda işaret yok), aynı oktavda ölçülen denemede küçük kutlama + yön geri bildirimi; "İstersen dene, istersen atla" ve PUANSIZ etiketi.
+- Ölçüm/puan değişmedi: sonuç hâlâ tüm kayıt analizinden, `scoringEnabled=false`, ilerlemeye yazılmaz. Kutlama başarı değil "ses ölçüldü" anlamında; yanlış oktav/ölçülemeyen denemede yok. Reduced motion: orb durur, geçişler anında.
+- Mobil kompozisyon `PluginAudioLabBackend(livePcm: true)` oldu (canlı ipucu için; WAV/analiz aynı).
+- Testler: `test/trainer/pitch_sing_card_test.dart` (4), mevcut sing UI testleri `ensureVisible` ile uyarlandı. `dart tool/quality_check.dart` geçti (1635 test).
+- Sınır: gerçek cihazda/mikrofonla doğrulanmadı; livePcm yolunun bu ekranda gerçek cihaz davranışı ve canlı YIN ipucunun doğruluğu bekliyor.
+
+## 2026-11-11 — iOS IPA 1.0.23+23
+
+- `pubspec.yaml` 1.0.22+22 → 1.0.23+23; önceki IPA `build/ios/ipa-1.0.22+22/`.
+  Kaynak: commit edilmemiş çalışma ağacı (Söyle kartı PitchSingCard, Bugün ekranı ve koro alıştırma değişiklikleri dahil).
+- `flutter build ipa --release --dart-define=RESONIA_CHANNEL=beta --dart-define=SUPABASE_URL=… --dart-define=SUPABASE_KEY=<publishable>`
+  (`manageAppVersionAndBuildNumber=false`) exit 0.
+- `build/ios/ipa/Vocalart.ipa` 36656298 byte, SHA-256 `3acc353cc6b7a060cf3d13470c5ec9954c013c6605cc4798b19689ead49c4f78`.
+  `verify_ios_ipa.py`: passed — 1.0.23 (23), Apple Distribution L3Z9U2B39K, 12 privacy manifest.
+- Upload, TestFlight ve fiziksel cihaz denemesi yapılmadı. Sürüm artışı commit'siz.
+
+## 2026-11-12 — Drive bağlama callback'i ham HTML gösteriyordu
+
+- Gerçek cihaz (iPhone, 1.0.23) raporu: Drive bağlandıktan sonra tarayıcı
+  `…supabase.co/functions/v1/drive-oauth/callback` sayfasını kaynak metin olarak
+  gösterdi ve `callback.txt` indirmeyi önerdi. Sebep: barındırılan Supabase,
+  Edge Function'ın `text/html` yanıtını `text/plain` olarak sunuyor; yerel
+  yığında görünmüyordu.
+- Düzeltme: `oauth_core.ts` `resultUrl` verilince callback sonucu 303 ile
+  statik sayfaya yollar (`?durum=ok|sure|yetki|izin|hata`; URL'de koro adı ve
+  e-posta yok). `env.ts`: varsayılan `https://vocalart.app/drive.html`,
+  `DRIVE_RESULT_URL` ile değişir; yerel dev-drive yığını satır içi sayfada
+  kalır. Yeni `site/drive.html` (TR/EN, noindex).
+- Kontrol: `deno check` temiz. `media_test.ts`'e yönlendirme senaryoları
+  eklendi ama ÇALIŞTIRILMADI (Docker/yerel Supabase kapalı). Dart kodu
+  değişmedi.
+- Sınır: canlıda değil — `drive-oauth` fonksiyon deploy'u ve `site/` Cloudflare
+  Pages yayını kullanıcı yetkisi bekliyor; sıra önce site, sonra fonksiyon.
+  Ekran görüntüsündeki denemenin Drive'ı gerçekten bağlayıp bağlamadığı
+  doğrulanmadı (uygulamadaki Drive satırından bakılmalı). Commit yok.
+
+## 2026-11-12 — HUM-01a eğitimci uzmanlığı doğrulama sınırı
+
+- `HumanReviewEducatorQualification`; educator/qualification, exact specialty,
+  opaque verifier/evidence, rubrik sürümü, UTC validity ve revocation taşır.
+- `permits` hedef/eğitimci/zamanı exact değerlendirir. Konservatuvar işitme,
+  koro, şan ve çalgı uzmanlığı birbirine otomatik yetki vermez.
+- `HumanReviewQualificationAssessment`, HUM-04 atamasında qualification ve
+  educator eşleşmesi, doğrulama sonrası başlangıç, expiry/revocation ve erişim
+  penceresini fail-closed denetler; blocker kümesi immutable'dır.
+- Unavailable gateway backend yokken qualification döndürmez. 8 yeni
+  adversarial test + HUM-04a regresyonları olmak üzere hedefli 16 test geçti;
+  scoped analyze temiz.
+- Bu yerel sözleşme gerçek kimlik, belge, pedagojik yetkinlik veya insan
+  yazarlığı kanıtı değildir. Gerçek doğrulayıcı/eğitimci, evidence storage,
+  RBAC/audit, sözleşme/ücret ve pilot dış kapıları açık. API/ödeme/commit/push/
+  deploy yok; Agora değiştirilmedi.

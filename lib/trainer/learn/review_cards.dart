@@ -62,28 +62,48 @@ int daysUntilDue(ItemMemory m, DateTime now) {
 
 /// Runs today's review round and shows when each card comes back.
 Future<void> startReview(BuildContext context) async {
-  final scope = TrainerScope.read(context);
-  final store = scope.store;
-  final cards = store.dueReview;
-  final questions = reviewQuestions(store, cards);
-  if (questions.isEmpty) return;
-  await Navigator.of(context).push<void>(
-    MaterialPageRoute(
-      builder: (routeContext) => QuizView(
-        title: tr('Tekrar kartları', 'Review cards'),
-        questions: questions,
-        allowRetry: false,
-        onFinished: (summary) {
-          store.markReviewDone();
-          Navigator.of(routeContext).pushReplacement(
-            MaterialPageRoute<void>(
-              builder: (_) => ReviewEnd(summary: summary),
-            ),
-          );
-        },
-      ),
-    ),
-  );
+  final store = TrainerScope.read(context).store;
+  if (reviewQuestions(store, store.dueReview).isEmpty) return;
+  await Navigator.of(
+    context,
+  ).push<void>(MaterialPageRoute(builder: (_) => const ReviewSession()));
+}
+
+/// Today's review round in one page: the cards, then [ReviewEnd]. One route,
+/// so today's route walk can await it like any other step.
+class ReviewSession extends StatefulWidget {
+  const ReviewSession({super.key});
+  @override
+  State<ReviewSession> createState() => _ReviewSessionState();
+}
+
+class _ReviewSessionState extends State<ReviewSession> {
+  List<QuizQuestion>? _questions;
+  QuizSummary? _summary;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_questions == null) {
+      final store = TrainerScope.read(context).store;
+      _questions = reviewQuestions(store, store.dueReview);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final summary = _summary;
+    if (summary != null) return ReviewEnd(summary: summary);
+    return QuizView(
+      title: tr('Tekrar kartları', 'Review cards'),
+      questions: _questions!,
+      allowRetry: false,
+      onFinished: (summary) {
+        TrainerScope.read(context).store.markReviewDone();
+        setState(() => _summary = summary);
+      },
+    );
+  }
 }
 
 class ReviewEnd extends StatelessWidget {

@@ -1,5 +1,51 @@
 # Resonia — Current Roadmap
 
+**2026-11-12 — HUM-01a eğitimci uzmanlığı doğrulama sınırı:** Eğitimciyi
+yalnız istemci token'ı veya kendi beyanıyla “doğrulanmış” saymayan saf domain
+sözleşmesi eklendi. Opaque kanıt/verifier/rubrik referansı, UTC doğrulama ve
+geçerlilik penceresi ile geri çekme sınırı taşınır; konservatuvar işitme, koro,
+şan ve çalgı uzmanlıkları birbirine sessizce yetki vermez. Atama; eğitimci ve
+qualification token'ına, hedef uzmanlığa ve doğrulama penceresine birebir
+uymalı; erişim qualification süresi veya geri çekme anını aşamaz. Backend
+yokken gateway fail-closed. 8 yeni adversarial test ve HUM-04a regresyonları
+hedefli geçti; scoped analyze temiz. Bu kod kimliği, diplomayı, öğretme
+yetkinliğini veya insan yazarlığını doğrulamaz; gerçek doğrulayıcı, kanıt,
+RBAC/audit ve eğitimci pilotu dış kapıdır.
+
+**2026-11-12 — Drive bağlama sonuç sayfası (kod; canlıda değil):** Gerçek
+cihazda Drive bağlama sonrası tarayıcı callback'in HTML kaynağını metin olarak
+gösterdi (barındırılan Supabase fonksiyon HTML'ini `text/plain` sunuyor).
+Callback artık sonucu `https://vocalart.app/drive.html?durum=…` statik
+sayfasına 303 ile yollar; yeni `site/drive.html`. Sınır: `deno check` temiz,
+fonksiyon testleri çalıştırılmadı (yerel Supabase kapalı); site yayını ve
+`drive-oauth` deploy'u kullanıcı yetkisi bekliyor. Commit yok.
+
+**2026-11-11 — Bugün kartı: adımlar adıyla, adım atlama (kod + test):**
+Bugün kartı günün bütün adımlarını numaralı ve gerçek adıyla listeler (ör.
+"Nota: Başlarken", "Ses aralığı testi"); sıradaki adım "Şimdi" ile işaretli,
+ilerleme "1/3 tamamlandı" ile gösterilir, eski ayrı adım kartları kaldırıldı.
+"Çalışmaya başla" artık rotanın bütün adımlarını (nefes → tekrar kartları →
+ders → yankı → ses) sırayla açar; her adımın altında "ADIM 2/3 · Sırada: Ses"
+şeridi ve "Atla" vardır. Herhangi bir açık adıma dokununca akış oradan başlar.
+Atlamak yapmak sayılmaz (iz, XP, seri yazılmaz). Ses adımı artık tam bir
+"Kaç ses" turu veya ölçülmüş aralıkla `voiceDay` olarak tamamlanır. Sınır:
+gerçek cihazda denenmedi; mikrofonlu adımlar kendi başlangıç ekranında açılır,
+mikrofon kendiliğinden açılmaz. Commit yok.
+
+**2026-11-11 — Koro egzersizleri: başarı ölçüsü, seri, uzayan alkış ritmi (kod + test):**
+Alkışla ritim, ritmin alkış sayısına ulaşınca hemen değerlendirir; sondan gelen
+yankı/fazla alkış artık "fazla" sayılmaz. Ayarlar'a **Başarı ölçüsü** (%60–100)
+eklendi; doğru oranı = doğru olay ÷ (beklenen + fazla). Alkışla ritim, ezgi
+tekrarı (yanlış oktav hâlâ doğru sayılmaz) ve ses sayma bu ölçüyü kullanır.
+Varsayılan %100 eski "hepsi doğru" kuralıdır; ölçüyü kullanıcı seçer.
+Merdivenin ikinci yarısında (seviye 7+) nokta/izler gizlenir, yalnız kulakla
+çalışılır. Ritimler tam ölçü eklenerek uzar (4→15 alkış, azalmadan). Üst üste
+2+ başarıda ekranda seri bandı açılır: seri sayısı, teşvik mesajı ve turun
+yüzdesi. Seri yalnız ekran içi bellektir; günlük seri/XP/ustalık değişmez.
+Sınırlar: gerçek cihaz ve mikrofonla denenmedi. Eşik ve uzunluk değerleri
+benchmark değil, ürün tercihi. Eski ritim tekrarı/aksak ekranı
+(`RhythmImitationScreen`) ve Dinle ve söyle bu ölçüyü kullanmıyor.
+
 **2026-11-11 — HUM-07a kapasite ve birim maliyet stres kapısı:** Plus'ın
 “ayda 1 hak / 3 iş günü” hipotezini satış vaadine çevirmeden değerlendiren saf
 domain modeli eklendi. Talep; aktif abone, hak ve kullanım baz puanından yukarı
@@ -1627,7 +1673,7 @@ Durum sözlüğü: **Planlandı → Geliştiriliyor → Kod-test tamamlandı →
 | J. Sonuçlar / gelişim | Geliştiriliyor | Sonuç v2 + katı `fromJson`; **yerel geçmiş (CORE-05): attempt ID tekilleştirme, çakışmada üzerine yazmama, açık kapasite, seri atomik yazma, bozuk dosyayı koruma; geçmiş ekranı (aynı cohort'ta ≥3 geçerli deneme yoksa “bilinmiyor”), tek/toplu silme**; ritim sonuçları `touch` kaynağıyla kaydediliyor | Upload/consent kısmı (DATA-03, backend) | — |
 | K. Offline / hesap / backend | Geliştiriliyor | Atomik yerel JSON store + misafir profil + yerel sonuç geçmişi; DATA-03b tek-commit toplu import, attempt-id dedup/conflict ve kapasite raporu (tamamen offline) | Backend ADR (DATA-01), sync/outbox (DATA-02), sunucu consent/upload | Backend hesabı/maliyet onayı |
 | L. AI koç | Geliştiriliyor | **Girdi/çıktı sözleşmesi, katı doğrulayıcı, zaman aşımı + yedek, 12 yerel eval (AI-02a); canlı çağrı yok** | AI-01 sunucu gateway, AI-03 gerçek model eval, UI bağlantısı | Ücretli API onayı, gateway |
-| M. Plus eğitimci | Geliştiriliyor | HUMAN_REVIEW tasarımı; HUM-02a yerel draft/önizleme; HUM-03a in-memory hak ledger; HUM-04a atama/yorum; HUM-05a öğrenci teslim/açıklama/push; HUM-06a hizmet operasyonları/QA/itiraz; HUM-07a kapasite/birim maliyet stres kapısı | HUM-01, HUM-02b, HUM-03b, HUM-04b, HUM-05b, HUM-06b, HUM-07b | Backend kimlik/yetki/audit, gerçek eğitimci kapasitesi ve QA, kayıt/silme, hukuk/fiyat onayı, notification transport, kalıcı transaction/ödeme |
+| M. Plus eğitimci | Geliştiriliyor | HUMAN_REVIEW tasarımı; HUM-01a uzmanlık doğrulama sınırı; HUM-02a yerel draft/önizleme; HUM-03a in-memory hak ledger; HUM-04a atama/yorum; HUM-05a öğrenci teslim/açıklama/push; HUM-06a hizmet operasyonları/QA/itiraz; HUM-07a kapasite/birim maliyet stres kapısı | HUM-01b, HUM-02b, HUM-03b, HUM-04b, HUM-05b, HUM-06b, HUM-07b | Backend kimlik/yetki/audit, gerçek doğrulayıcı/eğitimci kapasitesi ve QA, kayıt/silme, hukuk/fiyat onayı, notification transport, kalıcı transaction/ödeme |
 | N. İleri konservatuvar | Planlandı | — | CONS-03–05 | Güncel resmî kaynak, eğitimci rubriği |
 | O. Koro | Planlandı | Route politikası: hoparlörde rehberli parti desteklenmez | CHOIR-01–05 | Kulaklıklı cihaz spike, eğitimci |
 | P. Abonelik / haklar | Planlandı | Ayarlarda “satın alma yok” bilgisi | PAY-01–03 | Mağaza hesabı, sandbox, canlı ödeme onayı |
@@ -1975,3 +2021,10 @@ Kod yazmaya başlamadan önce `PRODUCT_SPEC.md`, `ARCHITECTURE.md` ve `DECISIONS
 ## 2026-10-31 — Legato ve isim araştırması (uygulama değişikliği yok)
 
 Kullanıcı isteğiyle güncel Trainer/Choir kaynakları Legato'nun resmi mağaza ve ürün sayfalarıyla karşılaştırıldı. Rapor: [Legato ve isim araştırması](docs/research/2026-10-31-legato-and-naming.md). Seçili isimler için TR/US Apple Search API sonuçları aynı klasörde JSON olarak saklandı. Canlı perde/insan sesi doğrulaması, eser bazlı süre günlüğü ve cihazlar arası devamlılık öncelik önerileridir; uygulanmış özellik veya kabul edilmiş yeni kapsam değildir. Uygulama kodu, skor kapıları ve mevcut kullanıcı değişiklikleri değiştirilmedi. Bu araştırmada uygulama kurulmadı, cihaz testi veya test paketi çalıştırılmadı.
+
+### 2026-11-11 · Nota eğitimi "Söyle" kartı canlandırıldı (PitchSingCard)
+- Yeni `lib/trainer/learn/pitch_sing_card.dart`: ikonlu Dinle→Bekle→Söyle→Kontrol çubuğu (aktif adım büyür/renklenir), dinleme/söyleme boyunca `AudioReactiveOrb` canlı seviye, Söyle aşamasında `LivePitchTracker` ile canlı Pes–Tiz göstergesi (yalnız görüntü; eşiksiz, yanlış oktavda işaret yok), aynı oktavda ölçülen denemede küçük kutlama + yön geri bildirimi; "İstersen dene, istersen atla" ve PUANSIZ etiketi.
+- Ölçüm/puan değişmedi: sonuç hâlâ tüm kayıt analizinden, `scoringEnabled=false`, ilerlemeye yazılmaz. Kutlama başarı değil "ses ölçüldü" anlamında; yanlış oktav/ölçülemeyen denemede yok. Reduced motion: orb durur, geçişler anında.
+- Mobil kompozisyon `PluginAudioLabBackend(livePcm: true)` oldu (canlı ipucu için; WAV/analiz aynı).
+- Testler: `test/trainer/pitch_sing_card_test.dart` (4), mevcut sing UI testleri `ensureVisible` ile uyarlandı. `dart tool/quality_check.dart` geçti (1635 test).
+- Sınır: gerçek cihazda/mikrofonla doğrulanmadı; livePcm yolunun bu ekranda gerçek cihaz davranışı ve canlı YIN ipucunun doğruluğu bekliyor.

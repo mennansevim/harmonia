@@ -134,6 +134,22 @@ Deno.test("drive connect: only the conductor, only with a valid state", async ()
   assertEquals(wrongUser.status, 403);
   await wrongUser.body?.cancel();
 
+  // Hosted: outcomes go to the static page, with nothing personal in the URL.
+  const hosted = createOAuthHandler({
+    supabaseUrl: url, anonKey, admin, clientId: "cid", clientSecret: "cs",
+    stateSecret: secret, redirectUri: "http://local/drive-oauth/callback",
+    exchange: async () => ({ refresh: "", access: "a", email: "x" }),
+    driveWith: () => disk, now: () => Date.now(),
+    resultUrl: "https://site.test/drive.html",
+  });
+  const sent = async (q: string) => {
+    const r = await hosted(new Request(`http://local/drive-oauth/callback?${q}`));
+    return [r.status, r.headers.get("location")];
+  };
+  assertEquals(await sent(`code=good&state=${state}x`), [303, "https://site.test/drive.html?durum=sure"]);
+  assertEquals(await sent(`code=good&state=${forged}`), [303, "https://site.test/drive.html?durum=yetki"]);
+  assertEquals(await sent(`code=good&state=${state}`), [303, "https://site.test/drive.html?durum=izin"]);
+
   const ok = await oauth(new Request(`http://local/drive-oauth/callback?code=good&state=${state}`));
   assertEquals(ok.status, 200);
   assert((await ok.text()).includes("koro@gmail.com"));

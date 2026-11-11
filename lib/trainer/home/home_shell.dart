@@ -26,6 +26,7 @@ import '../state/trainer_store.dart';
 import '../stats/stats_tab.dart';
 import '../ui/kit.dart';
 import 'daily_route.dart';
+import 'today_steps.dart';
 import '../learn/skill_screen.dart';
 import '../../domain/lang.dart';
 
@@ -264,15 +265,45 @@ class PlayTab extends StatefulWidget {
   State<PlayTab> createState() => _PlayTabState();
 }
 
-/// Walks today's route: the breathing guide first (unless done or not in
-/// today's route), then the ear lesson when the route has one. Nothing here
-/// opens the microphone; voice steps start only from their own card.
-Future<void> beginTodayRoute(TrainerStore store, NavigatorState nav) async {
+/// Walks today's route step by step (breath → review → lesson → echo →
+/// voice, as the route has them), from the first step not done today or
+/// from the step the learner tapped ([from]). Each step page carries a strip
+/// to skip to the next one. Voice and echo pages open on their own start
+/// screen; nothing here opens the microphone.
+Future<void> beginTodayRoute(
+  TrainerStore store,
+  NavigatorState nav, {
+  int? from,
+}) {
+  final steps = todaySteps(
+    store,
+    liveAudio: TrainerScope.read(nav.context).liveAudio,
+  );
+  final start = from ?? steps.indexWhere((s) => !s.isDone());
+  if (start < 0) return Future.value();
+  return walkToday(nav, steps, from: start);
+}
+
+/// Today's steps, in walking order, with what the home card shows for each.
+List<TodayStep> todaySteps(TrainerStore store, {required bool liveAudio}) {
   final route = store.route;
-  if (route.breath && !store.breathedToday) {
-    final go = await nav.push<bool>(
-      MaterialPageRoute(
-        builder: (_) => BreathScreen(
+  final trainer = focusTrainer(store);
+  final lesson = store.nextNode(trainer);
+  final hasRange = store.koroRange != null;
+  final due = store.dueReview;
+  return [
+    if (route.breath)
+      TodayStep(
+        id: 'breath',
+        short: tr('Nefes', 'Breath'),
+        title: tr('Nefes', 'Breath'),
+        subtitle: tr(
+          '${route.breathSeconds ~/ 60} dk · yönlendirmeli, mikrofonsuz',
+          '${route.breathSeconds ~/ 60} min · guided, no microphone',
+        ),
+        icon: Ic.wind,
+        isDone: () => store.breathedToday,
+        page: () => BreathScreen(
           totalSeconds: route.breathSeconds,
           lessonNext: route.lesson,
           stepLabel: tr(
@@ -281,10 +312,117 @@ Future<void> beginTodayRoute(TrainerStore store, NavigatorState nav) async {
           ),
         ),
       ),
-    );
-    if (go != true) return;
-  }
-  if (route.lesson) await startTodaySession(store, nav);
+    // Spaced review: shown while cards are due, ticked once done today.
+    if (due.isNotEmpty || store.reviewedToday)
+      TodayStep(
+        id: 'review',
+        short: tr('Tekrar', 'Review'),
+        title: tr('Tekrar kartları', 'Review cards'),
+        subtitle: due.isEmpty
+            ? tr('Bugünlük tamam', 'Done for today')
+            : tr(
+                '${due.length} kart · ~${(due.length * 15 / 60).ceil()} dk · karışık',
+                '${due.length} cards · ~${(due.length * 15 / 60).ceil()} min · mixed',
+              ),
+        icon: Ic.repeat,
+        isDone: () => store.reviewedToday || store.dueReview.isEmpty,
+        page: () => const ReviewSession(),
+      ),
+    if (route.lesson)
+      TodayStep(
+        id: 'lesson',
+        short: tr('Ders', 'Lesson'),
+        title: lesson == null
+            ? tr('${trainer.title} tamam', '${trainer.title} done')
+            : '${trainer.shortTitle}: ${lesson.title}',
+        subtitle: lesson == null
+            ? tr('Serbest pratikle devam et', 'Keep going with free practice')
+            : lesson.kind == NodeKind.intro
+            ? tr(
+                'Kısa tanıtım, sonra ilk ders',
+                'Short intro, then the first lesson',
+              )
+            : tr('Dinle, söyle, ayırt et', 'Listen, sing, tell apart'),
+        icon: trainerIcon(trainer),
+        isDone: () => store.sessionToday,
+        page: () {
+          final node = store.nextNode(trainer);
+          if (node == null) return PracticeSetupScreen(trainer: trainer);
+          return LessonFlow(node: node);
+        },
+        // The intro is read first; the first real lesson follows it.
+        afterFirst: lesson?.kind == NodeKind.intro
+            ? () {
+                final node = store.nextNode(trainer);
+                return node == null ? null : LessonFlow(node: node);
+              }
+            : null,
+      ),
+    // Exam route: one repetition exercise, alternating melody / clap.
+    // "Done", not "measured": a draft lab exercise that feeds no XP,
+    // streak or mastery.
+    if (route.echoStep case final echo?)
+      TodayStep(
+        id: 'echo',
+        short: tr('Yankı', 'Echo'),
+        title: switch (echo) {
+          EchoStep.melody => tr(
+            'Tekrar alıştırması · melodi yankısı',
+            'Repeat practice · melody echo',
+          ),
+          EchoStep.clap => tr(
+            'Tekrar alıştırması · alkışla ritim',
+            'Repeat practice · clap the rhythm',
+          ),
+        },
+        subtitle: store.echoedToday
+            ? tr('Bugün yapıldı', 'Done today')
+            : tr(
+                'taslak ölçüm · mikrofon isteğe bağlı',
+                'draft measurement · microphone optional',
+              ),
+        icon: echo == EchoStep.melody ? Ic.music2 : Ic.hand,
+        isDone: () => store.echoedToday,
+        // Melody echo needs the real microphone pipeline, as in the lab.
+        unavailable: echo == EchoStep.melody && !liveAudio
+            ? tr(
+                'Bu çalışma yalnız cihazda açılır.',
+                'This exercise opens on a device only.',
+              )
+            : null,
+        page: () => echo == EchoStep.melody && !liveAudio
+            ? null
+            : switch (echo) {
+                EchoStep.melody => MelodyEchoScreen(
+                  onRoundFinished: () => store.markEchoDone(echo),
+                ),
+                EchoStep.clap => ClapRhythmScreen(
+                  onRoundFinished: () => store.markEchoDone(echo),
+                ),
+              },
+      ),
+    if (route.voiceStep)
+      TodayStep(
+        id: 'voice',
+        short: tr('Ses', 'Voice'),
+        title: hasRange
+            ? tr('Kaç ses duyuyorsun?', 'How many voices do you hear?')
+            : tr('Ses aralığı testi', 'Vocal range test'),
+        subtitle: hasRange
+            ? tr(
+                'Ses · 2/3/4 sesli dokuyu ayırt et',
+                'Voice · tell 2, 3 and 4-part textures apart',
+              )
+            : tr(
+                'Ses · isteğe bağlı mikrofon, taslak ölçüm',
+                'Voice · optional microphone, draft measurement',
+              ),
+        icon: hasRange ? Ic.layers : Ic.mic,
+        isDone: () => store.voicedToday,
+        page: () =>
+            hasRange ? const VoiceCountScreen() : const RangeTestScreen(),
+      ),
+  ];
 }
 
 /// Placement test on the goal's first path (PLACE-01), then today's lesson
@@ -311,14 +449,15 @@ Future<void> beginPlacement(
 }
 
 class _PlayTabState extends State<PlayTab> {
-  Future<void> _beginToday() =>
-      beginTodayRoute(TrainerScope.of(context).store, Navigator.of(context));
+  Future<void> _beginToday(int from) => beginTodayRoute(
+    TrainerScope.of(context).store,
+    Navigator.of(context),
+    from: from,
+  );
 
   @override
   Widget build(BuildContext context) {
     final store = TrainerScope.of(context).store;
-    final focus = focusTrainer(store);
-    final next = store.nextNode(focus);
     final resume = TrainerKind.values
         .where((k) => k.id == store.lastTrainer)
         .firstOrNull;
@@ -401,12 +540,7 @@ class _PlayTabState extends State<PlayTab> {
                 child: _WeekChip(store: store),
               ),
               const SizedBox(height: 14),
-              _DailyRoute(
-                store: store,
-                trainer: focus,
-                next: next,
-                onBegin: _beginToday,
-              ),
+              _DailyRoute(store: store, onBegin: _beginToday),
               if (reminderNudgeDue(store)) const _ReminderNudge(),
               const SizedBox(height: 18),
               _SectionHeading(
@@ -929,187 +1063,65 @@ Future<void> showVoicePartSheet(BuildContext context) {
   );
 }
 
-/// Today's route: one hero, the ordered steps (Hazırla → Ders → Ses, sized
-/// by daily minutes) and a single primary action.
+/// Today's plan in one hero: what today holds (each step by its real name),
+/// which one is next, how far along the day is, and one primary action.
+/// Any open step can be tapped to start the walk from there.
 class _DailyRoute extends StatelessWidget {
-  const _DailyRoute({
-    required this.store,
-    required this.trainer,
-    required this.next,
-    required this.onBegin,
-  });
+  const _DailyRoute({required this.store, required this.onBegin});
   final TrainerStore store;
-  final TrainerKind trainer;
-  final LessonNode? next;
-  final VoidCallback onBegin;
+  final void Function(int from) onBegin;
 
   @override
   Widget build(BuildContext context) {
     final route = store.route;
-    final breathDone = store.breathedToday;
-    // A route without a ready lesson is done once the guide is done.
-    final lessonDone = route.lesson ? store.sessionToday : breathDone;
     final pending = route.goal?.pendingContent;
     final hasRange = store.koroRange != null;
-    final due = store.dueReview;
-    final lesson = next;
     final part = store.part;
-    final steps = <_StepData>[
-      if (route.breath)
-        _StepData(
-          key: 'route_breath',
-          short: tr('Nefes', 'Breath'),
-          title: tr('Nefes', 'Breath'),
-          subtitle: tr(
-            '${route.breathSeconds ~/ 60} dk · yönlendirmeli, mikrofonsuz',
-            '${route.breathSeconds ~/ 60} min · guided, no microphone',
-          ),
-          icon: Ic.wind,
-          done: breathDone,
-        ),
-      // Spaced review: shown while cards are due, ticked once done today.
-      if (due.isNotEmpty || store.reviewedToday)
-        _StepData(
-          key: 'route_review',
-          short: tr('Tekrar', 'Review'),
-          title: tr('Tekrar kartları', 'Review cards'),
-          subtitle: due.isEmpty
-              ? tr('Bugünlük tamam', 'Done for today')
-              : tr(
-                  '${due.length} kart · ~${(due.length * 15 / 60).ceil()} dk · karışık',
-                  '${due.length} cards · ~${(due.length * 15 / 60).ceil()} min · mixed',
-                ),
-          icon: Ic.repeat,
-          done: due.isEmpty,
-          onTap: due.isEmpty ? null : () => startReview(context),
-        ),
-      if (route.lesson)
-        _StepData(
-          key: 'route_lesson',
-          short: tr('Ders', 'Lesson'),
-          title: lesson == null
-              ? tr('${trainer.title} tamam', '${trainer.title} done')
-              : lesson.title,
-          subtitle: lesson == null
-              ? tr('Serbest pratikle devam et', 'Keep going with free practice')
-              : lesson.kind == NodeKind.intro
-              ? tr(
-                  '${trainer.shortTitle} · kısa tanıtım',
-                  '${trainer.shortTitle} · short introduction',
-                )
-              : tr(
-                  '${trainer.shortTitle} · dinle, söyle, ayırt et',
-                  '${trainer.shortTitle} · listen, sing, tell apart',
-                ),
-          icon: trainerIcon(trainer),
-          done: lessonDone,
-        ),
-      // Exam route: one repetition exercise, alternating melody / clap.
-      // "Done", not "measured": a draft lab exercise that feeds no XP,
-      // streak or mastery.
-      if (route.echoStep case final echo?)
-        _StepData(
-          key: 'route_echo',
-          short: tr('Tekrar', 'Echo'),
-          title: switch (echo) {
-            EchoStep.melody => tr(
-              'Tekrar alıştırması · melodi yankısı',
-              'Repeat practice · melody echo',
-            ),
-            EchoStep.clap => tr(
-              'Tekrar alıştırması · alkışla ritim',
-              'Repeat practice · clap the rhythm',
-            ),
-          },
-          subtitle: store.echoedToday
-              ? tr('Bugün yapıldı', 'Done today')
-              : tr(
-                  'taslak ölçüm · mikrofon isteğe bağlı',
-                  'draft measurement · microphone optional',
-                ),
-          icon: echo == EchoStep.melody ? Ic.music2 : Ic.hand,
-          done: store.echoedToday,
-          onTap: () {
-            // Melody echo needs the real microphone pipeline, as in the lab.
-            if (echo == EchoStep.melody &&
-                !TrainerScope.of(context).liveAudio) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    tr(
-                      'Bu çalışma yalnız cihazda açılır.',
-                      'This exercise opens on a device only.',
-                    ),
-                  ),
-                ),
-              );
-              return;
-            }
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => switch (echo) {
-                  EchoStep.melody => MelodyEchoScreen(
-                    onRoundFinished: () => store.markEchoDone(echo),
-                  ),
-                  EchoStep.clap => ClapRhythmScreen(
-                    onRoundFinished: () => store.markEchoDone(echo),
-                  ),
-                },
-              ),
-            );
-          },
-        ),
-      if (route.voiceStep)
-        _StepData(
-          key: 'route_voice',
-          short: tr('Ses', 'Voice'),
-          title: hasRange
-              ? tr('Kaç ses duyuyorsun?', 'How many voices do you hear?')
-              : tr('Ses aralığı testi', 'Vocal range test'),
-          subtitle: hasRange
-              ? tr(
-                  'Ses · 2/3/4 sesli dokuyu ayırt et',
-                  'Voice · tell 2, 3 and 4-part textures apart',
-                )
-              : tr(
-                  'Ses · isteğe bağlı mikrofon, taslak ölçüm',
-                  'Voice · optional microphone, draft measurement',
-                ),
-          icon: hasRange ? Ic.layers : Ic.mic,
-          done: false,
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) =>
-                  hasRange ? const VoiceCountScreen() : const RangeTestScreen(),
-            ),
-          ),
-        ),
-    ];
-    final String action;
-    if (!route.lesson) {
-      action = breathDone
-          ? tr('Bugünlük hazırlık tamam', 'Today\'s preparation is done')
-          : tr('Hazırlığa başla', 'Start preparing');
-    } else if (lessonDone) {
-      action = tr('Bugünlük ders tamam', 'Today\'s lesson is done');
-    } else if (lesson == null) {
-      action = tr('Pratik yap', 'Practise');
-    } else if (breathDone || !route.breath) {
-      action = tr('Derse başla', 'Start the lesson');
-    } else {
-      action = tr('Çalışmaya başla', 'Start practising');
-    }
-    final current = steps.indexWhere((s) => !s.done && s.onTap == null);
-    final doneCount = steps.where((s) => s.done).length;
+    final steps = todaySteps(
+      store,
+      liveAudio: TrainerScope.of(context).liveAudio,
+    );
+    final done = [for (final s in steps) s.isDone()];
+    final doneCount = done.where((d) => d).length;
+    final current = done.indexOf(false);
+    final allDone = current < 0;
     final percent = steps.isEmpty
         ? 0
         : (100 * doneCount / steps.length).round();
+    final String action;
+    if (allDone) {
+      action = tr('Bugünlük plan tamam', 'Today\'s plan is done');
+    } else if (!route.lesson && doneCount == 0) {
+      action = tr('Hazırlığa başla', 'Start preparing');
+    } else if (steps[current].id == 'lesson') {
+      action = store.nextNode(focusTrainer(store)) == null
+          ? tr('Pratik yap', 'Practise')
+          : tr('Derse başla', 'Start the lesson');
+    } else if (doneCount == 0) {
+      action = tr('Çalışmaya başla', 'Start practising');
+    } else {
+      action = tr(
+        'Devam et · ${steps[current].short}',
+        'Continue · ${steps[current].short}',
+      );
+    }
+    void open(int i) {
+      final reason = steps[i].unavailable;
+      if (reason != null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(reason)));
+        return;
+      }
+      onBegin(i);
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         HeroCard(
-          orbs: HeroOrbs.plan,
-          padding: const EdgeInsets.all(21),
+          orbs: HeroOrbs.none,
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1121,70 +1133,73 @@ class _DailyRoute extends StatelessWidget {
                       style: TT.heroCaps,
                     ),
                   ),
-                  Text(
+                  HeroPill(
                     tr(
                       '~${store.dailyMinutes} DK',
                       '~${store.dailyMinutes} MIN',
                     ),
-                    style: TT.heroCaps,
                   ),
                 ],
               ),
-              const SizedBox(height: 18),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 230),
-                  child: Text(
-                    part == null
-                        ? tr(
-                            'Sesini aç,\nritmini yakala',
-                            'Open your voice,\nfind your rhythm',
-                          )
-                        : tr(
-                            '${part.title} için alan aç',
-                            'Make room for your ${part.title.toLowerCase()}',
-                          ),
-                    style: TT.display.copyWith(
-                      color: Colors.white,
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                      height: 1.08,
-                      letterSpacing: -1.1,
-                    ),
-                  ),
+              const SizedBox(height: 12),
+              Text(
+                allDone
+                    ? tr('Bugünlük tamam', 'Done for today')
+                    : tr(
+                        'Bugün ${steps.length} adım',
+                        '${steps.length} steps today',
+                      ),
+                key: const Key('today_title'),
+                style: TT.display.copyWith(
+                  color: Colors.white,
+                  fontSize: 27,
+                  fontWeight: FontWeight.w800,
+                  height: 1.1,
+                  letterSpacing: -1,
                 ),
               ),
-              const SizedBox(height: 22),
-              _PlanBar(
-                done: [for (final s in steps) s.done],
-                labels: [for (final s in steps) s.short],
+              const SizedBox(height: 4),
+              Text(
+                allDone
+                    ? tr(
+                        'Yarın yeni adımlar seni bekliyor.',
+                        'New steps are waiting tomorrow.',
+                      )
+                    : part == null
+                    ? tr(
+                        'Sırayla ilerle; istemediğin adımı atlayabilirsin.',
+                        'Go in order; skip any step you don\'t want.',
+                      )
+                    : tr(
+                        '${part.title} sesin için sırayla ilerle; istemediğin adımı atlayabilirsin.',
+                        'In order for your ${part.title.toLowerCase()} voice; skip any step you don\'t want.',
+                      ),
+                style: const TextStyle(
+                  color: TC.heroMuted,
+                  fontSize: 13,
+                  height: 1.35,
+                ),
               ),
-              const SizedBox(height: 9),
-              Row(
+              const SizedBox(height: 14),
+              Column(
+                key: const Key('daily_plan'),
                 children: [
-                  Expanded(
-                    child: Text(
-                      tr(
-                        '$doneCount/${steps.length} tamamlandı',
-                        '$doneCount/${steps.length} done',
-                      ),
-                      style: const TextStyle(
-                        color: TC.heroMuted,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
+                  for (var i = 0; i < steps.length; i++)
+                    _AgendaRow(
+                      step: steps[i],
+                      number: i + 1,
+                      done: done[i],
+                      current: i == current,
+                      last: i == steps.length - 1,
+                      onTap: done[i] ? null : () => open(i),
                     ),
-                  ),
-                  Text(
-                    '%$percent',
-                    style: const TextStyle(
-                      color: TC.heroMuted,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
                 ],
+              ),
+              const SizedBox(height: 12),
+              _DayProgress(
+                done: doneCount,
+                total: steps.length,
+                percent: percent,
               ),
               // The route already offers the test when it has a voice step.
               if (part == null && !(route.voiceStep && !hasRange))
@@ -1198,35 +1213,20 @@ class _DailyRoute extends StatelessWidget {
                       ),
                     ),
                   ),
-                ),
-              const SizedBox(height: 12),
+                )
+              else
+                const SizedBox(height: 12),
               BigButton(
                 key: const Key('today_begin'),
                 label: action,
                 icon: Ic.play,
-                onPressed: lessonDone
-                    ? null
-                    : route.lesson && lesson == null
-                    ? () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => PracticeSetupScreen(trainer: trainer),
-                        ),
-                      )
-                    : onBegin,
+                onPressed: allDone ? null : () => open(current),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 14),
-        Column(
-          key: const Key('daily_plan'),
-          children: [
-            for (var i = 0; i < steps.length; i++)
-              _RouteStep(data: steps[i], current: i == current && !lessonDone),
-          ],
-        ),
+        const SizedBox(height: 12),
         if (pending != null) _PendingContent(text: pending),
-        const SizedBox(height: 2),
         Text(
           tr(
             'Kayıtlar cihazdan çıkmaz; mikrofon adımları isteğe bağlıdır.',
@@ -1238,6 +1238,180 @@ class _DailyRoute extends StatelessWidget {
       ],
     );
   }
+}
+
+/// One step on the hero: its number (or a tick), its real name and what it
+/// asks for; the next open step is marked "Şimdi".
+class _AgendaRow extends StatelessWidget {
+  const _AgendaRow({
+    required this.step,
+    required this.number,
+    required this.done,
+    required this.current,
+    required this.last,
+    required this.onTap,
+  });
+  final TodayStep step;
+  final int number;
+  final bool done;
+  final bool current;
+  final bool last;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(bottom: last ? 0 : 6),
+    child: Material(
+      color: current
+          ? Colors.white.withValues(alpha: 0.14)
+          : Colors.white.withValues(alpha: 0.05),
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        key: Key('route_${step.id}'),
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
+            child: Row(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: done
+                        ? TC.sun
+                        : current
+                        ? Colors.white
+                        : Colors.white.withValues(alpha: 0.12),
+                  ),
+                  child: done
+                      ? const Icon(Ic.check, color: TC.ink, size: 17)
+                      : current
+                      ? Icon(step.icon, color: TC.primary, size: 17)
+                      : Text(
+                          '$number',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13,
+                          ),
+                        ),
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        step.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: done ? TC.heroMuted : Colors.white,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14.5,
+                          height: 1.2,
+                          decoration: done ? TextDecoration.lineThrough : null,
+                          decorationColor: TC.heroMuted,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        step.subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: TC.heroMuted,
+                          fontSize: 12,
+                          height: 1.25,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                if (current)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: const ShapeDecoration(
+                      color: TC.sun,
+                      shape: StadiumBorder(),
+                    ),
+                    child: Text(
+                      tr('Şimdi', 'Now'),
+                      style: const TextStyle(
+                        color: TC.ink,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  )
+                else if (!done)
+                  const Icon(Ic.chevronRight, color: TC.heroMuted, size: 18),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// "1/3 tamamlandı · %33" over a thin bar.
+class _DayProgress extends StatelessWidget {
+  const _DayProgress({
+    required this.done,
+    required this.total,
+    required this.percent,
+  });
+  final int done;
+  final int total;
+  final int percent;
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      ClipRRect(
+        borderRadius: BorderRadius.circular(4),
+        child: LinearProgressIndicator(
+          value: total == 0 ? 0 : done / total,
+          minHeight: 4,
+          color: TC.sun,
+          backgroundColor: TC.heroTrack,
+        ),
+      ),
+      const SizedBox(height: 7),
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              tr('$done/$total tamamlandı', '$done/$total done'),
+              style: const TextStyle(
+                color: TC.heroMuted,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Text(
+            '%$percent',
+            style: const TextStyle(
+              color: TC.heroMuted,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    ],
+  );
 }
 
 /// Content the learner's goal needs but that is not ready yet: said plainly,
@@ -1272,148 +1446,25 @@ class _PendingContent extends StatelessWidget {
   );
 }
 
-/// One labelled segment per route step; as many as the route has today.
-class _PlanBar extends StatelessWidget {
-  const _PlanBar({required this.done, required this.labels});
-  final List<bool> done;
-  final List<String> labels;
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (var i = 0; i < done.length; i++) ...[
-          if (i > 0) const SizedBox(width: 5),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: done[i] ? TC.sun : TC.heroTrack,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-                const SizedBox(height: 7),
-                Text(
-                  labels[i],
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: done[i] ? Colors.white : TC.heroMuted,
-                    fontSize: 11,
-                    fontWeight: done[i] ? FontWeight.w700 : FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ],
-    ),
-  );
-}
-
-class _StepData {
-  const _StepData({
-    required this.key,
-    required this.short,
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.done,
-    this.onTap,
-  });
-  final String key;
-
-  /// The label under its segment on the plan card.
-  final String short;
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final bool done;
-  final VoidCallback? onTap;
-}
-
 class _PartLink extends StatelessWidget {
   const _PartLink({required this.onTap});
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 6),
+    padding: const EdgeInsets.only(top: 2),
     child: TextButton.icon(
       key: const Key('part_chip'),
       onPressed: onTap,
       style: TextButton.styleFrom(
         foregroundColor: TC.sun,
         padding: EdgeInsets.zero,
-        minimumSize: const Size(0, 48),
+        minimumSize: const Size(0, 44),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
       icon: const Icon(Ic.audioLines, size: 18),
       label: Text(
         tr('Ses aralığını ölç', 'Measure your range'),
-        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-      ),
-    ),
-  );
-}
-
-class _RouteStep extends StatelessWidget {
-  const _RouteStep({required this.data, required this.current});
-  final _StepData data;
-  final bool current;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: AppCard(
-      key: Key(data.key),
-      padding: const EdgeInsets.all(13),
-      onTap: data.onTap,
-      child: Row(
-        children: [
-          data.done
-              ? Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: TC.limeSoft,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(Ic.check, color: TC.green, size: 19),
-                )
-              : ToneIcon(data.icon, size: 38),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(data.title, style: TT.title),
-                Text(data.subtitle, style: TT.small),
-              ],
-            ),
-          ),
-          if (current)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: const ShapeDecoration(
-                color: TC.sun,
-                shape: StadiumBorder(),
-              ),
-              child: Text(
-                tr('Şimdi', 'Now'),
-                style: TextStyle(
-                  color: TC.ink,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            )
-          else if (data.onTap != null)
-            const Icon(Ic.chevronRight, color: TC.muted),
-        ],
+        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
       ),
     ),
   );

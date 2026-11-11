@@ -80,7 +80,8 @@ class TrainerPitchSingSession extends ChangeNotifier {
     Duration responseWindow = const Duration(seconds: 4),
     Duration calibrationDuration = const Duration(seconds: 2),
     DateTime Function()? clock,
-  }) : _session = SingleToneSessionController(
+  }) : _capture = capture,
+       _session = SingleToneSessionController(
          backend: _TrainerPitchBackend(
            capture: capture,
            player: referencePlayer,
@@ -106,7 +107,23 @@ class TrainerPitchSingSession extends ChangeNotifier {
   static const scoringEnabled = false;
 
   final TrainerPitchSingTarget target;
+  final AudioLabBackend _capture;
   final SingleToneSessionController _session;
+
+  /// Display-only live input level while the microphone runs, or null when
+  /// the capture backend has none. Never part of the outcome or a score.
+  Stream<double>? get liveInputLevelDb => switch (_capture) {
+    final InputLevelSource source => source.inputLevelDb,
+    _ => null,
+  };
+
+  /// Display-only raw samples for a live pitch hint, or null when the
+  /// capture backend has none. The outcome still comes only from the whole
+  /// recording analysis.
+  LiveSampleSource? get liveSampleSource => switch (_capture) {
+    final LiveSampleSource source => source,
+    _ => null,
+  };
   bool _closed = false;
 
   SingleToneSessionPhase get phase => _session.phase;

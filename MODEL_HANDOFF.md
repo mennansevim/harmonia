@@ -1,5 +1,15 @@
 # Resonia — Model devir ve genel işleyiş notu
 
+**2026-11-12 HUM-01a:**
+`domain/human_review/human_review_qualification.dart`, eğitimci uzmanlığını
+yalnız token veya beyanla kabul etmez. Exact hedef uzmanlığı, opaque verifier/
+evidence/rubrik referansı, UTC validity/revocation ve HUM-04 assignment window
+eşleşmesi fail-closed; unavailable gateway kanıt uydurmaz. 8 yeni adversarial
+test + HUM-04a regresyonları hedefli geçti; tam kalite format 485/0, analyze
+temiz, 1643 test başarılı ve 6 opt-in test skip. Bunu gerçek
+kimlik/diploma/pedagojik yetkinlik/insan yazarlığı kanıtı sayma; sonraki gerçek
+kapı doğrulayıcı+eğitimci, evidence storage, RBAC/audit, sözleşme ve pilottur.
+
 **2026-11-11 HUM-07a:**
 `domain/human_review/human_review_capacity.dart`, Plus fiyatı veya deadline'ı
 değil; integer kuruş/baz puanlı capacity+economics sensitivity sözleşmesidir.

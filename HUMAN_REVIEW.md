@@ -49,6 +49,20 @@ Bu model token eşleşmesini doğrular; eğitimcinin gerçek kimliğini/uzmanlı
 ve metni bizzat yazdığını doğrulamaz. HUM-04b authenticated panel, private
 playback, storage authorization, teslim audit'i ve gerçek eğitimci pilotudur.
 
+## Uygulanan eğitimci uzmanlığı doğrulama sınırı
+
+- Qualification kaydı eğitimci, uzmanlık, opaque doğrulayıcı/kanıt referansı,
+  rubrik sürümü, UTC başlangıç-bitiş ve isteğe bağlı geri çekme anını taşır.
+- Konservatuvar işitme, koro, şan ve çalgı kapsamları exact eşleşir; yakın alan
+  otomatik yetki vermez.
+- Atama qualification ve eğitimci token'ıyla eşleşmeli, doğrulamadan sonra
+  başlamalı ve erişimi expiry/revocation sınırını aşmamalıdır.
+- Gateway backend yokken kanıt üretmez. Token veya evidence reference; gerçek
+  kimlik, belge, öğretme yetkinliği ya da insan yazarlığı kanıtı değildir.
+
+HUM-01b için güvenilir kimlik/belge doğrulama, gerçek doğrulayıcı ve eğitimci,
+saklanan kanıt, RBAC/audit, sözleşme/ücret kapsamı ve izinli pilot gerekir.
+
 ## Uygulanan öğrenci teslim sözleşmesi
 
 - Eğitimci yorumu ve AI koçu farklı content kind'dır. AI kartı eğitimci kimliği,

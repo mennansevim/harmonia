@@ -16,6 +16,7 @@ import '../../infrastructure/audio/synthetic_melody_backend.dart';
 import '../app/scope.dart';
 import '../domain/music.dart';
 import '../ui/kit.dart';
+import '../ui/round_streak.dart';
 import 'echo_end_detector.dart';
 import 'echo_trace_layout.dart';
 import 'melody_echo_levels.dart';
@@ -65,6 +66,7 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
   int _level = 0;
   bool _started = false;
   bool _counted = false;
+  final RoundStreak _streak = RoundStreak();
   bool _reported = false;
 
   /// Whole octaves the melody is moved after a take sung an octave away, so
@@ -212,6 +214,7 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
         !outcome.needsRetry &&
         outcome.alignment != null) {
       _reported = true;
+      _streak.record(_passed(outcome));
       widget.onRoundFinished?.call();
     }
     if (outcome != null && !_counted && _passed(outcome)) {
@@ -379,6 +382,15 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
                             style: TT.small,
                           ),
                         ],
+                        if (outcome != null &&
+                            _streak.active &&
+                            _passed(outcome)) ...[
+                          const SizedBox(height: 14),
+                          StreakBanner(
+                            count: _streak.count,
+                            percent: ratioPercent(_ratio(outcome)!),
+                          ),
+                        ],
                         if (outcome != null) ..._comparison(outcome),
                       ],
                     ),
@@ -403,8 +415,24 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
     return i;
   }
 
-  static bool _passed(MelodySessionOutcome o) =>
-      !o.needsRetry && o.alignment?.wholeSequenceCorrect == true;
+  /// Share of the melody sung right: correct notes over every step of the
+  /// alignment (missing, wrong pitch, wrong octave and extra notes count
+  /// against it). Null when there is no usable alignment.
+  static double? _ratio(MelodySessionOutcome o) {
+    final a = o.alignment;
+    if (o.needsRetry || a == null || a.status != PitchSequenceStatus.aligned) {
+      return null;
+    }
+    return roundRatio(
+      right: a.count(PitchSequenceStepKind.correct),
+      expected: a.steps.length,
+    );
+  }
+
+  /// The learner's success bar (Settings); at 100 % every note must be
+  /// right, the original whole-sequence rule. A wrong octave never counts.
+  bool _passed(MelodySessionOutcome o) =>
+      meetsPassBar(_ratio(o), TrainerScope.read(context).store.passPercent);
 
   String _title(
     SingleToneSessionPhase phase,

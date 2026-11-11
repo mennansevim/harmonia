@@ -361,6 +361,17 @@ backend assignment, RBAC, private playback ve audit oluşana kadar teslimi
 reddeder. Gerçek sistemde yetki API ve storage katmanında uygulanmalı; UI'da
 düğme saklamak veya bu modelin kurulabilmesi güvenlik kanıtı değildir.
 
+### HUM-01a eğitimci qualification sınırı (2026-11-12)
+
+`HumanReviewEducatorQualification`, uzmanlığı opaque verifier/evidence ve
+rubrik referansına, UTC doğrulama/geçerlilik penceresine ve optional revocation'a
+bağlar. `HumanReviewQualificationAssessment`, HUM-04 atamasının qualification,
+educator, exact review goal ve erişim penceresi eşleşmesini fail-closed denetler.
+Yakın uzmanlık alanı otomatik yetki vermez; assignment erişimi expiry veya
+revocation sonrasına uzanamaz. Bu salt istemci sözleşmesidir: gerçek kimlik,
+belge, pedagojik yetkinlik veya insan yazarlığı doğrulamaz. Unavailable gateway
+güvenilir backend RBAC/evidence/audit oluşana kadar kayıt döndürmez.
+
 ### HUM-05a öğrenci teslim sınırı (2026-11-09)
 
 `HumanReviewEducatorDelivery` yapılandırılmış feedback'i delivery token ve UTC

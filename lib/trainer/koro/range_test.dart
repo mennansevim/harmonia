@@ -403,6 +403,7 @@ class _RangeTestScreenState extends State<RangeTestScreen>
       _saved = true;
       final store = TrainerScope.of(context).store;
       store.koroRange = '${bounds.lowMidi}-${bounds.highMidi}';
+      store.markVoiceDone();
       // The measured range picks the practice register; nobody is asked
       // for a voice group. Settings can still change it.
       final part = suggestPart(bounds.lowMidi, bounds.highMidi);
