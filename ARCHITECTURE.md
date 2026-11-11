@@ -399,6 +399,21 @@ ve bir kez çözülür. Replacement review veya service-credit sonucu yalnız ö
 fail-closed kalır. Storage revoke/delete, outbox, kredi/iade transaction'ı ve
 gerçek ikinci eğitimci QA'sı HUM-06b dış kapılarıdır.
 
+### HUM-07a kapasite ve ekonomi sınırı (2026-11-11)
+
+`HumanReviewCapacityAssumptions/Report`, aylık talebi subscriber × credit ×
+utilization baz puanından konservatif yukarı yuvarlar. Review, clarification ve
+QA dakikaları toplam educator minute bütçesinden düşülür; bu salt duyarlılık
+hesabıdır, scheduler veya teslim tarihi üretmez.
+
+`HumanReviewEconomicsAssumptions/Report`, bütün para değerlerini kuruş ve oranları
+baz puan tutar. Vergi sonrası mağaza geliri, iade rezervi, educator+QA ve diğer
+maliyetler açık ayrılır. `HumanReviewOfferAssessment`, yüksek kullanım kapasite/
+katkı ve minimum pilot blocker'larını üretir. Analitik blocker kalmasa bile
+external pricing/legal approval blocker'ı korunur ve ücretli teklif yetkisi
+verilmez. Pilot token'ı gerçek veri kaynağı değildir; unavailable evidence
+gateway gerçek backend olmadan fail-closed kalır.
+
 ## Test sınırları
 
 - Domain scoring: yüksek kapsamlı unit test.

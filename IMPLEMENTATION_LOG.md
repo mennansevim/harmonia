@@ -5283,3 +5283,21 @@ Neden: cevap penceresi sabit 8 sn idi; erken bitiş yalnız "Bitirdim" ile.
 - Kullanıcı gizlilik metnindeki veri sorumlusu ve iletişim adresini onayladı.
 
 - Kullanıcı `vocalart.app` otomatik yenilemesini açtı (2026-11-11).
+
+## 2026-11-11 — HUM-07a kapasite ve birim maliyet stres kapısı
+
+- `HumanReviewCapacityAssumptions/Report`; aktif Plus abonesi, hak ve kullanım
+  baz puanından talebi yukarı yuvarlar. Review+clarification ve QA dakika bütçesi,
+  educator count × aylık dakika kapasitesiyle karşılaştırılır.
+- `HumanReviewEconomicsAssumptions/Report`; brüt fiyat, KDV, mağaza komisyonu,
+  iade rezervi, dijital/destek/edinim/içerik ve educator+QA maliyetlerini yalnız
+  integer kuruş/baz puanla hesaplar; yüksek kullanımda negatif katkıyı gizlemez.
+- `HumanReviewPilotEvidence/OfferAssessment`; 20 vaka/3 educator tabanı,
+  on-time/quality eşikleri, high-use kapasite ve katkı blocker'larını açık tutar.
+  Yerel analiz güçlü olsa dahi external pricing/legal onayı zorunlu ve
+  `paidOfferAuthorized=false`.
+- Unavailable evidence gateway backend yokken fail-closed. 11 yeni adversarial
+  test ve HUM-06a regresyonları hedefli geçti. Tam kalite kapısı format 477/0,
+  analyze temiz, **1612 test geçti ve 6 opt-in test skip edildi**.
+- Gerçek pilot, kapasite, ücret, talep, güncel mağaza/vergi, ödeme isteği,
+  hukuk/fiyat onayı yoktur. Agora değiştirilmedi; API/ödeme/commit/push/deploy yok.

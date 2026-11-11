@@ -1,5 +1,18 @@
 # Resonia — Model devir ve genel işleyiş notu
 
+**2026-11-11 HUM-07a:**
+`domain/human_review/human_review_capacity.dart`, Plus fiyatı veya deadline'ı
+değil; integer kuruş/baz puanlı capacity+economics sensitivity sözleşmesidir.
+Demand yukarı yuvarlanır; review+clarification+QA dakikası educator bütçesiyle,
+yüksek kullanım katkısı explicit maliyetlerle karşılaştırılır. Pilot floor 20
+case/3 educator ve on-time/quality oranlarıdır; token gerçek pilotu kanıtlamaz.
+Analitik sonuç güçlü olsa bile external pricing/legal blocker kalır ve
+`paidOfferAuthorized=false`. 11 adversarial test hedefli geçti; tam kalite
+kapısı format 477/0, analyze temiz, 1612 test başarılı ve 6 opt-in test skip.
+Sonraki model
+gerçek pilot süre/maliyet/talep, eğitimci ücreti, güncel vergi/mağaza şartı,
+ödeme isteği ve hukuk/fiyat onayı olmadan 1 hak/ay veya 3 iş günü vaat etmesin.
+
 **2026-11-11 CHOIR-B5 uzak proje:** `vocalart-koro` (`wyzbfossrdvnocgsnfuw`,
 Mumbai) bağlı; migration ve fonksiyon değişiklikleri artık uzak projeye de
 gitmeli (`supabase/README.md`). Deploy, sır ve `config push` kullanıcı

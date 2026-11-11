@@ -1,5 +1,20 @@
 # Resonia — Current Roadmap
 
+**2026-11-11 — HUM-07a kapasite ve birim maliyet stres kapısı:** Plus'ın
+“ayda 1 hak / 3 iş günü” hipotezini satış vaadine çevirmeden değerlendiren saf
+domain modeli eklendi. Talep; aktif abone, hak ve kullanım baz puanından yukarı
+yuvarlanır; değerlendirme, açıklama ve bağımsız QA dakikaları eğitimci aylık
+kapasitesiyle karşılaştırılır. Para hesabı yalnız tam sayı kuruş ve baz puanla;
+KDV, mağaza komisyonu, iade rezervi, dijital/destek/edinim/içerik ve insan hizmeti
+maliyetleri ayrı görünür. Yüksek kullanımda kapasite veya katkı negatifse teklif
+bloklanır. En az 20 tamamlanmış vaka/3 eğitimci, zamanında teslim ve kalite eşiği
+pilot kanıtı olarak modellenir; güçlü yerel sonuçta bile hukuk/fiyat onayı dış
+kapı kalır ve `paidOfferAuthorized` daima false'dur. 11 adversarial test geçti.
+Tam kalite kapısı format 477/0, analyze temiz, **1612 test geçti ve 6 opt-in
+test skip edildi**.
+Bu model gerçek eğitimci kapasitesi, fiyat, teslim süresi, talep veya kârlılık
+kanıtı değildir.
+
 **2026-11-11 — CHOIR-B8 site yayında, Google uygulaması üretimde:** `site/`
 Cloudflare Pages projesi `vocalart`a yüklendi (wrangler, kullanıcı OAuth
 onayıyla), `vocalart.app` özel alan adı bağlandı; ana sayfa, `/gizlilik`,
@@ -1592,7 +1607,7 @@ Durum sözlüğü: **Planlandı → Geliştiriliyor → Kod-test tamamlandı →
 | J. Sonuçlar / gelişim | Geliştiriliyor | Sonuç v2 + katı `fromJson`; **yerel geçmiş (CORE-05): attempt ID tekilleştirme, çakışmada üzerine yazmama, açık kapasite, seri atomik yazma, bozuk dosyayı koruma; geçmiş ekranı (aynı cohort'ta ≥3 geçerli deneme yoksa “bilinmiyor”), tek/toplu silme**; ritim sonuçları `touch` kaynağıyla kaydediliyor | Upload/consent kısmı (DATA-03, backend) | — |
 | K. Offline / hesap / backend | Geliştiriliyor | Atomik yerel JSON store + misafir profil + yerel sonuç geçmişi; DATA-03b tek-commit toplu import, attempt-id dedup/conflict ve kapasite raporu (tamamen offline) | Backend ADR (DATA-01), sync/outbox (DATA-02), sunucu consent/upload | Backend hesabı/maliyet onayı |
 | L. AI koç | Geliştiriliyor | **Girdi/çıktı sözleşmesi, katı doğrulayıcı, zaman aşımı + yedek, 12 yerel eval (AI-02a); canlı çağrı yok** | AI-01 sunucu gateway, AI-03 gerçek model eval, UI bağlantısı | Ücretli API onayı, gateway |
-| M. Plus eğitimci | Geliştiriliyor | HUMAN_REVIEW tasarımı; HUM-02a yerel draft/önizleme; HUM-03a in-memory hak ledger; HUM-04a atama/yorum; HUM-05a öğrenci teslim/açıklama/push; HUM-06a hizmet operasyonları/QA/itiraz sözleşmesi | HUM-01, HUM-02b, HUM-03b, HUM-04b, HUM-05b, HUM-06b, HUM-07 | Backend kimlik/yetki/audit, gerçek eğitimci kapasitesi ve QA, kayıt/silme, hukuk, notification transport, kalıcı transaction/ödeme |
+| M. Plus eğitimci | Geliştiriliyor | HUMAN_REVIEW tasarımı; HUM-02a yerel draft/önizleme; HUM-03a in-memory hak ledger; HUM-04a atama/yorum; HUM-05a öğrenci teslim/açıklama/push; HUM-06a hizmet operasyonları/QA/itiraz; HUM-07a kapasite/birim maliyet stres kapısı | HUM-01, HUM-02b, HUM-03b, HUM-04b, HUM-05b, HUM-06b, HUM-07b | Backend kimlik/yetki/audit, gerçek eğitimci kapasitesi ve QA, kayıt/silme, hukuk/fiyat onayı, notification transport, kalıcı transaction/ödeme |
 | N. İleri konservatuvar | Planlandı | — | CONS-03–05 | Güncel resmî kaynak, eğitimci rubriği |
 | O. Koro | Planlandı | Route politikası: hoparlörde rehberli parti desteklenmez | CHOIR-01–05 | Kulaklıklı cihaz spike, eğitimci |
 | P. Abonelik / haklar | Planlandı | Ayarlarda “satın alma yok” bilgisi | PAY-01–03 | Mağaza hesabı, sandbox, canlı ödeme onayı |

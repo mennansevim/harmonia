@@ -210,3 +210,10 @@ Kodda `lib/domain/analytics/product_event.dart`: izinli olay adları ve her olay
 | Yüksek (400 TL edinim, yoğun kullanım; Plus %100) | ≈ 17 TL | ≈ −1 TL | ≈ −247 TL | ≈ −300 TL |
 
 **Çıkarımlar (hipotez):** (1) Premium'un katkısını en çok edinim maliyeti ve komisyon belirliyor; AI maliyeti bu varsayımlarda küçük. (2) Plus, eğitimci ücreti ve kullanım oranı pilotla ölçülmeden fiyatlanamaz; örnek fiyat %70 kullanımda zarar eder — kota, teslim süresi ve fiyat HUM-07 pilotundan sonra belirlenmeli, sınırsız hizmet vaat edilmemeli. (3) Abonelik değeri tek seferlik ses aralığı testine değil tekrarlanan eğitim faydasına bağlanmalı; D30 ve haftalık çalışma ölçülmeden gelir projeksiyonu yapılmaz. Gelir garantisi yoktur.
+
+HUM-07a ile bu tabloya karşılık gelen yerel domain hesaplayıcısı eklendi:
+`lib/domain/human_review/human_review_capacity.dart`. Hesaplayıcı kayan nokta
+yerine kuruş/baz puan kullanır; talep, QA dakikası, kapasite headroom'u ve yüksek
+kullanım katkısını fail-closed raporlar. Pilot kanıtı yoksa veya 20 vaka/3
+eğitimci, zamanında teslim, kalite, kapasite ya da katkı eşiği geçmiyorsa blocker
+üretir. Kod hiçbir fiyatı güncellemez ve ücretli teklif yetkisi vermez.

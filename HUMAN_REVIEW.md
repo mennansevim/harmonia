@@ -194,6 +194,25 @@ Sadece duyarlılık örneği: 1.000 Plus kullanıcı, 1 hak ve değerlendirme ba
 
 Net katkı hesabı: mağaza/vergi/iade sonrası gelir − eğitimci ödemesi − QA/destek − storage/AI/altyapı − içerik/edinim payı. Eğitimci ücreti, çalışma süresi ve kullanıcı ödeme isteği belirlenmeden Plus fiyatı sabitlenmez. Amaç en ucuz paket değil, teslim edilebilir uzman desteğidir.
 
+### Uygulanan HUM-07a stres modeli
+
+- `HumanReviewCapacityReport`, kullanım talebini yukarı yuvarlar; review,
+  clarification ve örneklenen bağımsız QA dakikalarını toplam eğitimci dakikasıyla
+  karşılaştırır. Headroom negatifse yüksek kullanım kapasite blocker'ıdır.
+- `HumanReviewEconomicsReport`, kuruş/baz puan dışında kayan nokta kullanmaz;
+  vergi sonrası mağaza geliri, iade rezervi, insan hizmeti ve diğer maliyetleri
+  ayrı tutar. Pozitif katkı gelir veya kâr garantisi değildir.
+- `HumanReviewPilotEvidence`, önerilen en az 20 tamamlanmış vaka ve 3 eğitimci
+  tabanını, zamanında teslim ve kalite oranlarını taşır. Token gerçek pilotu
+  kanıtlamaz; backend gateway'i yokken fail-closed kalır.
+- `HumanReviewOfferAssessment`, pilot/yüksek kullanım açıklarını listeler.
+  Analitik sonuçlar güçlü olsa bile dış hukuk ve fiyat onayı zorunludur;
+  `paidOfferAuthorized` bu yerel modelde daima false'dur.
+
+HUM-07b için gerçek izinli pilot ölçümleri, eğitimci sözleşme/ücreti, güncel
+mağaza-vergi koşulları, ödeme isteği, hukuk/fiyat onayı ve kapasite operasyonu
+gerekir. “1 hak/ay” ve “3 iş günü” doğrulanmış teklif değildir.
+
 ## Pilot ve yayına çıkış
 
 Faz 3'te 3 eğitimciyle 20 izinli başvuru pilotu; ayrı tam sınıf/marketplace platformu beklenmez. Faz 4 ücretli Plus yalnız şu kapılardan sonra:
