@@ -152,10 +152,12 @@ ThemeData trainerTheme() {
       surfaceTintColor: Colors.transparent,
     ),
     chipTheme: base.chipTheme.copyWith(
-      shape: const StadiumBorder(side: BorderSide(color: Colors.transparent)),
-      side: BorderSide.none,
+      // Same shape and colours as [OptionChip] (Figma 89/95).
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      side: const BorderSide(color: TC.line),
       backgroundColor: TC.card,
-      selectedColor: TC.hero,
+      selectedColor: TC.primary,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       labelStyle: const TextStyle(
         color: TC.ink,
         fontWeight: FontWeight.w600,
@@ -174,7 +176,7 @@ ThemeData trainerTheme() {
     switchTheme: SwitchThemeData(
       trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
       trackColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? TC.teal : TC.line,
+        (s) => s.contains(WidgetState.selected) ? TC.primary : TC.line,
       ),
       thumbColor: WidgetStateProperty.all(Colors.white),
     ),
@@ -1001,8 +1003,12 @@ class OptionChip extends StatelessWidget {
     excludeSemantics: true,
     child: Material(
       // Figma 89/95: purple when chosen, white otherwise, rounded square.
+      // The hairline keeps an unchosen chip visible on a white sheet.
       color: selected ? TC.primary : TC.card,
-      borderRadius: BorderRadius.circular(16),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: selected ? TC.primary : TC.line),
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () {

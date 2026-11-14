@@ -932,8 +932,12 @@ class _Item extends StatelessWidget {
           ),
           if (value != null) ...[
             const SizedBox(width: 8),
-            // Shares the row with the title so a long value wraps, not overflows.
-            Flexible(
+            // A long value wraps, not overflows. Width-capped rather than
+            // flexible: a loose flex child reserves half the row even when
+            // its text is short, which squeezed the title and left the arrow
+            // floating short of the right edge.
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 150),
               child: Text(
                 value!,
                 textAlign: TextAlign.end,

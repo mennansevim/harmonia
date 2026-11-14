@@ -185,7 +185,8 @@ class _FestivalsScreenState extends State<FestivalsScreen> {
               ),
             if (days != null && ChoirScope.maybeOf(context) != null)
               _watch(f, text),
-            TextLink(text.openOfficial, onTap: () => _open(f)),
+            const SizedBox(height: 10),
+            SoftButton(label: text.openOfficial, onPressed: () => _open(f)),
           ],
         ),
       ),

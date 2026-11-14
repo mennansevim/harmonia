@@ -108,6 +108,15 @@ void main() {
 
     Finder key(String k) => find.byKey(Key(k));
 
+    // tap() may have dragged the page while hunting for its target.
+    Future<void> toTop() async {
+      for (final e in find.byType(Scrollable).evaluate()) {
+        final st = (e as StatefulElement).state as ScrollableState;
+        if (st.position.pixels != 0) st.position.jumpTo(0);
+      }
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
     final store = TrainerStore(
       MemoryTrainerPersistence(),
       clock: () => DateTime(2026, 10, 29, 9),
@@ -155,6 +164,8 @@ void main() {
     await shot('skill_interval');
     await tap(key('skill_next'));
     await shot('intro_slide');
+    // The intro has three slides; the last "next" returns to the path.
+    await tap(key('lesson_next'));
     await tap(key('lesson_next'));
     await tap(key('lesson_next'));
     await tap(key('skill_next'));
@@ -281,6 +292,7 @@ void main() {
 
     // Settings and its pickers.
     await tap(key('tab_0'));
+    await toTop();
     await tap(key('open_settings'));
     for (final k in [
       'settings_goal',

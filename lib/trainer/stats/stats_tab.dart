@@ -693,7 +693,8 @@ class TrainerStatsScreen extends StatelessWidget {
                                   child: Row(
                                     children: [
                                       SizedBox(
-                                        width: 96,
+                                        // Fits "Dominant 7'li" on one line.
+                                        width: 124,
                                         child: Text(
                                           itemLabel(
                                             trainer,

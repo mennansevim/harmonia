@@ -315,10 +315,8 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
                 const SizedBox(height: 12),
                 Text(
                   text.onePhoneHeadline,
-                  style: TT.h2.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w400,
-                  ),
+                  // Serif like every other hero headline.
+                  style: TT.display.copyWith(color: Colors.white),
                 ),
                 const SizedBox(height: 12),
                 Text(
