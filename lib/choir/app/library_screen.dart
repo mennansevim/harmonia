@@ -75,10 +75,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
           onChanged: (_) => setState(() {}),
           decoration: choirField(text.searchLibrary).copyWith(
             prefixIcon: const Icon(Ic.search, size: 18, color: TC.muted),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide.none,
-            ),
           ),
         ),
         const SizedBox(height: 20),

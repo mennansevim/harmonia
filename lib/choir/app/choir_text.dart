@@ -1235,8 +1235,6 @@ class CT {
   String get leagueSwitch => _('Ligi aç', 'League on');
   String leagueGoal(int n) =>
       _('Haftalık hedef: $n çalışma günü', 'Weekly goal: $n practice days');
-  String leagueProgress(int done, int goal) =>
-      _('$done / $goal gün', '$done of $goal days');
   String get leagueNote => _(
     'Çalışma günlerini sayar: o gün en az bir egzersiz cevapladın mı. Ses kalitesi ya da yetenek ölçmez. Şef her raporu görür; korist diğerlerini kendi haftasını paylaşınca görür.',
     'It counts practice days: did you answer at least one exercise that day. Not voice quality or skill. The conductor sees every report; a singer sees the others after sharing their own week.',

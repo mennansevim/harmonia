@@ -461,7 +461,7 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
           _ => tr('BASAMAK $stage', 'STAGE $stage'),
         }, style: TT.caps.copyWith(color: color)),
         const SizedBox(height: 4),
-        Text(node.title, style: TT.h1),
+        Text(node.title, style: TT.serifTitle),
         const SizedBox(height: 6),
         Text(node.subtitle, style: TT.body),
         const SizedBox(height: 24),
@@ -495,7 +495,7 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
     children: [
       Text('${_page + 1} / $_pageCount', style: TT.caps.copyWith(color: color)),
       const SizedBox(height: 4),
-      Text(s.title, style: TT.h1),
+      Text(s.title, style: TT.serifTitle),
       const SizedBox(height: 8),
       Text(s.body, style: TT.body),
       const SizedBox(height: 20),
@@ -552,7 +552,7 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
           style: TT.caps.copyWith(color: color),
         ),
         const SizedBox(height: 4),
-        Text(_label(item), style: TT.h1),
+        Text(_label(item), style: TT.serifTitle),
         const SizedBox(height: 6),
         Text(itemFeel(kind, item), style: TT.body),
         const SizedBox(height: 18),
@@ -655,7 +655,10 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
         style: TT.caps.copyWith(color: color),
       ),
       const SizedBox(height: 4),
-      Text(node.title.replaceFirst(RegExp(r'^\d+\. '), ''), style: TT.h1),
+      Text(
+        node.title.replaceFirst(RegExp(r'^\d+\. '), ''),
+        style: TT.serifTitle,
+      ),
       const SizedBox(height: 6),
       Text(
         tr(
@@ -906,7 +909,7 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
             'Duy, sonra kendi sesinle tekrar et',
             'Hear it, then sing it back',
           ),
-          style: TT.h1,
+          style: TT.serifTitle,
         ),
         const SizedBox(height: 6),
         Text(switch (kind) {

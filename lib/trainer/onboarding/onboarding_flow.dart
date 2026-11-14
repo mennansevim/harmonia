@@ -1084,7 +1084,7 @@ class _ReadyState extends State<_Ready> {
                             index: 2,
                             child: Text(
                               tr('Planın kuruldu', 'Your plan is ready'),
-                              style: TT.h1,
+                              style: TT.serifTitle,
                             ),
                           ),
                         ],

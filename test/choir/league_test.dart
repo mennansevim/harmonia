@@ -282,7 +282,7 @@ void main() {
         120,
       );
       expect(find.byKey(const Key('league_part_alto')), findsOneWidget);
-      expect(find.text('10 / 20 gün'), findsOneWidget);
+      expect(find.text('10 / 20'), findsOneWidget);
     });
   });
 }

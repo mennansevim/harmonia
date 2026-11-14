@@ -247,6 +247,17 @@ abstract final class TT {
     letterSpacing: -0.2,
   );
 
+  /// Step titles inside a flow (onboarding result, lesson pages): the serif
+  /// of the quiz question and the onboarding questions.
+  static const serifTitle = TextStyle(
+    fontFamily: 'DMSerifDisplay',
+    fontSize: 30,
+    fontWeight: FontWeight.w400,
+    color: TC.ink,
+    height: 1.15,
+    letterSpacing: -0.3,
+  );
+
   /// Page titles ("Bugün sesin nasıl?", "Gelişim"): Inter SemiBold 30.
   static const h1 = TextStyle(
     fontSize: 30,

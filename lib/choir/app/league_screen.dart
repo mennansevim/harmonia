@@ -117,11 +117,6 @@ class _LeagueScreenState extends State<LeagueScreen> {
                   track: TC.heroTrack,
                   height: 6,
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  text.leagueProgress(done, goal),
-                  style: const TextStyle(color: TC.heroMuted, fontSize: 12),
-                ),
               ],
             ),
           ),
