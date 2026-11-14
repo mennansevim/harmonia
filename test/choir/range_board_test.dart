@@ -326,11 +326,24 @@ void main() {
       await tester.pumpWidget(app(const RangeBoardScreen(choirId: 'c1')));
       await tester.pump();
       expect(find.byKey(const Key('range_row_ece')), findsOneWidget);
-      expect(find.text('1. ece'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('range_row_ece')),
+          matching: find.text('1'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('ece'), findsOneWidget);
       // Width order puts the wider alto range first.
       await tester.tap(find.byKey(const Key('range_sort_width')));
       await tester.pump();
-      expect(find.text('1. ${store.myId}'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(Key('range_row_${store.myId}')),
+          matching: find.text('1'),
+        ),
+        findsOneWidget,
+      );
       expect(
         tester.getTopLeft(find.byKey(Key('range_row_${store.myId}'))).dy,
         lessThan(tester.getTopLeft(find.byKey(const Key('range_row_ece'))).dy),

@@ -418,10 +418,14 @@ class ChoirRow extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.trailing,
+    this.leading,
     this.onTap,
     this.color = Colors.white,
     this.tint,
   });
+
+  /// Stands in for the icon tile (the serif rank on the range board).
+  final Widget? leading;
   final Color color;
 
   /// Figma 86: a pastel row without the icon tile (the members list).
@@ -444,7 +448,9 @@ class ChoirRow extends StatelessWidget {
         radius: plain ? 18 : 20,
         child: Row(
           children: [
-            if (tint != null)
+            if (leading != null)
+              leading!
+            else if (tint != null)
               const SizedBox.shrink()
             else if (plain)
               Container(
@@ -458,7 +464,9 @@ class ChoirRow extends StatelessWidget {
               )
             else
               Icon(icon, color: TC.ink, size: 29),
-            SizedBox(width: tint != null ? 0 : (plain ? 13 : 14)),
+            SizedBox(
+              width: leading == null && tint != null ? 0 : (plain ? 13 : 14),
+            ),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

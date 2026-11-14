@@ -129,14 +129,42 @@ class _RangeBoardScreenState extends State<RangeBoardScreen> {
             color: s.member.userId == mine?.memberId
                 ? TC.primarySoft
                 : Colors.white,
-            icon: s.rank == 1 ? Ic.award : Ic.userRound,
-            title: '${s.rank}. ${s.member.displayName}',
+            icon: Ic.userRound,
+            // Figma 89: serif rank on the left, the match score on the right.
+            leading: SizedBox(
+              width: 36,
+              child: Text(
+                '${s.rank}',
+                textAlign: TextAlign.center,
+                style: TT.display.copyWith(
+                  fontSize: 26,
+                  height: 1,
+                  color: s.rank == 1 ? TC.primary : TC.ink,
+                ),
+              ),
+            ),
+            title: s.member.displayName,
             subtitle: [
               if (s.member.part != null) text.partName(s.member.part!),
               '${_note(s.result.lowMidi)}–${_note(s.result.highMidi)}',
               text.rangeSemitones(s.result.semitones),
-              text.rangeScoreLabel(s.result.matchScore),
             ].join(' · '),
+            trailing: Padding(
+              padding: const EdgeInsets.only(left: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    '${s.result.matchScore}',
+                    style: TT.display.copyWith(fontSize: 22, height: 1.1),
+                  ),
+                  Text(
+                    text.rangeSortName(RangeSort.match),
+                    style: TT.small.copyWith(fontSize: 11, color: TC.muted),
+                  ),
+                ],
+              ),
+            ),
           ),
         if (badges.isNotEmpty) ...[
           Caption(text.caps(text.rangeBadges)),

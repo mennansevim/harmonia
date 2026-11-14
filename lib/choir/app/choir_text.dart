@@ -1134,7 +1134,6 @@ class CT {
     'Bu koro yalnız bu cihazda: sonucunu yalnız sen görürsün.',
     'This choir is on this device only: only you see your result.',
   );
-  String rangeScoreLabel(int score) => _('Eşleşme $score', 'Match $score');
   String rangeSemitones(int n) => _('$n yarım ses', '$n semitones');
   String get rangeBadges => _('Rozetler', 'Badges');
   String rangeBadgeName(RangeBadge b, ChoirPart part) => switch (b) {
