@@ -292,7 +292,6 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
         key: const Key('take_start'),
         label: text.startTake,
         icon: Ic.mic,
-        color: TC.sun,
         onPressed: _canRecord ? _start : null,
       ),
       children: [
@@ -376,13 +375,16 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
     );
   }
 
+  /// Figma 66: the wired-headphones banner is soft green with green text.
+  static const _readyFill = Color(0xFFE3EEE5);
+
   Widget _routeBanner(CT text, RouteAdvice advice) {
     final (icon, title, body, fill) = switch (advice) {
       RouteAdvice.ready => (
         Ic.headphones,
         text.wiredReady,
         text.readyToGo,
-        TC.sun,
+        _readyFill,
       ),
       RouteAdvice.bluetoothDelay => (
         Ic.bluetooth,
@@ -414,7 +416,15 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
         ),
         child: Row(
           children: [
-            Icon(icon, size: 28, color: fill == TC.warnSoft ? TC.warn : TC.ink),
+            Icon(
+              icon,
+              size: 28,
+              color: fill == TC.warnSoft
+                  ? TC.warn
+                  : fill == _readyFill
+                  ? TC.green
+                  : TC.ink,
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Semantics(
@@ -422,12 +432,17 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: TT.title),
+                    Text(
+                      title,
+                      style: TT.title.copyWith(
+                        color: fill == _readyFill ? TC.green : TC.ink,
+                      ),
+                    ),
                     const SizedBox(height: 4),
                     Text(
                       body,
-                      style: const TextStyle(
-                        color: TC.ink,
+                      style: TextStyle(
+                        color: fill == _readyFill ? TC.green : TC.ink,
                         fontSize: 12,
                         height: 1.5,
                       ),

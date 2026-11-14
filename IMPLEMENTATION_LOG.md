@@ -1,5 +1,144 @@
 # Resonia — Uygulama kaydı
 
+## 2026-11-14 — STRAT-03 Faz 6.3: festival son tarihi hatırlatması
+
+- `reminder_planner.dart`: `ReminderKind.festival`, `festivalDeadlines`,
+  `festivalLeadDays` (30/7/1), `maxFestivalReminders` (6), `festivalReminders`;
+  `planReminders` aynı güne ikinci mesaj koymaz.
+- `choir_store.dart`: `watchedFestivals` (kalıcı), `watchFestival`,
+  `festivalDeadlines`; `reminder_context.dart` bağlar; `festivals_screen.dart`
+  açık çağrıda anahtar.
+- Test: `test/application/festival_reminder_test.dart` (4).
+- Doğrulama: kalite kapısı 523/0, analyze temiz, 1759 test + 6 opt-in skip.
+- Döngü durdu; açık dış kapılar `CURRENT_ROADMAP.md` 2026-11-14 notunda.
+
+## 2026-11-14 — STRAT-03 Faz 5a: haftalık koro ligi
+
+- `lib/choir/domain/league.dart` (yeni): `ChoirLeague`, `PracticeWeek`,
+  `weekStartOf`, `weekEvidence`, `partLeague`, `weekBest`, `choirDays`.
+- `choir_access.dart`: `canSetLeague`, `canReportWeek`, `canSeeWeek`.
+- Uzak/sahte sunucu ve `choir_store.dart`: `setLeague`, `reportWeek`,
+  `leaveLeague`, `visibleWeeks`, `myWeek`, `inLeague` (kalıcı).
+- `lib/choir/app/league_screen.dart` (yeni); koro sayfasında `choir_league`;
+  `TrainerScope.maybeRead`.
+- `supabase/migrations/20261114120300_choir_league.sql`, `supabase/tests/choir_league_test.sql` (12).
+- Test: `test/choir/league_test.dart` (6).
+- Doğrulama: pgTAP 146/146; kalite kapısı 522/0, analyze temiz, 1755 test + 6 opt-in skip.
+
+## 2026-11-14 — STRAT-03 Faz 4: AI koç geçidi (yerel)
+
+- `supabase/functions/_shared/coach_core.ts`, `supabase/functions/coach/index.ts`
+  (yeni): oturum, girdi şekli, kota, model çağrısı, yanıt denetimi, sızdırmayan günlük.
+- `supabase/migrations/20261114120200_coach_quota.sql`, `supabase/tests/coach_quota_test.sql` (5).
+- `supabase/functions/tests/coach_test.ts` (8, ağsız).
+- `coach_contract.dart`: dile duyarlı kurallar, `CoachRejection.language`;
+  `coach_service.dart`: `locale`; `lib/infrastructure/coach/http_coach_gateway.dart` (yeni).
+- Test: `test/infrastructure/http_coach_gateway_test.dart` (3); eval testi
+  yeni imzaya güncellendi.
+- Doğrulama: Deno 8/8, pgTAP 134/134, kalite kapısı 519/0, analyze temiz,
+  1749 test + 6 opt-in skip.
+- Sınırlar: deploy/anahtar/gerçek model yok; UI bağlantısı yok.
+
+## 2026-11-14 — STRAT-03 Faz 6: festival rehberi
+
+- `lib/choir/domain/festival.dart` (yeni): `Festival` (https, tarih sırası,
+  UTC günler), `FestivalRegion/Kind/Check`, `isOpen`, `daysToApply`,
+  `isStale` (90 gün), `festivalGuide`, `mergeFestivals`.
+- `lib/choir/data/festival_seed.dart` (yeni): 13 kayıt, hepsi `webSearch`.
+- `choir_backend.dart` `festivals()`; Supabase (eksik tablo → boş) ve sahte uygulama.
+- `lib/choir/app/festivals_screen.dart` (yeni); koro sayfasında `choir_festivals`.
+- `supabase/migrations/20261114120100_festivals.sql`, `supabase/tests/festivals_test.sql` (5).
+- Test: `test/choir/festivals_test.dart` (7).
+- Doğrulama: yerel pgTAP 129/129; kalite kapısı format 517/0, analyze temiz,
+  1746 test + 6 opt-in skip.
+- 3.2: canlı perde göstergesi zaten vardı (`pitch_sing_card.dart`
+  `SingLiveMeter`, `melody_echo.dart`); belge düzeltildi, kod eklenmedi.
+
+## 2026-11-14 — STRAT-03 Faz 3.4: rozetler ve paylaşım kartı
+
+- `lib/trainer/domain/badges.dart` (yeni): `PracticeBadge` (11), `BadgeEvidence`,
+  `practiceBadges`, `bestStreakOf`.
+- `lib/trainer/stats/badge_shelf.dart` (yeni): `badgeEvidenceOf(store)`,
+  `BadgeShelf`, paylaşım sayfası (RepaintBoundary → PNG → `share_plus`;
+  `debugCardSharer` test kancası). `stats_tab.dart` vitrini gösterir.
+- Test: `test/trainer/badges_test.dart` (4).
+- Doğrulama: `dart tool/quality_check.dart` format 513/0, analyze temiz,
+  1739 test + 6 opt-in skip.
+- Sınırlar: kazanma tarihi yok; cihazda paylaşım denenmedi.
+
+## 2026-11-14 — STRAT-03 Faz 3.3: koristler arası ses aralığı sıralaması
+
+- `lib/choir/domain/range_result.dart` (yeni): `SharedRange`, `RangeSort`,
+  `rangeBoard` (yarışma sıralaması 1,1,3; sürüm ve mevcut korist süzgeci),
+  `RangeBadge`, `rangeBadges` (partide en az 2 kişi).
+- `choir_access.dart`: `canShareRange`, `canSeeRange(viewerShared:)`.
+- `choir_remote.dart` + `supabase_choir_remote.dart`: `shareRange`,
+  `unshareRange`, `OnlineSnapshot.ranges` (eksik tablo boş okunur).
+- `choir_store.dart`: `ranges` (kalıcı), `rangeChoirs`, `myRange`,
+  `shareRange`, `unshareRange`, `rangeBoardOf`.
+- `range_board_screen.dart`, `range_share_card.dart` (yeni); koro sayfasında
+  `choir_range_board` satırı; `range_test.dart` sonuçta paylaşım kartı
+  (`measuredByMicrophone`, varsayılan: prob mikrofon mu).
+- `supabase/migrations/20261114120000_range_results.sql`,
+  `supabase/tests/range_results_test.sql` (14 pgTAP).
+- `test/support/fake_choir_remote.dart`: paylaşım, 20 saat kuralı, görünürlük.
+- Doğrulama: yerel `supabase test db` 124/124; `dart tool/quality_check.dart`
+  format 510/0, analyze temiz, 1735 test + 6 opt-in skip.
+- Sınırlar: uzak migration yok; cihaz/mikrofon kabulü yok; sunucu değerleri
+  yeniden hesaplamaz.
+
+## 2026-11-14 — STRAT-03 Faz 2.1: çok dilli metin altyapısı
+
+- `lib/domain/lang.dart`: `Lang.use`, `Lang.code`, `Lang.supported`,
+  `Lang.catalogs` (testte değiştirilebilir), `translateEnglish`, `languageName`.
+- `lib/l10n/catalogs.dart` (yeni, boş): İngilizce kaynak → çeviri.
+- `choir_text.dart`: `CT(en, language)`; `_()` katalogdan okur.
+- `trainer_app.dart`: `supportedLocales` ve yerel ayar çözümü `Lang.supported`;
+  `settings_tab.dart` dil listesi; `trainer_store.dart` dil doğrulaması.
+- Önbellekler (`curriculum`, `rhythm_patterns`, `draft_micro_lessons`,
+  `aksak_patterns`) bool yerine dil koduyla.
+- `tool/extract_strings.dart` (yeni): salt okunur sayım, `--write` ile JSON şablon.
+- Testler: `test/domain/lang_catalog_test.dart` (5), `test/tool/extract_strings_test.dart` (4).
+- Doğrulama: `dart tool/quality_check.dart` geçti (format 506/0, analyze temiz).
+- Sınırlar: hiç çeviri yok; 255 değişkenli metin katalog anahtarı olamaz; çeviri
+  kaçış dizileri (`\n`) ham yazılır; Almanca H/B nota adı yok.
+
+## 2026-11-14 — STRAT-03 Faz 1: iki modlu kabuk ve koro girişi
+
+**Kullanıcı isteği:** Küresel yol haritasının fazlarına sırayla başla; testlerle
+çalışana kadar devam et (`/loop`). Commit, push, deploy, ödeme yapılmadı.
+
+### Uygulananlar
+
+- `lib/trainer/home/home_shell.dart`: `_ModeBar` (Ses eğitimi | Koro), mod başına
+  sekme listesi ve seçili sekme, koro modunda yalnız koro çubuğu; rehber kuş
+  yalnız ses modunda. `choirIsPressing`: 48 saat içinde etkinlik ya da son
+  tarih varsa koro modu açılır. `IndexedStack` sayfa anahtarları `page_<sekme>`.
+- `lib/choir/app/choir_mode.dart` (yeni): `ShellTab`, `choirTabs` (rol başına
+  çubuk), `ChoirWorkTab`, `ChoirListenTab`, `ChoirMembersTab`, `showChoirPicker`.
+- `lib/choir/app/choir_scope.dart`: `ChoirTabFrame`; `ChoirPage` sekmede geri
+  okunu göstermez.
+- `choir_screen.dart`, `online_choir_screen.dart`: sekmedeyken ayrılma/silme
+  sonrası `pop` yok; ana sayfaya sıradaki etkinlik ve Koro kulağı satırları.
+- `choir_tab.dart`, `online_section.dart`: koro yokken iki düğmeli giriş.
+- `trainer_store.dart`: `appMode`, `choirModeId` (kayıt/okuma/sıfırlama).
+- `choir_text.dart`: mod, sekme ve giriş metinleri (TR/EN).
+
+### Doğrulama
+
+- `dart tool/quality_check.dart`: format 502 dosya / 0 değişiklik, analyze
+  temiz, **1716 test geçti, 6 opt-in skip**.
+- Yeni testler: şef çubuğu (5 sekme, geri oku yok, dinleme boş metni, üyeler,
+  yeni ödev), iki koroda seçici. Güncellenen: solo kullanıcı geçişi, korist
+  çubuğu ve 48 saat kuralı, İngilizce tur, erişilebilirlik turu, ekran turu,
+  çevrimiçi giriş metni, onboarding, Laboratuvar sayacı.
+
+### Sınırlar
+
+Davet bağlantısı (1.5) yapılmadı: alan adı, `apple-app-site-association` ve
+`assetlinks.json` ister. Giriş sonrası otomatik katılma adımı yok. Çevrimiçi koro
+cihaza aynalanmadan koro çubuğunda görünmez. Simülatör/gerçek cihaz denemesi yok.
+
 ## 2026-10-11 — İlk güvenilirlik paketi, REL-01–05
 
 **Kullanıcı isteği:** Ayrıntılı roadmap ve uygulamaya başlama. Çalışma Resonia klasöründe yapıldı; Agora kaynakları değiştirilmedi. Git commit/push/PR, dış yayın, ödeme veya canlı API bağlantısı yapılmadı.
@@ -5544,3 +5683,388 @@ bu turun değişikliklerini gösterir). Commit/push/deploy yok.
 - iPad hedef ailesinde, iPad düzeni denetlenmedi. `.maestro` akışları ve
   `choir_journey_test` bu turda koşulmadı.
 - Commit/push/deploy yok; Agora değiştirilmedi.
+
+## 2026-11-12 — STRAT-01 ürün stratejisi önerisi (yalnız belge)
+
+**Kullanıcı isteği:** Vokal koçluğu + koro yönetimi için depo denetimi, rakip
+araştırması, öğrenme modeli, koro iş akışı, paketleme/fiyat ve 30/60/90 günlük
+yol haritası; onaydan önce kod değişikliği yok.
+
+- Yeni belge: `docs/product/PRODUCT_STRATEGY_2026-11-12.md` (İngilizce; istek
+  İngilizceydi).
+- Kaynak: `lib/trainer`, `lib/choir`, `supabase`, tasarım çıktıları, önceki
+  ürün belgeleri; rakipler için 12 Kasım 2026'da okunan resmî site ve App
+  Store sayfaları (ülke/para birimi belgede yazılı).
+- Sınırlar: masa başı araştırma; rakip uygulama kurulmadı, ücretli hesap
+  denenmedi; Vocalart ekranları cihazda yeniden gezilmedi. cori ve Choirhub
+  fiyatı, Türkiye mağazasında dış ödeme bağlantısı hakkı ve Türkiye'ye özgü
+  dijital vergiler doğrulanmadı. Fiyat senaryoları hipotezdir, gelir tahmini
+  yoktur. Apple 3.1.3 yolu hukukçu/Apple teyidi ister.
+- Kod, abonelik yapılandırması, tasarım ve ses motoru değişmedi; kalite kapısı
+  koşulmadı (kod değişikliği yok). Commit/push/deploy yok; Agora değiştirilmedi.
+
+## 2026-11-12 — HUM-04a2 qualification bağlı yorum yetkisi
+
+- `HumanReviewAuthorizedFeedback`, HUM-04 yapılandırılmış yorum, review goal ve
+  HUM-01a qualification kaydını tek local authorization envelope'a bağlar.
+- Exact specialty, educator/qualification token, assignment validity window ve
+  authored time birlikte geçmeden envelope kurulmaz. Expiry/revocation sınırını
+  aşan assignment reddedilir.
+- Yeni `HumanReviewAuthorizedFeedbackGateway` yalnız authorized envelope kabul
+  eder; unavailable adapter backend yokken teslim üretmez.
+- 6 yeni adversarial test; qualification ve feedback regresyonlarıyla hedefli
+  22 test geçti. Tam kalite kapısı format 497/0, analyze temiz, **1697 test
+  geçti ve 6 opt-in test skip edildi**.
+- Bu kod gerçek identity/credential lookup, insan yazarlığı, private playback,
+  backend RBAC/audit veya teslim kanıtı değildir. API/ödeme/commit/push/deploy
+  yok; Agora değiştirilmedi.
+
+## 2026-11-12 — STRAT-02 ilk paket B1–B6
+
+**Kullanıcı isteği:** Strateji belgesindeki ilk paketi (ödeme işi olmadan) uygula.
+
+### Uygulananlar
+
+- **B1 takvim ve katılım:** `lib/choir/domain/event.dart` (`ChoirEvent`,
+  `EventRsvp`, `ReadyMark`, `readyCount`); `ChoirAccess` yeni kurallar;
+  `ChoirRemote` + `SupabaseChoirRemote` + `FakeChoirRemote`; `ChoirStore`
+  (etkinlik, yanıt, `nextEvent`); `lib/choir/app/events_screen.dart` (liste,
+  ayrıntı, düzenleme); koro paketine `events` (eski paketler okunur).
+- **B2:** `home_shell.dart` `_ChoirEvent` satırı (7 gün içi en yakın etkinlik).
+- **B3:** `ChoirStore.ladder` (yalnız cihaz), `reachStep`, `setReady`,
+  `readyIn`; `practice_screen.dart` "Provaya hazırım" kartı; korist eser
+  kartında en ileri basamak; şef özetinde parti başına hazır sayısı.
+- **B4:** `koro_hub.dart` Laboratuvar başlığı.
+- **B6:** `lib/application/research_log.dart`, iki yeni olay adı, Ayarlar
+  satırı, "Verilerimi sil" kaydı da siler.
+- **Sunucu:** `supabase/migrations/20261112120000_choir_event_kind.sql`,
+  `20261112120100_choir_events.sql`; `supabase/tests/choir_events_test.sql`.
+- **Değişmeyen:** B5 ve "pratik seviyesi" açıklaması zaten vardı.
+
+### Kanıt
+
+- `supabase test db` (yerel, Podman): 5 dosya, 110/110; yeni 24.
+- `dart tool/quality_check.dart`: format 497/0, analyze temiz, testler geçti.
+  `flutter test --no-pub`: 1697 geçti, 6 opt-in skip.
+- Yeni testler: `test/choir/choir_events_test.dart` (23),
+  `test/application/research_log_test.dart` (8),
+  `test/trainer/strategy_batch_test.dart` (2).
+
+### Sınırlar
+
+- Uzak Supabase'e migration uygulanmadı; deploy yok. Gerçek cihaz, gerçek
+  koro ve gerçek sunucuyla denenmedi.
+- Push bildirimi, yoklama işaretleme, ICS dışa aktarma, etkinlik hatırlatması
+  ve yönetici rolü yok. Şef yanıt vermez.
+- "Hazırım" öz beyandır; hiçbir ölçüme bağlı değildir.
+- Araştırma kaydı gönderilmez; D7/D30 hesaplanmaz.
+- Maestro akışları ve `integration_test` bu turda koşulmadı; Egzersizler'de
+  sıra değiştiği için `.maestro/10` ve `/11` akışları cihazda doğrulanmalı.
+- Ses motoru, puanlama, eşik ve rubrik değişmedi. Commit/push yok; Agora
+  değiştirilmedi.
+
+### Ek — uzak migration (2026-11-12)
+
+Kullanıcı onayıyla `supabase db push --linked`: `20261112120000_choir_event_kind`
+ve `20261112120100_choir_events` uzak `vocalart-koro`ya uygulandı (önce
+`--dry-run` yalnız bu ikisini gösterdi). Salt okunur doğrulama: migration
+listesi 7/7 eşleşiyor; `event_rsvps` ve `ready_marks` var, ikisinde RLS açık;
+`set_rsvp`, `set_ready` var; `item_kind` içinde 'event' var. Sınır: uzakta
+pgTAP koşmadı, uygulamadan uzak sunucuya etkinlik akışı denenmedi; fonksiyon
+deploy'u, config push ve sır değişikliği yapılmadı.
+
+### Ek — simülatörde uzak sunucu denemesi (2026-11-12)
+
+`flutter build ios --simulator --debug` (+ `SUPABASE_URL`/`SUPABASE_KEY`
+dart-define), iPhone 17 Pro simülatörü; girişi kullanıcı yaptı. Kullanıcı
+onayıyla Agora Voice korosunda (tek üye, Drive bağlı) şef yolu:
+
+- Etkinlik ekleme: uzak `choir_items` içinde `kind='event'` satırı oluştu,
+  19:00 yerel → `16:00Z`.
+- Düzenleme (prova → konser): satırda `kind='concert'`.
+- Ayrıntı ekranı: "In 2 days", yanıt özeti `0/0/0/0`.
+- Bugün: `today_choir_event` satırı göründü, dokununca etkinlik açıldı.
+- Silme: satır ve Bugün satırı gitti; uzakta `choir_items`, `event_rsvps`,
+  `ready_marks` 0.
+
+Denenmedi: korist yanıtı (`set_rsvp`) ve "hazırım" (`set_ready`) uzakta;
+ikinci hesap, parti, Drive'da eser ve ödev ister. Bulgu: takvim satırı
+`ChoirScreen` içinde, o da `open_online_work` ile yalnız Drive bağlıyken
+açılıyor; Drive'sız koro takvimi kullanamıyor (düzeltilmedi). Simülatörde
+donanım klavyesi TR düzeninde `i`/`@`/`.` bozuyor; Maestro `inputText`
+doğru yazıyor. `STRAT02 Deneme` test korosu kullanıcı onayıyla uygulamadan silindi;
+uzakta yalnız Agora Voice kaldı. Maestro 10/11 akışları koşulmadı.
+
+## 2026-11-12 — HUM-05a2 yetkili öğrenci teslim zinciri
+
+- `HumanReviewEducatorDelivery` raw `HumanReviewWrittenFeedback` yerine
+  `HumanReviewAuthorizedFeedback` zorunlu alır; `feedback` yalnız bu zarftan
+  read-only projection'dır.
+- `specialtyLabel` serbest metni kaldırıldı; specialty qualification kaydından
+  türetilir. Educator display adı bounded kalır ve gerçek kimlik kanıtı değildir.
+- `HumanReviewClarificationThread.available` delivery nesnesinden delivery ve
+  educator token'ını bağlar. `HumanReviewTaskSelection` yalnız aynı delivery'nin
+  offered task kümesini kabul eder.
+- Güncellenen 9 delivery testi; authorization/qualification/feedback ile
+  hedefli 31 test geçti. Tam kalite kapısı format 497/0, analyze temiz,
+  **1697 test geçti ve 6 opt-in test skip edildi**.
+- Backend fetch/auth/RBAC/storage/audit, gerçek credential ve insan yazarlığı,
+  push transport/izin, persistence ve pilot açık. API/ödeme/commit/push/deploy
+  yok; Agora değiştirilmedi.
+
+### Ek — takvim Drive şartından ayrıldı (2026-11-12)
+
+`lib/choir/online/online_choir_screen.dart`: `open_online_events` satırı
+("Provalar ve konserler") çalışma alanı satırının üstünde; `_openEvents`
+koroyu eşitler ve `EventsScreen`'i açar, Drive durumuna bakmaz. Çalışma
+alanındaki `choir_events` satırı yerinde. Test:
+`online_work_screens_test.dart` Drive bağlanmadan takvimin açıldığını
+doğrular. Kalite kapısı: format/analyze temiz, 1697 geçti, 6 opt-in skip.
+Simülatör (uzak sunucu): Agora Voice'ta satır göründü ve takvim açıldı.
+Sınır: Drive'sız koro uzak sunucuda denenmedi (yalnız widget testi);
+sunucu tarafı değişmedi, yeni migration yok.
+
+## 2026-11-12 — HUM-06a2 yetkili teslim bağlı operasyon/QA/itiraz
+
+- `HumanReviewServiceCase.triage` request token'ını zorunlu alır. Delivery
+  geçişi serbest educator token/zaman yerine `HumanReviewEducatorDelivery`
+  alır; request, atanmış educator, delivery token ve deliveredAt eşleşmeden
+  vaka teslim edilemez.
+- `HumanReviewQualityCheck` ve `HumanReviewAppeal.open` aynı yetkili delivery
+  nesnesini zorunlu alır. Başka request, educator veya delivery token'ıyla QA
+  ya da itiraz kurulamaz; appeal delivery token'ını kalıcı değerinde taşır.
+- Operasyon testleri 11'den 12'ye çıktı; delivery ve authorization
+  regresyonlarıyla hedefli **28 test geçti**. Tam kalite kapısı format 497/0,
+  analyze temiz, **1698 test geçti ve 6 opt-in test skip edildi**.
+- Bu yalnız yerel immutable domain bağıdır. Auth/RBAC, storage revoke/delete,
+  kalıcı workflow/audit/outbox, ledger/iade transaction'ı, hukuk politikası ve
+  gerçek ilk-20 bağımsız eğitimci QA'sı açık. API/ödeme/commit/push/deploy yok;
+  Agora kaynakları değiştirilmedi.
+
+## 2026-11-12 — iOS IPA 1.0.24+24 (archive var, export bekliyor)
+
+- `pubspec.yaml` 1.0.23+23 → 1.0.24+24; önceki IPA `build/ios/ipa-1.0.23+23/`.
+  Kaynak: commit edilmemiş çalışma ağacı (son iyileştirmeler: koro etkinlikleri,
+  eğitimci yorumu yetkisi, araştırma günlüğü, strateji partisi vb.).
+- `dart tool/quality_check.dart` geçti (1697 test, 6 skip).
+- `flutter build ipa --release --dart-define-from-file=<beta + SUPABASE_URL/KEY publishable>
+  --export-options-plist=<manageAppVersionAndBuildNumber=false>`:
+  `build/ios/archive/Runner.xcarchive` oluştu, 1.0.24 (24), Supabase ayarı gömülü.
+- IPA export BAŞARISIZ: `exportArchive No Accounts` / `No signing certificate "iOS Distribution"`.
+  Xcode'da Apple hesabı oturumu yok; anahtar zincirinde yalnız Apple Development sertifikası var.
+  Çözüm kullanıcıda: Xcode > Settings > Accounts ile giriş, sonra export tekrar
+  (ya da Organizer'dan archive'ı dağıtmak). Upload/TestFlight yapılmadı. Sürüm artışı commit'siz.
+- Tekrar (kullanıcı Xcode girişi sonrası): `xcodebuild -exportArchive -allowProvisioningUpdates`
+  hem ajan kabuğunda hem kullanıcının terminalinde aynı hatayı verdi (`No Accounts`).
+  `xcode-select` tek Xcode'u gösteriyor. Komut satırı Xcode hesabını görmüyor; Organizer'dan dağıtım öneriliyor.
+
+## 2026-11-12 — UX-GUIDE-01 rehber kuş (gök mavisi kanarya), ıslık ve köşe bildirimi
+
+- Kullanıcı kararı: maskot gök mavisi kulaklıklı kanarya, ses ıslık; maskot
+  uygulamanın köşesinde dursun, bildirim vereceği zaman çıksın.
+- `lib/trainer/ui/motion.dart`: `GuideOrb`/`_OrbFace` kaldırıldı, yerine
+  `GuideBird`/`_BirdPainter` (72 birimlik ızgarada kodla çizim; konuşurken gaga
+  açılır). `GuideBubble`, hazır ekranı ve `FloatingNotes` kuşu kullanır.
+- `lib/trainer/audio/ui_sounds.dart`: `UiTimbre {mallet, whistle}` ve
+  `UiBlip.toMidi` (nota boyunca perde kayması). Islık tek saf ses, hafif
+  vibrato, hızlı bırakma. `hello` ıslığa çevrildi; `whistle`, `peep` eklendi.
+  Tüm sesler hâlâ sentez; kayıtlı/lisanslı ses yok.
+- `lib/trainer/ui/guide_corner.dart` (yeni): `GuideNotice` + `GuideCorner`.
+  Dinlenirken alt çubuğun arkasına yarı gizli; bildirimde zıplar, ıslık çalar,
+  balon gösterir, 7 sn sonra çekilir. Balona/kuşa dokunmak kapatır; dinlenen
+  kuşa dokunmak son satırı (yoksa "Buradayım…") yineler. Azaltılmış harekette
+  animasyonsuz. Zamanlayıcı yerine AnimationController (bekleyen Timer yok).
+- `lib/trainer/home/home_shell.dart`: kabuk gövdesi Stack; `_guideNotice`
+  deterministik olarak store'dan okur: vadesi gelen tekrar kartı (bugün tekrar
+  yapılmadıysa), yoksa korunacak seri (bugün çalışılmadıysa). Kimlik gün
+  anahtarlıdır; aynı olgu oturumda bir kez duyurulur.
+- Test: `test/trainer/guide_corner_test.dart` (4 yeni): ıslık tınısı ve perde
+  kayması, bildirimsiz dinlenme + dokunma, seri bildirimi bir kez + otomatik
+  çekilme + yineleme, sesler kapalıyken ıslıksız. `UiCue.named` üzerinden yeni
+  cue'lar kısa/sessiz/klipsiz kapısından geçer.
+- `dart tool/quality_check.dart`: format temiz, analyze temiz, **1702 test
+  geçti, 6 opt-in skip**. Geçici bir widget testiyle ana ekranın bildirimli ve
+  dinlenen hâli PNG olarak üretilip gözle kontrol edildi (test dosyası silindi).
+- Sınırlar: cihazda dinlenmedi (ıslık yalnız deterministik render testinden
+  geçti); VoiceOver/TalkBack denenmedi; kuş yalnız ana kabuk sekmelerinde var,
+  itilen ekranlarda yok; küçük ekranlarda sağ alt içerikle çakışma ölçülmedi;
+  kuşu gizleme ayarı yok; onboarding adım balonları sessiz bırakıldı (mevcut
+  test kararı). Commit/push/deploy yok; Agora kaynakları değiştirilmedi.
+
+### Ek — kuş her zaman görünmesin (2026-11-12)
+
+- Kullanıcı düzeltmesi: "her zaman görünmesin". `GuideCorner` bildirim yokken
+  hiçbir şey çizmez (`SizedBox.shrink`, dokunma alanı da yok); bildirimde alt
+  çubuğun arkasından yükselir, 7 sn sonra ya da kuşa/balona dokununca çıkar.
+  Dinlenen kuşa dokunup son satırı yineleme ve "Buradayım…" satırı kaldırıldı.
+- Hata bulundu ve giderildi: gizli kuş controller'larını hiç kurmadığı için
+  `late final` alanlar ilk kez `dispose()` içinde oluşuyor, "deactivated
+  widget's ancestor" assertion'ı atıyordu; ikisi de `initState`'te kurulur.
+- `guide_corner_test.dart` 5 teste çıktı (bildirimsiz ekranda kuş yok; bir kez
+  çıkar/ıslık/çekilir; kuşa ve balona dokunma gönderir; sessizde ıslıksız).
+  `dart tool/quality_check.dart`: **1703 test geçti, 6 opt-in skip**.
+
+## 2026-11-12 — iOS IPA 1.0.25+25
+
+- `pubspec.yaml` 1.0.24+24 → 1.0.25+25. 1.0.24 için IPA klasörü yok (export
+  hesap hatasıyla kalmıştı); çakışma riskine karşı numara artırıldı. Kaynak:
+  commit edilmemiş çalışma ağacı (UX-GUIDE-01 rehber kuş dahil).
+- Derleme tanımları önceki derlemenin `ios/Flutter/Generated.xcconfig`
+  `DART_DEFINES` değerinden alındı (beta kanal + SUPABASE_URL + publishable
+  key); anahtar depoya yazılmadı.
+- `flutter build ipa --release --dart-define-from-file=<…>
+  --export-options-plist=build/ios/ExportOptions-1.0.25.plist` exit 0. Bu kez
+  export hesap hatası vermedi.
+- `build/ios/ipa/Vocalart.ipa` 36730172 byte, SHA-256
+  `0264d886b6a229f2d79fac2e09f0e307c38015cfef2b39879f7ba7bb749e18ec`.
+  `verify_ios_ipa.py`: passed — 1.0.25 (25), Apple Distribution L3Z9U2B39K,
+  12 privacy manifest, profil 2027-09-25'e kadar.
+- Flutter uyarısı: launch image hâlâ varsayılan yer tutucu.
+- Upload, TestFlight ve fiziksel cihaz denemesi yapılmadı. Sürüm artışı
+  commit'siz.
+- Yükleme denemesi (kullanıcı onayıyla): `xcrun altool --validate-app` yalnız API anahtarıyla
+  çalışmadı; anahtar Issuer ID istiyor ve depoda/kayıtlarda yok. Hiçbir şey yüklenmedi.
+  Kullanıcıdan Issuer ID bekleniyor ya da Transporter ile elle yükleme.
+
+## 2026-11-12 — GOAL-MULTI-01 çoklu hedef, gün payı ağırlığı
+
+- Kullanıcı kararı: hedef adımı çoklu seçim olsun, ağırlık seçime göre verilsin.
+- `lib/trainer/home/daily_route.dart`: `goalsFrom` (sıralı `answers['goals']`,
+  yoksa eski tek `goal`; bilinmeyen/tekrarlı id düşer), `writeGoals` (`goals`,
+  ana hedef için `goal`, sayım başlangıcı `goalsDay`), `goalCycle` (ağırlık
+  n…1, smooth weighted round-robin), `goalOfDay`. `routeFor(..., today:)`
+  günün hedefiyle `DailyRoute.plan` çağırır; `DailyRoute.goals` tüm seçimi taşır.
+  Tek hedefte davranış aynen korunur.
+- `trainer_store.dart`: `route` bugünün tarihini verir. `home_shell.dart`
+  `focusTrainer`: önce günün hedefinin parkuru, bitmişse diğer seçili hedefler.
+- `onboarding_flow.dart`: hedef kartları çoklu; seçilenlerde "Ana"/2/3 rozeti,
+  dokununca ekler ya da çıkarır (çıkınca sıradaki ana olur), hiç seçim yokken
+  Devam kapalı. Erişilebilirlik: checked + "Ana hedef"/"N. hedef" ipucu.
+  Hazır ekranı tüm hedefleri sırayla listeler.
+- `settings_tab.dart`: hedef seçici çoklu sayfa + "Tamam"; son hedef
+  kaldırılamaz; değer "Ana hedef +N" olarak görünür.
+- Test: `goal_onboarding_test.dart` 4 yeni (döngü/ağırlık sayımı, eski kayıt
+  okuma, gün gün rota, onboarding çoklu seçim) + 2 güncellenen (geri dönüşte
+  semantik, Ayarlar). `dart tool/quality_check.dart`: **1707 test geçti, 6
+  opt-in skip**. Hedef ekranı geçici widget testiyle PNG'ye alınıp gözle
+  kontrol edildi (dosya silindi).
+- Sınırlar: gün payı kuralı taslak ürün kuralı, eğitimci onaylı değil; rubrik,
+  tolerans ve puanlama değişmedi. Bugün kartında günün hedefi yazmıyor. Sıra
+  sürüklemeyle değiştirilemiyor. 1.0.25+25 IPA bu değişiklikten önce üretildi.
+  Cihazda denenmedi; commit/push/deploy yok.
+
+## 2026-11-12 — iOS IPA 1.0.26+26
+
+- `pubspec.yaml` 1.0.25+25 → 1.0.26+26; önceki IPA `build/ios/ipa-1.0.25+25/`
+  (yüklenmedi). Kaynak: commit edilmemiş çalışma ağacı (UX-GUIDE-01 rehber kuş
+  ve GOAL-MULTI-01 çoklu hedef dahil). Derlemeden önce
+  `dart tool/quality_check.dart` geçti (1707 test, 6 skip).
+- `flutter build ipa --release --dart-define-from-file=<beta + SUPABASE_URL/KEY
+  publishable> --export-options-plist=build/ios/ExportOptions-1.0.26.plist`
+  exit 0.
+- `build/ios/ipa/Vocalart.ipa` 36740182 byte, SHA-256
+  `e17949766dad685ac50577c60a359a2cb2617a9f06544139b336b894eb72141c`.
+  `verify_ios_ipa.py`: passed — 1.0.26 (26), Apple Distribution L3Z9U2B39K.
+- Upload, TestFlight ve fiziksel cihaz denemesi yapılmadı (kullanıcı
+  Transporter ile yükleyecek). Sürüm artışı commit'siz.
+
+## 2026-11-14 — HUM-03a2 taslak–hak–triage bağı
+
+- Yeni `human_review_request_binding.dart`: `HumanReviewBoundRequest`, yerel
+  tam draft'ı ledger'ın ürettiği reservation ile exact request/goal/recording
+  kapsamında bağlar. Eksik onay, 30–120 sn hipotezi dışındaki kayıt, draft'tan
+  eski reservation ve restored credit fail-closed.
+- `HumanReviewCreditReservation` constructor ve state-copy artık library-private;
+  dış kod consumed reservation üretemez. Reserve/consume/restore davranışı
+  değişmedi.
+- `HumanReviewServiceCase.triage`, serbest request token yerine bound request
+  alır; consumed credit ve consumption sonrası vaka zamanı zorunludur. Vaka
+  request token ve goal'ü bağdan türetir.
+- 5 yeni request-binding testi, 13 operasyon testi ve draft/ledger
+  regresyonlarıyla hedefli **31 test geçti**. Tam kalite kapısı format 501/0,
+  analyze temiz, **1713 test geçti ve 6 opt-in test skip edildi**.
+- Gerçek auth/entitlement, kayıt upload/storage, atomik kalıcı transaction,
+  ödeme, kapasite ve backend kabulü açık. API/ödeme/commit/push/deploy yok;
+  Agora kaynakları değiştirilmedi.
+
+## 2026-11-14 — HUM-06a3 başvuru hedefi sürekliliği
+
+- `HumanReviewServiceCase.deliver`, bound request taslağından taşınan vaka
+  hedefi ile `HumanReviewEducatorDelivery.authorization.goal` birebir
+  eşleşmeden teslimi reddeder. Request ve educator token eşleşmesi tek başına
+  yeterli değildir.
+- `HumanReviewQualityCheck` ve `HumanReviewAppeal.open` hedef eşleşmesini
+  yeniden doğrular. Böylece aynı request/educator/delivery/zaman alanlarıyla
+  farklı hedefte yetkilendirilmiş bir delivery nesnesi QA veya itiraz sınırında
+  yer değiştiremez.
+- Operasyon test yardımcıları dört hedefe uygun qualification üretir;
+  voice/conservatoryEar karşıtları teslim, QA ve itirazda fail-closed çalışır.
+  Operations/request-binding/authorization/delivery hedefli **33 test geçti**.
+  Tam kalite kapısı format 501/0, analyze temiz, **1713 test geçti ve 6 opt-in
+  test skip edildi**.
+- Bu yerel enum ve nesne bağı gerçek identity/credential, insan yazarlığı,
+  backend persistence, bağımsız eğitimci QA'sı veya pedagojik uygunluk kanıtı
+  değildir. API/ödeme/upload/commit/push/deploy yok; Agora değiştirilmedi.
+
+## 2026-11-14 — HUM-06a4 vaka–atama sürekliliği
+
+- `HumanReviewServiceCase.assign/reassign` artık serbest educator + transition
+  zamanı yerine `HumanReviewAssignment` alır. Vaka exact assignment id,
+  qualification token, assignedAt, accessUntil ve revokedAt snapshot'ını
+  saklar; request uyuşmazlığı veya etkin erişim penceresi olmayan atama
+  fail-closed olur.
+- Review accessUntil/revokedAt dışında başlayamaz. İlk deadline, uzatma ve
+  yeniden atama deadline'ı assignment erişimini aşamaz. Rerecord, withdrawal
+  ve cancel educator ile birlikte bütün assignment bağını temizler.
+- Delivery, bağımsız QA ve itiraz; request/educator/hedef/delivery alanlarına
+  ek olarak exact assignment alanlarını yeniden doğrular. Aynı educator ve
+  request'e ait farklı assignment id veya erişim penceresi zincire giremez.
+- 14 operasyon testi; request-binding/authorization/delivery regresyonlarıyla
+  hedefli **34 test geçti**. Tam kalite kapısı format 501/0, analyze temiz,
+  **1714 test geçti ve 6 opt-in test skip edildi**.
+- Bu immutable local snapshot gerçek assignment, revocation propagation,
+  auth/RBAC, credential, storage/audit veya insan yazarlığı kanıtı değildir.
+  API/ödeme/upload/commit/push/deploy yok; Agora kaynakları değiştirilmedi.
+
+## 2026-11-14 — HUM-06a5 kayıt–atama sürekliliği
+
+- `HumanReviewServiceCase.triage`, bound request'ten exact kayıt token'ını
+  saklar. `submitRerecord` yalnız revision artırmaz; yeni doğrulanmış token'ı
+  vakaya yazar ve eski assignment snapshot'ını taşımadan triage'a döner.
+- `HumanReviewAssignment` kayıt token'ını zorunlu taşır. İlk atama ve yeniden
+  atama vaka kaydıyla eşleşmezse reddedilir; snapshot assignment kayıt
+  token'ını da içerir.
+- Delivery, bağımsız QA ve itiraz exact assignment denetiminde hem güncel vaka
+  kaydını hem assignment kayıt snapshot'ını doğrular. Eski kayıtla hazırlanmış
+  yorum yeni revizyona, paralel kayıt nesnesi de mevcut teslim zincirine
+  giremez.
+- Feedback, qualification, authorization, delivery, request-binding ve
+  operations hedefli **50 test geçti**. Yanlış/eski kayıt için atama, teslim,
+  QA ve appeal adversarial denetimleri eklendi.
+- Depo kapısında format **523/0** ve static analysis temiz geçti. Tam Flutter
+  turu aynı çalışma ağacında başlayan ikinci bir kalite süreciyle eşzamanlı
+  kalıp 1349 test + 6 opt-in skip sonrasında ilerlemedi; yalnız bu turun
+  süreci sonlandırıldı. Bu nedenle bu paket için yeni bir tam-suite başarı
+  sayısı beyan edilmedi; hedefli 50 test tam-suite yerine sayılmadı.
+- Bu yerel opaque token content hash, gerçek audio object/version, upload,
+  private playback auth, storage revoke/delete, insan yazarlığı veya eğitimci
+  pilotu kanıtı değildir. API/ödeme/upload/commit/push/deploy yok; Agora
+  kaynakları değiştirilmedi.
+
+**2026-11-15 DESIGN-15 (Figma Vocalart Mobil UI kiti, file uNqyclQ9yDhYSVBeUIjkle):** `TC` renkleri kit'ten alındı (bg #F9F8F5, ink #211C32, purple #7151D7, dark #35205E, lime #D9F776, line #E8E4ED, lav #EEE8FC, green #3D714E, muted #736D80, white kart). Gövde yazı tipi Manrope'dan Inter'e geçti (`kit.dart` tema ve buton stilleri). Başlık fontu DM Serif Display paketlenmedi (yerelde yok; TTF bekleniyor). Ekran eşlemesi ve kapsam kararları (lig/sıralama, festival, üyeler, premium) kullanıcı onayı bekliyor. Doğrulama: `dart format` temiz, `flutter analyze` kit.dart temiz, `flutter test test/trainer` 403 geçti; ekran görsel karşılaştırması ve tüm test seti yapılmadı.
+
+**2026-11-15 DESIGN-15b:** DM Serif Display Regular (OFL, google/fonts) `assets/fonts/DMSerifDisplay-Regular.ttf` + `OFL-DMSerifDisplay.txt` eklendi; `pubspec.yaml` ailesi `DMSerifDisplay`. `TT.h1` sayfa başlıkları bu fontu kullanıyor. `flutter test test/trainer` 403 geçti. Kart başlıkları (`TT.display`) ve ekran düzeni henüz levhaya göre değişmedi.
+
+**2026-11-15 DESIGN-15c (Figma Vocalart, Bugün + ortak bileşenler):** `BigButton` 56 dp/r18, düz lime; mor birincil r19 + yumuşak mor gölge; sert "ledge" kalktı. `AppCard` düz beyaz, r18; `HeroCard` r28 + 105° #35205E→#4D317B gradyan; `TT.display` DM Serif Display (hero/eser başlıkları), `TT.h1` Inter SemiBold 30 (sayfa başlıkları). Bugün: mod anahtarı ayrı hap (aktif mor, pasif beyaz), başlık tam genişlik, üst renk geçişi, adım kutuları 36 dp pastel, "Çalışmaya başla" mor birincil olarak kartın dışında, alt gezinme pil'siz mor seçili. Karşılama başlığı DM Serif Display. Alt başlık Bugün'de `muted` yerine `body` (lavanta zeminde 4,3:1 < 4,5:1 denetim kuralı). Doğrulama: format/analyze temiz, tam `flutter test` 1759 geçti (6 atlandı); `choir_screens_test` kaydırmayla güncellendi (56 dp buton). Ekran turu 09/01 Figma ile görsel karşılaştırıldı; diğer 97 kare karşılaştırılmadı. Lig/sıralama, festival, üyeler, Premium atlandı (kullanıcı kararı bekliyor).
+
+**2026-11-15 DESIGN-15d (Figma Egzersizler 35-37, Gelişim 27-29):** Egzersizler: arama düz beyaz r18, filtre çipleri dikdörtgen r16 (seçili mor), "Ses aralığını ölç" kartı lavanta + mor çerçeve + sağda beyaz mikrofon kutusu, egzersiz ızgarası tek sütun pastel satırlara (sağda beyaz ikon kutusu; ilerleme çubuğu kalktı, ders sayısı alt satırda). `TT.crumb` mor. Gelişim: seviye kartında turuncu halka yok, soru/aktif gün/seri sayıları kartın altında mor tek satır; rozetler beyaz kart yerine başlık + tam genişlik satırlar (kazanıldı: lavanta + mor çerçeve); "Dinleme çalışmaları" pastel satırlar (yüzde + tekrar tek satırda, ilerleme çubuğu kalktı). `badges_test` yeni satır metnine göre güncellendi. Doğrulama: format/analyze temiz, tam test geçti; ekran turu 44-45, 35-37 Figma ile görsel karşılaştırıldı. Figma 28/29'daki ayrıntılı "devam" kareleri (kalan rozet listesi) tek tek karşılaştırılmadı.
+
+**2026-11-15 DESIGN-15e (Figma ders akışı 11-25):** `BigButton` rengi artık bağlama göre: koyu `HeroCard` içinde lime, diğer yerde mor birincil (Figma: "Derse başla" lime, "İleri/Tamam/Başlat" mor); Karşılama'daki "Başlayalım" açıkça lime. Beceri yolu (`skill_screen.dart`): dolambaçlı yol + kesik iz kalktı, her ders tam genişlik satır (şimdiki: lavanta + mor çerçeve + "Şimdi başla"; tamam: yeşil tik + yıldızlar; kilitli: "Önceki dersi tamamla"; ara durak/final: bayrak/kupa "Açık"); hero'dan simge kutusu ve "Serbest çalışma" bağlantısı çıktı, serbest çalışma altta sabit lavanta `SoftButton`; "Basamak N" başlığı çizgisiz. Sınav sorusu (`quiz_view.dart`) DM Serif sol başlık. Serbest çalışma çipleri lavanta dikdörtgen. `path_celebration_test` "BAŞLA" yerine "Şimdi başla" bekliyor (`pathX` testi için korundu). Doğrulama: format/analyze temiz, tam test geçti, ekran turu 11, 15-16, 25-27 Figma ile karşılaştırıldı. Not: Figma'daki "Ders · dinle/söyle" kareleri (16-20) beceri yolu ekranının kaydırılmış halleri; gerçek ders içi dinle/söyle ekranları (lesson_flow, pitch_sing_card) Figma'da yok, dokunulmadı. Nefes ve oturum sonu yalnız buton/renk mirası aldı; Figma'daki serif "7 / 8" ve eşmerkezli nefes halkaları uygulanmadı (mevcut halka/parçacık animasyonu korundu).
+
+**2026-11-15 DESIGN-15f (Figma Onboarding 02-08, Ayarlar 31-33):** Onboarding soru başlıkları DM Serif Display 32 (`onboarding_flow.dart`); butonlar önceki adımdan mor. Ayarlar satır okları sağda 28 dp lavanta kutuda mor chevron. Uygulanmadı (bilinçli): Figma'daki üç alt sayfalı Ayarlar yapısı (Sesin ve hedefin / Tercihler / Gizlilik) — uygulamada tek uzun sayfa ve satır içi değerler/anahtarlar korundu; Figma'da kaldırılmış rehber kuş konuşma balonu ve çoklu seçim kutuları korundu (işlev); "Planın kuruldu" hero kartı ve açıklama satırları yeniden düzenlenmedi. Üyelik (34) atlandı (karar bekliyor). Doğrulama: format/analyze temiz, tam test geçti; ekran turu 04 ve 35 Figma ile karşılaştırıldı.
+
+**2026-11-15 DESIGN-15g (Figma Koro 58-88):** Koro ekranları çoğunlukla ortak bileşenlerden (buton, kart, hero, başlık fontları) uyum kazandı; ek olarak: açık zeminde "Kaydı başlat" (take_start, piece_record) mor birincil (koyu kayıt ekranında ve şef karar sayfasında "Kabul et" lime kaldı), kablolu kulaklık bandı yumuşak yeşil + yeşil metin. Koro ekran turu 04-06, 08, 11, 13, 20 Figma ile karşılaştırıldı. Uygulanmadı: ödev hero'sundaki lime "Ödevi aç"ın kartın dışına mor birincil olarak alınması, "Tek telefon yeter." hero başlığının serif yapılması, ikincil (beyaz) butonların lavanta doldurulması (lavanta zeminde görünmez olurdu), kayıt ekranındaki dalga formu/lime disk farkı (Figma düz dalga; uygulamada çalışan disk korunur). Atlandı (karar bekliyor): Üyeler (86-87), Ses aralığı sıralaması/rozetleri (89-92), Haftalık koro ligi (93-94), Festivaller (95-99); bu ekranlar kodda ayrıca var, değiştirilmedi. Doğrulama: format/analyze temiz, tam test geçti.
+
+**2026-11-15 DESIGN-15h (Figma Premium/Üyeler/Sıralama/Lig/Festival, yalnız görsel):** `OptionChip` seçili mor, yuvarlak dikdörtgen r16 (tik korundu); `Segmented` seçilmeyende çerçeve yok, 48 dp; `ChoirRow` düz satır köşe 18; Üyelik'te plan adı DM Serif. İşlev ve metin değişmedi. Uygulanmadı: Üyeler pastel satırlar, Lig "27 / 40" hero kartı, sıralama satırında serif sıra numarası/sağ skor. Ekran görüntüsü karşılaştırması bu değişiklikler sonrası yapılmadı.
+
+**2026-11-15 DESIGN-15i:** Lig haftalık hedef kartı koyu `HeroCard` (lime serif "27 / 40", lime ilerleme çubuğu); `league_test` kaydırmayla güncellendi. Tam test geçti, ekran turu 37 Figma 93 ile karşılaştırıldı. Hâlâ uygulanmadı: Üyeler pastel satırlar, sıralama satırında serif sıra/sağ skor, lig parti satırlarında chevron kutusu.

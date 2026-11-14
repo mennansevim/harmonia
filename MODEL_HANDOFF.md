@@ -1,5 +1,45 @@
 # Resonia — Model devir ve genel işleyiş notu
 
+**2026-11-14 HUM-06a5:** Human-review vakası bound request'in exact kayıt
+token'ını taşır. Assignment aynı token'ı zorunlu alır; assign/reassign,
+delivery, QA ve appeal yanlış/eski/paralel kaydı fail-closed reddeder.
+Rerecord yeni token'ı saklayıp assignment snapshot'ını temizler. Hedefli 50
+test geçti. Bu yerel bağ upload/storage/content hash, private playback,
+revocation, kimlik veya insan yazarlığı kanıtı değildir; HUM-06b dış kapıları
+açıktır.
+
+**2026-11-12 HUM-05a2:**
+`human_review_delivery.dart` öğrenci tesliminde artık raw feedback değil
+HUM-04a2 `HumanReviewAuthorizedFeedback` ister. Specialty qualification'dan;
+clarification delivery+educator scope'u ve task selection offered tasks aynı
+delivery'den gelir. Güncellenen 9 delivery + 22 regresyon testi hedefli geçti,
+tam kalite format 497/0, analyze temiz, 1697 test başarılı ve 6 opt-in test
+skip. Bu bağ gerçek backend delivery/auth/credential/audit,
+insan yazarlığı veya push transport değildir; unavailable gateway kapalıdır.
+
+**2026-11-12 STRAT-02 (takvim, hazırım, araştırma kaydı):**
+Etkinlikler `choir_items` 'event' satırıdır (`ChoirEvent`); yanıt `event_rsvps`,
+"hazırım" `ready_marks`. Kural kaynağı yine `choir_access.dart` ↔
+`20261112120100_choir_events.sql`; birini değiştiren `FakeChoirRemote`,
+`choir_events_test.dart` ve `supabase/tests/choir_events_test.sql`'i birlikte
+günceller. Yeni enum değeri ayrı migration'dadır (aynı transaction'da
+kullanılamaz). `SupabaseChoirRemote.pull` eksik `event_rsvps`/`ready_marks`
+tablosunu boş sayar: eski şemalı sunucuda uygulama bozulmaz (uzak `vocalart-koro` 2026-11-12'de migrate edildi). Basamak
+(`ChoirStore.ladder`) yalnız cihazdadır, sunucuya gönderme. "Hazırım" öz
+beyandır; puana, ustalığa ya da otomatik değerlendirmeye bağlama.
+`ResearchLog` varsayılan kapalıdır ve ağ sink'i yoktur; yükleme eklemek ayrı
+kullanıcı yetkisi, rıza metni ve gizlilik etiketi ister. Uzak migration ve
+deploy yapılmadı.
+
+**2026-11-12 HUM-04a2:**
+`human_review_authorization.dart`, HUM-04 feedback'i HUM-01a qualification ve
+exact review goal ile bağlar. Educator/qualification mismatch, specialty,
+expiry/revocation, assignment window veya authored-time açığı varsa envelope
+kurulmaz; ayrı gateway backend yokken fail-closed. 6 yeni + 16 regresyon test
+hedefli geçti; tam kalite format 497/0, analyze temiz, 1697 test başarılı ve
+6 opt-in test skip. Bunu auth, credential lookup, insan
+yazarlığı, private playback, audit veya gerçek delivery kanıtı sayma.
+
 **2026-11-12 HUM-01a:**
 `domain/human_review/human_review_qualification.dart`, eğitimci uzmanlığını
 yalnız token veya beyanla kabul etmez. Exact hedef uzmanlığı, opaque verifier/
@@ -74,6 +114,38 @@ oluştur, davet kodu/QR, katılma isteği onayı, parti/partisyon şefi ataması
 uzak depo). Uzak Supabase projesi, Google Cloud OAuth ve Apple Sign In için
 kullanıcı yetkisi gerekir; plan `~/.claude/plans/sunny-noodling-magpie.md`
 değil, ADR-041 + CURRENT_ROADMAP esas.
+
+**2026-11-14 HUM-03a2:** `human_review_request_binding.dart` tam yerel draft'ı
+ledger-issued reservation'a bağlar; incomplete/backdated/restored reddedilir.
+Triage consumed reservation zorunlu alır, request/goal'ü bağdan türetir ve
+consumption öncesi vaka kurmaz. Reservation constructor/state-copy dışarıya
+kapalı. 5 yeni bağ + 13 operasyon testi; draft/ledger ile hedefli 31 geçti.
+Tam kapı format 501/0, analyze temiz, 1713 test + 6 opt-in skip. Bu gerçek
+entitlement, upload, ödeme, backend kabulü veya transaction değildir.
+
+**2026-11-14 HUM-06a3:** Bound request'ten gelen `HumanReviewServiceCase.goal`
+artık delivery authorization hedefiyle teslim, QA ve appeal sınırlarında exact
+eşleşir. Aynı request/educator/delivery/zaman alanlarıyla farklı hedef delivery
+nesnesi değiştirilemez. Voice/conservatoryEar karşıtları dahil request-binding,
+authorization ve delivery ile hedefli 33 test geçti. Bu gerçek identity,
+credential, insan yazarlığı, persistence veya bağımsız QA kanıtı değildir. Tam
+kapı format 501/0, analyze temiz, 1713 test + 6 opt-in skip.
+
+**2026-11-14 HUM-06a4:** Service case artık exact assignment id,
+qualification token, assigned/access/revoked zamanlarını saklıyor. Assign ve
+reassign aynı request ve etkin erişim penceresini zorunlu tutuyor; review ve
+deadline erişimi aşamıyor. Delivery/QA/appeal paralel assignment nesnesini
+reddediyor. Hedefli 34; tam kapı format 501/0, analyze temiz, 1714 test + 6
+opt-in skip. Snapshot gerçek auth, revocation propagation, credential, audit
+veya insan yazarlığı değildir.
+
+**2026-11-12 HUM-06a2:** `human_review_operations.dart` artık serbest teslim
+token'ı/eğitimciyle delivery, QA veya appeal kurmaz. Vaka request token'ını
+taşır; `HumanReviewEducatorDelivery` üzerinden request+educator+delivery token+
+deliveredAt bağlanır. QA/appeal aynı delivery'yi zorunlu alır. 12 operasyon ve
+16 delivery/authorization regresyon testi geçti; tam kapı format 497/0,
+analyze temiz, 1698 test + 6 opt-in skip. Bu auth/RBAC/storage/audit,
+gerçek ikinci eğitimci QA'sı veya iade değildir; HUM-06b dış kapıları açık.
 
 **2026-11-09 HUM-06a:**
 `domain/human_review/human_review_operations.dart`, gerçek servis workflow'u

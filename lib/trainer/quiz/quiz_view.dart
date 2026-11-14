@@ -351,11 +351,20 @@ class _QuizViewState extends State<QuizView> {
     final good = _phase == _Phase.done && _strip[_index] == true;
     return Semantics(
       liveRegion: true,
-      child: Text(
-        _status,
-        key: const Key('quiz_status'),
-        textAlign: TextAlign.center,
-        style: TT.h3.copyWith(color: good ? TC.green : TC.ink),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: SizedBox(
+          width: double.infinity,
+          child: Text(
+            _status,
+            key: const Key('quiz_status'),
+            // Figma 24: the question is a serif title on the left.
+            style: TT.display.copyWith(
+              fontSize: 28,
+              color: good ? TC.green : TC.ink,
+            ),
+          ),
+        ),
       ),
     );
   }

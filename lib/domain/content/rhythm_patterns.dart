@@ -57,10 +57,10 @@ RhythmPattern _draft(
 
 /// Developer drafts for the code path only; NOT educator-approved content.
 /// Built once per wording language: titles are part of the pattern.
-final _draftByLang = <bool, List<RhythmPattern>>{};
+final _draftByLang = <String, List<RhythmPattern>>{};
 
 List<RhythmPattern> get draftRhythmPatterns =>
-    _draftByLang[Lang.en] ??= _buildDraftRhythm();
+    _draftByLang[Lang.code] ??= _buildDraftRhythm();
 
 List<RhythmPattern> _buildDraftRhythm() => List.unmodifiable([
   _draft(

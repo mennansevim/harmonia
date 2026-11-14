@@ -51,24 +51,39 @@ class OnlineChoirSection extends StatelessWidget {
     final online = OnlineChoirScope.of(context);
     final text = CT.of(context);
     if (!online.signedIn) {
+      // STRAT-03 Faz 1: the way in names the two jobs, joining with a code
+      // or setting a choir up; both start by signing in.
+      void signIn() => Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const SignInScreen()));
       return Padding(
         padding: const EdgeInsets.only(top: 16),
         child: AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(text.onlineTitle, style: TT.h3),
+              Text(text.choirEntryTitle, style: TT.h3),
               const SizedBox(height: 6),
-              Text(text.onlineBody, style: TT.body.copyWith(color: TC.muted)),
+              Text(
+                text.choirEntryBody,
+                style: TT.body.copyWith(color: TC.muted),
+              ),
               const SizedBox(height: 14),
               BigButton(
                 key: const Key('online_sign_in'),
-                label: text.signIn,
-                icon: Ic.mail,
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const SignInScreen()),
-                ),
+                label: text.haveInvite,
+                icon: Ic.qrCode,
+                onPressed: signIn,
               ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                key: const Key('online_sign_in_setup'),
+                onPressed: signIn,
+                icon: const Icon(Ic.plus, size: 18),
+                label: Text(text.setUpChoir),
+              ),
+              const SizedBox(height: 8),
+              Text(text.onlineBody, style: TT.small.copyWith(color: TC.muted)),
             ],
           ),
         ),

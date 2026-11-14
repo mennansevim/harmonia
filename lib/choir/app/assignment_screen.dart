@@ -95,6 +95,7 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
         builder: (route) => PracticeScreen(
           piece: piece,
           part: me?.part,
+          assignmentId: a.id,
           crumb: text.crumbPractice(choirRow.name),
           onReady: pieceOpen(s)
               ? () => Navigator.of(route).pushReplacement(
@@ -184,6 +185,21 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
                   child: Text(
                     text.lateTag,
                     style: const TextStyle(color: TC.heroMuted, fontSize: 12),
+                  ),
+                ),
+              if (store.ladderStep(a.id, piece.id) case final reached?)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    store.isReady(a.id, piece.id)
+                        ? '${text.stepReached(reached)} · ${text.readyMarked}'
+                        : text.stepReached(reached),
+                    key: const Key('piece_ladder'),
+                    style: const TextStyle(
+                      color: TC.sun,
+                      fontSize: 12,
+                      height: 1.5,
+                    ),
                   ),
                 ),
             ],
@@ -290,7 +306,6 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
         key: Key('piece_record_${piece.id}'),
         label: text.startTake,
         icon: Ic.mic,
-        color: TC.sun,
         onPressed: record,
       );
     }
@@ -499,7 +514,8 @@ class _ConductorPiece extends StatelessWidget {
                       ),
                       Expanded(
                         child: Text(
-                          text.partShort(row),
+                          '${text.partShort(row)} · '
+                          '${text.readyOf(store.readyIn(a, piece.id, row.part), row.singers)}',
                           style: TT.small.copyWith(fontSize: 11),
                         ),
                       ),
@@ -507,6 +523,8 @@ class _ConductorPiece extends StatelessWidget {
                   ),
                 ),
               Text(text.rosterLimit, style: TT.small),
+              const SizedBox(height: 4),
+              Text(text.readySelfReport, style: TT.small),
             ],
           ),
         ),

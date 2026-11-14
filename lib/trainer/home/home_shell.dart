@@ -2,10 +2,14 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../choir/app/choir_mode.dart';
 import '../../choir/app/choir_scope.dart';
+import '../../choir/data/choir_store.dart';
+import '../../choir/domain/choir.dart';
 import '../../choir/app/assignment_screen.dart';
 import '../../choir/app/choir_tab.dart';
 import '../../choir/app/choir_text.dart';
+import '../../choir/app/events_screen.dart';
 import '../app/scope.dart';
 import '../domain/curriculum.dart';
 import '../domain/placement.dart';
@@ -24,6 +28,7 @@ import '../practice/practice_setup.dart';
 import '../settings/settings_tab.dart';
 import '../state/trainer_store.dart';
 import '../stats/stats_tab.dart';
+import '../ui/guide_corner.dart';
 import '../ui/kit.dart';
 import 'daily_route.dart';
 import 'today_steps.dart';
@@ -38,99 +43,336 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   String _tab = 'tab_0';
+  String _choirTab = 'choir_tab_home';
+  var _openingChecked = false;
 
-  /// Koro shows for those who said they sing in or lead a choir, and for
-  /// anyone who already has one. Everyone else reaches it from Settings.
-  bool _showsChoir(TrainerStore store) {
-    final choir = ChoirScope.maybeOf(context);
-    if (choir == null) return false;
-    return store.inChoir || choir.store.choirs.isNotEmpty;
+  /// The choir module is part of this build (it always is in the app; some
+  /// tests run the trainer alone).
+  bool get _choirBuilt => ChoirScope.maybeOf(context) != null;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_openingChecked) return;
+    _openingChecked = true;
+    final store = TrainerScope.of(context).store;
+    final choir = ChoirScope.maybeOf(context)?.store;
+    // A rehearsal or a deadline within two days opens the choir mode.
+    if (choir != null && choirIsPressing(choir)) store.appMode = 'choir';
   }
+
+  void _setMode(TrainerStore store, String mode) {
+    if (store.appMode == mode) return;
+    setState(() => store.appMode = mode);
+    store.save();
+  }
+
+  void _pickChoir(TrainerStore store, String id) {
+    setState(() {
+      store.choirModeId = id;
+      _choirTab = 'choir_tab_home';
+    });
+    store.save();
+  }
+
+  /// What the guide bird should say right now, read from the learner's own
+  /// record: cards due today, or a streak that today's practice would keep.
+  /// One id per fact per day, so each is announced once.
+  GuideNotice? _guideNotice(TrainerStore store) {
+    final day = dayKey(store.now);
+    final due = store.dueReview.length;
+    if (due > 0 && !store.reviewedToday) {
+      return GuideNotice(
+        'review-$day',
+        tr(
+          'Tekrar zamanı: $due kart seni bekliyor.',
+          due == 1
+              ? 'Review time: 1 card is waiting for you.'
+              : 'Review time: $due cards are waiting for you.',
+        ),
+      );
+    }
+    final streak = store.streak;
+    if (streak > 0 && !store.practicedToday) {
+      return GuideNotice(
+        'streak-$day',
+        tr(
+          '$streak günlük serin sürüyor. Bugün kısa bir çalışma onu korur.',
+          streak == 1
+              ? 'You have a 1-day streak. A short practice today keeps it.'
+              : 'You have a $streak-day streak. A short practice today '
+                    'keeps it.',
+        ),
+      );
+    }
+    return null;
+  }
+
+  List<ShellTab> _voiceTabs() => [
+    ShellTab(
+      'tab_0',
+      Ic.house,
+      tr('Bugün', 'Today'),
+      PlayTab(onSeeAll: () => setState(() => _tab = 'tab_1')),
+    ),
+    ShellTab(
+      'tab_1',
+      Ic.layoutGrid,
+      tr('Egzersizler', 'Exercises'),
+      KoroHub(asTab: true),
+    ),
+    ShellTab(
+      'tab_2',
+      Ic.chartNoAxesColumn,
+      tr('Gelişim', 'Progress'),
+      StatsTab(),
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
     final store = TrainerScope.of(context).store;
+    final choirScope = ChoirScope.maybeOf(context);
     return ListenableBuilder(
-      listenable: store,
+      listenable: Listenable.merge([store, ?choirScope?.store]),
       builder: (context, _) {
-        final items = <_Destination>[
-          _Destination(
-            'tab_0',
-            Ic.house,
-            Ic.house,
-            tr('Bugün', 'Today'),
-            PlayTab(onSeeAll: () => setState(() => _tab = 'tab_1')),
-          ),
-          _Destination(
-            'tab_1',
-            Ic.layoutGrid,
-            Ic.layoutGrid,
-            tr('Egzersizler', 'Exercises'),
-            KoroHub(asTab: true),
-          ),
-          if (_showsChoir(store))
-            _Destination(
-              'tab_koro',
-              Ic.users,
-              Ic.users,
-              CT.of(context).tabLabel,
-              const ChoirTab(trailing: ProfileButton()),
-            ),
-          _Destination(
-            'tab_2',
-            Ic.chartNoAxesColumn,
-            Ic.chartNoAxesColumn,
-            tr('Gelişim', 'Progress'),
-            StatsTab(),
-          ),
-        ];
-        final index = items.indexWhere((d) => d.key == _tab);
+        final choirMode = _choirBuilt && store.appMode == 'choir';
+        final choir = choirMode
+            ? choirModeChoir(context, store.choirModeId)
+            : null;
+        final items = choirMode
+            ? (choir == null ? <ShellTab>[] : choirTabs(context, choir))
+            : _voiceTabs();
+        final current = choirMode ? _choirTab : _tab;
+        final index = items.indexWhere((d) => d.key == current);
         final selected = index < 0 ? 0 : index;
+        void select(int i) => setState(() {
+          if (choirMode) {
+            _choirTab = items[i].key;
+          } else {
+            _tab = items[i].key;
+          }
+        });
+
+        Widget body = items.isEmpty
+            // No choir on this device yet: the way in.
+            ? const ChoirTab(trailing: ProfileButton())
+            : IndexedStack(
+                index: selected,
+                children: [
+                  for (final d in items)
+                    KeyedSubtree(key: ValueKey('page_${d.key}'), child: d.body),
+                ],
+              );
+        if (_choirBuilt) {
+          body = Column(
+            children: [
+              SafeArea(
+                bottom: false,
+                child: _ModeBar(
+                  choirMode: choirMode,
+                  onMode: (m) => _setMode(store, m),
+                  choir: choir,
+                  onPickChoir: choir == null
+                      ? null
+                      : () => showChoirPicker(
+                          context,
+                          selected: choir.id,
+                          onPick: (id) => _pickChoir(store, id),
+                          onManage: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const ChoirTab(asTab: false),
+                            ),
+                          ),
+                        ),
+                ),
+              ),
+              Expanded(
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: true,
+                  child: body,
+                ),
+              ),
+            ],
+          );
+        }
         return Scaffold(
           backgroundColor: TC.canvas,
-          body: IndexedStack(
-            index: selected,
+          body: Stack(
             children: [
-              for (final d in items)
-                KeyedSubtree(key: ValueKey(d.key), child: d.body),
+              body,
+              if (!choirMode)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: GuideCorner(notice: _guideNotice(store)),
+                ),
             ],
           ),
-          bottomNavigationBar: _NavBar(
-            items: items,
-            index: selected,
-            onTap: (i) => setState(() => _tab = items[i].key),
-          ),
+          bottomNavigationBar: items.length < 2
+              ? null
+              : _NavBar(items: items, index: selected, onTap: select),
         );
       },
     );
   }
 }
 
-class _Destination {
-  const _Destination(
-    this.key,
-    this.icon,
-    this.selectedIcon,
-    this.label,
-    this.body,
-  );
-  final String key;
-  final IconData icon;
-  final IconData selectedIcon;
-  final String label;
-  final Widget body;
+/// True when a rehearsal, concert or assignment deadline of one of my
+/// choirs falls within the next two days: the app then opens in the choir
+/// mode (STRAT-03 Faz 1).
+bool choirIsPressing(ChoirStore choir) {
+  const window = Duration(hours: 48);
+  if (choir.nextEvent(within: window) != null) return true;
+  final due = choir.nextDue();
+  return due != null && !due.$2.dueAt!.isAfter(choir.now.add(window));
 }
 
-/// Three destinations, four for choir members; Settings sits behind the
-/// profile button on each tab (DESIGN-09). Exercises are for everyone
-/// (ADR-035).
+/// The two halves of the app, side by side at the top: voice training and
+/// choir. In the choir mode it also names the choir shown and opens the
+/// choir picker, with Settings beside it.
+class _ModeBar extends StatelessWidget {
+  const _ModeBar({
+    required this.choirMode,
+    required this.onMode,
+    required this.choir,
+    required this.onPickChoir,
+  });
+  final bool choirMode;
+  final ValueChanged<String> onMode;
+  final Choir? choir;
+  final VoidCallback? onPickChoir;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = CT.of(context);
+    Widget segment(String mode, String label, IconData icon) {
+      final on = (mode == 'choir') == choirMode;
+      return Expanded(
+        child: Semantics(
+          selected: on,
+          button: true,
+          label: label,
+          excludeSemantics: true,
+          child: InkWell(
+            key: Key('mode_$mode'),
+            borderRadius: BorderRadius.circular(14),
+            onTap: () {
+              tapHaptic();
+              onMode(mode);
+            },
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                color: on ? TC.primary : TC.card,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 16, color: on ? Colors.white : TC.muted),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: on ? Colors.white : TC.muted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 3,
+            child: Semantics(
+              container: true,
+              label: text.modeSwitchLabel,
+              child: Container(
+                padding: EdgeInsets.zero,
+                decoration: const BoxDecoration(),
+                child: Row(
+                  children: [
+                    // Beside the choir name there is room for the short
+                    // label only.
+                    segment(
+                      'voice',
+                      choirMode && choir != null
+                          ? text.modeVoiceShort
+                          : text.modeVoice,
+                      Ic.mic,
+                    ),
+                    const SizedBox(width: 12),
+                    segment('choir', text.modeChoir, Ic.users),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (choirMode && choir != null) ...[
+            const SizedBox(width: 8),
+            Flexible(
+              flex: 2,
+              child: InkWell(
+                key: const Key('choir_picker'),
+                borderRadius: BorderRadius.circular(16),
+                onTap: onPickChoir,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 10,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          choir!.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TT.title,
+                        ),
+                      ),
+                      const Icon(Ic.chevronDown, size: 18, color: TC.muted),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const ProfileButton(),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Three destinations in voice training; the choir mode has its own bar
+/// (STRAT-03). Settings sits behind the profile button (DESIGN-09).
 class _NavBar extends StatelessWidget {
   const _NavBar({
     required this.items,
     required this.index,
     required this.onTap,
   });
-  final List<_Destination> items;
+  final List<ShellTab> items;
   final int index;
   final ValueChanged<int> onTap;
   @override
@@ -175,15 +417,13 @@ class _NavBar extends StatelessWidget {
                             width: 40,
                             height: 28,
                             decoration: BoxDecoration(
-                              color: i == index
-                                  ? TC.navPill
-                                  : Colors.transparent,
+                              color: Colors.transparent,
                               borderRadius: BorderRadius.circular(14),
                             ),
                             child: Icon(
                               items[i].icon,
-                              color: i == index ? TC.hero : TC.muted,
-                              size: 21,
+                              color: i == index ? TC.primary : TC.muted,
+                              size: 22,
                             ),
                           ),
                           const SizedBox(height: 6),
@@ -192,11 +432,9 @@ class _NavBar extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: i == index
-                                  ? FontWeight.w800
-                                  : FontWeight.w600,
-                              color: i == index ? TC.hero : TC.body,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w500,
+                              color: i == index ? TC.primary : TC.muted,
                             ),
                           ),
                         ],
@@ -213,12 +451,15 @@ class _NavBar extends StatelessWidget {
 }
 
 /// Which trainer today's session focuses on. With a goal: the first
-/// unfinished path on the goal's track (PLACE-01). Without one (older
+/// unfinished path on the track of the goal whose day it is (PLACE-01,
+/// GOAL-MULTI-01). Without one (older
 /// saves): the last trainer used, else the onboarding focus, else the first
 /// trainer with an unfinished path.
 TrainerKind focusTrainer(TrainerStore store) {
-  final goal = PracticeGoalInfo.fromId(store.answers['goal']);
-  if (goal != null) {
+  // Today's goal first; when its track is finished (or it has none), the
+  // other chosen goals in the learner's order.
+  final route = store.route;
+  for (final goal in [?route.goal, ...route.goals]) {
     for (final k in goal.track) {
       if (store.nextNode(k) != null) return k;
     }
@@ -464,22 +705,17 @@ class _PlayTabState extends State<PlayTab> {
     final name = store.username.trim();
     return Stack(
       children: [
-        // The design's lavender ring behind the header, top right.
+        // Figma 09: a soft canvas-to-lavender wash behind the header.
         const Positioned(
-          top: -74,
-          right: -84,
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 196,
           child: IgnorePointer(
-            child: Opacity(
-              opacity: 0.68,
-              child: SizedBox.square(
-                dimension: 220,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.fromBorderSide(
-                      BorderSide(color: Color(0xFFECE2FF), width: 42),
-                    ),
-                  ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [TC.canvas, Color(0xFFF3EDF9)],
                 ),
               ),
             ),
@@ -490,42 +726,18 @@ class _PlayTabState extends State<PlayTab> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
             children: [
+              // Greeting, streak and profile on one line; the title then has
+              // the full width, as in the design.
               Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(height: 6),
-                        Text(
-                          trCaps(
-                            name.isEmpty
-                                ? tr('Merhaba', 'Hello')
-                                : tr('Merhaba $name', 'Hello $name'),
-                          ),
-                          style: TT.crumb,
-                        ),
-                        const SizedBox(height: 6),
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            tr(
-                              'Bugün sesin nasıl?',
-                              'How is your voice today?',
-                            ),
-                            style: TT.h1,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          tr(
-                            'Sesini çalıştırmaya hazır mısın?',
-                            'Ready to work your voice?',
-                          ),
-                          style: TT.body.copyWith(color: TC.muted),
-                        ),
-                      ],
+                    child: Text(
+                      trCaps(
+                        name.isEmpty
+                            ? tr('Merhaba', 'Hello')
+                            : tr('Merhaba $name', 'Hello $name'),
+                      ),
+                      style: TT.crumb,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -533,6 +745,24 @@ class _PlayTabState extends State<PlayTab> {
                   const SizedBox(width: 4),
                   const ProfileButton(),
                 ],
+              ),
+              const SizedBox(height: 6),
+              Semantics(
+                header: true,
+                child: Text(
+                  tr('Bugün sesin nasıl?', 'How is your voice today?'),
+                  style: TT.h1,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                tr(
+                  'Sesini çalıştırmaya hazır mısın?',
+                  'Ready to work your voice?',
+                ),
+                // Muted (#736D80) is 4.3:1 on the lavender wash; the audit needs
+                // 4.5:1 at 13 pt, so this line uses the body grey.
+                style: TT.body.copyWith(color: TC.body),
               ),
               const SizedBox(height: 18),
               Align(
@@ -575,6 +805,7 @@ class _PlayTabState extends State<PlayTab> {
                 _ResumeCard(kind: resume, store: store),
               ],
               const _ChoirDue(),
+              const _ChoirEvent(),
             ],
           ),
         ),
@@ -891,6 +1122,80 @@ class _ResumeCard extends StatelessWidget {
   }
 }
 
+/// The next rehearsal or concert of my choirs, when one is within a week.
+class _ChoirEvent extends StatelessWidget {
+  const _ChoirEvent();
+  @override
+  Widget build(BuildContext context) {
+    final store = ChoirScope.maybeOf(context)?.store;
+    final next = store?.nextEvent();
+    if (store == null || next == null) return const SizedBox.shrink();
+    final (choir, event) = next;
+    final text = CT.of(context);
+    final local = event.startsAt.toLocal();
+    final time = MaterialLocalizations.of(
+      context,
+    ).formatTimeOfDay(TimeOfDay.fromDateTime(local));
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          key: const Key('today_choir_event'),
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => EventScreen(eventId: event.id),
+            ),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 60),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Row(
+                children: [
+                  const ToneIcon(Ic.calendarDays, tone: 2, size: 38),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(choir.name, style: TT.title.copyWith(height: 1.3)),
+                        Text('${event.title} · $time', style: TT.small),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 5,
+                    ),
+                    decoration: const ShapeDecoration(
+                      color: TC.primarySoft,
+                      shape: StadiumBorder(),
+                    ),
+                    child: Text(
+                      text.eventIn(store.now, event.startsAt),
+                      style: const TextStyle(
+                        color: TC.primary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const Icon(Ic.chevronRight, color: TC.muted, size: 18),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The nearest choir deadline, when there is work still to send.
 class _ChoirDue extends StatelessWidget {
   const _ChoirDue();
@@ -1152,10 +1457,9 @@ class _DailyRoute extends StatelessWidget {
                 key: const Key('today_title'),
                 style: TT.display.copyWith(
                   color: Colors.white,
-                  fontSize: 27,
-                  fontWeight: FontWeight.w800,
-                  height: 1.1,
-                  letterSpacing: -1,
+                  fontSize: 30,
+                  height: 1.2,
+                  letterSpacing: -0.2,
                 ),
               ),
               const SizedBox(height: 4),
@@ -1216,14 +1520,16 @@ class _DailyRoute extends StatelessWidget {
                 )
               else
                 const SizedBox(height: 12),
-              BigButton(
-                key: const Key('today_begin'),
-                label: action,
-                icon: Ic.play,
-                onPressed: allDone ? null : () => open(current),
-              ),
             ],
           ),
+        ),
+        const SizedBox(height: 16),
+        BigButton(
+          key: const Key('today_begin'),
+          label: action,
+          icon: Ic.play,
+          color: TC.primary,
+          onPressed: allDone ? null : () => open(current),
         ),
         const SizedBox(height: 12),
         if (pending != null) _PendingContent(text: pending),
@@ -1277,26 +1583,26 @@ class _AgendaRow extends StatelessWidget {
             child: Row(
               children: [
                 Container(
-                  width: 32,
-                  height: 32,
+                  width: 36,
+                  height: 36,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    shape: BoxShape.circle,
+                    borderRadius: BorderRadius.circular(12),
                     color: done
                         ? TC.sun
-                        : current
-                        ? Colors.white
-                        : Colors.white.withValues(alpha: 0.12),
+                        : const [
+                            Color(0xFFE4D6FB),
+                            Color(0xFFE3F0CD),
+                            Color(0xFFF6C6B6),
+                          ][(number - 1) % 3],
                   ),
                   child: done
                       ? const Icon(Ic.check, color: TC.ink, size: 17)
-                      : current
-                      ? Icon(step.icon, color: TC.primary, size: 17)
                       : Text(
                           '$number',
                           style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w800,
+                            color: TC.hero,
+                            fontWeight: FontWeight.w600,
                             fontSize: 13,
                           ),
                         ),

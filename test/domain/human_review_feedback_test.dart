@@ -8,6 +8,7 @@ void main() {
       HumanReviewAssignment(
         id: 'assignment-1',
         requestToken: 'request-1',
+        recordingToken: 'take-1',
         educatorToken: 'educator-1',
         qualificationToken: 'qualification-voice-1',
         assignedAt: assignedAt,
@@ -163,6 +164,7 @@ void main() {
       () => HumanReviewAssignment(
         id: '../assignment',
         requestToken: 'request',
+        recordingToken: 'take-1',
         educatorToken: 'educator',
         qualificationToken: 'qualification',
         assignedAt: assignedAt,

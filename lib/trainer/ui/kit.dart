@@ -16,18 +16,18 @@ typedef Ic = LucideIcons300;
 abstract final class TC {
   /// #7455DB / #6849CC in the design: the deeper one is the text and icon
   /// colour (4.5:1 on every light surface), the other the solid fill.
-  static const primary = Color(0xFF6849CC);
-  static const primaryFill = Color(0xFF7455DB);
-  static const primaryDeep = Color(0xFF5C3FB4);
-  static const primarySoft = Color(0xFFEEE7FF);
+  static const primary = Color(0xFF7151D7);
+  static const primaryFill = Color(0xFF7151D7);
+  static const primaryDeep = Color(0xFF35205E);
+  static const primarySoft = Color(0xFFEEE8FC);
   static const koro = primary;
 
   /// Lime: the primary call to action and the highlight on a hero. Always
   /// carries ink, never white.
-  static const sun = Color(0xFFD9F574);
-  static const onSun = Color(0xFF292238);
+  static const sun = Color(0xFFD9F776);
+  static const onSun = Color(0xFF211C32);
   static const limeShadow = Color(0xFFA9CC3E);
-  static const limeSoft = Color(0xFFE9F8C8);
+  static const limeSoft = Color(0xFFEEF9D0);
   static const limeDeep = Color(0xFF477719);
 
   /// Coral: microphone, range and choir accents. The fill carries white
@@ -52,27 +52,27 @@ abstract final class TC {
   static const sky = Color(0xFF1E88E5);
 
   /// Success text and ticks, deep enough for 4.5:1.
-  static const green = Color(0xFF4F741B);
+  static const green = Color(0xFF3D714E);
   static const red = Color(0xFFD92D20);
 
   /// Plum ink: the darkest text. The hero surface is the deep aubergine.
-  static const ink = Color(0xFF292238);
-  static const hero = Color(0xFF432A72);
+  static const ink = Color(0xFF211C32);
+  static const hero = Color(0xFF35205E);
   static const heroTrack = Color(0x33FFFFFF);
   static const heroTile = Color(0xFF54397F);
   static const body = Color(0xFF5F5867);
-  static const muted = Color(0xFF6F6877);
+  static const muted = Color(0xFF736D80);
   static const faint = Color(0xFFA9A2B0);
-  static const line = Color(0xFFE5DEE7);
+  static const line = Color(0xFFE8E4ED);
 
   /// Cream canvas; cards stand off it by a hairline and a hard shadow.
-  static const canvas = Color(0xFFF8F5EF);
-  static const card = Color(0xFFFFFEFA);
+  static const canvas = Color(0xFFF9F8F5);
+  static const card = Color(0xFFFFFFFF);
   static const cardShadow = Color(0xFFECE6E7);
   static const heroShadow = Color(0xFFDED5EB);
   static const heroMuted = Color(0xFFC9BFDA);
-  static const navBar = Color(0xFFFFFEFA);
-  static const navPill = Color(0xFFE8DDFF);
+  static const navBar = Color(0xFFFFFFFF);
+  static const navPill = Color(0xFFEEE8FC);
 }
 
 /// The design's three icon tints, cycled across a row of cards: lavender,
@@ -127,7 +127,7 @@ Color soft(Color c) =>
 ThemeData trainerTheme() {
   final base = ThemeData(
     useMaterial3: true,
-    fontFamily: 'Manrope',
+    fontFamily: 'Inter',
     colorScheme: ColorScheme.fromSeed(
       seedColor: TC.primary,
       primary: TC.primary,
@@ -159,7 +159,7 @@ ThemeData trainerTheme() {
       labelStyle: const TextStyle(
         color: TC.ink,
         fontWeight: FontWeight.w600,
-        fontFamily: 'Manrope',
+        fontFamily: 'Inter',
       ),
     ),
     sliderTheme: base.sliderTheme.copyWith(
@@ -189,7 +189,7 @@ ThemeData trainerTheme() {
         textStyle: const TextStyle(
           fontWeight: FontWeight.w700,
           fontSize: 14,
-          fontFamily: 'Manrope',
+          fontFamily: 'Inter',
         ),
       ),
     ),
@@ -235,19 +235,23 @@ class _ThumbDot extends SliderComponentShape {
 abstract final class TT {
   /// Hero card titles: a work, a choir, a promise. Smaller than [h1], as the
   /// page title leads and the card sits under it.
+  /// Figma: hero and work titles use DM Serif Display (Regular only).
   static const display = TextStyle(
+    fontFamily: 'DMSerifDisplay',
     fontSize: 22,
-    fontWeight: FontWeight.w700,
+    fontWeight: FontWeight.w400,
     color: TC.ink,
     height: 1.2,
-    letterSpacing: -0.4,
+    letterSpacing: -0.2,
   );
+
+  /// Page titles ("Bugün sesin nasıl?", "Gelişim"): Inter SemiBold 30.
   static const h1 = TextStyle(
-    fontSize: 29,
-    fontWeight: FontWeight.w800,
+    fontSize: 30,
+    fontWeight: FontWeight.w600,
     color: TC.ink,
-    height: 1.1,
-    letterSpacing: -1.4,
+    height: 1.2,
+    letterSpacing: -0.5,
   );
   static const h2 = TextStyle(
     fontSize: 22,
@@ -296,7 +300,7 @@ abstract final class TT {
   static const crumb = TextStyle(
     fontSize: 10,
     fontWeight: FontWeight.w800,
-    color: TC.coralDeep,
+    color: TC.primary,
     letterSpacing: 1.8,
   );
 
@@ -340,7 +344,7 @@ class BigButton extends StatefulWidget {
     super.key,
     required this.label,
     required this.onPressed,
-    this.color = TC.sun,
+    this.color,
     this.icon,
     this.chevron = false,
     this.busy = false,
@@ -348,7 +352,10 @@ class BigButton extends StatefulWidget {
 
   final String label;
   final VoidCallback? onPressed;
-  final Color color;
+
+  /// Null: lime on a dark [HeroCard], the purple primary everywhere else
+  /// (Figma kit: lime "Derse başla" on the hero, purple "İleri" on canvas).
+  final Color? color;
   final IconData? icon;
   final bool chevron;
   final bool busy;
@@ -368,20 +375,13 @@ class _BigButtonState extends State<BigButton> {
   Widget build(BuildContext context) {
     final enabled = widget.onPressed != null && !widget.busy;
     final lit = enabled || widget.busy;
-    final fill = lit ? widget.color : const Color(0xFFE8E3E8);
-    final plain = widget.color == Colors.white || widget.color == TC.card;
-    // The design's buttons stand on a hard ledge a shade darker than
-    // themselves; it sinks away while pressed.
-    final ledge = !lit
-        ? const Color(0xFFD8D2DA)
-        : widget.color == TC.sun
-        ? TC.limeShadow
-        : widget.color == TC.coral
-        ? TC.coralShadow
-        : plain
-        ? TC.cardShadow
-        : _shade(widget.color, -0.12);
-    final light = widget.color.computeLuminance() > 0.35;
+    final base = widget.color ?? (_OnHero.of(context) ? TC.sun : TC.primary);
+    final fill = lit ? base : TC.line;
+    final plain = base == Colors.white || base == TC.card;
+    // Figma kit: lime and white buttons are flat; the purple primary carries
+    // a soft purple drop shadow (0, 4, blur 6, rgba(92,51,176,.18)).
+    final soft = lit && base == TC.primary;
+    final light = base.computeLuminance() > 0.35;
     final fg = !lit
         ? TC.muted
         : light
@@ -412,15 +412,20 @@ class _BigButtonState extends State<BigButton> {
           duration: const Duration(milliseconds: 90),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 90),
-            height: 52,
-            margin: EdgeInsets.only(top: _down ? 3 : 0, bottom: _down ? 1 : 4),
+            height: 56,
             decoration: BoxDecoration(
               color: fill,
-              borderRadius: BorderRadius.circular(17),
+              borderRadius: BorderRadius.circular(soft ? 19 : 18),
               border: plain ? Border.all(color: TC.line) : null,
-              boxShadow: [
-                BoxShadow(color: ledge, offset: Offset(0, _down ? 1 : 4)),
-              ],
+              boxShadow: soft
+                  ? const [
+                      BoxShadow(
+                        color: Color(0x2E5C33B0),
+                        offset: Offset(0, 4),
+                        blurRadius: 6,
+                      ),
+                    ]
+                  : null,
             ),
             alignment: Alignment.center,
             child: widget.busy
@@ -442,8 +447,8 @@ class _BigButtonState extends State<BigButton> {
                               maxLines: 1,
                               style: TextStyle(
                                 color: fg,
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w800,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
@@ -572,11 +577,12 @@ class HeroCard extends StatelessWidget {
     child: Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: TC.hero,
-        borderRadius: BorderRadius.circular(26),
-        boxShadow: const [
-          BoxShadow(color: TC.heroShadow, offset: Offset(0, 10)),
-        ],
+        gradient: const LinearGradient(
+          begin: Alignment(-1, -0.35),
+          end: Alignment(1, 0.35),
+          colors: [TC.hero, Color(0xFF4D317B)],
+        ),
+        borderRadius: BorderRadius.circular(28),
       ),
       clipBehavior: Clip.antiAlias,
       // passthrough: the content gets the card's full width. With the
@@ -615,11 +621,23 @@ class HeroCard extends StatelessWidget {
               ],
               HeroOrbs.none => const <Widget>[],
             },
-          Padding(padding: padding, child: child),
+          Padding(
+            padding: padding,
+            child: _OnHero(child: child),
+          ),
         ],
       ),
     ),
   );
+}
+
+/// Marks the dark hero surface so a [BigButton] there defaults to lime.
+class _OnHero extends InheritedWidget {
+  const _OnHero({required super.child});
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_OnHero>() != null;
+  @override
+  bool updateShouldNotify(_OnHero old) => false;
 }
 
 enum HeroOrbs { none, plan, level }
@@ -705,7 +723,6 @@ class BackSquare extends StatelessWidget {
             color: TC.card,
             shape: BoxShape.circle,
             border: Border.fromBorderSide(BorderSide(color: TC.line)),
-            boxShadow: [BoxShadow(color: TC.cardShadow, offset: Offset(0, 4))],
           ),
         ),
         IconButton(
@@ -883,7 +900,7 @@ class AppCard extends StatelessWidget {
     this.onTap,
     this.color = TC.card,
     this.border,
-    this.radius = 20,
+    this.radius = 18,
     this.ledge,
   });
   final Widget child;
@@ -921,7 +938,10 @@ class AppCard extends StatelessWidget {
               : plain
               ? Border.all(color: TC.line)
               : null,
-          boxShadow: [BoxShadow(color: shadow, offset: const Offset(0, 5))],
+          // Figma kit: cards are flat white with a hairline; no hard ledge.
+          boxShadow: plain || ledge == null
+              ? null
+              : [BoxShadow(color: shadow, offset: const Offset(0, 5))],
         ),
         child: Material(
           type: MaterialType.transparency,
@@ -980,18 +1000,17 @@ class OptionChip extends StatelessWidget {
     label: label,
     excludeSemantics: true,
     child: Material(
-      color: selected ? TC.hero : TC.card,
-      shape: StadiumBorder(
-        side: selected ? BorderSide.none : const BorderSide(color: TC.line),
-      ),
+      // Figma 89/95: purple when chosen, white otherwise, rounded square.
+      color: selected ? TC.primary : TC.card,
+      borderRadius: BorderRadius.circular(16),
       child: InkWell(
-        customBorder: const StadiumBorder(),
+        borderRadius: BorderRadius.circular(16),
         onTap: () {
           tapHaptic();
           onTap();
         },
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1003,8 +1022,8 @@ class OptionChip extends StatelessWidget {
                 child: Text(
                   label,
                   style: TextStyle(
-                    color: selected ? Colors.white : TC.muted,
-                    fontSize: 11,
+                    color: selected ? Colors.white : TC.body,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -1180,17 +1199,11 @@ class Segmented<T> extends StatelessWidget {
                 },
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 160),
-                  height: 40,
+                  height: 48,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: v == selected ? color : TC.card,
                     borderRadius: BorderRadius.circular(joined ? 10 : 14),
-                    border: joined
-                        ? null
-                        : Border.all(
-                            color: v == selected ? color : TC.line,
-                            width: 1.5,
-                          ),
                   ),
                   child: Text(
                     label(v),

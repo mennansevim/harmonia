@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../domain/choir.dart';
 import 'choir_backend.dart';
+import '../domain/festival.dart';
 
 /// [ChoirBackend] on Supabase (ADR-041). Writes go only through the SQL
 /// functions in `supabase/migrations`; reads rely on RLS.
@@ -254,6 +255,40 @@ class SupabaseChoirBackend implements ChoirBackend {
       connected: r['connected'] as bool? ?? false,
       email: r['google_email'] as String?,
     );
+  });
+
+  @override
+  Future<List<Festival>> festivals() => _call(() async {
+    try {
+      final rows = await client
+          .from('festivals')
+          .select()
+          .eq('published', true);
+      return [
+        for (final r in rows)
+          Festival.fromJson({
+            'id': r['id'],
+            'name': r['name'],
+            'city': r['city'],
+            'countryCode': r['country_code'],
+            'region': r['region'],
+            'kind': r['kind'],
+            'officialUrl': r['official_url'],
+            'startsOn': r['starts_on'],
+            'endsOn': r['ends_on'],
+            'applyBy': r['apply_by'],
+            'earlyApplyBy': r['early_apply_by'],
+            'summaryTr': r['summary_tr'],
+            'summaryEn': r['summary_en'],
+            'checkedOn': r['checked_on'],
+            'check': r['check_kind'],
+          }),
+      ];
+    } on PostgrestException catch (e) {
+      // A server not migrated to the guide yet: the bundled list stands.
+      if (e.code == '42P01' || e.code == 'PGRST205') return const [];
+      rethrow;
+    }
   });
 
   @override

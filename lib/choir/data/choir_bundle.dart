@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 
 import '../domain/assignment.dart';
 import '../domain/choir.dart';
+import '../domain/event.dart';
 import '../domain/resource.dart';
 import '../domain/submission.dart';
 import 'choir_store.dart';
@@ -123,6 +124,7 @@ class ChoirBundles {
     final refs = store.references.where((r) => r.choirId == choir.id).toList();
     final assignments = store.assignments.where((a) => a.choirId == choir.id);
     final resources = store.resources.where((r) => r.choirId == choir.id);
+    final events = store.events.where((e) => e.choirId == choir.id);
     final used = {for (final a in assignments) ...a.referenceIds};
     final shared = refs.where((r) => used.contains(r.id) && r.shareable);
     return _write(
@@ -133,6 +135,7 @@ class ChoirBundles {
         'references': [for (final r in shared) r.toJson()],
         'assignments': [for (final a in assignments) a.toJson()],
         'resources': [for (final r in resources) r.toJson()],
+        'events': [for (final e in events) e.toJson()],
       },
       [
         ...shared.map((r) => r.id),
@@ -324,10 +327,15 @@ class ChoirBundles {
     final references = _rows(manifest, 'references', ReferenceAsset.fromJson);
     final assignments = _rows(manifest, 'assignments', Assignment.fromJson);
     final resources = _rows(manifest, 'resources', ChoirResource.fromJson);
+    // Packages written before the calendar have no events.
+    final events = manifest['events'] == null
+        ? const <ChoirEvent>[]
+        : _rows(manifest, 'events', ChoirEvent.fromJson);
     final sameChoir =
         references.every((r) => r.choirId == choir.id) &&
         assignments.every((a) => a.choirId == choir.id) &&
-        resources.every((r) => r.choirId == choir.id);
+        resources.every((r) => r.choirId == choir.id) &&
+        events.every((e) => e.choirId == choir.id);
     final refIds = references.map((r) => r.id).toSet();
     final complete = assignments.every(
       (a) => a.referenceIds.every(refIds.contains),
@@ -350,6 +358,12 @@ class ChoirBundles {
     upsert(store.references, references, (r) => r.id);
     upsert(store.assignments, assignments, (a) => a.id);
     upsert(store.resources, resources, (r) => r.id);
+    // The package carries the conductor's whole calendar.
+    if (manifest['events'] != null) {
+      store.events
+        ..removeWhere((e) => e.choirId == choir.id)
+        ..addAll(events);
+    }
     await store.save();
   }
 

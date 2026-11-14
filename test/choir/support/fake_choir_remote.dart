@@ -5,6 +5,9 @@ import 'package:resonia/choir/data/choir_remote.dart';
 import 'package:resonia/choir/domain/assignment.dart';
 import 'package:resonia/choir/domain/choir.dart';
 import 'package:resonia/choir/domain/choir_access.dart';
+import 'package:resonia/choir/domain/event.dart';
+import 'package:resonia/choir/domain/league.dart';
+import 'package:resonia/choir/domain/range_result.dart';
 import 'package:resonia/choir/domain/resource.dart';
 import 'package:resonia/choir/domain/submission.dart';
 import 'package:resonia/choir/online/choir_backend.dart';
@@ -22,6 +25,16 @@ class FakeWorkServer {
   final resources = <ChoirResource>[];
   final assignments = <Assignment>[];
   final submissions = <Submission>[];
+  final events = <ChoirEvent>[];
+  final rsvps = <EventRsvp>[];
+  final readyMarks = <ReadyMark>[];
+  final ranges = <SharedRange>[];
+
+  final leagues = <String, ChoirLeague>{};
+  final weeks = <PracticeWeek>[];
+
+  /// choir/member → when the range was last shared (one per 20 hours).
+  final rangeSharedAt = <String, DateTime>{};
 
   /// media id → (choir, kind, owner).
   final media = <String, (String, RemoteMediaKind, String)>{};
@@ -94,6 +107,201 @@ class FakeChoirRemote implements ChoirRemote {
                 ? s
                 : Submission.fromJson({...s.toJson(), 'feedback': const []}),
       ],
+      events: [
+        for (final e in work.events)
+          if (e.choirId == choirId && access.canSeeEvent(me, e)) e,
+      ],
+      rsvps: [
+        for (final r in work.rsvps)
+          if (r.choirId == choirId && access.canSeeRsvp(me, r)) r,
+      ],
+      readyMarks: [
+        for (final r in work.readyMarks)
+          if (r.choirId == choirId && access.canSeeReady(me, r)) r,
+      ],
+      ranges: [
+        for (final r in work.ranges)
+          if (r.choirId == choirId &&
+              access.canSeeRange(
+                me,
+                r,
+                viewerShared: work.ranges.any(
+                  (o) => o.choirId == choirId && o.memberId == me.userId,
+                ),
+              ))
+            r,
+      ],
+      league: work.leagues[choirId],
+      weeks: [
+        for (final w in work.weeks)
+          if (w.choirId == choirId &&
+              access.canSeeWeek(
+                me,
+                w,
+                viewerReported: work.weeks.any(
+                  (o) => o.choirId == choirId && o.memberId == me.userId,
+                ),
+              ))
+            w,
+      ],
+    );
+  }
+
+  @override
+  Future<void> putEvent(ChoirEvent event) async {
+    _conductor(event.choirId);
+    work.events
+      ..removeWhere((e) => e.id == event.id)
+      ..add(event);
+  }
+
+  @override
+  Future<void> deleteEvent(ChoirEvent event) async {
+    _conductor(event.choirId);
+    work.events.removeWhere((e) => e.id == event.id);
+    work.rsvps.removeWhere((r) => r.eventId == event.id);
+  }
+
+  @override
+  Future<void> setRsvp(
+    ChoirEvent event,
+    RsvpAnswer? answer, {
+    String note = '',
+  }) async {
+    final me = _me(event.choirId);
+    if (!work.events.any((e) => e.id == event.id)) _deny('no such event');
+    work.rsvps.removeWhere(
+      (r) => r.eventId == event.id && r.memberId == me.userId,
+    );
+    if (answer == null) return;
+    work.rsvps.add(
+      EventRsvp(
+        choirId: event.choirId,
+        eventId: event.id,
+        memberId: me.userId,
+        answer: answer,
+        updatedAt: _server.now,
+        note: note.trim(),
+      ),
+    );
+  }
+
+  @override
+  Future<void> shareRange(SharedRange result) async {
+    final me = _me(result.choirId);
+    if (!_access(result.choirId).canShareRange(result.choirId, me)) {
+      _deny('only a singer shares a range');
+    }
+    if (result.memberId != me.userId) _deny('not your result');
+    if (result.measuredAt.isAfter(
+      _server.now.add(const Duration(minutes: 5)),
+    )) {
+      _deny('measured in the future');
+    }
+    final key = '${result.choirId}/${me.userId}';
+    final last = work.rangeSharedAt[key];
+    final mine = work.ranges.any(
+      (r) => r.choirId == result.choirId && r.memberId == me.userId,
+    );
+    if (mine &&
+        last != null &&
+        last.isAfter(_server.now.subtract(const Duration(hours: 20)))) {
+      _deny('once a day');
+    }
+    work.rangeSharedAt[key] = _server.now;
+    work.ranges
+      ..removeWhere(
+        (r) => r.choirId == result.choirId && r.memberId == me.userId,
+      )
+      ..add(result);
+  }
+
+  @override
+  Future<void> setLeague(ChoirLeague league) async {
+    final me = _me(league.choirId);
+    if (!_access(league.choirId).canSetLeague(league.choirId, me)) {
+      _deny('only the conductor edits');
+    }
+    work.leagues[league.choirId] = league;
+  }
+
+  @override
+  Future<void> reportWeek(PracticeWeek week) async {
+    final me = _me(week.choirId);
+    if (!_access(week.choirId).canReportWeek(week.choirId, me)) {
+      _deny('only a singer with a part reports');
+    }
+    if (week.memberId != me.userId) _deny('not your week');
+    if (work.leagues[week.choirId]?.enabled != true) _deny('league is off');
+    final today = DateTime.utc(
+      _server.now.year,
+      _server.now.month,
+      _server.now.day,
+    );
+    if (week.weekStart.isAfter(today) ||
+        week.weekStart.isBefore(today.subtract(const Duration(days: 13)))) {
+      _deny('not this week');
+    }
+    work.weeks
+      ..removeWhere(
+        (w) =>
+            w.choirId == week.choirId &&
+            w.memberId == me.userId &&
+            w.weekStart == week.weekStart,
+      )
+      ..add(week);
+  }
+
+  @override
+  Future<void> leaveLeague(String choirId) async {
+    final me = _me(choirId);
+    work.weeks.removeWhere(
+      (w) => w.choirId == choirId && w.memberId == me.userId,
+    );
+  }
+
+  @override
+  Future<void> unshareRange(String choirId) async {
+    final me = _me(choirId);
+    work.ranges.removeWhere(
+      (r) => r.choirId == choirId && r.memberId == me.userId,
+    );
+  }
+
+  @override
+  Future<void> setReady(
+    String choirId,
+    String assignmentId,
+    String pieceId, {
+    required bool ready,
+  }) async {
+    final me = _me(choirId);
+    if (!_access(choirId).canMarkReady(choirId, me)) {
+      _deny('only a singer with a part marks ready');
+    }
+    final known = work.assignments.any(
+      (a) =>
+          a.choirId == choirId &&
+          a.id == assignmentId &&
+          a.pieces.any((p) => p.id == pieceId),
+    );
+    if (!known) _deny('no such piece');
+    work.readyMarks.removeWhere(
+      (r) =>
+          r.assignmentId == assignmentId &&
+          r.pieceId == pieceId &&
+          r.memberId == me.userId,
+    );
+    if (!ready) return;
+    work.readyMarks.add(
+      ReadyMark(
+        choirId: choirId,
+        assignmentId: assignmentId,
+        pieceId: pieceId,
+        memberId: me.userId,
+        part: me.part!,
+        markedAt: _server.now,
+      ),
     );
   }
 

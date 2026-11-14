@@ -31,6 +31,7 @@ ReminderContext reminderContextFor(
     activeDays: store.activeDayCount,
     sessionMinutes: store.practiceMinutes,
     lastSent: lastSent,
+    festivalDeadlines: choir?.festivalDeadlines() ?? const [],
   );
 }
 

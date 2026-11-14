@@ -83,9 +83,9 @@ void main() {
     expect(cues.where((c) => c == 'hello'), hasLength(1));
     expect(cues, contains('advance'));
     expect(find.text('Sana nasıl seslenelim?'), findsOneWidget);
-    // The guide's line arrives after its typing beat, with a chirp.
+    // The guide's line arrives after its typing beat, without a sound.
     expect(find.text('Merhaba! Ben ses rehberin. Önce tanışalım.'), findsOne);
-    expect(cues, contains('chatter'));
+    expect(cues, isNot(contains('chatter')));
     expect(find.text('Şimdilik atla'), findsOneWidget);
 
     cues.clear();

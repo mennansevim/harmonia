@@ -18,6 +18,13 @@ import 'package:resonia/choir/app/choir_scope.dart';
 import 'package:resonia/choir/app/choir_screen.dart';
 import 'package:resonia/choir/app/choir_tab.dart';
 import 'package:resonia/choir/app/library_screen.dart';
+import 'package:resonia/choir/domain/range_result.dart';
+import 'package:resonia/choir/domain/league.dart';
+import 'package:resonia/choir/domain/event.dart';
+import 'package:resonia/choir/app/range_board_screen.dart';
+import 'package:resonia/choir/app/league_screen.dart';
+import 'package:resonia/choir/app/festivals_screen.dart';
+import 'package:resonia/choir/app/events_screen.dart';
 import 'package:resonia/choir/app/practice_screen.dart';
 import 'package:resonia/choir/app/review_screen.dart';
 import 'package:resonia/choir/app/take_screen.dart';
@@ -363,7 +370,7 @@ void main() {
       ),
     );
     await shot('bugun_son_tarih');
-    await tester.tap(find.byKey(const Key('tab_koro')));
+    await tester.tap(find.byKey(const Key('mode_choir')));
     await shot('koro_sekmesi');
 
     await show(empty, const Scaffold(body: ChoirTab()), 'koro_ilk_acilis');
@@ -467,6 +474,183 @@ void main() {
     await tester.tap(find.byKey(const Key('review_send')));
     await shot('sef_karar');
     await show(singer, LibraryScreen(choirId: choirId), 'kaynaklar');
+
+    // ---- STRAT-03: choir mode, range board, league, calendar, festivals.
+    Future<void> shotLong(String name) async {
+      await shot(name);
+      for (var part = 2; part <= 4; part++) {
+        final lists = find
+            .byWidgetPredicate(
+              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+            )
+            .hitTestable();
+        if (lists.evaluate().isEmpty) return;
+        final pos = tester.state<ScrollableState>(lists.last).position;
+        if (pos.pixels >= pos.maxScrollExtent - 4) return;
+        pos.jumpTo(
+          (pos.pixels + pos.viewportDimension * 0.8).clamp(
+            0,
+            pos.maxScrollExtent,
+          ),
+        );
+        await shot('$name-$part');
+      }
+    }
+
+    // A full choir for the boards: five more singers.
+    final cid = teacher.choirs.single.id;
+    final singers = [
+      ('ece', 'Ece', ChoirPart.soprano),
+      ('zeynep', 'Zeynep', ChoirPart.soprano),
+      ('aylin', 'Aylin', ChoirPart.alto),
+      ('deniz', 'Deniz', ChoirPart.tenor),
+      ('kerem', 'Kerem', ChoirPart.tenor),
+      ('bora', 'Bora', ChoirPart.bass),
+      ('tolga', 'Tolga', ChoirPart.bass),
+    ];
+    for (final (id, name, part) in singers) {
+      teacher.members.add(
+        ChoirMember(
+          userId: id,
+          choirId: cid,
+          displayName: name,
+          role: ChoirRole.singer,
+          part: part,
+          joinedAt: now.toUtc(),
+        ),
+      );
+    }
+    final ranges = {
+      'ece': (60, 84, 82),
+      'zeynep': (62, 81, 74),
+      'aylin': (53, 74, 79),
+      'deniz': (48, 69, 71),
+      'kerem': (47, 72, 66),
+      'bora': (38, 62, 77),
+      'tolga': (40, 60, 69),
+    };
+    ranges.forEach((id, r) {
+      teacher.ranges.add(
+        SharedRange(
+          choirId: cid,
+          memberId: id,
+          lowMidi: r.$1,
+          highMidi: r.$2,
+          matchScore: r.$3,
+          modelVersion: 'match-1',
+          measuredAt: now.toUtc(),
+        ),
+      );
+    });
+    teacher.leagues[cid] = ChoirLeague(
+      choirId: cid,
+      enabled: true,
+      goalDays: 40,
+    );
+    final week = weekStartOf(now);
+    final days = {
+      'ece': (5, 82),
+      'zeynep': (4, 90),
+      'aylin': (6, 71),
+      'deniz': (3, 65),
+      'kerem': (3, 80),
+      'bora': (2, null),
+      'tolga': (4, 76),
+    };
+    days.forEach((id, d) {
+      teacher.weeks.add(
+        PracticeWeek(
+          choirId: cid,
+          memberId: id,
+          weekStart: week,
+          days: d.$1,
+          accuracy: d.$2,
+        ),
+      );
+    });
+    teacher.events.addAll([
+      ChoirEvent(
+        id: 'e1',
+        choirId: cid,
+        kind: EventKind.rehearsal,
+        title: 'Salı provası',
+        startsAt: now.add(const Duration(days: 1)).toUtc(),
+        createdAt: now.toUtc(),
+        place: 'Büyük salon',
+        note: 'Gloria ve Kyrie',
+      ),
+      ChoirEvent(
+        id: 'e2',
+        choirId: cid,
+        kind: EventKind.concert,
+        title: 'Yıl sonu konseri',
+        startsAt: now.add(const Duration(days: 40)).toUtc(),
+        createdAt: now.toUtc(),
+        place: 'CRR Konser Salonu',
+      ),
+    ]);
+
+    // The conductor in the choir mode, tab by tab.
+    final conductorTrainer = TrainerStore(MemoryTrainerPersistence());
+    await tester.runAsync(conductorTrainer.load);
+    conductorTrainer
+      ..answers['role'] = 'conductor'
+      ..appMode = 'choir';
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      TrainerScope(
+        store: conductorTrainer,
+        audio: TrainerAudio(),
+        liveAudio: false,
+        child: app(teacher, const HomeShell()),
+      ),
+    );
+    await settle();
+    await shotLong('sef_koro_modu');
+    for (final (k, name) in [
+      ('choir_tab_work', 'sef_sekme_odevler'),
+      ('choir_tab_listen', 'sef_sekme_dinleme'),
+      ('choir_tab_calendar', 'sef_sekme_takvim'),
+      ('choir_tab_members', 'sef_sekme_uyeler'),
+    ]) {
+      await tester.tap(find.byKey(Key(k)));
+      await settle();
+      await shotLong(name);
+    }
+    await tester.tap(find.byKey(const Key('mode_voice')));
+    await settle();
+    await shot('ses_modu_gecis');
+
+    await show(teacher, const EventScreen(eventId: 'e1'), 'etkinlik_prova');
+    await show(teacher, RangeBoardScreen(choirId: cid), 'aralik_siralamasi');
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('range_badge_soprano_cleanest')),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await shot('aralik_rozetleri');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(app(teacher, RangeBoardScreen(choirId: cid)));
+    await settle();
+    await tester.tap(find.byKey(const Key('range_sort_width')));
+    await shot('aralik_genislik');
+    await tester.tap(find.byKey(const Key('range_part_soprano')));
+    await shot('aralik_soprano');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(app(teacher, LeagueScreen(choirId: cid)));
+    await settle();
+    await shotLong('koro_ligi');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(app(empty, FestivalsScreen(now: now)));
+    await settle();
+    await shotLong('festivaller');
+    for (final e in find.byType(Scrollable).evaluate()) {
+      final st = (e as StatefulElement).state as ScrollableState;
+      st.position.jumpTo(0);
+    }
+    await settle();
+    await tester.tap(find.byKey(const Key('festival_region_turkey')));
+    await shotLong('festivaller_turkiye');
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(() => tmp.delete(recursive: true));
   });

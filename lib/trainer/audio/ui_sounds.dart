@@ -17,6 +17,7 @@ class UiBlip {
     this.seconds = 0.18,
     this.gain = 1,
     this.glide = 0,
+    this.toMidi,
   });
 
   /// Start, in seconds from the cue's start.
@@ -28,6 +29,20 @@ class UiBlip {
   /// Upward pitch glide into the note, as a fraction of its frequency; a
   /// small glide reads as a voice "chirp" rather than an instrument.
   final double glide;
+
+  /// Where the pitch slides to over the note's length; null = it holds.
+  /// A whistle is made of such slides.
+  final int? toMidi;
+}
+
+/// How a cue's blips are voiced.
+enum UiTimbre {
+  /// A soft mallet-like bell: the interface's own sound.
+  mallet,
+
+  /// A sustained, nearly pure tone with a light vibrato: the guide bird's
+  /// whistle.
+  whistle,
 }
 
 /// A named interface sound (UX-MOTION-01). All cues are synthesised here;
@@ -35,10 +50,16 @@ class UiBlip {
 /// quiet: they confirm a touch, they never carry a score or a reference
 /// pitch the learner is meant to judge.
 final class UiCue {
-  const UiCue._(this.id, this.blips, {this.level = 0.3});
+  const UiCue._(
+    this.id,
+    this.blips, {
+    this.level = 0.3,
+    this.timbre = UiTimbre.mallet,
+  });
 
   final String id;
   final List<UiBlip> blips;
+  final UiTimbre timbre;
 
   /// Peak level of the rendered cue, 0..1.
   final double level;
@@ -72,20 +93,38 @@ final class UiCue {
     UiBlip(0.06, 72, seconds: 0.2),
   ], level: 0.2);
 
-  /// The guide "speaks": three quick gliding chirps.
-  static const chatter = UiCue._('chatter', [
-    UiBlip(0, 84, seconds: 0.07, glide: 0.06),
-    UiBlip(0.075, 88, seconds: 0.07, glide: 0.06),
-    UiBlip(0.15, 86, seconds: 0.11, glide: 0.08),
-  ], level: 0.2);
+  /// First hello on the welcome screen: the guide bird whistles a rising
+  /// greeting.
+  static const hello = UiCue._(
+    'hello',
+    [
+      UiBlip(0, 84, seconds: 0.14, toMidi: 88),
+      UiBlip(0.17, 88, seconds: 0.12, toMidi: 86),
+      UiBlip(0.33, 86, seconds: 0.3, toMidi: 93),
+    ],
+    level: 0.2,
+    timbre: UiTimbre.whistle,
+  );
 
-  /// First hello on the welcome screen: a light rising run.
-  static const hello = UiCue._('hello', [
-    UiBlip(0, 72, seconds: 0.16, gain: 0.7),
-    UiBlip(0.07, 76, seconds: 0.16, gain: 0.75),
-    UiBlip(0.14, 79, seconds: 0.16, gain: 0.8),
-    UiBlip(0.21, 84, seconds: 0.4),
-  ], level: 0.22);
+  /// The guide bird has something to say: up, a dip, then a long rise.
+  static const whistle = UiCue._(
+    'whistle',
+    [
+      UiBlip(0, 86, seconds: 0.16, toMidi: 90),
+      UiBlip(0.19, 90, seconds: 0.12, toMidi: 88),
+      UiBlip(0.38, 88, seconds: 0.3, toMidi: 95),
+    ],
+    level: 0.2,
+    timbre: UiTimbre.whistle,
+  );
+
+  /// The guide bird was tapped: one short rising peep.
+  static const peep = UiCue._(
+    'peep',
+    [UiBlip(0, 88, seconds: 0.12, toMidi: 93)],
+    level: 0.16,
+    timbre: UiTimbre.whistle,
+  );
 
   /// Setup finished: a rising major arpeggio that lands on a chord.
   static const success = UiCue._('success', [
@@ -130,8 +169,9 @@ final class UiCue {
     deselect,
     advance,
     back,
-    chatter,
     hello,
+    whistle,
+    peep,
     success,
     fanfare,
   ];
@@ -151,6 +191,12 @@ abstract final class _UiVoice {
 
   /// Ring-out after a blip's nominal length.
   static const tail = 0.12;
+
+  /// Whistle: breath-in, a slow shallow vibrato and a quick release.
+  static const whistleAttack = 0.02;
+  static const whistleRelease = 40.0;
+  static const vibratoHz = 6.0;
+  static const vibratoDepth = 0.004;
 }
 
 /// Renders cues to mono PCM16 WAV. Pure and deterministic, so tests can
@@ -165,26 +211,10 @@ class UiCueRenderer {
     for (final b in cue.blips) {
       final start = (b.at * sampleRateHz).round();
       final length = ((b.seconds + _UiVoice.tail) * sampleRateHz).round();
-      final f0 = midiToHz(b.midi);
-      // Higher notes die sooner so a cue never rings shrilly.
-      final decay = _UiVoice.decay * math.pow(f0 / 523, 0.5) / b.seconds / 5;
-      for (final (ratio, amp, extra) in _UiVoice.partials) {
-        if (f0 * ratio >= sampleRateHz * 0.45) continue;
-        var phase = 0.0;
-        for (var i = 0; i < length; i++) {
-          final at = start + i;
-          if (at >= total) break;
-          final t = i / sampleRateHz;
-          // Glide reaches the target within the first 40 ms.
-          final bend = b.glide == 0 ? 1.0 : 1 - b.glide * math.exp(-t / 0.012);
-          phase += 2 * math.pi * f0 * ratio * bend / sampleRateHz;
-          var env = math.exp(-(decay + extra) * t);
-          if (t < _UiVoice.attack) env *= t / _UiVoice.attack;
-          // Short linear fade at the very end: no click.
-          final left = length - i;
-          if (left < 220) env *= left / 220;
-          out[at] += b.gain * amp * env * math.sin(phase);
-        }
+      if (cue.timbre == UiTimbre.whistle) {
+        _whistle(out, b, start, length);
+      } else {
+        _mallet(out, b, start, length);
       }
     }
     var peak = 0.0;
@@ -196,6 +226,56 @@ class UiCueRenderer {
       sampleRateHz: sampleRateHz,
       samples: [for (final s in out) (s * scale).clamp(-1.0, 1.0)],
     );
+  }
+
+  void _mallet(List<double> out, UiBlip b, int start, int length) {
+    final f0 = midiToHz(b.midi);
+    // Higher notes die sooner so a cue never rings shrilly.
+    final decay = _UiVoice.decay * math.pow(f0 / 523, 0.5) / b.seconds / 5;
+    for (final (ratio, amp, extra) in _UiVoice.partials) {
+      if (f0 * ratio >= sampleRateHz * 0.45) continue;
+      var phase = 0.0;
+      for (var i = 0; i < length; i++) {
+        final at = start + i;
+        if (at >= out.length) break;
+        final t = i / sampleRateHz;
+        // Glide reaches the target within the first 40 ms.
+        final bend = b.glide == 0 ? 1.0 : 1 - b.glide * math.exp(-t / 0.012);
+        phase += 2 * math.pi * f0 * ratio * bend / sampleRateHz;
+        var env = math.exp(-(decay + extra) * t);
+        if (t < _UiVoice.attack) env *= t / _UiVoice.attack;
+        // Short linear fade at the very end: no click.
+        final left = length - i;
+        if (left < 220) env *= left / 220;
+        out[at] += b.gain * amp * env * math.sin(phase);
+      }
+    }
+  }
+
+  void _whistle(List<double> out, UiBlip b, int start, int length) {
+    final from = midiToHz(b.midi);
+    final to = midiToHz(b.toMidi ?? b.midi);
+    var phase = 0.0;
+    for (var i = 0; i < length; i++) {
+      final at = start + i;
+      if (at >= out.length) break;
+      final t = i / sampleRateHz;
+      // The slide is even in pitch (not in hertz) and ends with the note.
+      final along = math.min(1.0, t / b.seconds);
+      final vibrato =
+          1 +
+          _UiVoice.vibratoDepth *
+              math.sin(2 * math.pi * _UiVoice.vibratoHz * t);
+      final hz = from * math.pow(to / from, along) * vibrato;
+      phase += 2 * math.pi * hz / sampleRateHz;
+      var env = math.min(1.0, t / _UiVoice.whistleAttack);
+      if (t > b.seconds) {
+        env *= math.exp(-_UiVoice.whistleRelease * (t - b.seconds));
+      }
+      final left = length - i;
+      if (left < 220) env *= left / 220;
+      out[at] += b.gain * env * math.sin(phase);
+    }
   }
 }
 

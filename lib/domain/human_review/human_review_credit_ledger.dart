@@ -32,7 +32,7 @@ final class HumanReviewCreditGrant {
 enum HumanReviewCreditReservationStatus { reserved, consumed, restored }
 
 final class HumanReviewCreditReservation {
-  const HumanReviewCreditReservation({
+  const HumanReviewCreditReservation._({
     required this.id,
     required this.requestToken,
     required this.grantId,
@@ -50,11 +50,11 @@ final class HumanReviewCreditReservation {
   final DateTime? consumedAt;
   final DateTime? restoredAt;
 
-  HumanReviewCreditReservation copyWith({
+  HumanReviewCreditReservation _copyWith({
     required HumanReviewCreditReservationStatus status,
     DateTime? consumedAt,
     DateTime? restoredAt,
-  }) => HumanReviewCreditReservation(
+  }) => HumanReviewCreditReservation._(
     id: id,
     requestToken: requestToken,
     grantId: grantId,
@@ -153,7 +153,7 @@ final class HumanReviewCreditLedger {
     if (candidates.isEmpty) throw const HumanReviewCreditUnavailable();
 
     final grant = candidates.first;
-    final reservation = HumanReviewCreditReservation(
+    final reservation = HumanReviewCreditReservation._(
       id: 'review-reservation-${_nextReservation++}',
       requestToken: request,
       grantId: grant.id,
@@ -228,7 +228,7 @@ final class HumanReviewCreditLedger {
       throw StateError('A restored credit cannot be restored twice');
     }
 
-    final updated = current.copyWith(
+    final updated = current._copyWith(
       status: target,
       consumedAt: target == HumanReviewCreditReservationStatus.consumed
           ? at

@@ -64,6 +64,9 @@ enum CoachRejection {
   tooLong,
   forbiddenClaim,
   praiseOnInvalid,
+
+  /// The reply language has no rule list: no AI text in it.
+  language,
 }
 
 class CoachReply {
@@ -77,20 +80,46 @@ class CoachReplyValidator {
   const CoachReplyValidator._();
 
   static const maxSummaryChars = 280;
-  static final _forbidden = RegExp(
-    r'(%\s*\d|\d+\s*%|hazırsın|garanti|kesin kazan|eğitimci olarak|öğretmenin olarak|'
-    r'ses tel|nodül|hastalık|teşhis|doktor|puanın|skorun)',
-    caseSensitive: false,
-  );
-  static final _praise = RegExp(
-    r'(harika|mükemmel|doğru söyledin|başardın|tebrik)',
-    caseSensitive: false,
-  );
+
+  /// Claims the coach may never make, per reply language. The coach Edge
+  /// Function (`supabase/functions/_shared/coach_core.ts`) holds the same
+  /// lists; a language without one gets no AI text.
+  static final _forbidden = <String, RegExp>{
+    'tr': RegExp(
+      r'(%\s*\d|\d+\s*%|hazırsın|garanti|kesin kazan|eğitimci olarak|öğretmenin olarak|'
+      r'ses tel|nodül|hastalık|teşhis|doktor|puanın|skorun)',
+      caseSensitive: false,
+    ),
+    'en': RegExp(
+      r'(%\s*\d|\d+\s*%|you are ready|guarantee|as your (teacher|educator|coach)|'
+      r'vocal (cord|fold)|nodule|disease|diagnos|doctor|your score)',
+      caseSensitive: false,
+    ),
+  };
+  static final _praise = <String, RegExp>{
+    'tr': RegExp(
+      r'(harika|mükemmel|doğru söyledin|başardın|tebrik)',
+      caseSensitive: false,
+    ),
+    'en': RegExp(
+      r'(great job|perfect|excellent|well done|you nailed|congrat)',
+      caseSensitive: false,
+    ),
+  };
+
+  /// Reply languages the rules cover.
+  static Set<String> get locales => _forbidden.keys.toSet();
 
   static (CoachReply?, CoachRejection?) validate(
     Object? raw,
-    CoachInput input,
-  ) {
+    CoachInput input, {
+    String locale = 'tr',
+  }) {
+    final forbidden = _forbidden[locale];
+    final praise = _praise[locale];
+    if (forbidden == null || praise == null) {
+      return (null, CoachRejection.language);
+    }
     if (raw is! Map<String, Object?> || raw['schemaVersion'] != 1) {
       return (null, CoachRejection.malformed);
     }
@@ -114,10 +143,10 @@ class CoachReplyValidator {
     if (next != null && !input.allowedExerciseIds.contains(next)) {
       return (null, CoachRejection.unknownExercise);
     }
-    if (_forbidden.hasMatch(summary)) {
+    if (forbidden.hasMatch(summary)) {
       return (null, CoachRejection.forbiddenClaim);
     }
-    if (!input.measured && _praise.hasMatch(summary)) {
+    if (!input.measured && praise.hasMatch(summary)) {
       return (null, CoachRejection.praiseOnInvalid);
     }
     return (

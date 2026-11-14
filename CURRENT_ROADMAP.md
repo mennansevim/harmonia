@@ -1,5 +1,355 @@
 # Resonia — Current Roadmap
 
+**2026-11-14 — STRAT-03 Faz 6.3 festival son tarihi hatırlatması (kod + test) ve döngü sonu:**
+Festival kartında başvurusu açık çağrılar için "Hatırlatma" anahtarı: açıkken
+son tarihten 30, 7 ve 1 gün önce, kullanıcının hatırlatma saatinde yerel
+bildirim planlanır (`ReminderKind.festival`, `festivalReminders`). Aynı gün iki
+bildirim gitmez (festival o günün diğer mesajının yerine geçer), en fazla 6
+festival hatırlatması (platform sınırı 16). İzlenenler yalnız cihazda
+(`ChoirStore.watchedFestivals`); plan uygulama arka plana geçince kurulur ve
+yalnız Ayarlar'da bildirimler açıksa çalışır. Push, yeni izin ya da sunucu yok.
+Kalite kapısı: format 523/0, analyze temiz, **1759 test geçti, 6 opt-in skip**
+(4 yeni). Gerçek cihazda bildirim denenmedi.
+**STRAT-03 döngüsü burada durdu: kodla yapılabilecek işler bitti.** Açık
+kalanlar dış yetki/karar ister: 1.5 davet bağlantısı (alan adı, AASA,
+assetlinks); 2.2 değişkenli metinler (çeviri kararı K8 ile anlamlı); 2.4
+sunucu bölgesi (K6); 2.5 analitik yüklemesi; 2.6 push (APNs/FCM); 3.1 gerçek
+cihaz kabulü; dört yeni migration'ın (`range_results`, `festivals`,
+`coach_quota`, `choir_league`) ve `coach` fonksiyonunun uzağa deploy'u; 4.1
+model seçimi ve ücretli değerlendirme (K7); 4.3 koçun ekrana bağlanması (deploy
+sonrası); 5b küresel lig (K9, yaş kapısı, moderasyon); festival kayıtlarının
+resmî sayfadan doğrulanması (K10); Faz 7 ödeme (yeni bağımlılık, hukuk, canlı
+ödeme yetkisi, K11); Faz 8 çeviri ve yayın. Commit yok.
+
+**2026-11-14 — STRAT-03 Faz 5a haftalık koro ligi (kod + test; migration yalnız yerelde):**
+Koro sayfasında "Haftalık koro ligi". Şef ligi açar/kapatır ve haftalık ortak
+hedefi (çalışma günü, 10'ar adım) belirler. Korist, cihazındaki kayıttan
+hesaplanan haftasını görür ("Bu hafta 4 gün çalıştın · ilk deneme doğruluğu
+75/100") ve isterse "Haftamı koroyla paylaş" der; çalışma günü = o gün en az
+bir egzersiz cevaplanmış gün, doğruluk = haftanın dinleme sorularında ilk
+deneme oranı. Ekranda: ortak hedef ilerleme çubuğu, partiler arası lig
+(paylaşanların ortalama günü), "Haftanın sopranosu/altosu/tenoru/bası" (en çok
+gün, eşitlikte doğruluk; partide en az iki paylaşan ve en az bir gün gerekir).
+Görünürlük aralık sıralamasıyla aynı: şef hepsini, korist kendi haftasını
+paylaşınca diğerlerini görür; "Ligden çık" raporları siler; sunucu yalnız bu
+ve geçen haftayı kabul eder. Sunucu: `20261114120300_choir_league.sql`
+(`choir_league`, `practice_weeks`, `set_league`, `report_week`,
+`leave_league`, üyelikte temizlik). Kanıt: yerel pgTAP **146/146** (12 yeni);
+kalite kapısı format 522/0, analyze temiz, **1755 test geçti, 6 opt-in skip**
+(6 yeni). Sınırlar: migration **uzağa uygulanmadı**; rapor elle gönderilir
+(otomatik haftalık gönderim yok); değerler cihazda hesaplanır, sunucu
+doğrulayamaz; cihazdaki koroda yalnız kişi görür; ses kalitesi ölçmez.
+Faz 5b (küresel lig) K9 kararı, hesap/yaş kapısı/moderasyon bekliyor. Commit yok.
+
+**2026-11-14 — STRAT-03 Faz 4 AI koç geçidi (kod + test; deploy ve ücretli çağrı yok):**
+Yeni Edge Function `coach` (`supabase/functions/coach`, çekirdek
+`_shared/coach_core.ts`): oturum zorunlu; girdi yalnız `CoachInput` yükünün
+tam şekli (serbest metin, fazla alan, 0–100 dışı değer → 400); günlük kota
+(`coach_usage` + yalnız service role'ün çağırabildiği `_coach_take`,
+varsayılan 3); model yanıtı uygulamadaki doğrulayıcıyla aynı kurallarla
+denetlenir (skor alanı, izinsiz egzersiz, 280+ karakter, yüzde/hazırlık/
+garanti/sağlık/eğitimci taklidi, geçersiz ölçümde övgü → 502). Günlüğe
+yalnız kendi durum satırımız yazılır (anahtar sızmaz). `OPENAI_API_KEY` ya da
+`COACH_MODEL` yoksa fonksiyon 503 döner ve modele hiçbir şey gitmez; model
+adı kodda sabit değil (K7: `gpt-4o-mini` OpenAI sayfasında Deprecated).
+Uygulama: `CoachReplyValidator` dile duyarlı (TR + EN kural listeleri;
+listesi olmayan dilde AI metni yok), `CoachGateway.complete(locale:)`,
+`HttpCoachGateway` (yalnız `{input, locale}` gönderir; 200 dışı her yanıtta
+uygulamanın kendi metni). Kanıt: Deno **8/8** (sahte bağımlılıklar), yerel
+pgTAP **134/134** (5 yeni kota testi), kalite kapısı format 519/0, analyze
+temiz, **1749 test geçti, 6 opt-in skip** (3 yeni). Sınırlar: fonksiyon ve
+migration **deploy edilmedi**, anahtar yok, gerçek modelle hiç çağrı
+yapılmadı; Türkçe/İngilizce değerlendirme seti gerçek modelde koşulmadı (4.1);
+koç henüz hiçbir ekrana bağlı değil (egzersiz sonu açıklama 4.3 bekliyor);
+yaş kapısı ve gizlilik metni yok. Commit yok.
+
+**2026-11-14 — STRAT-03 Faz 6 festival rehberi (kod + test; tablo yalnız yerelde) ve 3.2 düzeltmesi:**
+Koro sayfasında "Festivaller": başvurusu açık olanlar en yakın son tarihe göre
+önde, sonra başlangıç tarihine göre; bölge süzgeci (Türkiye, Avrupa, Asya…),
+"Başvuruya N gün" / "Başvuru kapalı" / "açıklanmadı", erken kayıt, kısa özet,
+"Resmî sayfayı aç" ve her kartta son kontrol tarihi ile yöntemi. Uygulamayla
+gelen 13 kayıt (`festival_seed.dart`: Linz WCG, Wernigerode, Burgas, Hull,
+Grado, Riga, Calella, Marktoberdorf, Tallinn, Hội An, Türkiye Korolar Şenliği,
+İBB İstanbul, Akdeniz Ü.) 14 Kasım web aramasından; hepsi "arama sonuçlarından,
+resmî sayfada doğrulanmadı" diye gösterilir, 90 günü geçen kayıt "güncel
+olmayabilir" uyarısı alır. Sunucu: `20261114120100_festivals.sql` (yalnız
+`published` satırlar herkese okunur, API'den yazım yok, https ve tarih
+denetimleri); sunucudaki kayıt aynı kimlikli paketli kaydın yerine geçer,
+tablo yoksa paketli liste kalır. Kanıt: yerel pgTAP **129/129** (5 yeni);
+kalite kapısı format 517/0, analyze temiz, **1746 test geçti, 6 opt-in skip**
+(7 yeni). Sınırlar: migration **uzağa uygulanmadı**; kayıtların resmî sayfadan
+insan doğrulaması yapılmadı (K10: kim, ne sıklıkla); "takvime ekle" ve son
+tarih hatırlatması (6.3) push/hatırlatma işine bağlı, yapılmadı; Tolosa,
+Llangollen, Cork, Arezzo, Europa Cantat, Kuzey Amerika kayıtları yok.
+**3.2 düzeltmesi:** canlı, puansız perde göstergesi zaten Söyle adımında
+(`SingLiveMeter`) ve ezgi yankısında vardı; analizdeki "yalnız aralık
+testinde" ifadesi yanlıştı ve yol haritasında düzeltildi. Kalan iş cihaz
+kabulü (3.1). Commit yok.
+
+**2026-11-14 — STRAT-03 Faz 3.4 rozetler ve paylaşım kartı (kod + test):**
+Gelişim sekmesinde seviye kartının altında "Rozetler": 11 rozet (3/7/30 gün üst
+üste, 10/50 çalışma günü, ilk ders, 10 ders, aralığını ölçtün, ezgi yankısı 3.
+seviye, alkış ritmi 3. seviye, koristlerde "partini tek başına çalıştın" = son
+parti basamağı). Hepsi yalnız cihazdaki kayıttan deterministik okunur
+(`lib/trainer/domain/badges.dart`, en uzun seri takvim günüyle); kazanılmamış
+rozet ilerlemesiyle (3/7) görünür. Kartta "Yaptığın çalışmayı sayar; beceri ya
+da ses kalitesi ölçmez" yazar. Kazanılmış rozete dokununca önizlemeli paylaşım
+kartı açılır; "Paylaş" kartı PNG olarak çizip metinle birlikte mevcut
+`share_plus` ile gönderir (çizim olmazsa yalnız metin). Paylaşılan içerikte ad,
+ses, puan ya da kişisel veri yok; sunucu yok. Kalite kapısı: format 513/0,
+analyze temiz, **1739 test geçti, 6 opt-in skip** (4 yeni). Sınırlar: kazanma
+tarihi tutulmuyor (rozet, kayıt silinirse kaybolur); gerçek paylaşım sayfası
+ve PNG cihazda denenmedi; seri/aralık paylaşım kartı yalnız rozet üzerinden.
+Commit yok.
+
+**2026-11-14 — STRAT-03 Faz 3.3 koristler arası ses aralığı sıralaması (kod + test; migration yalnız yerelde):**
+Korist mikrofonla bitirdiği aralık testini seçtiği koroyla paylaşabilir
+(sonuç ekranında "Koronla paylaş"; dokunmadan hiçbir şey gitmez) ve partindeki
+ile korodaki yerini görür. Koro sayfasında "Ses aralığı sıralaması": varsayılan
+sıra RANGE-04 eşleşme puanı (K4 kullanıcı kararı; rubrik değişmedi), ayrıca
+genişlik / en tiz / en pes sırası ve parti süzgeci; parti başına rozetler (en
+temiz eşleşme, en geniş aralık, sopranoda/tenorda en tiz, altoda/basta en pes;
+partide en az iki paylaşan gerekir). "Taslak ölçüm; ses tipi ya da yetenek
+belgesi değil" etiketi sayfanın başında. Görünürlük (K5 açık, öneri
+uygulandı): şef hepsini, korist kendisininkini ve ancak kendi sonucunu
+paylaştıktan sonra diğerlerini görür; paylaşımı kaldırmak satırı siler; 20 saat
+içinde ikinci paylaşım reddedilir; farklı puan sürümü karışmaz. Sunucu:
+`20261114120000_range_results.sql` (`range_results`, RLS, `_shared_range`
+yardımcı, `share_range`, `unshare_range`, üyelik silinince temizlik). Kural
+eşliği `ChoirAccess.canShareRange/canSeeRange` ↔ SQL ↔ `FakeChoirRemote`.
+Kanıt: yerel Supabase'de pgTAP **124/124** (14 yeni); kalite kapısı format
+510/0, analyze temiz, **1735 test geçti, 6 opt-in skip** (yeni
+`test/choir/range_board_test.dart` 10 test + aralık testinde betikli probun
+paylaşım kartı göstermediği denetimi). Sınırlar: migration **uzak
+`vocalart-koro`ya uygulanmadı** (deploy onayı gerekir; uzak sunucuda tablo
+yokken uygulama boş liste okur); değerler cihazda üretilir, sunucu yeniden
+hesaplayamaz (bu yüzden yalnız koro içi); cihazdaki (paketli) koroda sonucu
+yalnız kişi görür; gerçek mikrofon ve cihazda denenmedi; cihaz kabul kapısı
+(3.1) kapanmadığı için "taslak" etiketi kalıyor. Commit yok.
+
+**2026-11-14 — STRAT-03 Faz 2.1 çok dilli metin altyapısı (kod + test):**
+819 `tr()` çağrısını tek tek değiştirmeden üçüncü dil eklenebilir hale geldi:
+İngilizce kaynak metin anahtardır (`lib/l10n/catalogs.dart`), `tr()` ve koro
+`CT._()` Türkçe dışındaki dillerde önce katalogdan okur, eksikte İngilizceye
+düşer. `Lang.use(code)` / `Lang.code`; ders, ritim ve aksak önbellekleri artık
+dil koduna göre ayrılıyor. Desteklenen diller ve Ayarlar › Dil listesi
+katalogdan türetiliyor; kayıtlı dil bu listeye göre doğrulanıyor.
+`dart tool/extract_strings.dart [--write dosya]` çevirmen şablonunu çıkarır:
+1520 benzersiz düz metin (1753 çağrı), 255 değişkenli (`$n gün`) ve 48 düz
+olmayan çağrı. **Hiç katalog yok:** çeviri ve anadili gözden geçirme dış kapı
+(K8); değişkenli metinler çevrilemez, Faz 2.2'de yer tutucuya taşınmalı.
+Faz 2.3 nota adı (Harf / Solfej) ayarı zaten vardı; Almanca H/B gösterimi
+yok. 2.4 sunucu bölgesi, 2.5 analitik yüklemesi ve 2.6 push ayrı yetki
+bekliyor, yapılmadı. Kalite kapısı: format 506/0, analyze temiz, tüm testler
+geçti (9 yeni: katalog geri düşüşü, CT, önbellek kodu, araç ayrıştırıcısı ve
+CLI), 6 opt-in skip. Commit yok.
+
+**2026-11-14 — STRAT-03 Faz 1 iki modlu kabuk ve koro girişi (kod + test):**
+Kullanıcı "tümüne sırayla başla" dedi; [küresel yol haritası](docs/product/GLOBAL_ROADMAP_2026-11-14.md)
+§13 Faz 1. K1 (iki mod) ve K2 (geçiş herkese görünür) önerilen haliyle
+uygulandı. Kabuğun üstünde `Ses eğitimi | Koro` geçişi (`mode_voice`,
+`mode_choir`); seçim `TrainerStore.appMode` olarak saklanır, eski kayıt
+`voice` açılır. Ses eğitimi çubuğu Bugün · Egzersizler · Gelişim (eski
+`tab_koro` sekmesi kalktı). Koro modu kendi çubuğunu taşır: korist Koro ·
+Ödevler · Takvim · Kütüphane; partisyon şefi + Dinleme; şef Koro · Ödevler ·
+Dinleme (bekleyen sayısıyla) · Takvim · Üyeler (çevrimiçi koroda sunucunun üye
+sayfası, cihazdaki koroda koristler + paket paylaşımı). Sekme olarak gösterilen
+koro sayfasında geri oku yok (`ChoirTabFrame`); koro silme/ayrılma sekmeyi
+kapatmaya çalışmıyor. Birden çok koroda başlıktaki ad seçiciyi açar
+(`choirModeId` saklanır). 48 saat içinde prova/konser ya da ödev son tarihi
+varsa uygulama koro modunda açılır. Koro ana sayfasında sıradaki etkinlik
+satırı ve koristler için "Koro kulağı" (Kaç ses?) satırı. Koro yokken giriş iki
+düğme: "Davet kodum var" ve "Koro kur" (çevrimiçi derlemede ikisi de önce
+girişe götürür). Kalite kapısı: format 502/0, analyze temiz, **1716 test geçti,
+6 opt-in skip** (yeni: şef çubuğu/geri oku yok, koro seçici; güncellenen: kabuk,
+İngilizce tur, erişilebilirlik turu, ekran turu, çevrimiçi giriş, onboarding,
+Laboratuvar testleri). Sınırlar: davet bağlantısı (Universal/App Links, 1.5)
+alan adı ve imza yapılandırması ister, yapılmadı; giriş sonrası otomatik "kodla
+katıl" adımı yok; `KoroHub` sınıf adı değişmedi; çevrimiçi korolar cihaza
+aynalanmadan (Drive ya da takvim açılmadan) koro çubuğunda görünmez; simülatör
+ve gerçek cihazda denenmedi. Ses motoru, puanlama, SQL ve yetki kuralları
+değişmedi. Commit yok.
+
+**2026-11-14 — STRAT-03 küresel analiz ve yol haritası (yalnız belge, kod yok):**
+[docs/product/GLOBAL_ROADMAP_2026-11-14.md](docs/product/GLOBAL_ROADMAP_2026-11-14.md)
+tek dosyada: iki modlu kabuk (Ses eğitimi / Koro, ayrı alt çubuklar, geçiş
+düğmesi), koro girişi, `gen_l10n` geçişi (819 `tr()` çağrısı üçüncü dili
+engelliyor), canlı perde basamakları ve Android gecikme riski, koristler arası
+ses aralığı sıralaması (RANGE-04 eşleşme puanı varsayılan ölçüt; genişlik ve uç
+notalar ayrı sütun), sunucu bölgesi, AI koç geçidi, ligler, küresel festival
+rehberi ve ülke kademeli fiyat. Masa başı araştırmadır; rakip sayıları üçüncü
+taraf tahminidir. `gpt-4o-mini` OpenAI model sayfasında Deprecated görünüyor.
+Hiçbir iş başlamadı. K4 kararı verildi (2026-11-14): aralık sıralamasında
+varsayılan ölçüt eşleşme puanı, RANGE-04 rubriği değişmez. Kalan 11 karar
+(K1–K3, K5–K12) bekleniyor.
+
+**2026-11-14 — HUM-06a5 kayıt–atama sürekliliği:** Triage vakası artık bağlı
+başvurunun kayıt token'ını taşır; yeniden kayıt yeni token'ı saklayıp revizyonu
+artırır. `HumanReviewAssignment` exact kayıt token'ı olmadan kurulamaz; ilk
+atama ve yeniden atama vaka kaydıyla eşleşmeden kabul edilmez. Delivery,
+bağımsız QA ve itiraz aynı kayıt–atama bağını tekrar doğruladığı için eski
+kayda ya da paralel kayda yazılmış yorum yeni revizyona sokulamaz. Hedefli
+human-review paketinde **50 test geçti**. Bu token bağı ses içeriğinin hash'i,
+upload/storage bütünlüğü, gerçek erişim iptali, kimlik veya insan yazarlığı
+kanıtı değildir; fiziksel cihaz/eğitimci/pilot kapıları açıktır.
+
+**2026-11-14 — HUM-06a4 vaka–atama sürekliliği:** Servis vakası artık yalnız
+educator token saklamıyor; exact `HumanReviewAssignment` kimliği, qualification
+token'ı, atama anı, erişim sonu ve varsa geri çekme anını taşıyor. İlk atama ve
+yeniden atama request'i vakayla eşleşmeden kurulamaz; review erişim dışında
+başlayamaz ve deadline erişim penceresini aşamaz. Delivery, bağımsız QA ve
+itiraz aynı atama alanlarını tekrar doğruladığı için paralel bir atama nesnesi
+aynı educator/request/hedef üzerinden zincire sokulamıyor. 14 operasyon testi
+ve request-binding/authorization/delivery regresyonlarıyla hedefli **34 test
+geçti**. Tam kalite kapısı format 501/0, analyze temiz, **1714 test geçti ve 6
+opt-in test skip edildi**. Bu yerel bağ gerçek atama, auth/RBAC, credential,
+storage/audit veya insan yazarlığı kanıtı değildir.
+
+**2026-11-14 — HUM-06a3 başvuru hedefi sürekliliği:** Triage vakasının
+tamamlanmış taslaktan türettiği hedef artık teslim yetkilendirmesinin hedefiyle
+birebir eşleşmeden `delivered` durumuna geçemiyor. Aynı denetim bağımsız QA ve
+itiraz sınırında da yeniden yapılıyor; aynı request/educator/delivery/zaman
+belirteçleriyle farklı hedefte yetkilendirilmiş bir yorum nesnesi yer
+değiştiremiyor. Operasyon testleri voice/conservatoryEar karşıt örnekleriyle
+teslim, QA ve itirazı kapsıyor; authorization/request-binding/delivery ile
+hedefli **33 test geçti**. Tam kalite kapısı format 501/0, analyze temiz,
+**1713 test geçti ve 6 opt-in test skip edildi**. Bu yerel hedef bağı gerçek
+kimlik, uzmanlık kanıtı, insan yazarlığı, backend kaydı veya bağımsız eğitimci
+QA'sı değildir.
+
+**2026-11-14 — HUM-03a2 taslak–hak–triage bağı:** Yerel olarak tamamlanmış
+Plus başvuru taslağı artık hak rezervasyonundan kopuk biçimde servis vakasına
+dönüşemiyor. Yeni `HumanReviewBoundRequest`; sürümlü onay, 30–120 sn kayıt
+hipotezi, request token ve ledger rezervasyonunu bağlar. Yalnız ledger'ın
+tükettiği, geri yüklenmemiş ve taslaktan önce oluşturulmamış rezervasyon
+triage'a girebilir; vaka hedefi ve request token'ı bu bağdan türetilir. Hak
+rezervasyonu kurucusu ve durum kopyası dışarıdan üretilemez. 5 yeni bağ testi
+ve güncellenen 13 operasyon testi; draft/ledger regresyonlarıyla hedefli 31
+test geçti. Tam kalite kapısı format 501/0, analyze temiz, **1713 test geçti ve
+6 opt-in test skip edildi**. Bu yerel bağ gerçek entitlement, ödeme, upload, backend kabulü,
+kimlik veya atomik sunucu transaction'ı değildir.
+
+**2026-11-12 — GOAL-MULTI-01 çoklu hedef ve gün payı ağırlığı (kod + test):**
+Kullanıcı kararıyla "Ne için çalışıyorsun?" adımı ve Ayarlar › Çalışma hedefi
+çoklu seçim oldu. Seçim sırası ağırlıktır: ilk seçilen **ana hedef**. Ağırlık
+gün payı olarak uygulanır: n hedefte ilki n, sonraki n-1 … son 1 gün alır ve
+günler eşit yayılır (iki hedef: A B A; üç hedef: A B A C B A). Her gün rotayı
+o günün hedefi, mevcut tek hedefli kuralla kurar; bu yüzden günlük süre sözü
+ve hedefe özel adımlar (ses adımı, sınav tekrarı, hazırlanan içerik notu)
+değişmez. Sayım hedeflerin seçildiği günden başlar (o gün ana hedefin).
+Günün hedefinin parkuru bittiyse ders diğer seçili hedeflerden gelir. Eski
+tek `goal` kaydı tek hedefli liste olarak okunur; `goal` ana hedefi tutmaya
+devam eder (yerleştirme, araştırma günlüğü aynı). Tam kalite kapısı format
+temiz, analyze temiz, **1707 test geçti ve 6 opt-in test skip edildi**. Açık:
+ağırlık kuralı taslak ürün kuralıdır, eğitimci onayı yok; Bugün kartı günün
+hangi hedefe ait olduğunu yazmıyor; sıra yalnız seçip kaldırarak değişiyor
+(sürükleme yok); cihazda denenmedi. iOS IPA **1.0.26+26** bu değişiklikle
+yerelde üretildi ve doğrulandı; upload/TestFlight yapılmadı.
+
+**2026-11-12 — UX-GUIDE-01 rehber kuş ve köşe bildirimi (kod + test):**
+Kullanıcı seçimiyle rehber karakteri mor küreden **gök mavisi, kulaklıklı
+kanaryaya** döndü (`GuideBird`, kodla çizilir; görsel/lisanslı varlık yok).
+Rehberin sesi **ıslık**: sentezleyiciye kayan perdeli `UiTimbre.whistle`
+eklendi; karşılama `hello` cue'su ıslık oldu, `whistle` ve `peep` yeni.
+Kuş her zaman görünmez (kullanıcı düzeltmesi): yalnız söyleyecek bir şeyi
+olunca ana kabuğun sağ alt köşesinde alt çubuğun arkasından çıkar
+(`GuideCorner`), ıslık çalar, balonda söyler ve 7 sn sonra ekrandan çıkar;
+kuşa ya da balona dokunmak hemen gönderir. Şimdilik iki gerçek bildirim var, ikisi de
+öğrencinin kendi kaydından okunur: bugün vadesi gelen tekrar kartları ve
+bugünkü çalışmayla korunacak seri. Her olgu günde bir kez duyurulur. Arayüz sesleri kapalıysa ıslık çalmaz. Kuş yalnız
+konuşur; puan, ölçüm veya karar üretmez. Tam kalite kapısı format temiz,
+analyze temiz, **1703 test geçti ve 6 opt-in test skip edildi**. iOS IPA
+**1.0.25+25** yerelde üretildi ve doğrulandı; upload/TestFlight yapılmadı.
+Açık: gerçek cihazda ıslığın tınısı/seviyesi ve hareket akıcılığı, VoiceOver/TalkBack,
+balonun alt köşedeki içerikle çakışması (küçük ekranlar), kabuk dışındaki ekranlarda
+(ders, mikrofonlu çalışma, koro) görünmemesi, bildirim kaynaklarının
+genişletilmesi ve onboarding adım balonlarının sessiz kalması kullanıcı kararı
+bekler.
+
+**2026-11-12 — HUM-06a2 yetkili teslim bağlı operasyon/QA/itiraz zinciri:**
+Hizmet vakası artık başvuru token'ını taşır ve `delivered` durumuna serbest
+educator token'ıyla değil, HUM-05a2 `HumanReviewEducatorDelivery` ile geçer.
+Başvuru, atanmış eğitimci, teslim token'ı ve teslim zamanı vaka kaydına
+bağlanır. Bağımsız QA ve itiraz aynı gerçek delivery nesnesini zorunlu alır;
+başka başvuru/eğitimci/teslim token'ı üzerinden vaka atlanamaz. Operasyon testi
+11'den 12'ye çıkarıldı; authorization/delivery regresyonlarıyla hedefli 28 test
+geçti. Tam kalite kapısı format 497/0, analyze temiz, **1698 test geçti ve 6
+opt-in test skip edildi**. Bu yerel zincir gerçek auth/RBAC, storage revoke/delete, audit/outbox,
+kalıcı transaction, hukuk politikası veya gerçek ikinci eğitimci QA'sı değildir.
+
+**2026-11-12 — HUM-05a2 yetkili öğrenci teslim zinciri:** Öğrenciye gösterilen
+eğitimci teslimi artık ham `HumanReviewWrittenFeedback` kabul etmiyor;
+HUM-04a2 authorization zarfı zorunlu. Uzmanlık etiketi serbest metin değil,
+qualification specialty'sinden türetiliyor. Açıklama thread'i delivery ve
+educator token'ını aynı teslimden alıyor; ödev seçimi de yalnız aynı teslimdeki
+üç görevden yapılabiliyor. AI koç türü ayrı, push payload içeriksiz ve gateway
+backend yokken kapalı kalıyor. Güncellenen 9 teslim testi; authorization,
+qualification ve feedback regresyonlarıyla hedefli 31 test geçti, scoped analyze
+temiz. Tam kalite kapısı format 497/0, analyze temiz, **1697 test geçti ve 6
+opt-in test skip edildi**. Bu zincir gerçek teslim, kimlik, uzmanlık, insan yazarlığı veya push
+transport kanıtı değildir.
+
+**2026-11-12 — STRAT-02 ilk paket B1–B6 (kod + test; migration uzakta uygulandı):**
+Kullanıcı onayıyla ([strateji](docs/product/PRODUCT_STRATEGY_2026-11-12.md)).
+**B1 takvim:** şef prova/konser ekler, düzenler, siler (Koro › "Provalar ve
+konserler"); korist "Geliyorum / Belki / Gelemiyorum" yanıtı ve isteğe bağlı not
+verir, aynı yanıta dokununca geri alır. Yanıtı yalnız kendisi ve şef görür;
+yanıtsız korist "yok" diye değil "yanıt yok" diye listelenir. **B2:** Bugün'de
+7 gün içindeki en yakın etkinlik satırı (mevcut ödev son tarihi satırının
+yanında). **B3:** parti basamaklarında çalışılan en ileri basamak cihazda
+saklanır (sunucuya gitmez); son basamak çalışıldıktan sonra "Provaya hazırım"
+açılır, şefin ödev özetinde parti başına "N/M hazırım dedi" görünür ve bunun
+koristin kendi beyanı olduğu, ölçüm olmadığı yazılır. **B4:** Egzersizler'de
+DENEYSEL/TASLAK/YAKINDA çalışmalar hazır olanların altında "Laboratuvar"
+başlığında; hiçbiri gizlenmedi. **B6:** Ayarlar › "Araştırma ölçümü" varsayılan
+kapalı; açılınca günün biten adımları dakikasıyla ve rastgele bir kodla yalnız
+cihazda tutulur, hiçbir şey gönderilmez, kapatınca ya da "Verilerimi sil" ile
+silinir. **B5 ve "pratik seviyesi" etiketi zaten koddaydı** (onboarding
+"İlk çalışmaya başla" ile bitiyor; `level_scope` metni var): değişiklik yok.
+Sunucu: `20261112120000_choir_event_kind.sql` + `20261112120100_choir_events.sql`
+(etkinlik = `choir_items` 'event'; `event_rsvps`, `ready_marks`, `set_rsvp`,
+`set_ready`, temizlik tetikleyicileri). Kanıt: yerel Supabase'de pgTAP
+**110/110** (24 yeni); kalite kapısı format 497/0, analyze temiz, **1697 test
+geçti, 6 opt-in skip**. İki migration kullanıcı onayıyla **uzak `vocalart-koro`ya
+uygulandı** (2026-11-12, `supabase db push --linked`; uzakta 7/7 migration,
+iki tablo RLS açık, `set_rsvp`/`set_ready` ve `item_kind` 'event' var).
+Simülatörde (iPhone 17 Pro, uzak sunucuya bağlı debug derleme) şef yolu
+denendi: etkinlik ekleme, düzenleme, Bugün satırı ve silme çalıştı, her adım
+uzak DB'de doğrulandı; deneme etkinliği silindi. Sınırlar: korist yanıtı ve
+"hazırım" uzakta denenmedi (parti atanmış ikinci hesap, "hazırım" için ayrıca
+Drive'da eser + ödev gerekir); pgTAP yalnız yerelde koştu; gerçek cihaz yok.
+Takvim artık Drive şartı olmadan açılıyor: çevrimiçi koro ekranında
+`open_online_events` satırı (widget testi Drive'sız koroda geçiyor;
+simülatörde Drive'lı Agora Voice'ta satır ve açılış görüldü, Drive'sız koro
+uzakta denenmedi). `STRAT02 Deneme` test korosu kullanıcı
+onayıyla silindi; uzakta yalnız Agora Voice var.
+Gerçek cihazda denenmedi; push bildirimi, yoklama işaretleme, takvim dışa
+aktarma ve etkinlik hatırlatması yok. Cihazdaki (paketli) koroda yanıt şefe
+gitmez, ekranda yazıyor. Araştırma kaydı D7/D30 üretmez; yalnız ham yerel
+olaydır. Ses motoru, puanlama ve eşikler değişmedi. Commit yok.
+
+**2026-11-12 — HUM-04a2 qualification bağlı yorum yetkisi:** HUM-04'ün
+yapılandırılmış eğitimci yorumunu HUM-01a qualification kaydına bağlayan yerel
+authorization envelope eklendi. Hedef uzmanlığı, educator ve qualification
+token'ı, atama erişim penceresi, expiry/revocation ve yorum yazım zamanı birlikte
+uyuşmadan güvenli delivery gateway tipine girilemiyor. Gateway backend yokken
+fail-closed. 6 yeni adversarial test; qualification ve feedback regresyonlarıyla
+hedefli 22 test geçti. Tam kalite kapısı format 497/0, analyze temiz, **1697
+test geçti ve 6 opt-in test skip edildi**. Bu zarf gerçek kimlik, belge,
+insan yazarlığı, backend yetkisi veya teslim kanıtı değildir.
+
+**2026-11-12 — STRAT-01 ürün stratejisi önerisi (yalnız belge; onay bekliyor):**
+[docs/product/PRODUCT_STRATEGY_2026-11-12.md](docs/product/PRODUCT_STRATEGY_2026-11-12.md)
+depo denetimi + rakip/fiyat taraması (resmî site ve App Store sayfaları,
+12 Kasım 2026) ile hazırlandı. Öneri: önce koro, koro başına merkezi ödeme,
+korist ödev için ödemez; kişisel Vocal Pro eğitimci onaylı içerikten sonra.
+İlk paket önerisi B1–B6 (prova/konser etkinliği + katılım yanıtı, Bugün'de
+koro kartı, kalıcı basamak + "hazırım" panosu, Egzersizler'de Laboratuvar
+grubu, onboarding'in ilk çalışmayla bitmesi, izinli analitik). Sınırlar: masa
+başı; rakip uygulamalar denenmedi, ekranlar koddan ve tasarım çıktılarından
+değerlendirildi, tüm fiyatlar hipotez. Kod, abonelik ayarı ve tasarım
+değişmedi; test koşulmadı (kod değişikliği yok). Commit yok.
+
 **2026-11-12 — AUDIT-01–06 iOS kalite denetimi (kod + test):** Uçtan uca
 denetimde bulunan hatalar önce başarısız testle kanıtlanıp düzeltildi.
 **Veri koruma:** kişisel ilerleme dosyası okunamazsa uygulama artık ilk açılış
@@ -1695,7 +2045,7 @@ Durum sözlüğü: **Planlandı → Geliştiriliyor → Kod-test tamamlandı →
 | J. Sonuçlar / gelişim | Geliştiriliyor | Sonuç v2 + katı `fromJson`; **yerel geçmiş (CORE-05): attempt ID tekilleştirme, çakışmada üzerine yazmama, açık kapasite, seri atomik yazma, bozuk dosyayı koruma; geçmiş ekranı (aynı cohort'ta ≥3 geçerli deneme yoksa “bilinmiyor”), tek/toplu silme**; ritim sonuçları `touch` kaynağıyla kaydediliyor | Upload/consent kısmı (DATA-03, backend) | — |
 | K. Offline / hesap / backend | Geliştiriliyor | Atomik yerel JSON store + misafir profil + yerel sonuç geçmişi; DATA-03b tek-commit toplu import, attempt-id dedup/conflict ve kapasite raporu (tamamen offline) | Backend ADR (DATA-01), sync/outbox (DATA-02), sunucu consent/upload | Backend hesabı/maliyet onayı |
 | L. AI koç | Geliştiriliyor | **Girdi/çıktı sözleşmesi, katı doğrulayıcı, zaman aşımı + yedek, 12 yerel eval (AI-02a); canlı çağrı yok** | AI-01 sunucu gateway, AI-03 gerçek model eval, UI bağlantısı | Ücretli API onayı, gateway |
-| M. Plus eğitimci | Geliştiriliyor | HUMAN_REVIEW tasarımı; HUM-01a uzmanlık doğrulama sınırı; HUM-02a yerel draft/önizleme; HUM-03a in-memory hak ledger; HUM-04a atama/yorum; HUM-05a öğrenci teslim/açıklama/push; HUM-06a hizmet operasyonları/QA/itiraz; HUM-07a kapasite/birim maliyet stres kapısı | HUM-01b, HUM-02b, HUM-03b, HUM-04b, HUM-05b, HUM-06b, HUM-07b | Backend kimlik/yetki/audit, gerçek doğrulayıcı/eğitimci kapasitesi ve QA, kayıt/silme, hukuk/fiyat onayı, notification transport, kalıcı transaction/ödeme |
+| M. Plus eğitimci | Geliştiriliyor | HUMAN_REVIEW tasarımı; HUM-01a uzmanlık doğrulama sınırı; HUM-02a yerel draft/önizleme; HUM-03a in-memory hak ledger + HUM-03a2 taslak/hak/triage bağı; HUM-04a atama/yorum + HUM-04a2 qualification bağlı authorization; HUM-05a öğrenci teslim/açıklama/push + HUM-05a2 yetkili teslim bağı; HUM-06a hizmet operasyonları/QA/itiraz + HUM-06a2 yetkili teslim bağı + HUM-06a3 başvuru hedefi + HUM-06a4 vaka/atama sürekliliği + HUM-06a5 kayıt/atama sürekliliği; HUM-07a kapasite/birim maliyet stres kapısı | HUM-01b, HUM-02b, HUM-03b, HUM-04b, HUM-05b, HUM-06b, HUM-07b | Backend kimlik/yetki/audit, gerçek doğrulayıcı/eğitimci kapasitesi ve QA, kayıt/silme, hukuk/fiyat onayı, notification transport, kalıcı transaction/ödeme |
 | N. İleri konservatuvar | Planlandı | — | CONS-03–05 | Güncel resmî kaynak, eğitimci rubriği |
 | O. Koro | Planlandı | Route politikası: hoparlörde rehberli parti desteklenmez | CHOIR-01–05 | Kulaklıklı cihaz spike, eğitimci |
 | P. Abonelik / haklar | Planlandı | Ayarlarda “satın alma yok” bilgisi | PAY-01–03 | Mağaza hesabı, sandbox, canlı ödeme onayı |

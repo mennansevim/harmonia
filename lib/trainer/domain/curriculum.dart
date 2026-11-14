@@ -201,7 +201,7 @@ List<_Stage> _one(List<(String, String)> rows) => [
 final _paths = <String, Map<TrainerKind, TrainerPath>>{};
 
 Map<TrainerKind, TrainerPath> get trainerPaths =>
-    _paths['${Lang.en}-${NoteNames.current.name}'] ??= _buildPaths();
+    _paths['${Lang.code}-${NoteNames.current.name}'] ??= _buildPaths();
 
 Map<TrainerKind, TrainerPath> _buildPaths() => {
   // Notes in a tonal ear-training order: tonic, triad, then scale steps,

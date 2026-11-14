@@ -41,7 +41,8 @@ class _Gateway implements CoachGateway {
   _Gateway(this.reply);
   final Object? Function() reply;
   @override
-  Future<Object?> complete(CoachInput input) async => reply();
+  Future<Object?> complete(CoachInput input, {required String locale}) async =>
+      reply();
 }
 
 void main() {

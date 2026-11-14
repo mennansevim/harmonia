@@ -82,7 +82,8 @@ class _MembershipScreenState extends State<MembershipScreen> {
                                   'Plus · gerçek eğitimci',
                                   'Plus · a real educator',
                                 ),
-                          style: TT.h2,
+                          // Figma 34: the plan name is the serif title.
+                          style: TT.display.copyWith(fontSize: 32),
                         ),
                         const SizedBox(height: 6),
                         Text(

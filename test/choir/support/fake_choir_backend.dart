@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:resonia/choir/domain/choir.dart';
 import 'package:resonia/choir/online/choir_backend.dart';
+import 'package:resonia/choir/domain/festival.dart';
 
 /// In-memory server with the same rules as the SQL functions, shared by
 /// several "devices": each [FakeChoirBackend] is one signed-in person on a
@@ -11,6 +12,9 @@ class FakeChoirServer {
   final members = <ChoirMember>[];
   final invites = <Invite>[];
   final requests = <JoinRequest>[];
+
+  /// Published festival guide rows.
+  final festivals = <Festival>[];
 
   /// email → the code that was "sent".
   final sentCodes = <String, String>{};
@@ -343,6 +347,9 @@ class FakeChoirBackend implements ChoirBackend {
     if (m.part == null) _deny('no such singer with a part');
     return m.withLeading(leads);
   });
+
+  @override
+  Future<List<Festival>> festivals() async => server.festivals;
 
   @override
   Future<void> removeMember(String choirId, String userId) async {

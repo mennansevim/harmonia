@@ -11,6 +11,8 @@ import '../../domain/audio/yin_pitch_frame_analyzer.dart';
 import '../../infrastructure/audio/isolate_recording_pitch_worker.dart';
 import '../../infrastructure/audio/plugin_audio_lab_backend.dart';
 import '../../infrastructure/permissions/permission_handler_microphone_recovery.dart';
+import '../../choir/app/choir_scope.dart';
+import '../../choir/app/range_share_card.dart';
 import '../app/scope.dart';
 import '../domain/music.dart';
 import '../ui/audio_reactive_orb.dart';
@@ -213,8 +215,14 @@ class RangeTestScreen extends StatefulWidget {
     this.recovery,
     this.playNote,
     this.pause = const Duration(milliseconds: 900),
+    this.measuredByMicrophone,
   });
   final RangeProbe? probe;
+
+  /// Whether the takes came from the device microphone. Only such a result
+  /// may be shared with a choir; defaults to "the probe is the microphone".
+  /// Tests that drive the screen with a scripted probe set it explicitly.
+  final bool? measuredByMicrophone;
   final MicrophonePermissionRecovery? recovery;
 
   /// Plays one reference note and completes when it is over; defaults to
@@ -241,6 +249,7 @@ class _RangeTestScreenState extends State<RangeTestScreen>
   /// This run's score and its place among the learner's saved tests.
   RangeScore? _score;
   int? _rank, _tests;
+  DateTime? _finishedAt;
   String? _failure;
   double _level = -60;
   StreamSubscription<double>? _levels;
@@ -408,6 +417,7 @@ class _RangeTestScreenState extends State<RangeTestScreen>
       // for a voice group. Settings can still change it.
       final part = suggestPart(bounds.lowMidi, bounds.highMidi);
       if (part != null) store.voicePart = part.name;
+      _finishedAt = store.now.toUtc();
       final score = _score = RangeScore.of(_ladder!);
       if (score != null) {
         store.addRangeScore(score.points);
@@ -649,6 +659,16 @@ class _RangeTestScreenState extends State<RangeTestScreen>
                   if (_score case final score?) ...[
                     _ScoreCard(score: score, rank: _rank, tests: _tests),
                     const SizedBox(height: 10),
+                    if (ChoirScope.maybeOf(context) != null &&
+                        (widget.measuredByMicrophone ??
+                            _probe is MicRangeProbe))
+                      RangeShareCard(
+                        lowMidi: low,
+                        highMidi: high,
+                        matchScore: score.points,
+                        modelVersion: rangeScoreModelVersion,
+                        measuredAt: _finishedAt ?? store.now,
+                      ),
                   ],
                   AppCard(
                     radius: 18,

@@ -9,7 +9,7 @@ dosyaları yalnız `media` fonksiyonu izin kontrolünden sonra okur.
 
 ```bash
 supabase start -x studio,imgproxy,realtime,storage-api,logflare,vector,supavisor,postgres-meta
-supabase test db                      # pgTAP: izolasyon ve katılım kuralları
+supabase test db                      # pgTAP: izolasyon, katılım, takvim/yanıt/hazırım kuralları
 supabase status -o env                # API_URL, PUBLISHABLE_KEY, SECRET_KEY, MAILPIT_URL
 ```
 
@@ -83,7 +83,7 @@ cd supabase/functions && SUPABASE_URL=<API_URL> SUPABASE_ANON_KEY=<ANON_KEY> \
 ```
 
 Uzak proje (2026-11-11): `vocalart-koro`, ref `wyzbfossrdvnocgsnfuw`, bölge
-ap-south-1 (Mumbai). 4 migration yüklü, `media`/`drive-oauth`/`account`
+ap-south-1 (Mumbai). 7 migration yüklü (son: 20261112120100), `media`/`drive-oauth`/`account`
 deploy edili, 4 sır girili; OAuth istemcisinde uzak yönlendirme
 `https://wyzbfossrdvnocgsnfuw.supabase.co/functions/v1/drive-oauth/callback`.
 Güncelleme: `supabase db push --linked`, `supabase functions deploy media

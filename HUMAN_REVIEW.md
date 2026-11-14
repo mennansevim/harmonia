@@ -34,6 +34,16 @@ ataması dış kapılar tamamlanmadan açılmaz.
 HUM-03b; auth/entitlement kaynağı, atomik kalıcı transaction, mağaza olayları,
 kapasite, iptal/iade ve backend audit'i olmadan UI'ya bağlanmaz.
 
+### Taslak–hak–triage bağı
+
+`HumanReviewBoundRequest`, yalnız yerel olarak tamamlanmış taslağı ledger'ın
+ürettiği tek request rezervasyonuna bağlar. Rezervasyon taslaktan önce olamaz;
+restore edilmiş hak aktif başvuruda kullanılamaz. `HumanReviewServiceCase`
+triage'a yalnız tüketilmiş rezervasyonla girer ve request token ile hedefi bu
+bağdan türetir. Reservation kurucusu/durum kopyası paket dışından üretilemez.
+Bu, istemci içi karışmayı önleyen bir domain sınırıdır; gerçek entitlement,
+upload, ödeme, backend kabulü veya atomik kalıcı transaction değildir.
+
 ## Uygulanan atama ve yorum sözleşmesi
 
 - Atama request/eğitimci/qualification token'ı ile UTC erişim aralığına bağlı;
@@ -63,6 +73,16 @@ playback, storage authorization, teslim audit'i ve gerçek eğitimci pilotudur.
 HUM-01b için güvenilir kimlik/belge doğrulama, gerçek doğrulayıcı ve eğitimci,
 saklanan kanıt, RBAC/audit, sözleşme/ücret kapsamı ve izinli pilot gerekir.
 
+### Qualification bağlı yorum yetkisi
+
+`HumanReviewAuthorizedFeedback`, HUM-04 yorumunun atamasını seçilen hedef ve
+HUM-01a qualification kaydıyla birlikte doğrular. Exact uzmanlık, educator ve
+qualification token'ı, assignment access window, expiry/revocation ve authored
+zamanı uyuşmadan authorized envelope kurulmaz. Ayrı gateway backend yokken
+teslim etmez. Bu bağlantı istemci tarafında bypass riskini azaltan sözleşmedir;
+gerçek credential lookup, auth/RBAC, private playback, audit veya insan
+yazarlığı kanıtı değildir.
+
 ## Uygulanan öğrenci teslim sözleşmesi
 
 - Eğitimci yorumu ve AI koçu farklı content kind'dır. AI kartı eğitimci kimliği,
@@ -75,6 +95,16 @@ saklanan kanıt, RBAC/audit, sözleşme/ücret kapsamı ve izinli pilot gerekir.
   niyet bilgisidir, completion/mastery/başarı kanıtı değildir.
 - Backend yokken delivery/clarification gateway'i kapalıdır.
 
+### Yetkili öğrenci teslim bağı
+
+`HumanReviewEducatorDelivery` artık yalnız `HumanReviewAuthorizedFeedback`
+alır; ham yapılandırılmış yorum öğrenci teslimi olamaz. Gösterilen specialty,
+authorization içindeki qualification kaydından türetilir. Clarification thread
+delivery/educator token'ını teslimden, task selection ise görevleri aynı
+teslimdeki feedback'ten alır. Böylece öğrenci projeksiyonu farklı yorum,
+eğitimci veya serbest uzmanlık etiketiyle sessizce birleştirilemez. Bu hâlâ
+gerçek backend delivery, credential lookup, auth/audit veya push değildir.
+
 HUM-05b authenticated öğrenci delivery endpoint'i, push izin ve transport'u,
 deep-link yetkilendirmesi, plan persistence, outbox/idempotency ve gerçek pilot
 olmadan canlı akış olarak açılmaz.
@@ -83,14 +113,22 @@ olmadan canlı akış olarak açılmaz.
 
 - İlk 20 kabul edilmiş pilot kaydı QA gerektirir işareti taşır; bu işaret QA'nın
   yapıldığını, kabul sırasının güvenilir olduğunu veya eğitimci onayını kanıtlamaz.
-- Atama/review/delivery educator token kapsamlıdır. Yeniden atama eski educator
-  eşleşmesini ve farklı yeni educator'ı zorunlu tutar.
+- Atama/review educator token kapsamlıdır. Delivery yalnız yetkili öğrenci
+  teslimiyle yapılır; request, educator, delivery token ve zaman aynı vakaya
+  bağlanır. Taslaktan triage'a taşınan hedef de authorization hedefiyle teslim,
+  QA ve itirazda birebir eşleşir. Vaka exact assignment kimliği, qualification
+  token'ı, exact kayıt token'ı ve erişim penceresini taşır; review/deadline
+  erişimi aşamaz, teslim, QA ve itiraz paralel atama veya kayıt nesnesini
+  reddeder. Yeniden atama eski educator eşleşmesini ve farklı, aynı request ile
+  güncel kayda bağlı yeni assignment'ı zorunlu tutar.
 - Gürültülü/anlaşılmayan kayıt için yeniden kayıt isteği aktif erişim ve deadline'ı
-  temizler; yeni kayıt revision artırarak triage'a döner, yeni hak tüketmez.
+  temizler; yeni kayıt token'ı revision artırarak triage'a döner, eski
+  assignment tekrar kullanılamaz ve yeni hak tüketmez.
 - Gecikme yalnız aktif atamada deadline'ı ileri taşır. Paylaşım geri çekme ve
   iptal terminaldir; gerçek storage erişimi veya dosya silme yapmaz.
-- QA kaydı teslim sonrası, izin referanslı ve teslim eğitimcisinden farklı reviewer
-  ile kurulur. İtiraz süre içinde bir kez çözülür; ikinci değerlendirme ve hizmet
+- QA kaydı teslim sonrası, aynı yetkili teslim nesnesine bağlı, izin referanslı
+  ve teslim eğitimcisinden farklı reviewer ile kurulur. İtiraz aynı teslim için
+  süre içinde bir kez çözülür; ikinci değerlendirme ve hizmet
   hakkı yalnız yetkili sistem için öneridir, ledger veya ödeme iadesi değildir.
 - Backend yokken operasyon/itiraz gateway'i kapalıdır.
 

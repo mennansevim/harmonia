@@ -2,6 +2,9 @@
 /// adapter needs a separate decision, consent and approval. Events carry
 /// only allow-listed keys with enum/bool/small-int/id values — never audio,
 /// PCM, free text, names, e-mail, precise location or a persistent device id.
+/// The opt-in research log (`application/research_log.dart`) keeps events on
+/// the device beside a random code the person can delete; the code is not
+/// part of any event.
 enum ProductEventName {
   appOpened,
   goalSelected,
@@ -14,6 +17,8 @@ enum ProductEventName {
   microphonePermission,
   historyDeleted,
   profileDeleted,
+  onboardingFinished,
+  routeStepFinished,
 }
 
 /// Allowed property keys per event, with a validator for each value.
@@ -43,7 +48,11 @@ final Map<ProductEventName, Map<String, bool Function(Object?)>> _schema = {
     'scope': _enumValue({'one', 'all'}),
   },
   ProductEventName.profileDeleted: {},
+  ProductEventName.onboardingFinished: {'goal': _nullable(_token)},
+  ProductEventName.routeStepFinished: {'step': _enumValue(_routeSteps)},
 };
+
+const _routeSteps = {'breath', 'review', 'lesson', 'echo', 'voice'};
 
 const _goals = {'conservatory', 'foundations', 'choir'};
 const _skills = {'pitch', 'interval', 'chord', 'rhythm', 'melody', 'range'};

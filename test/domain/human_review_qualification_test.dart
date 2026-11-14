@@ -34,6 +34,7 @@ void main() {
     return HumanReviewAssignment(
       id: 'assignment-1',
       requestToken: 'request-1',
+      recordingToken: 'take-1',
       educatorToken: educatorToken,
       qualificationToken: qualificationToken,
       assignedAt: start,

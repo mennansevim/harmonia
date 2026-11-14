@@ -14,6 +14,7 @@ import '../domain/trainers.dart';
 import '../home/daily_route.dart';
 import '../koro/range_score.dart' show rangeScoreModelVersion;
 import '../ui/round_streak.dart' show passPercentChoices;
+import '../../domain/lang.dart' show Lang;
 
 /// Where the local document lives. Tests use [MemoryTrainerPersistence].
 abstract interface class TrainerPersistence {
@@ -211,6 +212,13 @@ class TrainerStore extends ChangeNotifier {
   int xp = 0;
   String? lastTrainer;
 
+  /// STRAT-03: which half of the app the shell shows. 'choir' opens the
+  /// choir mode with its own bottom bar; anything else is voice training.
+  String appMode = 'voice';
+
+  /// The choir the choir mode last showed (a choir id), if any.
+  String? choirModeId;
+
   /// Choir part the learner picked (VoicePart.name), null = not chosen.
   String? voicePart;
 
@@ -247,7 +255,8 @@ class TrainerStore extends ChangeNotifier {
   /// the original rule (every event right, nothing extra). Practice only.
   int passPercent = 100;
 
-  /// App language picked in Settings: 'tr', 'en', or null for the device's.
+  /// App language picked in Settings: one of [Lang.supported], or null for
+  /// the device's.
   String? language;
 
   /// Day key of the last finished breathing guide. Self-paced and unmeasured:
@@ -259,12 +268,14 @@ class TrainerStore extends ChangeNotifier {
     save();
   }
 
-  /// Today's route for the stored goal and minutes, echo step included.
+  /// Today's route for the stored goals and minutes, echo step included.
+  /// With several goals, today belongs to one of them (GOAL-MULTI-01).
   DailyRoute get route => routeFor(
     answers,
     dailyMinutes,
     lastEcho: echoLast,
     echoDoneToday: echoedToday,
+    today: now,
   );
 
   /// Last finished echo exercise (exam route, P4): its kind and day key.
@@ -374,6 +385,8 @@ class TrainerStore extends ChangeNotifier {
     days.clear();
     xp = 0;
     lastTrainer = null;
+    appMode = 'voice';
+    choirModeId = null;
     voicePart = null;
     seenTrainerSheets.clear();
     lastStreakCelebrated = null;
@@ -663,6 +676,8 @@ class TrainerStore extends ChangeNotifier {
     },
     'xp': xp,
     'lastTrainer': lastTrainer,
+    'appMode': appMode,
+    'choirModeId': choirModeId,
     'voicePart': voicePart,
     'seenSheets': seenTrainerSheets.toList(),
     'lastStreakCelebrated': lastStreakCelebrated,
@@ -782,6 +797,8 @@ class TrainerStore extends ChangeNotifier {
     });
     xp = get<int>(doc, 'xp') ?? 0;
     lastTrainer = get<String>(doc, 'lastTrainer');
+    appMode = get<String>(doc, 'appMode') == 'choir' ? 'choir' : 'voice';
+    choirModeId = get<String>(doc, 'choirModeId');
     voicePart =
         VoicePart.values.asNameMap().containsKey(get<String>(doc, 'voicePart'))
         ? get<String>(doc, 'voicePart')
@@ -853,6 +870,6 @@ class TrainerStore extends ChangeNotifier {
       }
     }
     final lang = get<String>(doc, 'language');
-    language = lang == 'tr' || lang == 'en' ? lang : null;
+    language = lang != null && Lang.supported.contains(lang) ? lang : null;
   }
 }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../application/practice_preferences.dart';
 import '../../application/practice_reminder.dart';
+import '../../application/research_log.dart';
 import '../../choir/app/choir_scope.dart';
 import '../../choir/app/choir_tab.dart';
 import '../../choir/data/choir_store.dart';
@@ -263,19 +264,8 @@ class SettingsTab extends StatelessWidget {
                     key: const Key('settings_goal'),
                     icon: Ic.target,
                     title: tr('Çalışma hedefi', 'Practice goal'),
-                    value:
-                        PracticeGoalInfo.fromId(store.answers['goal'])?.title ??
-                        tr('Seçilmedi', 'Not chosen'),
-                    onTap: () => _pick<PracticeGoal?>(
-                      context,
-                      tr('Çalışma hedefi', 'Practice goal'),
-                      PracticeGoal.values,
-                      PracticeGoalInfo.fromId(store.answers['goal']),
-                      (g) => g!.title,
-                      (g) => store
-                        ..answers['goal'] = g!.id
-                        ..save(),
-                    ),
+                    value: _goalsLabel(store),
+                    onTap: () => _pickGoals(context, store),
                   ),
                   // PLACE-01: the stated level and a re-runnable placement
                   // on the track's current path. Progress is never removed.
@@ -357,21 +347,17 @@ class SettingsTab extends StatelessWidget {
                     key: const Key('settings_language'),
                     icon: Ic.languages,
                     title: tr('Dil', 'Language'),
-                    value: switch (store.language) {
-                      'tr' => 'Türkçe',
-                      'en' => 'English',
-                      _ => tr('Cihaz dili', 'Device language'),
-                    },
+                    value: store.language == null
+                        ? tr('Cihaz dili', 'Device language')
+                        : languageName(store.language!),
                     onTap: () => _pick<String>(
                       context,
                       tr('Dil', 'Language'),
-                      const ['device', 'tr', 'en'],
+                      ['device', ...Lang.supported],
                       store.language ?? 'device',
-                      (l) => switch (l) {
-                        'tr' => 'Türkçe',
-                        'en' => 'English',
-                        _ => tr('Cihaz dili', 'Device language'),
-                      },
+                      (l) => l == 'device'
+                          ? tr('Cihaz dili', 'Device language')
+                          : languageName(l),
                       (l) => store
                         ..language = l == 'device' ? null : l
                         ..save(),
@@ -553,6 +539,19 @@ class SettingsTab extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (TrainerScope.of(context).research case final research?)
+                    ListenableBuilder(
+                      listenable: research,
+                      builder: (context, _) => _Item(
+                        key: const Key('research_log'),
+                        icon: Ic.chartLine,
+                        title: tr('Araştırma ölçümü', 'Research log'),
+                        value: research.consent
+                            ? tr('Açık', 'On')
+                            : tr('Kapalı', 'Off'),
+                        onTap: () => _researchSheet(context, research),
+                      ),
+                    ),
                   _Item(
                     icon: Ic.fileMusic,
                     title: tr('Kullanım koşulları', 'Terms of use'),
@@ -659,6 +658,7 @@ class SettingsTab extends StatelessWidget {
         return false;
       }
       await scope.history?.clear();
+      await scope.research?.clear();
       await choir?.clearAll();
       final temp = await scope.purgeTempAudio?.call();
       if (temp != null && !temp.clean) return false;
@@ -668,6 +668,64 @@ class SettingsTab extends StatelessWidget {
       return false;
     }
   }
+
+  /// The research log is off until the person turns it on here.
+  static void _researchSheet(BuildContext context, ResearchLog research) =>
+      showTrainerSheet<void>(
+        context,
+        (context) => ListenableBuilder(
+          listenable: research,
+          builder: (context, _) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                tr('Araştırma ölçümü', 'Research log'),
+                textAlign: TextAlign.center,
+                style: TT.h3,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                tr(
+                  'Açarsan uygulama, günün hangi adımlarını bitirdiğini '
+                      '(nefes, tekrar, ders, yankı, ses) dakikasıyla bu '
+                      'cihazda tutar ve rastgele bir araştırma kodu '
+                      'oluşturur. Ses, ad, cevap ya da yazdığın metin '
+                      'tutulmaz. Hiçbir şey gönderilmez; paylaşmak ayrıca '
+                      'sorulur. Kapatınca kayıt ve kod silinir.',
+                  'If you turn it on, the app keeps on this device which '
+                      'steps of the day you finished (breath, review, lesson, '
+                      'echo, voice), to the minute, and makes a random '
+                      'research code. No audio, name, answer or text you '
+                      'typed is kept. Nothing is sent; sharing would be '
+                      'asked separately. Turning it off deletes the log and '
+                      'the code.',
+                ),
+                style: TT.body,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                research.consent
+                    ? tr(
+                        'Açık · ${research.events.length} kayıt bu cihazda',
+                        'On · ${research.events.length} entries on this device',
+                      )
+                    : tr('Kapalı', 'Off'),
+                key: const Key('research_state'),
+                textAlign: TextAlign.center,
+                style: TT.small,
+              ),
+              const SizedBox(height: 16),
+              BigButton(
+                key: const Key('research_toggle'),
+                label: research.consent
+                    ? tr('Kapat ve sil', 'Turn off and delete')
+                    : tr('Aç', 'Turn on'),
+                onPressed: () => research.setConsent(!research.consent),
+              ),
+            ],
+          ),
+        ),
+      );
 
   static void _info(BuildContext context, String title, String body) =>
       showTrainerSheet<void>(
@@ -684,6 +742,80 @@ class SettingsTab extends StatelessWidget {
               onPressed: () => Navigator.pop(context),
             ),
           ],
+        ),
+      );
+
+  /// "Main goal" alone, or "Main goal +2" when more are chosen.
+  static String _goalsLabel(TrainerStore store) {
+    final goals = goalsFrom(store.answers);
+    if (goals.isEmpty) return tr('Seçilmedi', 'Not chosen');
+    return goals.length == 1
+        ? goals.first.title
+        : '${goals.first.title} +${goals.length - 1}';
+  }
+
+  /// Several goals, in order (GOAL-MULTI-01): a tap adds one at the end or
+  /// takes it out; the first is the main goal. At least one stays chosen.
+  static void _pickGoals(BuildContext context, TrainerStore store) =>
+      showTrainerSheet<void>(
+        context,
+        (context) => ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.7,
+          ),
+          child: StatefulBuilder(
+            builder: (context, setState) {
+              final goals = goalsFrom(store.answers);
+              return ListView(
+                shrinkWrap: true,
+                children: [
+                  Text(
+                    tr('Çalışma hedefi', 'Practice goal'),
+                    textAlign: TextAlign.center,
+                    style: TT.h3,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    tr(
+                      'Birden fazla seçebilirsin. İlk seçtiğin ana hedeftir; '
+                          'günlerin çoğu ona ayrılır.',
+                      'You can pick more than one. The first you pick is '
+                          'your main goal and gets most of your days.',
+                    ),
+                    textAlign: TextAlign.center,
+                    style: TT.small,
+                  ),
+                  const SizedBox(height: 12),
+                  for (final g in PracticeGoal.values)
+                    ChoiceTile(
+                      key: Key('settings_goal_${g.id}'),
+                      label: switch (goals.indexOf(g)) {
+                        -1 => g.title,
+                        0 => '${g.title} · ${tr('ana hedef', 'main goal')}',
+                        final i => '${g.title} · ${i + 1}',
+                      },
+                      selected: goals.contains(g),
+                      multi: true,
+                      color: TC.primary,
+                      onTap: () {
+                        final next = [...goals];
+                        if (!next.remove(g)) next.add(g);
+                        if (next.isEmpty) return;
+                        writeGoals(store.answers, next, day: dayKey(store.now));
+                        store.save();
+                        setState(() {});
+                      },
+                    ),
+                  const SizedBox(height: 8),
+                  SoftButton(
+                    key: const Key('settings_goal_done'),
+                    label: tr('Tamam', 'Done'),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              );
+            },
+          ),
         ),
       );
 
@@ -809,7 +941,17 @@ class _Item extends StatelessWidget {
               ),
             ),
           ],
-          const Icon(Ic.chevronRight, color: TC.faint),
+          const SizedBox(width: 4),
+          // Figma 31-33: the arrow sits in a small lavender tile.
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              color: TC.primarySoft,
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: const Icon(Ic.chevronRight, color: TC.primary, size: 16),
+          ),
         ],
       ),
     ),

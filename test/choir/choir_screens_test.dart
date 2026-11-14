@@ -186,13 +186,14 @@ void main() {
     await tester.pumpWidget(app(const Scaffold(body: ChoirTab())));
     expect(find.textContaining('daha güçlü'), findsOneWidget);
     expect(find.byKey(const Key('choir_open_package')), findsOneWidget);
+    expect(find.text('Davet kodum var'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('Koro oluştur'),
+      find.byKey(const Key('choir_create')),
       120,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Koro oluştur'));
+    await tester.tap(find.byKey(const Key('choir_create')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('create_choir_name')), 'Oda');
     await tester.enterText(find.byKey(const Key('create_my_name')), 'Ayşe');
@@ -269,7 +270,17 @@ void main() {
       await open(tester, a);
       expect(find.byKey(const Key('take_route_speaker')), findsOneWidget);
       expect(startEnabled(tester), isFalse);
+      // The Figma buttons are 56 dp tall, so the way forward sits lower in
+      // the 600 px test viewport: scroll to it.
+      await tester.scrollUntilVisible(
+        find.text('Başka cihazdaki kaydı ekle'),
+        120,
+      );
       expect(find.text('Başka cihazdaki kaydı ekle'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('take_check_route')),
+        -120,
+      );
       output = AudioRouteKind.wired;
       await tester.tap(find.byKey(const Key('take_check_route')));
       await tester.pumpAndSettle();
@@ -454,29 +465,152 @@ void main() {
       return s;
     }
 
-    testWidgets('the Koro tab is for those in a choir', (tester) async {
-      await tester.pumpWidget(shell(await trainer('solo')));
+    testWidgets('everyone can switch to the choir mode; voice has 3 tabs', (
+      tester,
+    ) async {
+      final t = await trainer('solo');
+      await tester.pumpWidget(shell(t));
       await tester.pump();
       expect(find.byKey(const Key('tab_koro')), findsNothing);
       expect(find.byKey(const Key('tab_2')), findsOneWidget);
+      expect(find.byKey(const Key('mode_choir')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('mode_choir')));
+      await tester.pumpAndSettle();
+      expect(t.appMode, 'choir');
+      // No choir yet: the way in, without a bottom bar.
+      expect(find.text('Davet kodum var'), findsOneWidget);
+      expect(find.byKey(const Key('tab_2')), findsNothing);
+      await tester.tap(find.byKey(const Key('mode_voice')));
+      await tester.pumpAndSettle();
+      expect(t.appMode, 'voice');
+      expect(find.byKey(const Key('tab_2')), findsOneWidget);
     });
 
-    testWidgets('a choir singer gets the tab and the deadline on Today', (
+    testWidgets('a singer gets the choir bar and the deadline on Today', (
       tester,
     ) async {
       await singerSetup();
-      await tester.pumpWidget(shell(await trainer('singer')));
+      final t = await trainer('singer');
+      await tester.pumpWidget(shell(t));
       await tester.pump();
-      expect(find.byKey(const Key('tab_koro')), findsOneWidget);
+      // The assignment is due in two days: the app opens in the choir mode.
+      expect(t.appMode, 'choir');
+      expect(find.text('Oda Korosu'), findsWidgets);
+      for (final key in [
+        'choir_tab_home',
+        'choir_tab_work',
+        'choir_tab_calendar',
+        'choir_tab_library',
+      ]) {
+        expect(find.byKey(Key(key)), findsOneWidget, reason: key);
+      }
+      expect(find.byKey(const Key('choir_tab_listen')), findsNothing);
+      expect(find.byKey(const Key('choir_tab_members')), findsNothing);
+      await tester.tap(find.byKey(const Key('choir_tab_work')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('work_a1')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('mode_voice')));
+      await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.byKey(const Key('today_choir_due')),
         200,
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.text('Hafta ödevi'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('tab_koro')));
+    });
+
+    testWidgets('the conductor gets listening and members, no back arrow', (
+      tester,
+    ) async {
+      store.choirs.add(
+        Choir(
+          id: 'c2',
+          name: 'Şehir Korosu',
+          conductorId: store.myId,
+          createdAt: t0.toUtc(),
+        ),
+      );
+      store.members.addAll([
+        ChoirMember(
+          userId: store.myId,
+          choirId: 'c2',
+          displayName: 'Şef',
+          role: ChoirRole.conductor,
+          joinedAt: t0.toUtc(),
+        ),
+        ChoirMember(
+          userId: 'ayse',
+          choirId: 'c2',
+          displayName: 'Ayşe',
+          role: ChoirRole.singer,
+          part: ChoirPart.soprano,
+          joinedAt: t0.toUtc(),
+        ),
+      ]);
+      final t = await trainer('conductor');
+      t.appMode = 'choir';
+      await tester.pumpWidget(shell(t));
       await tester.pump();
-      expect(find.text('Oda Korosu'), findsOneWidget);
+      for (final key in [
+        'choir_tab_home',
+        'choir_tab_work',
+        'choir_tab_listen',
+        'choir_tab_calendar',
+        'choir_tab_members',
+      ]) {
+        expect(find.byKey(Key(key)), findsOneWidget, reason: key);
+      }
+      expect(find.byKey(const Key('choir_tab_library')), findsNothing);
+      // A tab is not a pushed page: no back arrow.
+      expect(find.byType(BackSquare), findsNothing);
+      await tester.tap(find.byKey(const Key('choir_tab_listen')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Bekleyen kayıt yok. Gönderilen kayıtlar burada sıraya girer.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('choir_tab_members')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('members_ayse')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('choir_tab_work')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('work_new_assignment')), findsOneWidget);
+    });
+
+    testWidgets('with two choirs the picker switches the choir shown', (
+      tester,
+    ) async {
+      await singerSetup();
+      store.choirs.add(
+        Choir(
+          id: 'c3',
+          name: 'Gençlik Korosu',
+          conductorId: 'baska',
+          createdAt: t0.toUtc(),
+        ),
+      );
+      store.members.add(
+        ChoirMember(
+          userId: store.myId,
+          choirId: 'c3',
+          displayName: 'Mert',
+          role: ChoirRole.singer,
+          part: ChoirPart.tenor,
+          joinedAt: t0.toUtc(),
+        ),
+      );
+      final t = await trainer('singer');
+      t.appMode = 'choir';
+      await tester.pumpWidget(shell(t));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('choir_picker')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('pick_choir_c3')));
+      await tester.pumpAndSettle();
+      expect(t.choirModeId, 'c3');
+      expect(find.text('Gençlik Korosu'), findsWidgets);
     });
   });
 

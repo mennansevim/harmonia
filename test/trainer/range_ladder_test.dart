@@ -260,6 +260,9 @@ void main() {
     // (83−60)/40·100 = 57.5, all on the first try:
     // 0.625·57.5 + 0.375·100 = 73. The 16-semitone width is not scored.
     expect(store.rangeScores, [73]);
+    // A scripted probe is not the microphone, and this learner is in no
+    // choir: nothing to share (STRAT-03 Faz 3.3).
+    expect(find.byKey(const Key('range_share_card')), findsNothing);
     // The dial fills the first screen; the lazy list builds the score next.
     await tester.scrollUntilVisible(
       find.byKey(const Key('range_score_note')),

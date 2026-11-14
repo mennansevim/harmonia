@@ -1,4 +1,5 @@
 import '../domain/choir.dart';
+import '../domain/festival.dart';
 
 /// The choir server (ADR-041) as the app sees it: sign-in, choirs, invites,
 /// join requests and the roster. Every call is checked again on the server;
@@ -64,6 +65,10 @@ abstract interface class ChoirBackend {
   /// Whether the choir's Drive is connected; the account only for the
   /// conductor.
   Future<DriveStatus> driveStatus(String choirId);
+
+  /// The festival guide's entries kept on the server (STRAT-03 Faz 6);
+  /// readable signed in or not. Empty on a server without the table.
+  Future<List<Festival>> festivals();
 
   /// The Google consent page that connects the choir's Drive (conductor).
   Future<Uri> startDriveConnect(String choirId);

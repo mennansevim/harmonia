@@ -10,6 +10,7 @@ import '../learn/skill_screen.dart';
 import '../state/trainer_store.dart';
 import '../settings/settings_tab.dart';
 import '../ui/kit.dart';
+import 'badge_shelf.dart';
 import '../ui/range_dial.dart';
 import '../../domain/lang.dart';
 
@@ -41,6 +42,8 @@ class StatsTab extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _LevelCard(store: store),
+                const SizedBox(height: 14),
+                BadgeShelf(store: store),
                 const SizedBox(height: 14),
                 _Unlocked(store: store),
                 const SizedBox(height: 20),
@@ -92,9 +95,9 @@ class _LevelCard extends StatelessWidget {
     final progress = next == null
         ? 1.0
         : (xp - level.$1) / (next.$1 - level.$1);
-    return HeroCard(
+    final card = HeroCard(
       key: const Key('level_card'),
-      orbs: HeroOrbs.level,
+      orbs: HeroOrbs.none,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -174,61 +177,56 @@ class _LevelCard extends StatelessWidget {
               height: 1.5,
             ),
           ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              _HeroFigure(
-                value: '${store.totalQuestions}',
-                label: tr('soru', 'questions'),
-              ),
-              const SizedBox(width: 10),
-              _HeroFigure(
-                value: '${store.activeDayCount}',
-                label: tr('aktif gün', 'active days'),
-              ),
-              const SizedBox(width: 10),
-              _HeroFigure(
-                value: '${store.streak}',
-                label: tr('gün seri', 'day streak'),
-              ),
-            ],
-          ),
         ],
       ),
+    );
+    // Figma 27: the counts sit under the card as one line of purple text.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        card,
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 20,
+          runSpacing: 4,
+          children: [
+            _FigureLine(
+              value: '${store.totalQuestions}',
+              label: tr('soru', 'questions'),
+            ),
+            _FigureLine(
+              value: '${store.activeDayCount}',
+              label: tr('aktif gün', 'active days'),
+            ),
+            _FigureLine(
+              value: '${store.streak}',
+              label: tr('gün seri', 'day streak'),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
 
-/// A counted figure on the dark level card (questions, days — no minutes:
+/// A counted figure under the level card (questions, days — no minutes:
 /// practice time is not measured).
-class _HeroFigure extends StatelessWidget {
-  const _HeroFigure({required this.value, required this.label});
+class _FigureLine extends StatelessWidget {
+  const _FigureLine({required this.value, required this.label});
   final String value;
   final String label;
   @override
-  Widget build(BuildContext context) => Expanded(
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-      decoration: BoxDecoration(
-        color: TC.heroTile,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            value,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          Text(
-            label,
-            style: const TextStyle(color: TC.heroMuted, fontSize: 12),
-          ),
-        ],
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 48),
+    child: Center(
+      widthFactor: 1,
+      child: Text(
+        '$value $label',
+        style: const TextStyle(
+          color: TC.primary,
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     ),
   );
@@ -529,64 +527,58 @@ class _Unlocked extends StatelessWidget {
   }
 }
 
+const _listFills = [
+  Color(0xFFE9E1FB),
+  Color(0xFFE3F0CD),
+  Color(0xFFD9EEE6),
+  Color(0xFFF9ECC7),
+  Color(0xFFD9EEE6),
+  Color(0xFFFBE5DD),
+];
+
 class _TrainerList extends StatelessWidget {
   const _TrainerList({required this.store});
   final TrainerStore store;
   @override
-  Widget build(BuildContext context) => AppCard(
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-    child: Column(
-      children: [
-        for (final k in TrainerKind.values)
-          InkWell(
+  Widget build(BuildContext context) => Column(
+    children: [
+      for (final (i, k) in TrainerKind.values.indexed)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: AppCard(
             key: Key('stats_${k.id}'),
+            color: _listFills[i % _listFills.length],
+            padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => TrainerStatsScreen(trainer: k),
               ),
             ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Row(
-                children: [
-                  Icon(trainerIcon(k), color: trainerColor(k)),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(k.shortTitle, style: TT.title),
-                            ),
-                            Text(
-                              _accuracy(store, k) == null
-                                  ? '—'
-                                  : percent(_accuracy(store, k)!),
-                              style: TT.title.copyWith(color: trainerColor(k)),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        ProgressBar(
-                          value: _accuracy(store, k) ?? 0,
-                          color: trainerColor(k),
-                          height: 6,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(_bestLine(store, k), style: TT.small),
-                      ],
-                    ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(k.shortTitle, style: TT.title),
+                      const SizedBox(height: 2),
+                      Text(
+                        _accuracy(store, k) == null
+                            ? _bestLine(store, k)
+                            : '${percent(_accuracy(store, k)!)} · '
+                                  '${_bestLine(store, k)}',
+                        style: TT.small,
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 6),
-                  const Icon(Ic.chevronRight, color: TC.faint),
-                ],
-              ),
+                ),
+                const SizedBox(width: 6),
+                const Icon(Ic.chevronRight, color: TC.ink),
+              ],
             ),
           ),
-      ],
-    ),
+        ),
+    ],
   );
 }
 

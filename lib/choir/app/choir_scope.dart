@@ -100,6 +100,19 @@ class ChoirScope extends InheritedNotifier<ChoirStore> {
 
 // Small pieces shared by the choir screens.
 
+/// Marks a choir screen shown as a tab of the choir mode's bottom bar
+/// rather than pushed: it has no back arrow, and actions that would close
+/// the page (leaving or deleting a choir) leave it in place instead.
+class ChoirTabFrame extends InheritedWidget {
+  const ChoirTabFrame({super.key, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<ChoirTabFrame>() != null;
+
+  @override
+  bool updateShouldNotify(ChoirTabFrame oldWidget) => false;
+}
+
 /// A pushed choir screen: a back arrow with where you are, a large title,
 /// the content, and one action held at the bottom.
 class ChoirPage extends StatelessWidget {
@@ -129,10 +142,19 @@ class ChoirPage extends StatelessWidget {
       body: SafeArea(
         child: Column(
           children: [
-            CrumbBar(
-              crumb: text.caps(crumb),
-              backLabel: MaterialLocalizations.of(context).backButtonTooltip,
-            ),
+            if (ChoirTabFrame.of(context))
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 16, 16, 0),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(text.caps(crumb), style: TT.crumb),
+                ),
+              )
+            else
+              CrumbBar(
+                crumb: text.caps(crumb),
+                backLabel: MaterialLocalizations.of(context).backButtonTooltip,
+              ),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(24, 4, 24, 20),
@@ -415,7 +437,7 @@ class ChoirRow extends StatelessWidget {
         padding: EdgeInsets.all(plain ? 16 : 20),
         onTap: onTap,
         color: color,
-        radius: plain ? 12 : 20,
+        radius: plain ? 18 : 20,
         child: Row(
           children: [
             if (plain)

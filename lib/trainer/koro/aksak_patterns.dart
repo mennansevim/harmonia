@@ -35,10 +35,10 @@ RhythmPattern _aksak(
 );
 
 /// Built once per wording language: descriptions are part of the pattern.
-final _aksakByLang = <bool, List<RhythmPattern>>{};
+final _aksakByLang = <String, List<RhythmPattern>>{};
 
 List<RhythmPattern> get draftAksakPatterns =>
-    _aksakByLang[Lang.en] ??= _buildAksak();
+    _aksakByLang[Lang.code] ??= _buildAksak();
 
 List<RhythmPattern> _buildAksak() => List.unmodifiable([
   _aksak(

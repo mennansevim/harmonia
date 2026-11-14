@@ -1,19 +1,169 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:resonia/domain/human_review/human_review_authorization.dart';
+import 'package:resonia/domain/human_review/human_review_credit_ledger.dart';
+import 'package:resonia/domain/human_review/human_review_delivery.dart';
+import 'package:resonia/domain/human_review/human_review_draft.dart';
+import 'package:resonia/domain/human_review/human_review_feedback.dart';
 import 'package:resonia/domain/human_review/human_review_operations.dart';
+import 'package:resonia/domain/human_review/human_review_qualification.dart';
+import 'package:resonia/domain/human_review/human_review_request_binding.dart';
 
 void main() {
   final t0 = DateTime.utc(2026, 11, 9, 9);
 
-  HumanReviewServiceCase assignedCase({int ordinal = 1}) =>
+  HumanReviewBoundRequest boundRequest(
+    String requestToken, {
+    bool consume = true,
+    HumanReviewGoal goal = HumanReviewGoal.voice,
+  }) {
+    final draft = HumanReviewDraft(
+      goal: goal,
+      question: 'Giriş sesimi nasıl daha kararlı tutabilirim?',
+      progressScope: HumanReviewProgressScope.sevenDays,
+      createdAt: t0.subtract(const Duration(hours: 3)),
+      recording: HumanReviewRecordingSelection(
+        localToken: 'take-1',
+        duration: const Duration(seconds: 60),
+        byteLength: 1024,
+        codec: 'wav',
+      ),
+      consentVersion: 'pilot-v1',
+      consentGranted: true,
+    );
+    final ledger = HumanReviewCreditLedger(
+      grants: [
+        HumanReviewCreditGrant(
+          id: 'grant-1',
+          units: 1,
+          validFrom: t0.subtract(const Duration(days: 1)),
+          validUntil: t0.add(const Duration(days: 30)),
+        ),
+      ],
+    );
+    final reserved = ledger.reserve(
+      requestToken: requestToken,
+      idempotencyKey: 'reserve-$requestToken',
+      at: t0.subtract(const Duration(hours: 2)),
+    );
+    final reservation = consume
+        ? ledger.consume(
+            reservationId: reserved.id,
+            idempotencyKey: 'consume-$requestToken',
+            at: t0.subtract(const Duration(hours: 1)),
+          )
+        : reserved;
+    return HumanReviewBoundRequest(draft: draft, reservation: reservation);
+  }
+
+  HumanReviewAssignment educatorAssignment({
+    String assignmentToken = 'assignment-1',
+    String requestToken = 'request-1',
+    String recordingToken = 'take-1',
+    String educatorToken = 'educator-a',
+    HumanReviewGoal goal = HumanReviewGoal.voice,
+    DateTime? assignedAt,
+    DateTime? accessUntil,
+    DateTime? revokedAt,
+  }) => HumanReviewAssignment(
+    id: assignmentToken,
+    requestToken: requestToken,
+    recordingToken: recordingToken,
+    educatorToken: educatorToken,
+    qualificationToken: 'qualification-${goal.name}-1',
+    assignedAt: assignedAt ?? t0.add(const Duration(minutes: 1)),
+    accessUntil: accessUntil ?? t0.add(const Duration(days: 3)),
+    revokedAt: revokedAt,
+  );
+
+  HumanReviewServiceCase assignedCase({
+    int ordinal = 1,
+    HumanReviewGoal goal = HumanReviewGoal.voice,
+  }) =>
       HumanReviewServiceCase.triage(
         caseToken: 'case-1',
+        request: boundRequest('request-1', goal: goal),
         createdAt: t0,
         acceptedPilotOrdinal: ordinal,
       ).assign(
-        educatorToken: 'educator-a',
-        at: t0.add(const Duration(minutes: 1)),
-        dueAt: t0.add(const Duration(days: 3)),
+        assignment: educatorAssignment(goal: goal),
+        dueAt: t0.add(const Duration(days: 2)),
       );
+
+  HumanReviewEducatorDelivery educatorDelivery({
+    String requestToken = 'request-1',
+    String educatorToken = 'educator-a',
+    String deliveryToken = 'delivery-1',
+    String assignmentToken = 'assignment-1',
+    String recordingToken = 'take-1',
+    HumanReviewGoal goal = HumanReviewGoal.voice,
+    DateTime? assignmentAccessUntil,
+  }) {
+    final specialty = switch (goal) {
+      HumanReviewGoal.conservatoryEar => HumanReviewSpecialty.conservatoryEar,
+      HumanReviewGoal.choir => HumanReviewSpecialty.choir,
+      HumanReviewGoal.voice => HumanReviewSpecialty.voice,
+      HumanReviewGoal.instrument => HumanReviewSpecialty.instrument,
+    };
+    final qualificationToken = 'qualification-${goal.name}-1';
+    final assignment = educatorAssignment(
+      assignmentToken: assignmentToken,
+      requestToken: requestToken,
+      recordingToken: recordingToken,
+      educatorToken: educatorToken,
+      goal: goal,
+      accessUntil: assignmentAccessUntil,
+    );
+    HumanReviewPracticeAssignment task(String id) =>
+        HumanReviewPracticeAssignment(
+          exerciseId: id,
+          objective: 'Girişi sabitle',
+          instruction: 'Üç kontrollü tekrar yap.',
+          successCondition: 'Üç giriş kararlı duyulsun.',
+          repetitions: 3,
+          minutes: 5,
+        );
+    final feedback = HumanReviewWrittenFeedback(
+      assignment: assignment,
+      educatorToken: educatorToken,
+      authoredAt: t0.add(const Duration(minutes: 90)),
+      recordingDuration: const Duration(seconds: 60),
+      strengths: [
+        HumanReviewEvidenceNote(
+          offset: const Duration(seconds: 10),
+          observation: 'İlk giriş dengeli.',
+        ),
+      ],
+      priorities: [
+        HumanReviewEvidenceNote(
+          offset: const Duration(seconds: 20),
+          observation: 'İkinci giriş gecikiyor.',
+        ),
+      ],
+      practiceAssignments: [task('ex-1'), task('ex-2'), task('ex-3')],
+      followUpGoal: 'Bir hafta sonra aynı cümleyi kaydet.',
+      rubricVersion: 'rubric-v1',
+    );
+    final qualification = HumanReviewEducatorQualification(
+      qualificationToken: qualificationToken,
+      educatorToken: educatorToken,
+      specialty: specialty,
+      verifierToken: 'operator-1',
+      evidenceReference: 'credential-1',
+      rubricVersion: 'qualification-rubric-v1',
+      verifiedAt: t0.subtract(const Duration(days: 1)),
+      validUntil: t0.add(const Duration(days: 30)),
+    );
+    return HumanReviewEducatorDelivery(
+      deliveryToken: deliveryToken,
+      authorization: HumanReviewAuthorizedFeedback(
+        feedback: feedback,
+        goal: goal,
+        qualification: qualification,
+      ),
+      educatorDisplayName: 'Doğrulanacak Eğitimci',
+      deliveredAt: t0.add(const Duration(hours: 2)),
+    );
+  }
 
   HumanReviewServiceCase deliveredCase({int ordinal = 1}) =>
       assignedCase(ordinal: ordinal)
@@ -21,15 +171,13 @@ void main() {
             educatorToken: 'educator-a',
             at: t0.add(const Duration(hours: 1)),
           )
-          .deliver(
-            educatorToken: 'educator-a',
-            at: t0.add(const Duration(hours: 2)),
-          );
+          .deliver(delivery: educatorDelivery());
 
   test('first twenty accepted pilot cases require independent QA', () {
     expect(
       HumanReviewServiceCase.triage(
         caseToken: 'case-20',
+        request: boundRequest('request-20'),
         createdAt: t0,
         acceptedPilotOrdinal: 20,
       ).qaRequired,
@@ -38,10 +186,78 @@ void main() {
     expect(
       HumanReviewServiceCase.triage(
         caseToken: 'case-21',
+        request: boundRequest('request-21'),
         createdAt: t0,
         acceptedPilotOrdinal: 21,
       ).qaRequired,
       isFalse,
+    );
+  });
+
+  test('triage requires a consumed credit bound to the complete draft', () {
+    expect(
+      () => HumanReviewServiceCase.triage(
+        caseToken: 'case-reserved',
+        request: boundRequest('request-reserved', consume: false),
+        createdAt: t0,
+        acceptedPilotOrdinal: 1,
+      ),
+      throwsStateError,
+    );
+    expect(
+      () => HumanReviewServiceCase.triage(
+        caseToken: 'case-backdated',
+        request: boundRequest('request-backdated'),
+        createdAt: t0.subtract(const Duration(hours: 2)),
+        acceptedPilotOrdinal: 1,
+      ),
+      throwsStateError,
+    );
+  });
+
+  test('assignment identity and access stay bound to the service case', () {
+    final triage = HumanReviewServiceCase.triage(
+      caseToken: 'case-assignment-boundary',
+      request: boundRequest('request-1'),
+      createdAt: t0,
+      acceptedPilotOrdinal: 1,
+    );
+    expect(
+      () => triage.assign(
+        assignment: educatorAssignment(requestToken: 'request-other'),
+        dueAt: t0.add(const Duration(days: 2)),
+      ),
+      throwsStateError,
+    );
+    expect(
+      () => triage.assign(
+        assignment: educatorAssignment(recordingToken: 'take-other'),
+        dueAt: t0.add(const Duration(days: 2)),
+      ),
+      throwsStateError,
+    );
+    expect(
+      () => triage.assign(
+        assignment: educatorAssignment(),
+        dueAt: t0.add(const Duration(days: 4)),
+      ),
+      throwsArgumentError,
+    );
+
+    final assigned = triage.assign(
+      assignment: educatorAssignment(),
+      dueAt: t0.add(const Duration(days: 2)),
+    );
+    expect(assigned.assignmentToken, 'assignment-1');
+    expect(assigned.recordingToken, 'take-1');
+    expect(assigned.assignmentRecordingToken, 'take-1');
+    expect(assigned.qualificationToken, 'qualification-voice-1');
+    expect(
+      () => assigned.startReview(
+        educatorToken: 'educator-a',
+        at: t0.add(const Duration(days: 3)),
+      ),
+      throwsStateError,
     );
   });
 
@@ -61,6 +277,55 @@ void main() {
     expect(reviewing.status, HumanReviewServiceStatus.reviewing);
   });
 
+  test('service delivery requires the authorized request and educator', () {
+    final reviewing = assignedCase().startReview(
+      educatorToken: 'educator-a',
+      at: t0.add(const Duration(hours: 1)),
+    );
+    expect(
+      () => reviewing.deliver(
+        delivery: educatorDelivery(requestToken: 'request-other'),
+      ),
+      throwsStateError,
+    );
+    expect(
+      () => reviewing.deliver(
+        delivery: educatorDelivery(educatorToken: 'educator-b'),
+      ),
+      throwsStateError,
+    );
+    expect(
+      () => reviewing.deliver(
+        delivery: educatorDelivery(goal: HumanReviewGoal.conservatoryEar),
+      ),
+      throwsStateError,
+    );
+    expect(
+      () => reviewing.deliver(
+        delivery: educatorDelivery(assignmentToken: 'assignment-other'),
+      ),
+      throwsStateError,
+    );
+    expect(
+      () => reviewing.deliver(
+        delivery: educatorDelivery(recordingToken: 'take-other'),
+      ),
+      throwsStateError,
+    );
+    expect(
+      () => reviewing.deliver(
+        delivery: educatorDelivery(
+          assignmentAccessUntil: t0.add(const Duration(days: 4)),
+        ),
+      ),
+      throwsStateError,
+    );
+
+    final delivered = reviewing.deliver(delivery: educatorDelivery());
+    expect(delivered.deliveryToken, 'delivery-1');
+    expect(delivered.deliveredAt, educatorDelivery().deliveredAt);
+  });
+
   test('rerecord clears access and returns a new revision to triage', () {
     final rerecord = assignedCase().requestRerecord(
       reason: 'Background noise prevents a bounded review.',
@@ -68,6 +333,9 @@ void main() {
     );
     expect(rerecord.status, HumanReviewServiceStatus.needsRerecord);
     expect(rerecord.educatorToken, isNull);
+    expect(rerecord.assignmentToken, isNull);
+    expect(rerecord.assignmentRecordingToken, isNull);
+    expect(rerecord.qualificationToken, isNull);
     expect(rerecord.dueAt, isNull);
 
     final resubmitted = rerecord.submitRerecord(
@@ -76,7 +344,24 @@ void main() {
     );
     expect(resubmitted.status, HumanReviewServiceStatus.triage);
     expect(resubmitted.recordingRevision, 2);
+    expect(resubmitted.recordingToken, 'recording-v2');
     expect(resubmitted.qaRequired, isTrue);
+    expect(
+      () => resubmitted.assign(
+        assignment: educatorAssignment(),
+        dueAt: t0.add(const Duration(days: 2)),
+      ),
+      throwsStateError,
+    );
+    final reassigned = resubmitted.assign(
+      assignment: educatorAssignment(
+        assignmentToken: 'assignment-v2',
+        recordingToken: 'recording-v2',
+        assignedAt: t0.add(const Duration(hours: 3)),
+      ),
+      dueAt: t0.add(const Duration(days: 2)),
+    );
+    expect(reassigned.assignmentRecordingToken, 'recording-v2');
   });
 
   test(
@@ -86,21 +371,30 @@ void main() {
       expect(
         () => assigned.reassign(
           fromEducatorToken: 'educator-b',
-          toEducatorToken: 'educator-c',
+          replacementAssignment: educatorAssignment(
+            assignmentToken: 'assignment-2',
+            educatorToken: 'educator-c',
+            assignedAt: t0.add(const Duration(hours: 1)),
+            accessUntil: t0.add(const Duration(days: 5)),
+          ),
           reason: 'Availability changed.',
-          at: t0.add(const Duration(hours: 1)),
           dueAt: t0.add(const Duration(days: 4)),
         ),
         throwsStateError,
       );
       final replacement = assigned.reassign(
         fromEducatorToken: 'educator-a',
-        toEducatorToken: 'educator-c',
+        replacementAssignment: educatorAssignment(
+          assignmentToken: 'assignment-2',
+          educatorToken: 'educator-c',
+          assignedAt: t0.add(const Duration(hours: 1)),
+          accessUntil: t0.add(const Duration(days: 5)),
+        ),
         reason: 'Availability changed.',
-        at: t0.add(const Duration(hours: 1)),
         dueAt: t0.add(const Duration(days: 4)),
       );
       expect(replacement.educatorToken, 'educator-c');
+      expect(replacement.assignmentToken, 'assignment-2');
       expect(replacement.status, HumanReviewServiceStatus.assigned);
     },
   );
@@ -110,7 +404,7 @@ void main() {
     expect(
       () => assigned.extendDueDate(
         at: t0.add(const Duration(hours: 2)),
-        newDueAt: t0.add(const Duration(days: 2)),
+        newDueAt: t0.add(const Duration(days: 1)),
         reason: 'Capacity changed.',
       ),
       throwsArgumentError,
@@ -125,10 +419,18 @@ void main() {
     );
     final delayed = assigned.extendDueDate(
       at: t0.add(const Duration(hours: 2)),
-      newDueAt: t0.add(const Duration(days: 4)),
+      newDueAt: t0.add(const Duration(days: 3)),
       reason: 'Capacity changed.',
     );
-    expect(delayed.dueAt, t0.add(const Duration(days: 4)));
+    expect(delayed.dueAt, t0.add(const Duration(days: 3)));
+    expect(
+      () => assigned.extendDueDate(
+        at: t0.add(const Duration(hours: 2)),
+        newDueAt: t0.add(const Duration(days: 4)),
+        reason: 'Access cannot be silently extended with the deadline.',
+      ),
+      throwsArgumentError,
+    );
   });
 
   test(
@@ -143,8 +445,12 @@ void main() {
       expect(withdrawn.dueAt, isNull);
       expect(
         () => withdrawn.assign(
-          educatorToken: 'educator-b',
-          at: t0.add(const Duration(hours: 2)),
+          assignment: educatorAssignment(
+            assignmentToken: 'assignment-2',
+            educatorToken: 'educator-b',
+            assignedAt: t0.add(const Duration(hours: 2)),
+            accessUntil: t0.add(const Duration(days: 5)),
+          ),
           dueAt: t0.add(const Duration(days: 4)),
         ),
         throwsStateError,
@@ -156,8 +462,7 @@ void main() {
     final delivered = deliveredCase();
     final check = HumanReviewQualityCheck(
       serviceCase: delivered,
-      deliveryToken: 'delivery-1',
-      deliveryEducatorToken: 'educator-a',
+      delivery: educatorDelivery(),
       qualityReviewerToken: 'qa-reviewer-1',
       permissionReference: 'permission-v1',
       rubricVersion: 'rubric-v1',
@@ -169,8 +474,7 @@ void main() {
     expect(
       () => HumanReviewQualityCheck(
         serviceCase: delivered,
-        deliveryToken: 'delivery-1',
-        deliveryEducatorToken: 'educator-a',
+        delivery: educatorDelivery(),
         qualityReviewerToken: 'educator-a',
         permissionReference: 'permission-v1',
         rubricVersion: 'rubric-v1',
@@ -180,12 +484,65 @@ void main() {
       ),
       throwsArgumentError,
     );
+    expect(
+      () => HumanReviewQualityCheck(
+        serviceCase: delivered,
+        delivery: educatorDelivery(deliveryToken: 'delivery-other'),
+        qualityReviewerToken: 'qa-reviewer-1',
+        permissionReference: 'permission-v1',
+        rubricVersion: 'rubric-v1',
+        outcome: HumanReviewQualityOutcome.accepted,
+        note: 'Another delivery must not be accepted for this case.',
+        checkedAt: t0.add(const Duration(hours: 3)),
+      ),
+      throwsStateError,
+    );
+    expect(
+      () => HumanReviewQualityCheck(
+        serviceCase: delivered,
+        delivery: educatorDelivery(recordingToken: 'take-other'),
+        qualityReviewerToken: 'qa-reviewer-1',
+        permissionReference: 'permission-v1',
+        rubricVersion: 'rubric-v1',
+        outcome: HumanReviewQualityOutcome.accepted,
+        note: 'Another recording must not replace the delivered review.',
+        checkedAt: t0.add(const Duration(hours: 3)),
+      ),
+      throwsStateError,
+    );
+    expect(
+      () => HumanReviewQualityCheck(
+        serviceCase: delivered,
+        delivery: educatorDelivery(assignmentToken: 'assignment-other'),
+        qualityReviewerToken: 'qa-reviewer-1',
+        permissionReference: 'permission-v1',
+        rubricVersion: 'rubric-v1',
+        outcome: HumanReviewQualityOutcome.accepted,
+        note: 'A parallel assignment must not replace the delivered review.',
+        checkedAt: t0.add(const Duration(hours: 3)),
+      ),
+      throwsStateError,
+    );
+    expect(
+      () => HumanReviewQualityCheck(
+        serviceCase: delivered,
+        delivery: educatorDelivery(goal: HumanReviewGoal.conservatoryEar),
+        qualityReviewerToken: 'qa-reviewer-1',
+        permissionReference: 'permission-v1',
+        rubricVersion: 'rubric-v1',
+        outcome: HumanReviewQualityOutcome.accepted,
+        note: 'A different goal must not replace the delivered review.',
+        checkedAt: t0.add(const Duration(hours: 3)),
+      ),
+      throwsStateError,
+    );
   });
 
   test('appeal opens only in window and resolves once', () {
     final delivered = deliveredCase();
     final appeal = HumanReviewAppeal.open(
       serviceCase: delivered,
+      delivery: educatorDelivery(),
       appealToken: 'appeal-1',
       reason: 'The delivered tasks do not match the selected goal.',
       openedAt: t0.add(const Duration(days: 1)),
@@ -198,6 +555,51 @@ void main() {
       at: t0.add(const Duration(days: 2)),
     );
     expect(resolved.isResolved, isTrue);
+    expect(appeal.deliveryToken, 'delivery-1');
+    expect(
+      () => HumanReviewAppeal.open(
+        serviceCase: delivered,
+        delivery: educatorDelivery(deliveryToken: 'delivery-other'),
+        appealToken: 'appeal-other-delivery',
+        reason: 'Another delivery must not be appealable through this case.',
+        openedAt: t0.add(const Duration(days: 1)),
+        appealUntil: t0.add(const Duration(days: 8)),
+      ),
+      throwsStateError,
+    );
+    expect(
+      () => HumanReviewAppeal.open(
+        serviceCase: delivered,
+        delivery: educatorDelivery(recordingToken: 'take-other'),
+        appealToken: 'appeal-other-recording',
+        reason: 'Another recording must not enter this appeal.',
+        openedAt: t0.add(const Duration(days: 1)),
+        appealUntil: t0.add(const Duration(days: 8)),
+      ),
+      throwsStateError,
+    );
+    expect(
+      () => HumanReviewAppeal.open(
+        serviceCase: delivered,
+        delivery: educatorDelivery(assignmentToken: 'assignment-other'),
+        appealToken: 'appeal-other-assignment',
+        reason: 'A parallel assignment must not enter this appeal.',
+        openedAt: t0.add(const Duration(days: 1)),
+        appealUntil: t0.add(const Duration(days: 8)),
+      ),
+      throwsStateError,
+    );
+    expect(
+      () => HumanReviewAppeal.open(
+        serviceCase: delivered,
+        delivery: educatorDelivery(goal: HumanReviewGoal.conservatoryEar),
+        appealToken: 'appeal-other-goal',
+        reason: 'A different goal must not be appealable through this case.',
+        openedAt: t0.add(const Duration(days: 1)),
+        appealUntil: t0.add(const Duration(days: 8)),
+      ),
+      throwsStateError,
+    );
     expect(
       () => resolved.resolve(
         resolverToken: 'quality-lead-2',
@@ -215,6 +617,7 @@ void main() {
       final appeal =
           HumanReviewAppeal.open(
             serviceCase: deliveredCase(),
+            delivery: educatorDelivery(),
             appealToken: 'appeal-credit',
             reason: 'The service could not be used as delivered.',
             openedAt: t0.add(const Duration(days: 1)),
@@ -238,6 +641,7 @@ void main() {
     expect(
       () => HumanReviewServiceCase.triage(
         caseToken: 'case-local-time',
+        request: boundRequest('request-local-time'),
         createdAt: DateTime(2026, 11, 9),
         acceptedPilotOrdinal: 1,
       ),
@@ -268,6 +672,7 @@ void main() {
     );
     final appeal = HumanReviewAppeal.open(
       serviceCase: deliveredCase(),
+      delivery: educatorDelivery(),
       appealToken: 'appeal-2',
       reason: 'A bounded appeal reason.',
       openedAt: t0.add(const Duration(days: 1)),

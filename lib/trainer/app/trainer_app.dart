@@ -5,6 +5,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../app/app_services.dart';
 import '../../application/practice_reminder.dart';
+import '../../application/research_log.dart';
+import '../../domain/analytics/product_event.dart';
 import '../../application/result_history.dart';
 import '../../choir/app/choir_scope.dart';
 import '../../choir/audio/audio_codec.dart';
@@ -42,6 +44,7 @@ class TrainerApp extends StatefulWidget {
     this.purgeTempAudio,
     this.choir,
     this.online,
+    this.research,
   });
 
   final TrainerStore? store;
@@ -52,6 +55,9 @@ class TrainerApp extends StatefulWidget {
   final Future<void> Function()? startupCleanup;
   final Future<OrphanCleanupReport> Function()? purgeTempAudio;
   final ChoirStore? choir;
+
+  /// The opt-in research log; a test without one gets a throwaway log.
+  final ResearchLog? research;
 
   /// The online choir (ADR-041). Built from [OnlineConfig] when the app runs
   /// with a server address; null keeps the choir on the device only.
@@ -93,6 +99,13 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
               SupabaseChoirBackend(Supabase.instance.client),
             )
           : null);
+  late final ResearchLog _research =
+      widget.research ??
+      ResearchLog(
+        widget.store == null
+            ? FileResearchPersistence()
+            : MemoryResearchPersistence(),
+      );
   OnlineMirrorSync? _mirror;
   final _navigator = GlobalKey<NavigatorState>();
   final _cleanup = ValueNotifier<OrphanCleanupReport?>(null);
@@ -106,6 +119,12 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
       _audio.timbre = _store.timbre;
     }
     if (!_choir.loaded) _choir.load();
+    void watch() => _research.observe(_store);
+    _store.addListener(watch);
+    _unwatch = () => _store.removeListener(watch);
+    (_research.loaded ? Future<void>.value() : _research.load()).then((_) {
+      _research.record(ProductEventName.appOpened);
+    });
     if (_online != null) {
       if (widget.online == null) {
         _choir.remote = SupabaseChoirRemote(
@@ -130,6 +149,7 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
   }
 
   String? _language;
+  VoidCallback? _unwatch;
 
   /// Local day the screens were last built for.
   late String _day;
@@ -142,7 +162,7 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
     final device = WidgetsBinding.instance.platformDispatcher.locales;
     final code =
         _store.language ?? (device.isEmpty ? 'en' : device.first.languageCode);
-    Lang.en = code != 'tr';
+    Lang.use(code);
     setState(() => _language = _store.language);
   }
 
@@ -150,6 +170,8 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _store.removeListener(_languageChanged);
+    _unwatch?.call();
+    if (widget.research == null) _research.dispose();
     _audio.dispose();
     _cleanup.dispose();
     _choir.dispose();
@@ -186,6 +208,7 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
   }
 
   void _onboardingFinished(ObExit exit) {
+    _research.onboardingFinished(_store);
     if (exit == ObExit.home) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final nav = _navigator.currentState;
@@ -204,6 +227,7 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
     audio: _audio,
     reminders: _reminders,
     history: _history,
+    research: _research,
     purgeTempAudio:
         widget.purgeTempAudio ??
         OrphanAudioCleaner(getTemporaryDirectory).purge,
@@ -223,12 +247,13 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
             // Settings can pin a language; otherwise Turkish on a Turkish
             // device, English everywhere else.
             locale: _language == null ? null : Locale(_language!),
-            supportedLocales: const [Locale('en'), Locale('tr')],
+            supportedLocales: [for (final c in Lang.supported) Locale(c)],
             localizationsDelegates: GlobalMaterialLocalizations.delegates,
             localeResolutionCallback: (locale, _) {
-              final turkish = locale?.languageCode == 'tr';
-              Lang.en = !turkish;
-              return Locale(turkish ? 'tr' : 'en');
+              final code = locale?.languageCode ?? 'en';
+              final shown = Lang.supported.contains(code) ? code : 'en';
+              Lang.use(shown);
+              return Locale(shown);
             },
             // Layouts are audited up to 2x; iOS accessibility sizes reach about
             // 3x, which splits words mid-syllable.

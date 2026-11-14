@@ -86,14 +86,18 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
 
   void _pickGoal(PracticeGoal goal) {
     final store = TrainerScope.of(context).store;
-    uiFeedback(
-      context,
-      store.answers['goal'] == goal.id ? UiCue.tap : UiCue.select,
-    );
-    store.answers['goal'] = goal.id;
+    // Several goals may be chosen (GOAL-MULTI-01): a tap adds one at the
+    // end or takes it out. The order is the weight; the first is the main.
+    final goals = goalsFrom(store.answers);
+    final adding = !goals.remove(goal);
+    if (adding) goals.add(goal);
+    uiFeedback(context, adding ? UiCue.select : UiCue.deselect);
+    writeGoals(store.answers, goals, day: dayKey(store.now));
     // Rehearsal prep implies a choir; the box stays visible and can be
     // cleared.
-    if (goal == PracticeGoal.choir && !store.inChoir) _setChoir(store, true);
+    if (adding && goal == PracticeGoal.choir && !store.inChoir) {
+      _setChoir(store, true);
+    }
     store.save();
     setState(() {});
   }
@@ -184,7 +188,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       Ob.goal => _GoalStep(
         step: _step,
         name: store.username.trim(),
-        goal: PracticeGoalInfo.fromId(store.answers['goal']),
+        goals: goalsFrom(store.answers),
         inChoir: store.inChoir,
         onBack: _back,
         onNext: _next,
@@ -338,7 +342,13 @@ class _Frame extends StatelessWidget {
               GuideBubble(key: ValueKey(guide), message: guide!),
               const SizedBox(height: 18),
             ],
-            Entrance(child: Text(title, style: TT.h2)),
+            // Figma 02/04: the question is a large serif title.
+            Entrance(
+              child: Text(
+                title,
+                style: TT.display.copyWith(fontSize: 32, height: 1.2),
+              ),
+            ),
             if (subtitle != null) ...[
               const SizedBox(height: 6),
               Entrance(index: 1, child: Text(subtitle!, style: TT.body)),
@@ -403,8 +413,8 @@ class _WelcomeState extends State<_Welcome> {
                 'Grow your voice\nand ear every day',
               ),
               style: TextStyle(
-                fontFamily: 'Lora',
-                fontSize: 34,
+                fontFamily: 'DMSerifDisplay',
+                fontSize: 32,
                 height: 1.1,
                 fontWeight: FontWeight.w400,
                 color: TC.ink,
@@ -481,6 +491,7 @@ class _WelcomeState extends State<_Welcome> {
           BigButton(
             key: const Key('get_started'),
             label: tr('Başlayalım', 'Get started'),
+            color: TC.sun,
             chevron: true,
             onPressed: widget.onStart,
           ),
@@ -658,7 +669,7 @@ class _GoalStep extends StatelessWidget {
   const _GoalStep({
     required this.step,
     required this.name,
-    required this.goal,
+    required this.goals,
     required this.inChoir,
     required this.onBack,
     required this.onNext,
@@ -667,12 +678,23 @@ class _GoalStep extends StatelessWidget {
   });
   final Ob step;
   final String name;
-  final PracticeGoal? goal;
+
+  /// Chosen goals in the order they were picked; the first is the main one.
+  final List<PracticeGoal> goals;
   final bool inChoir;
   final VoidCallback onBack;
   final VoidCallback onNext;
   final ValueChanged<PracticeGoal> onGoal;
   final ValueChanged<bool> onChoir;
+
+  /// "Main goal" / "2nd goal" for a chosen goal; null when not chosen.
+  String? _rank(PracticeGoal g) {
+    final i = goals.indexOf(g);
+    if (i < 0) return null;
+    return i == 0
+        ? tr('Ana hedef', 'Main goal')
+        : tr('${i + 1}. hedef', 'Goal ${i + 1}');
+  }
 
   static IconData _icon(PracticeGoal g) => switch (g) {
     PracticeGoal.beginner => Ic.sprout,
@@ -687,7 +709,7 @@ class _GoalStep extends StatelessWidget {
   Widget build(BuildContext context) => _Frame(
     step: step,
     onBack: onBack,
-    onNext: goal == null ? null : onNext,
+    onNext: goals.isEmpty ? null : onNext,
     guide: name.isEmpty
         ? tr(
             'Bugünkü çalışmanı hedefine göre kuracağım.',
@@ -699,10 +721,10 @@ class _GoalStep extends StatelessWidget {
           ),
     title: tr('Ne için çalışıyorsun?', 'What are you practising for?'),
     subtitle: tr(
-      'Birini seç; bugünkü çalışman buna göre kurulur. Ayarlar\'dan '
-          'istediğin zaman değiştirebilirsin.',
-      'Pick one; today\'s session is built around it. You can change it '
-          'any time in Settings.',
+      'Birden fazla seçebilirsin. İlk seçtiğin ana hedef olur ve günlerin '
+          'çoğu ona ayrılır. Ayarlar\'dan değiştirebilirsin.',
+      'You can pick more than one. The first you pick is your main goal and '
+          'gets most of your days. You can change it in Settings.',
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -713,21 +735,21 @@ class _GoalStep extends StatelessWidget {
             child: Entrance(
               index: 2 + i,
               child: Bump(
-                trigger: g == goal,
+                trigger: goals.contains(g),
                 child: AppCard(
                   key: Key('goal_${g.id}'),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 12,
                   ),
-                  border: g == goal ? TC.primary : null,
-                  color: g == goal ? TC.primarySoft : Colors.white,
+                  border: goals.contains(g) ? TC.primary : null,
+                  color: goals.contains(g) ? TC.primarySoft : Colors.white,
                   onTap: () => onGoal(g),
                   // Merged into the card's node, so screen readers say
-                  // which goal is selected.
+                  // which goals are chosen and which one is the main.
                   child: Semantics(
-                    selected: g == goal,
-                    inMutuallyExclusiveGroup: true,
+                    checked: goals.contains(g),
+                    hint: _rank(g),
                     child: Row(
                       children: [
                         Icon(_icon(g), color: TC.primary),
@@ -751,11 +773,16 @@ class _GoalStep extends StatelessWidget {
                             ),
                             child: child,
                           ),
-                          child: Icon(
-                            g == goal ? Ic.circleDot : Ic.circle,
-                            key: ValueKey(g == goal),
-                            color: g == goal ? TC.primary : TC.faint,
-                          ),
+                          child: goals.contains(g)
+                              ? _RankBadge(
+                                  key: ValueKey(goals.indexOf(g)),
+                                  index: goals.indexOf(g),
+                                )
+                              : const Icon(
+                                  Ic.square,
+                                  key: ValueKey(-1),
+                                  color: TC.faint,
+                                ),
                         ),
                       ],
                     ),
@@ -808,6 +835,30 @@ class _GoalStep extends StatelessWidget {
           ),
         ),
       ],
+    ),
+  );
+}
+
+/// A chosen goal's place in the order: "Ana" for the main one, then 2, 3…
+class _RankBadge extends StatelessWidget {
+  const _RankBadge({super.key, required this.index});
+  final int index;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(minWidth: 26),
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    decoration: BoxDecoration(
+      color: TC.primary,
+      borderRadius: BorderRadius.circular(999),
+    ),
+    child: Text(
+      index == 0 ? tr('Ana', 'Main') : '${index + 1}',
+      textAlign: TextAlign.center,
+      style: TT.small.copyWith(
+        color: Colors.white,
+        fontWeight: FontWeight.w700,
+      ),
     ),
   );
 }
@@ -943,7 +994,14 @@ class _ReadyState extends State<_Ready> {
     final level = ExperienceLevelInfo.fromId(store.answers['level']);
     final placement = trainer != null && (level?.offersPlacement ?? false);
     final rows = [
-      if (goal != null) (Ic.target, tr('Hedef', 'Goal'), goal.title),
+      if (goal != null)
+        (
+          Ic.target,
+          route.goals.length > 1
+              ? tr('Hedefler', 'Goals')
+              : tr('Hedef', 'Goal'),
+          [for (final g in route.goals) g.title].join(' · '),
+        ),
       if (level != null) (Ic.signal, tr('Seviye', 'Level'), level.title),
       if (route.breath)
         (
@@ -1000,7 +1058,7 @@ class _ReadyState extends State<_Ready> {
               children: [
                 Row(
                   children: [
-                    const PopIn(child: GuideOrb(size: 56, talking: true)),
+                    const PopIn(child: GuideBird(size: 60, talking: true)),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(

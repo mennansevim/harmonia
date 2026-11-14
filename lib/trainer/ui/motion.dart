@@ -225,15 +225,12 @@ class _BumpState extends State<Bump> with SingleTickerProviderStateMixin {
   );
 }
 
-/// The guide: a softly breathing orb that "types" and then says [message]
-/// in a bubble beside it, with a short chirp. A new message replays the
-/// typing beat.
+/// The guide: a softly breathing bird that "types" and then says [message]
+/// in a bubble beside it. Silent: the line arrives without a sound. A new
+/// message replays the typing beat.
 class GuideBubble extends StatefulWidget {
-  const GuideBubble({super.key, required this.message, this.speak = true});
+  const GuideBubble({super.key, required this.message});
   final String message;
-
-  /// Plays the chatter cue when the line appears.
-  final bool speak;
 
   @override
   State<GuideBubble> createState() => _GuideBubbleState();
@@ -286,7 +283,6 @@ class _GuideBubbleState extends State<GuideBubble>
   void _beatDone(AnimationStatus status) {
     if (status != AnimationStatus.completed || !mounted) return;
     setState(() => _typing = false);
-    if (widget.speak) uiCue(context, UiCue.chatter);
   }
 
   @override
@@ -308,7 +304,7 @@ class _GuideBubbleState extends State<GuideBubble>
         AnimatedBuilder(
           animation: _breath,
           builder: (context, _) =>
-              GuideOrb(size: 40, phase: _breath.value, talking: !_typing),
+              GuideBird(size: 44, phase: _breath.value, talking: !_typing),
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -404,22 +400,20 @@ class _TypingDotsState extends State<_TypingDots>
   );
 }
 
-/// Resonia's guide character: a violet voice orb with a lime glint and a
-/// small face. [phase] 0..1 drives a gentle breathing scale; [talking]
-/// opens the mouth.
-class GuideOrb extends StatelessWidget {
-  const GuideOrb({
+/// Resonia's guide character: a sky-blue canary wearing headphones.
+/// [phase] 0..1 drives a gentle breathing scale; [talking] opens the beak.
+/// Drawn in code, so no image or licensed artwork ships with the app.
+class GuideBird extends StatelessWidget {
+  const GuideBird({
     super.key,
     this.size = 40,
     this.phase = 0,
     this.talking = false,
-    this.color = TC.primaryFill,
   });
 
   final double size;
   final double phase;
   final bool talking;
-  final Color color;
 
   @override
   Widget build(BuildContext context) {
@@ -429,64 +423,135 @@ class GuideOrb extends StatelessWidget {
         scale: s,
         child: SizedBox.square(
           dimension: size,
-          child: CustomPaint(painter: _OrbFace(color, talking)),
+          child: CustomPaint(painter: _BirdPainter(talking)),
         ),
       ),
     );
   }
 }
 
-class _OrbFace extends CustomPainter {
-  _OrbFace(this.color, this.talking);
-  final Color color;
+/// The bird on a 72-unit grid, scaled to the widget.
+class _BirdPainter extends CustomPainter {
+  _BirdPainter(this.talking);
   final bool talking;
+
+  static const _body = Color(0xFF85B7EB);
+  static const _deep = Color(0xFF378ADD);
+  static const _belly = Color(0xFFE6F1FB);
+  static const _phones = Color(0xFFFAC775);
+  static const _beak = Color(0xFFEF9F27);
+  static const _blush = Color(0xFFED93B1);
+  static const _mouth = Color(0xFF4A1B0C);
 
   @override
   void paint(Canvas canvas, Size size) {
-    final r = size.width / 2;
-    final c = Offset(r, r);
-    canvas.drawCircle(
-      c.translate(0, r * 0.08),
-      r,
-      Paint()..color = Color.lerp(color, Colors.black, 0.22)!,
+    canvas.save();
+    canvas.scale(size.width / 72);
+    final deep = Paint()..color = _deep;
+    final beak = Paint()..color = _beak;
+
+    // Tail and feet sit behind the body.
+    canvas.drawPath(_poly(const [(15, 52), (4, 58), (17, 61)]), deep);
+    final foot = Paint()
+      ..color = _beak
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(const Offset(30, 65), const Offset(30, 69), foot);
+    canvas.drawLine(const Offset(42, 65), const Offset(42, 69), foot);
+
+    // Three crest feathers.
+    canvas.drawPath(
+      Path()
+        ..moveTo(36, 20)
+        ..cubicTo(30, 15, 30, 10, 33, 8)
+        ..cubicTo(34, 12, 36, 15, 38, 19)
+        ..close()
+        ..moveTo(37, 20)
+        ..cubicTo(37, 13, 39, 9, 43, 9)
+        ..cubicTo(42, 13, 41, 17, 40, 20)
+        ..close()
+        ..moveTo(39, 21)
+        ..cubicTo(43, 15, 47, 14, 50, 16)
+        ..cubicTo(46, 18, 43, 20, 41, 22)
+        ..close(),
+      deep,
     );
-    canvas.drawCircle(
-      c,
-      r,
-      Paint()
-        ..shader = RadialGradient(
-          center: const Alignment(-0.35, -0.45),
-          radius: 1.05,
-          colors: [Color.lerp(color, Colors.white, 0.35)!, color],
-        ).createShader(Rect.fromCircle(center: c, radius: r)),
+
+    canvas.drawCircle(const Offset(36, 43), 23, Paint()..color = _body);
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(36, 54), width: 28, height: 20),
+      Paint()..color = _belly,
     );
-    // Lime glint, the brand's highlight.
-    canvas.drawCircle(
-      c.translate(-r * 0.42, -r * 0.45),
-      r * 0.14,
-      Paint()..color = TC.sun,
-    );
-    final eye = Paint()..color = Colors.white;
-    final pupil = Paint()..color = TC.ink;
-    for (final dx in [-0.28, 0.28]) {
-      final at = c.translate(r * dx, -r * 0.05);
-      canvas.drawCircle(at, r * 0.15, eye);
-      canvas.drawCircle(at.translate(0, r * 0.03), r * 0.075, pupil);
+    for (final (x, turn) in const [(15.0, 0.21), (57.0, -0.21)]) {
+      canvas.save();
+      canvas.translate(x, 49);
+      canvas.rotate(turn);
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset.zero, width: 9, height: 18),
+        deep,
+      );
+      canvas.restore();
     }
-    final mouth = Rect.fromCenter(
-      center: c.translate(0, r * 0.38),
-      width: r * (talking ? 0.32 : 0.36),
-      height: r * (talking ? 0.26 : 0.08),
+
+    final eye = Paint()..color = TC.ink;
+    final glint = Paint()..color = Colors.white;
+    final blush = Paint()..color = _blush;
+    for (final x in const [27.0, 45.0]) {
+      canvas.drawCircle(Offset(x, 39), 3.6, eye);
+      canvas.drawCircle(Offset(x + 1.2, 37.8), 1.2, glint);
+    }
+    for (final x in const [20.0, 52.0]) {
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(x, 46), width: 7.2, height: 4.4),
+        blush,
+      );
+    }
+
+    if (talking) {
+      canvas.drawPath(_poly(const [(29, 44), (43, 44), (36, 48)]), beak);
+      canvas.drawOval(
+        Rect.fromCenter(center: const Offset(36, 50), width: 9, height: 8),
+        Paint()..color = _mouth,
+      );
+      canvas.drawPath(_poly(const [(31, 52), (41, 52), (36, 57)]), beak);
+    } else {
+      canvas.drawPath(_poly(const [(31, 44), (41, 44), (36, 51)]), beak);
+    }
+
+    // Headphones: a band over the head and a cup on each side.
+    canvas.drawArc(
+      Rect.fromCircle(center: const Offset(36, 38), radius: 23),
+      math.pi,
+      math.pi,
+      false,
+      Paint()
+        ..color = _phones
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5,
     );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(mouth, Radius.circular(r * 0.14)),
-      Paint()..color = talking ? TC.ink : Colors.white.withValues(alpha: 0.9),
-    );
+    final cup = Paint()..color = _phones;
+    for (final x in const [6.0, 55.0]) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(x, 32, 11, 17),
+          const Radius.circular(4.5),
+        ),
+        cup,
+      );
+    }
+    canvas.restore();
+  }
+
+  static Path _poly(List<(double, double)> points) {
+    final path = Path()..moveTo(points.first.$1, points.first.$2);
+    for (final (x, y) in points.skip(1)) {
+      path.lineTo(x, y);
+    }
+    return path..close();
   }
 
   @override
-  bool shouldRepaint(_OrbFace old) =>
-      old.color != color || old.talking != talking;
+  bool shouldRepaint(_BirdPainter old) => old.talking != talking;
 }
 
 /// Bright tile colours for notes and letters, cycling in this order.
@@ -657,7 +722,7 @@ class _FloatingNotesState extends State<FloatingNotes>
             clipBehavior: Clip.none,
             children: [
               Center(
-                child: GuideOrb(
+                child: GuideBird(
                   size: s * 0.42,
                   phase: _c.value * 2,
                   talking: true,

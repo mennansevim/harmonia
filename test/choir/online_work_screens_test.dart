@@ -250,6 +250,14 @@ void main() {
       findsOneWidget,
     );
 
+    // The calendar opens without Drive.
+    await tester.pump(const Duration(seconds: 5));
+    await tap(tester, find.byKey(const Key('open_online_events')));
+    expect(sefStore.isOnline(choirId), isTrue);
+    expect(find.byKey(const Key('event_new')), findsOneWidget);
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await tester.pumpAndSettle();
+
     // The browser finished; the conductor checks again.
     server.drives[choirId] = 'koro@gmail.com';
     await tester.pump(const Duration(seconds: 5));

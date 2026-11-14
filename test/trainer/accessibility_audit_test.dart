@@ -129,8 +129,9 @@ void main() {
         await audit('bugun');
         for (final (key, label) in [
           ('tab_1', 'ses'),
-          ('tab_koro', 'koro'),
           ('tab_2', 'ilerleme'),
+          ('mode_choir', 'koro'),
+          ('mode_voice', 'ses-modu'),
           ('open_settings', 'ayarlar'),
         ]) {
           await tap(key);

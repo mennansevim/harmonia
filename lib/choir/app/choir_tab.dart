@@ -274,16 +274,23 @@ class ChoirTab extends StatelessWidget {
         style: TT.body.copyWith(color: TC.muted, fontSize: 14),
       ),
     ),
-    const SizedBox(height: 58),
+    const SizedBox(height: 40),
+    // STRAT-03 Faz 1: two ways in, nothing else to choose.
     BigButton(
       key: const Key('choir_open_package'),
-      label: text.openPackage,
+      label: text.haveInvite,
       icon: Ic.fileInput,
       onPressed: () => openBundleFlow(context),
     ),
+    const SizedBox(height: 10),
+    OutlinedButton.icon(
+      key: const Key('choir_create'),
+      onPressed: create,
+      icon: const Icon(Ic.plus, size: 18),
+      label: Text(text.setUpChoir),
+    ),
     Caption(text.caps(text.howItWorks)),
     Text(text.howBody, style: TT.body.copyWith(color: TC.muted)),
-    TextLink(text.createChoir, onTap: create),
   ];
 }
 

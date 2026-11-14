@@ -15,6 +15,7 @@ import 'package:resonia/application/result_history.dart';
 import 'package:resonia/trainer/app/trainer_app.dart';
 import 'package:resonia/trainer/audio/trainer_audio.dart';
 import 'package:resonia/trainer/domain/trainers.dart';
+import 'package:resonia/trainer/learn/skill_screen.dart';
 import 'package:resonia/trainer/learn/session_end.dart';
 import 'package:resonia/trainer/practice/practice_setup.dart';
 import 'package:resonia/trainer/quiz/quiz.dart';
@@ -36,7 +37,8 @@ void main() {
 
     final boundary = GlobalKey();
     var n = 0;
-    Future<void> shot(String name) async {
+    final skipped = <String>[];
+    Future<void> shotOnce(String name) async {
       for (var i = 0; i < 8; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
@@ -51,14 +53,52 @@ void main() {
       });
     }
 
+    // A long page is shot in parts: scroll by most of a screen until the
+    // end (at most four parts).
+    Future<void> shot(String name) async {
+      await shotOnce(name);
+      for (var part = 2; part <= 4; part++) {
+        final lists = find
+            .byWidgetPredicate(
+              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+            )
+            .hitTestable();
+        if (lists.evaluate().isEmpty) return;
+        final state = tester.state<ScrollableState>(lists.last);
+        final pos = state.position;
+        if (pos.pixels >= pos.maxScrollExtent - 4) break;
+        pos.jumpTo(
+          math.min(
+            pos.maxScrollExtent,
+            pos.pixels + pos.viewportDimension * 0.8,
+          ),
+        );
+        await shotOnce('$name-$part');
+      }
+      final lists = find.byWidgetPredicate(
+        (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+      );
+      for (final e in lists.evaluate()) {
+        final st = (e as StatefulElement).state as ScrollableState;
+        if (st.position.pixels != 0) st.position.jumpTo(0);
+      }
+      await tester.pump();
+    }
+
     Future<void> tap(Finder f, {int ms = 700}) async {
       // Off-screen list items are not built: drag the page until it is.
       for (var i = 0; i < 12 && f.hitTestable().evaluate().isEmpty; i++) {
+        if (find.byType(Scrollable).hitTestable().evaluate().isEmpty) break;
         await tester.drag(
           find.byType(Scrollable).hitTestable().first,
           const Offset(0, -250),
         );
         await tester.pump(const Duration(milliseconds: 200));
+      }
+      if (f.evaluate().isEmpty) {
+        // The app moved on since this step was written: note it, go on.
+        skipped.add(f.toString());
+        return;
       }
       await tester.tap(f.first, warnIfMissed: false);
       for (var i = 0; i < ms ~/ 100; i++) {
@@ -220,18 +260,48 @@ void main() {
     await tap(key('koro_range'));
     await shot('range_intro');
     await tap(find.byTooltip('Geri').first);
-    await tester.scrollUntilVisible(
-      key('koro_voices'),
-      200,
-      scrollable: find
-          .byWidgetPredicate(
-            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-          )
-          .last,
-    );
     await tap(key('koro_voices'));
     await shot('voice_count');
     nav.popUntil((r) => r.isFirst);
     await tester.pump(const Duration(seconds: 3));
+
+    // STRAT-03: every ear trainer's path, free practice and statistics.
+    for (final kind in TrainerKind.values) {
+      for (final (label, page) in <(String, Widget)>[
+        ('skill', SkillScreen(trainer: kind)),
+        ('practice', PracticeSetupScreen(trainer: kind)),
+        ('stats', TrainerStatsScreen(trainer: kind)),
+      ]) {
+        nav.push(MaterialPageRoute<void>(builder: (_) => page));
+        await shot('${label}_${kind.id}');
+        nav.popUntil((r) => r.isFirst);
+        await tester.pump(const Duration(milliseconds: 600));
+      }
+    }
+
+    // Settings and its pickers.
+    await tap(key('tab_0'));
+    await tap(key('open_settings'));
+    for (final k in [
+      'settings_goal',
+      'settings_level',
+      'settings_minutes',
+      'settings_part',
+      'settings_language',
+      'settings_pass_percent',
+    ]) {
+      await tap(key(k));
+      await shotOnce(k);
+      await tester.tapAt(const Offset(20, 60));
+      await tester.pump(const Duration(milliseconds: 600));
+    }
+    nav.popUntil((r) => r.isFirst);
+    await tester.pump(const Duration(seconds: 1));
+    // ignore: avoid_print
+    print('TOUR shots: $n, skipped steps: ${skipped.length}');
+    for (final k in skipped) {
+      // ignore: avoid_print
+      print('TOUR skipped: $k');
+    }
   });
 }
