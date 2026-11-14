@@ -214,6 +214,7 @@ class ChoirMembersTab extends StatelessWidget {
           ChoirRow(
             key: Key('members_${s.userId}'),
             icon: Ic.userRound,
+            tint: const Color(0xFFE3E6FA),
             title: s.displayName,
             subtitle: s.part == null ? null : text.partName(s.part!),
           ),

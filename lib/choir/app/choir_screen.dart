@@ -208,6 +208,7 @@ class ChoirScreen extends StatelessWidget {
           for (final s in singers)
             ChoirRow(
               icon: Ic.userRound,
+              tint: const Color(0xFFE3E6FA),
               title: s.displayName,
               subtitle: s.part == null ? null : text.partName(s.part!),
             ),

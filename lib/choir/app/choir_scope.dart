@@ -420,8 +420,12 @@ class ChoirRow extends StatelessWidget {
     this.trailing,
     this.onTap,
     this.color = Colors.white,
+    this.tint,
   });
   final Color color;
+
+  /// Figma 86: a pastel row without the icon tile (the members list).
+  final Color? tint;
   final IconData icon;
   final String title;
   final String? subtitle;
@@ -436,11 +440,13 @@ class ChoirRow extends StatelessWidget {
       child: AppCard(
         padding: EdgeInsets.all(plain ? 16 : 20),
         onTap: onTap,
-        color: color,
+        color: tint ?? color,
         radius: plain ? 18 : 20,
         child: Row(
           children: [
-            if (plain)
+            if (tint != null)
+              const SizedBox.shrink()
+            else if (plain)
               Container(
                 width: 36,
                 height: 36,
@@ -452,7 +458,7 @@ class ChoirRow extends StatelessWidget {
               )
             else
               Icon(icon, color: TC.ink, size: 29),
-            SizedBox(width: plain ? 13 : 14),
+            SizedBox(width: tint != null ? 0 : (plain ? 13 : 14)),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -475,11 +481,21 @@ class ChoirRow extends StatelessWidget {
             trailing ??
                 (onTap == null
                     ? const SizedBox.shrink()
-                    : Icon(
-                        plain ? Ic.chevronRight : Ic.arrowUpRight,
-                        color: plain ? TC.muted : TC.ink,
-                        size: plain ? 16 : 20,
-                      )),
+                    : plain
+                    ? Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: TC.primarySoft,
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: const Icon(
+                          Ic.chevronRight,
+                          color: TC.primary,
+                          size: 16,
+                        ),
+                      )
+                    : const Icon(Ic.arrowUpRight, color: TC.ink, size: 20)),
           ],
         ),
       ),
