@@ -31,7 +31,11 @@ class QuizView extends StatefulWidget {
     this.onExit,
     this.forceHints = false,
     this.stopWhen,
+    this.lead,
   });
+
+  /// Shown under the header, above the question (a lesson's sound chips).
+  final Widget? lead;
 
   final String title;
   final List<QuizQuestion> questions;
@@ -293,24 +297,28 @@ class _QuizViewState extends State<QuizView> {
     },
     child: Scaffold(
       backgroundColor: TC.canvas,
-      body: SafeArea(
-        child: Column(
-          children: [
-            _header(),
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 200),
-                child: KeyedSubtree(
-                  key: ValueKey(_index),
-                  child: switch (_q.type) {
-                    QuestionType.identify => _identify(),
-                    QuestionType.yesNo => _yesNoBody(),
-                    QuestionType.find => _findBody(),
-                  },
+      body: ColoredBox(
+        color: TC.canvas,
+        child: SafeArea(
+          child: Column(
+            children: [
+              _header(),
+              ?widget.lead,
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: KeyedSubtree(
+                    key: ValueKey(_index),
+                    child: switch (_q.type) {
+                      QuestionType.identify => _identify(),
+                      QuestionType.yesNo => _yesNoBody(),
+                      QuestionType.find => _findBody(),
+                    },
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ),
@@ -673,12 +681,25 @@ class _QuizViewState extends State<QuizView> {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: TC.line),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: TC.cardShadow, width: 2),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Row(
+            children: [
+              Icon(Ic.sparkles, size: 18, color: _color),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  tr('Farkı dinle', 'Hear the difference'),
+                  style: TT.title.copyWith(fontSize: 15),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
           Row(
             children: [
               if (showHeard) ...[

@@ -1,5 +1,18 @@
 # Resonia — Uygulama kaydı
 
+## 2026-11-15 — LESSON-FLOW-02: doğrudan soru, 8/6/5, yeni soru ekranı
+
+- `lesson_flow.dart`: ders `_Step.practice` ile açılır; `_lead()` çipleri
+  (`lead_play_<id>`, `lead_learn`, `lead_sing`), Dinle/Söyle turun üstünde
+  (`Offstage` ile tur canlı kalır); `LeadChip`; faz noktaları kalktı.
+- `placement.dart`: `lessonRoundLength` (8/6/5); `QuizConfig.forNode(length:)`.
+- `quiz_view.dart`: `lead` yuvası, renk geçişli zemin, yeni `ListenDisc`,
+  seçenek gölgesi, "Farkı dinle" kartı.
+- Test: `lesson_round_length_test.dart`; `trainer_app_test`,
+  `trainer_pitch_sing_ui_test`, `pitch_sing_card_test`, ekran turu güncellendi.
+- Doğrulama: kalite kapısı format/analyze temiz, 1802 test + 6 opt-in skip.
+- Sınır: cihazda denenmedi; taslak içerik.
+
 ## 2026-11-15 — iOS IPA 1.0.28+28
 
 - `pubspec.yaml` 1.0.27+27 → 1.0.28+28; commit `f59acde`.

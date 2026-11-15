@@ -102,10 +102,8 @@ class _Rig {
   }) async {
     await store.load();
     await tester.pumpWidget(app(reduced: reduced));
-    for (var i = 0; i < 2; i++) {
-      await tester.tap(find.byKey(const Key('lesson_next')));
-      await tester.pumpAndSettle();
-    }
+    await tester.tap(find.byKey(const Key('lead_sing')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('sing_optional_hint')), findsOneWidget);
     backend.nextClip(_noise(2));
     await tap(tester, 'sing_calibrate');

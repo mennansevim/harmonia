@@ -243,9 +243,10 @@ void main() {
       await tapKey(tester, 'lesson_next');
     }
     expect(store.isComplete(intro.id), isTrue);
-    // Today's session continues with lesson 1's overview.
-    expect(find.text(path.nodes[1].title), findsOneWidget);
-    expect(find.text('BASAMAK 1'), findsOneWidget);
+    // Today's session continues straight into lesson 1's first question.
+    expect(find.byKey(const Key('lesson_lead')), findsOneWidget);
+    expect(find.byKey(const Key('lesson_next')), findsNothing);
+    expect(find.text('1 / 8'), findsOneWidget);
   });
 
   testWidgets('voice tab lists the workshop and opens the voice-count drill', (

@@ -1,5 +1,23 @@
 # Resonia — Current Roadmap
 
+**2026-11-15 — LESSON-FLOW-02 ders girişi sadeleşti, soru ekranı yenilendi
+(kod + test):** Kullanıcı kararıyla kulak derslerinde (nota, aralık, akor,
+dizi, akor yürüyüşü) özet → Dinle → Söyle ekranları kalktı; ders doğrudan
+ilk soruyla açılır. Sorunun üstünde dersin sesleri "dokun, dinle" çipleri
+olarak durur; "Anlat" (eski Dinle sayfaları) ve "Söyle" (isteğe bağlı,
+puansız ses kontrolü) çipleri tur çalışırken üstte açılır, "Sorulara dön"
+ile kapanır ve tur kaldığı yerden sürer. Tanıtım düğümü (slaytlar) ve
+kapıların tek özet ekranı (12/20 soru, %80) aynı kaldı. Ders turu 10 →
+**8 / 6 / 5 soru** (yeni başlayan / biraz biliyorum / deneyimli; seviye
+belirtilmemişse 8); ara durak 12 ve final 20 değişmedi. Soru ekranı: derinlikli
+dinleme küresi ve haleler, alta doğru renk geçişi, yumuşak gölgeli seçenekler,
+yanlışta "Farkı dinle" kartı (kıyas zaten vardı, görünümü yenilendi). Kalite
+kapısı format/analyze temiz, **1802 test geçti, 6 opt-in atlandı**; ekran
+turu görüntüleriyle bakıldı. Açık: cihazda denenmedi; derste çiplerle sesleri
+dinleyebilmek ilk-deneme kanıtını kolaylaştırır (yardım olarak ayrı
+işaretlenmiyor); 5 soruda tek yanlış %80 sınırındadır; eğitimci onayı yok.
+Commit/push yok.
+
 **2026-11-15 — iOS IPA 1.0.28+28:** `pubspec.yaml` 1.0.27+27 → 1.0.28+28;
 önceki IPA `build/ios/ipa-1.0.27+27/`. Kaynak: `ios-kalite-denetimi` dalı,
 commit `f59acde` (RHY-LADDER-01/02, MEL-LADDER-02, NAV-AREAS-01, PRO-01

@@ -72,9 +72,9 @@ Widget _app({
 );
 
 Future<void> _toSing(WidgetTester tester) async {
-  await tester.tap(find.byKey(const Key('lesson_next')));
-  await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const Key('lesson_next')));
+  // The lesson opens on its first question; singing is an optional chip.
+  expect(find.byKey(const Key('practice')), findsOneWidget);
+  await tester.tap(find.byKey(const Key('lead_sing')));
   await tester.pumpAndSettle();
   expect(find.text('SÖYLE'), findsOneWidget);
 }

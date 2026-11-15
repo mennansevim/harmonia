@@ -169,13 +169,14 @@ void main() {
     await tap(key('lesson_next'));
     await tap(key('lesson_next'));
     await tap(key('skill_next'));
-    await shot('lesson_overview');
-    await tap(key('lesson_next'));
+    // A lesson opens on its first question; Explain and Sing are chips.
+    await shot('lesson_practice');
+    await tap(key('lead_learn'));
     await shot('lesson_listen');
     await tap(key('lesson_next'));
+    await tap(key('lead_sing'));
     await shot('lesson_sing');
     await tap(key('lesson_next'), ms: 1200);
-    await shot('lesson_practice');
     // Leave the lesson.
     final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
     nav.popUntil((r) => r.isFirst);

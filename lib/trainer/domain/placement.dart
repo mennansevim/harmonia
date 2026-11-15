@@ -6,6 +6,15 @@ import '../../domain/lang.dart';
 /// never changes a tolerance, a pass mark or the lesson content.
 enum ExperienceLevel { beginner, some, experienced }
 
+/// Questions in a lesson's practice round (user decision 2026-11-15; was 10
+/// for everyone): shorter the more the learner says they know. An unstated
+/// level counts as a beginner. Checkpoints and final exams keep their length.
+int lessonRoundLength(ExperienceLevel? level) => switch (level) {
+  ExperienceLevel.experienced => 5,
+  ExperienceLevel.some => 6,
+  ExperienceLevel.beginner || null => 8,
+};
+
 extension ExperienceLevelInfo on ExperienceLevel {
   String get id => name;
 
