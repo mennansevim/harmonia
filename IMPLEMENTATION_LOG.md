@@ -1,5 +1,15 @@
 # Resonia — Uygulama kaydı
 
+## 2026-11-16 — iOS IPA 1.0.29+29
+
+- `pubspec.yaml` 1.0.28+28 → 1.0.29+29 (commit'siz); önceki IPA
+  `build/ios/ipa-1.0.28+28/`. Kaynak: `3269767` + commit'lenmemiş
+  DESIGN-17/17b.
+- `flutter build ipa --release --dart-define-from-file=<…>
+  --export-options-plist=build/ios/ExportOptions-1.0.29.plist` exit 0.
+- `build/ios/ipa/Vocalart.ipa` 36953413 byte, SHA-256 `1af3378f…6273a3`;
+  `verify_ios_ipa.py` geçti. Upload/TestFlight/cihaz denemesi yok.
+
 ## 2026-11-16 — DESIGN-17b: dokunulabilen AppCard → DeckCard
 
 - `kit.dart`: `AppCard.onTap` varken (ve `lift` true iken) `DeckCard`

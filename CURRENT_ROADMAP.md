@@ -1,5 +1,19 @@
 # Resonia — Current Roadmap
 
+**2026-11-16 — iOS IPA 1.0.29+29:** `pubspec.yaml` 1.0.28+28 → 1.0.29+29;
+önceki IPA `build/ios/ipa-1.0.28+28/`. Kaynak: `ios-kalite-denetimi` dalı
+`3269767` (LESSON-FLOW-02, DESIGN-16) + commit'lenmemiş DESIGN-17/17b
+(tasarım dili, `DeckCard`, nota renkleri, basılabilen kartlar). Derlemeden önce
+kalite kapısı geçti (çalışma ağacında 1817 test, 7 skip). Tanımlar önceki
+derlemenin `Generated.xcconfig` değerinden (beta + SUPABASE_URL/KEY
+publishable); geçici dosya derlemeden sonra silindi. `flutter build ipa
+--release --dart-define-from-file=<…>
+--export-options-plist=build/ios/ExportOptions-1.0.29.plist` exit 0.
+`build/ios/ipa/Vocalart.ipa` 36953413 byte, SHA-256
+`1af3378f6fbac0da509ea26976d58c96e73a545b7cbd5d3576ce1538af6273a3`.
+`verify_ios_ipa.py` geçti (1.0.29 / 29, imza doğrulandı, ekip L3Z9U2B39K).
+Upload, TestFlight ve fiziksel cihaz denemesi yapılmadı; commit/push yok.
+
 **2026-11-16 — DESIGN-17b dokunulabilen kartlar deste kartı (kod + test):**
 Kullanıcı kararıyla (sert gölge yalnız basılabilen kartta) `onTap` verilen
 `AppCard` artık `DeckCard` çiziyor: Egzersizler ve Gelişim kategori satırları,
