@@ -1069,6 +1069,7 @@ class _SoundRow extends StatelessWidget {
         child: Bump(
           trigger: correct ? letter : null,
           child: AppCard(
+            lift: false,
             onTap: onTap,
             border: accent == TC.line ? null : accent,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

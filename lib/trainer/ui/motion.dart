@@ -554,16 +554,9 @@ class _BirdPainter extends CustomPainter {
   bool shouldRepaint(_BirdPainter old) => old.talking != talking;
 }
 
-/// Bright tile colours for notes and letters, cycling in this order.
-const noteTileColors = [
-  TC.coral,
-  Color(0xFFF5A524),
-  Color(0xFF8DB93A),
-  Color(0xFF2BB3A3),
-  Color(0xFF1E88E5),
-  TC.primaryFill,
-  TC.magenta,
-];
+/// Bright tile colours for notes and letters, cycling in this order: the
+/// note colours, Do to Si ([TC.notes]).
+const noteTileColors = TC.notes;
 
 /// A squarish, slightly tilted tile with a tiny face: one letter of a name
 /// or one note of a scale.

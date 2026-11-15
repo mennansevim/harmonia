@@ -1,5 +1,12 @@
 # Resonia — Model devir ve genel işleyiş notu
 
+**2026-11-16 DESIGN-17:** Tasarım kuralları `docs/DESIGN_LANGUAGE.md`'de;
+yeni ekran ya da renk eklemeden önce oku. Basılabilen kart `DeckCard` (sert gölge
+yalnız onda, kullanıcı kararı); `AppCard`'a `onTap` verince kendiliğinden
+`DeckCard` olur, seçim satırı/cevap seçeneği için `lift: false`. `TC.notes` soru seçeneğine/klavyesine bağlanmaz (cevabı ele
+verir). Vitrin: `flutter test --no-pub test/trainer/design_language_sheet_test.dart
+--dart-define=TOUR_DIR=<mutlak klasör>`.
+
 **2026-11-16 DESIGN-16:** Görsel dil "kart destesi": `lib/trainer/ui/kit.dart`
 başındaki açıklama bunu anlatır. Renk eklerken elle `Color(0x…)` yazma,
 `TC` belirtecini kullan (tintli liste satırı için `TC.deckFills`). Sarı `sun`

@@ -412,13 +412,7 @@ class _WelcomeState extends State<_Welcome> {
                 'Sesini ve kulağını\nher gün geliştir',
                 'Grow your voice\nand ear every day',
               ),
-              style: TextStyle(
-                fontFamily: 'DMSerifDisplay',
-                fontSize: 32,
-                height: 1.1,
-                fontWeight: FontWeight.w400,
-                color: TC.ink,
-              ),
+              style: TT.serifTitle.copyWith(fontSize: 32, height: 1.1),
             ),
           ),
           const SizedBox(height: 10),
@@ -737,6 +731,7 @@ class _GoalStep extends StatelessWidget {
               child: Bump(
                 trigger: goals.contains(g),
                 child: AppCard(
+                  lift: false,
                   key: Key('goal_${g.id}'),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
@@ -795,6 +790,7 @@ class _GoalStep extends StatelessWidget {
         Entrance(
           index: 2 + PracticeGoal.values.length,
           child: AppCard(
+            lift: false,
             key: const Key('ob_choir'),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             onTap: () => onChoir(!inChoir),
@@ -912,6 +908,7 @@ class _LevelStep extends StatelessWidget {
               child: Bump(
                 trigger: l == level,
                 child: AppCard(
+                  lift: false,
                   key: Key('level_${l.id}'),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,

@@ -218,6 +218,7 @@ class _VoiceCountScreenState extends State<VoiceCountScreen> {
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 5),
                             child: AppCard(
+                              lift: false,
                               key: Key('voices_$n'),
                               border: _picked == null
                                   ? TC.line

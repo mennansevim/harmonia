@@ -1,5 +1,31 @@
 # Resonia — Uygulama kaydı
 
+## 2026-11-16 — DESIGN-17b: dokunulabilen AppCard → DeckCard
+
+- `kit.dart`: `AppCard.onTap` varken (ve `lift` true iken) `DeckCard`
+  döner; yeni `lift` parametresi; `DeckCard` anlamsalı kapsayıcı düğüm.
+- `lift: false`: `onboarding_flow` (hedef, koro, seviye), `voice_count`
+  cevap kartı, `quiz_view` A/B/C ses seçeneği.
+- Test: `deck_card_test` +2 (iç `BigButton` ayrı düğüm; `AppCard` devri ve
+  `lift: false`).
+- Doğrulama: kalite kapısı temiz; çalışma ağacında 1817 test + 7 opt-in skip;
+  kişisel + koro turu gözle incelendi.
+
+## 2026-11-16 — DESIGN-17: tasarım dili belgesi, DeckCard, nota renkleri
+
+- `docs/DESIGN_LANGUAGE.md`: kurallar + §9 bugün uymayan yerler.
+- `kit.dart`: `DeckCard` (basılınca 5 dp iner, `ResoniaMotion.reduced`'a
+  uyar, `MergeSemantics` ile tek düğme), `TC.notes`, `AppCard` gölgesi `_shade` ile (eski sabitler gitti),
+  açıklamalar yeni dile göre; `resonia_theme.dart` içe aktarıldı.
+- `motion.dart`: `noteTileColors = TC.notes`.
+- `onboarding_flow.dart`: karşılama başlığı `TT.serifTitle` (32).
+- Test: `deck_card_test.dart` (5), `design_language_sheet_test.dart`
+  (`TOUR_DIR` yoksa atlanır).
+- Doğrulama: kalite kapısı temiz; çalışma ağacında 1815 test + 7 opt-in skip
+  (başka oturumun 21 testi dahil).
+- Karar (kullanıcı): sert gölge yalnız basılabilen kartta; durum kartı düz.
+- Sınır: `DeckCard` ekranlara bağlanmadı; nota renkleri derste yok.
+
 ## 2026-11-16 — DESIGN-16: kart destesi paleti
 
 - `kit.dart`: TC paleti (krem zemin, mor #6C3BFF, sarı `sun`, turuncu ilerleme,

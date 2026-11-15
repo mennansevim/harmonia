@@ -1,5 +1,48 @@
 # Resonia — Current Roadmap
 
+**2026-11-16 — DESIGN-17b dokunulabilen kartlar deste kartı (kod + test):**
+Kullanıcı kararıyla (sert gölge yalnız basılabilen kartta) `onTap` verilen
+`AppCard` artık `DeckCard` çiziyor: Egzersizler ve Gelişim kategori satırları,
+Hızlı egzersizler, beceri yolunda açık dersler ve ara duraklar, koro
+satırları, ders içi çalma kartları gölgeli ve basılınca iniyor; kilitli
+dersler ve durum kartları düz. Seçim satırları ve cevap seçenekleri
+(onboarding hedef/koro/seviye, "Kaç ses duyuyorsun?", sesle tanıma A/B/C)
+`lift: false` ile düz kaldı. `DeckCard` anlamsal düğümü `AppCard` kalıbına
+çekildi (`MergeSemantics` yerine kapsayıcı düğüm): kart metniyle tek düğme,
+içindeki `BigButton` ayrı düğüm. `deck_card_test` 5 → 7. Doğrulama:
+`dart tool/quality_check.dart` format/analyze temiz; çalışma ağacında
+**1817 test geçti, 7 opt-in atlandı** (başka oturumun commit'lenmemiş 21
+testi dahil). Kişisel tur (78 kare) ve ilk kez koro turu (45 kare) gözle
+incelendi; palet kalıntısı ya da okunmayan yazı yok. Açık: hızlı dokunuşta
+iniş görünmeyebilir ve InkWell dalgası kalktı (cihazda denenecek); Ayarlar
+satırları gölgesiz (ayrı karar). Commit/push yok.
+
+**2026-11-16 — DESIGN-17 tasarım dili belgesi ve kit eklemeleri (kod + test):**
+Kullanıcı isteğiyle "kart destesi" dili `docs/DESIGN_LANGUAGE.md` olarak
+yazıldı: tek metafor (her ses bir kart), renk görevleri tablosu, durum kartı /
+deste kartı ayrımı, liste kuralı, yazı, düğmeler, nota renkleri, beş ekran
+kalıbı ve bugün kurala uymayan yerlerin ayrı listesi. Kit: yeni `DeckCard`
+(sert kum gölgesi üstünde, basılıyken gölgesine iner; kutu yüksekliği
+değişmez; azaltılmış harekette anlık; ekran okuyucuda metniyle tek düğme;
+eylemsizken buton değil) ve `TC.notes`
+(Do–Si yedi renk; karşılamadaki `noteTileColors` artık buradan okur). Nota
+renkleri soru seçeneklerine ve soru klavyesine bağlanmadı; belgeye yasak
+olarak yazıldı. `AppCard` renkli kart gölgelerindeki eski palet sabitleri
+kaldırıldı; kit'teki DM Serif/Inter/lime/Figma açıklamaları düzeltildi.
+Karşılama başlığı elle yazılmış DM Serif yerine `TT.serifTitle` (Manrope).
+`DeckCard` henüz hiçbir ekranda kullanılmıyor. Kullanıcı kararı (2026-11-16):
+sert gölge yalnız basılabilen kartta, durum kartı gölgesiz; DESIGN-16'daki
+"gölgeli beyaz kartlar" ifadesinin yerine geçer. Dokunulabilen satırların
+`DeckCard`'a taşınması sıradaki iş (belge §9). Yeni testler:
+`deck_card_test` (5; ekran okuyucuda tek düğme dahil) ve `TOUR_DIR` ile kapılı `design_language_sheet_test`
+(iki PNG vitrin). Doğrulama: `dart tool/quality_check.dart` format/analyze
+temiz; çalışma ağacında **1815 test geçti, 7 opt-in atlandı** (başka oturumun
+commit'lenmemiş 21 testi dahil). Ekran turunda yalnız karşılama karesi
+değişti; 23/25/27/28/48 iki aynı kod koşusunda da farklı çıkıyor (zaman ya da
+animasyon kaynaklı, bu işle ilgisiz). Referans tuvali bu oturumdan
+okunamadı; belge kod ve turdan türetildi. Cihaz, karanlık mod, büyük yazı,
+İngilizce bakılmadı. Commit/push yok.
+
 **2026-11-16 — DESIGN-16 "kart destesi" görsel dili (kod + test):** Kullanıcı
 kararıyla (tasarım 3 · Kart destesi) tüm uygulama yeni palete geçti: krem
 zemin (#FFF6E5), canlı mor (#6C3BFF) hero ve birincil düğmeler, sarı çağrı

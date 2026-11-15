@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
+import '../../app/theme/resonia_theme.dart';
 import '../../domain/lang.dart';
 import '../domain/trainers.dart';
 import 'motion.dart';
@@ -11,9 +12,16 @@ import 'motion.dart';
 typedef Ic = LucideIcons300;
 
 /// Vocalart visual system, "card deck" (DESIGN-16, user decision
-/// 2026-11-16): warm cream canvas, white cards on a hard sand shadow, vivid
-/// purple heroes, sunny yellow calls to action, orange progress, and heavy
-/// rounded Manrope headings.
+/// 2026-11-16): warm cream canvas, white cards, vivid purple heroes, sunny
+/// yellow calls to action, orange progress, and heavy rounded Manrope
+/// headings. Every sound is a card: a card you can press stands on a hard
+/// sand shadow and sinks when pressed ([DeckCard]).
+///
+/// Each colour has one job; the rules and the screens that still break them
+/// are in docs/DESIGN_LANGUAGE.md. Read it before adding a colour.
+///
+/// Some names predate the palette: `lime*` is now the sunny yellow and
+/// [TT.serifTitle] is Manrope. They are kept to avoid a wide rename.
 abstract final class TC {
   /// One vivid purple for fills, text and icons; it keeps 4.5:1 on the
   /// cream canvas, white cards and [primarySoft].
@@ -86,6 +94,22 @@ abstract final class TC {
   /// Row fills for a list of tinted cards, cycled in order: lavender,
   /// coral, sunny yellow. Ink and purple text keep 4.5:1 on each.
   static const deckFills = [primarySoft, coralSoft, limeSoft];
+
+  /// Note colours, by note name: Do, Re, Mi, Fa, Sol, La, Si. A sharp or a
+  /// flat takes the colour of the natural note it is written on (Re♭ is
+  /// Re). Only where notes are shown as notes: the welcome tiles, a note
+  /// card, a keyboard legend. Never on a quiz option or a quiz keyboard,
+  /// where a colour would give the answer away. They carry large bold
+  /// white glyphs only, never small text.
+  static const notes = [
+    coral,
+    Color(0xFFF5A524),
+    teal,
+    Color(0xFF2BB3A3),
+    sky,
+    primaryFill,
+    magenta,
+  ];
 }
 
 /// The design's three icon tints, cycled across a row of cards: lavender,
@@ -250,7 +274,6 @@ class _ThumbDot extends SliderComponentShape {
 abstract final class TT {
   /// Hero card titles: a work, a choir, a promise. Smaller than [h1], as the
   /// page title leads and the card sits under it.
-  /// Figma: hero and work titles use DM Serif Display (Regular only).
   static const display = TextStyle(
     fontFamily: 'Manrope',
     fontSize: 22,
@@ -260,8 +283,8 @@ abstract final class TT {
     letterSpacing: -0.2,
   );
 
-  /// Step titles inside a flow (onboarding result, lesson pages): the serif
-  /// of the quiz question and the onboarding questions.
+  /// Step titles inside a flow (welcome, onboarding result, lesson pages).
+  /// The name is historical: it is Manrope ExtraBold like every heading.
   static const serifTitle = TextStyle(
     fontFamily: 'Manrope',
     fontSize: 30,
@@ -271,7 +294,7 @@ abstract final class TT {
     letterSpacing: -0.3,
   );
 
-  /// Page titles ("Bugün sesin nasıl?", "Gelişim"): Inter SemiBold 30.
+  /// Page titles ("Bugün sesin nasıl?", "Gelişim"): Manrope ExtraBold 30.
   static const h1 = TextStyle(
     fontSize: 30,
     fontFamily: 'Manrope',
@@ -383,8 +406,8 @@ class BigButton extends StatefulWidget {
   final String label;
   final VoidCallback? onPressed;
 
-  /// Null: lime on a dark [HeroCard], the purple primary everywhere else
-  /// (Figma kit: lime "Derse başla" on the hero, purple "İleri" on canvas).
+  /// Null: yellow on a purple [HeroCard] ("Derse başla"), the purple
+  /// primary everywhere else ("İleri", "Başlat").
   final Color? color;
   final IconData? icon;
   final bool chevron;
@@ -408,8 +431,8 @@ class _BigButtonState extends State<BigButton> {
     final base = widget.color ?? (_OnHero.of(context) ? TC.sun : TC.primary);
     final fill = lit ? base : TC.line;
     final plain = base == Colors.white || base == TC.card;
-    // Figma kit: lime and white buttons are flat; the purple primary carries
-    // a soft purple drop shadow (0, 4, blur 6, rgba(92,51,176,.18)).
+    // Yellow and white buttons are flat; the purple primary carries a soft
+    // purple drop shadow.
     final soft = lit && base == TC.primary;
     final light = base.computeLuminance() > 0.35;
     final fg = !lit
@@ -932,29 +955,39 @@ class AppCard extends StatelessWidget {
     this.border,
     this.radius = 22,
     this.ledge,
+    this.lift = true,
   });
   final Widget child;
   final EdgeInsets padding;
+
+  /// With a tap the card is pressable and is drawn as a [DeckCard] (hard
+  /// shadow, sinks when pressed): docs/DESIGN_LANGUAGE.md §3.
   final VoidCallback? onTap;
   final Color color;
   final Color? border;
   final double radius;
 
-  /// Colour of the hard shadow under the card; defaults to a shade under
-  /// the card's own fill.
+  /// False keeps a tappable card flat: choice rows and answer options show
+  /// their state with a border, like [ChoiceTile], not with a shadow.
+  final bool lift;
+
+  /// Colour of the hard shadow under a tinted card; a white card stays flat
+  /// even with one (a pressable card is a [DeckCard]).
   final Color? ledge;
   @override
   Widget build(BuildContext context) {
+    if (onTap != null && lift) {
+      return DeckCard(
+        onTap: onTap,
+        color: color,
+        border: border,
+        padding: padding,
+        radius: radius,
+        child: child,
+      );
+    }
     final plain = color == Colors.white || color == TC.card;
-    final shadow =
-        ledge ??
-        switch (color) {
-          TC.primarySoft => const Color(0xFFD5C8ED),
-          TC.coralSoft => const Color(0xFFEDCBC8),
-          TC.limeSoft => const Color(0xFFD3E6A8),
-          TC.warnSoft => const Color(0xFFECDFBD),
-          _ => plain ? TC.cardShadow : _shade(color, -0.08),
-        };
+    final shadow = ledge ?? (plain ? TC.cardShadow : _shade(color, -0.08));
     return Semantics(
       container: true,
       child: Container(
@@ -968,7 +1001,8 @@ class AppCard extends StatelessWidget {
               : plain
               ? Border.all(color: TC.line)
               : null,
-          // Figma kit: cards are flat white with a hairline; no hard ledge.
+          // A resting card is flat; only a tinted card given a [ledge]
+          // stands on a hard shadow. A pressable one is a [DeckCard].
           boxShadow: plain || ledge == null
               ? null
               : [BoxShadow(color: shadow, offset: const Offset(0, 5))],
@@ -991,7 +1025,112 @@ class AppCard extends StatelessWidget {
   }
 }
 
-/// Status pill; lime is the app's signature for "look at this".
+/// A card you press: white (or tinted) on a hard sand shadow; it sinks
+/// onto its shadow while held. The deck's one tactile gesture, for a card
+/// that opens or plays something. A card that only shows a state is an
+/// [AppCard].
+class DeckCard extends StatefulWidget {
+  const DeckCard({
+    super.key,
+    required this.child,
+    required this.onTap,
+    this.color = TC.card,
+    this.border,
+    this.padding = const EdgeInsets.all(16),
+    this.radius = 22,
+    this.semanticLabel,
+  });
+
+  /// Depth of the hard shadow; a press moves the card down by all of it.
+  static const depth = 5.0;
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final Color color;
+  final Color? border;
+  final EdgeInsets padding;
+  final double radius;
+  final String? semanticLabel;
+
+  @override
+  State<DeckCard> createState() => _DeckCardState();
+}
+
+class _DeckCardState extends State<DeckCard> {
+  bool _down = false;
+
+  void _press(bool down) {
+    if (_down != down) setState(() => _down = down);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onTap != null;
+    final plain = widget.color == TC.card || widget.color == Colors.white;
+    final shadow = plain ? TC.cardShadow : _shade(widget.color, -0.08);
+    final sunk = enabled && _down;
+    final duration = ResoniaMotion.reduced(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 90);
+    void activate() {
+      tapHaptic();
+      widget.onTap!();
+    }
+
+    // Its own node: the card's text, button role and tap together, so
+    // VoiceOver reads and activates it as one control, while a control
+    // inside it (a [BigButton], a switch) keeps a node of its own. The
+    // outer box keeps the card's full height, pressed or not, so the list
+    // never moves.
+    return Semantics(
+      container: true,
+      child: Semantics(
+        button: enabled,
+        enabled: enabled,
+        label: widget.semanticLabel,
+        onTap: enabled ? activate : null,
+        child: GestureDetector(
+          excludeFromSemantics: true,
+          behavior: HitTestBehavior.opaque,
+          onTapDown: enabled ? (_) => _press(true) : null,
+          onTapCancel: () => _press(false),
+          onTapUp: enabled ? (_) => _press(false) : null,
+          onTap: enabled ? activate : null,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: DeckCard.depth),
+            child: AnimatedContainer(
+              duration: duration,
+              curve: Curves.easeOut,
+              transform: Matrix4.translationValues(
+                0,
+                sunk ? DeckCard.depth : 0,
+                0,
+              ),
+              decoration: BoxDecoration(
+                color: widget.color,
+                borderRadius: BorderRadius.circular(widget.radius),
+                border: Border.all(
+                  color: widget.border ?? (plain ? TC.line : widget.color),
+                  width: widget.border != null ? 1.5 : 1,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: shadow,
+                    offset: Offset(0, sunk ? 0 : DeckCard.depth),
+                  ),
+                ],
+              ),
+              padding: widget.padding,
+              child: widget.child,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Status pill; yellow is the app's signature for "look at this".
 class TiltTag extends StatelessWidget {
   const TiltTag(this.text, {super.key, this.color = TC.sun});
   final String text;
