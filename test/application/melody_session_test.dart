@@ -87,7 +87,7 @@ void main() {
       [440, 550, double.nan],
       [79, 550, 660],
       [440, 550, 1201],
-      [440, 550, 660, 770, 880, 990],
+      [440, 550, 660, 770, 880, 990, 1100, 1150, 1190],
     ]) {
       expect(
         () => DiagnosticMelodyReference(
@@ -98,6 +98,14 @@ void main() {
         throwsArgumentError,
       );
     }
+    expect(
+      DiagnosticMelodyReference(
+        id: 'eight',
+        contentVersion: '1',
+        frequenciesHz: [220, 247, 262, 294, 330, 349, 392, 440],
+      ).frequenciesHz,
+      hasLength(DiagnosticMelodyReference.maxNotes),
+    );
     expect(MelodySessionOutcome.scoringEnabled, isFalse);
   });
 

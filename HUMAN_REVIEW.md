@@ -117,10 +117,10 @@ olmadan canlı akış olarak açılmaz.
   teslimiyle yapılır; request, educator, delivery token ve zaman aynı vakaya
   bağlanır. Taslaktan triage'a taşınan hedef de authorization hedefiyle teslim,
   QA ve itirazda birebir eşleşir. Vaka exact assignment kimliği, qualification
-  token'ı, exact kayıt token'ı ve erişim penceresini taşır; review/deadline
-  erişimi aşamaz, teslim, QA ve itiraz paralel atama veya kayıt nesnesini
-  reddeder. Yeniden atama eski educator eşleşmesini ve farklı, aynı request ile
-  güncel kayda bağlı yeni assignment'ı zorunlu tutar.
+  token'ı, exact kayıt token'ı ve erişim penceresini taşır; review/deadline ve
+  teslim anı erişimi aşamaz. Teslim, QA ve itiraz paralel atama veya kayıt
+  nesnesini reddeder. Yeniden atama eski educator eşleşmesini ve farklı, aynı
+  request ile güncel kayda bağlı yeni assignment'ı zorunlu tutar.
 - Gürültülü/anlaşılmayan kayıt için yeniden kayıt isteği aktif erişim ve deadline'ı
   temizler; yeni kayıt token'ı revision artırarak triage'a döner, eski
   assignment tekrar kullanılamaz ve yeni hak tüketmez.
@@ -131,6 +131,10 @@ olmadan canlı akış olarak açılmaz.
   süre içinde bir kez çözülür; ikinci değerlendirme ve hizmet
   hakkı yalnız yetkili sistem için öneridir, ledger veya ödeme iadesi değildir.
 - Backend yokken operasyon/itiraz gateway'i kapalıdır.
+- Vaka snapshot'ı sürümlü strict codec ile taşınır; restore status, assignment,
+  recording revision/token, kronoloji, reason ve delivery alanlarını yeniden
+  doğrular. Unknown/eksik/büyük veri kabul edilmez ve hata metni kaynak
+  içeriğini yansıtmaz. Trusted storage yokken snapshot gateway'i kapalıdır.
 
 HUM-06b authenticated workflow, gerçek storage revoke/delete, kalıcı audit ve
 outbox, credit ledger transaction'ı, hukukça onaylı itiraz/iade politikası ve

@@ -23,6 +23,7 @@ import '../../domain/lang.dart';
 import '../home/home_shell.dart';
 import '../onboarding/onboarding_flow.dart';
 import '../state/trainer_store.dart';
+import 'launch_splash.dart';
 import 'reminder_context.dart';
 import '../ui/kit.dart';
 import 'scope.dart';
@@ -45,7 +46,12 @@ class TrainerApp extends StatefulWidget {
     this.choir,
     this.online,
     this.research,
+    this.launchSplash,
   });
+
+  /// The "Did you know?" launch screen. Defaults to on in the real app and
+  /// off when a test injects its own store.
+  final bool? launchSplash;
 
   final TrainerStore? store;
   final TrainerAudio? audio;
@@ -150,6 +156,7 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
 
   String? _language;
   VoidCallback? _unwatch;
+  late bool _splash = widget.launchSplash ?? widget.store == null;
 
   /// Local day the screens were last built for.
   late String _day;
@@ -264,6 +271,11 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
             home: ListenableBuilder(
               listenable: _store,
               builder: (context, _) {
+                if (_splash) {
+                  return LaunchSplash(
+                    onDone: () => setState(() => _splash = false),
+                  );
+                }
                 if (!_store.loaded) {
                   // Same cream as the native launch screen: no white flash
                   // between the two.

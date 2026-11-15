@@ -242,6 +242,9 @@ class TrainerStore extends ChangeNotifier {
   /// feeds XP, streak, mastery or history.
   int melodyEchoLevel = 0;
 
+  /// Rhythm echo ladder level reached (0-based). Practice progress only.
+  int rhythmEchoLevel = 0;
+
   /// Clap-back rhythm reached (0-based, easy to hard). Practice progress only.
   int clapLevel = 0;
 
@@ -393,6 +396,7 @@ class TrainerStore extends ChangeNotifier {
     koroRange = null;
     rangeScores.clear();
     melodyEchoLevel = 0;
+    rhythmEchoLevel = 0;
     clapLevel = 0;
     clapLook = null;
     passPercent = 100;
@@ -685,6 +689,7 @@ class TrainerStore extends ChangeNotifier {
     'rangeScores': rangeScores,
     'rangeScoreModel': rangeScoreModelVersion,
     'melodyEchoLevel': melodyEchoLevel,
+    'rhythmEchoLevel': rhythmEchoLevel,
     'clapLevel': clapLevel,
     'clapLook': clapLook,
     'passPercent': passPercent,
@@ -823,6 +828,7 @@ class TrainerStore extends ChangeNotifier {
             .take(maxRangeScores),
       );
     melodyEchoLevel = (get<int>(doc, 'melodyEchoLevel') ?? 0).clamp(0, 99);
+    rhythmEchoLevel = (get<int>(doc, 'rhythmEchoLevel') ?? 0).clamp(0, 99);
     clapLevel = (get<int>(doc, 'clapLevel') ?? 0).clamp(0, 99);
     clapLook = get<String>(doc, 'clapLook');
     passPercent = passPercentChoices.contains(get<int>(doc, 'passPercent'))

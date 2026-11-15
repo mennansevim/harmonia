@@ -78,6 +78,9 @@ void main() {
   HumanReviewServiceCase assignedCase({
     int ordinal = 1,
     HumanReviewGoal goal = HumanReviewGoal.voice,
+    DateTime? assignmentAccessUntil,
+    DateTime? assignmentRevokedAt,
+    DateTime? dueAt,
   }) =>
       HumanReviewServiceCase.triage(
         caseToken: 'case-1',
@@ -85,8 +88,12 @@ void main() {
         createdAt: t0,
         acceptedPilotOrdinal: ordinal,
       ).assign(
-        assignment: educatorAssignment(goal: goal),
-        dueAt: t0.add(const Duration(days: 2)),
+        assignment: educatorAssignment(
+          goal: goal,
+          accessUntil: assignmentAccessUntil,
+          revokedAt: assignmentRevokedAt,
+        ),
+        dueAt: dueAt ?? t0.add(const Duration(days: 2)),
       );
 
   HumanReviewEducatorDelivery educatorDelivery({
@@ -97,6 +104,8 @@ void main() {
     String recordingToken = 'take-1',
     HumanReviewGoal goal = HumanReviewGoal.voice,
     DateTime? assignmentAccessUntil,
+    DateTime? assignmentRevokedAt,
+    DateTime? deliveredAt,
   }) {
     final specialty = switch (goal) {
       HumanReviewGoal.conservatoryEar => HumanReviewSpecialty.conservatoryEar,
@@ -112,6 +121,7 @@ void main() {
       educatorToken: educatorToken,
       goal: goal,
       accessUntil: assignmentAccessUntil,
+      revokedAt: assignmentRevokedAt,
     );
     HumanReviewPracticeAssignment task(String id) =>
         HumanReviewPracticeAssignment(
@@ -161,7 +171,7 @@ void main() {
         qualification: qualification,
       ),
       educatorDisplayName: 'Doğrulanacak Eğitimci',
-      deliveredAt: t0.add(const Duration(hours: 2)),
+      deliveredAt: deliveredAt ?? t0.add(const Duration(hours: 2)),
     );
   }
 
@@ -324,6 +334,44 @@ void main() {
     final delivered = reviewing.deliver(delivery: educatorDelivery());
     expect(delivered.deliveryToken, 'delivery-1');
     expect(delivered.deliveredAt, educatorDelivery().deliveredAt);
+  });
+
+  test('service delivery requires access to remain active at delivery', () {
+    final accessUntil = t0.add(const Duration(minutes: 105));
+    final dueAt = t0.add(const Duration(minutes: 100));
+    final expired =
+        assignedCase(
+          assignmentAccessUntil: accessUntil,
+          dueAt: dueAt,
+        ).startReview(
+          educatorToken: 'educator-a',
+          at: t0.add(const Duration(hours: 1)),
+        );
+    expect(
+      () => expired.deliver(
+        delivery: educatorDelivery(
+          assignmentAccessUntil: accessUntil,
+          deliveredAt: accessUntil,
+        ),
+      ),
+      throwsStateError,
+    );
+
+    final revokedAt = t0.add(const Duration(minutes: 105));
+    final revoked = assignedCase(assignmentRevokedAt: revokedAt, dueAt: dueAt)
+        .startReview(
+          educatorToken: 'educator-a',
+          at: t0.add(const Duration(hours: 1)),
+        );
+    expect(
+      () => revoked.deliver(
+        delivery: educatorDelivery(
+          assignmentRevokedAt: revokedAt,
+          deliveredAt: revokedAt,
+        ),
+      ),
+      throwsStateError,
+    );
   });
 
   test('rerecord clears access and returns a new revision to triage', () {

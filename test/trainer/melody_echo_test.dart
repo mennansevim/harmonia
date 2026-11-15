@@ -35,7 +35,7 @@ List<double> _sung(List<double> hz) {
 void main() {
   group('echo levels', () {
     test('go from easy to hard and stay within the reference limits', () {
-      expect(echoLevels, hasLength(6));
+      expect(echoLevels, hasLength(14));
       var previous = 0;
       for (final level in echoLevels) {
         expect(level.melodies.length, greaterThanOrEqualTo(4));
@@ -43,7 +43,7 @@ void main() {
         expect(notes, greaterThanOrEqualTo(previous));
         previous = notes;
         for (final m in level.melodies) {
-          expect(m.steps.length, inInclusiveRange(3, 5));
+          expect(m.steps.length, inInclusiveRange(3, 8));
           expect(m.highest - m.lowest, lessThanOrEqualTo(12));
         }
       }
@@ -110,7 +110,7 @@ void main() {
       ),
     );
     await settle(tester);
-    expect(find.textContaining('SEVİYE 1/6'), findsOneWidget);
+    expect(find.textContaining('SEVİYE 1/14'), findsOneWidget);
     expect(find.byKey(const Key('echo_start')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('echo_start')));
@@ -197,7 +197,7 @@ void main() {
     }
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pump();
-    expect(hz.length, inInclusiveRange(3, 5));
+    expect(hz.length, inInclusiveRange(3, 8));
     expect(
       tester.widget<Text>(find.byKey(const Key('echo_status'))).data,
       'Ezgiyi tuttun',
@@ -205,6 +205,30 @@ void main() {
     expect(store.melodyEchoLevel, 1);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('the top level opens with an eight-note melody', (tester) async {
+    final store = memoryStore({
+      'onboardingDone': true,
+      'setupDone': true,
+      'melodyEchoLevel': 13,
+    });
+    await store.load();
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+    Navigator.of(tester.element(find.byType(HomeShell))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MelodyEchoScreen(
+          random: math.Random(4),
+          worker: FakeRecordingPitchWorker.new,
+          backendFactory: _Backend.new,
+        ),
+      ),
+    );
+    await settle(tester);
+    expect(find.textContaining('SEVİYE 14/14'), findsOneWidget);
+    expect(find.textContaining('8 nota.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   test('the echo level is read back from the saved document', () async {

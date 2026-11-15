@@ -1,5 +1,128 @@
 # Resonia — Current Roadmap
 
+**2026-11-15 — PRO-01 konumlandırma kararı ve ücretsiz/Pro sınırı (karar +
+kapalı kod):** Kullanıcı kararı: ürün genel "şarkı söyleme uygulaması" değil
+**konservatuvar/yetenek sınavına hazırlık** olarak konumlanır; Pro bu içerik
+etrafında kurulur, genel kulak eğitimi ve günlük alışkanlık ücretsiz kalır,
+koro ayrı (koro başına) paket olur. Gerekçe aynı günkü rakip taraması:
+Simply/Yousician lisanslı şarkı kütüphanesi satıyor, kulak uygulamaları
+ücretsiz ya da birkaç dolarlık tek ödeme, Türkiye sınav formatına birebir
+uyan mağaza uygulaması aramada çıkmadı (tek arama; fiyatlar çoğunlukla
+üçüncü taraf kaynak, TR mağaza fiyatları doğrulanmadı). Sınır
+`lib/trainer/domain/pro_plan.dart` içinde: ücretsiz ritim 1–7 (noktalı),
+ezgi 1–6; Pro ritim 8–20, ezgi 7–14, konservatuvar denemesi, 2/3/4 sesli
+tekrar, ayrıntılı gelişim. `ProPlan.gateEnabled = false`: **hiçbir şey
+kilitli değil**, ekranlara bağlanmadı. Kalite kapısı temiz, **1787 test
+geçti, 6 opt-in atlandı**. Sıra: (1) akor kayıtları + reviewed manifest,
+(2) eğitimci onayı, (3) kullanıcı yetkisiyle ödeme/mağaza ürünü, (4) kilit
+arayüzü. Açık: fiyat (konuşulan aralık yıllık ₺1.200–1.500, aylık ₺199–249,
+olası 3 aylık sınav paketi — karar değil), satın alma altyapısı, hukuk/vergi,
+koro paketi fiyatı. Canlı ödeme ve mağaza işlemi ayrı kullanıcı yetkisi ister.
+
+**2026-11-15 — MEL-LADDER-02 ezgi 6–8 nota (kod + test):** Kullanıcı kararıyla
+`DiagnosticMelodyReference` sınırı 3–5 → **3–8 nota**
+(`maxNotes = 8`). Ezgi tekrarı 10 → **14 seviye**: altı ses adım adım, altı
+ses atlamalı, yedi ses, sekiz ses (majör/minör gam ve cümleler; hepsi ≤ 1
+oktav). 6–8 notalı ezgide dinleme penceresi 8 → 9 sn (referans en çok 6,4 sn;
+analizörün 10 sn kayıt sınırının altında). Hizalama, tolerans ve geçme
+çizgisi değişmedi. Kalite kapısı format/analyze temiz, **1785 test geçti, 6
+opt-in atlandı**. Açık: 6–8 notalı ezgi gerçek mikrofon/insan sesiyle
+denenmedi (segmentleme uzun cümlede sınanmadı, 9 sn yeter mi bilinmiyor);
+8 notalı grafikte nota etiketlerinin sıkışması görsel kontrol edilmedi;
+taslak içerik, eğitimci onayı yok. Commit/push yok.
+
+**2026-11-15 — RHY-LADDER-02 usta turu (kod + test):** Ritim merdiveni 13 →
+**20 seviye**. 16 vuruşluk seviyeden sonra 7 "Usta" seviyesi gelir: yine
+10 → 16 vuruş, daha çok senkoplu giriş, noktasız ve **tek dinleme**
+(`maxReferencePlays: 1`). Ölçüm, pencereler ve geçme çizgisi noktasız
+seviyelerle aynıdır. Ezgi tekrarı 10 seviyede kaldı: ölçüm altyapısı 3–5
+nota kabul ediyor; 6–8 notalı ezgiler bu sınırı değiştirmeyi gerektirir
+(kullanıcı kararı bekliyor). Kalite kapısı format/analyze temiz, **1784 test
+geçti, 6 opt-in atlandı**. Açık: cihaz denemesi ve eğitimci onayı yok;
+Pro/ücretli katman için yalnız öneri konuşuldu, kod, fiyat ya da ödeme yok.
+
+**2026-11-15 — NAV-AREAS-01 Egzersizler ana alanları (kod + test):** Kullanıcı
+kararıyla Egzersizler sekmesindeki altı filtre (Isınma/Kulak/Ses/Ritim/Çok
+sesli) üç ana alana indirildi: **Ses Akademisi** (nefes, ses aralığı testi,
+dinle ve söyle), **Kulak ve Solfej** (nota/aralık/akor/dizi/akor yürüyüşü
+dersleri, kaç ses, ezgi tekrarı, ritim/alkış/aksak) ve **Sınav Hazırlık**
+(konservatuvar denemesi, 2/3/4 sesli tekrar). "Tümü" görünümü artık alan
+başlıklarıyla bloklara ayrılır; bitmemiş çalışmalar yine en altta
+Laboratuvar'dadır. Koro kendi uygulama modunda kalır, bu ekranda listelenmez.
+Yalnız gruplama değişti; hiçbir egzersiz, ölçüm ya da etiket değişmedi.
+Kalite kapısı format/analyze temiz, **1784 test geçti, 6 opt-in atlandı**.
+Açık: cihazda/ekran görüntüsünde görsel kontrol yapılmadı (uzun çip
+etiketleri, İngilizce, büyük yazı); Ana sayfa ve Gelişim sekmeleri bu
+alanlara göre yeniden düzenlenmedi. Commit/push yok.
+
+**2026-11-15 — RHY-LADDER-01 ritim merdiveni, ezgi seviyeleri, açılış ekranı
+(kod + test):** Kullanıcı kararıyla "Ritim tekrarı" (Egzersizler → Ritim)
+artık `rhythmLadderPatterns` ile 13 seviyedir: her seviyede bir vuruş artar,
+4 → 16 vuruş, hepsi 80 BPM. İlk 7 seviyede (≤ 10 vuruş) noktalar görünür;
+11–16 vuruşta dinlerken/dokunurken ekran boştur, sonuçta karşılaştırma yine
+çizilir. Noktasız seviyelerde pencereler biraz geniştir (eşleşme 160 → 180
+ms, zamanında 50 → 65 ms; sonuçta `beatsHidden` + kullanılan pencereler
+saklanır). Geçiş ölçütü yüzde: yakalanan vuruş / (referans + fazla vuruş);
+çizgi Ayarlar'daki başarı çizgisidir (`passPercent`), noktasız seviyede 10
+puan düşük (en az %60). Tek geçen deneme sonraki seviyeyi açar; alttaki
+düğme "Sonraki seviye" olur ve basınca yeni referans kendiliğinden çalar
+(eski hata: son desende yalnız "Tekrar dinle ve dene" kalıyordu). Ulaşılan
+seviye `TrainerStore.rhythmEchoLevel` ile saklanır. Aksak ritim ve eski
+uygulama yolu (iki temiz deneme ölçütü) değişmedi. "Ezgi tekrarı" 6 → 10
+seviye (kromatik, makam rengi, uzak atlama, yön değiştiren; hepsi 5 nota,
+≤ 1 oktav). Gerçek uygulamada açılışta `LaunchSplash`: 28 maddelik
+"Biliyor muydunuz?" listesinden bir bilgi, ~2,8 sn, dokununca geçer (test
+enjekte edilen store'da kapalı). `dart tool/quality_check.dart`
+format/analyze temiz, **1784 test geçti, 6 opt-in atlandı**. Açık: cihazda
+deneme yapılmadı (dokunma zamanlaması, 16 vuruşun süresi, açılış ekranı
+görünümü); yeni desenler ve ezgiler taslaktır, eğitimci onayı yok; noktasız
+pencereler ve %10 indirim kullanıcı isteğiyle seçilmiş başlangıç değerleridir,
+benchmark yok; bilgi maddeleri eğitimci/editör gözünden geçmedi. Commit/push
+yok.
+
+**2026-11-15 — HUM-06a7 teslim erişim sürekliliği:** Yetkili yorumun
+`authoredAt` zamanı erişim içindeyken teslimin daha sonra yapılabildiği boşluk
+kapatıldı. `HumanReviewServiceCase.deliver`, teslim anında atamanın başlamış,
+henüz sona ermemiş ve iptal edilmemiş olmasını zorunlu tutar; strict snapshot
+restore da erişim sonu/iptal sonrası teslim kanıtını reddeder. Erişim sonu,
+iptal ve bozuk delivered snapshot senaryolarıyla hedefli **23 test geçti**.
+Tam kapı format **528/0**, analyze temiz, **1772 test geçti ve 6 opt-in test
+atlandı**. Bu yerel zaman bağı backend revocation propagation, auth/RBAC,
+trusted persistence, gerçek teslim veya insan yazarlığı kanıtı değildir.
+
+**2026-11-15 — EXAM-SIM-01 konservatuvar denemesi (kod + test) ve akor kayıt
+listesi:** Egzersizler sekmesine `lib_mock_exam` kartı ve
+`lib/trainer/exam/` eklendi. `MockExamScreen` jüri sırasıyla 7 istasyon
+gösterir: tek ses, iki/üç/dört ses, ezgi tekrarı, ritim tekrarı, eser
+seslendirme. Tek ses, ezgi ve ritim mevcut ekranları açar
+(`onRoundFinished`; `SingleToneSessionScreen`'e aynı kanca eklendi). Eser
+istasyonu süre tutar ve öz gözlem işaretletir; kayıt/ölçüm yok. İki/üç/dört
+ses istasyonları "KAYIT BEKLENİYOR" ile kapalıdır; sentetik yedek yok. Deneme
+**not/puan vermez**, yalnız "yapıldı/atlandı" durumu tutar; sonuç saklanmaz,
+XP/seri/ustalık/history'ye yazılmaz. Kaydedilecek 58 akorun önerisi:
+`docs/product/AKOR_KAYIT_LISTESI_2026-11-15.md`. `dart tool/quality_check.dart`
+format/analyze temiz, **1770 test geçti, 6 opt-in atlandı**. Açık: kullanıcı
+piyano kayıtları ve reviewed manifest, eğitimci onayı (liste ve istasyon
+sırası), jüri rubriği/puanlama kararı, tek ses ve ezgi istasyonlarının
+cihazda denenmesi (testte yalnız eser istasyonu ve kapalı istasyonlar
+yüründü), İngilizce/karanlık mod/büyük yazı görsel kontrolü. Commit/push yok.
+
+**2026-11-15 — HUM-06a6 strict vaka snapshot sınırı:**
+`HumanReviewServiceCaseCodec`, vaka durumunu sürümlü ve 16 KiB sınırında JSON
+olarak taşır; unknown/eksik alan, yanlış scalar/enum/UTC, bozuk kronoloji,
+status ile uyuşmayan atama/teslim/reason ve kayıt token'ı kopukluğu fail-closed
+reddedilir. Restore işlemi domain invariant'larını yeniden kurar; parse
+hataları öğrenci/kayıt içeriğini hata metnine taşımaz. Storage gateway'i
+trusted backend yokken kapalıdır. Codec + operasyon hedefli **21 test geçti**;
+tam kapı format **525/0**, analyze temiz, **1766 test geçti ve 6 opt-in test
+atlandı**.
+Bu paket şifreleme, imza/content hash, auth/RBAC, gerçek persistence/audit,
+storage revoke/delete veya insan yazarlığı kanıtı değildir.
+
+**2026-11-15 — iOS IPA 1.0.27+27:** `pubspec.yaml` 1.0.26+26 → 1.0.27+27; önceki IPA `build/ios/ipa-1.0.26+26/`. Kaynak: `ios-kalite-denetimi` dalı (DESIGN-15k–15n dahil). Derlemeden önce `dart tool/quality_check.dart` geçti (1759 test, 6 skip). `flutter build ipa --release --dart-define-from-file=<beta + SUPABASE_URL/KEY publishable> --export-options-plist=build/ios/ExportOptions-1.0.27.plist` exit 0; tanım dosyası geçiciydi ve derlemeden sonra silindi. `build/ios/ipa/Vocalart.ipa` 36907187 byte, SHA-256 `c9b149ddac99711692d6f47ddefc5c565233b5f76bc749524b5009f3e6bf1614`. `verify_ios_ipa.py`: geçti — 1.0.27 (27), imza doğrulandı, ekip L3Z9U2B39K. Upload, TestFlight ve fiziksel cihaz denemesi yapılmadı.
+
+**2026-11-15 — DESIGN-15n sıralama satırında sağdaki değer seçili sıralamayı izler (kod + test):** Ses aralığı sıralamasında sağdaki serif değer ve altındaki etiket artık seçili sıralamaya göre değişir: Eşleşme → puan, Genişlik → yarım ses sayısı, En tiz → en tiz nota, En pes → en pes nota. Sağda gösterilen bilgi alt satırdan çıkar; eşleşme dışı sıralamalarda "Eşleşme N" alt satıra geri gelir (`rangeScoreLabel` geri eklendi). `range_board_test` sağdaki değeri iki sıralamada doğruluyor. Doğrulama: `dart tool/quality_check.dart` format/analyze temiz, **1759 test geçti, 6 opt-in atlandı**; koro turu 33 ve 35 gözle görüldü. Sınırlar DESIGN-15k ile aynı (cihaz, karanlık mod, büyük yazı, İngilizce bakılmadı).
+
 **2026-11-15 — DESIGN-15m sıralama satırı (kod + test):** Kullanıcı isteğiyle Ses aralığı sıralaması satırı Figma 89'a göre düzenlendi: solda DM Serif sıra numarası (birinci mor), ortada ad ve parti · aralık · yarım ses, sağda serif eşleşme puanı ve altında "Eşleşme" etiketi. `ChoirRow` yeni `leading` parametresi aldı; başlık artık "1. Ece" değil yalnız ad, puan alt satırdan sağa taşındı; kullanılmayan `rangeScoreLabel` silindi. `range_board_test` sıra numarasını satır içinde ayrı metin olarak bekliyor. Doğrulama: `dart tool/quality_check.dart` format/analyze temiz, **1759 test geçti, 6 opt-in atlandı**; koro ekran turu 33, 35, 36 gözle görüldü. Sınır: sağdaki değer her sıralamada eşleşme puanıdır; "Genişlik / En tiz / En pes" sıralamasında sıralama ölçütü alt satırda kalır. Simülatör/gerçek cihaz, karanlık mod, büyük yazı, İngilizce düzen bakılmadı. Push/deploy yok.
 
 **2026-11-15 — DESIGN-15l denetimde ertelenen üç görsel fark (kod + test):** Kullanıcı isteğiyle DESIGN-15k'da bilerek bırakılanlar giderildi. (1) Kaynaklar arama kutusu diğer koro alanları gibi ince çerçeveli (çerçevesiz geçersiz kılma kaldırıldı). (2) Yeni `TT.serifTitle` (DM Serif 30): onboarding sonucu "Planın kuruldu" ve ders akışı başlıkları (tanıtım slaytı, ders özeti, dinle, söyle; `lesson_flow.dart` 5 başlık) sınav sorusu ve onboarding sorularıyla aynı serif. (3) Lig hedef kartında büyük "27 / 40"ın altındaki "27 / 40 gün" tekrarı kaldırıldı; kullanılmayan `leagueProgress` metni silindi, `league_test` büyük sayıyı bekliyor. Doğrulama: `dart tool/quality_check.dart` format/analyze temiz, **1759 test geçti, 6 opt-in atlandı**; ekran turu yeniden üretildi (0 atlanan adım) ve değişen 7 kare gözle görüldü. Sınırlar DESIGN-15k ile aynı: simülatör/gerçek cihaz, karanlık mod, büyük yazı, İngilizce düzen bakılmadı. Hâlâ dokunulmadı: sıralama satırında serif sıra/sağ skor (başlık metnine bağlı testler). Push/deploy yok.
@@ -2051,7 +2174,7 @@ Durum sözlüğü: **Planlandı → Geliştiriliyor → Kod-test tamamlandı →
 | J. Sonuçlar / gelişim | Geliştiriliyor | Sonuç v2 + katı `fromJson`; **yerel geçmiş (CORE-05): attempt ID tekilleştirme, çakışmada üzerine yazmama, açık kapasite, seri atomik yazma, bozuk dosyayı koruma; geçmiş ekranı (aynı cohort'ta ≥3 geçerli deneme yoksa “bilinmiyor”), tek/toplu silme**; ritim sonuçları `touch` kaynağıyla kaydediliyor | Upload/consent kısmı (DATA-03, backend) | — |
 | K. Offline / hesap / backend | Geliştiriliyor | Atomik yerel JSON store + misafir profil + yerel sonuç geçmişi; DATA-03b tek-commit toplu import, attempt-id dedup/conflict ve kapasite raporu (tamamen offline) | Backend ADR (DATA-01), sync/outbox (DATA-02), sunucu consent/upload | Backend hesabı/maliyet onayı |
 | L. AI koç | Geliştiriliyor | **Girdi/çıktı sözleşmesi, katı doğrulayıcı, zaman aşımı + yedek, 12 yerel eval (AI-02a); canlı çağrı yok** | AI-01 sunucu gateway, AI-03 gerçek model eval, UI bağlantısı | Ücretli API onayı, gateway |
-| M. Plus eğitimci | Geliştiriliyor | HUMAN_REVIEW tasarımı; HUM-01a uzmanlık doğrulama sınırı; HUM-02a yerel draft/önizleme; HUM-03a in-memory hak ledger + HUM-03a2 taslak/hak/triage bağı; HUM-04a atama/yorum + HUM-04a2 qualification bağlı authorization; HUM-05a öğrenci teslim/açıklama/push + HUM-05a2 yetkili teslim bağı; HUM-06a hizmet operasyonları/QA/itiraz + HUM-06a2 yetkili teslim bağı + HUM-06a3 başvuru hedefi + HUM-06a4 vaka/atama sürekliliği + HUM-06a5 kayıt/atama sürekliliği; HUM-07a kapasite/birim maliyet stres kapısı | HUM-01b, HUM-02b, HUM-03b, HUM-04b, HUM-05b, HUM-06b, HUM-07b | Backend kimlik/yetki/audit, gerçek doğrulayıcı/eğitimci kapasitesi ve QA, kayıt/silme, hukuk/fiyat onayı, notification transport, kalıcı transaction/ödeme |
+| M. Plus eğitimci | Geliştiriliyor | HUMAN_REVIEW tasarımı; HUM-01a uzmanlık doğrulama sınırı; HUM-02a yerel draft/önizleme; HUM-03a in-memory hak ledger + HUM-03a2 taslak/hak/triage bağı; HUM-04a atama/yorum + HUM-04a2 qualification bağlı authorization; HUM-05a öğrenci teslim/açıklama/push + HUM-05a2 yetkili teslim bağı; HUM-06a hizmet operasyonları/QA/itiraz + HUM-06a2 yetkili teslim bağı + HUM-06a3 başvuru hedefi + HUM-06a4 vaka/atama sürekliliği + HUM-06a5 kayıt/atama sürekliliği + HUM-06a6 strict snapshot/restore sınırı + HUM-06a7 teslim erişim sürekliliği; HUM-07a kapasite/birim maliyet stres kapısı | HUM-01b, HUM-02b, HUM-03b, HUM-04b, HUM-05b, HUM-06b, HUM-07b | Backend kimlik/yetki/audit, gerçek doğrulayıcı/eğitimci kapasitesi ve QA, kayıt/silme, hukuk/fiyat onayı, notification transport, kalıcı transaction/ödeme |
 | N. İleri konservatuvar | Planlandı | — | CONS-03–05 | Güncel resmî kaynak, eğitimci rubriği |
 | O. Koro | Planlandı | Route politikası: hoparlörde rehberli parti desteklenmez | CHOIR-01–05 | Kulaklıklı cihaz spike, eğitimci |
 | P. Abonelik / haklar | Planlandı | Ayarlarda “satın alma yok” bilgisi | PAY-01–03 | Mağaza hesabı, sandbox, canlı ödeme onayı |

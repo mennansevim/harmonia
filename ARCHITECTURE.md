@@ -477,6 +477,27 @@ eski revizyonda yazılmış veya paralel kayda bağlı yorum nesnesi zincire
 giremez. Token content hash değildir; gerçek storage object/version, özel
 playback authorization, revoke/delete propagation ve audit HUM-06b kapısıdır.
 
+### HUM-06a6 strict vaka snapshot sınırı (2026-11-15)
+
+`HumanReviewServiceCaseCodec` sabit schema/kind ve exact key setiyle en fazla
+16 KiB JSON kabul eder. Decode, private constructor'a doğrudan veri basmaz;
+`HumanReviewServiceCase.restore` token, UTC/kronoloji, status'a göre assignment
+completeness, recording continuity, access içi deadline, terminal reason ve
+delivery evidence invariant'larını yeniden doğrular. Parser ve domain hataları
+tek generic `FormatException` olur; kaynak JSON hata metnine eklenmez. Codec
+şifreleme, MAC/imza veya content hash sağlamaz. Gerçek persistence, RBAC,
+outbox/audit ve revoke/delete HUM-06b kapısıdır; yerel gateway fail-closed.
+
+### HUM-06a7 teslim erişim sürekliliği (2026-11-15)
+
+Atama erişimi yalnız yorumun yazıldığı anda değil, öğrenci tesliminin oluştuğu
+anda da etkin olmalıdır. `HumanReviewServiceCase.deliver`, `deliveredAt`
+değerini assignment başlangıcı, exclusive `accessUntil` ve varsa exclusive
+`revokedAt` sınırlarıyla yeniden doğrular. Snapshot restore aynı invariant'ı
+uygular; böylece erişim bittikten sonra üretilmiş delivered state kalıcı
+durummuş gibi yüklenemez. Bu kontrol yalnız taşınan zaman snapshot'ına dayanır;
+backend'deki sonradan revocation, saat güveni, RBAC ve audit HUM-06b kapısıdır.
+
 ### HUM-07a kapasite ve ekonomi sınırı (2026-11-11)
 
 `HumanReviewCapacityAssumptions/Report`, aylık talebi subscriber × credit ×

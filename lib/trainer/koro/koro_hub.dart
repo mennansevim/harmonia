@@ -8,11 +8,13 @@ import '../app/scope.dart';
 import '../domain/curriculum.dart';
 import '../domain/music.dart';
 import '../domain/trainers.dart';
+import '../exam/mock_exam_screen.dart';
 import '../learn/skill_screen.dart';
 import '../prepare/breath_screen.dart';
 import '../settings/settings_tab.dart';
 import '../stats/stats_tab.dart';
 import '../ui/kit.dart';
+import '../../domain/content/rhythm_patterns.dart';
 import 'aksak_patterns.dart';
 import 'clap_rhythm.dart';
 import 'melody_echo.dart';
@@ -35,16 +37,33 @@ class KoroHub extends StatefulWidget {
   State<KoroHub> createState() => _KoroHubState();
 }
 
-enum _Category { all, warmup, ear, voice, rhythm, parts }
+/// The main areas of the library (user decision 2026-11-15). The choir has
+/// its own app mode and is not listed here.
+enum _Category { all, voice, ear, exam }
 
 extension on _Category {
   String get label => switch (this) {
     _Category.all => tr('Tümü', 'All'),
-    _Category.warmup => tr('Isınma', 'Warm-up'),
-    _Category.ear => tr('Kulak', 'Ear'),
-    _Category.voice => tr('Ses', 'Voice'),
-    _Category.rhythm => tr('Ritim', 'Rhythm'),
-    _Category.parts => tr('Çok sesli', 'Parts'),
+    _Category.ear => tr('Kulak ve Solfej', 'Ear & Solfège'),
+    _Category.voice => tr('Ses Akademisi', 'Voice Academy'),
+    _Category.exam => tr('Sınav Hazırlık', 'Exam Prep'),
+  };
+
+  /// What the area holds, under its heading.
+  String get about => switch (this) {
+    _Category.all => '',
+    _Category.ear => tr(
+      'Nota, aralık, akor, ezgi ve ritim',
+      'Notes, intervals, chords, melody and rhythm',
+    ),
+    _Category.voice => tr(
+      'Nefes, ses aralığı ve doğru perde',
+      'Breath, vocal range and singing in tune',
+    ),
+    _Category.exam => tr(
+      'Konservatuvar sınavına hazırlık',
+      'Getting ready for the conservatory exam',
+    ),
   };
 }
 
@@ -126,7 +145,7 @@ class _KoroHubState extends State<KoroHub> {
     return [
       _Exercise(
         key: const Key('lib_breath'),
-        category: _Category.warmup,
+        category: _Category.voice,
         icon: Ic.wind,
         title: tr('Nefes', 'Breath'),
         subtitle: tr(
@@ -163,7 +182,7 @@ class _KoroHubState extends State<KoroHub> {
         onTap: () => _push(const SingleToneSessionScreen(), legacy: true),
       ),
       _Exercise(
-        category: _Category.voice,
+        category: _Category.ear,
         icon: Ic.music2,
         title: tr('Ezgi tekrarı', 'Melody echo'),
         subtitle: tr(
@@ -175,7 +194,7 @@ class _KoroHubState extends State<KoroHub> {
         onTap: () => _push(const MelodyEchoScreen(), deviceOnly: true),
       ),
       _Exercise(
-        category: _Category.rhythm,
+        category: _Category.ear,
         icon: Ic.pointer,
         title: tr('Ritim tekrarı', 'Rhythm echo'),
         subtitle: tr(
@@ -184,12 +203,32 @@ class _KoroHubState extends State<KoroHub> {
         ),
         tag: draft,
         lab: true,
-        onTap: () =>
-            _push(RhythmImitationScreen(history: scope.history), legacy: true),
+        onTap: () => _push(
+          RhythmImitationScreen(
+            history: scope.history,
+            passPercent: store.passPercent,
+            initialPatternId:
+                rhythmLadderPatterns[store.rhythmEchoLevel.clamp(
+                      0,
+                      rhythmLadderPatterns.length - 1,
+                    )]
+                    .exercise
+                    .exercise
+                    .id,
+            onLevelPassed: (index) {
+              if (index + 1 > store.rhythmEchoLevel &&
+                  index + 1 < rhythmLadderPatterns.length) {
+                store.rhythmEchoLevel = index + 1;
+                store.save();
+              }
+            },
+          ),
+          legacy: true,
+        ),
       ),
       _Exercise(
         key: const Key('koro_clap'),
-        category: _Category.rhythm,
+        category: _Category.ear,
         icon: Ic.hand,
         title: tr('Alkışla ritim', 'Clap the rhythm'),
         subtitle: tr(
@@ -202,7 +241,7 @@ class _KoroHubState extends State<KoroHub> {
       ),
       _Exercise(
         key: const Key('koro_aksak'),
-        category: _Category.rhythm,
+        category: _Category.ear,
         icon: Ic.chartLine,
         title: tr('Aksak ritim', 'Odd-metre rhythm'),
         subtitle: tr(
@@ -222,7 +261,7 @@ class _KoroHubState extends State<KoroHub> {
       ),
       _Exercise(
         key: const Key('koro_voices'),
-        category: _Category.parts,
+        category: _Category.ear,
         icon: Ic.layers,
         title: tr('Kaç ses duyuyorsun?', 'How many voices do you hear?'),
         subtitle: tr(
@@ -233,7 +272,7 @@ class _KoroHubState extends State<KoroHub> {
         onTap: () => _push(const VoiceCountScreen()),
       ),
       _Exercise(
-        category: _Category.parts,
+        category: _Category.exam,
         icon: Ic.piano,
         title: tr('2 / 3 / 4 sesli tekrar', '2 / 3 / 4-part echo'),
         subtitle: tr(
@@ -282,6 +321,10 @@ class _KoroHubState extends State<KoroHub> {
       for (final e in shown)
         if (e.lab) e,
     ];
+    // The range test and the mock exam are cards, not grid items.
+    bool cardOf(_Category c) =>
+        q.isEmpty &&
+        (c == _Category.voice || c == _Category.exam || c == _Category.all);
     return Scaffold(
       backgroundColor: TC.canvas,
       body: SafeArea(
@@ -331,23 +374,47 @@ class _KoroHubState extends State<KoroHub> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
                 children: [
-                  if (q.isEmpty &&
-                      (_category == _Category.all ||
-                          _category == _Category.voice)) ...[
-                    const SizedBox(height: 8),
-                    _RangeCard(
-                      rangeText: rangeText,
-                      onTap: () => _push(const RangeTestScreen()),
-                    ),
-                  ],
-                  if (shown.isEmpty) ...[
+                  if (shown.isEmpty && !cardOf(_category)) ...[
                     _Section(_sectionTitle, _countLabel(0)),
                     const _Empty(),
                   ],
-                  if (ready.isNotEmpty) ...[
-                    _Section(_sectionTitle, _countLabel(ready.length)),
-                    _Grid(ready),
-                  ],
+                  // One block per main area: its heading, its card (range
+                  // test, mock exam) and its ready exercises.
+                  for (final area in _Category.values.skip(1))
+                    if ((_category == _Category.all || _category == area) &&
+                        (cardOf(area) ||
+                            ready.any((e) => e.category == area))) ...[
+                      _Section(
+                        area.label,
+                        _category == _Category.all
+                            ? ''
+                            : _countLabel(
+                                ready.where((e) => e.category == area).length,
+                              ),
+                        key: Key('area_${area.name}'),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Text(area.about, style: TT.small),
+                      ),
+                      if (q.isEmpty && area == _Category.exam) ...[
+                        _MockExamCard(
+                          onTap: () => _push(const MockExamScreen()),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                      if (q.isEmpty && area == _Category.voice) ...[
+                        _RangeCard(
+                          rangeText: rangeText,
+                          onTap: () => _push(const RangeTestScreen()),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                      _Grid([
+                        for (final e in ready)
+                          if (e.category == area) e,
+                      ]),
+                    ],
                   if (lab.isNotEmpty) ...[
                     _Section(
                       tr('Laboratuvar', 'Lab'),
@@ -534,6 +601,51 @@ class _CategoryChip extends StatelessWidget {
 
 /// Wide coral card on top: the (experimental) range test and its last
 /// result.
+class _MockExamCard extends StatelessWidget {
+  const _MockExamCard({required this.onTap});
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => AppCard(
+    key: const Key('lib_mock_exam'),
+    padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+    onTap: onTap,
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                trCaps(tr('Deneme sınavı · puansız', 'Mock exam · unscored')),
+                style: TT.caps.copyWith(
+                  color: TC.primary,
+                  fontSize: 9,
+                  letterSpacing: 1.2,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                tr('Konservatuvar denemesi', 'Conservatory mock exam'),
+                style: TT.title.copyWith(fontSize: 16),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                tr(
+                  'Tek ses, çok ses, ezgi, ritim ve eser; jüri sırasıyla',
+                  'Single note, chords, melody, rhythm and piece; in jury '
+                      'order',
+                ),
+                style: TT.small,
+              ),
+            ],
+          ),
+        ),
+        const Icon(Ic.graduationCap, color: TC.primary),
+      ],
+    ),
+  );
+}
+
 class _RangeCard extends StatelessWidget {
   const _RangeCard({required this.rangeText, required this.onTap});
   final String? rangeText;

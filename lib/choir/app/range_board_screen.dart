@@ -144,10 +144,15 @@ class _RangeBoardScreenState extends State<RangeBoardScreen> {
               ),
             ),
             title: s.member.displayName,
+            // The right side carries the value the board is sorted by; the
+            // line under the name keeps the rest.
             subtitle: [
               if (s.member.part != null) text.partName(s.member.part!),
               '${_note(s.result.lowMidi)}–${_note(s.result.highMidi)}',
-              text.rangeSemitones(s.result.semitones),
+              if (_sort != RangeSort.width)
+                text.rangeSemitones(s.result.semitones),
+              if (_sort != RangeSort.match)
+                text.rangeScoreLabel(s.result.matchScore),
             ].join(' · '),
             trailing: Padding(
               padding: const EdgeInsets.only(left: 10),
@@ -155,11 +160,17 @@ class _RangeBoardScreenState extends State<RangeBoardScreen> {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    '${s.result.matchScore}',
+                    switch (_sort) {
+                      RangeSort.match => '${s.result.matchScore}',
+                      RangeSort.width => '${s.result.semitones}',
+                      RangeSort.highest => _note(s.result.highMidi),
+                      RangeSort.lowest => _note(s.result.lowMidi),
+                    },
+                    key: Key('range_value_${s.member.userId}'),
                     style: TT.display.copyWith(fontSize: 22, height: 1.1),
                   ),
                   Text(
-                    text.rangeSortName(RangeSort.match),
+                    text.rangeSortName(_sort),
                     style: TT.small.copyWith(fontSize: 11, color: TC.muted),
                   ),
                 ],

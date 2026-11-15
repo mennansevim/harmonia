@@ -73,6 +73,164 @@ final class HumanReviewServiceCase {
     );
   }
 
+  /// Restores a trusted-shape snapshot while rechecking workflow invariants.
+  ///
+  /// This does not authenticate the snapshot or make persistence trustworthy;
+  /// callers must still provide integrity, authorization and audit controls.
+  factory HumanReviewServiceCase.restore({
+    required String caseToken,
+    required String requestToken,
+    required String recordingToken,
+    required HumanReviewGoal goal,
+    required DateTime createdAt,
+    required HumanReviewServiceStatus status,
+    required int recordingRevision,
+    required bool qaRequired,
+    required DateTime lastTransitionAt,
+    String? educatorToken,
+    String? assignmentToken,
+    String? assignmentRecordingToken,
+    String? qualificationToken,
+    DateTime? assignmentAssignedAt,
+    DateTime? assignmentAccessUntil,
+    DateTime? assignmentRevokedAt,
+    DateTime? dueAt,
+    String? reason,
+    DateTime? deliveredAt,
+    String? deliveryToken,
+  }) {
+    final normalizedCaseToken = _token(caseToken);
+    final normalizedRequestToken = _token(requestToken);
+    final normalizedRecordingToken = _token(recordingToken);
+    _requireUtc(createdAt, 'createdAt');
+    _requireUtc(lastTransitionAt, 'lastTransitionAt');
+    if (recordingRevision < 1 || recordingRevision > 10000) {
+      throw ArgumentError.value(recordingRevision, 'recordingRevision');
+    }
+    if (lastTransitionAt.isBefore(createdAt)) {
+      throw StateError('Last transition cannot predate case creation');
+    }
+
+    final normalizedEducator = educatorToken == null
+        ? null
+        : _token(educatorToken);
+    final normalizedAssignment = assignmentToken == null
+        ? null
+        : _token(assignmentToken);
+    final normalizedAssignmentRecording = assignmentRecordingToken == null
+        ? null
+        : _token(assignmentRecordingToken);
+    final normalizedQualification = qualificationToken == null
+        ? null
+        : _token(qualificationToken);
+    final normalizedDelivery = deliveryToken == null
+        ? null
+        : _token(deliveryToken);
+    final normalizedReason = reason == null
+        ? null
+        : _text(reason, maxLength: 300);
+
+    final assignmentRequired =
+        status == HumanReviewServiceStatus.assigned ||
+        status == HumanReviewServiceStatus.reviewing ||
+        status == HumanReviewServiceStatus.delivered;
+    final assignmentValues = <Object?>[
+      normalizedEducator,
+      normalizedAssignment,
+      normalizedAssignmentRecording,
+      normalizedQualification,
+      assignmentAssignedAt,
+      assignmentAccessUntil,
+      dueAt,
+    ];
+    if (assignmentRequired
+        ? assignmentValues.any((value) => value == null)
+        : assignmentValues.any((value) => value != null) ||
+              assignmentRevokedAt != null) {
+      throw StateError('Assignment snapshot does not match case status');
+    }
+    if (assignmentRequired) {
+      _requireUtc(assignmentAssignedAt!, 'assignmentAssignedAt');
+      _requireUtc(assignmentAccessUntil!, 'assignmentAccessUntil');
+      _requireUtc(dueAt!, 'dueAt');
+      if (!assignmentAccessUntil.isAfter(assignmentAssignedAt) ||
+          normalizedAssignmentRecording != normalizedRecordingToken) {
+        throw StateError('Assignment snapshot is inconsistent');
+      }
+      if (assignmentRevokedAt != null) {
+        _requireUtc(assignmentRevokedAt, 'assignmentRevokedAt');
+        if (assignmentRevokedAt.isBefore(assignmentAssignedAt)) {
+          throw StateError('Assignment revocation predates assignment');
+        }
+      }
+      final accessEnd =
+          assignmentRevokedAt == null ||
+              assignmentAccessUntil.isBefore(assignmentRevokedAt)
+          ? assignmentAccessUntil
+          : assignmentRevokedAt;
+      if (!dueAt.isAfter(assignmentAssignedAt) || dueAt.isAfter(accessEnd)) {
+        throw StateError('Due date is outside assignment access');
+      }
+      if (lastTransitionAt.isBefore(assignmentAssignedAt)) {
+        throw StateError('Case transition predates assignment');
+      }
+    }
+
+    final delivered = status == HumanReviewServiceStatus.delivered;
+    if (delivered) {
+      if (deliveredAt == null || normalizedDelivery == null) {
+        throw StateError('Delivered case requires delivery evidence');
+      }
+      _requireUtc(deliveredAt, 'deliveredAt');
+      if (deliveredAt != lastTransitionAt) {
+        throw StateError('Delivery time must be the latest transition');
+      }
+      if (deliveredAt.isBefore(assignmentAssignedAt!) ||
+          !deliveredAt.isBefore(assignmentAccessUntil!) ||
+          (assignmentRevokedAt != null &&
+              !deliveredAt.isBefore(assignmentRevokedAt))) {
+        throw StateError('Delivery occurred outside assignment access');
+      }
+    } else if (deliveredAt != null || normalizedDelivery != null) {
+      throw StateError('Undelivered case cannot carry delivery evidence');
+    }
+
+    final reasonRequired =
+        status == HumanReviewServiceStatus.needsRerecord ||
+        status == HumanReviewServiceStatus.waitlisted ||
+        status == HumanReviewServiceStatus.accessWithdrawn ||
+        status == HumanReviewServiceStatus.cancelled;
+    if (reasonRequired && normalizedReason == null) {
+      throw StateError('Case status requires a bounded reason');
+    }
+    if (status == HumanReviewServiceStatus.triage && normalizedReason != null) {
+      throw StateError('Triage case cannot carry a stale reason');
+    }
+
+    return HumanReviewServiceCase._(
+      caseToken: normalizedCaseToken,
+      requestToken: normalizedRequestToken,
+      recordingToken: normalizedRecordingToken,
+      goal: goal,
+      createdAt: createdAt,
+      status: status,
+      recordingRevision: recordingRevision,
+      qaRequired: qaRequired,
+      educatorToken: normalizedEducator,
+      assignmentToken: normalizedAssignment,
+      assignmentRecordingToken: normalizedAssignmentRecording,
+      qualificationToken: normalizedQualification,
+      assignmentAssignedAt: assignmentAssignedAt,
+      assignmentAccessUntil: assignmentAccessUntil,
+      assignmentRevokedAt: assignmentRevokedAt,
+      dueAt: dueAt,
+      lastTransitionAt: lastTransitionAt,
+      reason: normalizedReason,
+      deliveredAt: deliveredAt,
+      deliveryToken: normalizedDelivery,
+    );
+  }
+
   final String caseToken;
   final String requestToken;
   final String recordingToken;
@@ -313,6 +471,13 @@ final class HumanReviewServiceCase {
     }
     if (!_matchesAssignment(delivery.feedback.assignment)) {
       throw StateError('Delivery assignment does not match the service case');
+    }
+    if (assignmentAssignedAt == null ||
+        assignmentAccessUntil == null ||
+        at.isBefore(assignmentAssignedAt!) ||
+        !at.isBefore(assignmentAccessUntil!) ||
+        (assignmentRevokedAt != null && !at.isBefore(assignmentRevokedAt!))) {
+      throw StateError('Delivery requires active assignment access');
     }
     return _copy(
       status: HumanReviewServiceStatus.delivered,

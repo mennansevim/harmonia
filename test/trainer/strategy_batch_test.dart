@@ -25,12 +25,25 @@ void main() {
       200,
       scrollable: list,
     );
-    final lab = tester.getTopLeft(find.byKey(const Key('lib_lab'))).dy;
     expect(find.text('6 egzersiz'), findsOneWidget);
-    // Ready work is above the heading, unfinished work below it.
-    expect(
-      tester.getTopLeft(find.byKey(const Key('koro_voices'))).dy,
-      lessThan(lab),
+    // Ready work is above the heading (scrolling back up finds it),
+    // unfinished work below it.
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('koro_voices')),
+      -200,
+      scrollable: list,
+    );
+    for (final area in ['area_ear', 'area_voice']) {
+      await tester.scrollUntilVisible(
+        find.byKey(Key(area)),
+        -200,
+        scrollable: list,
+      );
+    }
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('area_exam')),
+      200,
+      scrollable: list,
     );
     await tester.scrollUntilVisible(
       find.text('YAKINDA'),

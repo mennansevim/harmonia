@@ -12,6 +12,7 @@ class RhythmPattern {
     required this.description,
     required this.exercise,
     this.review = ContentReviewStatus.draftAwaitingEducator,
+    this.showsBeats = true,
   }) {
     if (exercise.exercise.skill != Skill.rhythm) {
       throw ArgumentError('Rhythm pattern must bind a rhythm exercise');
@@ -25,6 +26,10 @@ class RhythmPattern {
   final String description;
   final ConfiguredExercise exercise;
   final ContentReviewStatus review;
+
+  /// False on the upper ladder levels: no beat dots while listening or
+  /// tapping (echo by ear), scored with the slightly wider blind windows.
+  final bool showsBeats;
 }
 
 RhythmPattern _draft(
@@ -34,9 +39,12 @@ RhythmPattern _draft(
   List<double> beats, {
   double bpm = 80,
   int difficulty = 1,
+  bool showsBeats = true,
+  int maxReferencePlays = 3,
 }) => RhythmPattern(
   title: title,
   description: description,
+  showsBeats: showsBeats,
   exercise: ConfiguredExercise(
     exercise: Exercise(
       id: id,
@@ -50,7 +58,7 @@ RhythmPattern _draft(
       notes: const [],
       rhythmOnsetsBeats: beats,
       tempoBpm: bpm,
-      maxReferencePlays: 3,
+      maxReferencePlays: maxReferencePlays,
     ),
   ),
 );
@@ -83,6 +91,84 @@ List<RhythmPattern> _buildDraftRhythm() => List.unmodifiable([
     difficulty: 2,
   ),
 ]);
+
+/// Rhythm echo ladder (user decision 2026-11-15): one level per beat count,
+/// 4 to 16 beats, easy to hard, then a single-listen master round. Beat dots show up to the middle level
+/// ([rhythmLadderLastGuidedBeats] beats); above it the screen stays empty.
+/// Developer drafts like the rest: NOT educator-approved content. The first
+/// two levels are the existing drafts, so earlier history still applies.
+const rhythmLadderLastGuidedBeats = 10;
+
+final _ladderByLang = <String, List<RhythmPattern>>{};
+
+List<RhythmPattern> get rhythmLadderPatterns =>
+    _ladderByLang[Lang.code] ??= _buildLadder();
+
+const _ladderBeats = <List<double>>[
+  [0, 1, 2, 2.5, 3, 4],
+  [0, 0.5, 1, 2, 2.5, 3, 4],
+  [0, 1, 1.5, 2, 3, 4, 4.5, 5],
+  [0, 0.5, 1, 2, 3, 3.5, 4, 5, 6],
+  [0, 1, 1.5, 2, 2.5, 3, 4, 5, 5.5, 6],
+  [0, 1, 1.5, 2.5, 3, 4, 4.5, 5, 6, 6.5, 7],
+  [0, 0.5, 1, 2, 2.5, 3.5, 4, 5, 5.5, 6, 7, 8],
+  [0, 1, 1.5, 2, 3, 3.5, 4.5, 5, 6, 6.5, 7, 7.5, 8],
+  [0, 0.5, 1, 1.5, 2, 3, 3.5, 4, 5, 5.5, 6.5, 7, 8, 9],
+  [0, 1, 1.5, 2.5, 3, 4, 4.5, 5, 5.5, 6, 7, 7.5, 8.5, 9, 10],
+  [0, 0.5, 1, 2, 2.5, 3.5, 4, 5, 5.5, 6, 6.5, 7, 8, 8.5, 9.5, 10],
+];
+
+/// Master round after the 16-beat level: 10 to 16 beats again, denser
+/// off-beat entries, no dots and a single listen.
+const _masterBeats = <List<double>>[
+  [0, 0.5, 1.5, 2, 3, 3.5, 4.5, 5, 6, 7],
+  [0, 1, 1.5, 2.5, 3, 3.5, 4.5, 5, 5.5, 6.5, 7],
+  [0, 0.5, 1.5, 2, 2.5, 3.5, 4, 5, 5.5, 6.5, 7, 8],
+  [0, 1, 1.5, 2.5, 3, 3.5, 4, 5, 5.5, 6.5, 7, 7.5, 8],
+  [0, 0.5, 1, 2, 2.5, 3.5, 4, 4.5, 5.5, 6, 7, 7.5, 8.5, 9],
+  [0, 1, 1.5, 2.5, 3, 3.5, 4.5, 5, 5.5, 6, 7, 7.5, 8.5, 9, 10],
+  [0, 0.5, 1.5, 2, 2.5, 3.5, 4, 4.5, 5.5, 6, 6.5, 7.5, 8, 8.5, 9.5, 10],
+];
+
+List<RhythmPattern> _buildLadder() {
+  final drafts = draftRhythmPatterns;
+  return List.unmodifiable([
+    drafts[0],
+    drafts[1],
+    for (final beats in _ladderBeats)
+      _draft(
+        'ladder-rhythm-${beats.length}',
+        tr('${beats.length} vuruş', '${beats.length} beats'),
+        beats.length <= rhythmLadderLastGuidedBeats
+            ? tr(
+                'Dörtlük ve sekizlik karışık ${beats.length} vuruş.',
+                '${beats.length} beats mixing quarters and eighths.',
+              )
+            : tr(
+                'Noktasız: ${beats.length} vuruşu yalnız kulağınla tekrar et.',
+                'No dots: echo ${beats.length} beats by ear alone.',
+              ),
+        beats,
+        // After the two drafts (difficulty 1), so the easy→hard order is
+        // the beat count.
+        difficulty: beats.length,
+        showsBeats: beats.length <= rhythmLadderLastGuidedBeats,
+      ),
+    for (final beats in _masterBeats)
+      _draft(
+        'ladder-rhythm-master-${beats.length}',
+        tr('Usta · ${beats.length} vuruş', 'Master · ${beats.length} beats'),
+        tr(
+          'Tek dinleme, noktasız: senkoplu ${beats.length} vuruş.',
+          'One listen, no dots: ${beats.length} syncopated beats.',
+        ),
+        beats,
+        difficulty: 100 + beats.length,
+        showsBeats: false,
+        maxReferencePlays: 1,
+      ),
+  ]);
+}
 
 /// Deterministic easy→hard key, derived only from the pattern's own data:
 /// the authored difficulty tag, then syncopated entries (an off-beat onset

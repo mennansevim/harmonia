@@ -1,5 +1,40 @@
 # Resonia — Model devir ve genel işleyiş notu
 
+**2026-11-15 PRO-01:** Konumlandırma kararı: sınav hazırlığı ana vaat, Pro
+onun etrafında; genel kulak eğitimi ücretsiz; koro ayrı paket. Sınır
+`ProPlan` (`trainer/domain/pro_plan.dart`) içinde ve `gateEnabled` kapalı.
+Akor kayıtları + eğitimci onayı + kullanıcının ödeme yetkisi olmadan kapıyı
+açma, ekranlara kilit bağlama, fiyat ilan etme. Fiyat henüz karar değil.
+
+**2026-11-15 MEL-LADDER-02:** Ezgi referansı artık 3–8 nota
+(`DiagnosticMelodyReference.maxNotes`); ezgi tekrarı 14 seviye, 6+ notada
+dinleme penceresi 9 sn. Daha uzun ezgi eklemeden önce analizörün 10 sn kayıt
+sınırını hesaba kat (nota başına 800 ms). Uzun ezgiler gerçek sesle
+doğrulanmadı; sentetik/fake testle geçmiş sayma.
+
+**2026-11-15 RHY-LADDER-01:** "Ritim tekrarı" merdiven modunda çalışır
+(`RhythmImitationScreen.passPercent` verilince): `rhythmLadderPatterns` 4–16
+vuruş, tek geçen deneme sonraki seviyeyi açar, 10 vuruştan sonra noktalar
+gizli ve pencereler 180/65 ms. Aksak ritim ve `draftRhythmPatterns` yolu eski
+iki-temiz-deneme ölçütünde kalır; ikisini karıştırma. Yeni desen eklerken en
+kısa aralık 2×180 ms'den geniş kalmalı (test yakalar). Açılış `LaunchSplash`
+yalnız gerçek uygulamada açık. Cihaz denemesi ve eğitimci onayı yok.
+
+**2026-11-15 HUM-06a7:** Service-case teslimi artık yalnız yorum yazarlık
+zamanını değil `deliveredAt` anındaki assignment erişimini de doğrular.
+`accessUntil` veya `revokedAt` sonrasında teslim operasyonu ve delivered
+snapshot restore fail-closed. Hedefli 23 test; tam kapı format 528/0, analyze
+temiz, 1772 test + 6 opt-in skip. Bu yerel zaman bağı backend revocation,
+auth/RBAC, trusted persistence, gerçek teslim veya insan yazarlığı değildir.
+
+**2026-11-15 HUM-06a6:** `human_review_case_codec.dart`, service-case
+snapshot'ını schema v1/exact key/16 KiB sınırıyla taşır. Restore assignment,
+recording, chronology, reason ve delivery invariant'larını tekrar doğrular;
+malformed source generic hata verir. Storage gateway backend yokken kapalıdır.
+7 codec + 14 operasyon testi hedefli geçti; tam kapı format 525/0, analyze
+temiz, 1766 test + 6 opt-in skip. Bunu auth, imza/content hash, trusted
+persistence, revoke/delete, audit veya insan yazarlığı sayma.
+
 **2026-11-14 HUM-06a5:** Human-review vakası bound request'in exact kayıt
 token'ını taşır. Assignment aynı token'ı zorunlu alır; assign/reassign,
 delivery, QA ve appeal yanlış/eski/paralel kaydı fail-closed reddeder.

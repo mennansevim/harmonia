@@ -48,7 +48,10 @@ class MelodyEchoScreen extends StatefulWidget {
 
 /// Synthetic reference timing: 600 ms tones with 200 ms gaps.
 const _noteMs = 600, _slotMs = 800;
-const _responseWindow = Duration(seconds: 8);
+
+/// Listening time: 8 s up to five notes, 9 s for six to eight (6.4 s of
+/// reference). Under the analyzer's 10 s recording limit either way.
+Duration _windowFor(int notes) => Duration(seconds: notes > 5 ? 9 : 8);
 
 class _MelodyEchoScreenState extends State<MelodyEchoScreen>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
@@ -180,7 +183,7 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
     final session = MelodySessionController(
       backend: backend,
       worker: widget.worker?.call() ?? IsolateRecordingPitchWorker(),
-      responseWindow: _responseWindow,
+      responseWindow: _windowFor(_notes.length),
     );
     session.addListener(_changed);
     return _session = session;
@@ -360,7 +363,9 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
                           ProgressBar(
                             value:
                                 (_phaseClock.elapsedMilliseconds /
-                                        _responseWindow.inMilliseconds)
+                                        _windowFor(
+                                          _notes.length,
+                                        ).inMilliseconds)
                                     .clamp(0.0, 1.0),
                             color: TC.koro,
                             height: 10,

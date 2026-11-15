@@ -272,6 +272,12 @@ void main() {
     );
     expect(find.text('Aksak ritim'), findsOneWidget);
     expect(find.text('YAKINDA'), findsOneWidget);
+    // Ready work sits in its area, above the lab.
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('koro_voices')),
+      -200,
+      scrollable: list,
+    );
     await tapKey(tester, 'koro_voices');
     expect(find.text('Kaç ses duyuyorsun?'), findsOneWidget);
     await tapKey(tester, 'voices_3', settleMs: 1500);
@@ -284,20 +290,25 @@ void main() {
     await tester.pumpWidget(app(store));
     await settle(tester);
     await tapKey(tester, 'tab_1');
-    await tapKey(tester, 'cat_rhythm');
-    expect(find.byKey(const Key('koro_clap')), findsOneWidget);
-    expect(find.byKey(const Key('skill_pitch')), findsNothing);
-    expect(find.byKey(const Key('koro_range')), findsNothing);
-    expect(find.text('TASLAK'), findsNWidgets(3));
     await tapKey(tester, 'cat_ear');
+    expect(find.text('Kulak ve Solfej'), findsNWidgets(2));
     expect(find.byKey(const Key('skill_pitch')), findsOneWidget);
     expect(
       find.text('0 / ${trainerPaths[TrainerKind.pitch]!.lessonCount} ders'),
       findsOneWidget,
     );
-    expect(find.text('DENEYSEL'), findsNothing);
+    expect(find.byKey(const Key('koro_range')), findsNothing);
+    expect(find.byKey(const Key('lib_mock_exam')), findsNothing);
+    expect(find.byKey(const Key('lib_breath')), findsNothing);
     await tapKey(tester, 'cat_voice');
     expect(find.byKey(const Key('koro_range')), findsOneWidget);
+    expect(find.byKey(const Key('lib_breath')), findsOneWidget);
+    expect(find.byKey(const Key('skill_pitch')), findsNothing);
+    await tapKey(tester, 'cat_exam');
+    expect(find.byKey(const Key('lib_mock_exam')), findsOneWidget);
+    expect(find.byKey(const Key('koro_range')), findsNothing);
+    expect(find.byKey(const Key('skill_pitch')), findsNothing);
+    expect(find.text('YAKINDA'), findsOneWidget);
     await tapKey(tester, 'cat_all');
     expect(find.byKey(const Key('lib_breath')), findsOneWidget);
   });

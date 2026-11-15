@@ -1,5 +1,82 @@
 # Resonia — Uygulama kaydı
 
+## 2026-11-15 — PRO-01: ücretsiz/Pro sınırı (kapalı)
+
+- `trainer/domain/pro_plan.dart`: `ProFeature`, `ProPlan.isPro/isLocked`,
+  `gateEnabled = false`; ekranlara bağlı değil, satın alma yok.
+- Test: `test/trainer/pro_plan_test.dart` (sınır + kapı kapalıyken kilit yok).
+- Doğrulama: kalite kapısı format/analyze temiz, 1787 test + 6 opt-in skip.
+- Sınır: yalnız ürün kuralı; ödeme, fiyat, mağaza, kilit arayüzü yok.
+
+## 2026-11-15 — MEL-LADDER-02: ezgi 6–8 nota
+
+- `melody_session.dart`: `DiagnosticMelodyReference.maxNotes = 8` (eski 5).
+- `melody_echo_levels.dart`: seviye 11–14 (6, 6, 7, 8 nota), toplam 14.
+- `melody_echo.dart`: `_windowFor` — 5 notaya kadar 8 sn, üstü 9 sn.
+- Test: `melody_session_test.dart` (8 kabul, 9 ret), `melody_echo_test.dart`
+  (14 seviye, 3–8 nota, en üst seviye açılışı).
+- Doğrulama: kalite kapısı format/analyze temiz, 1785 test + 6 opt-in skip.
+- Sınır: gerçek mikrofonla denenmedi; görsel kontrol yok; taslak içerik.
+
+## 2026-11-15 — RHY-LADDER-02: ritim usta turu
+
+- `rhythm_patterns.dart`: `_masterBeats` (7 desen, `ladder-rhythm-master-N`),
+  `_draft(maxReferencePlays:)`; merdiven 20 seviye.
+- Test: `rhythm_ladder_test.dart` (sayılar, tek dinleme, desenler benzersiz),
+  ritim ekranı seviye sayısı.
+- Doğrulama: kalite kapısı format/analyze temiz, 1784 test + 6 opt-in skip.
+- Sınır: cihazda denenmedi; taslak içerik.
+
+## 2026-11-15 — NAV-AREAS-01: Egzersizler üç ana alan
+
+- `koro_hub.dart`: `_Category` → `all, voice, ear, exam` (etiket + açıklama);
+  "Tümü" alan bloklarıyla (`area_voice`, `area_ear`, `area_exam`), aralık
+  kartı Ses Akademisi'nde, deneme kartı Sınav Hazırlık'ta; Laboratuvar aynı.
+- Çip anahtarları: `cat_all`, `cat_voice`, `cat_ear`, `cat_exam`
+  (`cat_warmup`, `cat_rhythm`, `cat_parts` kalktı).
+- Test: `trainer_app_test.dart` (filtre + liste), `strategy_batch_test.dart`.
+- Doğrulama: kalite kapısı format/analyze temiz, 1784 test + 6 opt-in skip.
+- Sınır: görsel/cihaz kontrolü yok; diğer sekmeler aynı.
+
+## 2026-11-15 — RHY-LADDER-01: ritim merdiveni, ezgi seviyeleri, açılış bilgisi
+
+- `rhythm_patterns.dart`: `RhythmPattern.showsBeats`, `rhythmLadderPatterns`
+  (4–16 vuruş, 13 seviye; ilk ikisi mevcut taslaklar),
+  `rhythmLadderLastGuidedBeats` (10).
+- `rhythm_imitation.dart`: `blindMatchToleranceMs` 180 / `blindOnTimeToleranceMs`
+  65, `evaluate(blind:)`, `caughtRatio`, sonuçta `beatsHidden` + pencereler.
+  Analyzer sürümü değişmedi; pencere desen kimliğine bağlıdır.
+- `rhythm_imitation_controller.dart`: merdiven modu (`ladderPassPercent`,
+  `passPercent`, `passed`, `advanceAndListen`, `onLevelPassed`); bu modda
+  iki-temiz-deneme önerisi hesaplanmaz.
+- `rhythm_imitation_screen.dart`: yüzde satırı, "Sonraki seviye" düğmesi,
+  noktasız seviyede boş alan ve canlı sapma çipi yok.
+- `koro_hub.dart` + `trainer_store.dart`: `rhythmEchoLevel` saklanır/okunur.
+- `melody_echo_levels.dart`: 4 yeni seviye (toplam 10).
+- `trainer/content/did_you_know.dart`, `trainer/app/launch_splash.dart`,
+  `trainer_app.dart` (`launchSplash`).
+- `next_step_text.dart`: taslak ölçüt notu 60 → 80 ms (kodla aynı).
+- Test: `rhythm_ladder_test.dart`, `rhythm_ladder_controller_test.dart`,
+  `launch_splash_test.dart`, ritim ekranına merdiven testi, ezgi seviye sayısı.
+- Doğrulama: kalite kapısı format/analyze temiz, 1784 test + 6 opt-in skip.
+- Sınır: cihazda denenmedi; içerik taslak, eğitimci onayı yok; pencere ve
+  yüzde değerleri benchmark'sız kullanıcı kararı.
+
+## 2026-11-15 — EXAM-SIM-01: konservatuvar denemesi alanı
+
+- `lib/trainer/exam/mock_exam.dart`: `ExamStation` (7 istasyon, jüri sırası),
+  `ExamStationState`, `MockExamSitting` (yalnız durum, puan yok; 2/3/4 ses
+  `awaitsRecordings` ile yapılamaz/atlanamaz).
+- `lib/trainer/exam/mock_exam_screen.dart`: `MockExamScreen`,
+  `PieceStationScreen` (süre + öz gözlem, kayıt/ölçüm yok).
+- `koro_hub.dart`: `lib_mock_exam` kartı (Tümü, arama boşken).
+- `single_tone_session_screen.dart`: isteğe bağlı `onRoundFinished`.
+- `docs/product/AKOR_KAYIT_LISTESI_2026-11-15.md`: 20 + 20 + 18 kayıt önerisi.
+- Test: `test/trainer/mock_exam_test.dart` (3 model + 1 widget).
+- Doğrulama: kalite kapısı format/analyze temiz, 1770 test + 6 opt-in skip.
+- Sınır: cihaz/mikrofon istasyonları denenmedi; akor kayıtları ve eğitimci
+  onayı yok; puanlama kararı kullanıcıda.
+
 ## 2026-11-14 — STRAT-03 Faz 6.3: festival son tarihi hatırlatması
 
 - `reminder_planner.dart`: `ReminderKind.festival`, `festivalDeadlines`,
@@ -6076,3 +6153,38 @@ sunucu tarafı değişmedi, yeni migration yok.
 **2026-11-15 DESIGN-15l denetimde ertelenen üç görsel fark (kod + test):** Kullanıcı isteğiyle DESIGN-15k'da bilerek bırakılanlar giderildi. (1) Kaynaklar arama kutusu diğer koro alanları gibi ince çerçeveli (çerçevesiz geçersiz kılma kaldırıldı). (2) Yeni `TT.serifTitle` (DM Serif 30): onboarding sonucu "Planın kuruldu" ve ders akışı başlıkları (tanıtım slaytı, ders özeti, dinle, söyle; `lesson_flow.dart` 5 başlık) sınav sorusu ve onboarding sorularıyla aynı serif. (3) Lig hedef kartında büyük "27 / 40"ın altındaki "27 / 40 gün" tekrarı kaldırıldı; kullanılmayan `leagueProgress` metni silindi, `league_test` büyük sayıyı bekliyor. Doğrulama: `dart tool/quality_check.dart` format/analyze temiz, **1759 test geçti, 6 opt-in atlandı**; ekran turu yeniden üretildi (0 atlanan adım) ve değişen 7 kare gözle görüldü. Sınırlar DESIGN-15k ile aynı: simülatör/gerçek cihaz, karanlık mod, büyük yazı, İngilizce düzen bakılmadı. Hâlâ dokunulmadı: sıralama satırında serif sıra/sağ skor (başlık metnine bağlı testler). Push/deploy yok.
 
 **2026-11-15 DESIGN-15m sıralama satırı (kod + test):** Kullanıcı isteğiyle Ses aralığı sıralaması satırı Figma 89'a göre düzenlendi: solda DM Serif sıra numarası (birinci mor), ortada ad ve parti · aralık · yarım ses, sağda serif eşleşme puanı ve altında "Eşleşme" etiketi. `ChoirRow` yeni `leading` parametresi aldı; başlık artık "1. Ece" değil yalnız ad, puan alt satırdan sağa taşındı; kullanılmayan `rangeScoreLabel` silindi. `range_board_test` sıra numarasını satır içinde ayrı metin olarak bekliyor. Doğrulama: `dart tool/quality_check.dart` format/analyze temiz, **1759 test geçti, 6 opt-in atlandı**; koro ekran turu 33, 35, 36 gözle görüldü. Sınır: sağdaki değer her sıralamada eşleşme puanıdır; "Genişlik / En tiz / En pes" sıralamasında sıralama ölçütü alt satırda kalır. Simülatör/gerçek cihaz, karanlık mod, büyük yazı, İngilizce düzen bakılmadı. Push/deploy yok.
+
+**2026-11-15 DESIGN-15n sıralama satırında sağdaki değer seçili sıralamayı izler (kod + test):** Ses aralığı sıralamasında sağdaki serif değer ve altındaki etiket artık seçili sıralamaya göre değişir: Eşleşme → puan, Genişlik → yarım ses sayısı, En tiz → en tiz nota, En pes → en pes nota. Sağda gösterilen bilgi alt satırdan çıkar; eşleşme dışı sıralamalarda "Eşleşme N" alt satıra geri gelir (`rangeScoreLabel` geri eklendi). `range_board_test` sağdaki değeri iki sıralamada doğruluyor. Doğrulama: `dart tool/quality_check.dart` format/analyze temiz, **1759 test geçti, 6 opt-in atlandı**; koro turu 33 ve 35 gözle görüldü. Sınırlar DESIGN-15k ile aynı (cihaz, karanlık mod, büyük yazı, İngilizce bakılmadı).
+
+**2026-11-15 iOS IPA 1.0.27+27:** `pubspec.yaml` 1.0.26+26 → 1.0.27+27; önceki IPA `build/ios/ipa-1.0.26+26/`. Kaynak: `ios-kalite-denetimi` dalı (DESIGN-15k–15n dahil). Derlemeden önce `dart tool/quality_check.dart` geçti (1759 test, 6 skip). `flutter build ipa --release --dart-define-from-file=<beta + SUPABASE_URL/KEY publishable> --export-options-plist=build/ios/ExportOptions-1.0.27.plist` exit 0; tanım dosyası geçiciydi ve derlemeden sonra silindi. `build/ios/ipa/Vocalart.ipa` 36907187 byte, SHA-256 `c9b149ddac99711692d6f47ddefc5c565233b5f76bc749524b5009f3e6bf1614`. `verify_ios_ipa.py`: geçti — 1.0.27 (27), imza doğrulandı, ekip L3Z9U2B39K. Upload, TestFlight ve fiziksel cihaz denemesi yapılmadı.
+## 2026-11-15 — HUM-06a6 strict vaka snapshot/restore sınırı
+
+- Yeni `human_review_case_codec.dart`: schema v1, sabit kind/exact key seti,
+  16 KiB UTF-8 bütçesi, strict scalar/enum/UTC ve generic-redacted parse hatası.
+- `HumanReviewServiceCase.restore`, snapshot'ı private state'e doğrudan kabul
+  etmez; token/revision/kronoloji, status'a göre assignment completeness,
+  assignment-recording continuity, access içi deadline, terminal reason ve
+  delivery evidence invariant'larını yeniden doğrular.
+- Triage/assigned exact round-trip, rerecord yeni token + temiz assignment,
+  schema/kind/unknown/type, eksik/paralel assignment, eski tarih, terminal
+  reason, izinsiz delivery, UTC offset, malformed/oversize redaction ve kapalı
+  gateway kapsandı. Codec 7 + operasyon 14 = hedefli **21 test geçti**.
+- Tam kalite kapısı: format **525/0**, static analysis temiz, **1766 test
+  geçti ve 6 opt-in test atlandı**. Kod testi cihaz/insan/pilot kanıtı değildir.
+- Codec şifreleme, imza/content hash, gerçek persistence, auth/RBAC, private
+  playback, audit/outbox, storage revoke/delete veya insan yazarlığı kanıtı
+  değildir. Ağ/upload/ödeme/commit/push/deploy yok; Agora değiştirilmedi.
+
+## 2026-11-15 — HUM-06a7 teslim erişim sürekliliği
+
+- `HumanReviewServiceCase.deliver`, exact assignment eşleşmesinden sonra teslim
+  anının assignment başlangıcından önce olmadığını, `accessUntil` değerinden
+  önce ve varsa `revokedAt` değerinden önce kaldığını yeniden doğrular.
+- `HumanReviewServiceCase.restore`, delivered snapshot için aynı erişim
+  invariant'ını uygular; erişim sonrası üretilmiş kalıcı durum fail-closed.
+- Erişim sonu ve iptal sonrası teslim ile erişim dışı delivered snapshot
+  regresyonları eklendi. Hedefli operasyon+codec **23 test geçti**.
+- Tam `dart tool/quality_check.dart`: format **528/0**, analyze temiz,
+  **1772 test geçti ve 6 opt-in test atlandı**. Kod testi gerçek cihaz,
+  eğitimci, teslim, revocation propagation veya pilot kanıtı değildir.
+- Ağ/upload/ödeme/commit/push/deploy yok; Agora kaynakları değiştirilmedi.

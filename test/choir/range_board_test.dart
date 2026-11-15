@@ -334,9 +334,16 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('ece'), findsOneWidget);
+      String value(String id) =>
+          tester.widget<Text>(find.byKey(Key('range_value_$id'))).data!;
+      // The right side shows the value the board is sorted by.
+      expect(value('ece'), '88');
       // Width order puts the wider alto range first.
       await tester.tap(find.byKey(const Key('range_sort_width')));
       await tester.pump();
+      expect(value('ece'), '17');
+      expect(value(store.myId), '21');
+      expect(find.textContaining('Eşleşme 88'), findsOneWidget);
       expect(
         find.descendant(
           of: find.byKey(Key('range_row_${store.myId}')),
