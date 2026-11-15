@@ -374,7 +374,7 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
   }
 
   /// Figma 66: the wired-headphones banner is soft green with green text.
-  static const _readyFill = Color(0xFFE3EEE5);
+  static const _readyFill = TC.greenSoft;
 
   Widget _routeBanner(CT text, RouteAdvice advice) {
     final (icon, title, body, fill) = switch (advice) {

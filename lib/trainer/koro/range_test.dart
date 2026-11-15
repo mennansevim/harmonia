@@ -1487,7 +1487,7 @@ class _RangeChart extends StatelessWidget {
                                 height: 8,
                                 child: Container(
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFE4E3EF),
+                                    color: TC.line,
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                 ),

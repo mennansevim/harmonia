@@ -714,9 +714,7 @@ class _PlayTabState extends State<PlayTab> {
           child: IgnorePointer(
             child: DecoratedBox(
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [TC.canvas, Color(0xFFF3EDF9)],
-                ),
+                gradient: LinearGradient(colors: [TC.canvas, TC.canvas]),
               ),
             ),
           ),
@@ -1014,7 +1012,7 @@ class _WeekChip extends StatelessWidget {
                 margin: const EdgeInsets.only(left: 3),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: a ? TC.primaryFill : const Color(0xFFE3DFE5),
+                  color: a ? TC.primaryFill : TC.line,
                 ),
               ),
           ],
@@ -1590,11 +1588,7 @@ class _AgendaRow extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                     color: done
                         ? TC.sun
-                        : const [
-                            Color(0xFFE4D6FB),
-                            Color(0xFFE3F0CD),
-                            Color(0xFFF6C6B6),
-                          ][(number - 1) % 3],
+                        : TC.deckFills[(number - 1) % TC.deckFills.length],
                   ),
                   child: done
                       ? const Icon(Ic.check, color: TC.ink, size: 17)

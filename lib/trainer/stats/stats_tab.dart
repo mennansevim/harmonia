@@ -481,9 +481,7 @@ class _Unlocked extends StatelessWidget {
                               margin: const EdgeInsets.symmetric(horizontal: 6),
                               height: math.max(4, 80 * counts[i] / peak),
                               decoration: BoxDecoration(
-                                color: i == 6
-                                    ? TC.primaryFill
-                                    : const Color(0xFFDCD1F4),
+                                color: i == 6 ? TC.primaryFill : TC.heroMuted,
                                 borderRadius: BorderRadius.circular(6),
                               ),
                             ),
@@ -527,15 +525,6 @@ class _Unlocked extends StatelessWidget {
   }
 }
 
-const _listFills = [
-  Color(0xFFE9E1FB),
-  Color(0xFFE3F0CD),
-  Color(0xFFD9EEE6),
-  Color(0xFFF9ECC7),
-  Color(0xFFD9EEE6),
-  Color(0xFFFBE5DD),
-];
-
 class _TrainerList extends StatelessWidget {
   const _TrainerList({required this.store});
   final TrainerStore store;
@@ -547,7 +536,7 @@ class _TrainerList extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 8),
           child: AppCard(
             key: Key('stats_${k.id}'),
-            color: _listFills[i % _listFills.length],
+            color: TC.deckFills[i % TC.deckFills.length],
             padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(

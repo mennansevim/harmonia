@@ -1,5 +1,25 @@
 # Resonia — Current Roadmap
 
+**2026-11-16 — DESIGN-16 "kart destesi" görsel dili (kod + test):** Kullanıcı
+kararıyla (tasarım 3 · Kart destesi) tüm uygulama yeni palete geçti: krem
+zemin (#FFF6E5), canlı mor (#6C3BFF) hero ve birincil düğmeler, sarı çağrı
+düğmesi (#FFE14D, mürekkep yazı), turuncu tur ilerlemesi, kum rengi sert
+gölgeli beyaz kartlar, başlıklarda Manrope ExtraBold. `kit.dart` (TC renkleri,
+TT başlıkları, ProgressBar, AppCard), soru ekranı (dinleme düğmesi deste
+üstünde ses kartı, turuncu ilerleme şeridi, seçenek düğmeleri), Bugün ve
+Ayarlar yenilendi. Bugün üst geçişi krem → sarı yerine düz krem: "yatay"
+erişilebilirlik profilinde alt başlık kontrastı 1.01'e düşüyordu. `lib/trainer`
+ve `lib/choir` içindeki eski pastel elle renkler belirtece bağlandı: yeni
+`TC.deckFills` (lavanta/mercan/sarı) Egzersizler, Gelişim ve Bugün adım
+kutularında; yeni `TC.greenSoft` tamamlanan ders ve hazır kayıt bandında;
+`TC.heroMuted`, `TC.coralSoft`, `TC.line`, `TC.ink`, `TC.teal`, `TC.primarySoft`
+diğer yerlerde. Maskot, küre, alkış sahnesi gibi çizim renklerine dokunulmadı.
+Doğrulama: `dart tool/quality_check.dart` format/analyze temiz, **1789 test geçti, 6 opt-in atlandı** (commit içeriği tek başına; çalışma ağacında başka oturumun commit'lenmemiş 21 testiyle 1810);
+ekran turu (78 kare, 0 atlanan adım) üretildi ve gözle bakıldı. Açık: cihazda
+denenmedi; karanlık mod, büyük yazı ve İngilizce düzen bakılmadı; koro (şef)
+ekranları turda yok, yalnız testleri geçti; eğitimci/kullanıcı onayı yok.
+Ölçüm, tolerans ve `ProPlan.gateEnabled` değişmedi. Commit/push yok.
+
 **2026-11-15 — LESSON-FLOW-02 ders girişi sadeleşti, soru ekranı yenilendi
 (kod + test):** Kullanıcı kararıyla kulak derslerinde (nota, aralık, akor,
 dizi, akor yürüyüşü) özet → Dinle → Söyle ekranları kalktı; ders doğrudan

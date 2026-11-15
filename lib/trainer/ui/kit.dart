@@ -10,25 +10,26 @@ import 'motion.dart';
 /// The design's line icons, at the thin stroke its Figma frames use.
 typedef Ic = LucideIcons300;
 
-/// Vocalart visual system (Figma Make, DESIGN-14): warm cream canvas,
-/// off-white cards that sit on a hard bottom shadow, deep aubergine heroes,
-/// lime calls to action, coral and lavender accents.
+/// Vocalart visual system, "card deck" (DESIGN-16, user decision
+/// 2026-11-16): warm cream canvas, white cards on a hard sand shadow, vivid
+/// purple heroes, sunny yellow calls to action, orange progress, and heavy
+/// rounded Manrope headings.
 abstract final class TC {
-  /// #7455DB / #6849CC in the design: the deeper one is the text and icon
-  /// colour (4.5:1 on every light surface), the other the solid fill.
-  static const primary = Color(0xFF7151D7);
-  static const primaryFill = Color(0xFF7151D7);
-  static const primaryDeep = Color(0xFF35205E);
-  static const primarySoft = Color(0xFFEEE8FC);
+  /// One vivid purple for fills, text and icons; it keeps 4.5:1 on the
+  /// cream canvas, white cards and [primarySoft].
+  static const primary = Color(0xFF6C3BFF);
+  static const primaryFill = Color(0xFF6C3BFF);
+  static const primaryDeep = Color(0xFF3A1FA8);
+  static const primarySoft = Color(0xFFEDE6FF);
   static const koro = primary;
 
-  /// Lime: the primary call to action and the highlight on a hero. Always
-  /// carries ink, never white.
-  static const sun = Color(0xFFD9F776);
-  static const onSun = Color(0xFF211C32);
-  static const limeShadow = Color(0xFFA9CC3E);
-  static const limeSoft = Color(0xFFEEF9D0);
-  static const limeDeep = Color(0xFF477719);
+  /// Sunny yellow: the primary call to action and the highlight on a hero.
+  /// Always carries ink, never white.
+  static const sun = Color(0xFFFFE14D);
+  static const onSun = Color(0xFF2B1B4B);
+  static const limeShadow = Color(0xFFD9B81F);
+  static const limeSoft = Color(0xFFFFF6C9);
+  static const limeDeep = Color(0xFF7A5B00);
 
   /// Coral: microphone, range and choir accents. The fill carries white
   /// glyphs only; [coralDeep] is its text colour.
@@ -53,26 +54,38 @@ abstract final class TC {
 
   /// Success text and ticks, deep enough for 4.5:1.
   static const green = Color(0xFF3D714E);
+
+  /// Soft success fill behind [green] ticks (done lessons, ready banners).
+  static const greenSoft = Color(0xFFE3F0CD);
   static const red = Color(0xFFD92D20);
 
   /// Plum ink: the darkest text. The hero surface is the deep aubergine.
-  static const ink = Color(0xFF211C32);
-  static const hero = Color(0xFF35205E);
+  static const ink = Color(0xFF2B1B4B);
+  static const hero = Color(0xFF6C3BFF);
   static const heroTrack = Color(0x33FFFFFF);
-  static const heroTile = Color(0xFF54397F);
-  static const body = Color(0xFF5F5867);
-  static const muted = Color(0xFF736D80);
+  static const heroTile = Color(0xFF5A2FE0);
+  static const body = Color(0xFF5B4E7A);
+  static const muted = Color(0xFF6A5B8A);
   static const faint = Color(0xFFA9A2B0);
-  static const line = Color(0xFFE8E4ED);
+  static const line = Color(0xFFF0E2C6);
 
   /// Cream canvas; cards stand off it by a hairline and a hard shadow.
-  static const canvas = Color(0xFFF9F8F5);
+  static const canvas = Color(0xFFFFF6E5);
   static const card = Color(0xFFFFFFFF);
-  static const cardShadow = Color(0xFFECE6E7);
-  static const heroShadow = Color(0xFFDED5EB);
-  static const heroMuted = Color(0xFFC9BFDA);
+  static const cardShadow = Color(0xFFEAD9B8);
+  static const heroShadow = Color(0xFF4A22C8);
+  static const heroMuted = Color(0xFFE6DEFF);
   static const navBar = Color(0xFFFFFFFF);
-  static const navPill = Color(0xFFEEE8FC);
+  static const navPill = Color(0xFFEDE6FF);
+
+  /// Orange: progress through a round. [orangeDeep] is its text colour.
+  static const orange = Color(0xFFFF8A3D);
+  static const orangeDeep = Color(0xFFB5521A);
+  static const orangeTrack = Color(0xFFF0E2C6);
+
+  /// Row fills for a list of tinted cards, cycled in order: lavender,
+  /// coral, sunny yellow. Ink and purple text keep 4.5:1 on each.
+  static const deckFills = [primarySoft, coralSoft, limeSoft];
 }
 
 /// The design's three icon tints, cycled across a row of cards: lavender,
@@ -239,9 +252,9 @@ abstract final class TT {
   /// page title leads and the card sits under it.
   /// Figma: hero and work titles use DM Serif Display (Regular only).
   static const display = TextStyle(
-    fontFamily: 'DMSerifDisplay',
+    fontFamily: 'Manrope',
     fontSize: 22,
-    fontWeight: FontWeight.w400,
+    fontWeight: FontWeight.w800,
     color: TC.ink,
     height: 1.2,
     letterSpacing: -0.2,
@@ -250,9 +263,9 @@ abstract final class TT {
   /// Step titles inside a flow (onboarding result, lesson pages): the serif
   /// of the quiz question and the onboarding questions.
   static const serifTitle = TextStyle(
-    fontFamily: 'DMSerifDisplay',
+    fontFamily: 'Manrope',
     fontSize: 30,
-    fontWeight: FontWeight.w400,
+    fontWeight: FontWeight.w800,
     color: TC.ink,
     height: 1.15,
     letterSpacing: -0.3,
@@ -261,27 +274,31 @@ abstract final class TT {
   /// Page titles ("Bugün sesin nasıl?", "Gelişim"): Inter SemiBold 30.
   static const h1 = TextStyle(
     fontSize: 30,
-    fontWeight: FontWeight.w600,
+    fontFamily: 'Manrope',
+    fontWeight: FontWeight.w800,
     color: TC.ink,
     height: 1.2,
     letterSpacing: -0.5,
   );
   static const h2 = TextStyle(
     fontSize: 22,
-    fontWeight: FontWeight.w700,
+    fontFamily: 'Manrope',
+    fontWeight: FontWeight.w800,
     color: TC.ink,
     height: 1.15,
     letterSpacing: -0.8,
   );
   static const h3 = TextStyle(
     fontSize: 18,
-    fontWeight: FontWeight.w700,
+    fontFamily: 'Manrope',
+    fontWeight: FontWeight.w800,
     color: TC.ink,
   );
 
   /// Section heading in sentence case ("Hızlı egzersizler").
   static const section = TextStyle(
     fontSize: 16,
+    fontFamily: 'Manrope',
     fontWeight: FontWeight.w800,
     color: TC.ink,
     letterSpacing: -0.3,
@@ -593,7 +610,7 @@ class HeroCard extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment(-1, -0.35),
           end: Alignment(1, 0.35),
-          colors: [TC.hero, Color(0xFF4D317B)],
+          colors: [TC.hero, TC.heroTile],
         ),
         borderRadius: BorderRadius.circular(28),
       ),
@@ -808,9 +825,9 @@ class ProgressBar extends StatelessWidget {
   const ProgressBar({
     super.key,
     required this.value,
-    this.color = TC.primary,
-    this.height = 6,
-    this.track = TC.line,
+    this.color = TC.orange,
+    this.height = 8,
+    this.track = TC.orangeTrack,
   });
   final double value;
   final Color color;
@@ -913,7 +930,7 @@ class AppCard extends StatelessWidget {
     this.onTap,
     this.color = TC.card,
     this.border,
-    this.radius = 18,
+    this.radius = 22,
     this.ledge,
   });
   final Widget child;

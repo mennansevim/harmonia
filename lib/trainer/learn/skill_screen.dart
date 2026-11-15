@@ -270,9 +270,9 @@ class _PathNode extends StatelessWidget {
     final complete = progress != null;
     final open = complete || current || node.isGate || unlocked;
     final (IconData icon, Color fg, Color bg) = complete
-        ? (Ic.check, TC.green, const Color(0xFFE3F0CD))
+        ? (Ic.check, TC.green, TC.greenSoft)
         : current
-        ? (Ic.chevronRight, TC.primary, const Color(0xFFDCD0F6))
+        ? (Ic.chevronRight, TC.primary, TC.heroMuted)
         : node.isGate
         ? (
             node.kind == NodeKind.finalExam ? Ic.trophy : Ic.flag,
@@ -280,7 +280,7 @@ class _PathNode extends StatelessWidget {
             TC.primarySoft,
           )
         : unlocked
-        ? (Ic.chevronRight, TC.green, const Color(0xFFE3F0CD))
+        ? (Ic.chevronRight, TC.green, TC.greenSoft)
         : (Ic.lock, TC.muted, TC.line);
     final state = complete
         ? tr(

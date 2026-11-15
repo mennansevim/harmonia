@@ -106,7 +106,7 @@ class ProfileButton extends StatelessWidget {
                 height: 40,
                 alignment: Alignment.center,
                 decoration: const BoxDecoration(
-                  color: Color(0xFF342553),
+                  color: TC.ink,
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(color: TC.heroShadow, offset: Offset(0, 5)),
@@ -130,7 +130,7 @@ class ProfileButton extends StatelessWidget {
                   width: 10,
                   height: 10,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFB9E847),
+                    color: TC.teal,
                     shape: BoxShape.circle,
                     border: Border.all(color: TC.canvas, width: 2),
                   ),
@@ -873,8 +873,7 @@ class _Group extends StatelessWidget {
     child: Column(
       children: [
         for (var i = 0; i < children.length; i++) ...[
-          if (i > 0)
-            const Divider(height: 1, indent: 60, color: Color(0xFFF0EFF8)),
+          if (i > 0) const Divider(height: 1, indent: 60, color: TC.line),
           children[i],
         ],
       ],
@@ -909,9 +908,7 @@ class _Item extends StatelessWidget {
             width: 34,
             height: 34,
             decoration: BoxDecoration(
-              color: iconColor == TC.red
-                  ? const Color(0xFFFDE5E1)
-                  : const Color(0xFFF0EFF8),
+              color: iconColor == TC.red ? TC.coralSoft : TC.line,
               borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(icon, size: 19, color: iconColor),
@@ -992,7 +989,7 @@ class _Toggle extends StatelessWidget {
               width: 34,
               height: 34,
               decoration: BoxDecoration(
-                color: const Color(0xFFF0EFF8),
+                color: TC.line,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(icon, size: 19, color: TC.body),

@@ -754,15 +754,15 @@ class _EvidenceStrip extends StatelessWidget {
       for (var i = 0; i < results.length; i++)
         Expanded(
           child: Container(
-            height: 6,
-            margin: const EdgeInsets.symmetric(horizontal: 1.5),
+            height: 10,
+            margin: const EdgeInsets.symmetric(horizontal: 2),
             decoration: BoxDecoration(
               color: switch (results[i]) {
                 true => TC.green,
                 false => TC.coral,
-                null => i == current ? color.withValues(alpha: 0.35) : TC.line,
+                null => i == current ? TC.orange : TC.orangeTrack,
               },
-              borderRadius: BorderRadius.circular(3),
+              borderRadius: BorderRadius.circular(5),
             ),
           ),
         ),
@@ -796,43 +796,107 @@ class ListenDisc extends StatelessWidget {
         builder: (context, isPlaying, _) => Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            // A sound card on top of a small deck: the yellow button plays.
             SizedBox(
-              width: 172,
+              width: 196,
               height: 172,
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  SizedBox.expand(
-                    child: CircularProgressIndicator(
-                      value: timeFraction ?? 1,
-                      strokeWidth: 6,
-                      color: timeFraction == null ? TC.line : color,
-                      backgroundColor: TC.line,
+                  Transform.rotate(
+                    angle: -0.14,
+                    child: Container(
+                      width: 150,
+                      height: 150,
+                      decoration: BoxDecoration(
+                        color: TC.sun,
+                        borderRadius: BorderRadius.circular(30),
+                      ),
                     ),
                   ),
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    width: isPlaying ? 140 : 128,
-                    height: isPlaying ? 140 : 128,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: isPlaying ? color : soft(color),
+                  Transform.rotate(
+                    angle: 0.12,
+                    child: Container(
+                      width: 150,
+                      height: 150,
+                      decoration: BoxDecoration(
+                        color: Color.lerp(color, Colors.white, 0.55),
+                        borderRadius: BorderRadius.circular(30),
+                      ),
                     ),
-                    child: Icon(
-                      isPlaying ? Ic.audioLines : Ic.rotateCcw,
-                      size: 48,
-                      color: isPlaying ? Colors.white : color,
+                  ),
+                  AnimatedScale(
+                    duration: const Duration(milliseconds: 220),
+                    scale: isPlaying ? 1.04 : 1,
+                    child: Container(
+                      width: 156,
+                      height: 156,
+                      decoration: BoxDecoration(
+                        color: color,
+                        borderRadius: BorderRadius.circular(30),
+                        boxShadow: [
+                          BoxShadow(
+                            color: color.withValues(alpha: 0.30),
+                            blurRadius: 22,
+                            offset: const Offset(0, 12),
+                          ),
+                        ],
+                      ),
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          if (timeFraction != null)
+                            SizedBox(
+                              width: 118,
+                              height: 118,
+                              child: CircularProgressIndicator(
+                                value: timeFraction,
+                                strokeWidth: 5,
+                                color: Colors.white,
+                                backgroundColor: Colors.white24,
+                              ),
+                            ),
+                          Container(
+                            width: 92,
+                            height: 92,
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: TC.sun,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: TC.limeShadow,
+                                  offset: Offset(0, 6),
+                                ),
+                              ],
+                            ),
+                            child: Icon(
+                              isPlaying ? Ic.audioLines : Ic.volume2,
+                              size: 40,
+                              color: TC.onSun,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 10),
-            Text(
-              secondsLeft != null
-                  ? tr('$secondsLeft sn', '$secondsLeft s')
-                  : tr('Tekrar dinle', 'Listen again'),
-              style: TT.small.copyWith(fontWeight: FontWeight.w700),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (secondsLeft == null) ...[
+                  const Icon(Ic.rotateCcw, size: 15, color: TC.body),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  secondsLeft != null
+                      ? tr('$secondsLeft sn', '$secondsLeft s')
+                      : tr('Tekrar dinle', 'Listen again'),
+                  style: TT.small.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ],
             ),
           ],
         ),
@@ -905,13 +969,13 @@ class _OptionButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final fill = switch (state) {
       true => TC.green,
-      false => const Color(0xFFFDE5E1),
+      false => TC.coralSoft,
       null => Colors.white,
     };
     final edge = switch (state) {
       true => const Color(0xFF137A52),
       false => TC.coral,
-      null => TC.line,
+      null => TC.cardShadow,
     };
     final fg = switch (state) {
       true => Colors.white,
@@ -943,7 +1007,7 @@ class _OptionButton extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8),
               decoration: BoxDecoration(
                 color: fill,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(20),
                 border: Border(
                   left: BorderSide(color: edge),
                   top: BorderSide(color: edge),
@@ -956,7 +1020,8 @@ class _OptionButton extends StatelessWidget {
                 child: Text(
                   text,
                   style: TextStyle(
-                    fontSize: 17,
+                    fontFamily: 'Manrope',
+                    fontSize: 19,
                     fontWeight: FontWeight.w800,
                     color: fg,
                   ),

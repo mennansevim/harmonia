@@ -1,5 +1,24 @@
 # Resonia — Uygulama kaydı
 
+## 2026-11-16 — DESIGN-16: kart destesi paleti
+
+- `kit.dart`: TC paleti (krem zemin, mor #6C3BFF, sarı `sun`, turuncu ilerleme,
+  `cardShadow` kum gölgesi), Manrope ExtraBold başlıklar, `ProgressBar`,
+  `AppCard`; yeni `TC.deckFills` ve `TC.greenSoft`; baştaki açıklama yeni
+  görsel dili anlatıyor.
+- `quiz_view.dart`: deste üstünde ses kartı, turuncu ilerleme şeridi,
+  seçenek düğmeleri; `home_shell.dart`, `settings_tab.dart` palete uyarlandı.
+- Bugün üst geçişi `[TC.canvas, TC.canvas]`: `accessibility_audit_test`
+  "yatay" profilinde alt başlık kontrastı 1.01 idi.
+- Elle renkler belirtece: `koro_hub`, `stats_tab`, `skill_screen`,
+  `home_shell`, `settings_tab`, `quiz_view`, `range_test`, koro
+  `choir_screen`/`choir_mode`/`take_screen`. Çizim renkleri (maskot, küre,
+  alkış, dalga) korundu.
+- Doğrulama: kalite kapısı format/analyze temiz, 1789 test + 6 opt-in skip (commit içeriği tek başına; başka oturumun commit'lenmemiş testleriyle 1810); ekran
+  turu 78 kare, gözle bakıldı.
+- Sınır: cihazda denenmedi; karanlık mod/büyük yazı/İngilizce ve şef ekranları
+  görsel olarak bakılmadı; eğitimci onayı yok.
+
 ## 2026-11-15 — LESSON-FLOW-02: doğrudan soru, 8/6/5, yeni soru ekranı
 
 - `lesson_flow.dart`: ders `_Step.practice` ile açılır; `_lead()` çipleri

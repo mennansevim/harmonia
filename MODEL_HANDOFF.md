@@ -1,5 +1,10 @@
 # Resonia — Model devir ve genel işleyiş notu
 
+**2026-11-16 DESIGN-16:** Görsel dil "kart destesi": `lib/trainer/ui/kit.dart`
+başındaki açıklama bunu anlatır. Renk eklerken elle `Color(0x…)` yazma,
+`TC` belirtecini kullan (tintli liste satırı için `TC.deckFills`). Sarı `sun`
+düğme hep mürekkep yazı taşır, beyaz değil.
+
 **2026-11-15 PRO-01:** Konumlandırma kararı: sınav hazırlığı ana vaat, Pro
 onun etrafında; genel kulak eğitimi ücretsiz; koro ayrı paket. Sınır
 `ProPlan` (`trainer/domain/pro_plan.dart`) içinde ve `gateEnabled` kapalı.

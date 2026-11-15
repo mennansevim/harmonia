@@ -729,15 +729,6 @@ class _Grid extends StatelessWidget {
   );
 }
 
-const _rowFills = [
-  Color(0xFFE9E1FB),
-  Color(0xFFFBE5DD),
-  Color(0xFFE3F0CD),
-  Color(0xFFD9EEE6),
-  Color(0xFFF9ECC7),
-  Color(0xFFE3E6FA),
-];
-
 class _ExerciseCard extends StatelessWidget {
   const _ExerciseCard(this.e, {required this.tone});
   final _Exercise e;
@@ -747,7 +738,7 @@ class _ExerciseCard extends StatelessWidget {
     opacity: e.muted ? 0.7 : 1,
     child: AppCard(
       key: e.key,
-      color: _rowFills[tone % _rowFills.length],
+      color: TC.deckFills[tone % TC.deckFills.length],
       padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
       onTap: e.onTap,
       child: Row(
