@@ -1,5 +1,17 @@
 # Resonia — Current Roadmap
 
+**2026-11-15 — iOS IPA 1.0.28+28:** `pubspec.yaml` 1.0.27+27 → 1.0.28+28;
+önceki IPA `build/ios/ipa-1.0.27+27/`. Kaynak: `ios-kalite-denetimi` dalı,
+commit `f59acde` (RHY-LADDER-01/02, MEL-LADDER-02, NAV-AREAS-01, PRO-01
+kapalı, açılış bilgisi). Derlemeden önce kalite kapısı geçti (1787 test, 6
+skip). `flutter build ipa --release --dart-define-from-file=<beta +
+SUPABASE_URL/KEY publishable> --export-options-plist=build/ios/ExportOptions-1.0.28.plist`
+exit 0; tanım dosyası geçiciydi ve derlemeden sonra silindi.
+`build/ios/ipa/Vocalart.ipa` 36943680 byte, SHA-256
+`2b38650d0c3217dc18704812fc6bca847b97c17295dd8eded7d016961c8f450b`.
+`verify_ios_ipa.py` geçti. Upload, TestFlight ve fiziksel cihaz denemesi
+yapılmadı; push yok.
+
 **2026-11-15 — PRO-01 konumlandırma kararı ve ücretsiz/Pro sınırı (karar +
 kapalı kod):** Kullanıcı kararı: ürün genel "şarkı söyleme uygulaması" değil
 **konservatuvar/yetenek sınavına hazırlık** olarak konumlanır; Pro bu içerik

@@ -1,5 +1,13 @@
 # Resonia — Uygulama kaydı
 
+## 2026-11-15 — iOS IPA 1.0.28+28
+
+- `pubspec.yaml` 1.0.27+27 → 1.0.28+28; commit `f59acde`.
+- `flutter build ipa --release --dart-define-from-file=<…>
+  --export-options-plist=build/ios/ExportOptions-1.0.28.plist` exit 0.
+- `build/ios/ipa/Vocalart.ipa` 36943680 byte, SHA-256 `2b38650d…f450b`;
+  `verify_ios_ipa.py` geçti. Upload/TestFlight/cihaz denemesi yok.
+
 ## 2026-11-15 — PRO-01: ücretsiz/Pro sınırı (kapalı)
 
 - `trainer/domain/pro_plan.dart`: `ProFeature`, `ProPlan.isPro/isLocked`,
