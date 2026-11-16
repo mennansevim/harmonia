@@ -15,7 +15,6 @@ import '../settings/settings_tab.dart';
 import '../stats/stats_tab.dart';
 import '../ui/kit.dart';
 import '../../domain/content/rhythm_patterns.dart';
-import 'aksak_patterns.dart';
 import 'clap_rhythm.dart';
 import 'melody_echo.dart';
 import 'range_test.dart';
@@ -232,32 +231,12 @@ class _KoroHubState extends State<KoroHub> {
         icon: Ic.hand,
         title: tr('Alkışla ritim', 'Clap the rhythm'),
         subtitle: tr(
-          'Dinle, sıra sende alkışla; kolaydan zora',
-          'Listen, then clap it back; easy to hard',
+          'Dinle, sıra sende alkışla; aksak 5/8–10/8 dahil',
+          'Listen, then clap it back; odd metres 5/8–10/8 included',
         ),
         tag: draft,
         lab: true,
         onTap: () => _push(const ClapRhythmScreen()),
-      ),
-      _Exercise(
-        key: const Key('koro_aksak'),
-        category: _Category.ear,
-        icon: Ic.chartLine,
-        title: tr('Aksak ritim', 'Odd-metre rhythm'),
-        subtitle: tr(
-          '5/8, 7/8, 9/8 ve 10/8 kalıpları',
-          '5/8, 7/8, 9/8 and 10/8 patterns',
-        ),
-        tag: draft,
-        lab: true,
-        onTap: () => _push(
-          RhythmImitationScreen(
-            history: scope.history,
-            patterns: draftAksakPatterns,
-            title: tr('Aksak ritim', 'Odd-metre rhythm'),
-          ),
-          legacy: true,
-        ),
       ),
       _Exercise(
         key: const Key('koro_voices'),

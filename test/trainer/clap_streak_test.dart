@@ -179,7 +179,14 @@ void main() {
     ear.clap(rhythm.onsetsMs.last + 800);
     await tester.pump(const Duration(seconds: 3));
     expect(_status(tester), 'Ritmi yakaladın');
-    expect(find.textContaining('fazla'), findsNothing);
+    expect(find.textContaining(' fazla'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('clap_result_summary')),
+        matching: find.textContaining('fazla'),
+      ),
+      findsNothing,
+    );
     await tester.pumpWidget(const SizedBox());
   });
 

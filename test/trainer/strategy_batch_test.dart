@@ -25,7 +25,7 @@ void main() {
       200,
       scrollable: list,
     );
-    expect(find.text('6 egzersiz'), findsOneWidget);
+    expect(find.text('5 egzersiz'), findsOneWidget);
     // Ready work is above the heading (scrolling back up finds it),
     // unfinished work below it.
     await tester.scrollUntilVisible(
@@ -55,7 +55,6 @@ void main() {
       'Ezgi tekrarı',
       'Ritim tekrarı',
       'Alkışla ritim',
-      'Aksak ritim',
       '2 / 3 / 4 sesli tekrar',
     ]) {
       expect(find.text(title), findsOneWidget, reason: title);

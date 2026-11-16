@@ -271,7 +271,6 @@ void main() {
       200,
       scrollable: list,
     );
-    expect(find.text('Aksak ritim'), findsOneWidget);
     expect(find.text('YAKINDA'), findsOneWidget);
     // Ready work sits in its area, above the lab.
     await tester.scrollUntilVisible(

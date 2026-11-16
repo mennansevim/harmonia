@@ -314,6 +314,26 @@ void main() {
     expect(rounds, 1, reason: 'a round with claps reports once');
     expect(store.clapLevel, 1);
     expect(find.byKey(const Key('clap_next')), findsOneWidget);
+    // The rhythm-echo metrics now live on the clap result.
+    expect(find.byKey(const Key('clap_metrics')), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('clap_caught_percent'))).data,
+      startsWith('Ritmin %100 kadarını yakaladın'),
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const Key('clap_result_summary'))).data,
+      startsWith('${ms.length} alkışın ${ms.length} tanesi eşleşti'),
+    );
+    expect(find.byKey(const Key('clap_details_panel')), findsNothing);
+    await tester.ensureVisible(find.byKey(const Key('clap_details')));
+    await tester.tap(find.byKey(const Key('clap_details')));
+    await tester.pump();
+    expect(find.byKey(const Key('clap_details_panel')), findsOneWidget);
+    expect(find.textContaining('Ortalama mutlak sapma:'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('clap_plays'))).data,
+      'Referans dinleme: 1',
+    );
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -395,6 +415,62 @@ void main() {
       'Ritmi yakaladın',
     );
     expect(ear.stopped, isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('listen once more drops the turn unjudged and replays', (
+    tester,
+  ) async {
+    final store = memoryStore({'onboardingDone': true, 'setupDone': true});
+    await store.load();
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+    final player = _Player();
+    final ear = _Ear();
+    var rounds = 0;
+    Navigator.of(tester.element(find.byType(HomeShell))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ClapRhythmScreen(
+          player: player,
+          listener: ear,
+          onRoundFinished: () => rounds++,
+        ),
+      ),
+    );
+    await settle(tester);
+    final rhythm = clapRhythmsEasyToHard.first;
+    await tester.tap(find.byKey(const Key('clap_start')));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(Duration(milliseconds: rhythm.onsetsMs.last + 600));
+    await tester.pump(Duration(milliseconds: (4 * 60000 / rhythm.bpm).round()));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    expect(find.byKey(const Key('your_turn')), findsOneWidget);
+    ear.clap(1000);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(player.played, hasLength(3));
+    await tester.tap(find.byKey(const Key('clap_relisten')));
+    await tester.pump();
+    await tester.pump();
+    // Microphone closed, the rhythm plays again, nothing was judged.
+    expect(ear.stopped, isTrue);
+    expect(player.played, hasLength(4));
+    expect(find.byKey(const Key('your_turn')), findsNothing);
+    expect(rounds, 0);
+    // A clap from the dropped turn is ignored.
+    ear.clap(1500);
+    await tester.pump(const Duration(seconds: 3));
+    expect(rounds, 0);
+    await tester.pump(Duration(milliseconds: rhythm.onsetsMs.last + 600));
+    await tester.pump(Duration(milliseconds: (4 * 60000 / rhythm.bpm).round()));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    expect(find.byKey(const Key('your_turn')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

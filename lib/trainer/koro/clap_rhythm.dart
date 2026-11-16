@@ -544,6 +544,11 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
   double? _spanRatio;
   int _run = 0;
   int _cheers = 0;
+
+  /// Times the current rhythm was played this round (the aksak screen's
+  /// "reference plays"); reset when the rhythm changes.
+  int _plays = 0;
+  bool _details = false;
   final RoundStreak _streak = RoundStreak();
 
   @override
@@ -610,6 +615,8 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
     _finish?.cancel();
     final onsets = _rhythm.onsetsMs;
     setState(() {
+      _plays++;
+      _details = false;
       _step = _Step.listening;
       _next = 0;
       _hit = -1;
@@ -757,6 +764,17 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
     });
   }
 
+  /// "Listen once more" during the learner's turn: the turn is dropped
+  /// unjudged (claps so far are discarded, no round is reported), the
+  /// microphone closes before the rhythm plays, then the full run restarts.
+  Future<void> _relisten() async {
+    _run++;
+    _finish?.cancel();
+    await _ear?.stop();
+    if (!mounted) return;
+    _go();
+  }
+
   double? _ratio(RhythmAnalysisResult? r) => r == null
       ? null
       : roundRatio(
@@ -783,6 +801,7 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
       _result = null;
       _claps.clear();
       _hit = -1;
+      _plays = 0;
     });
     _go();
   }
@@ -869,6 +888,21 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
                           _hint(result),
                           textAlign: TextAlign.center,
                           style: TT.small,
+                        ),
+                      ],
+                      if (_step == _Step.result && result != null) ...[
+                        const SizedBox(height: 14),
+                        _ClapMetrics(
+                          result: result,
+                          expected: r.onsetsMs.length,
+                          caught: _ratio(result)!,
+                          passPercent: TrainerScope.of(
+                            context,
+                          ).store.passPercent,
+                          passed: _passed(result),
+                          plays: _plays,
+                          details: _details,
+                          onDetails: () => setState(() => _details = !_details),
                         ),
                       ],
                       if (_step == _Step.result &&
@@ -1038,6 +1072,11 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
             icon: Ic.check,
             onPressed: () => _judge(_run),
           ),
+          TextLink(
+            tr('Bir kez daha dinle', 'Listen once more'),
+            key: const Key('clap_relisten'),
+            onTap: _relisten,
+          ),
         ];
       case _Step.denied:
         return [
@@ -1082,6 +1121,240 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
         ];
     }
   }
+}
+
+/// The rhythm-echo (aksak) screen's measurements on a clap round: on time /
+/// off a bit / missed-extra counts, the share caught against the pass bar,
+/// and on request the measurement details (mean offsets, the experimental
+/// timing score, each clap's offset, reference plays). Offsets are after
+/// the first-clap anchor and tempo normalisation; nothing unmeasured is
+/// shown as a number.
+class _ClapMetrics extends StatelessWidget {
+  const _ClapMetrics({
+    required this.result,
+    required this.expected,
+    required this.caught,
+    required this.passPercent,
+    required this.passed,
+    required this.plays,
+    required this.details,
+    required this.onDetails,
+  });
+  final RhythmAnalysisResult result;
+  final int expected;
+  final double caught;
+  final int passPercent;
+  final bool passed;
+  final int plays;
+  final bool details;
+  final VoidCallback onDetails;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = result;
+    final onTime = a.matchedCount - a.earlyCount - a.lateCount;
+    final summary = StringBuffer(
+      tr(
+        '$expected alkışın ${a.matchedCount} tanesi eşleşti',
+        '${a.matchedCount} of $expected claps matched',
+      ),
+    );
+    if (a.missedCount > 0) {
+      summary.write(
+        tr(', ${a.missedCount} eksik', ', ${a.missedCount} missed'),
+      );
+    }
+    if (a.extraCount > 0) {
+      summary.write(tr(', ${a.extraCount} fazla', ', ${a.extraCount} extra'));
+    }
+    if (a.earlyCount > 0) {
+      summary.write(tr(', ${a.earlyCount} erken', ', ${a.earlyCount} early'));
+    }
+    if (a.lateCount > 0) {
+      summary.write(tr(', ${a.lateCount} geç', ', ${a.lateCount} late'));
+    }
+    summary.write('.');
+    String ms(double? v) => v == null
+        ? tr('Ölçülmedi', 'Not measured')
+        : '${v.toStringAsFixed(0)} ms';
+    final mean = a.averageOffsetMs;
+    return AppCard(
+      key: const Key('clap_metrics'),
+      color: passed ? TC.limeSoft : TC.card,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              for (final (n, label, colour) in [
+                (onTime, tr('zamanında', 'on time'), TC.teal),
+                (
+                  a.earlyCount + a.lateCount,
+                  tr('kaymış', 'off a bit'),
+                  TC.amber,
+                ),
+                (
+                  a.missedCount + a.extraCount,
+                  tr('eksik/fazla', 'missed/extra'),
+                  TC.coral,
+                ),
+              ])
+                Expanded(
+                  child: _MetricCount(n: n, label: label, colour: colour),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            tr(
+              'Ritmin %${ratioPercent(caught)} kadarını yakaladın · geçmek için %$passPercent',
+              'You caught ${ratioPercent(caught)}% of the rhythm · $passPercent% to pass',
+            ),
+            key: const Key('clap_caught_percent'),
+            style: TT.title.copyWith(fontSize: 14.5),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            summary.toString(),
+            key: const Key('clap_result_summary'),
+            style: TT.body.copyWith(color: TC.ink),
+          ),
+          const SizedBox(height: 4),
+          TextLink(
+            details
+                ? tr('Ayrıntıyı gizle', 'Hide details')
+                : tr('Ölçüm ayrıntısı', 'Measurement details'),
+            key: const Key('clap_details'),
+            onTap: onDetails,
+          ),
+          if (details)
+            Column(
+              key: const Key('clap_details_panel'),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final m in a.alignment)
+                      _ClapChip(
+                        m.isExtra
+                            ? tr('Fazla', 'Extra')
+                            : m.isMissed
+                            ? '${m.referenceIndex! + 1}. ${tr('eksik', 'missed')}'
+                            : m.offsetMs!.abs() <=
+                                  RhythmAnalysisDefaults.onTimeToleranceMs
+                            ? '${m.referenceIndex! + 1}. ${tr('zamanında', 'on time')}'
+                            : m.offsetMs! < 0
+                            ? '${m.referenceIndex! + 1}. ${tr('${-m.offsetMs!} ms erken', '${-m.offsetMs!} ms early')}'
+                            : '${m.referenceIndex! + 1}. ${tr('${m.offsetMs} ms geç', '${m.offsetMs} ms late')}',
+                        m.isMatched
+                            ? (m.offsetMs!.abs() <=
+                                      RhythmAnalysisDefaults.onTimeToleranceMs
+                                  ? TC.teal
+                                  : TC.amber)
+                            : TC.coral,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  tr(
+                    'Deneysel zamanlama puanı: ${a.timingAccuracy.value?.toStringAsFixed(0) ?? 'Ölçülmedi'}',
+                    'Experimental timing score: ${a.timingAccuracy.value?.toStringAsFixed(0) ?? 'Not measured'}',
+                  ),
+                  style: TT.small,
+                ),
+                Text(
+                  tr(
+                    'Ortalama mutlak sapma: ${ms(a.averageAbsoluteOffsetMs)}',
+                    'Mean absolute offset: ${ms(a.averageAbsoluteOffsetMs)}',
+                  ),
+                  style: TT.small,
+                ),
+                Text(
+                  mean == null
+                      ? tr(
+                          'Ortalama eğilim: Ölçülmedi',
+                          'Average lean: Not measured',
+                        )
+                      : mean < 0
+                      ? tr(
+                          'Ortalama eğilim: ${(-mean).toStringAsFixed(0)} ms erken',
+                          'Average lean: ${(-mean).toStringAsFixed(0)} ms early',
+                        )
+                      : tr(
+                          'Ortalama eğilim: ${mean.toStringAsFixed(0)} ms geç',
+                          'Average lean: ${mean.toStringAsFixed(0)} ms late',
+                        ),
+                  style: TT.small,
+                ),
+                Text(
+                  tr('Referans dinleme: $plays', 'Reference plays: $plays'),
+                  key: const Key('clap_plays'),
+                  style: TT.small,
+                ),
+                Text(
+                  tr(
+                    'İlk alkış başlangıç kabul edilir; tempo farkı sapmadan önce düzeltilir. Puan formülü taslaktır, sınav rubriği değildir ve eğitimci kalibrasyonu bekliyor.',
+                    'The first clap is the start; a tempo difference is corrected before offsets. The score formula is a draft, not an exam rubric, and awaits educator calibration.',
+                  ),
+                  style: TT.small.copyWith(fontSize: 11.5, color: TC.muted),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MetricCount extends StatelessWidget {
+  const _MetricCount({
+    required this.n,
+    required this.label,
+    required this.colour,
+  });
+  final int n;
+  final String label;
+  final Color colour;
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(color: colour, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 5),
+          Text('$n', style: TT.h2),
+        ],
+      ),
+      Text(
+        label,
+        textAlign: TextAlign.center,
+        style: TT.small.copyWith(fontSize: 11.5),
+      ),
+    ],
+  );
+}
+
+class _ClapChip extends StatelessWidget {
+  const _ClapChip(this.label, this.colour);
+  final String label;
+  final Color colour;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(999),
+      border: Border.all(color: colour),
+    ),
+    child: Text(label, style: TT.small.copyWith(fontSize: 11.5)),
+  );
 }
 
 /// Reference claps above, the learner's below, anchored on the first clap
