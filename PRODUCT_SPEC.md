@@ -176,6 +176,64 @@ değildir.
 - Başlangıç önerisi ayda 1 değerlendirme; 30–120 sn kayıt ve 3 iş günü hedefi pilot hipotezidir. Fiyat ve kota henüz kesin değil; sınırsız insan hizmeti vaat edilmez.
 - Kapasite, hak rezervasyonu/iadesi, paylaşım/silme ve güvenli iletişim ücretli yayının önkoşuludur. [HUMAN_REVIEW.md](./HUMAN_REVIEW.md).
 
+## Ek gelir paketleri (REV-01, 2026-11-16)
+
+Kullanıcı: "türkiye ve dünyaya bakıldığında burada ek gelir nasıl elde ederim.
+herkese hitap etmiyor ama özel paketler çıkarmam gerekebilir"; öncelikli liste
+üzerine "Evet, yaz". **Yön ve öncelik sırasıdır; fiyat, mağaza ürünü veya satış
+kararı değildir.** Hepsinin ortak ön koşulu satın alma ve hak doğrulamasıdır
+(PAY-02); Premium fiyatı ADR-043'tedir. Ek gelir, ₺99 ödeyen bireyden çok
+ödeme gücü ve ihtiyacı net olan küçük gruplardan beklenir.
+
+### Türkiye
+
+1. **Kurum lisansı** (en yüksek öncelik). Konservatuvar hazırlık kursları,
+   müzik dershaneleri, güzel sanatlar liseleri ve özel öğretmenler: öğretmen
+   ödev verir, haftalık raporu görür, öğrencinin Premium'u kurumdan gelir.
+   Öğrenci başına yıllık, faturalı. Temeli TEACH-01 (sınıf sözleşmesi, görev,
+   haftalık rapor). Kuruma doğrudan satışta mağaza dışı ödeme App Store
+   Guideline 3.1.3(c) (kurumsal hizmet) kapsamında olabilir; güncel kural ve
+   Play politikası doğrulanmadı.
+2. **Sınav dönemi paketi.** Yenilenmeyen, ≈ 4–5 aylık (ör. Mart–Temmuz)
+   konservatuvar/güzel sanatlar lisesi hazırlığı; aboneliğe çekingen veliye
+   "sınava kadar tek ödeme". Fiyatı yıllık Premium'u yemeyecek şekilde
+   konur. ADR-043'te ilk satışta yok; talep ölçülünce açılır.
+3. **Plus tek seferlik değerlendirme.** "Sınav öncesi eğitimci
+   değerlendirmesi" abonelik yerine tane tane satılır; eğitimci maliyeti tek
+   fiyata yansır, kullanım oranı riski kalkar. Eğitimciyle gelir paylaşımı,
+   ileride eğitimci pazaryeri. Değerlendirmeyi gerçek eğitimci yazar (HUM-07
+   pilotu ve hukuk/fiyat kapıları geçerli).
+4. **Türk müziği paketi (makam/usul).** Aksak ritimlerin üstüne makam kulak
+   eğitimi ve usul; TSM/THM konservatuvar adayları ve amatör TSM/THM
+   koroları. Eğitimci onaylı içerik ister.
+
+### Dünya
+
+5. **Uluslararası sınav formatına uygun kulak paketleri.** ABRSM, Trinity,
+   RCM gibi sınavların kulak bölümlerine **format olarak** uygun alıştırmalar;
+   İngilizce, ülke bazlı fiyat. Kurum adı, marka ve sınav içeriği
+   kullanılmaz; yayından önce hukuk kontrolü şart.
+6. **Uluslararası koro paketi.** Kilise, okul ve barbershop koroları için
+   koro başına, dövizle; "şef ödev verir, korist eşlikle çalışır" akışı
+   (ADR-040/041/043). Bu pazarda alıştırma kaydı (learning track) satışı
+   yerleşik.
+7. **Aksak ritim paketi.** Balkan/Türk aksak ritimleri, caz ve dünya müziği
+   çalanlar için küçük, tek seferlik paket.
+
+### Yapılmayacaklar (öneri)
+
+- **Reklam:** kullanıcıların bir kısmı çocuk; KVKK/çocuk güvenliği yükü ve
+  güven kaybı.
+- **Ömür boyu satın alma:** erken aşamada aboneliği yer; ileride kampanya
+  olarak düşünülebilir.
+- **Lisanslı şarkı kütüphanesi:** Simply/Yousician alanı, telif maliyeti
+  yüksek, nişle ilgisiz.
+
+**Sıralama mantığı:** 1 ve 3 mevcut koda (TEACH-01, HUM-0x) dayandığı için en
+hızlı nakit adayıdır; 4 ve 5 en ayırt edicidir ama eğitimci onaylı içerik
+ister. Pazar büyüklüğü, talep ve fiyatlar ölçülmedi; rakip/pazar ifadeleri
+masa başı değerlendirmedir.
+
 ## Başarı metrikleri
 
 - İlk egzersizi tamamlama oranı.

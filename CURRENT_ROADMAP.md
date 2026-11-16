@@ -1,5 +1,25 @@
 # Resonia — Current Roadmap
 
+**2026-11-16 — iOS IPA 1.0.30+30:** `pubspec.yaml` 1.0.29+29 → 1.0.30+30;
+önceki IPA `build/ios/ipa-1.0.29+29/`. Kaynak `74330c8` (PRO-LESSON-01,
+CLAP-MERGE-01, HUM-06a8/a9, ADR-043) + commit'lenmemiş REV-01 belgeleri ve
+SOC-01a dosyaları. Kalite kapısı geçti (1860 test, 7 skip). `flutter build
+ipa --release` exit 0; `build/ios/ipa/Vocalart.ipa` 36950063 byte, SHA-256
+`114f43466fd577b9c6f6d1eba5017921da2eb04e0b4378f4ddafc21cc97b9c9f`.
+`verify_ios_ipa.py` geçti (1.0.30 / 30, imza doğrulandı, ekip L3Z9U2B39K).
+Premium kapısı kapalı. Upload, TestFlight ve fiziksel cihaz denemesi
+yapılmadı; commit/push yok.
+
+**2026-11-16 — REV-01 ek gelir paketleri (yalnız belge):** `PRODUCT_SPEC.md`
+"Ek gelir paketleri" bölümü: Türkiye — (1) kurum lisansı (kurs/dershane/
+güzel sanatlar lisesi, öğrenci başına yıllık, TEACH-01 temeli), (2) yenilenmeyen
+sınav dönemi paketi, (3) Plus tek seferlik eğitimci değerlendirmesi, (4)
+makam/usul paketi; Dünya — (5) ABRSM/Trinity/RCM formatına uygun kulak
+paketleri (marka/içerik kullanmadan, hukuk kontrolü), (6) uluslararası koro
+paketi, (7) aksak ritim paketi. Reklam, ömür boyu satın alma ve lisanslı şarkı
+önerilmedi. Yön ve öncelik; fiyat/ürün/satış kararı değil, talep ölçülmedi.
+Ön koşul PAY-02. Kod değişmedi. Commit yok.
+
 **2026-11-16 — PRICE-01b Premium ₺99 / ₺599,99 ve koro başına paket (yalnız
 belge):** Kullanıcı kararıyla ADR-043 güncellendi: Türkiye vitrininde aylık
 **₺99**, yıllık **₺599,99** (≈ ₺50/ay), 7 gün deneme yalnız yıllıkta. Koro

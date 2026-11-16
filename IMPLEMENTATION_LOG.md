@@ -1,5 +1,27 @@
 # Resonia — Uygulama kaydı
 
+## 2026-11-16 — iOS IPA 1.0.30+30
+
+- `pubspec.yaml` 1.0.29+29 → 1.0.30+30 (commit'siz); önceki IPA
+  `build/ios/ipa-1.0.29+29/`. Kaynak: `74330c8` + commit'lenmemiş REV-01
+  belgeleri ve başka oturumun SOC-01a dosyaları (`lib/domain/social/`).
+- Derlemeden önce `dart tool/quality_check.dart` geçti (1860 test, 7 skip).
+- `flutter build ipa --release --dart-define-from-file=<…>
+  --export-options-plist=build/ios/ExportOptions-1.0.30.plist` exit 0;
+  tanımlar `Generated.xcconfig`'ten (beta + SUPABASE_URL/KEY publishable),
+  geçici dosya silindi.
+- `build/ios/ipa/Vocalart.ipa` 36950063 byte, SHA-256 `114f4346…7b9c9f`;
+  `verify_ios_ipa.py` geçti. Upload/TestFlight/cihaz denemesi yok.
+
+## 2026-11-16 — REV-01: ek gelir paketleri (belge)
+
+- Kullanıcı isteğiyle `PRODUCT_SPEC.md`'ye "Ek gelir paketleri (REV-01)"
+  bölümü: Türkiye 4, dünya 3 paket öncelik sırasıyla ve yapılmayacaklar.
+- Yalnız `PRODUCT_SPEC.md`, `CURRENT_ROADMAP.md` ve bu kayıt; kod, test,
+  mağaza ürünü, fiyat yok.
+- Sınır: pazar/talep ölçülmedi; Apple 3.1.3(c) ve Play kurumsal satış
+  kuralları doğrulanmadı; uluslararası sınav paketleri hukuk kontrolü ister.
+
 ## 2026-11-16 — PRICE-01b: Premium ₺99 / ₺599,99, koro başına paket (belge)
 
 - Kullanıcı: "aylık 99 lira olsun", amaç Türkiye fiyatını düşük tutmak.
