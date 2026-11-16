@@ -1,5 +1,30 @@
 # Resonia — Current Roadmap
 
+**2026-11-16 — SOC-01a opt-in exact cohort karşılaştırma sınırı:** Yeni
+`peer_comparison.dart`, açık rıza sürümü + UTC karar zamanı + güvenli takma ad
+ile tek bir gerçek ölçümü küçültülmüş contribution'a çevirir. Contribution
+session/target/measurements/errors/timestamp/raw audio taşımaz; skor integer
+baz puana yuvarlanır. Cohort exercise/skill/mod/zorluk/content/scoring/source/
+analyzer alanlarında exact eşleşir. Mock, sentetik, unverified, geçersiz veya
+ölçülmemiş sonuçlar ve **ses aralığı sıralaması** kesin reddedilir. En az 10
+farklı participant+alias yoksa board hiçbir entry açmaz; hazır board skor ve
+alias ile deterministik sıralanır, eşitlik aynı rank'i paylaşır. Gateway gerçek
+hesap/moderasyon/backend yokken fail-closed. **10 yeni test**, result/cohort
+regresyonlarıyla hedefli **23 test geçti**; analyze temiz. Bu yerel preview
+gerçek leaderboard, adil ranking, anti-cheat, kimlik veya yayın kanıtı değildir.
+Tam kapı format **550/0**, analyze temiz, **1860 test geçti ve 7 opt-in test
+atlandı**.
+
+**2026-11-16 — PRICE-01 Premium aylık/yıllık fiyat kararı (yalnız belge):**
+ADR-043: Premium aylık **₺249,99**, yıllık **₺1.499,99** (≈ ₺125/ay, ≈ %50
+indirim), 7 gün ücretsiz deneme yalnız yıllıkta; 3 aylık sınav paketi ilk
+satışta yok, Plus ayrı ve pilot sonrası. Fiyatlar mağaza TRY basamaklarına
+yuvarlanacak (doğrulanmadı); KDV/komisyon varsayımı vergi/mağaza doğrulaması
+ister. Satın alma altyapısı (RevenueCat önerisi vs Supabase doğrulama) karara
+bağlanmadı. Kod değişmedi: fiyat, ürün kimliği, satın alma, hak yok;
+`gateEnabled` kapalı. Sıra: mağaza ürünleri → PAY-02 → üyelik ekranı →
+ADR-042 açıkları → sandbox → kapı. Commit yok.
+
 **2026-11-16 — PRO-LESSON-01 Premium = derslerin devamı (kod + test, kapı
 kapalı):** ADR-042 ile her becerinin ilk basamağı ücretsiz, sonrası Premium.
 Kural `ProPlan`'da (`ProFeature.lessonPath`), kilit `LessonFlow` girişinde,
@@ -2371,7 +2396,7 @@ Durum sözlüğü: **Planlandı → Geliştiriliyor → Kod-test tamamlandı →
 | N. İleri konservatuvar | Planlandı | — | CONS-03–05 | Güncel resmî kaynak, eğitimci rubriği |
 | O. Koro | Planlandı | Route politikası: hoparlörde rehberli parti desteklenmez | CHOIR-01–05 | Kulaklıklı cihaz spike, eğitimci |
 | P. Abonelik / haklar | Planlandı | Ayarlarda “satın alma yok” bilgisi | PAY-01–03 | Mağaza hesabı, sandbox, canlı ödeme onayı |
-| Q. Öğretmen / sosyal | Geliştiriliyor | TEACH-01a izinli exact öğrenci bağı, özel egzersiz görevi, privacy-minimized haftalık aktivite snapshot'ı ve fail-closed gateway | TEACH-01b authenticated hesap/RBAC/consent audit/panel; SOC-01 | Backend + izinli gerçek sınıf pilotu; rapor fayda testi |
+| Q. Öğretmen / sosyal | Geliştiriliyor | TEACH-01a izinli exact öğrenci bağı, özel egzersiz görevi, privacy-minimized haftalık aktivite snapshot'ı ve fail-closed gateway; SOC-01a opt-in alias-only exact cohort, minimum 10 ve mock/sentetik/unverified/range dışlama | TEACH-01b authenticated hesap/RBAC/consent audit/panel; SOC-01b auth/yaş kapısı/moderasyon/anti-cheat/backend | Backend + izinli gerçek sınıf/topluluk pilotu; rapor fayda ve ranking güvenliği testi |
 
 ## Üç teslim kapsamı
 

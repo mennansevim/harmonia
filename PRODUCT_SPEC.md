@@ -193,6 +193,10 @@ değildir.
 - Ham ses kaydı varsayılan olarak saklanmamalı.
 - Saklama için ayrı ve açık rıza alınmalı.
 - Kullanıcı hesabı takma adla leaderboard’a katılabilmeli.
+- SOC-01a yerel sınırı açık opt-in, güvenli takma ad, exact ölçüm cohort'u ve
+  minimum 10 farklı katılımcı ister; eşik altında hiçbir entry göstermez.
+  Mock/sentetik/unverified veri ile ses aralığı sıralaması yasaktır. Hesap,
+  moderasyon, yaş/ebeveyn kapısı, anti-cheat ve gerçek yayın henüz yoktur.
 - Profil, ölçüm ve ses kayıtları ayrı silinebilir olmalı.
 - AI’ye mümkün olduğunca yalnızca ölçüm özeti gönderilmeli.
 
@@ -211,6 +215,8 @@ Kodda `lib/domain/analytics/product_event.dart`: izinli olay adları ve her olay
 | Ödeme dönüşümü, iptal nedeni, destek yükü | — | PAY/OPS paketlerinde mağaza/sunucu doğrulamalı olaylar olarak eklenecek; şu an satın alma yok |
 
 ## Birim ekonomi modeli (ECON-01, 2026-10-11)
+
+**Fiyat kararı (ADR-043, 2026-11-16):** Premium aylık ₺249,99 ve yıllık ₺1.499,99; 7 gün ücretsiz deneme yalnız yıllıkta; ilk satışta 3 aylık paket yok. Plus fiyatı pilot sonrası. Satışta değildir; mağaza basamakları ve vergi doğrulanmadı. Aşağıdaki 149/449 TL örnekleri yalnız eski hesap örneğidir.
 
 **Formül (ödeyen kullanıcı başına aylık net katkı):** brüt fiyat ÷ (1+KDV) × (1 − mağaza komisyonu) − iade − AI − altyapı − destek − edinim (ömre yayılmış) − içerik (sabit maliyet ÷ ödeyen kullanıcı) − eğitimci (yalnız Plus).
 

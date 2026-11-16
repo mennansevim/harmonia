@@ -445,3 +445,32 @@ olmalıdır.
 **2026-11-15 kararıyla ilişki:** O karar "genel kulak eğitimi ve günlük alışkanlık ücretsiz kalır" diyordu. Bu ADR onu yalnız ders yolları için daraltır: serbest çalışma, günlük rota ve ilk basamak ücretsiz kalır.
 
 **Sınırlar:** `ProPlan.gateEnabled` kapalıdır; bugün kimse için hiçbir şey kilitli değildir. Satın alma, mağaza ürünü, fiyat ve doğrulanmış hak (PAY-01/02) yoktur; `hasPro` her zaman `false` döner ve cihazda saklanan bir bayrak değildir. Kapı, ödeme yolu kullanıcı yetkisiyle kurulmadan açılmamalıdır; açılırsa ilk basamaktan sonrası herkese kapanır. "Bir ücretsiz basamak" sınırını kullanıcı 2026-11-16'da onayladı ("Evet, kalsın"). Yerleştirme (placement) ile atlanan dersler tamamlanmış sayıldığı için açık kalır; bunun ücretli sınırla ilişkisi karara bağlanmadı. Kapı açıkken `nextNode` ücretli dersi de döndürür: ücretsiz basamağı bitiren kullanıcıda Bugün ve beceri sayfasındaki "sıradaki ders" eylemi kilit sayfasına çıkar; bu akış tasarlanmadı. Haftalık kişisel program bu kararın parçası değildir.
+
+## ADR-043 — Premium aylık ₺249,99 ve yıllık ₺1.499,99; deneme yalnız yıllıkta
+
+**Tarih:** 2026-11-16 · **Durum:** kabul (fiyat hedefi), satışta değil (kullanıcı: "aylık ve yıllık üyelik için bir plan düşünelim", öneri üzerine "Evet, ADR yaz").
+
+**Karar:** Premium iki otomatik yenilenen abonelikle satılır:
+
+| Plan | Hedef fiyat | Aylık karşılığı | Deneme |
+|---|---|---|---|
+| Aylık | ₺249,99 | ₺249,99 | yok |
+| Yıllık | ₺1.499,99 | ≈ ₺125 (aylığa göre ≈ %50 indirim) | 7 gün ücretsiz |
+
+- Mağazada tek abonelik grubu/ürün: App Store'da bir abonelik grubu içinde `premium_monthly` ve `premium_yearly`; Play'de bir abonelik ürünü altında aylık ve yıllık temel plan. Plus ileride aynı grupta üst seviye olarak eklenebilir.
+- Fiyatlar mağazanın TRY fiyat basamaklarına en yakın değere yuvarlanır; basamaklar doğrulanmadı.
+- İlk satışta 3 aylık "sınav dönemi" paketi **yok**; yıllığı yiyebileceği için iki planla başlanır, sınav dönemi talebi ölçülünce yeniden değerlendirilir.
+- Plus bu kararın dışındadır; kota/fiyat/teslim HUM-07 pilotundan sonra (örnek ₺449 %70 kullanımda zarar ediyor, bkz. PRODUCT_SPEC birim ekonomi).
+
+**Gerekçe:** Konservatuvar sınavı mevsimseldir; çoğu öğrenci sınavdan önceki 3–6 ay çalışır. Yıllığın "4–6 ay aylık ödemekten ucuz" olması gerekir, yoksa seçilmez. Deneme yalnız yıllıkta: aylık zaten düşük riskli, deneme kararsız kullanıcıyı yıllığa çeker. Fiyatlar 2026-11-15'te konuşulan aralığın (aylık ₺199–249, yıllık ₺1.200–1.500) üst ucudur.
+
+**Kaba net (varsayım):** KDV %20 ve küçük işletme komisyonu %15 ile aylık ≈ ₺177/ay, yıllık ≈ ₺1.062/yıl (≈ ₺88/ay) kalır; edinim, iade, destek, altyapı düşülmedi. KDV/komisyon güncel mağaza ve vergi danışmanı doğrulaması ister. Gelir projeksiyonu değildir.
+
+**Uygulama sırası (her adım ayrı iş):**
+1. Mağaza ürünleri (App Store Connect, Play Console) — kullanıcı yapar ya da açık yetki verir.
+2. Satın alma ve hak doğrulama (PAY-02). Öneri RevenueCat (iki mağaza, makbuz doğrulama); alternatif mevcut Supabase'de Edge Function doğrulaması. **Seçim karara bağlanmadı.** Her durumda `hasPro` doğrulanmış haktan okunur, cihazda saklanan bir bayrak olmaz.
+3. Üyelik ekranı: aylık/yıllık seçimi, yenileme tutarı, deneme bitişi, iptal yolu, "satın alımı geri yükle", gizlilik/koşullar bağlantıları.
+4. Kapı öncesi açıklar (ADR-042): ücretsiz basamağı bitirende "sıradaki ders" kilit sayfasına çıkıyor; yerleştirmeyle atlanan derslerin durumu.
+5. Sandbox senaryoları geçince `ProPlan.gateEnabled` açılır. Canlı ödeme ve mağaza yayını ayrı kullanıcı yetkisi ister.
+
+**Sınırlar:** Kodda fiyat, ürün kimliği, satın alma ya da hak yoktur; üyelik ekranı "Fiyat henüz belirlenmedi" ve kapalı düğmeyle kalır, kapı kapalıdır. Bu ADR satışa açma yetkisi vermez.

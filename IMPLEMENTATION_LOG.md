@@ -1,5 +1,16 @@
 # Resonia — Uygulama kaydı
 
+## 2026-11-16 — PRICE-01: Premium aylık/yıllık fiyat kararı (belge)
+
+- Kullanıcı kararı (ADR-043): aylık ₺249,99, yıllık ₺1.499,99, deneme 7 gün
+  yalnız yıllıkta; App Store tek abonelik grubu (`premium_monthly`,
+  `premium_yearly`), Play'de iki temel plan. 3 aylık paket yok, Plus ayrı.
+- Yalnız `DECISIONS.md`, `CURRENT_ROADMAP.md`, `PRODUCT_SPEC.md` ve bu kayıt
+  değişti; kod, test, mağaza ürünü, ödeme yok.
+- Sınır: TRY fiyat basamakları, KDV ve komisyon oranları doğrulanmadı;
+  satın alma altyapısı seçimi açık; ADR-042'deki "sıradaki ders" ve
+  yerleştirme açıkları kapı açılmadan çözülmeli. Commit yok.
+
 ## 2026-11-16 — PRO-LESSON-01: Premium = derslerin devamı (kapı kapalı)
 
 - Kullanıcı kararı (ADR-042): her becerinin ilk basamağı ücretsiz, sonraki
@@ -6396,3 +6407,19 @@ sunucu tarafı değişmedi, yeni migration yok.
   encrypted/authenticated storage, publication outbox, backend teslimi veya
   gerçek erişim iptali değildir. Ağ/upload/ödeme/commit/push/deploy yok;
   Agora değiştirilmedi.
+
+## 2026-11-16 — SOC-01a opt-in exact cohort karşılaştırma sınırı
+
+- Yeni `social/peer_comparison.dart`, explicit opt-in consent ve güvenli alias
+  ile result'tan session/target/measurement/error/time/raw-audio taşımayan,
+  integer basis-point skorlu contribution üretir.
+- Cohort exercise/skill/mode/difficulty/content/scoring/source/analyzer exact.
+  Invalid/unmeasured, mock/synthetic/unverified ve `Skill.range` fail-closed.
+- Board minimum 10 distinct participant+alias altındayken entry açmaz; üstünde
+  deterministic score/alias sırası ve tie rank üretir. Duplicate/mixed cohort
+  reddedilir; gateway gerçek backend yokken kapalıdır.
+- **10 yeni + 13 result/cohort regresyonu = 23 hedefli test geçti**; analyze
+  temiz. Tam `dart tool/quality_check.dart`: format **550/0**, analyze temiz,
+  **1860 test geçti ve 7 opt-in test atlandı**. Bu gerçek leaderboard, hesap,
+  moderasyon, anti-cheat, adil ranking, topluluk veya öğrenme etkisi değildir.
+  Ağ/upload/ödeme/commit/push/deploy yok; Agora değiştirilmedi.
