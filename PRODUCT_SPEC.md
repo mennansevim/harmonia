@@ -216,7 +216,7 @@ Kodda `lib/domain/analytics/product_event.dart`: izinli olay adları ve her olay
 
 ## Birim ekonomi modeli (ECON-01, 2026-10-11)
 
-**Fiyat kararı (ADR-043, 2026-11-16):** Premium aylık ₺249,99 ve yıllık ₺1.499,99; 7 gün ücretsiz deneme yalnız yıllıkta; ilk satışta 3 aylık paket yok. Plus fiyatı pilot sonrası. Satışta değildir; mağaza basamakları ve vergi doğrulanmadı. Aşağıdaki 149/449 TL örnekleri yalnız eski hesap örneğidir.
+**Fiyat kararı (ADR-043, 2026-11-16):** Türkiye vitrininde Premium aylık ₺99 ve yıllık ₺599,99; 7 gün ücretsiz deneme yalnız yıllıkta; ilk satışta 3 aylık paket yok. Koro paketi ayrı, koro başına, şef öder; fiyatı pilot sonrası. Plus fiyatı pilot sonrası. Satışta değildir; mağaza basamakları ve vergi doğrulanmadı. Aşağıdaki 149/449 TL örnekleri yalnız eski hesap örneğidir.
 
 **Formül (ödeyen kullanıcı başına aylık net katkı):** brüt fiyat ÷ (1+KDV) × (1 − mağaza komisyonu) − iade − AI − altyapı − destek − edinim (ömre yayılmış) − içerik (sabit maliyet ÷ ödeyen kullanıcı) − eğitimci (yalnız Plus).
 

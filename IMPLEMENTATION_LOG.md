@@ -1,5 +1,16 @@
 # Resonia — Uygulama kaydı
 
+## 2026-11-16 — PRICE-01b: Premium ₺99 / ₺599,99, koro başına paket (belge)
+
+- Kullanıcı: "aylık 99 lira olsun", amaç Türkiye fiyatını düşük tutmak.
+  ADR-043 yeniden yazıldı: aylık ₺99, yıllık ₺599,99 (eski ₺1.499,99 aylık
+  ₺99'un 12 katından pahalı kalıyordu), deneme yalnız yıllıkta, fiyatlar
+  Türkiye vitrini için. Koro paketi koro başına, şef öder; fiyat açık.
+- Yalnız `DECISIONS.md`, `CURRENT_ROADMAP.md`, `PRODUCT_SPEC.md` ve bu kayıt;
+  kod, test, mağaza ürünü, ödeme yok.
+- Sınır: TRY basamakları, KDV/komisyon doğrulanmadı; satın alma altyapısı
+  seçimi açık; koro fiyatı pilot sonrası.
+
 ## 2026-11-16 — PRICE-01: Premium aylık/yıllık fiyat kararı (belge)
 
 - Kullanıcı kararı (ADR-043): aylık ₺249,99, yıllık ₺1.499,99, deneme 7 gün

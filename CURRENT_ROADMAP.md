@@ -1,5 +1,13 @@
 # Resonia — Current Roadmap
 
+**2026-11-16 — PRICE-01b Premium ₺99 / ₺599,99 ve koro başına paket (yalnız
+belge):** Kullanıcı kararıyla ADR-043 güncellendi: Türkiye vitrininde aylık
+**₺99**, yıllık **₺599,99** (≈ ₺50/ay), 7 gün deneme yalnız yıllıkta. Koro
+paketi Premium'dan ayrı, **koro başına**, şef öder; onaylı koristler ek
+ödemesiz; fiyat pilot sonrası (≈ ₺399/ay/koro yalnız hipotez). Kaba net aylık
+≈ ₺70; ücretli edinimde katkı sıfıra yaklaşır. Kod değişmedi, kapı kapalı,
+mağaza/ödeme yok; TRY basamakları ve vergi doğrulanmadı.
+
 **2026-11-16 — SOC-01a opt-in exact cohort karşılaştırma sınırı:** Yeni
 `peer_comparison.dart`, açık rıza sürümü + UTC karar zamanı + güvenli takma ad
 ile tek bir gerçek ölçümü küçültülmüş contribution'a çevirir. Contribution

@@ -446,30 +446,35 @@ olmalıdır.
 
 **Sınırlar:** `ProPlan.gateEnabled` kapalıdır; bugün kimse için hiçbir şey kilitli değildir. Satın alma, mağaza ürünü, fiyat ve doğrulanmış hak (PAY-01/02) yoktur; `hasPro` her zaman `false` döner ve cihazda saklanan bir bayrak değildir. Kapı, ödeme yolu kullanıcı yetkisiyle kurulmadan açılmamalıdır; açılırsa ilk basamaktan sonrası herkese kapanır. "Bir ücretsiz basamak" sınırını kullanıcı 2026-11-16'da onayladı ("Evet, kalsın"). Yerleştirme (placement) ile atlanan dersler tamamlanmış sayıldığı için açık kalır; bunun ücretli sınırla ilişkisi karara bağlanmadı. Kapı açıkken `nextNode` ücretli dersi de döndürür: ücretsiz basamağı bitiren kullanıcıda Bugün ve beceri sayfasındaki "sıradaki ders" eylemi kilit sayfasına çıkar; bu akış tasarlanmadı. Haftalık kişisel program bu kararın parçası değildir.
 
-## ADR-043 — Premium aylık ₺249,99 ve yıllık ₺1.499,99; deneme yalnız yıllıkta
+## ADR-043 — Premium aylık ₺99 ve yıllık ₺599,99; deneme yalnız yıllıkta; koro paketi koro başına
 
-**Tarih:** 2026-11-16 · **Durum:** kabul (fiyat hedefi), satışta değil (kullanıcı: "aylık ve yıllık üyelik için bir plan düşünelim", öneri üzerine "Evet, ADR yaz").
+**Tarih:** 2026-11-16 · **Durum:** kabul (fiyat hedefi), satışta değil. İlk sürüm aylık ₺249,99 / yıllık ₺1.499,99 idi (commit `7cf521f`); kullanıcı aynı gün "aylık 99 lira olsun", "buradaki amaç biraz türkiye piyasasını düşük tutmak" dedi ve yıllık ₺599,99 ile koro başına paketi onayladı ("evet, ADR'yi güncelle").
 
-**Karar:** Premium iki otomatik yenilenen abonelikle satılır:
+**Karar — Premium (Türkiye):** iki otomatik yenilenen abonelik:
 
 | Plan | Hedef fiyat | Aylık karşılığı | Deneme |
 |---|---|---|---|
-| Aylık | ₺249,99 | ₺249,99 | yok |
-| Yıllık | ₺1.499,99 | ≈ ₺125 (aylığa göre ≈ %50 indirim) | 7 gün ücretsiz |
+| Aylık | ₺99 | ₺99 | yok |
+| Yıllık | ₺599,99 | ≈ ₺50 (aylığa göre ≈ %50 indirim) | 7 gün ücretsiz |
 
-- Mağazada tek abonelik grubu/ürün: App Store'da bir abonelik grubu içinde `premium_monthly` ve `premium_yearly`; Play'de bir abonelik ürünü altında aylık ve yıllık temel plan. Plus ileride aynı grupta üst seviye olarak eklenebilir.
+- Mağazada tek abonelik grubu/ürün: App Store'da bir abonelik grubu içinde `premium_monthly` ve `premium_yearly`; Play'de bir abonelik ürünü altında aylık ve yıllık temel plan. Plus ileride aynı grupta üst seviye olabilir.
 - Fiyatlar mağazanın TRY fiyat basamaklarına en yakın değere yuvarlanır; basamaklar doğrulanmadı.
-- İlk satışta 3 aylık "sınav dönemi" paketi **yok**; yıllığı yiyebileceği için iki planla başlanır, sınav dönemi talebi ölçülünce yeniden değerlendirilir.
-- Plus bu kararın dışındadır; kota/fiyat/teslim HUM-07 pilotundan sonra (örnek ₺449 %70 kullanımda zarar ediyor, bkz. PRODUCT_SPEC birim ekonomi).
+- Fiyatlar **Türkiye vitrini** içindir. Mağazalar ülke bazında fiyat verir; diğer ülkelerin fiyatı ayrı karar konusudur ve Türkiye fiyatına bağlı değildir.
+- İlk satışta 3 aylık "sınav dönemi" paketi yok; sınav dönemi talebi ölçülünce yeniden değerlendirilir.
+- Konservatuvar denemesi, akor kayıtları ve eğitimci onayı hazır olunca yeni kullanıcı fiyatı aylık ₺149–199 aralığına çıkarılabilir; mevcut aboneler eski fiyatta tutulabilir. Bu yalnız yön; karar değildir.
 
-**Gerekçe:** Konservatuvar sınavı mevsimseldir; çoğu öğrenci sınavdan önceki 3–6 ay çalışır. Yıllığın "4–6 ay aylık ödemekten ucuz" olması gerekir, yoksa seçilmez. Deneme yalnız yıllıkta: aylık zaten düşük riskli, deneme kararsız kullanıcıyı yıllığa çeker. Fiyatlar 2026-11-15'te konuşulan aralığın (aylık ₺199–249, yıllık ₺1.200–1.500) üst ucudur.
+**Karar — Koro paketi:** Premium'dan ve Plus'tan ayrı kalır (ADR-040). **Koro başına** satılır ve şef (ya da kurum) öder; şefin onayladığı koristler o koronun koro özelliklerini ek ödeme olmadan kullanır. Korist başına abonelik yoktur. Koro paketi Premium'u içermez: koristin bireysel ders devamı Premium'dur. Koro fiyatı **belirlenmedi**; konuşulan hipotez ≈ ₺399/ay/koro (35 kişide kişi başı ≈ ₺11), pilot korodan (ADR-041) sonra karar verilir.
 
-**Kaba net (varsayım):** KDV %20 ve küçük işletme komisyonu %15 ile aylık ≈ ₺177/ay, yıllık ≈ ₺1.062/yıl (≈ ₺88/ay) kalır; edinim, iade, destek, altyapı düşülmedi. KDV/komisyon güncel mağaza ve vergi danışmanı doğrulaması ister. Gelir projeksiyonu değildir.
+**Plus:** bu kararın dışında; eğitimci maliyeti (değerlendirme başına ≈ ₺400 varsayım) nedeniyle ₺99 düzeyine sığmaz, kaba yön ₺400–600; kota/fiyat/teslim HUM-07 pilotundan sonra.
+
+**Gerekçe:** Türkiye pazarında düşük fiyatla ilk kullanıcıyı ve D30/haftalık çalışma verisini hızlı toplamak; bugünkü Premium değeri esas olarak "derslerin devamı" ve günlük çalışmadır, sınav içeriği henüz kayıt ve eğitimci onayı beklemektedir. Konservatuvar sınavı mevsimsel olduğundan yıllık, 4–6 ay aylık ödemekten ucuz olmalıdır. Deneme yalnız yıllıkta: aylık zaten düşük riskli. Koroda alıcı şeftir; korist başına ödeme 35 kişilik amatör koroda benimsemeyi kırar, koro maliyetini Premium'a gömmek de koroyu kullanmayan öğrenciye ödetir.
+
+**Kaba net (varsayım):** KDV %20 ve küçük işletme komisyonu %15 ile aylık ≈ ₺70/ay, yıllık ≈ ₺425/yıl (≈ ₺35/ay) kalır; edinim, iade, destek, altyapı düşülmedi. Ücretli edinim (ör. kullanıcı başına ₺150) bu düzeyde katkıyı sıfıra yaklaştırır; düşük fiyat ağırlıkla organik büyümeyle sürdürülebilir. KDV/komisyon güncel mağaza ve vergi danışmanı doğrulaması ister. Gelir projeksiyonu değildir.
 
 **Uygulama sırası (her adım ayrı iş):**
 1. Mağaza ürünleri (App Store Connect, Play Console) — kullanıcı yapar ya da açık yetki verir.
-2. Satın alma ve hak doğrulama (PAY-02). Öneri RevenueCat (iki mağaza, makbuz doğrulama); alternatif mevcut Supabase'de Edge Function doğrulaması. **Seçim karara bağlanmadı.** Her durumda `hasPro` doğrulanmış haktan okunur, cihazda saklanan bir bayrak olmaz.
-3. Üyelik ekranı: aylık/yıllık seçimi, yenileme tutarı, deneme bitişi, iptal yolu, "satın alımı geri yükle", gizlilik/koşullar bağlantıları.
+2. Satın alma ve hak doğrulama (PAY-02). Öneri RevenueCat (iki mağaza, makbuz doğrulama); alternatif mevcut Supabase'de Edge Function doğrulaması. **Seçim karara bağlanmadı.** Her durumda `hasPro` doğrulanmış haktan okunur, cihazda saklanan bir bayrak olmaz. Koro hakkı koro (`choir_id`) düzeyinde tutulur.
+3. Üyelik ekranı: aylık/yıllık seçimi, yenileme tutarı, deneme bitişi, iptal yolu, "satın alımı geri yükle", gizlilik/koşullar bağlantıları; koro kartı şefe yönelik.
 4. Kapı öncesi açıklar (ADR-042): ücretsiz basamağı bitirende "sıradaki ders" kilit sayfasına çıkıyor; yerleştirmeyle atlanan derslerin durumu.
 5. Sandbox senaryoları geçince `ProPlan.gateEnabled` açılır. Canlı ödeme ve mağaza yayını ayrı kullanıcı yetkisi ister.
 
