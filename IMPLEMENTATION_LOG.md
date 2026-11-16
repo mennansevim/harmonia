@@ -1,5 +1,51 @@
 # Resonia — Uygulama kaydı
 
+## 2026-11-16 — PRO-LESSON-01: Premium = derslerin devamı (kapı kapalı)
+
+- Kullanıcı kararı (ADR-042): her becerinin ilk basamağı ücretsiz, sonraki
+  basamaklar Premium. `pro_plan.dart`: `ProFeature.lessonPath`,
+  `freeLessonStages = 1`, `lessonStage`, `isProLesson`; `isLocked` test için
+  `gate` parametresi alır. `ProPlan.gateEnabled` **kapalı kaldı**.
+- `trainer_store.dart`: `isProLocked(node)`, `hasPro` (her zaman `false`,
+  saklanmaz), `proGate` (yalnız test için, saklanmaz). Tamamlanmış ders açık
+  kalır; sonraki ara duraklar ve final kilide dahildir.
+- `lesson_flow.dart` girişte kilidi uygular (tüm ders girişleri buradan
+  geçer); yeni `pro_lock_screen.dart` üyelik sayfasına götürür.
+  `skill_screen.dart` ders listesinde "Premium ile açılır" satırı.
+  `membership_screen.dart` Premium maddelerine "Derslerin devamı" eklendi;
+  düğme hâlâ kapalı.
+- Test: yeni `pro_lesson_lock_test.dart` 13 test (sınır 5 beceride, kapı
+  kapalıyken kilit yok, kapı açıkken kilit/ekran/liste, kayda yazılmaz). Tam
+  kapı: format 548/0, analyze temiz, 1850 test geçti + 7 opt-in atlandı.
+- Sınır: satın alma, fiyat, mağaza ürünü, doğrulanmış hak yok; kapı ödeme
+  yolu kurulmadan açılmamalı. Kilitli ekranlar yalnız testte görüldü, cihazda
+  ya da gözle incelenmedi. Haftalık kişisel program yapılmadı. "Bir ücretsiz
+  basamak" sınırını kullanıcı onayladı. Commit yok.
+
+## 2026-11-16 — CLAP-MERGE-01: aksak ritim alkışla ritime birleşti
+
+- Kullanıcı kararı: yalnız "Alkışla ritim" kalsın. `koro_hub.dart`:
+  `koro_aksak` kartı kaldırıldı (aksak 5/8–10/8 kalıpları zaten alkış
+  merdiveninde, "Türk müziği" ailesi); alt başlık aksakları anıyor.
+  `RhythmImitationScreen` ve `draftAksakPatterns` kodu yerinde (alkış
+  merdiveni kullanıyor); laboratuvar 6 → 5 egzersiz.
+- `clap_rhythm.dart` sonuç kartı `_ClapMetrics`: aksak/ritim tekrarı
+  ekranının metrikleri — zamanında / kaymış / eksik-fazla sayımı, "Ritmin
+  %X kadarını yakaladın · geçmek için %Y", eşleşme özeti (eksik, fazla,
+  erken, geç) ve "Ölçüm ayrıntısı": alkış alkış sapma, deneysel zamanlama
+  puanı, ortalama mutlak sapma, ortalama eğilim, referans dinleme sayısı.
+  Değerler aynı `EventRhythmAnalyzer` sonucundan (ilk alkış çapa, tempo
+  normalizasyonu sonrası); ölçülmeyen değer "Ölçülmedi". Rubrik/tolerans
+  değişmedi (±120 ms eşleşme, ±10 ms "zamanında" bandı — mikrofon
+  alkışında dar; eğitimci/benchmark kararı bekliyor).
+- Sıra sende ekranına "Bir kez daha dinle" (`clap_relisten`): mikrofon
+  kapanır, tur puanlanmadan düşer (alkışlar atılır, tur raporlanmaz),
+  ritim yeniden çalar ve sayım baştan başlar.
+- Test: `clap_and_language_test` +1 (yeniden dinleme) ve metrik/ayrıntı
+  kontrolleri; `clap_streak_test` ve `strategy_batch_test`,
+  `trainer_app_test` yeni duruma göre güncellendi.
+- Sınır: gerçek cihaz/mikrofonla denenmedi; commit yok.
+
 ## 2026-11-16 — iOS IPA 1.0.29+29
 
 - `pubspec.yaml` 1.0.28+28 → 1.0.29+29 (commit'siz); önceki IPA
@@ -6264,3 +6310,89 @@ sunucu tarafı değişmedi, yeni migration yok.
   **1772 test geçti ve 6 opt-in test atlandı**. Kod testi gerçek cihaz,
   eğitimci, teslim, revocation propagation veya pilot kanıtı değildir.
 - Ağ/upload/ödeme/commit/push/deploy yok; Agora kaynakları değiştirilmedi.
+
+## 2026-11-15 — HUM-06a8 revision/idempotency kontrollü yerel vaka store'u
+
+- Yeni `human_review_case_store.dart`: bounded `LocalHumanReviewCaseSnapshotStore`,
+  store-local monoton revision ve `expectedRevision` compare-and-swap sınırı.
+- Exact idempotency replay ilk sonucu döndürür ve latest state'i değiştirmez;
+  farklı payload/vaka için anahtar tekrarı reddedilir. Aynı payload fresh
+  anahtarla revision artırmayan semantic no-op'tur.
+- Vaka/request/createdAt/goal/QA kimliği immutable; değişen payload ileri
+  transition zamanı ve gerilemeyen recording revision ister. Case/command
+  kapasitesi eviction yapmadan fail-closed; replay kapasite doluyken de çalışır.
+- **8 yeni store testi**; codec+operasyonla hedefli **31 test geçti**. Tam
+  `dart tool/quality_check.dart`: format **537/0**, analyze temiz, **1795 test
+  geçti ve 6 opt-in test atlandı**.
+- Bu adapter durable/encrypted/multi-process safe/authenticated değildir; gerçek
+  backend transaction, audit/outbox, backup/migration ve RBAC açık HUM-06b
+  kapısıdır. Ağ/upload/ödeme/commit/push/deploy yok; Agora değiştirilmedi.
+
+## 2026-11-15 — HUM-06a9 yerel vaka geçiş sürekliliği
+
+- Store'a ilk snapshot yalnız başlangıç triage'ı, recording revision 1 ve vaka
+  creation zamanıyla eşleşen transition zamanı olduğunda kabul edilir.
+- Sonraki snapshot status'u yalnız domain operasyonlarının izin verdiği tek
+  adımı izleyebilir. Terminal delivered/access-withdrawn/cancelled vakalar
+  yeniden açılamaz; ara assigned/reviewing gibi durumlar atlanamaz.
+- Recording token/revision yalnız requested-rerecord → triage akışında ve
+  revision tam bir artarak değişebilir. Active assignment/reviewing içindeki
+  meşru same-state deadline güncellemesi korunur.
+- **5 yeni test** ile store **13**, human-review hedefli **36** test geçti.
+  Tam `dart tool/quality_check.dart`: format **537/0**, analyze temiz, **1800
+  test geçti ve 6 opt-in test atlandı**.
+- Bu local continuity authenticated event/audit history, backend revocation,
+  gerçek eğitimci işlemi veya kalıcı transaction değildir. Ağ/upload/ödeme/
+  commit/push/deploy yok; Agora değiştirilmedi.
+## 2026-11-15 — TEACH-01a izinli özel sınıf domain sınırı
+
+- Yeni `lib/domain/teaching/classroom_contract.dart`, opaque üyelik token'ını
+  exact class/educator/learner, consent sürümü ve UTC erişim penceresine bağlar;
+  revoke terminaldir ve görev görünürlüğünü hemen kapatır.
+- `PrivateClassAssignment` yalnız aktif exact bağlantıda tek öğrenci ve mevcut
+  egzersiz ID'si taşır. Due date erişim dışına çıkamaz; ses, puan, teşhis,
+  serbest metin veya sınıf listesi yoktur.
+- `ClassWeeklyReportSnapshot`, mevcut yerel haftalık aktivite raporundan yalnız
+  bounded sayımlar, karşılaştırma ve egzersiz ID/tur sayısını immutable kopyalar;
+  öğrenciye görünen başlık, attempt, score, hata ve timestamp paylaşılmaz.
+- `UnavailableClassroomGateway`, authenticated hesap/RBAC/consent audit ve
+  backend kurulana kadar görev/rapor yayınını fail-closed tutar.
+- **8 yeni sözleşme + 5 haftalık rapor regresyonu = 13 hedefli test geçti**.
+  Tam `dart tool/quality_check.dart`: format **540/0**, analyze temiz, **1810
+  test geçti ve 6 opt-in test atlandı**. Gerçek öğretmen/öğrenci, panel,
+  bildirim, ağ, upload, ödeme, commit, push veya deploy yok; Agora
+  değiştirilmedi.
+
+## 2026-11-16 — TEACH-01a2 strict sınıf sözleşmesi codec'i
+
+- Yeni `classroom_contract_codec.dart`, private assignment ve küçültülmüş
+  weekly report'u üyelik/consent/revocation snapshot'ıyla strict şema v1 olarak
+  round-trip eder; farklı üyeliğe bağlı payload encode edilmez.
+- Exact root/nested alanlar, UTC zamanlar, enum/token/count doğrulaması ve 24
+  KiB bütçe var. Decode domain factory'lerini yeniden çalıştırır; assignment
+  veya report'tan önceki revoke, duplicate aktivite ve erişim dışı zaman
+  fail-closed olur. Bilinmeyen şema implicit migrate edilmez.
+- Codec başlık, free text, score, hata, attempt, bireysel timestamp veya ham
+  ses taşımaz. Parse hatası özel token'ı mesajına yansıtmaz.
+- **9 yeni codec + 13 sözleşme/haftalık rapor regresyonu = 22 hedefli test
+  geçti**. Tam `dart tool/quality_check.dart`: format **544/0**, analyze temiz,
+  **1827 test geçti ve 7 opt-in test atlandı**. Bu auth,
+  encryption/signature, trusted storage, backend publication veya gerçek
+  öğretmen teslimi değildir. Ağ/upload/ödeme/commit/push/deploy yok; Agora
+  değiştirilmedi.
+
+## 2026-11-16 — TEACH-01a3 bounded yerel sınıf taslak store'u
+
+- Yeni `classroom_draft_store.dart`, assignment/report codec payload'larını
+  bounded bellekte tutar. Exact idempotency replay no-op; key/payload/kind veya
+  immutable draft token conflict fail-closed; kapasite dolunca eviction yok.
+- Read raw payload açmaz; güncel exact membership ve UTC zamanı ister. Revoke,
+  expiry veya foreign membership draft görünürlüğünü kapatır. Clear yalnız
+  membership token'ına değil class/educator/learner/consent/access dahil exact
+  kimliğe bağlıdır; draft ve command state'ini birlikte kaldırır.
+- **10 yeni store + 17 contract/codec regresyonu = 27 hedefli test geçti**;
+  tam `dart tool/quality_check.dart`: format **546/0**, analyze temiz, **1837
+  test geçti ve 7 opt-in test atlandı**. Adapter in-memory'dir; durable/
+  encrypted/authenticated storage, publication outbox, backend teslimi veya
+  gerçek erişim iptali değildir. Ağ/upload/ödeme/commit/push/deploy yok;
+  Agora değiştirilmedi.

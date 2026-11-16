@@ -1,5 +1,30 @@
 # Resonia — Model devir ve genel işleyiş notu
 
+**2026-11-16 PRO-LESSON-01:** ADR-042: Premium derslerin devamı; her
+becerinin ilk basamağı ücretsiz. `ProPlan.lessonStage/isProLesson`,
+`TrainerStore.isProLocked`, kilit `LessonFlow` girişinde, `ProLockScreen`.
+`gateEnabled` kapalı, `hasPro` hep `false`; ödeme yolu (PAY-01/02) kurulmadan
+kapıyı açma. 13 yeni test; tam kapı format 548/0, analyze temiz, 1850 test + 7
+opt-in skip. Cihazda görülmedi; haftalık kişisel program yok.
+
+**2026-11-16 TEACH-01a3:** `classroom_draft_store.dart`, assignment/report
+codec payload'larını bounded in-memory draft olarak tutar. Exact replay no-op;
+key/payload ve immutable draft-token conflict fail-closed, kapasitede eviction
+yok. Read güncel exact membership+UTC ister; revoke/expiry/foreign membership
+görünmez. Clear exact identity ile draft+command state'i kaldırır. 10 yeni,
+contract/codec ile 27 hedefli test; tam kapı format 546/0, analyze temiz, 1837
+test + 7 opt-in skip. Durable/encrypted/authenticated storage, outbox, backend
+publication veya teslim değildir.
+
+**2026-11-16 TEACH-01a2:** `classroom_contract_codec.dart`, private assignment
+ve privacy-minimized weekly report'u exact üyelik/revocation snapshot'ıyla
+strict şema v1 altında taşır. 24 KiB bütçe, exact nested alan/tür, UTC,
+enum/token/count ve domain kronolojisi yeniden doğrulanır; unknown schema
+implicit migrate edilmez, parse hatası kaynak token'ı yansıtmaz. Başlık/metin/
+score/hata/attempt/ham ses yok. 9 yeni, sözleşme/rapor regresyonlarıyla 22
+hedefli test; tam kapı format 544/0, analyze temiz, 1827 test + 7 opt-in skip.
+Gerçek auth/encryption/storage/yayın/teslim değildir.
+
 **2026-11-16 DESIGN-17:** Tasarım kuralları `docs/DESIGN_LANGUAGE.md`'de;
 yeni ekran ya da renk eklemeden önce oku. Basılabilen kart `DeckCard` (sert gölge
 yalnız onda, kullanıcı kararı); `AppCard`'a `onTap` verince kendiliğinden
@@ -11,6 +36,29 @@ verir). Vitrin: `flutter test --no-pub test/trainer/design_language_sheet_test.d
 başındaki açıklama bunu anlatır. Renk eklerken elle `Color(0x…)` yazma,
 `TC` belirtecini kullan (tintli liste satırı için `TC.deckFills`). Sarı `sun`
 düğme hep mürekkep yazı taşır, beyaz değil.
+
+**2026-11-15 TEACH-01a:** `domain/teaching/classroom_contract.dart`, consent
+sürümlü/süreli exact öğrenci bağlantısı, tek egzersizli özel görev ve
+privacy-minimized haftalık aktivite snapshot'ı ekler. Başlık, attempt, skor,
+hata, timestamp, serbest metin ve ses paylaşılmaz; revoke görünürlüğü kapatır.
+Gateway auth/RBAC/consent audit/backend yokken fail-closed. 8 yeni, haftalık
+regresyonlarla 13 hedefli test; tam kapı format 540/0, analyze temiz, 1810 test
++ 6 opt-in skip. Gerçek hesap/panel/pilot/teslim değildir.
+
+**2026-11-15 HUM-06a9:** Local case store ilk snapshot'ı initial triage ile
+sınırlar; tek adımlı domain durum geçişi, terminal kapanış ve rerecord-only
+kayıt continuity uygular. Restore edilmiş ama ara durum atlayan/reopen yapan
+snapshot fail-closed; meşru rerecord ve active deadline uzatma korunur. 5 yeni,
+13 store/36 hedefli test; tam kapı format 537/0, analyze temiz, 1800 test + 6
+opt-in skip. Bu authenticated audit/revocation/backend değildir.
+
+**2026-11-15 HUM-06a8:** `human_review_case_store.dart`, strict vaka
+snapshot'ına bounded local revision/CAS ve idempotency sınırı ekler. Stale
+yazar latest state'i ezemez; exact replay ilk sonucunu verir ama rollback
+yapmaz; key/payload/case conflict, kimlik veya zaman/kayıt revision gerilemesi
+fail-closed. 8 yeni store testi, hedefli 31; tam kapı format 537/0, analyze
+temiz, 1795 test + 6 opt-in skip. Bunu durable/encrypted/multi-process backend,
+auth/RBAC, imza, audit veya gerçek concurrency kanıtı sayma.
 
 **2026-11-15 PRO-01:** Konumlandırma kararı: sınav hazırlığı ana vaat, Pro
 onun etrafında; genel kulak eğitimi ücretsiz; koro ayrı paket. Sınır

@@ -135,6 +135,11 @@ olmadan canlı akış olarak açılmaz.
   recording revision/token, kronoloji, reason ve delivery alanlarını yeniden
   doğrular. Unknown/eksik/büyük veri kabul edilmez ve hata metni kaynak
   içeriğini yansıtmaz. Trusted storage yokken snapshot gateway'i kapalıdır.
+- Yerel bounded store eski revision yazımını, idempotency anahtarının farklı
+  komutta kullanımını, vaka kimliği ve zaman/kayıt revision gerilemesini
+  reddeder. Geçmiş yalnız ilk triage ile başlar; durum atlama, terminal reopen
+  ve istenmiş rerecord dışında kayıt değişimi kabul edilmez. Bu yalnız local
+  adapter sözleşmesidir; kalıcı/authenticated backend audit'i değildir.
 
 HUM-06b authenticated workflow, gerçek storage revoke/delete, kalıcı audit ve
 outbox, credit ledger transaction'ı, hukukça onaylı itiraz/iade politikası ve

@@ -498,6 +498,81 @@ uygular; böylece erişim bittikten sonra üretilmiş delivered state kalıcı
 durummuş gibi yüklenemez. Bu kontrol yalnız taşınan zaman snapshot'ına dayanır;
 backend'deki sonradan revocation, saat güveni, RBAC ve audit HUM-06b kapısıdır.
 
+### HUM-06a8 revision/idempotency kontrollü yerel snapshot store (2026-11-15)
+
+`LocalHumanReviewCaseSnapshotStore`, codec payload'ını bounded bellekte saklar.
+Create revision 0, update ise mevcut revision ile compare-and-swap ister. Exact
+idempotency replay, daha yeni state yazılmış olsa bile ilk komut sonucunu
+döndürür fakat latest kaydı geriye almaz; aynı anahtarın farklı payload veya
+vakayla tekrarı çatışmadır. Fresh anahtarla aynı payload semantic no-op'tur.
+Vaka/request/createdAt/goal/QA kimliği değişemez; değişen payload daha ileri
+transition zamanı ve gerilemeyen kayıt revision'ı ister. Case/command bütçesi
+dolunca eviction yapılmaz, yazı kapanır. Bu adapter durable, encrypted,
+multi-process safe veya authenticated değildir; gerçek transaction, audit,
+backup/migration ve RBAC HUM-06b kapsamındadır.
+
+### HUM-06a9 yerel vaka geçiş sürekliliği (2026-11-15)
+
+Local store'a ilk kayıt yalnız `triage`, recording revision 1 ve
+`lastTransitionAt == createdAt` olabilir. Sonraki farklı payload, yalnız
+`HumanReviewServiceCase` operasyonlarının izin verdiği tek durum geçişini
+izleyebilir; delivered/accessWithdrawn/cancelled terminaldir. Kayıt token'ı ve
+revision'ı yalnız `needsRerecord → triage` geçişinde, revision tam bir artarak
+değişebilir. Aynı durum güncellemesi active assigned/reviewing deadline veya
+reassignment akışları için açıktır. Bu kontrol snapshot zincirindeki bariz
+atlama ve süreç dışı kayıt değiştirmeyi kapatır; authenticated event log,
+backend revocation, imza veya gerçek insan işlemi kanıtlamaz.
+
+### TEACH-01a izinli özel sınıf sınırı (2026-11-15)
+
+`ClassroomMembership`, sınıf erişimini opaque üyelik/sınıf/eğitimci/öğrenci
+token'ları, açık izin sürümü ve exclusive UTC erişim penceresiyle sınırlar.
+Token'lar kimlik doğrulama kanıtı değildir; terminal revoke sonrasında yeni
+görev veya rapor görünürlüğü üretilemez. `PrivateClassAssignment`, yalnız exact
+aktif üyelikte tek öğrenci ve katalogdaki tek egzersiz ID'sini taşır; serbest
+metin, ham ses, skor, teşhis veya sınıf listesi kabul etmez.
+
+`ClassWeeklyReportSnapshot`, yerel `WeeklyPracticeReport` içinden yalnız bounded
+aktif gün/geçerli tur/eksik tur/önceki hafta karşılaştırması ile egzersiz
+ID/tur sayısını immutable kopyalar. Attempt, başlık, timestamp, puan ve hata
+detayı sınıf sınırını geçmez. `UnavailableClassroomGateway`, authenticated
+hesap, educator credential, backend RBAC, consent audit ve bildirim hattı
+kurulana kadar yayın işlemlerini fail-closed tutar. Gerçek erişim iptali,
+öğretmen paneli ve izinli sınıf pilotu TEACH-01b dış kapılarıdır.
+
+### TEACH-01a2 strict yerel sözleşme codec'i (2026-11-16)
+
+`ClassroomContractCodec`, private assignment ve küçültülmüş haftalık raporu
+üyelik snapshot'ıyla birlikte ayrı `kind` değerleri ve şema v1 altında taşır.
+Root, üyelik, payload ve aktivite map'leri exact alanlıdır; unknown/missing alan,
+yanlış scalar, enum, UTC dışı zaman, unsafe token ve 24 KiB üstü payload
+fail-closed olur. Decode, domain factory'lerini yeniden çalıştırdığı için izin
+penceresi, revocation kronolojisi, duplicate aktivite ve sayaç limitleri
+serialization sonrasında da korunur. Encode, payload'ın exact üyeliğe bağlı
+olduğunu doğrular.
+
+Codec; başlık, serbest metin, score, hata, attempt, bireysel çalışma zamanı ve
+ham ses taşımaz. Desteklenmeyen şema consent/identity verisini implicit migrate
+etmez ve parse hatası kaynak içeriği yansıtmaz. JSON round-trip authenticated
+identity, encryption, signature, trusted clock, durable storage, backend
+delivery veya gerçek öğretmen erişimi değildir; bunlar TEACH-01b kapısıdır.
+
+### TEACH-01a3 bounded yerel sınıf taslak store'u (2026-11-16)
+
+`LocalClassroomDraftStore`, assignment/report codec payload'larını ayrı tür ve
+token anahtarlarıyla bounded bellekte saklar. Exact idempotency replay no-op;
+aynı komut anahtarının farklı kind/token/membership/payload için kullanımı ve
+aynı draft token'ının değiştirilmesi conflict'tir. Draft/command bütçesi
+dolunca eski kayıt sessizce atılmaz. Bu store publication outbox değildir.
+
+Okuma raw JSON döndürmez; caller'ın güncel `ClassroomMembership` snapshot'ını
+ve UTC zamanı ister. Exact üyelik alanları uyuşmazsa, erişim bittiyse veya
+sonradan revoke olduysa draft görünmez. Membership temizliği token-only değil,
+class/educator/learner/consent/join/access dahil exact kimlik üzerinden draft
+ve command replay state'ini birlikte kaldırır. Adapter in-memory'dir; process
+ölümü, encryption/signature, OS backup, authenticated deletion, transaction,
+RBAC, backend delivery ve audit TEACH-01b kapsamındadır.
+
 ### HUM-07a kapasite ve ekonomi sınırı (2026-11-11)
 
 `HumanReviewCapacityAssumptions/Report`, aylık talebi subscriber × credit ×

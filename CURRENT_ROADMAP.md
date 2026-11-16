@@ -1,5 +1,55 @@
 # Resonia — Current Roadmap
 
+**2026-11-16 — PRO-LESSON-01 Premium = derslerin devamı (kod + test, kapı
+kapalı):** ADR-042 ile her becerinin ilk basamağı ücretsiz, sonrası Premium.
+Kural `ProPlan`'da (`ProFeature.lessonPath`), kilit `LessonFlow` girişinde,
+açıklama `ProLockScreen`'de; ders listesi ve üyelik sayfası metni güncellendi.
+`ProPlan.gateEnabled = false` değişmedi: **bugün hiçbir şey kilitli değil**.
+13 yeni test; tam kapı format **548/0**, analyze temiz, **1850 test geçti ve
+7 opt-in test atlandı**. Satın alma/fiyat/hak doğrulaması (PAY-01/02) yok;
+kapı onlarsız açılmamalı. Kilitli ekranlar cihazda görülmedi, haftalık kişisel
+program yapılmadı; ücretsiz sınırı kullanıcı onayladı. Commit yok.
+
+**2026-11-16 — TEACH-01a3 bounded yerel sınıf taslak store'u:** Yeni
+`classroom_draft_store.dart`, TEACH-01 görev ve küçültülmüş haftalık rapor
+codec payload'larını yalnız cihaz içi bounded bellekte tutar. Exact
+idempotency replay aynı sonucu verir; aynı anahtarın farklı draft/payload için
+kullanımı ve aynı assignment/report token'ının değiştirilmesi fail-closed.
+Draft/command kapasitesi dolunca eviction yapılmaz. Okuma, çağıranın güncel
+exact membership snapshot'ını ve UTC zamanı ister; sonradan revoke edilmiş,
+süresi bitmiş veya başka üyeliğe ait draft görünmez. Temizleme token'a değil
+class/educator/learner/consent/access dahil exact üyelik kimliğine bağlıdır ve
+draftlarla replay kayıtlarını birlikte kaldırır. **10 yeni store testi**,
+contract+codec regresyonlarıyla hedefli **27 test geçti**; analyze temiz. Bu
+in-memory store için tam kapı format **546/0**, analyze temiz, **1837 test
+geçti ve 7 opt-in test atlandı**. Store durable/encrypted/authenticated
+değildir, publication outbox veya öğretmene teslim kanıtı değildir;
+TEACH-01b dış kapıları açık.
+
+**2026-11-16 — TEACH-01a2 strict sınıf sözleşmesi codec'i:** Yeni
+`classroom_contract_codec.dart`, özel görevi ve privacy-minimized haftalık
+raporu üyelik/izin snapshot'ıyla birlikte şema v1 olarak kodlar. Exact root,
+nested üyelik, payload ve aktivite alanları; UTC kronolojisi; 24 KiB bütçe;
+token, sayaç ve enum doğrulaması restore sırasında fail-closed uygulanır.
+Revocation restore edilir ve görev/rapor anından önceyse payload reddedilir;
+başka üyeliğe bağlı nesne encode edilemez. Başlık, serbest metin, score, hata,
+attempt, timestamp listesi veya ham ses codec sınırını geçmez. Bilinmeyen/eski
+şema sessiz migrate edilmez; hata mesajı kaynak token'ı yansıtmaz. **9 yeni
+codec testi**, sözleşme ve haftalık rapor regresyonlarıyla hedefli **22 test
+geçti**; analyze temiz. Tam kapı format **544/0**, analyze temiz, **1827 test
+geçti ve 7 opt-in test atlandı**. Bu codec authenticated kimlik, şifreleme,
+imza, kalıcı storage, yayın veya teslim kanıtı değildir; TEACH-01b dış kapıları
+açık.
+
+**2026-11-16 — CLAP-MERGE-01 aksak ritim alkışla ritime birleşti (kod +
+test):** Kullanıcı kararıyla Egzersizler'de yalnız "Alkışla ritim" var;
+"Aksak ritim" kartı kaldırıldı (aksak kalıplar alkış merdiveninde). Alkış
+sonucu artık ritim tekrarı/aksak metriklerini gösteriyor (zamanında/kaymış/
+eksik-fazla, yakalama yüzdesi, ölçüm ayrıntısı: sapmalar, deneysel puan,
+dinleme sayısı). Sıra sende ekranına "Bir kez daha dinle" eklendi (tur
+puanlanmadan düşer). Rubrik ve tolerans değişmedi; ±10 ms "zamanında" bandı
+mikrofon alkışı için dar, karar bekliyor. Gerçek cihazda denenmedi; commit yok.
+
 **2026-11-16 — iOS IPA 1.0.29+29:** `pubspec.yaml` 1.0.28+28 → 1.0.29+29;
 önceki IPA `build/ios/ipa-1.0.28+28/`. Kaynak: `ios-kalite-denetimi` dalı
 `3269767` (LESSON-FLOW-02, DESIGN-16) + commit'lenmemiş DESIGN-17/17b
@@ -77,6 +127,20 @@ denenmedi; karanlık mod, büyük yazı ve İngilizce düzen bakılmadı; koro (
 ekranları turda yok, yalnız testleri geçti; eğitimci/kullanıcı onayı yok.
 Ölçüm, tolerans ve `ProPlan.gateEnabled` değişmedi. Commit/push yok.
 
+**2026-11-15 — TEACH-01a izinli özel sınıf sözleşmesi:** Yeni
+`classroom_contract.dart`, sınıf/öğretmen/öğrenci bağını açık consent sürümü ve
+zaman sınırlı erişimle kurar. Görev yalnız exact aktif üyelikte tek öğrenci +
+tek mevcut egzersiz ID'sine bağlanır; serbest metin, puan veya ses taşımaz.
+Haftalık sınıf snapshot'ı mevcut yerel aktivite raporundan yalnız aktif gün,
+geçerli/eksik tur, önceki hafta karşılaştırması ve egzersiz ID/tur sayısını
+alır; başlık, attempt, skor, hata, timestamp ve ham ses paylaşmaz. Revocation
+görev görünürlüğünü ve yeni raporu kapatır; gateway gerçek auth/RBAC, consent
+audit ve backend yokken fail-closed. **8 yeni sözleşme testi**, haftalık rapor
+regresyonlarıyla hedefli **13 test geçti**; analyze temiz. Bu sınıf kodu,
+hesap, yayın veya gerçek öğretmen paneli değildir. Tam kapı format **540/0**,
+analyze temiz, **1810 test geçti ve 6 opt-in test atlandı**; pilot ve backend
+kapıları açıktır.
+
 **2026-11-15 — LESSON-FLOW-02 ders girişi sadeleşti, soru ekranı yenilendi
 (kod + test):** Kullanıcı kararıyla kulak derslerinde (nota, aralık, akor,
 dizi, akor yürüyüşü) özet → Dinle → Söyle ekranları kalktı; ders doğrudan
@@ -94,6 +158,28 @@ turu görüntüleriyle bakıldı. Açık: cihazda denenmedi; derste çiplerle se
 dinleyebilmek ilk-deneme kanıtını kolaylaştırır (yardım olarak ayrı
 işaretlenmiyor); 5 soruda tek yanlış %80 sınırındadır; eğitimci onayı yok.
 Commit/push yok.
+
+**2026-11-15 — HUM-06a9 yerel vaka geçiş sürekliliği:** Snapshot store artık
+boş yerel geçmişi yalnız ilk triage snapshot'ıyla başlatır ve sonraki yazılarda
+domain durum makinesinin izin verdiği tek adımlı geçişleri zorunlu tutar.
+Restore edilmiş fakat ara durumu atlayan snapshot'lar, terminal vakayı yeniden
+açma ve rerecord isteği dışında kayıt token/revision değiştirme fail-closed;
+meşru rerecord ve aynı durumdaki deadline uzatma korunur. Store testleri **8 →
+13**, human-review hedefli testler **31 → 36**. Tam kapı format **537/0**,
+analyze temiz, **1800 test geçti ve 6 opt-in test atlandı**. Bu local geçmiş
+doğrulaması authenticated audit trail veya backend revocation değildir;
+HUM-06b açık.
+
+**2026-11-15 — HUM-06a8 revision/idempotency kontrollü yerel vaka store'u:**
+Yeni `LocalHumanReviewCaseSnapshotStore`, strict codec snapshot'larını bounded
+bellekte tutar. İlk yazma revision 0 bekler; güncelleme mevcut revision'ı exact
+eşleştirir, böylece eski yazar yeni vakayı ezemez. Exact idempotency replay ilk
+sonucunu döndürür ve son durumu geri almaz; aynı anahtarın başka payload/vaka
+için kullanımı, kimlik değişimi, gerileyen kayıt revision'ı/zaman ve kapasite
+aşımı fail-closed. **8 yeni store testi**, human-review hedefli **31 test**
+geçti. Tam kapı format **537/0**, analyze temiz, **1795 test geçti ve 6 opt-in
+test atlandı**. Store kalıcı, şifreli, çok süreçli veya authenticated değildir;
+gerçek transaction/audit/RBAC backend'i HUM-06b kapısıdır.
 
 **2026-11-15 — iOS IPA 1.0.28+28:** `pubspec.yaml` 1.0.27+27 → 1.0.28+28;
 önceki IPA `build/ios/ipa-1.0.27+27/`. Kaynak: `ios-kalite-denetimi` dalı,
@@ -2281,11 +2367,11 @@ Durum sözlüğü: **Planlandı → Geliştiriliyor → Kod-test tamamlandı →
 | J. Sonuçlar / gelişim | Geliştiriliyor | Sonuç v2 + katı `fromJson`; **yerel geçmiş (CORE-05): attempt ID tekilleştirme, çakışmada üzerine yazmama, açık kapasite, seri atomik yazma, bozuk dosyayı koruma; geçmiş ekranı (aynı cohort'ta ≥3 geçerli deneme yoksa “bilinmiyor”), tek/toplu silme**; ritim sonuçları `touch` kaynağıyla kaydediliyor | Upload/consent kısmı (DATA-03, backend) | — |
 | K. Offline / hesap / backend | Geliştiriliyor | Atomik yerel JSON store + misafir profil + yerel sonuç geçmişi; DATA-03b tek-commit toplu import, attempt-id dedup/conflict ve kapasite raporu (tamamen offline) | Backend ADR (DATA-01), sync/outbox (DATA-02), sunucu consent/upload | Backend hesabı/maliyet onayı |
 | L. AI koç | Geliştiriliyor | **Girdi/çıktı sözleşmesi, katı doğrulayıcı, zaman aşımı + yedek, 12 yerel eval (AI-02a); canlı çağrı yok** | AI-01 sunucu gateway, AI-03 gerçek model eval, UI bağlantısı | Ücretli API onayı, gateway |
-| M. Plus eğitimci | Geliştiriliyor | HUMAN_REVIEW tasarımı; HUM-01a uzmanlık doğrulama sınırı; HUM-02a yerel draft/önizleme; HUM-03a in-memory hak ledger + HUM-03a2 taslak/hak/triage bağı; HUM-04a atama/yorum + HUM-04a2 qualification bağlı authorization; HUM-05a öğrenci teslim/açıklama/push + HUM-05a2 yetkili teslim bağı; HUM-06a hizmet operasyonları/QA/itiraz + HUM-06a2 yetkili teslim bağı + HUM-06a3 başvuru hedefi + HUM-06a4 vaka/atama sürekliliği + HUM-06a5 kayıt/atama sürekliliği + HUM-06a6 strict snapshot/restore sınırı + HUM-06a7 teslim erişim sürekliliği; HUM-07a kapasite/birim maliyet stres kapısı | HUM-01b, HUM-02b, HUM-03b, HUM-04b, HUM-05b, HUM-06b, HUM-07b | Backend kimlik/yetki/audit, gerçek doğrulayıcı/eğitimci kapasitesi ve QA, kayıt/silme, hukuk/fiyat onayı, notification transport, kalıcı transaction/ödeme |
+| M. Plus eğitimci | Geliştiriliyor | HUMAN_REVIEW tasarımı; HUM-01a uzmanlık doğrulama sınırı; HUM-02a yerel draft/önizleme; HUM-03a in-memory hak ledger + HUM-03a2 taslak/hak/triage bağı; HUM-04a atama/yorum + HUM-04a2 qualification bağlı authorization; HUM-05a öğrenci teslim/açıklama/push + HUM-05a2 yetkili teslim bağı; HUM-06a hizmet operasyonları/QA/itiraz + HUM-06a2 yetkili teslim bağı + HUM-06a3 başvuru hedefi + HUM-06a4 vaka/atama sürekliliği + HUM-06a5 kayıt/atama sürekliliği + HUM-06a6 strict snapshot/restore sınırı + HUM-06a7 teslim erişim sürekliliği + HUM-06a8 revision/idempotency kontrollü yerel store + HUM-06a9 yerel geçiş sürekliliği; HUM-07a kapasite/birim maliyet stres kapısı | HUM-01b, HUM-02b, HUM-03b, HUM-04b, HUM-05b, HUM-06b, HUM-07b | Backend kimlik/yetki/audit, gerçek doğrulayıcı/eğitimci kapasitesi ve QA, kayıt/silme, hukuk/fiyat onayı, notification transport, kalıcı transaction/ödeme |
 | N. İleri konservatuvar | Planlandı | — | CONS-03–05 | Güncel resmî kaynak, eğitimci rubriği |
 | O. Koro | Planlandı | Route politikası: hoparlörde rehberli parti desteklenmez | CHOIR-01–05 | Kulaklıklı cihaz spike, eğitimci |
 | P. Abonelik / haklar | Planlandı | Ayarlarda “satın alma yok” bilgisi | PAY-01–03 | Mağaza hesabı, sandbox, canlı ödeme onayı |
-| Q. Öğretmen / sosyal | Planlandı | — | TEACH-01, SOC-01 | İzinli sınıf pilotu |
+| Q. Öğretmen / sosyal | Geliştiriliyor | TEACH-01a izinli exact öğrenci bağı, özel egzersiz görevi, privacy-minimized haftalık aktivite snapshot'ı ve fail-closed gateway | TEACH-01b authenticated hesap/RBAC/consent audit/panel; SOC-01 | Backend + izinli gerçek sınıf pilotu; rapor fayda testi |
 
 ## Üç teslim kapsamı
 

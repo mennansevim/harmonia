@@ -155,6 +155,19 @@ AI bu skorları değiştiremez; yalnızca yorumlar ve öneri üretir.
 - Öğrenci raporu.
 - Beceri bazlı grup analizi.
 
+TEACH-01a yalnız yerel domain sınırıdır: süreli ve izin sürümlü exact
+öğretmen-öğrenci bağı, tek öğrenciye egzersiz görevi ve ham ses/attempt/skor/
+hata/serbest metin taşımayan haftalık aktivite snapshot'ı. Gateway kapalıdır;
+hesap, sınıf kodu, bildirim, panel, grup analizi ve gerçek paylaşım yoktur.
+TEACH-01a2 görev/rapor için strict şema v1 codec ekler; revocation ve üyelik
+bağını restore sırasında yeniden doğrular. Codec'te başlık, serbest metin,
+score, hata, attempt, çalışma zamanı veya ham ses bulunmaz. Bu yerel JSON,
+authenticated kimlik, şifreli storage veya öğretmene teslim değildir.
+TEACH-01a3 yalnız cihaz içi bounded draft adapter'ıdır: exact idempotency,
+immutable assignment/report token'ı ve güncel revocation kontrollü okuma
+sağlar. Publication queue, kalıcı şifreli storage veya öğretmene teslim
+değildir.
+
 ### Plus — Gerçek eğitimci desteği
 
 - Premium kapsamı + öğrencinin örnek kaydını ve seçtiği gelişim özetini gerçek eğitimciye gönderme.
