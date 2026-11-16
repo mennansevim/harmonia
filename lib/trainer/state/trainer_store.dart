@@ -9,6 +9,7 @@ import '../../infrastructure/storage/json_file_store.dart';
 import '../audio/synth.dart';
 import '../domain/curriculum.dart';
 import '../domain/music.dart';
+import '../domain/pro_plan.dart';
 import '../domain/review_memory.dart';
 import '../domain/trainers.dart';
 import '../home/daily_route.dart';
@@ -425,6 +426,28 @@ class TrainerStore extends ChangeNotifier {
     if (i <= 0 || node.isGate) return true;
     return isComplete(path.nodes[i - 1].id);
   }
+
+  /// Whether the Premium locks are shown. Follows [ProPlan.gateEnabled]
+  /// (off); tests turn it on to exercise the locked screens. Not stored.
+  @visibleForTesting
+  bool proGate = ProPlan.gateEnabled;
+
+  /// No purchase or verified entitlement exists yet (PAY-02), so nobody has
+  /// Premium. Deliberately not a stored flag: a local boolean would be a
+  /// forgeable entitlement.
+  bool get hasPro => false;
+
+  /// A lesson past the free stage that this learner cannot open. Lessons
+  /// already completed stay open, and unlike [isUnlocked] this also covers
+  /// checkpoints and the final rehearsal.
+  bool isProLocked(LessonNode node) =>
+      !isComplete(node.id) &&
+      ProPlan.isLocked(
+        ProFeature.lessonPath,
+        level: ProPlan.lessonStage(node),
+        hasPro: hasPro,
+        gate: proGate,
+      );
 
   LessonNode? nextNode(TrainerKind trainer) {
     final path = trainerPaths[trainer]!;

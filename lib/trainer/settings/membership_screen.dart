@@ -114,6 +114,12 @@ class _MembershipScreenState extends State<MembershipScreen> {
                                 : premium
                                 ? [
                                     tr(
+                                      'Derslerin devamı: her becerinin ilk '
+                                          'basamağından sonraki basamaklar',
+                                      'The rest of the lessons: every stage '
+                                          'after the first in each skill',
+                                    ),
+                                    tr(
                                       'Süreye göre kişisel günlük rota',
                                       'A personal daily route for your time',
                                     ),

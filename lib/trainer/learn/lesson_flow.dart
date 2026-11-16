@@ -18,6 +18,7 @@ import '../sing/trainer_pitch_sing_session.dart';
 import '../ui/interval_keyboard.dart';
 import '../ui/kit.dart';
 import 'pitch_sing_card.dart';
+import 'pro_lock_screen.dart';
 import 'session_end.dart';
 import '../../domain/lang.dart';
 import '../home/today_steps.dart';
@@ -66,6 +67,12 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
   late final List<QuizQuestion> _practiceQuestions = widget.node.isGate
       ? _gen.session()
       : _gen.lessonPractice(widget.node);
+
+  /// Read once when the lesson opens: finishing a lesson must not swap the
+  /// result screen for the lock.
+  late final bool _proLocked = TrainerScope.read(
+    context,
+  ).store.isProLocked(widget.node);
   _Step _step = _Step.overview;
   int _page = 0;
   int _root = 0;
@@ -303,6 +310,9 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) => switch (_step) {
+    // Every way into a lesson except placement passes here, so the
+    // Premium lock lives here.
+    _ when _proLocked => ProLockScreen(node: node),
     _Step.result => _result(),
     _ when _intro || (node.isGate && _step == _Step.overview) => _frame(),
     // The round stays alive under an open Listen/Sing page.

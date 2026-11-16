@@ -68,6 +68,7 @@ class _SkillScreenState extends State<SkillScreen> {
             current: node.id == next?.id,
             progress: store.progressOf(node.id),
             unlocked: store.isUnlocked(node),
+            proLocked: store.isProLocked(node),
             consolidated:
                 node.isGate &&
                 (store.gateEvidence(node.id)?.consolidated ?? false),
@@ -249,6 +250,7 @@ class _PathNode extends StatelessWidget {
     required this.current,
     required this.progress,
     required this.unlocked,
+    this.proLocked = false,
     this.consolidated = false,
     required this.onTap,
   });
@@ -261,6 +263,10 @@ class _PathNode extends StatelessWidget {
   final NodeProgress? progress;
   final bool unlocked;
 
+  /// Past the free stage without Premium. Stays tappable: the tap opens the
+  /// lock page that explains what Premium adds.
+  final bool proLocked;
+
   /// Gate attempts add up to the consolidated indicator (never a lock).
   final bool consolidated;
   final VoidCallback onTap;
@@ -271,6 +277,8 @@ class _PathNode extends StatelessWidget {
     final open = complete || current || node.isGate || unlocked;
     final (IconData icon, Color fg, Color bg) = complete
         ? (Ic.check, TC.green, TC.greenSoft)
+        : proLocked
+        ? (Ic.lock, TC.primary, TC.primarySoft)
         : current
         ? (Ic.chevronRight, TC.primary, TC.heroMuted)
         : node.isGate
@@ -291,6 +299,8 @@ class _PathNode extends StatelessWidget {
                 '${consolidated ? ', confirmed on two separate days' : ''}'
                 '${progress!.review ? ', a review is suggested' : ''}',
           )
+        : proLocked
+        ? tr('Premium dersi, kilitli', 'Premium lesson, locked')
         : current
         ? tr('sıradaki ders', 'next lesson')
         : open
@@ -298,6 +308,8 @@ class _PathNode extends StatelessWidget {
         : tr('kilitli', 'locked');
     final status = complete
         ? null
+        : proLocked
+        ? tr('Premium ile açılır', 'Opens with Premium')
         : current
         ? tr('Şimdi başla', 'Start now')
         : open
@@ -306,17 +318,17 @@ class _PathNode extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Semantics(
-        button: open,
-        enabled: open,
+        button: open || proLocked,
+        enabled: open || proLocked,
         label: '${node.title}, $state',
         excludeSemantics: true,
         child: Opacity(
-          opacity: open ? 1 : 0.75,
+          opacity: open || proLocked ? 1 : 0.75,
           child: AppCard(
             color: current ? TC.primarySoft : TC.card,
             border: current ? TC.primary : null,
             padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-            onTap: open ? onTap : null,
+            onTap: open || proLocked ? onTap : null,
             child: Row(
               children: [
                 Expanded(
