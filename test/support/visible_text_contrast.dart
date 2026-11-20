@@ -10,7 +10,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// measured against the bar and the canvas instead of its own glyphs.
 /// Semantics trims a cut node's rect to the clip, so a text whose paint box
 /// reaches past its node (on any side, e.g. a horizontal row running off
-/// screen) was cut; only those failures are dropped. Fully
+/// screen) was cut; so is text within 4 px of an inner viewport edge, where
+/// the stock 4 px-inflated sample takes the neighbour's pixels. Only those
+/// failures are dropped. Fully
 /// visible text is held to the same 4.5:1 / 3:1 rule.
 class VisibleTextContrastGuideline extends AccessibilityGuideline {
   const VisibleTextContrastGuideline();
@@ -66,6 +68,7 @@ class VisibleTextContrastGuideline extends AccessibilityGuideline {
       root.multiply(box.getTransformTo(null));
       final paint = MatrixUtils.transformRect(root, box.paintBounds);
       if (!paint.overlaps(bounds)) continue;
+      if (_atClipEdge(box, paint, view)) return true;
       if (paint.top < bounds.top - 1 ||
           paint.bottom > bounds.bottom + 1 ||
           paint.left < bounds.left - 1 ||
@@ -74,6 +77,33 @@ class VisibleTextContrastGuideline extends AccessibilityGuideline {
       }
     }
     return false;
+  }
+
+  /// Whether the text sits within 4 px of an inner edge of its scroll view
+  /// (e.g. right above the tab bar). The stock check samples the paint box
+  /// inflated by 4 px, so the neighbour's first rows (the bar's border) are
+  /// then measured as the text's colour. An edge that is also the screen's edge
+  /// bleeds into nothing and is still checked; text outside any scroll view
+  /// is never dropped here.
+  static bool _atClipEdge(RenderBox box, Rect paint, RenderView view) {
+    RenderObject? viewport = box.parent;
+    while (viewport != null && viewport is! RenderViewportBase) {
+      viewport = viewport.parent;
+    }
+    if (viewport is! RenderBox) return false;
+    final root = Matrix4.identity();
+    view.applyPaintTransform(view.child!, root);
+    root.multiply(viewport.getTransformTo(null));
+    final clip = MatrixUtils.transformRect(root, Offset.zero & viewport.size);
+    final screen = Offset.zero & view.size;
+    // The stock sample is the paint box inflated by 4 logical pixels.
+    bool near(double a, double b) => (a - b).abs() <= 4;
+    bool same(double a, double b) => (a - b).abs() <= 1;
+    return (near(paint.bottom, clip.bottom) &&
+            !same(clip.bottom, screen.bottom)) ||
+        (near(paint.top, clip.top) && !same(clip.top, screen.top)) ||
+        (near(paint.right, clip.right) && !same(clip.right, screen.right)) ||
+        (near(paint.left, clip.left) && !same(clip.left, screen.left));
   }
 
   static RenderView _viewOf(SemanticsNode node) =>

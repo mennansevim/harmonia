@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -7,6 +8,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/choir_remote.dart';
 import '../domain/assignment.dart';
 import '../domain/choir.dart';
+import '../domain/event.dart';
+import '../domain/league.dart';
+import '../domain/range_result.dart';
 import '../domain/resource.dart';
 import '../domain/submission.dart';
 import 'choir_backend.dart';
@@ -20,6 +24,7 @@ class SupabaseChoirRemote implements ChoirRemote {
     required this.functionsUrl,
     required this.apiKey,
     http.Client? httpClient,
+    this.requestTimeout = const Duration(seconds: 30),
   }) : _http = httpClient ?? http.Client();
 
   final SupabaseClient client;
@@ -28,6 +33,10 @@ class SupabaseChoirRemote implements ChoirRemote {
   final String functionsUrl;
   final String apiKey;
   final http.Client _http;
+
+  /// Longest wait for one of the function's short JSON answers. File bytes
+  /// (upload and download) are not bounded by it: their size varies.
+  final Duration requestTimeout;
 
   @override
   String? get userId => client.auth.currentUser?.id;
@@ -39,24 +48,42 @@ class SupabaseChoirRemote implements ChoirRemote {
 
   Future<Map<String, dynamic>> _post(String path, Map<String, Object?> body) =>
       _guard(() async {
-        final res = await _http.post(
-          Uri.parse('$functionsUrl/$path'),
-          headers: {..._auth, 'content-type': 'application/json'},
-          body: jsonEncode(body),
-        );
-        final data = res.body.isEmpty
-            ? const <String, dynamic>{}
-            : jsonDecode(res.body) as Map<String, dynamic>;
+        final res = await _http
+            .post(
+              Uri.parse('$functionsUrl/$path'),
+              headers: {..._auth, 'content-type': 'application/json'},
+              body: jsonEncode(body),
+            )
+            .timeout(requestTimeout);
+        final data = _jsonObject(res.body);
+        if (res.statusCode == 200 && data == null) {
+          throw const ChoirBackendException(
+            BackendProblem.unknown,
+            'answer is not a JSON object',
+          );
+        }
         if (res.statusCode != 200) {
           throw ChoirBackendException(switch (res.statusCode) {
             401 || 403 || 404 => BackendProblem.notAllowed,
-            409 when data['error'] == 'drive not connected' =>
+            409 when data?['error'] == 'drive not connected' =>
               BackendProblem.driveMissing,
             _ => BackendProblem.unknown,
-          }, '${data['error'] ?? res.statusCode}');
+          }, '${data?['error'] ?? res.statusCode}');
         }
-        return data;
+        return data!;
       });
+
+  /// The function answers with a JSON object; a gateway in front of it may
+  /// answer with an error page or nothing. Null for anything else.
+  static Map<String, dynamic>? _jsonObject(String body) {
+    if (body.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(body);
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } on FormatException {
+      return null;
+    }
+  }
 
   @override
   Future<String> upload(
@@ -162,6 +189,21 @@ class SupabaseChoirRemote implements ChoirRemote {
         .select()
         .eq('choir_id', choirId)
         .order('created_at', ascending: true);
+    final rsvpRows = await _optional(
+      () => client.from('event_rsvps').select().eq('choir_id', choirId),
+    );
+    final readyRows = await _optional(
+      () => client.from('ready_marks').select().eq('choir_id', choirId),
+    );
+    final rangeRows = await _optional(
+      () => client.from('range_results').select().eq('choir_id', choirId),
+    );
+    final leagueRows = await _optional(
+      () => client.from('choir_league').select().eq('choir_id', choirId),
+    );
+    final weekRows = await _optional(
+      () => client.from('practice_weeks').select().eq('choir_id', choirId),
+    );
 
     final ext = {for (final m in mediaRows) m['id'] as String: m['ext']};
     String? local(Object? uuid) => uuid == null || ext[uuid] == null
@@ -232,8 +274,73 @@ class SupabaseChoirRemote implements ChoirRemote {
               'feedback': notes[r['id']] ?? const [],
             }),
       ],
+      events: bodies('event').map(ChoirEvent.fromJson).toList(),
+      rsvps: [
+        for (final r in rsvpRows)
+          EventRsvp(
+            choirId: choirId,
+            eventId: r['event_id'] as String,
+            memberId: r['member_id'] as String,
+            answer: RsvpAnswer.values.byName(r['answer'] as String),
+            updatedAt: DateTime.parse(r['updated_at'] as String).toUtc(),
+            note: r['note'] as String? ?? '',
+          ),
+      ],
+      readyMarks: [
+        for (final r in readyRows)
+          ReadyMark(
+            choirId: choirId,
+            assignmentId: r['assignment_id'] as String,
+            pieceId: r['piece_id'] as String,
+            memberId: r['member_id'] as String,
+            part: ChoirPart.values.byName(r['part'] as String),
+            markedAt: DateTime.parse(r['marked_at'] as String).toUtc(),
+          ),
+      ],
+      ranges: [
+        for (final r in rangeRows)
+          SharedRange(
+            choirId: choirId,
+            memberId: r['member_id'] as String,
+            lowMidi: (r['low_midi'] as num).toInt(),
+            highMidi: (r['high_midi'] as num).toInt(),
+            matchScore: (r['match_score'] as num).toInt(),
+            modelVersion: r['model_version'] as String,
+            measuredAt: DateTime.parse(r['measured_at'] as String).toUtc(),
+          ),
+      ],
+      league: leagueRows.isEmpty
+          ? null
+          : ChoirLeague(
+              choirId: choirId,
+              enabled: leagueRows.first['enabled'] as bool? ?? false,
+              goalDays: (leagueRows.first['goal_days'] as num).toInt(),
+            ),
+      weeks: [
+        for (final r in weekRows)
+          PracticeWeek(
+            choirId: choirId,
+            memberId: r['member_id'] as String,
+            weekStart: _utcDate(r['week_start'] as String),
+            days: (r['days'] as num).toInt(),
+            accuracy: (r['accuracy'] as num?)?.toInt(),
+          ),
+      ],
     );
   });
+
+  /// Rows of a table a server not yet migrated to the calendar does not
+  /// have: the choir still opens, without events' answers or ready marks.
+  static Future<List<Map<String, dynamic>>> _optional(
+    Future<List<Map<String, dynamic>>> Function() read,
+  ) async {
+    try {
+      return await read();
+    } on PostgrestException catch (e) {
+      if (e.code == '42P01' || e.code == 'PGRST205') return const [];
+      rethrow;
+    }
+  }
 
   Future<void> _put(
     String choirId,
@@ -278,6 +385,111 @@ class SupabaseChoirRemote implements ChoirRemote {
   @override
   Future<void> putAssignment(Assignment a) =>
       _put(a.choirId, 'assignment', a.id, a.toJson());
+
+  @override
+  Future<void> putEvent(ChoirEvent e) =>
+      _put(e.choirId, 'event', e.id, e.toJson());
+
+  @override
+  Future<void> deleteEvent(ChoirEvent e) => _guard(
+    () => client.rpc(
+      'delete_item',
+      params: {'c': e.choirId, 'k': 'event', 'item_id': e.id},
+    ),
+  );
+
+  @override
+  Future<void> setRsvp(
+    ChoirEvent event,
+    RsvpAnswer? answer, {
+    String note = '',
+  }) => _guard(
+    () => client.rpc(
+      'set_rsvp',
+      params: {
+        'c': event.choirId,
+        'event': event.id,
+        'reply': answer?.name,
+        'body': note,
+      },
+    ),
+  );
+
+  @override
+  Future<void> setReady(
+    String choirId,
+    String assignmentId,
+    String pieceId, {
+    required bool ready,
+  }) => _guard(
+    () => client.rpc(
+      'set_ready',
+      params: {
+        'c': choirId,
+        'assignment': assignmentId,
+        'piece': pieceId,
+        'ready': ready,
+      },
+    ),
+  );
+
+  @override
+  Future<void> shareRange(SharedRange result) => _guard(
+    () => client.rpc(
+      'share_range',
+      params: {
+        'c': result.choirId,
+        'low': result.lowMidi,
+        'high': result.highMidi,
+        'score': result.matchScore,
+        'model': result.modelVersion,
+        'measured': result.measuredAt.toUtc().toIso8601String(),
+      },
+    ),
+  );
+
+  @override
+  Future<void> setLeague(ChoirLeague league) => _guard(
+    () => client.rpc(
+      'set_league',
+      params: {
+        'c': league.choirId,
+        'on_': league.enabled,
+        'goal': league.goalDays,
+      },
+    ),
+  );
+
+  @override
+  Future<void> reportWeek(PracticeWeek week) => _guard(
+    () => client.rpc(
+      'report_week',
+      params: {
+        'c': week.choirId,
+        'week': _dateOnly(week.weekStart),
+        'n': week.days,
+        'acc': week.accuracy,
+      },
+    ),
+  );
+
+  @override
+  Future<void> leaveLeague(String choirId) =>
+      _guard(() => client.rpc('leave_league', params: {'c': choirId}));
+
+  static DateTime _utcDate(String s) {
+    final d = DateTime.parse(s);
+    return DateTime.utc(d.year, d.month, d.day);
+  }
+
+  static String _dateOnly(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-'
+      '${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
+
+  @override
+  Future<void> unshareRange(String choirId) =>
+      _guard(() => client.rpc('unshare_range', params: {'c': choirId}));
 
   @override
   Future<void> submitTake(Submission take) => _guard(
@@ -353,6 +565,9 @@ class SupabaseChoirRemote implements ChoirRemote {
       throw ChoirBackendException(BackendProblem.offline, e.message);
     } on http.ClientException catch (e) {
       throw ChoirBackendException(BackendProblem.offline, e.message);
+    } on TimeoutException catch (e) {
+      // A stalled connection: the caller can retry, as with no connection.
+      throw ChoirBackendException(BackendProblem.offline, '$e');
     }
   }
 }

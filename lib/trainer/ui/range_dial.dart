@@ -96,7 +96,7 @@ class RangeDialPainter extends CustomPainter {
     final tick = dark ? Colors.white38 : TC.faint;
     final label = dark ? TC.heroMuted : TC.muted;
     final accent = dark ? TC.sun : TC.coral;
-    final fan = dark ? Colors.white : TC.primary;
+    final fan = dark ? TC.onHero : TC.primary;
     Offset at(double a, double rad) =>
         c + Offset(math.cos(a), math.sin(a)) * rad;
 
@@ -181,7 +181,7 @@ class RangeDialPainter extends CustomPainter {
         at(a, tickBase + s * 0.05),
         a,
         TextStyle(
-          color: dark ? Colors.white : TC.coralDeep,
+          color: dark ? TC.onHero : TC.coralDeep,
           fontSize: s * 0.048,
           fontWeight: FontWeight.w800,
         ),

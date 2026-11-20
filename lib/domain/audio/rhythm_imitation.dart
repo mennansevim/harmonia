@@ -38,6 +38,8 @@ class RhythmImitationOutcome {
     this.referenceOnsetsMs = const [],
     this.userOnsetsMs = const [],
     this.tempoFitted = false,
+    this.matchToleranceUsedMs = matchToleranceMs,
+    this.onTimeToleranceUsedMs = onTimeToleranceMs,
   });
 
   /// v2 (2026-11-10, user decision: echoes were too hard to pass): wider
@@ -71,6 +73,28 @@ class RhythmImitationOutcome {
   /// Wider than [RhythmAnalysisDefaults]; used only by this exercise.
   static const matchToleranceMs = 160;
   static const onTimeToleranceMs = 50;
+
+  /// Blind levels (no beat dots; user decision 2026-11-15): slightly wider
+  /// windows. Kept under half of the shortest ladder gap (375 ms at 80 BPM)
+  /// so a tap still belongs to one beat only.
+  static const blindMatchToleranceMs = 180;
+  static const blindOnTimeToleranceMs = 65;
+
+  /// The windows this outcome was actually judged with.
+  final int matchToleranceUsedMs, onTimeToleranceUsedMs;
+  bool get blindWindows =>
+      matchToleranceUsedMs != matchToleranceMs ||
+      onTimeToleranceUsedMs != onTimeToleranceMs;
+
+  /// Share of the rhythm caught: beats answered inside the match window
+  /// (the first beat is the start, so it counts as answered) over the
+  /// reference beats plus extra taps. Null unless measured.
+  double? get caughtRatio {
+    final a = analysis;
+    if (!isMeasured || a == null) return null;
+    final total = a.matchedCount + a.missedCount + 1 + a.extraCount;
+    return ((a.matchedCount + 1) / total).clamp(0.0, 1.0);
+  }
 
   /// When every beat was tapped and the overall speed is within this
   /// ratio of the reference, taps are scaled to the reference span first,
@@ -118,6 +142,11 @@ class RhythmImitationOutcome {
         'retentionCheck': retentionCheck,
         'spanRatio': spanRatio,
         'tempoFitted': tempoFitted,
+        if (blindWindows) ...{
+          'beatsHidden': true,
+          'matchToleranceMs': matchToleranceUsedMs,
+          'onTimeToleranceMs': onTimeToleranceUsedMs,
+        },
         if (a != null) ...{
           'matched': a.matchedCount,
           'missed': a.missedCount,
@@ -237,6 +266,7 @@ class RhythmImitationEvaluator {
     required ExerciseProtocol protocol,
     required List<Duration> tapTimestamps,
     int referencePlays = 1,
+    bool blind = false,
   }) async {
     final reference = RhythmReferenceClock.onsetsMs(protocol);
     if (reference == null) {
@@ -251,6 +281,12 @@ class RhythmImitationEvaluator {
       referencePlays: referencePlays,
       maxReferencePlays: protocol.maxReferencePlays,
       guided: false,
+      matchMs: blind
+          ? RhythmImitationOutcome.blindMatchToleranceMs
+          : RhythmImitationOutcome.matchToleranceMs,
+      onTimeMs: blind
+          ? RhythmImitationOutcome.blindOnTimeToleranceMs
+          : RhythmImitationOutcome.onTimeToleranceMs,
     );
   }
 
@@ -273,6 +309,8 @@ class RhythmImitationEvaluator {
     required int referencePlays,
     required int maxReferencePlays,
     required bool guided,
+    int matchMs = RhythmImitationOutcome.matchToleranceMs,
+    int onTimeMs = RhythmImitationOutcome.onTimeToleranceMs,
   }) async {
     RhythmImitationOutcome invalid(RhythmImitationStatus status) =>
         RhythmImitationOutcome._(
@@ -326,8 +364,8 @@ class RhythmImitationEvaluator {
     final request = RhythmAnalysisRequest(
       expectedOnsetsMs: reference.sublist(1),
       userOnsetsMs: compared.sublist(1),
-      toleranceMs: RhythmImitationOutcome.matchToleranceMs,
-      onTimeToleranceMs: RhythmImitationOutcome.onTimeToleranceMs,
+      toleranceMs: matchMs,
+      onTimeToleranceMs: onTimeMs,
     );
     final analysis = await EventRhythmAnalyzer().analyze(request);
     // Same early/late deadband the analyzer uses for its counts.
@@ -368,6 +406,8 @@ class RhythmImitationEvaluator {
       referenceOnsetsMs: List.unmodifiable(reference),
       userOnsetsMs: List.unmodifiable(compared),
       tempoFitted: fit,
+      matchToleranceUsedMs: matchMs,
+      onTimeToleranceUsedMs: onTimeMs,
     );
   }
 }

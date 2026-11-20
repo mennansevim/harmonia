@@ -1,5 +1,23 @@
 # Resonia — Architecture
 
+**PAY-02c Premium helper yetki sınırı (2026-11-17):**
+`public.is_premium(uuid)` farklı kullanıcı kimliklerini kabul eden iç helper
+olduğu için yalnız `service_role` tarafından doğrudan yürütülebilir.
+Authenticated istemciye açık tek okuma `public.my_entitlement()`tır; bu
+security-definer fonksiyon yalnız `auth.uid()` için helper'ı çağırır. Böylece
+RLS dışından başka hesabın Premium durumunu UUID ile yoklama yüzeyi kapanır.
+Statik migration testi grant'i kilitler; pgTAP testi gerçek PostgreSQL'de
+çalıştırılana kadar deployed yetki kanıtı sayılmaz.
+
+**CONSENT-01a hesap revizyonu sınırı (2026-11-16):**
+`AccountConsentController`, auth sahibinin her değişiminde monoton yerel
+revision artırır. Tek-uçuş refresh yalnız aynı revision içinde paylaşılır;
+yeni hesap eski bekleyen isteği devralmaz. Refresh, doğum yılı ve veli e-posta
+yanıtları yalnız owner + revision hâlâ exact eşleşiyorsa belleğe uygulanır.
+Eski yanıt yeni kullanıcının consent durumunu, maskeli veli adresini veya
+yeniden-gönderim cooldown'ını değiştiremez. Bu istemci yarış kapısı server
+transaction'ı, gerçek kimlik, e-posta teslimi veya hukuki veli onayı değildir.
+
 **REL-09b yayın kimliği (2026-11-02):** Kullanıcıya/mağazaya dönük kimlik
 Vocalart / `com.mennansevim.vocalart`tır. Android namespace, applicationId,
 launcher label ve Kotlin activity package yolu; iOS ana/test target bundle
@@ -361,6 +379,24 @@ backend assignment, RBAC, private playback ve audit oluşana kadar teslimi
 reddeder. Gerçek sistemde yetki API ve storage katmanında uygulanmalı; UI'da
 düğme saklamak veya bu modelin kurulabilmesi güvenlik kanıtı değildir.
 
+### HUM-01a eğitimci qualification sınırı (2026-11-12)
+
+`HumanReviewEducatorQualification`, uzmanlığı opaque verifier/evidence ve
+rubrik referansına, UTC doğrulama/geçerlilik penceresine ve optional revocation'a
+bağlar. `HumanReviewQualificationAssessment`, HUM-04 atamasının qualification,
+educator, exact review goal ve erişim penceresi eşleşmesini fail-closed denetler.
+Yakın uzmanlık alanı otomatik yetki vermez; assignment erişimi expiry veya
+revocation sonrasına uzanamaz. Bu salt istemci sözleşmesidir: gerçek kimlik,
+belge, pedagojik yetkinlik veya insan yazarlığı doğrulamaz. Unavailable gateway
+güvenilir backend RBAC/evidence/audit oluşana kadar kayıt döndürmez.
+
+`HumanReviewAuthorizedFeedback`, yapılandırılmış feedback ile qualification ve
+review goal'u tek zarf içinde birleştirir. `HumanReviewQualificationAssessment`
+eligible değilse veya qualification yorumun authored zamanında aktif değilse
+zarf kurulmaz. `HumanReviewAuthorizedFeedbackGateway` ham feedback yerine bu
+zarfı kabul eden gelecekteki backend sınırıdır; mevcut unavailable adapter
+daima reddeder. Bu katman yine authentication/evidence lookup/audit değildir.
+
 ### HUM-05a öğrenci teslim sınırı (2026-11-09)
 
 `HumanReviewEducatorDelivery` yapılandırılmış feedback'i delivery token ve UTC
@@ -382,6 +418,23 @@ authenticated backend oluşana kadar reddeder. Push sağlayıcı, bildirim izni,
 deep-link yetkilendirmesi, plan persistence, outbox/idempotency ve pilot kabulü
 bu yerel sözleşmenin dışındadır.
 
+HUM-05 öğrenci projection'ında `HumanReviewEducatorDelivery` ham feedback değil
+HUM-04a2 authorized envelope taşır. Specialty qualification'dan türetilir;
+clarification thread delivery/educator kapsamını, task selection ise offered
+task kümesini aynı delivery'den alır. Bu nesne bağı istemci içi karışmayı önler;
+authenticated fetch, row/storage authorization, audit veya notification
+transport yerine geçmez.
+
+### HUM-03a2 request/credit/triage bağı (2026-11-14)
+
+`HumanReviewBoundRequest`, `HumanReviewDraft` ile ledger-issued
+`HumanReviewCreditReservation` değerini tek request/goal kaynağında birleştirir.
+Eksik taslak, taslaktan eski rezervasyon ve restore edilmiş hak reddedilir.
+`HumanReviewServiceCase.triage` yalnız consumed reservation kabul eder ve vaka
+zamanı consumption'dan önce olamaz. Reservation construction/state-copy ledger
+içinde kapalıdır. Bu local aggregate gerçek auth/entitlement, storage/upload,
+ödeme veya atomik backend kabulü değildir.
+
 ### HUM-06a hizmet operasyonları sınırı (2026-11-09)
 
 `HumanReviewServiceCase`, triage'dan atama/review/delivery'ye giden ve yeniden
@@ -398,6 +451,162 @@ ve bir kez çözülür. Replacement review veya service-credit sonucu yalnız ö
 `UnavailableHumanReviewOperationsGateway` gerçek auth/RBAC/storage/audit yokken
 fail-closed kalır. Storage revoke/delete, outbox, kredi/iade transaction'ı ve
 gerçek ikinci eğitimci QA'sı HUM-06b dış kapılarıdır.
+
+### HUM-06a2 operasyon zinciri bağı (2026-11-12)
+
+`HumanReviewServiceCase` request token'ını taşır ve teslim geçişinde
+`HumanReviewEducatorDelivery` zorunlu alır. Vaka; authorization'dan gelen
+request/educator ile delivery token/zamanını saklar. `HumanReviewQualityCheck`
+ve `HumanReviewAppeal` serbest delivery alanları kabul etmez; aynı teslim
+nesnesini vaka kaydıyla birebir doğrular. Böylece qualification → authorized
+feedback → student delivery → operation/QA/appeal zinciri istemci domain'inde
+koparılamaz. Bu bağ backend kimliği, satır/depo yetkisi, revoke/delete, kalıcı
+audit/outbox veya bağımsız insan QA'sı değildir.
+
+### HUM-06a3 başvuru hedefi sürekliliği (2026-11-14)
+
+`HumanReviewServiceCase.goal`, bound request taslağından gelir. Delivery geçişi
+bu hedefi `HumanReviewAuthorizedFeedback.goal` ile exact karşılaştırır;
+`HumanReviewQualityCheck` ve `HumanReviewAppeal` aynı denetimi tekrarlar. Bu
+ikinci denetim, request/educator/delivery/zaman alanları aynı tutulup farklı
+hedefte yetkilendirilmiş bir delivery nesnesinin sonradan yer değiştirmesini de
+engeller. Yerel enum sürekliliği trusted persistence, kimlik, credential,
+pedagojik uygunluk, insan yazarlığı veya bağımsız QA kanıtı değildir.
+
+### HUM-06a4 vaka–atama sürekliliği (2026-11-14)
+
+`HumanReviewServiceCase.assign/reassign`, serbest educator ve zaman alanları
+yerine doğrulanmış şekle sahip `HumanReviewAssignment` alır. Vaka assignment
+id, qualification token, assignedAt, accessUntil ve revokedAt snapshot'ını
+taşır. Request exact eşleşir; review etkin erişim içinde başlar, deadline
+etkin erişimin dışına taşamaz. Delivery/QA/appeal assignment alanlarını exact
+yeniden doğrulayarak aynı educator/request/hedef için üretilmiş paralel nesne
+değişimini kapatır. Snapshot sonradan oluşan backend revocation'ını kendiliğinden
+öğrenmez; gerçek auth/RBAC, trusted persistence ve audit HUM-06b kapısıdır.
+
+### HUM-06a5 kayıt–atama sürekliliği (2026-11-14)
+
+`HumanReviewBoundRequest.recordingToken`, triage sırasında vakaya taşınır.
+Assignment aynı kayıt token'ını zorunlu taşır; assign/reassign vaka kaydıyla
+exact eşleşir ve snapshot'a alınır. Rerecord eski assignment snapshot'ını
+temizler, yeni kayıt token'ını saklar ve revision'ı artırır. Delivery, QA ve
+appeal hem vaka kaydını hem assignment snapshot'ını yeniden doğrular; böylece
+eski revizyonda yazılmış veya paralel kayda bağlı yorum nesnesi zincire
+giremez. Token content hash değildir; gerçek storage object/version, özel
+playback authorization, revoke/delete propagation ve audit HUM-06b kapısıdır.
+
+### HUM-06a6 strict vaka snapshot sınırı (2026-11-15)
+
+`HumanReviewServiceCaseCodec` sabit schema/kind ve exact key setiyle en fazla
+16 KiB JSON kabul eder. Decode, private constructor'a doğrudan veri basmaz;
+`HumanReviewServiceCase.restore` token, UTC/kronoloji, status'a göre assignment
+completeness, recording continuity, access içi deadline, terminal reason ve
+delivery evidence invariant'larını yeniden doğrular. Parser ve domain hataları
+tek generic `FormatException` olur; kaynak JSON hata metnine eklenmez. Codec
+şifreleme, MAC/imza veya content hash sağlamaz. Gerçek persistence, RBAC,
+outbox/audit ve revoke/delete HUM-06b kapısıdır; yerel gateway fail-closed.
+
+### HUM-06a7 teslim erişim sürekliliği (2026-11-15)
+
+Atama erişimi yalnız yorumun yazıldığı anda değil, öğrenci tesliminin oluştuğu
+anda da etkin olmalıdır. `HumanReviewServiceCase.deliver`, `deliveredAt`
+değerini assignment başlangıcı, exclusive `accessUntil` ve varsa exclusive
+`revokedAt` sınırlarıyla yeniden doğrular. Snapshot restore aynı invariant'ı
+uygular; böylece erişim bittikten sonra üretilmiş delivered state kalıcı
+durummuş gibi yüklenemez. Bu kontrol yalnız taşınan zaman snapshot'ına dayanır;
+backend'deki sonradan revocation, saat güveni, RBAC ve audit HUM-06b kapısıdır.
+
+### HUM-06a8 revision/idempotency kontrollü yerel snapshot store (2026-11-15)
+
+`LocalHumanReviewCaseSnapshotStore`, codec payload'ını bounded bellekte saklar.
+Create revision 0, update ise mevcut revision ile compare-and-swap ister. Exact
+idempotency replay, daha yeni state yazılmış olsa bile ilk komut sonucunu
+döndürür fakat latest kaydı geriye almaz; aynı anahtarın farklı payload veya
+vakayla tekrarı çatışmadır. Fresh anahtarla aynı payload semantic no-op'tur.
+Vaka/request/createdAt/goal/QA kimliği değişemez; değişen payload daha ileri
+transition zamanı ve gerilemeyen kayıt revision'ı ister. Case/command bütçesi
+dolunca eviction yapılmaz, yazı kapanır. Bu adapter durable, encrypted,
+multi-process safe veya authenticated değildir; gerçek transaction, audit,
+backup/migration ve RBAC HUM-06b kapsamındadır.
+
+### HUM-06a9 yerel vaka geçiş sürekliliği (2026-11-15)
+
+Local store'a ilk kayıt yalnız `triage`, recording revision 1 ve
+`lastTransitionAt == createdAt` olabilir. Sonraki farklı payload, yalnız
+`HumanReviewServiceCase` operasyonlarının izin verdiği tek durum geçişini
+izleyebilir; delivered/accessWithdrawn/cancelled terminaldir. Kayıt token'ı ve
+revision'ı yalnız `needsRerecord → triage` geçişinde, revision tam bir artarak
+değişebilir. Aynı durum güncellemesi active assigned/reviewing deadline veya
+reassignment akışları için açıktır. Bu kontrol snapshot zincirindeki bariz
+atlama ve süreç dışı kayıt değiştirmeyi kapatır; authenticated event log,
+backend revocation, imza veya gerçek insan işlemi kanıtlamaz.
+
+### TEACH-01a izinli özel sınıf sınırı (2026-11-15)
+
+`ClassroomMembership`, sınıf erişimini opaque üyelik/sınıf/eğitimci/öğrenci
+token'ları, açık izin sürümü ve exclusive UTC erişim penceresiyle sınırlar.
+Token'lar kimlik doğrulama kanıtı değildir; terminal revoke sonrasında yeni
+görev veya rapor görünürlüğü üretilemez. `PrivateClassAssignment`, yalnız exact
+aktif üyelikte tek öğrenci ve katalogdaki tek egzersiz ID'sini taşır; serbest
+metin, ham ses, skor, teşhis veya sınıf listesi kabul etmez.
+
+`ClassWeeklyReportSnapshot`, yerel `WeeklyPracticeReport` içinden yalnız bounded
+aktif gün/geçerli tur/eksik tur/önceki hafta karşılaştırması ile egzersiz
+ID/tur sayısını immutable kopyalar. Attempt, başlık, timestamp, puan ve hata
+detayı sınıf sınırını geçmez. `UnavailableClassroomGateway`, authenticated
+hesap, educator credential, backend RBAC, consent audit ve bildirim hattı
+kurulana kadar yayın işlemlerini fail-closed tutar. Gerçek erişim iptali,
+öğretmen paneli ve izinli sınıf pilotu TEACH-01b dış kapılarıdır.
+
+### TEACH-01a2 strict yerel sözleşme codec'i (2026-11-16)
+
+`ClassroomContractCodec`, private assignment ve küçültülmüş haftalık raporu
+üyelik snapshot'ıyla birlikte ayrı `kind` değerleri ve şema v1 altında taşır.
+Root, üyelik, payload ve aktivite map'leri exact alanlıdır; unknown/missing alan,
+yanlış scalar, enum, UTC dışı zaman, unsafe token ve 24 KiB üstü payload
+fail-closed olur. Decode, domain factory'lerini yeniden çalıştırdığı için izin
+penceresi, revocation kronolojisi, duplicate aktivite ve sayaç limitleri
+serialization sonrasında da korunur. Encode, payload'ın exact üyeliğe bağlı
+olduğunu doğrular.
+
+Codec; başlık, serbest metin, score, hata, attempt, bireysel çalışma zamanı ve
+ham ses taşımaz. Desteklenmeyen şema consent/identity verisini implicit migrate
+etmez ve parse hatası kaynak içeriği yansıtmaz. JSON round-trip authenticated
+identity, encryption, signature, trusted clock, durable storage, backend
+delivery veya gerçek öğretmen erişimi değildir; bunlar TEACH-01b kapısıdır.
+
+### TEACH-01a3 bounded yerel sınıf taslak store'u (2026-11-16)
+
+`LocalClassroomDraftStore`, assignment/report codec payload'larını ayrı tür ve
+token anahtarlarıyla bounded bellekte saklar. Exact idempotency replay no-op;
+aynı komut anahtarının farklı kind/token/membership/payload için kullanımı ve
+aynı draft token'ının değiştirilmesi conflict'tir. Draft/command bütçesi
+dolunca eski kayıt sessizce atılmaz. Bu store publication outbox değildir.
+
+Okuma raw JSON döndürmez; caller'ın güncel `ClassroomMembership` snapshot'ını
+ve UTC zamanı ister. Exact üyelik alanları uyuşmazsa, erişim bittiyse veya
+sonradan revoke olduysa draft görünmez. Membership temizliği token-only değil,
+class/educator/learner/consent/join/access dahil exact kimlik üzerinden draft
+ve command replay state'ini birlikte kaldırır. Adapter in-memory'dir; process
+ölümü, encryption/signature, OS backup, authenticated deletion, transaction,
+RBAC, backend delivery ve audit TEACH-01b kapsamındadır.
+
+### SOC-01a opt-in exact cohort karşılaştırma sınırı (2026-11-16)
+
+`PeerComparisonSubmission`, açık opt-in consent snapshot'ından yalnız opaque
+participant token, güvenli alias, consent version, exact cohort ve integer
+score basis-points taşır. Session ID, target, measurement/error evidence,
+attempt zamanı ve raw audio dışarıda kalır. Cohort exercise, skill, mode,
+difficulty, content/scoring version, provenance source ve analyzer version'ın
+tamamında exact'tır. Invalid/unmeasured ile unverified/mock/synthetic kaynaklar
+ve `Skill.range` fail-closed; ses aralığı yarışması üretilemez.
+
+`PeerComparisonBoard`, 10 farklı participant ve case-insensitive farklı alias
+altında entries'i boş tutar. Eşik geçince score descending, alias ascending
+deterministik sıralama ve competition rank üretir; duplicate veya mixed cohort
+reddedilir. `UnavailablePeerComparisonGateway` ağ göndermez. Bu local preview
+authenticated account, age/parent gate, moderation, anti-cheat, rate limit,
+durable deletion, fair ranking veya gerçek topluluk değildir; SOC-01b kapısıdır.
 
 ### HUM-07a kapasite ve ekonomi sınırı (2026-11-11)
 

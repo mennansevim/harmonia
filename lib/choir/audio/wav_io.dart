@@ -136,6 +136,48 @@ Int16List mixTake({
   return out;
 }
 
+/// The accompaniment for a second voice over a finished take: the same
+/// rendered part, count-in kept, with the first take's vocal laid in on the
+/// part's clock ([offsetMs] exactly as in [mixTake]). The count-in stays
+/// clean clicks; the part runs to its own end. Local duet practice only.
+Int16List layerVocal({
+  required WavData vocal,
+  required Int16List accompaniment,
+  required int sampleRateHz,
+  required int countInSamples,
+  required int offsetMs,
+  double vocalGain = 0.9,
+}) {
+  final ratio = vocal.sampleRateHz / sampleRateHz;
+  final lead = offsetMs * sampleRateHz ~/ 1000;
+  final mixed = Float32List(accompaniment.length);
+  var peak = 0.0;
+  for (var at = 0; at < accompaniment.length; at++) {
+    var v = 0.0;
+    if (at >= countInSamples) {
+      final vocalAt = (at + lead) * ratio;
+      if (vocalAt >= 0) {
+        final index = vocalAt.toInt();
+        if (index + 1 < vocal.samples.length) {
+          final frac = vocalAt - index;
+          v =
+              vocal.samples[index] +
+              (vocal.samples[index + 1] - vocal.samples[index]) * frac;
+        }
+      }
+    }
+    final sum = accompaniment[at] + v * vocalGain;
+    mixed[at] = sum;
+    if (sum.abs() > peak) peak = sum.abs();
+  }
+  final scale = peak > 32000 ? 32000 / peak : 1.0;
+  final out = Int16List(accompaniment.length);
+  for (var i = 0; i < out.length; i++) {
+    out[i] = (mixed[i] * scale).round();
+  }
+  return out;
+}
+
 /// Loudness outline of a take in [bars] buckets, 0–1. Drawn from the real
 /// samples; a loud or quiet bar means only that, nothing about the singing.
 List<double> wavePeaks(Int16List samples, int bars) {

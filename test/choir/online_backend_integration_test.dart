@@ -63,6 +63,11 @@ void main() {
     );
     final client = _client(_key!);
     await client.auth.signInWithPassword(email: email, password: password);
+    // CONSENT-01: choirs need a declared adult (or parent-confirmed) age.
+    await client.rpc(
+      'declare_birth_year',
+      params: {'y': DateTime.now().toUtc().year - 30},
+    );
     return SupabaseChoirBackend(client);
   }
 

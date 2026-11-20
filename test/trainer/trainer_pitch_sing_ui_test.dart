@@ -72,14 +72,72 @@ Widget _app({
 );
 
 Future<void> _toSing(WidgetTester tester) async {
-  await tester.tap(find.byKey(const Key('lesson_next')));
-  await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const Key('lesson_next')));
+  // The lesson opens on its first question; singing is an optional chip.
+  expect(find.byKey(const Key('practice')), findsOneWidget);
+  await tester.tap(find.byKey(const Key('lead_sing')));
   await tester.pumpAndSettle();
   expect(find.text('SÖYLE'), findsOneWidget);
 }
 
+Future<void> _tapKey(WidgetTester tester, String key) async {
+  final finder = find.byKey(Key(key));
+  await tester.ensureVisible(finder);
+  await tester.pump();
+  await tester.tap(finder);
+}
+
 void main() {
+  testWidgets('measured range moves the sung octave and says so', (
+    tester,
+  ) async {
+    final store = _store();
+    await store.load();
+    store.koroRange = '40-55';
+    final node = trainerPaths[TrainerKind.pitch]!.nodes.firstWhere(
+      (candidate) =>
+          candidate.kind == NodeKind.lesson && candidate.newItems.length == 1,
+    );
+    TrainerPitchSingTarget? target;
+    TrainerPitchSingSession factory(TrainerPitchSingTarget value) {
+      target = value;
+      return TrainerPitchSingSession(
+        target: value,
+        capture: FakeRoutedAudioLabBackend(),
+        referencePlayer: _Player(),
+        worker: FakeRecordingPitchWorker(),
+      );
+    }
+
+    await tester.pumpWidget(
+      _app(store: store, node: node, liveAudio: true, factory: factory),
+    );
+    await _toSing(tester);
+    expect(find.byKey(const Key('sing_octave_note')), findsOneWidget);
+    expect(find.textContaining('oktav aşağıda'), findsOneWidget);
+    await _tapKey(tester, 'sing_calibrate');
+    await tester.pump();
+    expect(target, isNotNull);
+    expect(target!.midi, inInclusiveRange(40, 55));
+    expect(target!.octaveShift, lessThan(0));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('without a range test the sung octave shows no note', (
+    tester,
+  ) async {
+    final store = _store();
+    await store.load();
+    final node = trainerPaths[TrainerKind.pitch]!.nodes.firstWhere(
+      (candidate) =>
+          candidate.kind == NodeKind.lesson && candidate.newItems.length == 1,
+    );
+    await tester.pumpWidget(_app(store: store, node: node, liveAudio: true));
+    await _toSing(tester);
+    expect(find.byKey(const Key('sing_target')), findsOneWidget);
+    expect(find.byKey(const Key('sing_octave_note')), findsNothing);
+  });
+
   testWidgets('pitch diagnostic is opt-in, unscored and source-labelled', (
     tester,
   ) async {
@@ -115,14 +173,14 @@ void main() {
     expect(store.isComplete(node.id), isFalse);
 
     backend.nextClip(_noise(2));
-    await tester.tap(find.byKey(const Key('sing_calibrate')));
+    await _tapKey(tester, 'sing_calibrate');
     await tester.pump(const Duration(milliseconds: 5));
     await tester.pumpAndSettle();
     expect(target, isNotNull);
     expect(find.byKey(const Key('sing_start')), findsOneWidget);
 
     backend.nextClip(_answer(target!.frequencyHz));
-    await tester.tap(find.byKey(const Key('sing_start')));
+    await _tapKey(tester, 'sing_start');
     await tester.pump(const Duration(milliseconds: 5));
     expect(player.calls, contains('play'));
     player.completion.complete();
@@ -131,7 +189,13 @@ void main() {
     expect(find.textContaining('Tanısal fark:'), findsOneWidget);
     expect(find.byKey(const Key('sing_scale')), findsOneWidget);
     expect(find.text('— Hedef perde'), findsOneWidget);
+    expect(find.byKey(const Key('sing_trace')), findsOneWidget);
     expect(find.text('Kaynak: Test kaynağı'), findsOneWidget);
+    expect(find.byKey(const Key('sing_listen_back_note')), findsOneWidget);
+    final plays = player.calls.where((c) => c == 'play').length;
+    await _tapKey(tester, 'sing_listen_back');
+    await tester.pump();
+    expect(player.calls.where((c) => c == 'play').length, plays + 1);
     expect(store.isComplete(node.id), isFalse);
     expect(store.trainerReps(TrainerKind.pitch), 0);
 
@@ -174,7 +238,7 @@ void main() {
       ),
     );
     await _toSing(tester);
-    await tester.tap(find.byKey(const Key('sing_calibrate')));
+    await _tapKey(tester, 'sing_calibrate');
     await tester.pumpAndSettle();
     expect(find.textContaining('bu cihazda başlatılamadı'), findsOneWidget);
     expect(find.byKey(const Key('lesson_next')), findsOneWidget);
@@ -206,10 +270,10 @@ void main() {
     );
     await _toSing(tester);
     backend.nextClip(_noise(2));
-    await tester.tap(find.byKey(const Key('sing_calibrate')));
+    await _tapKey(tester, 'sing_calibrate');
     await tester.pump(const Duration(milliseconds: 5));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('sing_start')));
+    await _tapKey(tester, 'sing_start');
     await tester.pump(const Duration(milliseconds: 5));
     expect(player.calls, contains('play'));
 
@@ -262,11 +326,11 @@ void main() {
     await _toSing(tester);
     expect(find.byKey(const Key('sing_target')), findsOneWidget);
     backend.nextClip(_noise(2));
-    await tester.tap(find.byKey(const Key('sing_calibrate')));
+    await _tapKey(tester, 'sing_calibrate');
     await tester.pump(const Duration(milliseconds: 5));
     await tester.pumpAndSettle();
     backend.nextClip(clip(target!.frequencyHz));
-    await tester.tap(find.byKey(const Key('sing_start')));
+    await _tapKey(tester, 'sing_start');
     await tester.pump(const Duration(milliseconds: 5));
     player.completion.complete();
     await tester.pump(const Duration(milliseconds: 20));
@@ -281,12 +345,15 @@ void main() {
     expect(find.textContaining('oktav tiz, hedef perde değil'), findsOneWidget);
     expect(find.text('Bir oktav tiz söylendi'), findsOneWidget);
     expect(find.text('— Hedef perde'), findsNothing);
+    // The trace still shows, with the octave error at the chart edge.
+    expect(find.byKey(const Key('sing_trace')), findsOneWidget);
   });
 
   testWidgets('silence is not counted and shows no scale', (tester) async {
     await attempt(tester, (_) => _noise(1.5));
     expect(find.byKey(const Key('sing_not_counted')), findsOneWidget);
     expect(find.byKey(const Key('sing_scale')), findsNothing);
+    expect(find.byKey(const Key('sing_trace')), findsNothing);
     expect(find.textContaining('Tanısal fark:'), findsNothing);
   });
 }

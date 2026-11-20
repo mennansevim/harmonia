@@ -44,8 +44,26 @@ class _SkillScreenState extends State<SkillScreen> {
     final next = store.nextNode(kind);
     final rows = <Widget>[];
     var stage = 1;
-    rows.add(_StageHeader(tr('BASAMAK $stage', 'STAGE $stage')));
     final nodes = path.nodes;
+    // STRAT-04 D4: each stage says what it brings, and a Premium stage says
+    // so once in its header instead of only through row locks.
+    Widget header(int from) {
+      final stageNodes = <LessonNode>[];
+      for (var j = from; j < nodes.length; j++) {
+        stageNodes.add(nodes[j]);
+        if (nodes[j].kind == NodeKind.checkpoint) break;
+      }
+      return _StageHeader(
+        tr('BASAMAK $stage', 'STAGE $stage'),
+        adds: [
+          for (final n in stageNodes)
+            for (final id in n.newItems) itemLabel(kind, id, long: true),
+        ],
+        premium: stageNodes.any(store.isProLocked),
+      );
+    }
+
+    rows.add(header(0));
     for (var i = 0; i < nodes.length; i++) {
       final node = nodes[i];
       rows.add(
@@ -68,6 +86,7 @@ class _SkillScreenState extends State<SkillScreen> {
             current: node.id == next?.id,
             progress: store.progressOf(node.id),
             unlocked: store.isUnlocked(node),
+            proLocked: store.isProLocked(node),
             consolidated:
                 node.isGate &&
                 (store.gateEvidence(node.id)?.consolidated ?? false),
@@ -75,9 +94,9 @@ class _SkillScreenState extends State<SkillScreen> {
           ),
         ),
       );
-      if (node.kind == NodeKind.checkpoint) {
+      if (node.kind == NodeKind.checkpoint && i + 1 < nodes.length) {
         stage++;
-        rows.add(_StageHeader(tr('BASAMAK $stage', 'STAGE $stage')));
+        rows.add(header(i + 1));
       }
     }
     return Scaffold(
@@ -101,11 +120,7 @@ class _SkillScreenState extends State<SkillScreen> {
                     builder: (_) => TrainerStatsScreen(trainer: kind),
                   ),
                 ),
-                icon: const Icon(
-                  Ic.chartNoAxesCombined,
-                  color: TC.body,
-                  size: 20,
-                ),
+                icon: Icon(Ic.chartNoAxesCombined, color: TC.body, size: 20),
               ),
             ),
             Expanded(
@@ -121,11 +136,6 @@ class _SkillScreenState extends State<SkillScreen> {
                     total: path.lessonCount,
                     next: next,
                     onNext: next == null ? null : () => _open(next),
-                    onFree: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => PracticeSetupScreen(trainer: kind),
-                      ),
-                    ),
                   ),
                   const SizedBox(height: 12),
                   Text(
@@ -137,6 +147,19 @@ class _SkillScreenState extends State<SkillScreen> {
                   ),
                   ...rows,
                 ],
+              ),
+            ),
+            // Figma 11: free practice is a lavender button pinned below.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+              child: SoftButton(
+                key: const Key('skill_free'),
+                label: tr('Serbest çalışma', 'Free practice'),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => PracticeSetupScreen(trainer: kind),
+                  ),
+                ),
               ),
             ),
           ],
@@ -154,7 +177,6 @@ class _Summary extends StatelessWidget {
     required this.total,
     required this.next,
     required this.onNext,
-    required this.onFree,
   });
   final TrainerKind kind;
   final double mastery;
@@ -162,55 +184,29 @@ class _Summary extends StatelessWidget {
   final int total;
   final LessonNode? next;
   final VoidCallback? onNext;
-  final VoidCallback onFree;
   @override
   Widget build(BuildContext context) => HeroCard(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            ExcludeSemantics(
-              child: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: TC.sun,
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: Icon(trainerIcon(kind), color: TC.onSun),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                next == null
-                    ? tr('TÜM DERSLER TAMAM', 'ALL LESSONS DONE')
-                    : tr('SIRADAKİ DERS', 'NEXT LESSON'),
-                style: TT.heroCaps,
-              ),
-            ),
-            TiltTag(
-              tr('${percent(mastery)} ustalık', '${percent(mastery)} mastery'),
-            ),
-          ],
+        Text(
+          next == null
+              ? tr('TÜM DERSLER TAMAM', 'ALL LESSONS DONE')
+              : tr('SIRADAKİ DERS', 'NEXT LESSON'),
+          style: TT.heroCaps,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         Text(
           next?.title ?? kind.tagline,
-          style: TT.display.copyWith(color: Colors.white, fontSize: 26),
+          style: TT.display.copyWith(color: TC.onHero, fontSize: 30),
         ),
         const SizedBox(height: 10),
         Text(
           tr(
-            '${kind.tagline} · $done / $total ders tamam',
-            '${kind.tagline} · $done / $total lessons done',
+            '$done / $total ders tamamlandı · ${percent(mastery)} ustalık',
+            '$done / $total lessons done · ${percent(mastery)} mastery',
           ),
-          style: const TextStyle(
-            color: TC.heroMuted,
-            fontSize: 12,
-            height: 1.5,
-          ),
+          style: TextStyle(color: TC.heroMuted, fontSize: 12, height: 1.5),
         ),
         const SizedBox(height: 12),
         ProgressBar(
@@ -225,19 +221,7 @@ class _Summary extends StatelessWidget {
           label: next == null
               ? tr('Tüm dersler tamam', 'All lessons done')
               : tr('Derse başla', 'Start the lesson'),
-          icon: Ic.play,
           onPressed: onNext,
-        ),
-        const SizedBox(height: 4),
-        TextButton.icon(
-          key: const Key('skill_free'),
-          onPressed: onFree,
-          style: TextButton.styleFrom(foregroundColor: TC.sun),
-          icon: const Icon(Ic.settings2, size: 18),
-          label: Text(
-            tr('Serbest çalışma', 'Free practice'),
-            style: TextStyle(fontWeight: FontWeight.w600),
-          ),
         ),
       ],
     ),
@@ -251,29 +235,51 @@ double pathX(int i) =>
     const [0.0, 0.42, 0.62, 0.42, 0.0, -0.42, -0.62, -0.42][i % 8];
 
 class _StageHeader extends StatelessWidget {
-  const _StageHeader(this.text);
+  const _StageHeader(this.text, {this.adds = const [], this.premium = false});
   final String text;
+
+  /// Items this stage introduces, in order; empty for drill-only stages.
+  final List<String> adds;
+
+  /// The stage lies past the free stages and the learner has no Premium.
+  final bool premium;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 22, bottom: 10),
-    child: Row(
+    padding: const EdgeInsets.only(top: 24, bottom: 10),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Expanded(child: Divider(color: TC.line, thickness: 1.5)),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Text(text, style: TT.caps),
+        Row(
+          children: [
+            Text(text, style: TT.caps),
+            if (premium) ...[
+              const SizedBox(width: 8),
+              Tag(
+                tr('PREMIUM', 'PREMIUM'),
+                key: Key('stage_premium_$text'),
+                color: TC.amber,
+              ),
+            ],
+          ],
         ),
-        const Expanded(child: Divider(color: TC.line, thickness: 1.5)),
+        if (adds.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            adds.join(' · '),
+            style: TT.small,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
       ],
     ),
   );
 }
 
-/// One stop on the winding lesson path: a round button placed at [x],
-/// joined to its neighbours by a curved trail ([prevX]/[nextX]; null where
-/// a stage starts or ends). Done stops are green with their stars, the
-/// current one is larger with a "Başla" tag, gates are always open and
-/// locked stops are grey.
+/// One lesson as a row (Figma 11-13): title over a status line, a small tile
+/// on the right. Done rows carry a tick and their stars, the current one is
+/// lavender with a purple border, gates are always open and locked rows say
+/// what unlocks them.
 class _PathNode extends StatelessWidget {
   const _PathNode({
     super.key,
@@ -286,6 +292,7 @@ class _PathNode extends StatelessWidget {
     required this.current,
     required this.progress,
     required this.unlocked,
+    this.proLocked = false,
     this.consolidated = false,
     required this.onTap,
   });
@@ -298,28 +305,34 @@ class _PathNode extends StatelessWidget {
   final NodeProgress? progress;
   final bool unlocked;
 
+  /// Past the free stage without Premium. Stays tappable: the tap opens the
+  /// lock page that explains what Premium adds.
+  final bool proLocked;
+
   /// Gate attempts add up to the consolidated indicator (never a lock).
   final bool consolidated;
   final VoidCallback onTap;
-
-  static const height = 132.0;
 
   @override
   Widget build(BuildContext context) {
     final complete = progress != null;
     final open = complete || current || node.isGate || unlocked;
     final (IconData icon, Color fg, Color bg) = complete
-        ? (Ic.check, Colors.white, TC.green)
+        ? (Ic.check, TC.green, TC.greenSoft)
+        : proLocked
+        // A Premium row wears a crown, never the grey order lock (D4).
+        ? (Ic.crown, TC.amber, TC.primarySoft)
         : current
-        ? (Ic.play, Colors.white, color)
+        ? (Ic.chevronRight, TC.primary, TC.heroMuted)
         : node.isGate
         ? (
             node.kind == NodeKind.finalExam ? Ic.trophy : Ic.flag,
-            color,
-            soft(color),
+            TC.primary,
+            TC.primarySoft,
           )
+        : unlocked
+        ? (Ic.chevronRight, TC.green, TC.greenSoft)
         : (Ic.lock, TC.muted, TC.line);
-    final size = current ? 70.0 : 60.0;
     final state = complete
         ? tr(
             'tamamlandı, ${progress!.stars}/3 yıldız'
@@ -329,212 +342,96 @@ class _PathNode extends StatelessWidget {
                 '${consolidated ? ', confirmed on two separate days' : ''}'
                 '${progress!.review ? ', a review is suggested' : ''}',
           )
+        : proLocked
+        ? tr('Premium dersi, kilitli', 'Premium lesson, locked')
         : current
         ? tr('sıradaki ders', 'next lesson')
         : open
         ? tr('açık', 'open')
         : tr('kilitli', 'locked');
-    return SizedBox(
-      height: height,
-      child: CustomPaint(
-        painter: _TrailPainter(
-          x: x,
-          prevX: prevX,
-          nextX: nextX,
-          walked: walked,
-          circleTop: 18 + size / 2,
-        ),
-        child: Align(
-          alignment: Alignment(x, -1),
-          child: Semantics(
-            button: open,
-            enabled: open,
-            label: '${node.title}, $state',
-            excludeSemantics: true,
-            child: GestureDetector(
-              onTap: open ? onTap : null,
-              behavior: HitTestBehavior.opaque,
-              child: SizedBox(
-                width: 150,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SizedBox(
-                      height: 18,
-                      child: current
-                          ? Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 1,
-                              ),
-                              decoration: BoxDecoration(
-                                color: TC.sun,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                tr('BAŞLA', 'START'),
-                                style: TT.caps.copyWith(
-                                  fontSize: 10,
-                                  color: TC.onSun,
-                                ),
-                              ),
-                            )
-                          : null,
-                    ),
-                    Opacity(
-                      opacity: open ? 1 : 0.7,
-                      child: Container(
-                        width: size,
-                        height: size,
-                        decoration: BoxDecoration(
-                          color: bg,
-                          shape: BoxShape.circle,
-                          border: current
-                              ? Border.all(color: TC.sun, width: 4)
-                              : null,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Color.lerp(bg, Colors.black, 0.22)!,
-                              offset: const Offset(0, 5),
-                            ),
-                          ],
-                        ),
-                        child: Icon(icon, color: fg, size: size * 0.42),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    // Canvas-coloured label so the trail passes behind it.
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: TC.canvas,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        child: Column(
+    final status = complete
+        ? null
+        : proLocked
+        ? tr('Premium ile açılır', 'Opens with Premium')
+        : current
+        ? tr('Şimdi başla', 'Start now')
+        : open
+        ? tr('Açık', 'Open')
+        // Locked by order: say what the lesson brings, not the rule again.
+        : node.subtitle;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Semantics(
+        button: open || proLocked,
+        enabled: open || proLocked,
+        label: '${node.title}, $state',
+        excludeSemantics: true,
+        child: Opacity(
+          opacity: open || proLocked ? 1 : 0.75,
+          child: AppCard(
+            color: current ? TC.primarySoft : TC.card,
+            border: current ? TC.primary : null,
+            padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+            onTap: open || proLocked ? onTap : null,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(node.title, style: TT.title),
+                      const SizedBox(height: 2),
+                      if (status != null)
+                        Text(status, style: TT.small)
+                      else
+                        Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              node.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                              style: TT.title.copyWith(
-                                fontSize: 13.5,
-                                color: open ? TC.ink : TC.muted,
+                            for (var s = 0; s < 3; s++)
+                              Icon(
+                                Icons.star_rounded,
+                                size: 16,
+                                color: s < progress!.stars ? TC.amber : TC.line,
                               ),
-                            ),
-                            if (complete)
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    for (var s = 0; s < 3; s++)
-                                      Icon(
-                                        Icons.star_rounded,
-                                        size: 16,
-                                        color: s < progress!.stars
-                                            ? TC.amber
-                                            : TC.line,
-                                      ),
-                                    if (consolidated) ...[
-                                      const SizedBox(width: 3),
-                                      Tooltip(
-                                        message: tr(
-                                          'iki ayrı günde doğrulandı',
-                                          'confirmed on two separate days',
-                                        ),
-                                        child: Icon(
-                                          Icons.verified_rounded,
-                                          key: Key(
-                                            'gate_consolidated_${node.id}',
-                                          ),
-                                          size: 14,
-                                          color: TC.green,
-                                        ),
-                                      ),
-                                    ],
-                                    if (progress!.review) ...[
-                                      const SizedBox(width: 3),
-                                      const Icon(
-                                        Ic.rotateCcw,
-                                        size: 13,
-                                        color: TC.warn,
-                                      ),
-                                    ],
-                                  ],
+                            if (consolidated) ...[
+                              const SizedBox(width: 3),
+                              Tooltip(
+                                message: tr(
+                                  'iki ayrı günde doğrulandı',
+                                  'confirmed on two separate days',
+                                ),
+                                child: Icon(
+                                  Icons.verified_rounded,
+                                  key: Key('gate_consolidated_${node.id}'),
+                                  size: 14,
+                                  color: TC.green,
                                 ),
                               ),
+                            ],
+                            if (progress!.review) ...[
+                              const SizedBox(width: 3),
+                              Icon(Ic.rotateCcw, size: 13, color: TC.warn),
+                            ],
                           ],
                         ),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
+                const SizedBox(width: 8),
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: bg,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(icon, color: fg, size: 20),
+                ),
+              ],
             ),
           ),
         ),
       ),
     );
   }
-}
-
-/// The dotted trail behind one node: from the top edge (halfway to the
-/// previous node) to this node's centre, and on to the bottom edge
-/// (halfway to the next). Green where the node is done.
-class _TrailPainter extends CustomPainter {
-  _TrailPainter({
-    required this.x,
-    required this.prevX,
-    required this.nextX,
-    required this.walked,
-    required this.circleTop,
-  });
-  final double x;
-  final double? prevX, nextX;
-  final bool walked;
-  final double circleTop;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    double px(double ax) => size.width / 2 + ax * (size.width / 2 - 75);
-    final c = Offset(px(x), circleTop);
-    final path = Path();
-    if (prevX != null) {
-      final top = Offset(px((prevX! + x) / 2), 0);
-      path
-        ..moveTo(top.dx, top.dy)
-        ..quadraticBezierTo(c.dx, top.dy + 4, c.dx, c.dy);
-    } else {
-      path.moveTo(c.dx, c.dy);
-    }
-    if (nextX != null) {
-      final bottom = Offset(px((nextX! + x) / 2), size.height);
-      path.quadraticBezierTo(c.dx, bottom.dy - 4, bottom.dx, bottom.dy);
-    }
-    final paint = Paint()
-      ..color = walked ? TC.green.withValues(alpha: 0.55) : TC.line
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 6
-      ..strokeCap = StrokeCap.round;
-    // Dotted: short dashes along the curve.
-    for (final metric in path.computeMetrics()) {
-      for (var d = 0.0; d < metric.length; d += 16) {
-        canvas.drawPath(metric.extractPath(d, d + 6), paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_TrailPainter old) =>
-      old.x != x ||
-      old.prevX != prevX ||
-      old.nextX != nextX ||
-      old.walked != walked ||
-      old.circleTop != circleTop;
 }

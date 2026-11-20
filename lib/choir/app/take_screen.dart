@@ -30,6 +30,12 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
   late final ChoirPlayer _player;
   TakeController? _take;
   Directory? _dir;
+
+  /// The accompanied take a local duet was sung over; non-null while the
+  /// duet layer is the current take. Only the first take can be kept.
+  TakeController? _firstTake;
+  var _duetRuns = 0;
+  bool get _inDuet => _firstTake != null;
   RouteAdvice? _route;
   var _headphonesConfirmed = false;
   var _denied = false;
@@ -82,6 +88,7 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
     _playingSub?.cancel();
     _positionSub?.cancel();
     _take?.dispose();
+    _firstTake?.dispose();
     _player.close();
     _capture.close().catchError((Object _) {});
     _dir?.delete(recursive: true).catchError((Object _) => Directory(''));
@@ -192,6 +199,44 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
     setState(() {});
   }
 
+  /// Records a second part over the reviewed take: its voice joins the
+  /// accompaniment. The duet lives in a subfolder of this screen's temp
+  /// folder, so leaving the screen deletes it; it is never kept or sent.
+  Future<void> _startDuet() async {
+    final take = _take;
+    // The layered part plays while the mic runs: headphones, as for any
+    // accompanied take, or it would leak into the recording.
+    if (take == null || _inDuet || !_canRecord) return;
+    final layered = await take.duetAccompaniment();
+    if (layered == null || !mounted) return;
+    final dir = await Directory('${_dir!.path}/duet-${++_duetRuns}').create();
+    if (!mounted) return;
+    await _player.pause();
+    take.removeListener(_onTake);
+    _firstTake = take;
+    _take = TakeController(
+      capture: _capture,
+      workDirectory: dir,
+      maxSeconds: widget.assignment.maxRecordingSeconds,
+      render: () async => layered,
+    );
+    await _start();
+  }
+
+  /// Leaves the duet and shows the first take again, ready to keep.
+  Future<void> _backToFirst() async {
+    final first = _firstTake;
+    if (first == null) return;
+    await _player.pause();
+    final duet = _take;
+    duet?.removeListener(_onTake);
+    duet?.dispose();
+    _take = first;
+    _firstTake = null;
+    first.addListener(_onTake);
+    _onTake();
+  }
+
   Future<void> _keep() async {
     final take = _take!;
     final store = ChoirScope.read(context).store;
@@ -292,13 +337,24 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
         key: const Key('take_start'),
         label: text.startTake,
         icon: Ic.mic,
-        color: TC.sun,
         onPressed: _canRecord ? _start : null,
       ),
       children: [
         if (phase == TakePhase.interrupted) _notice(text.interrupted),
         if (phase == TakePhase.failed) _notice(text.takeFailed),
         if (_denied) _notice(text.micDenied),
+        // A duet that stopped (call, failure, denied mic) must never strand
+        // the unsent first take: leaving would delete it with the folder.
+        if (_inDuet)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: OutlinedButton.icon(
+              key: const Key('take_duet_back'),
+              onPressed: _backToFirst,
+              icon: const Icon(Ic.arrowLeft, size: 18),
+              label: Text(text.duetBack),
+            ),
+          ),
         if (_accompanied) ...[
           HeroCard(
             child: Column(
@@ -306,7 +362,7 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
               children: [
                 Text(
                   text.caps(text.setupCaption),
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: TC.heroMuted,
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
@@ -316,15 +372,13 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
                 const SizedBox(height: 12),
                 Text(
                   text.onePhoneHeadline,
-                  style: TT.h2.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w400,
-                  ),
+                  // Serif like every other hero headline.
+                  style: TT.display.copyWith(color: TC.onHero),
                 ),
                 const SizedBox(height: 12),
                 Text(
                   text.onePhoneBody,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: TC.heroMuted,
                     fontSize: 13,
                     height: 1.5,
@@ -376,13 +430,16 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
     );
   }
 
+  /// Figma 66: the wired-headphones banner is soft green with green text.
+  static Color get _readyFill => TC.greenSoft;
+
   Widget _routeBanner(CT text, RouteAdvice advice) {
     final (icon, title, body, fill) = switch (advice) {
       RouteAdvice.ready => (
         Ic.headphones,
         text.wiredReady,
         text.readyToGo,
-        TC.sun,
+        _readyFill,
       ),
       RouteAdvice.bluetoothDelay => (
         Ic.bluetooth,
@@ -414,7 +471,15 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
         ),
         child: Row(
           children: [
-            Icon(icon, size: 28, color: fill == TC.warnSoft ? TC.warn : TC.ink),
+            Icon(
+              icon,
+              size: 28,
+              color: fill == TC.warnSoft
+                  ? TC.warn
+                  : fill == _readyFill
+                  ? TC.green
+                  : TC.ink,
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Semantics(
@@ -422,12 +487,17 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: TT.title),
+                    Text(
+                      title,
+                      style: TT.title.copyWith(
+                        color: fill == _readyFill ? TC.green : TC.ink,
+                      ),
+                    ),
                     const SizedBox(height: 4),
                     Text(
                       body,
-                      style: const TextStyle(
-                        color: TC.ink,
+                      style: TextStyle(
+                        color: fill == _readyFill ? TC.green : TC.ink,
                         fontSize: 12,
                         height: 1.5,
                       ),
@@ -474,7 +544,7 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
                   Container(
                     width: 7,
                     height: 7,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       color: TC.sun,
                       shape: BoxShape.circle,
                     ),
@@ -482,8 +552,8 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
                   const SizedBox(width: 8),
                   Text(
                     text.caps(text.recordingNow),
-                    style: const TextStyle(
-                      color: TC.sun,
+                    style: TextStyle(
+                      color: TC.sunInk,
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 1.5,
@@ -494,13 +564,13 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
               const SizedBox(height: 18),
               Text(
                 widget.piece.title,
-                style: TT.display.copyWith(color: Colors.white, fontSize: 43),
+                style: TT.display.copyWith(color: TC.onHero, fontSize: 43),
               ),
               const SizedBox(height: 4),
               Text(
                 '${part == null ? '' : '${text.partName(part)} · '}'
                 '${text.sectionText(widget.piece)}',
-                style: const TextStyle(color: TC.heroMuted, fontSize: 14),
+                style: TextStyle(color: TC.heroMuted, fontSize: 14),
               ),
               const Spacer(),
               Center(
@@ -519,7 +589,7 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Ic.mic, color: TC.ink, size: 26),
+                        Icon(Ic.mic, color: TC.ink, size: 26),
                         const SizedBox(height: 12),
                         Text(
                           time,
@@ -531,7 +601,7 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
                         const SizedBox(height: 12),
                         Text(
                           stage,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: TC.ink,
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
@@ -557,7 +627,7 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
               Text(
                 text.singAlong,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: TC.heroMuted, fontSize: 13.5),
+                style: TextStyle(color: TC.heroMuted, fontSize: 13.5),
               ),
               const Spacer(),
               BigButton(
@@ -581,7 +651,7 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
       context,
     ).store.meIn(widget.assignment.choirId)?.part;
     return ChoirPage(
-      title: text.listenBack,
+      title: _inDuet ? text.duetTitle : text.listenBack,
       crumb: '${widget.piece.title} / ${text.crumbTakeCheck}',
       subtitle:
           '${widget.piece.title}'
@@ -591,13 +661,27 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          BigButton(
-            key: const Key('take_keep'),
-            label: text.keepTake,
-            icon: Ic.check,
-            busy: _keeping,
-            onPressed: _keep,
-          ),
+          if (_inDuet) ...[
+            Text(
+              text.duetLocal,
+              key: const Key('take_duet_note'),
+              style: TT.small,
+            ),
+            const SizedBox(height: 8),
+            BigButton(
+              key: const Key('take_duet_back'),
+              label: text.duetBack,
+              icon: Ic.arrowLeft,
+              onPressed: _backToFirst,
+            ),
+          ] else
+            BigButton(
+              key: const Key('take_keep'),
+              label: text.keepTake,
+              icon: Ic.check,
+              busy: _keeping,
+              onPressed: _keep,
+            ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
             key: const Key('take_again'),
@@ -605,6 +689,15 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
             icon: const Icon(Ic.rotateCcw, size: 18),
             label: Text(text.recordAgain),
           ),
+          if (!_inDuet && take.accompanied) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const Key('take_duet'),
+              onPressed: _startDuet,
+              icon: const Icon(Ic.users, size: 18),
+              label: Text(text.duetOver),
+            ),
+          ],
         ],
       ),
       children: [
@@ -614,7 +707,7 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
             children: [
               Text(
                 text.caps(text.yourTake),
-                style: const TextStyle(
+                style: TextStyle(
                   color: TC.heroMuted,
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
@@ -636,7 +729,7 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
                   Expanded(
                     child: Text(
                       clockText(_position),
-                      style: const TextStyle(color: Colors.white, fontSize: 13),
+                      style: TextStyle(color: TC.onHero, fontSize: 13),
                     ),
                   ),
                   LimePlay(
@@ -649,7 +742,7 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
                     child: Text(
                       clockText(Duration(milliseconds: total)),
                       textAlign: TextAlign.end,
-                      style: const TextStyle(color: TC.heroMuted, fontSize: 13),
+                      style: TextStyle(color: TC.heroMuted, fontSize: 13),
                     ),
                   ),
                 ],
@@ -677,7 +770,7 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
                     ),
                     Text(
                       '${_sliderMs.round()} ms',
-                      style: const TextStyle(color: TC.primary, fontSize: 12),
+                      style: TextStyle(color: TC.primary, fontSize: 12),
                     ),
                   ],
                 ),

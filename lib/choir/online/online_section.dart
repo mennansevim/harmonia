@@ -1,15 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../application/account_consent_controller.dart';
+import '../../domain/account_consent.dart';
 import '../../trainer/ui/kit.dart';
 import '../app/choir_scope.dart';
 import '../app/choir_text.dart';
 import '../domain/choir.dart';
 import 'choir_backend.dart';
+import 'consent_screens.dart';
 import 'online_choir_controller.dart';
 import 'online_choir_screen.dart';
 import 'online_join.dart';
 
 /// Runs a server call; shows the refusal as a toast. True when it worked.
+/// Never throws: every caller resets its busy state on the result.
 Future<bool> runOnline(
   BuildContext context,
   Future<void> Function() call,
@@ -19,7 +24,27 @@ Future<bool> runOnline(
     await call();
     return true;
   } on ChoirBackendException catch (e) {
+    if (e.problem == BackendProblem.consentRequired && context.mounted) {
+      // The server knows better than the device: catch up so the screen
+      // shows the consent step next time.
+      AccountConsentScope.read(context)?.refresh();
+    }
     if (context.mounted) toast(context, text.backendProblem(e.problem));
+    return false;
+  } catch (error, stack) {
+    // Not a refusal the server model knows (a file error, a malformed
+    // answer). It is reported as a defect, but the caller still gets its
+    // "false" so no button is left spinning without a word.
+    FlutterError.reportError(
+      FlutterErrorDetails(
+        exception: error,
+        stack: stack,
+        library: 'online choir',
+      ),
+    );
+    if (context.mounted) {
+      toast(context, text.backendProblem(BackendProblem.unknown));
+    }
     return false;
   }
 }
@@ -34,24 +59,39 @@ class OnlineChoirSection extends StatelessWidget {
     final online = OnlineChoirScope.of(context);
     final text = CT.of(context);
     if (!online.signedIn) {
+      // STRAT-03 Faz 1: the way in names the two jobs, joining with a code
+      // or setting a choir up; both start by signing in.
+      void signIn() => Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const SignInScreen()));
       return Padding(
         padding: const EdgeInsets.only(top: 16),
         child: AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(text.onlineTitle, style: TT.h3),
+              Text(text.choirEntryTitle, style: TT.h3),
               const SizedBox(height: 6),
-              Text(text.onlineBody, style: TT.body.copyWith(color: TC.muted)),
+              Text(
+                text.choirEntryBody,
+                style: TT.body.copyWith(color: TC.muted),
+              ),
               const SizedBox(height: 14),
               BigButton(
                 key: const Key('online_sign_in'),
-                label: text.signIn,
-                icon: Ic.mail,
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const SignInScreen()),
-                ),
+                label: text.haveInvite,
+                icon: Ic.qrCode,
+                onPressed: signIn,
               ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                key: const Key('online_sign_in_setup'),
+                onPressed: signIn,
+                icon: const Icon(Ic.plus, size: 18),
+                label: Text(text.setUpChoir),
+              ),
+              const SizedBox(height: 8),
+              Text(text.onlineBody, style: TT.small.copyWith(color: TC.muted)),
             ],
           ),
         ),
@@ -77,6 +117,7 @@ class OnlineChoirSection extends StatelessWidget {
               ),
             ),
           ),
+        const ConsentGateCard(),
         Caption(text.caps(text.myOnlineChoirs)),
         for (final c in online.choirs)
           ChoirRow(
@@ -110,11 +151,14 @@ class OnlineChoirSection extends StatelessWidget {
           key: const Key('online_join'),
           label: text.joinWithCode,
           icon: Ic.qrCode,
-          onPressed: () => open(const JoinChoirScreen()),
+          onPressed: () {
+            if (consentAllows(context)) open(const JoinChoirScreen());
+          },
         ),
         TextLink(
           text.createOnline,
           onTap: () async {
+            if (!consentAllows(context)) return;
             final id = await showTrainerSheet<String>(
               context,
               (_) => const _CreateOnlineSheet(),
@@ -239,6 +283,8 @@ class _CreateOnlineSheetState extends State<_CreateOnlineSheet> {
           TextField(
             key: const Key('online_choir_name'),
             controller: _choir,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.next,
             onChanged: (_) => setState(() {}),
             decoration: choirField(text.choirName),
           ),
@@ -246,6 +292,12 @@ class _CreateOnlineSheetState extends State<_CreateOnlineSheet> {
           TextField(
             key: const Key('online_my_name'),
             controller: _name,
+            textCapitalization: TextCapitalization.words,
+            autofillHints: const [AutofillHints.name],
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) {
+              if (ready && !_busy) _create();
+            },
             onChanged: (_) => setState(() {}),
             decoration: choirField(text.yourName),
           ),
@@ -297,11 +349,60 @@ class _SignInScreenState extends State<SignInScreen> {
     if (ok) done();
   }
 
+  /// Signed in: the birth year chosen before is declared, then a minor
+  /// goes on to the parent step and an older account without a year to
+  /// the year step (CONSENT-01). Everyone else returns where they were.
+  Future<void> _afterSignIn() async {
+    final nav = Navigator.of(context);
+    final consent = AccountConsentScope.read(context);
+    if (consent == null) {
+      nav.pop();
+      return;
+    }
+    setState(() => _busy = true);
+    await consent.refresh();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    final Widget? next = switch (consent.gate) {
+      ConsentGate.needsBirthYear => const BirthYearScreen(),
+      ConsentGate.needsParent => const ParentConsentScreen(),
+      _ => null,
+    };
+    if (next == null) {
+      nav.pop();
+    } else {
+      nav.pushReplacement(MaterialPageRoute<void>(builder: (_) => next));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final online = OnlineChoirScope.of(context);
+    final consent = AccountConsentScope.maybeOf(context);
+    // CONSENT-01: the age comes before any e-mail is sent. Under 13 the
+    // e-mail step never opens on this device in this run.
+    if (consent != null && !online.signedIn && !_sent) {
+      if (consent.underAgeBlocked) return const UnderAgePage();
+      if (consent.pendingBirthYear == null) {
+        return BirthYearPage(
+          onChosen: (year) async => consent.rememberBirthYear(year),
+        );
+      }
+    }
     final text = CT.of(context);
     final email = _email.text.trim();
+    final send = _emailShape.hasMatch(email) && _consent && !_busy
+        ? () => _go(
+            () => online.backend.sendEmailCode(email),
+            () => setState(() => _sent = true),
+          )
+        : null;
+    final verify = _code.text.trim().length == 6 && !_busy
+        ? () => _go(
+            () => online.backend.verifyEmailCode(email, _code.text),
+            _afterSignIn,
+          )
+        : null;
     return ChoirPage(
       title: text.signInTitle,
       crumb: text.tabLabel,
@@ -311,23 +412,13 @@ class _SignInScreenState extends State<SignInScreen> {
               key: const Key('sign_in_verify'),
               label: text.verify,
               busy: _busy,
-              onPressed: _code.text.trim().length == 6 && !_busy
-                  ? () => _go(
-                      () => online.backend.verifyEmailCode(email, _code.text),
-                      () => Navigator.of(context).pop(),
-                    )
-                  : null,
+              onPressed: verify,
             )
           : BigButton(
               key: const Key('sign_in_send'),
               label: text.sendCode,
               busy: _busy,
-              onPressed: _emailShape.hasMatch(email) && _consent && !_busy
-                  ? () => _go(
-                      () => online.backend.sendEmailCode(email),
-                      () => setState(() => _sent = true),
-                    )
-                  : null,
+              onPressed: send,
             ),
       children: [
         if (!_sent) ...[
@@ -336,7 +427,12 @@ class _SignInScreenState extends State<SignInScreen> {
             controller: _email,
             keyboardType: TextInputType.emailAddress,
             autocorrect: false,
+            enableSuggestions: false,
+            textCapitalization: TextCapitalization.none,
             autofillHints: const [AutofillHints.email],
+            // Return sends the code once the address and consent are in.
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => send?.call(),
             onChanged: (_) => setState(() {}),
             decoration: choirField(text.emailField),
           ),
@@ -365,9 +461,15 @@ class _SignInScreenState extends State<SignInScreen> {
           TextField(
             key: const Key('sign_in_code'),
             controller: _code,
+            // The code screen has one job: the keyboard is up on arrival and
+            // only takes the six digits (pasted spaces are dropped).
+            autofocus: true,
             keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             maxLength: 6,
             autofillHints: const [AutofillHints.oneTimeCode],
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => verify?.call(),
             onChanged: (_) => setState(() {}),
             decoration: choirField(text.codeField),
           ),

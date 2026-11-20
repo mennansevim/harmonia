@@ -1,10 +1,23 @@
 import '../../domain/lang.dart';
 import '../domain/trainers.dart';
 
-/// Why the learner opened Vocalart (WIDE-01). One goal picks today's route;
-/// it never derives a voice type, a tolerance or an "easy mode", and it is
-/// independent of age and of choir membership.
+/// Why the learner opened Vocalart (WIDE-01). The learner may choose several
+/// (GOAL-MULTI-01); each day one of them picks the route, see [goalOfDay].
+/// A goal never derives a voice type, a tolerance or an "easy mode", and it
+/// is independent of age and of choir membership.
 enum PracticeGoal { beginner, ear, voice, choir, stage, exam }
+
+/// The order goals are offered in (STRAT-04 D1): the conservatory exam,
+/// the product's main promise, sits second so it is never below the fold.
+/// Enum order is kept for storage and the day cycle.
+const practiceGoalChoices = [
+  PracticeGoal.beginner,
+  PracticeGoal.exam,
+  PracticeGoal.ear,
+  PracticeGoal.voice,
+  PracticeGoal.choir,
+  PracticeGoal.stage,
+];
 
 extension PracticeGoalInfo on PracticeGoal {
   String get id => name;
@@ -119,6 +132,81 @@ extension PracticeGoalInfo on PracticeGoal {
   };
 }
 
+/// The chosen goals in the learner's own order; the first is the main one.
+/// Saves from before GOAL-MULTI-01 hold a single `goal`: that is the list.
+List<PracticeGoal> goalsFrom(Map<String, Object?> answers) {
+  final stored = answers['goals'];
+  final goals = <PracticeGoal>[
+    if (stored is List)
+      for (final id in stored) ?PracticeGoalInfo.fromId(id),
+  ];
+  if (goals.isEmpty) {
+    final single = PracticeGoalInfo.fromId(answers['goal']);
+    if (single != null) goals.add(single);
+  }
+  return goals.toSet().toList();
+}
+
+/// Stores [goals] in order. `goal` keeps the main one, so everything that
+/// reads a single goal (placement, research log) still sees it. [day] is
+/// the day key the order starts counting from: that day is the main goal's.
+void writeGoals(
+  Map<String, Object?> answers,
+  List<PracticeGoal> goals, {
+  required String day,
+}) {
+  if (goals.isEmpty) {
+    answers
+      ..remove('goals')
+      ..remove('goal')
+      ..remove('goalsDay');
+    return;
+  }
+  answers['goals'] = [for (final g in goals) g.id];
+  answers['goal'] = goals.first.id;
+  answers['goalsDay'] = day;
+}
+
+/// How the chosen goals share the days (GOAL-MULTI-01). The first of n
+/// goals weighs n, the next n-1, down to 1; the cycle spreads each goal's
+/// days evenly (smooth weighted round-robin). Two goals: A B A. Three:
+/// A B A C B A. Draft weighting: a product rule, not educator-approved.
+List<PracticeGoal> goalCycle(List<PracticeGoal> goals) {
+  final n = goals.length;
+  if (n <= 1) return goals;
+  final total = n * (n + 1) ~/ 2;
+  final credit = List<int>.filled(n, 0);
+  final cycle = <PracticeGoal>[];
+  for (var step = 0; step < total; step++) {
+    var pick = 0;
+    for (var i = 0; i < n; i++) {
+      credit[i] += n - i;
+      if (credit[i] > credit[pick]) pick = i;
+    }
+    credit[pick] -= total;
+    cycle.add(goals[pick]);
+  }
+  return cycle;
+}
+
+/// The goal whose day it is, [daysIn] days after the goals were chosen
+/// (day 0 is always the main goal). Null without a goal.
+PracticeGoal? goalOfDay(List<PracticeGoal> goals, int daysIn) {
+  if (goals.isEmpty) return null;
+  final cycle = goalCycle(goals);
+  return cycle[(daysIn < 0 ? 0 : daysIn) % cycle.length];
+}
+
+/// Whole days from the day key [from] to [to]; 0 when [from] is missing or
+/// unreadable, so such a save simply starts on its main goal.
+int _daysBetween(Object? from, DateTime to) {
+  if (from is! String) return 0;
+  final parts = from.split('-').map(int.tryParse).toList();
+  if (parts.length != 3 || parts.contains(null)) return 0;
+  final start = DateTime.utc(parts[0]!, parts[1]!, parts[2]!);
+  return DateTime.utc(to.year, to.month, to.day).difference(start).inDays;
+}
+
 /// A lab "echo" exercise an exam route adds (P4): the way conservatory
 /// ear tests are answered is repetition (sing back, clap back), not choosing.
 /// Practice only: it never feeds XP, streak, mastery or history.
@@ -152,6 +240,7 @@ class DailyRoute {
     required this.voiceStep,
     this.lesson = true,
     this.goal,
+    this.goals = const [],
     this.echoStep,
   });
 
@@ -217,7 +306,21 @@ class DailyRoute {
   final bool lesson;
 
   /// The goal the route was planned for; null = legacy minutes-only route.
+  /// With several chosen goals it is the one whose day it is.
   final PracticeGoal? goal;
+
+  /// Every chosen goal, main one first; empty on a legacy route.
+  final List<PracticeGoal> goals;
+
+  /// The same route, remembering all the goals the learner chose.
+  DailyRoute withGoals(List<PracticeGoal> all) => DailyRoute(
+    breathSeconds: breathSeconds,
+    voiceStep: voiceStep,
+    lesson: lesson,
+    goal: goal,
+    goals: all,
+    echoStep: echoStep,
+  );
 
   /// The echo exercise of an exam route longer than 5 minutes; else null.
   final EchoStep? echoStep;
@@ -233,15 +336,21 @@ class DailyRoute {
 /// Daily minutes offered in onboarding and Settings.
 const dailyMinuteChoices = [3, 5, 10, 15, 20];
 
-/// Today's route for the stored goal and minutes.
+/// Today's route for the stored goals and minutes. [today] decides whose
+/// day it is when several goals are chosen; without it the main goal plans.
 DailyRoute routeFor(
   Map<String, Object?> answers,
   int minutes, {
   EchoStep? lastEcho,
   bool echoDoneToday = false,
-}) => DailyRoute.plan(
-  goal: PracticeGoalInfo.fromId(answers['goal']),
-  minutes: minutes,
-  lastEcho: lastEcho,
-  echoDoneToday: echoDoneToday,
-);
+  DateTime? today,
+}) {
+  final goals = goalsFrom(answers);
+  final daysIn = today == null ? 0 : _daysBetween(answers['goalsDay'], today);
+  return DailyRoute.plan(
+    goal: goalOfDay(goals, daysIn),
+    minutes: minutes,
+    lastEcho: lastEcho,
+    echoDoneToday: echoDoneToday,
+  ).withGoals(goals);
+}

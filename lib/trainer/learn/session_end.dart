@@ -10,10 +10,11 @@ import '../../app/theme/resonia_theme.dart';
 import '../ui/kit.dart';
 import '../ui/motion.dart';
 import '../../domain/lang.dart';
+import '../ui/mascot_catalog.dart';
 
 /// End of a lesson, gate or free session in two layers: a headline result
 /// with what was measured, not measured or experimental, then the per-item
-/// details on demand. "Yanlışları tekrar et" runs a short, unrecorded
+/// details on demand. "Karışanları tekrar et" runs a short, unrecorded
 /// retry on fresh examples of the missed items.
 ///
 /// WIDE-03: completing a lesson, a wrong answer, an unmeasured step and a
@@ -167,11 +168,11 @@ class SessionEnd extends StatelessWidget {
         ? (
             tr('Karışanları kısa tekrarla çalış', 'Practise the mix-ups'),
             tr(
-              '3 soru · ilerlemene ve istatistiklerine yazılmaz',
+              '3 soru · puanına ve istatistiklerine sayılmaz',
               '3 questions · not added to your progress or statistics',
             ),
             (
-              tr('Yanlışları tekrar et', 'Retry the misses'),
+              tr('Karışanları tekrar et', 'Retry the mix-ups'),
               () => _retry(context, missed),
             ),
           )
@@ -190,8 +191,8 @@ class SessionEnd extends StatelessWidget {
       _EvidenceRow(
         key: const Key('evidence_measured'),
         status: measured
-            ? tr('ÖLÇÜLDÜ', 'MEASURED')
-            : tr('ÖLÇÜLMEDİ', 'NOT MEASURED'),
+            ? tr('BU TURDA', 'THIS ROUND')
+            : tr('PUANSIZ', 'UNSCORED'),
         statusColor: measured ? TC.green : TC.muted,
         title: !measured
             ? tr('Dinleme yanıtları', 'Listening answers')
@@ -221,9 +222,9 @@ class SessionEnd extends StatelessWidget {
               )
             : tr(
                 '${weakest.value.$2 - weakest.value.$1} soruda karıştı · '
-                    'toplam ${missed.length} seste hata var',
+                    'toplam ${missed.length} seste ayrım karıştı',
                 'Mixed up in ${weakest.value.$2 - weakest.value.$1} questions · '
-                    'mistakes on ${missed.length} sounds in all',
+                    '${missed.length} sound distinctions mixed up in all',
               ),
       ),
       if (sang)
@@ -233,8 +234,8 @@ class SessionEnd extends StatelessWidget {
           statusColor: TC.amber,
           title: tr('Söyle adımı', 'Singing step'),
           body: tr(
-            'Söyleme puanlanmaz. Mikrofonu açtıysan gördüğün '
-                'sent farkı yalnız tanısaldı.',
+            'Söylemek puana sayılmaz. Mikrofonla gördüğün sapma '
+                'yalnız sana yol göstermek içindi.',
             'Singing is not scored. If you turned the microphone on, '
                 'the cent difference you saw was diagnostic only.',
           ),
@@ -242,11 +243,11 @@ class SessionEnd extends StatelessWidget {
       if (store.breathedToday)
         _EvidenceRow(
           key: const Key('evidence_breath'),
-          status: tr('ÖLÇÜLMEDİ', 'NOT MEASURED'),
+          status: tr('PUANSIZ', 'UNSCORED'),
           statusColor: TC.muted,
           title: tr('Nefes', 'Breath'),
           body: tr(
-            'Yönlendirme tamamlandı; kalite puanı üretilmedi.',
+            'Nefes çalışmasını bitirdin. Bu adıma puan verilmez.',
             'Guidance completed; no quality score was produced.',
           ),
         ),
@@ -262,6 +263,20 @@ class SessionEnd extends StatelessWidget {
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(18, 28, 18, 16),
                     children: [
+                      if (mascotEnabled(context)) ...[
+                        Center(
+                          child: PopIn(
+                            child: MascotView(
+                              measured
+                                  ? MascotState.celebrate
+                                  : MascotState.progress,
+                              size: 104,
+                              playClip: true,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                      ],
                       // Centred header, like the result screen of every
                       // competitor: what this was, what happened, one note.
                       Text(
@@ -322,34 +337,37 @@ class SessionEnd extends StatelessWidget {
                                             child: ring,
                                           ),
                                       child: Center(
-                                        child: Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Text(
-                                              '${s.correct}',
-                                              key: const Key('session_score'),
-                                              style: const TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 44,
-                                                fontWeight: FontWeight.w800,
-                                                height: 1,
-                                                fontFeatures: [
-                                                  FontFeature.tabularFigures(),
-                                                ],
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                '${s.correct}',
+                                                key: const Key('session_score'),
+                                                style: TextStyle(
+                                                  color: TC.onHero,
+                                                  fontSize: 44,
+                                                  fontWeight: FontWeight.w800,
+                                                  height: 1,
+                                                  fontFeatures: [
+                                                    FontFeature.tabularFigures(),
+                                                  ],
+                                                ),
                                               ),
-                                            ),
-                                            const SizedBox(height: 4),
-                                            Text(
-                                              tr(
-                                                '/ ${s.total} ilk deneme',
-                                                '/ ${s.total} first tries',
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                tr(
+                                                  '/ ${s.total} ilk deneme',
+                                                  '/ ${s.total} first tries',
+                                                ),
+                                                style: TextStyle(
+                                                  color: TC.heroMuted,
+                                                  fontSize: 12,
+                                                ),
                                               ),
-                                              style: const TextStyle(
-                                                color: TC.heroMuted,
-                                                fontSize: 12,
-                                              ),
-                                            ),
-                                          ],
+                                            ],
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -366,8 +384,8 @@ class SessionEnd extends StatelessWidget {
                                   ),
                                   key: const Key('session_accuracy'),
                                   textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    color: Colors.white,
+                                  style: TextStyle(
+                                    color: TC.onHero,
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -375,11 +393,11 @@ class SessionEnd extends StatelessWidget {
                                 const SizedBox(height: 4),
                                 Text(
                                   tr(
-                                    '${kind.shortTitle} · dokunma yanıtlarından ölçüldü',
+                                    '${kind.shortTitle} · seçtiğin cevaplardan hesaplandı',
                                     '${kind.shortTitle} · measured from your taps',
                                   ),
                                   textAlign: TextAlign.center,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     color: TC.heroMuted,
                                     fontSize: 12.5,
                                   ),
@@ -395,7 +413,7 @@ class SessionEnd extends StatelessWidget {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              const Icon(Ic.sun, color: TC.green, size: 18),
+                              Icon(Ic.sun, color: TC.green, size: 18),
                               const SizedBox(width: 6),
                               Flexible(
                                 child: Text(
@@ -422,8 +440,7 @@ class SessionEnd extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             for (var i = 0; i < evidence.length; i++) ...[
-                              if (i > 0)
-                                const Divider(height: 1, color: TC.line),
+                              if (i > 0) Divider(height: 1, color: TC.line),
                               evidence[i],
                             ],
                           ],
@@ -607,7 +624,7 @@ class _NextStep extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
       child: Row(
         children: [
-          const Icon(Ic.sparkles, color: TC.primary, size: 22),
+          Icon(Ic.sparkles, color: TC.primary, size: 22),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -628,7 +645,7 @@ class _NextStep extends StatelessWidget {
           ),
           if (action != null) ...[
             const SizedBox(width: 8),
-            const Icon(Ic.chevronRight, color: TC.primary, size: 20),
+            Icon(Ic.chevronRight, color: TC.primary, size: 20),
           ],
         ],
       ),
@@ -732,7 +749,7 @@ class _ScoreRing extends CustomPainter {
       6.2832 * value.clamp(0.0, 1.0),
       false,
       track
-        ..color = TC.sun
+        ..color = TC.sunInk
         ..strokeCap = StrokeCap.round,
     );
   }

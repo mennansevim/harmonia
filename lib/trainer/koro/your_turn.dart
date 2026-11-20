@@ -60,9 +60,7 @@ class _YourTurnCueState extends State<YourTurnCue>
         decoration: BoxDecoration(
           color: TC.sun,
           borderRadius: BorderRadius.circular(26),
-          boxShadow: const [
-            BoxShadow(color: TC.limeShadow, offset: Offset(0, 5)),
-          ],
+          boxShadow: [BoxShadow(color: TC.limeShadow, offset: Offset(0, 5))],
         ),
         child: Row(
           children: [
@@ -81,11 +79,11 @@ class _YourTurnCueState extends State<YourTurnCue>
                         child: Container(
                           width: 46,
                           height: 46,
-                          decoration: const BoxDecoration(
+                          decoration: BoxDecoration(
                             color: TC.ink,
                             shape: BoxShape.circle,
                           ),
-                          child: Icon(widget.icon, color: TC.sun, size: 24),
+                          child: Icon(widget.icon, color: TC.sunInk, size: 24),
                         ),
                       ),
                     ),

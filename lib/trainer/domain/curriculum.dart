@@ -47,11 +47,20 @@ class TrainerPath {
 }
 
 class IntroSlide {
-  const IntroSlide(this.title, this.body, this.bullets, {this.highlight});
+  const IntroSlide(
+    this.title,
+    this.body,
+    this.bullets, {
+    this.highlight,
+    this.notes,
+  });
   final String title;
   final String body;
   final List<String> bullets;
   final List<String>? highlight;
+
+  /// One short line under each bullet, when the bullets are steps.
+  final List<String>? notes;
 }
 
 /// One step of Resonia's ladder: the items it adds and why they come now.
@@ -201,7 +210,7 @@ List<_Stage> _one(List<(String, String)> rows) => [
 final _paths = <String, Map<TrainerKind, TrainerPath>>{};
 
 Map<TrainerKind, TrainerPath> get trainerPaths =>
-    _paths['${Lang.en}-${NoteNames.current.name}'] ??= _buildPaths();
+    _paths['${Lang.code}-${NoteNames.current.name}'] ??= _buildPaths();
 
 Map<TrainerKind, TrainerPath> _buildPaths() => {
   // Notes in a tonal ear-training order: tonic, triad, then scale steps,
@@ -294,25 +303,28 @@ Map<TrainerKind, TrainerPath> _buildPaths() => {
     ],
     [
       IntroSlide(
-        tr('Notayı adıyla tanımak', 'Knowing a note by name'),
+        tr('Duyduğun nota hangisi?', 'Which note do you hear?'),
         tr(
-          'Burada bir sesi duyup hangi nota olduğunu söylemeyi çalışırsın. '
-              'Ezgiyi okumadan önce zihninde duymanın ve doğru sesten başlamanın temeli budur.',
-          'Here you hear a sound and practise saying which note it is. '
-              'It is the base for hearing a melody in your head before you read it, and for starting on the right note.',
+          'Bir notayı sesinden tanımayı öğren. Her basamakta tanıdığın seslere bir yenisi eklenir.',
+          'Learn to recognise a note by ear. Each stage adds one new note.',
         ),
         [
+          tr('Dinle', 'Listen'),
+          tr('Sesinle tekrarla', 'Sing it back'),
+          tr('Notayı ayırt et', 'Identify the note'),
+        ],
+        notes: [
           tr(
-            'Her basamak tek bir yeni nota ekler.',
-            'Each step adds one new note.',
+            'Piyano notayı çalar; sesi kulağında tut.',
+            'The piano plays the note; keep it in your ear.',
           ),
           tr(
-            'Önce dinlersin, sonra kendi sesinle söylersin, sonra ayırt edersin.',
-            'First you listen, then you sing it, then you tell it apart.',
+            'İstersen aynı sesi söyle; bu adım puana sayılmaz.',
+            'Sing the same note if you like; this step is not scored.',
           ),
           tr(
-            'Ara duraklar bildiğin yerleri atlamanı sağlar.',
-            'Checkpoints let you skip what you already know.',
+            'Duyduğun notayı seçenekler arasından bul.',
+            'Find the note you heard among the choices.',
           ),
         ],
       ),

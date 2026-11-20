@@ -33,7 +33,14 @@ class RhythmImitationScreen extends StatefulWidget {
     this.retentionCheck = false,
     this.tapSound,
     this.title,
+    this.passPercent,
+    this.onLevelPassed,
   });
+
+  /// Ladder mode when set (see [RhythmImitationController.ladderPassPercent]):
+  /// the 4–16 beat ladder, one passing attempt opens the next level.
+  final int? passPercent;
+  final void Function(int index)? onLevelPassed;
 
   /// The click heard on each tap. Defaults to the device player only when
   /// the real reference player is used (tests inject their own players).
@@ -53,7 +60,10 @@ class RhythmImitationScreen extends StatefulWidget {
 class _RhythmImitationScreenState extends State<RhythmImitationScreen>
     with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   late final List<RhythmPattern> patterns = orderedEasyToHard(
-    widget.patterns ?? draftRhythmPatterns,
+    widget.patterns ??
+        (widget.passPercent == null
+            ? draftRhythmPatterns
+            : rhythmLadderPatterns),
   );
   late final RhythmImitationController controller;
   late final Ticker _playhead;
@@ -76,6 +86,8 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
       ),
       history: widget.history,
       catalog: patterns,
+      ladderPassPercent: widget.passPercent,
+      onLevelPassed: widget.onLevelPassed,
     )..retentionCheck = widget.retentionCheck;
     controller.addListener(_onPhase);
     _playhead = createTicker(_onPlayhead);
@@ -249,7 +261,8 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
                             style: TT.small,
                           ),
                         ),
-                        if (c.phase == RhythmImitationPhase.tapping)
+                        if (c.phase == RhythmImitationPhase.tapping &&
+                            (c.pattern.showsBeats || c.isGuided))
                           _LiveOffset(controller: c),
                         if (c.tapsDuringReference > 0 && !finished)
                           Padding(
@@ -278,7 +291,13 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
                           ),
                         if (o != null && finished) ...[
                           const SizedBox(height: 14),
-                          _Result(outcome: o),
+                          _Result(
+                            outcome: o,
+                            clean: c.isLadder ? c.passed : _clean(o),
+                            passPercent: c.isLadder && !c.isGuided
+                                ? c.passPercent
+                                : null,
+                          ),
                           if (!c.isGuided) ..._resultActions(c, o),
                         ],
                       ],
@@ -292,6 +311,16 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
                     padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
                     child: c.isGuided
                         ? _GuidedActions(controller: c)
+                        : c.passed && c.followingPattern != null
+                        ? BigButton(
+                            key: const Key('rhythm_next_level'),
+                            onPressed: c.advanceAndListen,
+                            icon: Ic.arrowRight,
+                            label: tr(
+                              'Sonraki seviye: ${c.followingPattern!.title}',
+                              'Next level: ${c.followingPattern!.title}',
+                            ),
+                          )
                         : c.nextStep != null &&
                               nextStepText(c.nextStep!).$3.isNotEmpty
                         ? BigButton(
@@ -360,8 +389,8 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
       return RhythmTrack(
         reference: o.referenceOnsetsMs,
         taps: o.userOnsetsMs,
-        goodMs: RhythmImitationOutcome.onTimeToleranceMs,
-        windowMs: RhythmImitationOutcome.matchToleranceMs,
+        goodMs: o.onTimeToleranceUsedMs,
+        windowMs: o.matchToleranceUsedMs,
         links: [
           for (final e in o.timeline)
             if (e.referenceIndex != null && e.userIndex != null)
@@ -371,6 +400,23 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
                 e.verdict == BeatVerdict.anchor ? null : e.offsetMs,
               ),
         ],
+      );
+    }
+    if (!c.pattern.showsBeats && !c.isGuided) {
+      // Upper levels: nothing to read the rhythm from, only the ear.
+      return Container(
+        key: const Key('rhythm_blind'),
+        height: 150,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Text(
+          tr(
+            'Bu seviyede noktalar yok. Ritmi kulağınla tut.',
+            'No dots on this level. Keep the rhythm by ear.',
+          ),
+          textAlign: TextAlign.center,
+          style: TT.small.copyWith(color: TC.muted),
+        ),
       );
     }
     return RhythmTrack(
@@ -390,6 +436,18 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
       const SizedBox(height: 10),
       _NextStepCard(controller: c),
     ],
+    if (c.isLadder && c.passed && c.followingPattern == null) ...[
+      const SizedBox(height: 10),
+      Text(
+        tr(
+          'Tüm seviyeleri geçtin. İstediğin seviyeyi yukarıdan seçip tekrar edebilirsin.',
+          'You passed every level. Pick any level above to play it again.',
+        ),
+        key: const Key('rhythm_ladder_done'),
+        textAlign: TextAlign.center,
+        style: TT.small,
+      ),
+    ],
     // The other ways on, one quiet list instead of stacked buttons/links.
     if (c.suggestedGuidedSegment != null ||
         (c.nextStep == null && c.followingPattern != null) ||
@@ -408,7 +466,7 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
                 label: tr('Zor bölümü çalış', 'Practise the hard part'),
                 onTap: c.startGuidedSegment,
               ),
-            if (c.nextStep == null && c.followingPattern != null)
+            if (c.nextStep == null && c.followingPattern != null && !c.passed)
               _OptionRow(
                 key: const Key('rhythm_next_pattern'),
                 icon: Ic.skipForward,
@@ -494,7 +552,9 @@ String _headline(RhythmImitationController c) {
       if (o == null || !o.isMeasured) {
         return tr('Ölçüm alınamadı', 'No measurement');
       }
-      if (_clean(o)) return tr('Ritmi yakaladın', 'You caught the rhythm');
+      if (c.isLadder && !c.isGuided ? c.passed : _clean(o)) {
+        return tr('Ritmi yakaladın', 'You caught the rhythm');
+      }
       final a = o.analysis!;
       return a.missedCount + a.extraCount == 0
           ? tr('Çok yakın', 'Very close')
@@ -680,7 +740,7 @@ class _TapPadState extends State<_TapPad> with SingleTickerProviderStateMixin {
               width: double.infinity,
               margin: EdgeInsets.only(top: pressed ? 4 : 0),
               decoration: BoxDecoration(
-                color: active ? TC.sun : const Color(0xFFEDE8EE),
+                color: active ? TC.sun : TC.card,
                 borderRadius: BorderRadius.circular(28),
                 border: Border.all(
                   color: active ? TC.ink : TC.line,
@@ -741,8 +801,12 @@ class _TapPadState extends State<_TapPad> with SingleTickerProviderStateMixin {
 }
 
 class _Result extends StatelessWidget {
-  const _Result({required this.outcome});
+  const _Result({required this.outcome, required this.clean, this.passPercent});
   final RhythmImitationOutcome outcome;
+  final bool clean;
+
+  /// Ladder mode: the bar this level needs; null hides the percent line.
+  final int? passPercent;
   @override
   Widget build(BuildContext context) {
     if (!outcome.isMeasured) {
@@ -790,7 +854,6 @@ class _Result extends StatelessWidget {
     final onTime = outcome.timeline
         .where((e) => e.verdict == BeatVerdict.onTime)
         .length;
-    final clean = _clean(outcome);
     return AppCard(
       key: const Key('rhythm_result'),
       color: clean ? TC.limeSoft : TC.card,
@@ -817,6 +880,17 @@ class _Result extends StatelessWidget {
                 ),
             ],
           ),
+          if (passPercent != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              tr(
+                'Ritmin %${(outcome.caughtRatio! * 100).round()} kadarını yakaladın · geçmek için %$passPercent',
+                'You caught ${(outcome.caughtRatio! * 100).round()}% of the rhythm · $passPercent% to pass',
+              ),
+              key: const Key('rhythm_caught_percent'),
+              style: TT.title.copyWith(fontSize: 14.5),
+            ),
+          ],
           const SizedBox(height: 10),
           // The status line already says a targeted repeat is not scored.
           Text(
@@ -1063,7 +1137,7 @@ class _NextStepCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 2),
             child: Icon(Ic.sparkles, color: TC.primary, size: 22),
           ),
@@ -1134,7 +1208,7 @@ class _OptionRow extends StatelessWidget {
 
 List<Widget> _divided(List<Widget> rows) => [
   for (var i = 0; i < rows.length; i++) ...[
-    if (i > 0) const Divider(height: 1, color: TC.line),
+    if (i > 0) Divider(height: 1, color: TC.line),
     rows[i],
   ],
 ];

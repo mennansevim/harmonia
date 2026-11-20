@@ -74,7 +74,7 @@ void main() {
     expect(find.byKey(const Key('route_breath')), findsNothing);
     expect(find.byKey(const Key('route_voice')), findsNothing);
     expect(find.text('Derse başla'), findsOneWidget);
-    expect(find.text('~3 DK'), findsOneWidget);
+    expect(find.text('SANA ÖZEL · ~3 DK'), findsOneWidget);
   });
 
   testWidgets('a longer day is Nefes → lesson → Ses', (tester) async {
@@ -120,6 +120,10 @@ void main() {
     await tapKey(tester, 'today_begin');
     await settle(tester, 3000);
     await tapKey(tester, 'breath_pause');
+    // The step strip under the page can push the guide's buttons below a
+    // small test screen; scroll the clock back into view.
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, 600));
+    await settle(tester);
     final clock = tester
         .widget<Text>(find.byKey(const Key('breath_clock')))
         .data;
@@ -172,7 +176,7 @@ void main() {
     expect(find.byKey(const Key('session_score')), findsOneWidget);
     expect(find.text('3'), findsWidgets);
     expect(find.text('/ 4 ilk deneme'), findsOneWidget);
-    expect(find.text('ÖLÇÜLDÜ'), findsOneWidget);
+    expect(find.text('BU TURDA'), findsOneWidget);
     expect(find.text('1 soruda karıştı'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.byKey(const Key('evidence_breath')),
@@ -180,7 +184,7 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.byKey(const Key('evidence_breath')), findsOneWidget);
-    expect(find.text('ÖLÇÜLMEDİ'), findsOneWidget);
+    expect(find.text('PUANSIZ'), findsOneWidget);
     // Free practice has no sing step to report.
     expect(find.byKey(const Key('evidence_sing')), findsNothing);
 

@@ -166,7 +166,7 @@ class _KeysPainter extends CustomPainter {
         bottomLeft: const Radius.circular(4),
         bottomRight: const Radius.circular(4),
       );
-      canvas.drawRRect(r, Paint()..color = on ? TC.sun : TC.card);
+      canvas.drawRRect(r, Paint()..color = on ? TC.sunInk : TC.card);
       canvas.drawRRect(r, ink);
       if (m % 12 == 0) {
         final p = _text(
@@ -226,7 +226,7 @@ class _KeysPainter extends CustomPainter {
         c,
         10,
         Paint()
-          ..color = (ok ? TC.sun : TC.koro).withValues(alpha: 0.5)
+          ..color = (ok ? TC.sunInk : TC.koro).withValues(alpha: 0.5)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
       );
       canvas.drawCircle(c, 6, Paint()..color = ok ? TC.limeDeep : TC.koro);

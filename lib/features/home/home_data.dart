@@ -56,6 +56,9 @@ class HomeData {
     final known = {
       for (final e in catalog ?? defaultMeasuredCatalog()) e.exerciseId: e,
     };
+    // Each exercise's state is a pure function of [results]; compute it once
+    // for the path, the node states and today's recommendation.
+    final memo = <String, MasteryState>{};
     final path = <PathNode>[];
     for (final n in graph.forGoal(goal)) {
       MeasuredExercise? next;
@@ -64,7 +67,7 @@ class HomeData {
           final e = known[id];
           if (e == null) continue;
           next ??= e;
-          final s = SkillStatusEvaluator.exerciseState(e, results);
+          final s = SkillStatusEvaluator.memoState(e, results, memo);
           if (s != MasteryState.independent && s != MasteryState.retained) {
             next = e;
             break;
@@ -74,7 +77,12 @@ class HomeData {
       path.add(
         PathNode(
           node: n,
-          state: SkillStatusEvaluator.stateOf(n, results, catalog: catalog),
+          state: SkillStatusEvaluator.stateOf(
+            n,
+            results,
+            catalog: catalog,
+            memo: memo,
+          ),
           nextExercise: next,
         ),
       );
@@ -87,6 +95,7 @@ class HomeData {
         results: results,
         now: now,
         catalog: catalog,
+        memo: memo,
       ),
       path: path,
       streakDays: streak,

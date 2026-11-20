@@ -10,8 +10,10 @@ import '../learn/skill_screen.dart';
 import '../state/trainer_store.dart';
 import '../settings/settings_tab.dart';
 import '../ui/kit.dart';
+import 'badge_shelf.dart';
 import '../ui/range_dial.dart';
 import '../../domain/lang.dart';
+import '../ui/mascot_catalog.dart';
 
 /// Progress tab: a choir-themed level from local XP, then the learner's own
 /// evidence (no unlock gate, no leaderboard: there is no account server).
@@ -27,10 +29,10 @@ class StatsTab extends StatelessWidget {
         padding: EdgeInsets.zero,
         children: [
           _Header(
-            tr('Sesinin haritası', 'Map of your voice'),
+            tr('İlerleme', 'Progress'),
             tr('Gelişim', 'Progress'),
             tr(
-              'Yalnız bu cihazdaki kendi kanıtın',
+              'Bu cihazdaki kendi çalışmaların',
               'Only your own evidence, on this device',
             ),
             const ProfileButton(),
@@ -40,20 +42,53 @@ class StatsTab extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // UX notes 2026-11-18: one level card, three figures, the
+                // week, badges in short, then skills apart from practice.
                 _LevelCard(store: store),
-                const SizedBox(height: 14),
-                _Unlocked(store: store),
-                const SizedBox(height: 20),
-                Text(tr('Ses aralığı', 'Vocal range'), style: TT.section),
-                const SizedBox(height: 10),
-                _RangeCard(store: store),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: StatTile(
+                        value: '${store.totalQuestions}',
+                        label: tr('soru', 'questions'),
+                        icon: Ic.circleCheck,
+                        tint: 1,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: StatTile(
+                        value: '${store.streak}',
+                        label: tr('gün seri', 'day streak'),
+                        icon: Ic.flame,
+                        tint: 2,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: StatTile(
+                        value: '${store.activeDayCount}',
+                        label: tr('aktif gün', 'active days'),
+                        icon: Ic.calendarDays,
+                        tint: 0,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                _WeekChart(store: store),
+                const SizedBox(height: 24),
+                BadgeShelf(store: store),
+                const SizedBox(height: 24),
+                _SkillMap(store: store),
                 if (_suggestion(store) case final k?) ...[
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 24),
                   Text(
                     tr('Sana önerilen', 'Suggested for you'),
                     style: TT.section,
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   _SuggestionCard(store: store, kind: k),
                 ],
               ],
@@ -94,7 +129,8 @@ class _LevelCard extends StatelessWidget {
         : (xp - level.$1) / (next.$1 - level.$1);
     return HeroCard(
       key: const Key('level_card'),
-      orbs: HeroOrbs.level,
+      orbs: HeroOrbs.none,
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -111,38 +147,36 @@ class _LevelCard extends StatelessWidget {
                       ),
                       style: TT.heroCaps,
                     ),
-                    const SizedBox(height: 10),
-                    Text(
-                      level.$2,
-                      style: TT.display.copyWith(
-                        color: Colors.white,
-                        fontSize: 26,
-                      ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Icon(level.$3, color: TC.sunInk, size: 22),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            level.$2,
+                            style: TT.display.copyWith(fontSize: 26),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-              ExcludeSemantics(
-                child: Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: TC.sun,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Icon(level.$3, color: TC.hero, size: 26),
-                ),
-              ),
+              if (mascotEnabled(context)) ...[
+                const SizedBox(width: 8),
+                const MascotView(MascotState.progress, size: 84, badge: true),
+              ],
             ],
           ),
           const SizedBox(height: 16),
           ProgressBar(
             value: progress,
             color: TC.sun,
-            height: 6,
+            height: 10,
             track: TC.heroTrack,
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Text(
             next == null
                 ? tr(
@@ -153,85 +187,24 @@ class _LevelCard extends StatelessWidget {
                     '${next.$2} için ${next.$1 - xp} XP · bu hafta ${store.weeklyXp()} XP',
                     '${next.$1 - xp} XP to ${next.$2} · ${store.weeklyXp()} XP this week',
                   ),
-            style: const TextStyle(
-              color: TC.heroMuted,
-              fontSize: 12,
-              height: 1.5,
+            style: TextStyle(
+              color: TC.ink,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              height: 1.4,
             ),
           ),
+          const SizedBox(height: 8),
           // WIDE-03: the ladder counts practice, not ability.
           Text(
-            tr(
-              'Ne kadar çalıştığını gösterir; ses ya da kulak becerisi '
-                  'ölçümü değildir.',
-              'Shows how much you practised; it does not measure voice or '
-                  'ear skill.',
-            ),
+            tr('XP çalıştığın kadar artar.', 'XP grows with your practice.'),
             key: const Key('level_scope'),
-            style: const TextStyle(
-              color: TC.heroMuted,
-              fontSize: 12,
-              height: 1.5,
-            ),
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              _HeroFigure(
-                value: '${store.totalQuestions}',
-                label: tr('soru', 'questions'),
-              ),
-              const SizedBox(width: 10),
-              _HeroFigure(
-                value: '${store.activeDayCount}',
-                label: tr('aktif gün', 'active days'),
-              ),
-              const SizedBox(width: 10),
-              _HeroFigure(
-                value: '${store.streak}',
-                label: tr('gün seri', 'day streak'),
-              ),
-            ],
+            style: TextStyle(color: TC.heroMuted, fontSize: 12, height: 1.4),
           ),
         ],
       ),
     );
   }
-}
-
-/// A counted figure on the dark level card (questions, days — no minutes:
-/// practice time is not measured).
-class _HeroFigure extends StatelessWidget {
-  const _HeroFigure({required this.value, required this.label});
-  final String value;
-  final String label;
-  @override
-  Widget build(BuildContext context) => Expanded(
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-      decoration: BoxDecoration(
-        color: TC.heroTile,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            value,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          Text(
-            label,
-            style: const TextStyle(color: TC.heroMuted, fontSize: 12),
-          ),
-        ],
-      ),
-    ),
-  );
 }
 
 /// The last range-test result on a C2–C6 strip, always marked as a draft;
@@ -256,7 +229,7 @@ class _RangeCard extends StatelessWidget {
         onTap: open,
         child: Row(
           children: [
-            const Icon(Ic.audioLines, color: TC.muted),
+            Icon(Ic.audioLines, color: TC.muted),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -273,7 +246,7 @@ class _RangeCard extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Ic.chevronRight, color: TC.muted),
+            Icon(Ic.chevronRight, color: TC.muted),
           ],
         ),
       );
@@ -384,7 +357,7 @@ class _SuggestionCard extends StatelessWidget {
             ],
           ),
         ),
-        const Icon(Ic.chevronRight, color: TC.primary),
+        Icon(Ic.chevronRight, color: TC.primary),
       ],
     ),
   );
@@ -432,8 +405,11 @@ Widget tabHeader(
   Widget? trailing,
 }) => _Header(eyebrow, title, subtitle, trailing);
 
-class _Unlocked extends StatelessWidget {
-  const _Unlocked({required this.store});
+/// DESIGN-19 week card: questions answered on each of the last seven
+/// days, today in blue. Questions, not minutes: practice time is not
+/// measured.
+class _WeekChart extends StatelessWidget {
+  const _WeekChart({required this.store});
   final TrainerStore store;
   @override
   Widget build(BuildContext context) {
@@ -445,148 +421,165 @@ class _Unlocked extends StatelessWidget {
     final counts = [
       for (final d in week) store.days[dayKey(d)]?.questions ?? 0,
     ];
+    final total = counts.fold(0, (a, b) => a + b);
     final peak = counts.fold(1, math.max);
     final labels = Lang.en
         ? const ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
         : const ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return Container(
+      key: const Key('week_chart'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: TC.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: TC.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Text(
-                tr('Son 7 gün · soru', 'Last 7 days · questions'),
-                style: TT.section.copyWith(fontSize: 14),
+              Expanded(
+                child: Text(tr('Son 7 gün', 'Last 7 days'), style: TT.section),
               ),
-              const SizedBox(height: 14),
-              SizedBox(
-                height: 120,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    for (var i = 0; i < 7; i++)
-                      Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            Text(
-                              '${counts[i]}',
-                              style: const TextStyle(
-                                fontSize: 10,
-                                color: TC.muted,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Container(
-                              margin: const EdgeInsets.symmetric(horizontal: 6),
-                              height: math.max(4, 80 * counts[i] / peak),
-                              decoration: BoxDecoration(
-                                color: i == 6
-                                    ? TC.primaryFill
-                                    : const Color(0xFFDCD1F4),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              labels[week[i].weekday - 1],
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: TC.muted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
+              Text(
+                tr(
+                  '$total soru',
+                  total == 1 ? '1 question' : '$total questions',
                 ),
+                style: TT.small.copyWith(fontWeight: FontWeight.w700),
               ),
             ],
           ),
-        ),
-        const SizedBox(height: 20),
-        Row(
-          children: [
-            // Tap answers in listening lessons; not a voice measure.
-            Expanded(
-              child: Text(
-                tr('Dinleme çalışmaları', 'Listening practice'),
-                style: TT.section,
-              ),
-            ),
-            Text(
-              tr('İlk deneme doğruluğu', 'First-try accuracy'),
-              style: TT.small,
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        _TrainerList(store: store),
-      ],
-    );
-  }
-}
-
-class _TrainerList extends StatelessWidget {
-  const _TrainerList({required this.store});
-  final TrainerStore store;
-  @override
-  Widget build(BuildContext context) => AppCard(
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-    child: Column(
-      children: [
-        for (final k in TrainerKind.values)
-          InkWell(
-            key: Key('stats_${k.id}'),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => TrainerStatsScreen(trainer: k),
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
+          const SizedBox(height: 16),
+          Semantics(
+            label: [
+              for (var i = 0; i < 7; i++)
+                '${labels[week[i].weekday - 1]} ${counts[i]}',
+            ].join(', '),
+            excludeSemantics: true,
+            child: SizedBox(
+              // 112 at normal text; the two caption lines grow with the
+              // system text size, the 60-unit bar area does not.
+              height: 76 + 36 * MediaQuery.textScalerOf(context).scale(11) / 11,
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Icon(trainerIcon(k), color: trainerColor(k)),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(k.shortTitle, style: TT.title),
+                  for (var i = 0; i < 7; i++)
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          // The count only over a day with answers.
+                          Text(
+                            counts[i] > 0 ? '${counts[i]}' : '',
+                            style: TT.small.copyWith(
+                              fontSize: 11,
+                              color: i == 6 ? TC.ink : TC.muted,
+                              fontWeight: FontWeight.w700,
                             ),
-                            Text(
-                              _accuracy(store, k) == null
-                                  ? '—'
-                                  : percent(_accuracy(store, k)!),
-                              style: TT.title.copyWith(color: trainerColor(k)),
+                          ),
+                          const SizedBox(height: 4),
+                          Container(
+                            margin: const EdgeInsets.symmetric(horizontal: 6),
+                            height: math.max(4, 60 * counts[i] / peak),
+                            decoration: BoxDecoration(
+                              color: i == 6 ? TC.sky : TC.bar,
+                              borderRadius: BorderRadius.circular(4),
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        ProgressBar(
-                          value: _accuracy(store, k) ?? 0,
-                          color: trainerColor(k),
-                          height: 6,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(_bestLine(store, k), style: TT.small),
-                      ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            labels[week[i].weekday - 1],
+                            style: TT.small.copyWith(
+                              fontSize: 11,
+                              color: i == 6 ? TC.ink : TC.muted,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                  const Icon(Ic.chevronRight, color: TC.faint),
                 ],
               ),
             ),
           ),
-      ],
-    ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Fewest answers before a skill shows a first-try figure; the same floor
+/// as the suggestion below.
+const _skillFloor = 10;
+
+/// Musical skill map: first-try accuracy per listening skill, apart from
+/// how much was practised, and the draft range. A skill with too few
+/// answers stays unmeasured; nothing here is a voice or talent score.
+class _SkillMap extends StatelessWidget {
+  const _SkillMap({required this.store});
+  final TrainerStore store;
+  @override
+  Widget build(BuildContext context) => Column(
+    key: const Key('skill_map'),
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      SectionHead(
+        eyebrow: tr('Beceri', 'Skills'),
+        title: tr('Müzikal beceri haritası', 'Musical skill map'),
+      ),
+      Text(
+        tr(
+          'Çalışma miktarından bağımsız: dinleme derslerinde ilk denemede '
+              'doğru cevap oranı. En az $_skillFloor cevaptan sonra görünür.',
+          'Apart from how much you practise: the share of first-try right '
+              'answers in listening lessons. Shown after $_skillFloor answers.',
+        ),
+        style: TT.small,
+      ),
+      const SizedBox(height: 16),
+      RowGroup(
+        children: [
+          for (final (i, k) in TrainerKind.values.indexed)
+            KeyedSubtree(
+              key: Key('stats_${k.id}'),
+              child: GroupRow(
+                title: k.shortTitle,
+                leading: TintIcon(trainerIcon(k), tint: i % TC.tints.length),
+                trailing: Icon(Ic.chevronRight, size: 18, color: TC.muted),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => TrainerStatsScreen(trainer: k),
+                  ),
+                ),
+                subtitle: _skillLine(store, k),
+              ),
+            ),
+        ],
+      ),
+      const SizedBox(height: 16),
+      Text(tr('Ses aralığı', 'Vocal range'), style: TT.section),
+      const SizedBox(height: 8),
+      _RangeCard(store: store),
+    ],
+  );
+}
+
+/// "%72 ilk denemede · 34 cevap", or how many answers are still missing.
+String _skillLine(TrainerStore store, TrainerKind k) {
+  final n = store.itemStats(k).values.fold(0, (s, i) => s + i.attempts);
+  final a = _accuracy(store, k);
+  if (n < _skillFloor || a == null) {
+    return n == 0
+        ? tr('Henüz cevap yok', 'No answers yet')
+        : tr(
+            'Yeterli veri yok · $n/$_skillFloor cevap',
+            'Not enough data · $n/$_skillFloor answers',
+          );
+  }
+  return tr(
+    '${percent(a)} ilk denemede · $n cevap',
+    '${percent(a)} first try · $n answers',
   );
 }
 
@@ -595,24 +588,6 @@ double? _accuracy(TrainerStore store, TrainerKind k) {
   final n = stats.fold(0, (s, i) => s + i.attempts);
   if (n == 0) return null;
   return stats.fold(0, (s, i) => s + i.correct) / n;
-}
-
-String _bestLine(TrainerStore store, TrainerKind k) {
-  final reps = store.trainerReps(k);
-  if (reps == 0) return tr('Henüz deneme yok', 'No attempts yet');
-  final best = store
-      .itemStats(k)
-      .entries
-      .where((e) => e.value.attempts >= 3)
-      .fold<MapEntry<String, ItemStat>?>(
-        null,
-        (b, e) => b == null || e.value.accuracy! > b.value.accuracy! ? e : b,
-      );
-  final bestLabel = best == null
-      ? ''
-      : tr(' · en iyi ', ' · best ') +
-            itemLabel(k, best.key, notation: store.notation, long: true);
-  return tr('$reps tekrar$bestLabel', '$reps reps$bestLabel');
 }
 
 /// Per-skill evidence table: every item with first-attempt accuracy and
@@ -701,7 +676,8 @@ class TrainerStatsScreen extends StatelessWidget {
                                   child: Row(
                                     children: [
                                       SizedBox(
-                                        width: 96,
+                                        // Fits "Dominant 7'li" on one line.
+                                        width: 124,
                                         child: Text(
                                           itemLabel(
                                             trainer,

@@ -1,4 +1,5 @@
 import '../domain/choir.dart';
+import '../domain/festival.dart';
 
 /// The choir server (ADR-041) as the app sees it: sign-in, choirs, invites,
 /// join requests and the roster. Every call is checked again on the server;
@@ -65,6 +66,10 @@ abstract interface class ChoirBackend {
   /// conductor.
   Future<DriveStatus> driveStatus(String choirId);
 
+  /// The festival guide's entries kept on the server (STRAT-03 Faz 6);
+  /// readable signed in or not. Empty on a server without the table.
+  Future<List<Festival>> festivals();
+
   /// The Google consent page that connects the choir's Drive (conductor).
   Future<Uri> startDriveConnect(String choirId);
 }
@@ -124,6 +129,10 @@ enum BackendProblem {
 
   /// A conductor's account goes only after their choir is deleted.
   conductsChoir,
+
+  /// A 13–17 year old's parent has not confirmed yet, or no birth year was
+  /// declared (CONSENT-01): no choir set-up or join request.
+  consentRequired,
   offline,
   unknown,
 }
@@ -141,6 +150,8 @@ class ChoirBackendException implements Exception {
       _ when m.contains('already a member') => BackendProblem.alreadyMember,
       _ when m.contains('already decided') => BackendProblem.alreadyDecided,
       _ when m.contains('conducts a choir') => BackendProblem.conductsChoir,
+      _ when m.contains('parental_consent_required') =>
+        BackendProblem.consentRequired,
       _
           when m.contains('not allowed') ||
               m.contains('only the conductor') ||

@@ -9,7 +9,7 @@ dosyaları yalnız `media` fonksiyonu izin kontrolünden sonra okur.
 
 ```bash
 supabase start -x studio,imgproxy,realtime,storage-api,logflare,vector,supavisor,postgres-meta
-supabase test db                      # pgTAP: izolasyon ve katılım kuralları
+supabase test db                      # pgTAP: izolasyon, katılım, takvim/yanıt/hazırım kuralları
 supabase status -o env                # API_URL, PUBLISHABLE_KEY, SECRET_KEY, MAILPIT_URL
 ```
 
@@ -58,6 +58,17 @@ flutter test --no-pub test/choir/online_backend_integration_test.dart
   hata verirse hesap kalır (502); o ana kadar silinen dosyalar gider, yeniden
   denemede Drive'da olmayan dosya sorun değildir.
 
+- `verify-subscription`, `app-store-notifications`, `play-store-notifications`:
+  Premium aboneliği (PAY-02). Sözleşme, sırlar, mağaza ve deploy adımları
+  `IAP_SETUP.md`'de; henüz deploy edilmedi. Ağsız testleri:
+  `cd supabase/functions && deno test -A tests/app_store_test.ts
+  tests/play_store_test.ts tests/subscription_core_test.ts
+  tests/subscription_ownership_test.ts`.
+
+- `parent-consent`: 13–17 yaş veli e-posta onayı (CONSENT-01); kurallar,
+  sözleşme, sırlar ve deploy sırası `PARENTAL_CONSENT.md`'de. Migration
+  uygulanınca doğum yılı beyan etmemiş hesaplar koro kuramaz/katılamaz.
+
 Gerçek Google ile yerel deneme (sırlar `functions/.env.local`, git dışı):
 `supabase functions serve --env-file supabase/functions/.env.local`; secret key
 ile test şefi/korist oluştur, `create_choir` → `drive-oauth/start` adresini
@@ -83,7 +94,7 @@ cd supabase/functions && SUPABASE_URL=<API_URL> SUPABASE_ANON_KEY=<ANON_KEY> \
 ```
 
 Uzak proje (2026-11-11): `vocalart-koro`, ref `wyzbfossrdvnocgsnfuw`, bölge
-ap-south-1 (Mumbai). 4 migration yüklü, `media`/`drive-oauth`/`account`
+ap-south-1 (Mumbai). 7 migration yüklü (son: 20261112120100), `media`/`drive-oauth`/`account`
 deploy edili, 4 sır girili; OAuth istemcisinde uzak yönlendirme
 `https://wyzbfossrdvnocgsnfuw.supabase.co/functions/v1/drive-oauth/callback`.
 Güncelleme: `supabase db push --linked`, `supabase functions deploy media

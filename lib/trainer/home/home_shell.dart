@@ -2,10 +2,14 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../choir/app/choir_mode.dart';
 import '../../choir/app/choir_scope.dart';
+import '../../choir/data/choir_store.dart';
+import '../../choir/domain/choir.dart';
 import '../../choir/app/assignment_screen.dart';
 import '../../choir/app/choir_tab.dart';
 import '../../choir/app/choir_text.dart';
+import '../../choir/app/events_screen.dart';
 import '../app/scope.dart';
 import '../domain/curriculum.dart';
 import '../domain/placement.dart';
@@ -24,10 +28,13 @@ import '../practice/practice_setup.dart';
 import '../settings/settings_tab.dart';
 import '../state/trainer_store.dart';
 import '../stats/stats_tab.dart';
+import '../ui/guide_corner.dart';
 import '../ui/kit.dart';
 import 'daily_route.dart';
+import 'today_steps.dart';
 import '../learn/skill_screen.dart';
 import '../../domain/lang.dart';
+import '../ui/mascot_catalog.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -37,114 +44,374 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   String _tab = 'tab_0';
+  String _choirTab = 'choir_tab_home';
+  var _openingChecked = false;
 
-  /// Koro shows for those who said they sing in or lead a choir, and for
-  /// anyone who already has one. Everyone else reaches it from Settings.
-  bool _showsChoir(TrainerStore store) {
-    final choir = ChoirScope.maybeOf(context);
-    if (choir == null) return false;
-    return store.inChoir || choir.store.choirs.isNotEmpty;
+  /// The choir module is part of this build (it always is in the app; some
+  /// tests run the trainer alone).
+  bool get _choirBuilt => ChoirScope.maybeOf(context) != null;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_openingChecked) return;
+    _openingChecked = true;
+    final store = TrainerScope.of(context).store;
+    final choir = ChoirScope.maybeOf(context)?.store;
+    // A rehearsal or a deadline within two days opens the choir mode.
+    if (choir != null && choirIsPressing(choir)) store.appMode = 'choir';
   }
+
+  void _setMode(TrainerStore store, String mode) {
+    if (store.appMode == mode) return;
+    setState(() => store.appMode = mode);
+    store.save();
+  }
+
+  void _pickChoir(TrainerStore store, String id) {
+    setState(() {
+      store.choirModeId = id;
+      _choirTab = 'choir_tab_home';
+    });
+    store.save();
+  }
+
+  /// What the guide bird should say right now, read from the learner's own
+  /// record: cards due today, or a streak that today's practice would keep.
+  /// One id per fact per day, so each is announced once.
+  GuideNotice? _guideNotice(TrainerStore store) {
+    final day = dayKey(store.now);
+    final due = store.dueReview.length;
+    if (due > 0 && !store.reviewedToday) {
+      return GuideNotice(
+        'review-$day',
+        tr(
+          'Tekrar zamanı: $due kart seni bekliyor.',
+          due == 1
+              ? 'Review time: 1 card is waiting for you.'
+              : 'Review time: $due cards are waiting for you.',
+        ),
+      );
+    }
+    final streak = store.streak;
+    if (streak > 0 && !store.practicedToday) {
+      return GuideNotice(
+        'streak-$day',
+        tr(
+          '$streak günlük serin sürüyor. Bugün kısa bir çalışma onu korur.',
+          streak == 1
+              ? 'You have a 1-day streak. A short practice today keeps it.'
+              : 'You have a $streak-day streak. A short practice today '
+                    'keeps it.',
+        ),
+      );
+    }
+    return null;
+  }
+
+  List<ShellTab> _voiceTabs() => [
+    ShellTab(
+      'tab_0',
+      Ic.house,
+      tr('Bugün', 'Today'),
+      PlayTab(onSeeAll: () => setState(() => _tab = 'tab_1')),
+    ),
+    ShellTab(
+      'tab_1',
+      Ic.layoutGrid,
+      tr('Egzersizler', 'Exercises'),
+      KoroHub(asTab: true),
+    ),
+    ShellTab(
+      'tab_2',
+      Ic.chartNoAxesColumn,
+      tr('Gelişim', 'Progress'),
+      StatsTab(),
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
     final store = TrainerScope.of(context).store;
+    final choirScope = ChoirScope.maybeOf(context);
     return ListenableBuilder(
-      listenable: store,
+      listenable: Listenable.merge([store, ?choirScope?.store]),
       builder: (context, _) {
-        final items = <_Destination>[
-          _Destination(
-            'tab_0',
-            Ic.house,
-            Ic.house,
-            tr('Bugün', 'Today'),
-            PlayTab(onSeeAll: () => setState(() => _tab = 'tab_1')),
-          ),
-          _Destination(
-            'tab_1',
-            Ic.layoutGrid,
-            Ic.layoutGrid,
-            tr('Egzersizler', 'Exercises'),
-            KoroHub(asTab: true),
-          ),
-          if (_showsChoir(store))
-            _Destination(
-              'tab_koro',
-              Ic.users,
-              Ic.users,
-              CT.of(context).tabLabel,
-              const ChoirTab(trailing: ProfileButton()),
-            ),
-          _Destination(
-            'tab_2',
-            Ic.chartNoAxesColumn,
-            Ic.chartNoAxesColumn,
-            tr('Gelişim', 'Progress'),
-            StatsTab(),
-          ),
-        ];
-        final index = items.indexWhere((d) => d.key == _tab);
+        final choirMode = _choirBuilt && store.appMode == 'choir';
+        final choir = choirMode
+            ? choirModeChoir(context, store.choirModeId)
+            : null;
+        final items = choirMode
+            ? (choir == null ? <ShellTab>[] : choirTabs(context, choir))
+            : _voiceTabs();
+        final current = choirMode ? _choirTab : _tab;
+        final index = items.indexWhere((d) => d.key == current);
         final selected = index < 0 ? 0 : index;
+        void select(int i) => setState(() {
+          if (choirMode) {
+            _choirTab = items[i].key;
+          } else {
+            _tab = items[i].key;
+          }
+        });
+
+        Widget body = items.isEmpty
+            // No choir on this device yet: the way in.
+            ? const ChoirTab(trailing: ProfileButton())
+            : IndexedStack(
+                index: selected,
+                children: [
+                  for (final d in items)
+                    KeyedSubtree(key: ValueKey('page_${d.key}'), child: d.body),
+                ],
+              );
+        if (_choirBuilt) {
+          body = Column(
+            children: [
+              SafeArea(
+                bottom: false,
+                child: _ModeBar(
+                  choirMode: choirMode,
+                  onMode: (m) => _setMode(store, m),
+                  choir: choir,
+                  onPickChoir: choir == null
+                      ? null
+                      : () => showChoirPicker(
+                          context,
+                          selected: choir.id,
+                          onPick: (id) => _pickChoir(store, id),
+                          onManage: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const ChoirTab(asTab: false),
+                            ),
+                          ),
+                        ),
+                ),
+              ),
+              Expanded(
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: true,
+                  child: body,
+                ),
+              ),
+            ],
+          );
+        }
         return Scaffold(
           backgroundColor: TC.canvas,
-          body: IndexedStack(
-            index: selected,
+          body: Stack(
             children: [
-              for (final d in items)
-                KeyedSubtree(key: ValueKey(d.key), child: d.body),
+              body,
+              if (!choirMode)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: GuideCorner(notice: _guideNotice(store)),
+                ),
             ],
           ),
-          bottomNavigationBar: _NavBar(
-            items: items,
-            index: selected,
-            onTap: (i) => setState(() => _tab = items[i].key),
-          ),
+          bottomNavigationBar: items.length < 2
+              ? null
+              : _NavBar(items: items, index: selected, onTap: select),
         );
       },
     );
   }
 }
 
-class _Destination {
-  const _Destination(
-    this.key,
-    this.icon,
-    this.selectedIcon,
-    this.label,
-    this.body,
-  );
-  final String key;
-  final IconData icon;
-  final IconData selectedIcon;
-  final String label;
-  final Widget body;
+/// True when a rehearsal, concert or assignment deadline of one of my
+/// choirs falls within the next two days: the app then opens in the choir
+/// mode (STRAT-03 Faz 1).
+bool choirIsPressing(ChoirStore choir) {
+  const window = Duration(hours: 48);
+  if (choir.nextEvent(within: window) != null) return true;
+  final due = choir.nextDue();
+  return due != null && !due.$2.dueAt!.isAfter(choir.now.add(window));
 }
 
-/// Three destinations, four for choir members; Settings sits behind the
-/// profile button on each tab (DESIGN-09). Exercises are for everyone
-/// (ADR-035).
+/// The two halves of the app, side by side at the top: voice training and
+/// choir. In the choir mode it also names the choir shown and opens the
+/// choir picker, with Settings beside it.
+class _ModeBar extends StatelessWidget {
+  const _ModeBar({
+    required this.choirMode,
+    required this.onMode,
+    required this.choir,
+    required this.onPickChoir,
+  });
+  final bool choirMode;
+  final ValueChanged<String> onMode;
+  final Choir? choir;
+  final VoidCallback? onPickChoir;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = CT.of(context);
+    Widget segment(String mode, String label, IconData icon) {
+      final on = (mode == 'choir') == choirMode;
+      return Expanded(
+        child: Semantics(
+          selected: on,
+          button: true,
+          label: label,
+          excludeSemantics: true,
+          child: InkWell(
+            key: Key('mode_$mode'),
+            borderRadius: BorderRadius.circular(14),
+            onTap: () {
+              tapHaptic();
+              onMode(mode);
+            },
+            // The sun thumb slides underneath (DESIGN-22); the segment
+            // itself stays transparent.
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 44),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 16, color: on ? TC.onSun : TC.muted),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: on ? TC.onSun : TC.muted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 3,
+            child: Semantics(
+              container: true,
+              label: text.modeSwitchLabel,
+              // One iOS-style segmented toggle: a track with a sliding thumb.
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: TC.card,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: TC.line),
+                ),
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: AnimatedAlign(
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        alignment: choirMode
+                            ? AlignmentDirectional.centerEnd
+                            : AlignmentDirectional.centerStart,
+                        child: FractionallySizedBox(
+                          widthFactor: 0.5,
+                          heightFactor: 1,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: TC.sun,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        // Beside the choir name there is room for the short
+                        // label only.
+                        segment(
+                          'voice',
+                          choirMode && choir != null
+                              ? text.modeVoiceShort
+                              : text.modeVoice,
+                          Ic.mic,
+                        ),
+                        segment('choir', text.modeChoir, Ic.users),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (choirMode && choir != null) ...[
+            const SizedBox(width: 8),
+            Flexible(
+              flex: 2,
+              child: InkWell(
+                key: const Key('choir_picker'),
+                borderRadius: BorderRadius.circular(16),
+                onTap: onPickChoir,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 10,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          choir!.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TT.title,
+                        ),
+                      ),
+                      Icon(Ic.chevronDown, size: 18, color: TC.muted),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const ProfileButton(),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Three destinations in voice training; the choir mode has its own bar
+/// (STRAT-03). Settings sits behind the profile button (DESIGN-09).
+/// The selected tab's glyph and label: lime on the dark bar, ink on the
+/// light one, where lime would not read on white (DESIGN-22).
+Color get _navOn => TC.isDark ? TC.sun : TC.ink;
+
 class _NavBar extends StatelessWidget {
   const _NavBar({
     required this.items,
     required this.index,
     required this.onTap,
   });
-  final List<_Destination> items;
+  final List<ShellTab> items;
   final int index;
   final ValueChanged<int> onTap;
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: TC.navBar,
         border: Border(top: BorderSide(color: TC.line)),
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x0F342553),
-            blurRadius: 24,
-            offset: Offset(0, -8),
-          ),
-        ],
       ),
       child: SafeArea(
         top: false,
@@ -169,33 +436,35 @@ class _NavBar extends StatelessWidget {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          // DESIGN-19: the selected icon sits in a soft gold
+                          // pill; the label turns gold with it.
                           AnimatedContainer(
                             duration: const Duration(milliseconds: 180),
                             width: 40,
-                            height: 28,
+                            height: 32,
                             decoration: BoxDecoration(
                               color: i == index
-                                  ? TC.navPill
+                                  ? (TC.isDark
+                                        ? TC.sun.withValues(alpha: 0.12)
+                                        : TC.navPill)
                                   : Colors.transparent,
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(10),
                             ),
                             child: Icon(
                               items[i].icon,
-                              color: i == index ? TC.hero : TC.muted,
-                              size: 21,
+                              color: i == index ? _navOn : TC.muted,
+                              size: 20,
                             ),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 5),
                           Text(
                             items[i].label,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: i == index
-                                  ? FontWeight.w800
-                                  : FontWeight.w600,
-                              color: i == index ? TC.hero : TC.body,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: i == index ? _navOn : TC.muted,
                             ),
                           ),
                         ],
@@ -212,12 +481,22 @@ class _NavBar extends StatelessWidget {
 }
 
 /// Which trainer today's session focuses on. With a goal: the first
-/// unfinished path on the goal's track (PLACE-01). Without one (older
+/// unfinished path on the track of the goal whose day it is (PLACE-01,
+/// GOAL-MULTI-01). Without one (older
 /// saves): the last trainer used, else the onboarding focus, else the first
 /// trainer with an unfinished path.
+/// Finished lessons of a skill's path as a whole percentage ("%7"):
+/// counted from completed lessons, never estimated (DESIGN-22).
+String lessonShare(TrainerStore store, TrainerKind kind) {
+  final total = trainerPaths[kind]!.lessonCount;
+  return percent(total == 0 ? 0 : store.completedCount(kind) / total);
+}
+
 TrainerKind focusTrainer(TrainerStore store) {
-  final goal = PracticeGoalInfo.fromId(store.answers['goal']);
-  if (goal != null) {
+  // Today's goal first; when its track is finished (or it has none), the
+  // other chosen goals in the learner's order.
+  final route = store.route;
+  for (final goal in [?route.goal, ...route.goals]) {
     for (final k in goal.track) {
       if (store.nextNode(k) != null) return k;
     }
@@ -264,15 +543,45 @@ class PlayTab extends StatefulWidget {
   State<PlayTab> createState() => _PlayTabState();
 }
 
-/// Walks today's route: the breathing guide first (unless done or not in
-/// today's route), then the ear lesson when the route has one. Nothing here
-/// opens the microphone; voice steps start only from their own card.
-Future<void> beginTodayRoute(TrainerStore store, NavigatorState nav) async {
+/// Walks today's route step by step (breath → review → lesson → echo →
+/// voice, as the route has them), from the first step not done today or
+/// from the step the learner tapped ([from]). Each step page carries a strip
+/// to skip to the next one. Voice and echo pages open on their own start
+/// screen; nothing here opens the microphone.
+Future<void> beginTodayRoute(
+  TrainerStore store,
+  NavigatorState nav, {
+  int? from,
+}) {
+  final steps = todaySteps(
+    store,
+    liveAudio: TrainerScope.read(nav.context).liveAudio,
+  );
+  final start = from ?? steps.indexWhere((s) => !s.isDone());
+  if (start < 0) return Future.value();
+  return walkToday(nav, steps, from: start);
+}
+
+/// Today's steps, in walking order, with what the home card shows for each.
+List<TodayStep> todaySteps(TrainerStore store, {required bool liveAudio}) {
   final route = store.route;
-  if (route.breath && !store.breathedToday) {
-    final go = await nav.push<bool>(
-      MaterialPageRoute(
-        builder: (_) => BreathScreen(
+  final trainer = focusTrainer(store);
+  final lesson = store.nextNode(trainer);
+  final hasRange = store.koroRange != null;
+  final due = store.dueReview;
+  return [
+    if (route.breath)
+      TodayStep(
+        id: 'breath',
+        short: tr('Nefes', 'Breath'),
+        title: tr('Nefes', 'Breath'),
+        subtitle: tr(
+          '${route.breathSeconds ~/ 60} dk · adım adım, mikrofonsuz',
+          '${route.breathSeconds ~/ 60} min · guided, no microphone',
+        ),
+        icon: Ic.wind,
+        isDone: () => store.breathedToday,
+        page: () => BreathScreen(
           totalSeconds: route.breathSeconds,
           lessonNext: route.lesson,
           stepLabel: tr(
@@ -281,10 +590,117 @@ Future<void> beginTodayRoute(TrainerStore store, NavigatorState nav) async {
           ),
         ),
       ),
-    );
-    if (go != true) return;
-  }
-  if (route.lesson) await startTodaySession(store, nav);
+    // Spaced review: shown while cards are due, ticked once done today.
+    if (due.isNotEmpty || store.reviewedToday)
+      TodayStep(
+        id: 'review',
+        short: tr('Tekrar', 'Review'),
+        title: tr('Tekrar kartları', 'Review cards'),
+        subtitle: due.isEmpty
+            ? tr('Bugünlük tamam', 'Done for today')
+            : tr(
+                '${due.length} kart · ~${(due.length * 15 / 60).ceil()} dk · karışık',
+                '${due.length} cards · ~${(due.length * 15 / 60).ceil()} min · mixed',
+              ),
+        icon: Ic.repeat,
+        isDone: () => store.reviewedToday || store.dueReview.isEmpty,
+        page: () => const ReviewSession(),
+      ),
+    if (route.lesson)
+      TodayStep(
+        id: 'lesson',
+        short: tr('Ders', 'Lesson'),
+        title: lesson == null
+            ? tr('${trainer.title} tamam', '${trainer.title} done')
+            : '${trainer.shortTitle}: ${lesson.title}',
+        subtitle: lesson == null
+            ? tr('Serbest pratikle devam et', 'Keep going with free practice')
+            : lesson.kind == NodeKind.intro
+            ? tr(
+                'Kısa tanıtım, sonra ilk ders',
+                'Short intro, then the first lesson',
+              )
+            : tr('Dinle, söyle, ayırt et', 'Listen, sing, tell apart'),
+        icon: trainerIcon(trainer),
+        isDone: () => store.sessionToday,
+        page: () {
+          final node = store.nextNode(trainer);
+          if (node == null) return PracticeSetupScreen(trainer: trainer);
+          return LessonFlow(node: node);
+        },
+        // The intro is read first; the first real lesson follows it.
+        afterFirst: lesson?.kind == NodeKind.intro
+            ? () {
+                final node = store.nextNode(trainer);
+                return node == null ? null : LessonFlow(node: node);
+              }
+            : null,
+      ),
+    // Exam route: one repetition exercise, alternating melody / clap.
+    // "Done", not "measured": a draft lab exercise that feeds no XP,
+    // streak or mastery.
+    if (route.echoStep case final echo?)
+      TodayStep(
+        id: 'echo',
+        short: tr('Yankı', 'Echo'),
+        title: switch (echo) {
+          EchoStep.melody => tr(
+            'Tekrar alıştırması · melodi yankısı',
+            'Repeat practice · melody echo',
+          ),
+          EchoStep.clap => tr(
+            'Tekrar alıştırması · alkışla ritim',
+            'Repeat practice · clap the rhythm',
+          ),
+        },
+        subtitle: store.echoedToday
+            ? tr('Bugün yapıldı', 'Done today')
+            : tr(
+                'taslak ölçüm · mikrofon isteğe bağlı',
+                'draft measurement · microphone optional',
+              ),
+        icon: echo == EchoStep.melody ? Ic.music2 : Ic.hand,
+        isDone: () => store.echoedToday,
+        // Melody echo needs the real microphone pipeline, as in the lab.
+        unavailable: echo == EchoStep.melody && !liveAudio
+            ? tr(
+                'Bu çalışma yalnız cihazda açılır.',
+                'This exercise opens on a device only.',
+              )
+            : null,
+        page: () => echo == EchoStep.melody && !liveAudio
+            ? null
+            : switch (echo) {
+                EchoStep.melody => MelodyEchoScreen(
+                  onRoundFinished: () => store.markEchoDone(echo),
+                ),
+                EchoStep.clap => ClapRhythmScreen(
+                  onRoundFinished: () => store.markEchoDone(echo),
+                ),
+              },
+      ),
+    if (route.voiceStep)
+      TodayStep(
+        id: 'voice',
+        short: tr('Ses', 'Voice'),
+        title: hasRange
+            ? tr('Kaç ses duyuyorsun?', 'How many voices do you hear?')
+            : tr('Ses aralığı testi', 'Vocal range test'),
+        subtitle: hasRange
+            ? tr(
+                'Ses · 2/3/4 sesli dokuyu ayırt et',
+                'Voice · tell 2, 3 and 4-part textures apart',
+              )
+            : tr(
+                'Ses · isteğe bağlı mikrofon, taslak ölçüm',
+                'Voice · optional microphone, draft measurement',
+              ),
+        icon: hasRange ? Ic.layers : Ic.mic,
+        isDone: () => store.voicedToday,
+        page: () =>
+            hasRange ? const VoiceCountScreen() : const RangeTestScreen(),
+      ),
+  ];
 }
 
 /// Placement test on the goal's first path (PLACE-01), then today's lesson
@@ -311,46 +727,30 @@ Future<void> beginPlacement(
 }
 
 class _PlayTabState extends State<PlayTab> {
-  Future<void> _beginToday() =>
-      beginTodayRoute(TrainerScope.of(context).store, Navigator.of(context));
+  Future<void> _beginToday(int from) => beginTodayRoute(
+    TrainerScope.of(context).store,
+    Navigator.of(context),
+    from: from,
+  );
 
   @override
   Widget build(BuildContext context) {
     final store = TrainerScope.of(context).store;
-    final focus = focusTrainer(store);
-    final next = store.nextNode(focus);
     final resume = TrainerKind.values
         .where((k) => k.id == store.lastTrainer)
         .firstOrNull;
     final name = store.username.trim();
     return Stack(
       children: [
-        // The design's lavender ring behind the header, top right.
-        const Positioned(
-          top: -74,
-          right: -84,
-          child: IgnorePointer(
-            child: Opacity(
-              opacity: 0.68,
-              child: SizedBox.square(
-                dimension: 220,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.fromBorderSide(
-                      BorderSide(color: Color(0xFFECE2FF), width: 42),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
+        // DESIGN-19: a soft blue glow behind the header.
+        const PageGlow(),
         SafeArea(
           bottom: false,
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
             children: [
+              // Date eyebrow and greeting, profile on the right (Figma
+              // "soft-wink" Bugün).
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -358,31 +758,22 @@ class _PlayTabState extends State<PlayTab> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const SizedBox(height: 6),
-                        Text(
-                          trCaps(
-                            name.isEmpty
-                                ? tr('Merhaba', 'Hello')
-                                : tr('Merhaba $name', 'Hello $name'),
-                          ),
-                          style: TT.crumb,
-                        ),
+                        Text(trCaps(_dateLine(store.now)), style: TT.crumb),
                         const SizedBox(height: 6),
                         Semantics(
                           header: true,
                           child: Text(
-                            tr(
-                              'Bugün sesin nasıl?',
-                              'How is your voice today?',
-                            ),
+                            name.isEmpty
+                                ? tr('Merhaba', 'Hello')
+                                : tr('Merhaba, $name', 'Hello, $name'),
                             style: TT.h1,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           tr(
-                            'Sesini çalıştırmaya hazır mısın?',
-                            'Ready to work your voice?',
+                            'Bugünkü ~${store.dailyMinutes} dakikalık çalışman hazır.',
+                            'Your ~${store.dailyMinutes}-minute practice is ready.',
                           ),
                           style: TT.body.copyWith(color: TC.muted),
                         ),
@@ -390,23 +781,24 @@ class _PlayTabState extends State<PlayTab> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  _StreakChip(days: store.streak),
-                  const SizedBox(width: 4),
+                  const AppearanceButton(),
                   const ProfileButton(),
                 ],
               ),
-              const SizedBox(height: 18),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: _WeekChip(store: store),
-              ),
-              const SizedBox(height: 14),
-              _DailyRoute(
-                store: store,
-                trainer: focus,
-                next: next,
-                onBegin: _beginToday,
-              ),
+              // STRAT-04 D2: a learner who has never practised is not
+              // greeted with two zeros; the chips arrive with the first day.
+              if (store.activeDayCount > 0) ...[
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(child: _StreakChip(days: store.streak)),
+                    const SizedBox(width: 10),
+                    Expanded(child: _WeekChip(store: store)),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 16),
+              _DailyRoute(store: store, onBegin: _beginToday),
               if (reminderNudgeDue(store)) const _ReminderNudge(),
               const SizedBox(height: 18),
               _SectionHeading(
@@ -441,6 +833,7 @@ class _PlayTabState extends State<PlayTab> {
                 _ResumeCard(kind: resume, store: store),
               ],
               const _ChoirDue(),
+              const _ChoirEvent(),
             ],
           ),
         ),
@@ -497,7 +890,7 @@ class _ReminderNudgeState extends State<_ReminderNudge> {
           children: [
             Row(
               children: [
-                const Icon(Ic.bellRing, color: TC.primary),
+                Icon(Ic.bellRing, color: TC.primary),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -581,8 +974,7 @@ class _SectionHeading extends StatelessWidget {
   );
 }
 
-/// "Bu hafta N gün" with a dot per weekday, Monday first; a dot fills on a
-/// day with at least one answered question.
+/// Days practised this week, Monday first (DESIGN-19 stat tile).
 class _WeekChip extends StatelessWidget {
   const _WeekChip({required this.store});
   final TrainerStore store;
@@ -590,73 +982,51 @@ class _WeekChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final now = store.now;
     final monday = DateTime(now.year, now.month, now.day - (now.weekday - 1));
-    final active = [
-      for (var i = 0; i < 7; i++)
-        i < now.weekday &&
-            store.activeOn(DateTime(monday.year, monday.month, monday.day + i)),
-    ];
-    final days = active.where((a) => a).length;
-    return Semantics(
-      label: tr(
+    var days = 0;
+    for (var i = 0; i < now.weekday; i++) {
+      if (store.activeOn(DateTime(monday.year, monday.month, monday.day + i))) {
+        days++;
+      }
+    }
+    return StatTile(
+      key: const Key('week_chip'),
+      value: '$days',
+      label: tr('gün bu hafta', days == 1 ? 'day this week' : 'days this week'),
+      icon: Ic.calendarCheck,
+      tint: 0,
+      compact: true,
+      semanticLabel: tr(
         'Bu hafta $days gün çalıştın',
         days == 1
             ? 'You practised 1 day this week'
             : 'You practised $days days this week',
       ),
-      excludeSemantics: true,
-      child: Container(
-        key: const Key('week_chip'),
-        padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
-        decoration: BoxDecoration(
-          color: TC.card,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x12342553),
-              blurRadius: 24,
-              offset: Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 26,
-              height: 26,
-              decoration: const BoxDecoration(
-                color: TC.primarySoft,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Ic.target, color: TC.primary, size: 15),
-            ),
-            const SizedBox(width: 8),
-            Text(tr('Bu hafta', 'This week'), style: TT.small),
-            const SizedBox(width: 6),
-            Text(
-              tr('$days gün', days == 1 ? '1 day' : '$days days'),
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-                color: TC.ink,
-              ),
-            ),
-            const SizedBox(width: 8),
-            for (final a in active)
-              Container(
-                width: 5,
-                height: 5,
-                margin: const EdgeInsets.only(left: 3),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: a ? TC.primaryFill : const Color(0xFFE3DFE5),
-                ),
-              ),
-          ],
-        ),
-      ),
     );
   }
+}
+
+/// "18 Kasım · Çarşamba": today's date over the greeting.
+String _dateLine(DateTime d) {
+  const trMonths = [
+    'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', //
+    'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık',
+  ];
+  const enMonths = [
+    'January', 'February', 'March', 'April', 'May', 'June', 'July', //
+    'August', 'September', 'October', 'November', 'December',
+  ];
+  const trDays = [
+    'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', //
+    'Pazar',
+  ];
+  const enDays = [
+    'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', //
+    'Sunday',
+  ];
+  return tr(
+    '${d.day} ${trMonths[d.month - 1]} · ${trDays[d.weekday - 1]}',
+    '${enDays[d.weekday - 1]} · ${enMonths[d.month - 1]} ${d.day}',
+  );
 }
 
 /// A one-tap shortcut into a skill (Hızlı egzersizler row).
@@ -697,6 +1067,16 @@ class _QuickCard extends StatelessWidget {
             ),
             style: TT.small.copyWith(fontSize: 11),
           ),
+          // Share of the path's lessons finished: counted, not estimated.
+          Text(
+            lessonShare(store, kind),
+            key: Key('quick_share_${kind.id}'),
+            style: TT.small.copyWith(
+              fontSize: 11,
+              color: TC.ink,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
         ],
       ),
     ),
@@ -727,8 +1107,10 @@ class _ResumeCard extends StatelessWidget {
                 Text(kind.title, style: TT.title),
                 Text(
                   tr(
-                    'Ders ${math.min(done + 1, total)}/$total',
-                    'Lesson ${math.min(done + 1, total)}/$total',
+                    'Ders ${math.min(done + 1, total)}/$total · '
+                        '${lessonShare(store, kind)} tamamlandı',
+                    'Lesson ${math.min(done + 1, total)}/$total · '
+                        '${lessonShare(store, kind)} done',
                   ),
                   style: TT.small,
                 ),
@@ -745,13 +1127,87 @@ class _ResumeCard extends StatelessWidget {
           Container(
             width: 32,
             height: 32,
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: TC.primarySoft,
               shape: BoxShape.circle,
             ),
-            child: const Icon(Ic.chevronRight, color: TC.primary, size: 18),
+            child: Icon(Ic.chevronRight, color: TC.primary, size: 18),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The next rehearsal or concert of my choirs, when one is within a week.
+class _ChoirEvent extends StatelessWidget {
+  const _ChoirEvent();
+  @override
+  Widget build(BuildContext context) {
+    final store = ChoirScope.maybeOf(context)?.store;
+    final next = store?.nextEvent();
+    if (store == null || next == null) return const SizedBox.shrink();
+    final (choir, event) = next;
+    final text = CT.of(context);
+    final local = event.startsAt.toLocal();
+    final time = MaterialLocalizations.of(
+      context,
+    ).formatTimeOfDay(TimeOfDay.fromDateTime(local));
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          key: const Key('today_choir_event'),
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => EventScreen(eventId: event.id),
+            ),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 60),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Row(
+                children: [
+                  const ToneIcon(Ic.calendarDays, tone: 2, size: 38),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(choir.name, style: TT.title.copyWith(height: 1.3)),
+                        Text('${event.title} · $time', style: TT.small),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 5,
+                    ),
+                    decoration: ShapeDecoration(
+                      color: TC.primarySoft,
+                      shape: StadiumBorder(),
+                    ),
+                    child: Text(
+                      text.eventIn(store.now, event.startsAt),
+                      style: TextStyle(
+                        color: TC.primary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Icon(Ic.chevronRight, color: TC.muted, size: 18),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -803,20 +1259,20 @@ class _ChoirDue extends StatelessWidget {
                       horizontal: 8,
                       vertical: 5,
                     ),
-                    decoration: const ShapeDecoration(
+                    decoration: ShapeDecoration(
                       color: TC.coralSoft,
                       shape: StadiumBorder(),
                     ),
                     child: Text(
                       text.dueLabel(store.now, assignment.dueAt!),
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: TC.coralDeep,
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
-                  const Icon(Ic.chevronRight, color: TC.muted, size: 18),
+                  Icon(Ic.chevronRight, color: TC.muted, size: 18),
                 ],
               ),
             ),
@@ -831,47 +1287,14 @@ class _StreakChip extends StatelessWidget {
   const _StreakChip({required this.days});
   final int days;
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: tr('$days günlük seri', '$days-day streak'),
-    excludeSemantics: true,
-    child: Container(
-      key: const Key('streak_badge'),
-      height: 38,
-      margin: const EdgeInsets.only(top: 5),
-      padding: const EdgeInsets.symmetric(horizontal: 11),
-      decoration: BoxDecoration(
-        color: days > 0 ? TC.streak : TC.card,
-        borderRadius: BorderRadius.circular(19),
-        border: Border.all(color: const Color(0x14714817)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Ic.flame,
-            size: 16,
-            color: days > 0 ? const Color(0xFFE8A748) : TC.muted,
-          ),
-          const SizedBox(width: 4),
-          Text(
-            '$days',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              color: days > 0 ? TC.onStreak : TC.muted,
-            ),
-          ),
-          const SizedBox(width: 3),
-          Text(
-            tr('gün', days == 1 ? 'day' : 'days'),
-            style: TextStyle(
-              fontSize: 12,
-              color: days > 0 ? TC.onStreak : TC.muted,
-            ),
-          ),
-        ],
-      ),
-    ),
+  Widget build(BuildContext context) => StatTile(
+    key: const Key('streak_badge'),
+    value: '$days',
+    label: tr('gün seri', days == 1 ? 'day streak' : 'day streak'),
+    icon: Ic.flame,
+    tint: 2,
+    compact: true,
+    semanticLabel: tr('$days günlük seri', '$days-day streak'),
   );
 }
 
@@ -929,268 +1352,146 @@ Future<void> showVoicePartSheet(BuildContext context) {
   );
 }
 
-/// Today's route: one hero, the ordered steps (Hazırla → Ders → Ses, sized
-/// by daily minutes) and a single primary action.
+/// Today's plan in one hero: what today holds (each step by its real name),
+/// which one is next, how far along the day is, and one primary action.
+/// Any open step can be tapped to start the walk from there.
 class _DailyRoute extends StatelessWidget {
-  const _DailyRoute({
-    required this.store,
-    required this.trainer,
-    required this.next,
-    required this.onBegin,
-  });
+  const _DailyRoute({required this.store, required this.onBegin});
   final TrainerStore store;
-  final TrainerKind trainer;
-  final LessonNode? next;
-  final VoidCallback onBegin;
+  final void Function(int from) onBegin;
 
   @override
   Widget build(BuildContext context) {
     final route = store.route;
-    final breathDone = store.breathedToday;
-    // A route without a ready lesson is done once the guide is done.
-    final lessonDone = route.lesson ? store.sessionToday : breathDone;
     final pending = route.goal?.pendingContent;
     final hasRange = store.koroRange != null;
-    final due = store.dueReview;
-    final lesson = next;
     final part = store.part;
-    final steps = <_StepData>[
-      if (route.breath)
-        _StepData(
-          key: 'route_breath',
-          short: tr('Nefes', 'Breath'),
-          title: tr('Nefes', 'Breath'),
-          subtitle: tr(
-            '${route.breathSeconds ~/ 60} dk · yönlendirmeli, mikrofonsuz',
-            '${route.breathSeconds ~/ 60} min · guided, no microphone',
-          ),
-          icon: Ic.wind,
-          done: breathDone,
-        ),
-      // Spaced review: shown while cards are due, ticked once done today.
-      if (due.isNotEmpty || store.reviewedToday)
-        _StepData(
-          key: 'route_review',
-          short: tr('Tekrar', 'Review'),
-          title: tr('Tekrar kartları', 'Review cards'),
-          subtitle: due.isEmpty
-              ? tr('Bugünlük tamam', 'Done for today')
-              : tr(
-                  '${due.length} kart · ~${(due.length * 15 / 60).ceil()} dk · karışık',
-                  '${due.length} cards · ~${(due.length * 15 / 60).ceil()} min · mixed',
-                ),
-          icon: Ic.repeat,
-          done: due.isEmpty,
-          onTap: due.isEmpty ? null : () => startReview(context),
-        ),
-      if (route.lesson)
-        _StepData(
-          key: 'route_lesson',
-          short: tr('Ders', 'Lesson'),
-          title: lesson == null
-              ? tr('${trainer.title} tamam', '${trainer.title} done')
-              : lesson.title,
-          subtitle: lesson == null
-              ? tr('Serbest pratikle devam et', 'Keep going with free practice')
-              : lesson.kind == NodeKind.intro
-              ? tr(
-                  '${trainer.shortTitle} · kısa tanıtım',
-                  '${trainer.shortTitle} · short introduction',
-                )
-              : tr(
-                  '${trainer.shortTitle} · dinle, söyle, ayırt et',
-                  '${trainer.shortTitle} · listen, sing, tell apart',
-                ),
-          icon: trainerIcon(trainer),
-          done: lessonDone,
-        ),
-      // Exam route: one repetition exercise, alternating melody / clap.
-      // "Done", not "measured": a draft lab exercise that feeds no XP,
-      // streak or mastery.
-      if (route.echoStep case final echo?)
-        _StepData(
-          key: 'route_echo',
-          short: tr('Tekrar', 'Echo'),
-          title: switch (echo) {
-            EchoStep.melody => tr(
-              'Tekrar alıştırması · melodi yankısı',
-              'Repeat practice · melody echo',
-            ),
-            EchoStep.clap => tr(
-              'Tekrar alıştırması · alkışla ritim',
-              'Repeat practice · clap the rhythm',
-            ),
-          },
-          subtitle: store.echoedToday
-              ? tr('Bugün yapıldı', 'Done today')
-              : tr(
-                  'taslak ölçüm · mikrofon isteğe bağlı',
-                  'draft measurement · microphone optional',
-                ),
-          icon: echo == EchoStep.melody ? Ic.music2 : Ic.hand,
-          done: store.echoedToday,
-          onTap: () {
-            // Melody echo needs the real microphone pipeline, as in the lab.
-            if (echo == EchoStep.melody &&
-                !TrainerScope.of(context).liveAudio) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    tr(
-                      'Bu çalışma yalnız cihazda açılır.',
-                      'This exercise opens on a device only.',
-                    ),
-                  ),
-                ),
-              );
-              return;
-            }
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => switch (echo) {
-                  EchoStep.melody => MelodyEchoScreen(
-                    onRoundFinished: () => store.markEchoDone(echo),
-                  ),
-                  EchoStep.clap => ClapRhythmScreen(
-                    onRoundFinished: () => store.markEchoDone(echo),
-                  ),
-                },
-              ),
-            );
-          },
-        ),
-      if (route.voiceStep)
-        _StepData(
-          key: 'route_voice',
-          short: tr('Ses', 'Voice'),
-          title: hasRange
-              ? tr('Kaç ses duyuyorsun?', 'How many voices do you hear?')
-              : tr('Ses aralığı testi', 'Vocal range test'),
-          subtitle: hasRange
-              ? tr(
-                  'Ses · 2/3/4 sesli dokuyu ayırt et',
-                  'Voice · tell 2, 3 and 4-part textures apart',
-                )
-              : tr(
-                  'Ses · isteğe bağlı mikrofon, taslak ölçüm',
-                  'Voice · optional microphone, draft measurement',
-                ),
-          icon: hasRange ? Ic.layers : Ic.mic,
-          done: false,
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) =>
-                  hasRange ? const VoiceCountScreen() : const RangeTestScreen(),
-            ),
-          ),
-        ),
-    ];
-    final String action;
-    if (!route.lesson) {
-      action = breathDone
-          ? tr('Bugünlük hazırlık tamam', 'Today\'s preparation is done')
-          : tr('Hazırlığa başla', 'Start preparing');
-    } else if (lessonDone) {
-      action = tr('Bugünlük ders tamam', 'Today\'s lesson is done');
-    } else if (lesson == null) {
-      action = tr('Pratik yap', 'Practise');
-    } else if (breathDone || !route.breath) {
-      action = tr('Derse başla', 'Start the lesson');
-    } else {
-      action = tr('Çalışmaya başla', 'Start practising');
-    }
-    final current = steps.indexWhere((s) => !s.done && s.onTap == null);
-    final doneCount = steps.where((s) => s.done).length;
+    final steps = todaySteps(
+      store,
+      liveAudio: TrainerScope.of(context).liveAudio,
+    );
+    final done = [for (final s in steps) s.isDone()];
+    final doneCount = done.where((d) => d).length;
+    final current = done.indexOf(false);
+    final allDone = current < 0;
     final percent = steps.isEmpty
         ? 0
         : (100 * doneCount / steps.length).round();
+    final String action;
+    if (allDone) {
+      action = tr('Bugünlük plan tamam', 'Today\'s plan is done');
+    } else if (!route.lesson && doneCount == 0) {
+      action = tr('Hazırlığa başla', 'Start preparing');
+    } else if (steps[current].id == 'lesson') {
+      action = store.nextNode(focusTrainer(store)) == null
+          ? tr('Pratik yap', 'Practise')
+          : tr('Derse başla', 'Start the lesson');
+    } else if (doneCount == 0) {
+      action = tr('Çalışmaya başla', 'Start practising');
+    } else {
+      action = tr(
+        'Devam et · ${steps[current].short}',
+        'Continue · ${steps[current].short}',
+      );
+    }
+    void open(int i) {
+      final reason = steps[i].unavailable;
+      if (reason != null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(reason)));
+        return;
+      }
+      onBegin(i);
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // One study card (UX notes 2026-11-18): mascot, minutes, the steps,
+        // how far the day is and the one gold action, nothing repeated.
         HeroCard(
-          orbs: HeroOrbs.plan,
-          padding: const EdgeInsets.all(21),
+          orbs: HeroOrbs.none,
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Expanded(
-                    child: Text(
-                      tr('SANA ÖZEL · BUGÜN', 'FOR YOU · TODAY'),
-                      style: TT.heroCaps,
-                    ),
-                  ),
-                  Text(
-                    tr(
-                      '~${store.dailyMinutes} DK',
-                      '~${store.dailyMinutes} MIN',
-                    ),
-                    style: TT.heroCaps,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 230),
-                  child: Text(
-                    part == null
-                        ? tr(
-                            'Sesini aç,\nritmini yakala',
-                            'Open your voice,\nfind your rhythm',
-                          )
-                        : tr(
-                            '${part.title} için alan aç',
-                            'Make room for your ${part.title.toLowerCase()}',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tr(
+                            'SANA ÖZEL · ~${store.dailyMinutes} DK',
+                            'FOR YOU · ~${store.dailyMinutes} MIN',
                           ),
-                    style: TT.display.copyWith(
-                      color: Colors.white,
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                      height: 1.08,
-                      letterSpacing: -1.1,
+                          style: TT.heroCaps,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          allDone
+                              ? tr('Bugünlük tamam', 'Done for today')
+                              : tr(
+                                  'Bugün ${steps.length} adım',
+                                  '${steps.length} steps today',
+                                ),
+                          key: const Key('today_title'),
+                          style: TT.display.copyWith(
+                            fontSize: 24,
+                            height: 1.2,
+                            letterSpacing: -0.4,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        _DayProgress(
+                          done: doneCount,
+                          total: steps.length,
+                          percent: percent,
+                        ),
+                      ],
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(height: 22),
-              _PlanBar(
-                done: [for (final s in steps) s.done],
-                labels: [for (final s in steps) s.short],
-              ),
-              const SizedBox(height: 9),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      tr(
-                        '$doneCount/${steps.length} tamamlandı',
-                        '$doneCount/${steps.length} done',
-                      ),
-                      style: const TextStyle(
-                        color: TC.heroMuted,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
+                  if (mascotEnabled(context)) ...[
+                    const SizedBox(width: 12),
+                    const MascotView(
+                      MascotState.reading,
+                      size: 96,
+                      badge: true,
                     ),
-                  ),
-                  Text(
-                    '%$percent',
-                    style: const TextStyle(
-                      color: TC.heroMuted,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                  ],
                 ],
+              ),
+              const SizedBox(height: 16),
+              Column(
+                key: const Key('daily_plan'),
+                children: [
+                  for (var i = 0; i < steps.length; i++)
+                    _AgendaRow(
+                      step: steps[i],
+                      number: i + 1,
+                      done: done[i],
+                      current: i == current,
+                      last: i == steps.length - 1,
+                      onTap: done[i] ? null : () => open(i),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              BigButton(
+                key: const Key('today_begin'),
+                label: action,
+                icon: Ic.play,
+                color: TC.sun,
+                onPressed: allDone ? null : () => open(current),
               ),
               // The route already offers the test when it has a voice step.
               if (part == null && !(route.voiceStep && !hasRange))
                 // Measured, not asked (ADR-040).
                 Align(
-                  alignment: Alignment.centerLeft,
+                  alignment: Alignment.center,
                   child: _PartLink(
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
@@ -1199,45 +1500,190 @@ class _DailyRoute extends StatelessWidget {
                     ),
                   ),
                 ),
-              const SizedBox(height: 12),
-              BigButton(
-                key: const Key('today_begin'),
-                label: action,
-                icon: Ic.play,
-                onPressed: lessonDone
-                    ? null
-                    : route.lesson && lesson == null
-                    ? () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => PracticeSetupScreen(trainer: trainer),
-                        ),
-                      )
-                    : onBegin,
-              ),
             ],
           ),
         ),
-        const SizedBox(height: 14),
-        Column(
-          key: const Key('daily_plan'),
-          children: [
-            for (var i = 0; i < steps.length; i++)
-              _RouteStep(data: steps[i], current: i == current && !lessonDone),
-          ],
-        ),
+        const SizedBox(height: 12),
         if (pending != null) _PendingContent(text: pending),
-        const SizedBox(height: 2),
-        Text(
-          tr(
-            'Kayıtlar cihazdan çıkmaz; mikrofon adımları isteğe bağlıdır.',
-            'Recordings never leave the device; microphone steps are optional.',
-          ),
-          textAlign: TextAlign.center,
-          style: TT.small,
-        ),
       ],
     );
   }
+}
+
+/// One step on the hero: its number (or a tick), its real name and what it
+/// asks for; the next open step is marked "Şimdi".
+class _AgendaRow extends StatelessWidget {
+  const _AgendaRow({
+    required this.step,
+    required this.number,
+    required this.done,
+    required this.current,
+    required this.last,
+    required this.onTap,
+  });
+  final TodayStep step;
+  final int number;
+  final bool done;
+  final bool current;
+  final bool last;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(bottom: last ? 0 : 8),
+    child: Material(
+      color: current
+          ? (TC.isDark ? Colors.white.withValues(alpha: 0.12) : TC.card)
+          : (TC.isDark ? Colors.white.withValues(alpha: 0.05) : TC.heroGlass),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: current
+            ? BorderSide(color: TC.isDark ? TC.sun : TC.limeShadow, width: 1.2)
+            : BorderSide.none,
+      ),
+      child: InkWell(
+        key: Key('route_${step.id}'),
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap == null
+            ? null
+            : () {
+                tapHaptic();
+                onTap!();
+              },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
+            child: Row(
+              children: [
+                // Done: a teal tick; open: the step's own tinted icon.
+                done
+                    ? Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: TC.teal.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        child: Icon(Ic.check, size: 18, color: TC.teal),
+                      )
+                    : TintIcon(
+                        step.icon,
+                        tint: (number - 1) % TC.tints.length,
+                        size: 36,
+                      ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        step.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: done ? TC.heroMuted : TC.ink,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                          height: 1.25,
+                          decoration: done ? TextDecoration.lineThrough : null,
+                          decorationColor: TC.heroMuted,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        step.subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: done ? TC.teal : TC.heroMuted,
+                          fontSize: 12,
+                          fontWeight: done ? FontWeight.w700 : FontWeight.w500,
+                          height: 1.3,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                if (current)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: ShapeDecoration(
+                      color: TC.sun,
+                      shape: StadiumBorder(),
+                    ),
+                    child: Text(
+                      tr('Şimdi', 'Now'),
+                      style: TextStyle(
+                        color: TC.onSun,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  )
+                else if (!done)
+                  Icon(Ic.chevronRight, color: TC.heroMuted, size: 18),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// "1/3 tamamlandı · %33" over a thin bar.
+class _DayProgress extends StatelessWidget {
+  const _DayProgress({
+    required this.done,
+    required this.total,
+    required this.percent,
+  });
+  final int done;
+  final int total;
+  final int percent;
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      ClipRRect(
+        borderRadius: BorderRadius.circular(4),
+        child: LinearProgressIndicator(
+          value: total == 0 ? 0 : done / total,
+          minHeight: 4,
+          color: TC.sun,
+          backgroundColor: TC.heroTrack,
+        ),
+      ),
+      const SizedBox(height: 7),
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              tr('$done/$total tamamlandı', '$done/$total done'),
+              style: TextStyle(
+                color: TC.heroMuted,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Text(
+            '%$percent',
+            style: TextStyle(
+              color: TC.heroMuted,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    ],
+  );
 }
 
 /// Content the learner's goal needs but that is not ready yet: said plainly,
@@ -1254,7 +1700,7 @@ class _PendingContent extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Ic.hourglass, color: TC.muted),
+          Icon(Ic.hourglass, color: TC.muted),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -1272,148 +1718,25 @@ class _PendingContent extends StatelessWidget {
   );
 }
 
-/// One labelled segment per route step; as many as the route has today.
-class _PlanBar extends StatelessWidget {
-  const _PlanBar({required this.done, required this.labels});
-  final List<bool> done;
-  final List<String> labels;
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (var i = 0; i < done.length; i++) ...[
-          if (i > 0) const SizedBox(width: 5),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: done[i] ? TC.sun : TC.heroTrack,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-                const SizedBox(height: 7),
-                Text(
-                  labels[i],
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: done[i] ? Colors.white : TC.heroMuted,
-                    fontSize: 11,
-                    fontWeight: done[i] ? FontWeight.w700 : FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ],
-    ),
-  );
-}
-
-class _StepData {
-  const _StepData({
-    required this.key,
-    required this.short,
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.done,
-    this.onTap,
-  });
-  final String key;
-
-  /// The label under its segment on the plan card.
-  final String short;
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final bool done;
-  final VoidCallback? onTap;
-}
-
 class _PartLink extends StatelessWidget {
   const _PartLink({required this.onTap});
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 6),
+    padding: const EdgeInsets.only(top: 2),
     child: TextButton.icon(
       key: const Key('part_chip'),
       onPressed: onTap,
       style: TextButton.styleFrom(
-        foregroundColor: TC.sun,
+        foregroundColor: TC.sunInk,
         padding: EdgeInsets.zero,
-        minimumSize: const Size(0, 48),
+        minimumSize: const Size(0, 44),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
       icon: const Icon(Ic.audioLines, size: 18),
       label: Text(
         tr('Ses aralığını ölç', 'Measure your range'),
-        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-      ),
-    ),
-  );
-}
-
-class _RouteStep extends StatelessWidget {
-  const _RouteStep({required this.data, required this.current});
-  final _StepData data;
-  final bool current;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: AppCard(
-      key: Key(data.key),
-      padding: const EdgeInsets.all(13),
-      onTap: data.onTap,
-      child: Row(
-        children: [
-          data.done
-              ? Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: TC.limeSoft,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(Ic.check, color: TC.green, size: 19),
-                )
-              : ToneIcon(data.icon, size: 38),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(data.title, style: TT.title),
-                Text(data.subtitle, style: TT.small),
-              ],
-            ),
-          ),
-          if (current)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: const ShapeDecoration(
-                color: TC.sun,
-                shape: StadiumBorder(),
-              ),
-              child: Text(
-                tr('Şimdi', 'Now'),
-                style: TextStyle(
-                  color: TC.ink,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            )
-          else if (data.onTap != null)
-            const Icon(Ic.chevronRight, color: TC.muted),
-        ],
+        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
       ),
     ),
   );

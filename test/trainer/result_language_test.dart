@@ -25,6 +25,19 @@ QuizSummary _summary(int correct) {
   ]);
 }
 
+QuizSummary _twoMixedSounds() => QuizSummary([
+  for (final answer in ['0', '7'])
+    AnswerRecord(
+      QuizQuestion.identify(
+        trainer: TrainerKind.pitch,
+        answer: answer,
+        options: const ['0', '7'],
+        sound: const SoundSpec([]),
+      ),
+      false,
+    ),
+]);
+
 LessonNode _node(NodeKind kind) =>
     trainerPaths[TrainerKind.pitch]!.nodes.firstWhere((n) => n.kind == kind);
 
@@ -81,7 +94,7 @@ void main() {
     expect(find.text('Ders tamamlandı'), findsOneWidget);
     expect(find.text('Bu ders bir tur daha istiyor'), findsNothing);
     expect(find.textContaining('Sıradaki ders açıldı.'), findsOneWidget);
-    expect(find.text('ÖLÇÜLDÜ'), findsOneWidget);
+    expect(find.text('BU TURDA'), findsOneWidget);
     expect(find.text('/ 4 ilk deneme'), findsOneWidget);
     // No "skill improved" wording anywhere on the result.
     expect(find.textContaining('gelişti'), findsNothing);
@@ -116,9 +129,34 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.label == 'Karışanları tekrar et',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.label == 'Yanlışları tekrar et',
+      ),
+      findsNothing,
+    );
     // The screen keeps a single primary action.
     expect(find.byType(BigButton), findsOneWidget);
     expect(store.xp, 0);
+  });
+
+  testWidgets('multiple mix-ups stay observational, not error-labelled', (
+    tester,
+  ) async {
+    await _show(tester, _twoMixedSounds());
+    expect(find.textContaining('toplam 2 seste ayrım karıştı'), findsOneWidget);
+    expect(find.textContaining('hata var'), findsNothing);
+    expect(find.textContaining('mistakes on'), findsNothing);
   });
 
   testWidgets('with no misses the next step is the next lesson', (
@@ -136,8 +174,8 @@ void main() {
     await _show(tester, QuizSummary(const []));
     expect(find.text('Bu turda yanıt kaydedilmedi'), findsOneWidget);
     expect(find.byKey(const Key('session_score')), findsNothing);
-    expect(find.text('ÖLÇÜLDÜ'), findsNothing);
-    expect(find.text('ÖLÇÜLMEDİ'), findsOneWidget);
+    expect(find.text('BU TURDA'), findsNothing);
+    expect(find.text('PUANSIZ'), findsOneWidget);
     expect(
       find.text('Yanıt olmadığı için doğru ya da yanlış sayılmadı.'),
       findsOneWidget,

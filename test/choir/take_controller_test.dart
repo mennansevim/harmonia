@@ -186,4 +186,48 @@ void main() {
     expect(take.phase, TakePhase.review);
     take.dispose();
   });
+
+  test('a reviewed take becomes the accompaniment for a second part', () async {
+    final take = controller();
+    expect(await take.duetAccompaniment(), isNull, reason: 'no take yet');
+    await take.begin();
+    capture.recorded = Int16List(3200)..[1500] = 9000;
+    await take.finish();
+    final layered = await take.duetAccompaniment();
+    expect(layered, isNotNull);
+    expect(layered!.countInSamples, 1000);
+    expect(layered.sampleRateHz, 1000);
+    expect(layered.samples.length, 3000);
+    // Same clock as the mix (voice at 1500 ms, lag 100 ms) plus the count-in.
+    expect(layered.samples.indexWhere((s) => s != 0), 1400);
+    expect(layered.samples[1400], (9000 * 0.9).round());
+    take.dispose();
+  });
+
+  test('an unaccompanied take offers no duet', () async {
+    final take = controller(accompanied: false);
+    await take.begin();
+    capture.recorded = Int16List(500)..[10] = 1;
+    await take.finish();
+    expect(await take.duetAccompaniment(), isNull);
+    take.dispose();
+  });
+
+  test('layering keeps the count-in clean and never wraps', () {
+    final clicks = Int16List(300)..[10] = 5000;
+    final voice = Int16List(300);
+    for (var i = 0; i < 300; i++) {
+      voice[i] = 30000;
+    }
+    final out = layerVocal(
+      vocal: WavData(samples: voice, sampleRateHz: 1000),
+      accompaniment: clicks,
+      sampleRateHz: 1000,
+      countInSamples: 100,
+      offsetMs: 0,
+    );
+    expect(out.length, 300);
+    expect(out.sublist(0, 100).where((s) => s != 0).length, 1);
+    expect(out.every((s) => s.abs() <= 32000), isTrue);
+  });
 }

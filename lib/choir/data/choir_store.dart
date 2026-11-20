@@ -9,6 +9,12 @@ import '../audio/audio_codec.dart';
 import '../domain/assignment.dart';
 import '../domain/choir.dart';
 import '../domain/choir_access.dart';
+import '../domain/event.dart';
+import '../domain/choir_json.dart' show writeTime;
+import '../domain/festival.dart';
+import '../domain/league.dart';
+import '../domain/range_result.dart';
+import '../domain/part_ladder.dart';
 import '../domain/resource.dart';
 import '../domain/submission.dart';
 import 'choir_remote.dart';
@@ -85,6 +91,26 @@ class ChoirStore extends ChangeNotifier {
   final assignments = <Assignment>[];
   final submissions = <Submission>[];
   final resources = <ChoirResource>[];
+  final events = <ChoirEvent>[];
+
+  /// My answers; in an online choir the conductor also holds everyone's.
+  final rsvps = <EventRsvp>[];
+  final readyMarks = <ReadyMark>[];
+
+  /// Range results shared with my choirs (mine and those I may see).
+  final ranges = <SharedRange>[];
+
+  /// The weekly league of each choir that has one, and the reports I see.
+  final leagues = <String, ChoirLeague>{};
+
+  /// Festivals whose deadline I asked to be reminded of: id → name and the
+  /// last day to apply (UTC date). Device only.
+  final watchedFestivals = <String, ({String name, DateTime applyBy})>{};
+  final weeks = <PracticeWeek>[];
+
+  /// The furthest [PartStep] I reached per piece (`assignment/piece` →
+  /// step index). Stays on this device: a practice trace, not a result.
+  final ladder = <String, int>{};
 
   /// The choir server, once the person signed in (ADR-041).
   ChoirRemote? remote;
@@ -147,6 +173,38 @@ class ChoirStore extends ChangeNotifier {
     assignments.addAll(rows('assignments').map(Assignment.fromJson));
     submissions.addAll(rows('submissions').map(Submission.fromJson));
     resources.addAll(rows('resources').map(ChoirResource.fromJson));
+    // Written since the calendar; older files have none of these.
+    Iterable<Map<String, Object?>> late(String key) =>
+        ((doc[key] as List<Object?>?) ?? const []).cast<Map<String, Object?>>();
+    events.addAll(late('events').map(ChoirEvent.fromJson));
+    rsvps.addAll(late('rsvps').map(EventRsvp.fromJson));
+    readyMarks.addAll(late('readyMarks').map(ReadyMark.fromJson));
+    ranges.addAll(late('ranges').map(SharedRange.fromJson));
+    for (final l in late('leagues').map(ChoirLeague.fromJson)) {
+      leagues[l.choirId] = l;
+    }
+    weeks.addAll(late('weeks').map(PracticeWeek.fromJson));
+    for (final f in late('watchedFestivals')) {
+      final id = f['id'], name = f['name'], by = f['applyBy'];
+      if (id is String && name is String && by is String) {
+        final d = DateTime.tryParse(by);
+        if (d != null) {
+          watchedFestivals[id] = (
+            name: name,
+            applyBy: DateTime.utc(d.year, d.month, d.day),
+          );
+        }
+      }
+    }
+    final steps = doc['ladder'];
+    if (steps is Map) {
+      for (final e in steps.entries) {
+        final v = e.value;
+        if (e.key is String && v is int && v >= 0) {
+          ladder[e.key as String] = v.clamp(0, PartStep.values.length - 1);
+        }
+      }
+    }
     onlineChoirIds.addAll(
       ((doc['online'] as List<Object?>?) ?? const []).cast<String>(),
     );
@@ -163,6 +221,21 @@ class ChoirStore extends ChangeNotifier {
     'assignments': [for (final a in assignments) a.toJson()],
     'submissions': [for (final s in submissions) s.toJson()],
     'resources': [for (final r in resources) r.toJson()],
+    'events': [for (final e in events) e.toJson()],
+    'rsvps': [for (final r in rsvps) r.toJson()],
+    'readyMarks': [for (final r in readyMarks) r.toJson()],
+    'ranges': [for (final r in ranges) r.toJson()],
+    'leagues': [for (final l in leagues.values) l.toJson()],
+    'weeks': [for (final w in weeks) w.toJson()],
+    'watchedFestivals': [
+      for (final e in watchedFestivals.entries)
+        {
+          'id': e.key,
+          'name': e.value.name,
+          'applyBy': writeTime(e.value.applyBy),
+        },
+    ],
+    'ladder': ladder,
     'online': onlineChoirIds.toList(),
   };
 
@@ -294,6 +367,390 @@ class ChoirStore extends ChangeNotifier {
     return best;
   }
 
+  // Calendar
+
+  /// Soonest first.
+  List<ChoirEvent> eventsOf(String choirId) =>
+      events.where((e) => e.choirId == choirId).toList()
+        ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+
+  ChoirEvent? event(String id) => events.where((e) => e.id == id).firstOrNull;
+
+  /// The next rehearsal or concert of any of my choirs within [within].
+  (Choir, ChoirEvent)? nextEvent({Duration within = const Duration(days: 7)}) {
+    (Choir, ChoirEvent)? best;
+    final limit = now.add(within);
+    for (final choir in choirs) {
+      if (meIn(choir.id) == null) continue;
+      for (final e in eventsOf(choir.id)) {
+        if (!e.isUpcoming(now) || e.startsAt.isAfter(limit)) continue;
+        if (best == null || e.startsAt.isBefore(best.$2.startsAt)) {
+          best = (choir, e);
+        }
+      }
+    }
+    return best;
+  }
+
+  EventRsvp? myRsvp(ChoirEvent e) => rsvps
+      .where((r) => r.eventId == e.id && r.memberId == meId(e.choirId))
+      .firstOrNull;
+
+  /// The answers I may read: all of them as conductor, mine otherwise.
+  List<EventRsvp> rsvpsOf(ChoirEvent e) {
+    final me = meIn(e.choirId);
+    if (me == null) return const [];
+    final access = accessIn(e.choirId);
+    return [
+      for (final r in rsvps)
+        if (r.eventId == e.id && access.canSeeRsvp(me, r)) r,
+    ];
+  }
+
+  Future<void> saveEvent(ChoirEvent e) async {
+    final me = meIn(e.choirId);
+    if (me == null || !accessIn(e.choirId).canEditEvents(e.choirId, me)) {
+      throw StateError('Only the conductor edits the calendar');
+    }
+    if (isOnline(e.choirId)) await remote!.putEvent(e);
+    events
+      ..removeWhere((x) => x.id == e.id)
+      ..add(e);
+    await save();
+  }
+
+  Future<void> removeEvent(ChoirEvent e) async {
+    final me = meIn(e.choirId);
+    if (me == null || !accessIn(e.choirId).canEditEvents(e.choirId, me)) {
+      throw StateError('Only the conductor edits the calendar');
+    }
+    if (isOnline(e.choirId)) await remote!.deleteEvent(e);
+    events.removeWhere((x) => x.id == e.id);
+    rsvps.removeWhere((r) => r.eventId == e.id);
+    await save();
+  }
+
+  /// My answer to [e]; null takes it back. In a choir that lives on this
+  /// device the answer stays here: there is no server to carry it.
+  Future<void> answerEvent(
+    ChoirEvent e,
+    RsvpAnswer? answer, {
+    String note = '',
+  }) async {
+    final me = meIn(e.choirId);
+    if (me == null) return;
+    if (isOnline(e.choirId)) await remote!.setRsvp(e, answer, note: note);
+    rsvps.removeWhere((r) => r.eventId == e.id && r.memberId == me.userId);
+    if (answer != null) {
+      rsvps.add(
+        EventRsvp(
+          choirId: e.choirId,
+          eventId: e.id,
+          memberId: me.userId,
+          answer: answer,
+          updatedAt: now.toUtc(),
+          note: note.trim(),
+        ),
+      );
+    }
+    await save();
+  }
+
+  // Part ladder and "ready"
+
+  static String _ladderKey(String assignmentId, String pieceId) =>
+      '$assignmentId/$pieceId';
+
+  /// The furthest step I practised of this piece, or null.
+  PartStep? ladderStep(String assignmentId, String pieceId) {
+    final i = ladder[_ladderKey(assignmentId, pieceId)];
+    return i == null ? null : PartStep.values[i];
+  }
+
+  /// Remembers that I practised [step]; never moves backwards.
+  Future<void> reachStep(
+    String assignmentId,
+    String pieceId,
+    PartStep step,
+  ) async {
+    final key = _ladderKey(assignmentId, pieceId);
+    if ((ladder[key] ?? -1) >= step.index) return;
+    ladder[key] = step.index;
+    await save();
+  }
+
+  bool isReady(String assignmentId, String pieceId) {
+    final choirId = assignments
+        .where((a) => a.id == assignmentId)
+        .firstOrNull
+        ?.choirId;
+    if (choirId == null) return false;
+    final me = meId(choirId);
+    return readyMarks.any(
+      (r) =>
+          r.assignmentId == assignmentId &&
+          r.pieceId == pieceId &&
+          r.memberId == me,
+    );
+  }
+
+  /// "I can hold my part alone": my own word, shown to the choir as such.
+  Future<void> setReady(
+    Assignment assignment,
+    String pieceId, {
+    required bool ready,
+  }) async {
+    final choirId = assignment.choirId;
+    final me = meIn(choirId);
+    if (me == null || !accessIn(choirId).canMarkReady(choirId, me)) return;
+    if (isOnline(choirId)) {
+      await remote!.setReady(choirId, assignment.id, pieceId, ready: ready);
+    }
+    readyMarks.removeWhere(
+      (r) =>
+          r.assignmentId == assignment.id &&
+          r.pieceId == pieceId &&
+          r.memberId == me.userId,
+    );
+    if (ready) {
+      readyMarks.add(
+        ReadyMark(
+          choirId: choirId,
+          assignmentId: assignment.id,
+          pieceId: pieceId,
+          memberId: me.userId,
+          part: me.part!,
+          markedAt: now.toUtc(),
+        ),
+      );
+    }
+    await save();
+  }
+
+  /// How many current singers of [part] marked this piece ready.
+  int readyIn(Assignment assignment, String pieceId, ChoirPart part) =>
+      readyCount(
+        assignmentId: assignment.id,
+        pieceId: pieceId,
+        part: part,
+        members: [
+          for (final m in members)
+            if (m.choirId == assignment.choirId) m,
+        ],
+        marks: readyMarks,
+      );
+
+  // Range board (STRAT-03 Faz 3.3)
+
+  /// Choirs where I may share a range result: those I sing in.
+  List<Choir> rangeChoirs() => [
+    for (final c in choirs)
+      if (meIn(c.id) case final me? when accessIn(c.id).canShareRange(c.id, me))
+        c,
+  ];
+
+  /// My shared result in [choirId], if any.
+  SharedRange? myRange(String choirId) => ranges
+      .where((r) => r.choirId == choirId && r.memberId == meId(choirId))
+      .firstOrNull;
+
+  /// Shares my microphone range test with [choirId]; replaces an earlier
+  /// one. A device choir keeps it here only (nobody else can see it).
+  Future<void> shareRange(
+    String choirId, {
+    required int lowMidi,
+    required int highMidi,
+    required int matchScore,
+    required String modelVersion,
+    required DateTime measuredAt,
+  }) async {
+    final me = meIn(choirId);
+    if (me == null || !accessIn(choirId).canShareRange(choirId, me)) return;
+    final result = SharedRange(
+      choirId: choirId,
+      memberId: me.userId,
+      lowMidi: lowMidi,
+      highMidi: highMidi,
+      matchScore: matchScore,
+      modelVersion: modelVersion,
+      measuredAt: measuredAt.toUtc(),
+    );
+    if (isOnline(choirId)) {
+      await remote!.shareRange(result);
+      // Sharing opens the others' results: read them now.
+      await syncOnline(choirId);
+      return;
+    }
+    ranges
+      ..removeWhere((r) => r.choirId == choirId && r.memberId == me.userId)
+      ..add(result);
+    await save();
+  }
+
+  /// Takes my result off [choirId]'s board.
+  Future<void> unshareRange(String choirId) async {
+    if (isOnline(choirId)) {
+      await remote!.unshareRange(choirId);
+      await syncOnline(choirId);
+      return;
+    }
+    ranges.removeWhere(
+      (r) => r.choirId == choirId && r.memberId == meId(choirId),
+    );
+    await save();
+  }
+
+  /// The board as I may see it: the conductor everyone's, a singer the
+  /// others' only once their own is shared.
+  List<RangeStanding> rangeBoardOf(
+    String choirId, {
+    required String modelVersion,
+    RangeSort sort = RangeSort.match,
+    ChoirPart? part,
+  }) {
+    final me = meIn(choirId);
+    if (me == null) return const [];
+    final access = accessIn(choirId);
+    final shared = myRange(choirId) != null;
+    return rangeBoard(
+      results: [
+        for (final r in ranges)
+          if (r.choirId == choirId &&
+              access.canSeeRange(me, r, viewerShared: shared))
+            r,
+      ],
+      members: [
+        for (final m in members)
+          if (m.choirId == choirId) m,
+      ],
+      modelVersion: modelVersion,
+      sort: sort,
+      part: part,
+    );
+  }
+
+  // Festival reminders (STRAT-03 Faz 6.3)
+
+  /// Turns the deadline reminder for [f] on or off. Only an open call with
+  /// a known deadline can be watched. The plan is rebuilt when the app goes
+  /// to the background, and fires only when reminders are on in Settings.
+  Future<void> watchFestival(Festival f, {required bool on}) async {
+    if (on) {
+      if (!f.isOpen(now)) return;
+      watchedFestivals[f.id] = (name: f.name, applyBy: f.applyBy!);
+    } else {
+      watchedFestivals.remove(f.id);
+    }
+    await save();
+  }
+
+  /// Watched deadlines still ahead, as local calendar dates.
+  List<(String, DateTime)> festivalDeadlines() {
+    final today = DateTime.utc(now.year, now.month, now.day);
+    return [
+      for (final w in watchedFestivals.values)
+        if (!w.applyBy.isBefore(today))
+          (w.name, DateTime(w.applyBy.year, w.applyBy.month, w.applyBy.day)),
+    ];
+  }
+
+  // Weekly league (STRAT-03 Faz 5a)
+
+  ChoirLeague? leagueOf(String choirId) => leagues[choirId];
+
+  /// Conductor: switches the league and sets the shared goal.
+  Future<void> setLeague(
+    String choirId, {
+    required bool enabled,
+    required int goalDays,
+  }) async {
+    final me = meIn(choirId);
+    if (me == null || !accessIn(choirId).canSetLeague(choirId, me)) return;
+    final league = ChoirLeague(
+      choirId: choirId,
+      enabled: enabled,
+      goalDays: goalDays,
+    );
+    if (isOnline(choirId)) await remote!.setLeague(league);
+    leagues[choirId] = league;
+    await save();
+  }
+
+  /// My report for [weekStart], if I sent one.
+  PracticeWeek? myWeek(String choirId, DateTime weekStart) => weeks
+      .where(
+        (w) =>
+            w.choirId == choirId &&
+            w.memberId == meId(choirId) &&
+            w.weekStart == weekStart,
+      )
+      .firstOrNull;
+
+  /// Whether I take part in [choirId]'s league (any report of mine).
+  bool inLeague(String choirId) =>
+      weeks.any((w) => w.choirId == choirId && w.memberId == meId(choirId));
+
+  /// Reports my practice days for the week of [now].
+  Future<void> reportWeek(
+    String choirId, {
+    required int days,
+    int? accuracy,
+  }) async {
+    final me = meIn(choirId);
+    if (me == null || !accessIn(choirId).canReportWeek(choirId, me)) return;
+    if (leagueOf(choirId)?.enabled != true) return;
+    final week = PracticeWeek(
+      choirId: choirId,
+      memberId: me.userId,
+      weekStart: weekStartOf(now),
+      days: days,
+      accuracy: accuracy,
+    );
+    if (isOnline(choirId)) {
+      await remote!.reportWeek(week);
+      // Reporting opens the others' weeks: read them now.
+      await syncOnline(choirId);
+      return;
+    }
+    weeks
+      ..removeWhere(
+        (w) =>
+            w.choirId == choirId &&
+            w.memberId == me.userId &&
+            w.weekStart == week.weekStart,
+      )
+      ..add(week);
+    await save();
+  }
+
+  /// Takes all my reports off [choirId]'s league.
+  Future<void> leaveLeague(String choirId) async {
+    if (isOnline(choirId)) {
+      await remote!.leaveLeague(choirId);
+      await syncOnline(choirId);
+      return;
+    }
+    weeks.removeWhere(
+      (w) => w.choirId == choirId && w.memberId == meId(choirId),
+    );
+    await save();
+  }
+
+  /// The reports I may see this week (the conductor all; a singer the
+  /// others' once in the league).
+  List<PracticeWeek> visibleWeeks(String choirId) {
+    final me = meIn(choirId);
+    if (me == null) return const [];
+    final access = accessIn(choirId);
+    final reported = inLeague(choirId);
+    return [
+      for (final w in weeks)
+        if (w.choirId == choirId &&
+            access.canSeeWeek(me, w, viewerReported: reported))
+          w,
+    ];
+  }
+
   // Media
 
   Future<Directory> _mediaDir() async {
@@ -370,8 +827,16 @@ class ChoirStore extends ChangeNotifier {
     final id = '${localId.substring(0, localId.length - 4)}.m4a';
     final path = await mediaPath(id);
     try {
-      await codec.compress(await mediaPath(localId), path);
-      if (await File(path).length() > 0) return (id: id, path: path);
+      final sourcePath = await mediaPath(localId);
+      final sourceBytes = await File(sourcePath).length();
+      await codec.compress(sourcePath, path);
+      final compressedBytes = await File(path).length();
+      // A platform codec can succeed yet produce a larger container for a
+      // very short or unusual clip. That is not compression, so keep the
+      // lossless WAV and do not spend extra upload/storage bytes.
+      if (compressedBytes > 0 && compressedBytes < sourceBytes) {
+        return (id: id, path: path);
+      }
     } catch (_) {}
     await deleteMedia(id);
     return null;
@@ -417,6 +882,26 @@ class ChoirStore extends ChangeNotifier {
     submissions
       ..removeWhere((s) => s.choirId == id)
       ..addAll(snap.submissions);
+    events
+      ..removeWhere((e) => e.choirId == id)
+      ..addAll(snap.events);
+    rsvps
+      ..removeWhere((r) => r.choirId == id)
+      ..addAll(snap.rsvps);
+    readyMarks
+      ..removeWhere((r) => r.choirId == id)
+      ..addAll(snap.readyMarks);
+    ranges
+      ..removeWhere((r) => r.choirId == id)
+      ..addAll(snap.ranges);
+    if (snap.league case final l?) {
+      leagues[id] = l;
+    } else {
+      leagues.remove(id);
+    }
+    weeks
+      ..removeWhere((w) => w.choirId == id)
+      ..addAll(snap.weeks);
     // A draft survives unless the server already has a newer sent take for
     // that piece (sent from another phone); a retake draft replaces the
     // returned one it came from.
@@ -814,6 +1299,10 @@ class ChoirStore extends ChangeNotifier {
         ...s.feedback.map((f) => f.voiceNoteId),
       ],
     ];
+    final gone = {
+      for (final a in assignments)
+        if (a.choirId == choir.id) a.id,
+    };
     onlineChoirIds.remove(choir.id);
     choirs.removeWhere((c) => c.id == choir.id);
     members.removeWhere((m) => m.choirId == choir.id);
@@ -821,6 +1310,13 @@ class ChoirStore extends ChangeNotifier {
     assignments.removeWhere((a) => a.choirId == choir.id);
     submissions.removeWhere((s) => s.choirId == choir.id);
     resources.removeWhere((r) => r.choirId == choir.id);
+    ladder.removeWhere((k, _) => gone.contains(k.split('/').first));
+    events.removeWhere((e) => e.choirId == choir.id);
+    rsvps.removeWhere((r) => r.choirId == choir.id);
+    readyMarks.removeWhere((r) => r.choirId == choir.id);
+    ranges.removeWhere((r) => r.choirId == choir.id);
+    leagues.remove(choir.id);
+    weeks.removeWhere((w) => w.choirId == choir.id);
     await Future.wait(ids.map(deleteMedia));
     await save();
   }
@@ -833,6 +1329,14 @@ class ChoirStore extends ChangeNotifier {
     assignments.clear();
     submissions.clear();
     resources.clear();
+    events.clear();
+    rsvps.clear();
+    readyMarks.clear();
+    ranges.clear();
+    leagues.clear();
+    weeks.clear();
+    watchedFestivals.clear();
+    ladder.clear();
     onlineChoirIds.clear();
     myName = null;
     recordingConsent = false;

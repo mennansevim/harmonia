@@ -107,7 +107,9 @@ void main() {
       await tapKey(tester, 'lang_en');
       expect(store.language, 'en');
       expect(find.text('Get started'), findsOneWidget);
-      expect(find.text('C'), findsOneWidget);
+      // MASCOT-07: the waving bird replaced the note orb on the welcome;
+      // the letter naming is checked on the store below.
+      expect(find.byKey(const Key('ob_welcome_bird')), findsOneWidget);
       await tapKey(tester, 'get_started');
       expect(store.notation, NoteNotation.letter);
 
@@ -187,7 +189,7 @@ void main() {
     final letter = String.fromCharCode(65 + q.correctIndex);
     await tester.tap(find.bySemanticsLabel('Ses $letter'));
     await tester.pump();
-    await tester.tap(find.text('Bu ses'));
+    await tester.tap(find.byKey(const Key('quiz_find_submit')));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Tam isabet!'), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));

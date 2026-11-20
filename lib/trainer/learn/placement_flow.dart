@@ -320,7 +320,7 @@ class _PlacementFlowState extends State<PlacementFlow> {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Icon(Ic.check, color: TC.primary, size: 18),
+        Icon(Ic.check, color: TC.primary, size: 18),
         const SizedBox(width: 8),
         Expanded(child: Text(text, style: TT.small)),
       ],

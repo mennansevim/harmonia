@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../application/practice_reminder.dart';
+import '../../application/research_log.dart';
 import '../../application/result_history.dart';
 import '../../infrastructure/audio/orphan_audio_cleaner.dart';
 import '../audio/trainer_audio.dart';
@@ -15,6 +16,7 @@ class TrainerScope extends InheritedNotifier<TrainerStore> {
     required this.audio,
     this.reminders,
     this.history,
+    this.research,
     this.purgeTempAudio,
     this.liveAudio = true,
     required super.child,
@@ -25,6 +27,9 @@ class TrainerScope extends InheritedNotifier<TrainerStore> {
   final PracticeReminderCoordinator? reminders;
   final ResultHistoryRepository? history;
 
+  /// The opt-in research log; null where the app runs without one.
+  final ResearchLog? research;
+
   /// "Delete my data" for recordings still in the temp folder.
   final Future<OrphanCleanupReport> Function()? purgeTempAudio;
 
@@ -33,6 +38,10 @@ class TrainerScope extends InheritedNotifier<TrainerStore> {
 
   static TrainerScope of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<TrainerScope>()!;
+
+  /// Null where the trainer is not part of the tree (choir-only tests).
+  static TrainerScope? maybeRead(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<TrainerScope>();
 
   /// Lookup without a rebuild dependency; safe in initState.
   static TrainerScope read(BuildContext context) =>

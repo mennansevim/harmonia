@@ -22,7 +22,7 @@ class EchoLevel {
 }
 
 /// Easy to hard: note count first, then leap size and colour. Every melody
-/// keeps the 3–5 note limit of the diagnostic reference and spans at most an
+/// keeps the 3–8 note limit of the diagnostic reference and spans at most an
 /// octave so it fits any measured practice range.
 const echoLevels = <EchoLevel>[
   EchoLevel('Üç ses, adım adım', 'Three notes, step by step', [
@@ -77,6 +77,147 @@ const echoLevels = <EchoLevel>[
     ),
     EchoMelody('l6-seventh', [0, 3, 7, 10, 7], 'Minör yedili', 'Minor seventh'),
   ]),
+  EchoLevel('Beş ses, kromatik', 'Five notes, chromatic', [
+    EchoMelody('l7-neighbour', [0, 1, 2, 1, 0], 'Yarım adımlar', 'Half steps'),
+    EchoMelody('l7-slide', [4, 3, 2, 1, 0], 'Kromatik iniş', 'Chromatic fall'),
+    EchoMelody(
+      'l7-zigzag',
+      [0, 2, 1, 3, 2],
+      'Kromatik zikzak',
+      'Chromatic zigzag',
+    ),
+    EchoMelody('l7-lean', [7, 6, 7, 4, 3], 'Yaslanan ses', 'Leaning note'),
+    EchoMelody('l7-return', [0, 4, 3, 2, 0], 'Atla ve süzül', 'Leap and slide'),
+  ]),
+  EchoLevel('Beş ses, makam rengi', 'Five notes, modal colour', [
+    EchoMelody('l8-hicaz', [0, 1, 4, 5, 7], 'Hicaz çıkış', 'Hijaz rising'),
+    EchoMelody('l8-hicaz-down', [7, 5, 4, 1, 0], 'Hicaz iniş', 'Hijaz falling'),
+    EchoMelody('l8-kurdi', [0, 1, 3, 5, 3], 'Kürdi rengi', 'Kurdi colour'),
+    EchoMelody('l8-nikriz', [0, 2, 3, 6, 7], 'Nikriz rengi', 'Nikriz colour'),
+    EchoMelody('l8-dorian', [0, 3, 5, 9, 7], 'Dor rengi', 'Dorian colour'),
+  ]),
+  EchoLevel('Beş ses, uzak atlamalar', 'Five notes, far leaps', [
+    EchoMelody(
+      'l9-fifths',
+      [0, 7, 2, 9, 4],
+      'Beşli zinciri',
+      'Chain of fifths',
+    ),
+    EchoMelody('l9-sixth', [0, 8, 7, 3, 0], 'Küçük altılı', 'Minor sixth'),
+    EchoMelody('l9-octave', [12, 0, 7, 4, 9], 'Oktav düşüşü', 'Octave drop'),
+    EchoMelody('l9-seventh', [0, 10, 7, 3, 5], 'Yedili atlama', 'Seventh leap'),
+    EchoMelody(
+      'l9-peak',
+      [0, 9, 7, 12, 4],
+      'Tepeye sıçrama',
+      'Jump to the top',
+    ),
+  ]),
+  EchoLevel('Beş ses, yön değiştiren', 'Five notes, changing direction', [
+    EchoMelody('l10-swing', [0, 5, -2, 7, 3], 'Salınım', 'Swing'),
+    EchoMelody('l10-tritone', [0, 6, 5, 11, 7], 'Triton', 'Tritone'),
+    EchoMelody(
+      'l10-cross',
+      [4, -1, 7, 2, 9],
+      'Çapraz adımlar',
+      'Crossing steps',
+    ),
+    EchoMelody('l10-wide', [0, 11, 7, 1, 4], 'Geniş zikzak', 'Wide zigzag'),
+    EchoMelody('l10-fall', [7, 1, 4, 10, 5], 'Düş ve tırman', 'Fall and climb'),
+  ]),
+  EchoLevel('Altı ses, adım adım', 'Six notes, step by step', [
+    EchoMelody(
+      'l11-scale',
+      [0, 2, 4, 5, 7, 9],
+      'Altılı dizi',
+      'Six-note scale',
+    ),
+    EchoMelody(
+      'l11-back',
+      [9, 7, 5, 4, 2, 0],
+      'Altılıdan iniş',
+      'Six notes down',
+    ),
+    EchoMelody('l11-wave', [0, 2, 4, 5, 4, 2], 'Uzun dalga', 'Long wave'),
+    EchoMelody('l11-minor', [0, 2, 3, 5, 7, 8], 'Minör altılı', 'Minor six'),
+    EchoMelody(
+      'l11-valley',
+      [4, 2, 0, 2, 4, 5],
+      'Vadiden çıkış',
+      'Out of the valley',
+    ),
+  ]),
+  EchoLevel('Altı ses, atlamalı', 'Six notes with leaps', [
+    EchoMelody(
+      'l12-arp',
+      [0, 4, 7, 5, 4, 2],
+      'Arpej ve iniş',
+      'Arpeggio and down',
+    ),
+    EchoMelody(
+      'l12-fifth',
+      [0, 7, 5, 4, 2, 0],
+      'Beşliden eve',
+      'Home from the fifth',
+    ),
+    EchoMelody(
+      'l12-thirds',
+      [0, 4, 2, 5, 4, 7],
+      'Üçlü zinciri',
+      'Chain of thirds',
+    ),
+    EchoMelody('l12-minor', [0, 3, 7, 5, 3, 0], 'Minör kemer', 'Minor arch'),
+    EchoMelody('l12-bowl', [7, 4, 0, 2, 4, 7], 'Çanak', 'Bowl'),
+  ]),
+  EchoLevel('Yedi ses, akan ezgi', 'Seven notes, flowing', [
+    EchoMelody(
+      'l13-scale',
+      [0, 2, 4, 5, 7, 9, 11],
+      'Yedi sesli dizi',
+      'Seven-note scale',
+    ),
+    EchoMelody('l13-turn', [0, 2, 4, 5, 7, 5, 4], 'Çık ve dön', 'Up and turn'),
+    EchoMelody('l13-dip', [7, 5, 4, 2, 0, 2, 4], 'İn ve dön', 'Down and turn'),
+    EchoMelody(
+      'l13-minor',
+      [0, 2, 3, 5, 7, 8, 7],
+      'Minör cümle',
+      'Minor phrase',
+    ),
+    EchoMelody('l13-arch', [0, 4, 7, 9, 7, 4, 0], 'Büyük kemer', 'Great arch'),
+  ]),
+  EchoLevel('Sekiz ses, tam cümle', 'Eight notes, a full phrase', [
+    EchoMelody(
+      'l14-major',
+      [0, 2, 4, 5, 7, 9, 11, 12],
+      'Majör gam',
+      'Major scale',
+    ),
+    EchoMelody(
+      'l14-down',
+      [12, 11, 9, 7, 5, 4, 2, 0],
+      'Gamdan iniş',
+      'Scale down',
+    ),
+    EchoMelody(
+      'l14-minor',
+      [0, 2, 3, 5, 7, 8, 10, 12],
+      'Minör gam',
+      'Minor scale',
+    ),
+    EchoMelody(
+      'l14-peak',
+      [0, 4, 7, 12, 7, 4, 2, 0],
+      'Zirve ve dönüş',
+      'Peak and back',
+    ),
+    EchoMelody(
+      'l14-song',
+      [0, 2, 4, 2, 5, 4, 2, 0],
+      'Şarkı cümlesi',
+      'Song phrase',
+    ),
+  ]),
 ];
 
 /// The sung notes of [melody] placed inside [low]..[high] (MIDI), with the
@@ -95,10 +236,7 @@ List<int> placeMelody(EchoMelody melody, int low, int high, {int shift = 0}) {
 /// The learner's practice range: the measured range test if any, else the
 /// chosen choir part, else a neutral middle range.
 (int, int) echoRange(String? koroRange, VoicePart? part) {
-  final r = koroRange?.split('-').map(int.tryParse).toList();
-  if (r != null && r.length == 2 && r[0] != null && r[1] != null) {
-    if (r[1]! - r[0]! >= 9) return (r[0]!, r[1]!);
-  }
+  if (measuredRange(koroRange) case final measured?) return measured;
   if (part != null) return (part.low, part.high);
   return (53, 69);
 }

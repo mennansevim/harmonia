@@ -404,6 +404,20 @@ void main() {
       );
     });
 
+    test('a codec output that is not smaller is discarded', () async {
+      final a = await publishWork();
+      ece.store.codec = FakeAudioCodec(grow: true);
+      final sent = await sendTake(ece, a, [1, 2, 3]);
+
+      expect(sent.recordingId, endsWith('.wav'));
+      expect(
+        await File(await ece.store.mediaPath(sent.recordingId!)).readAsBytes(),
+        [1, 2, 3],
+      );
+      final m4a = sent.recordingId!.replaceFirst('.wav', '.m4a');
+      expect(await File(await ece.store.mediaPath(m4a)).exists(), isFalse);
+    });
+
     test('a failed upload keeps the WAV and drops the M4A', () async {
       final a = await publishWork();
       ece.store.codec = FakeAudioCodec();
@@ -439,17 +453,19 @@ void main() {
 /// Shrinks by a fixed rule so a test can tell compressed bytes apart, and
 /// decodes to a loud mono WAV.
 class FakeAudioCodec implements AudioCodec {
-  FakeAudioCodec({this.fail = false});
+  FakeAudioCodec({this.fail = false, this.grow = false});
   final bool fail;
+  final bool grow;
   final compressed = <String>[];
 
-  static List<int> shrink(List<int> bytes) => [0xAA, ...bytes.reversed];
+  static List<int> shrink(List<int> bytes) => [0xAA];
 
   @override
   Future<void> compress(String wavPath, String m4aPath) async {
     if (fail) throw StateError('no encoder');
     compressed.add(wavPath);
-    await File(m4aPath).writeAsBytes(shrink(await File(wavPath).readAsBytes()));
+    final bytes = await File(wavPath).readAsBytes();
+    await File(m4aPath).writeAsBytes(grow ? [0xAA, ...bytes] : shrink(bytes));
   }
 
   @override

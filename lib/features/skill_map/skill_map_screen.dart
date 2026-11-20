@@ -31,8 +31,12 @@ class SkillMapScreen extends StatefulWidget {
     this.lessons,
     this.clock,
     this.exerciseScreen,
+    this.refreshToken = 0,
   });
   final PracticeGoal goal;
+
+  /// A new value re-reads local history while keeping this screen's state.
+  final int refreshToken;
   final ResultHistoryRepository? history;
   final SkillGraph? graph;
   final List<MeasuredExercise>? catalog;
@@ -76,7 +80,9 @@ class _SkillMapScreenState extends ForegroundRefreshState<SkillMapScreen> {
   @override
   void didUpdateWidget(covariant SkillMapScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.history != widget.history || oldWidget.goal != widget.goal) {
+    if (oldWidget.history != widget.history ||
+        oldWidget.goal != widget.goal ||
+        oldWidget.refreshToken != widget.refreshToken) {
       _results = _loadForView();
     }
   }

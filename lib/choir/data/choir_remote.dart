@@ -2,6 +2,9 @@ import 'dart:io';
 
 import '../domain/assignment.dart';
 import '../domain/choir.dart';
+import '../domain/event.dart';
+import '../domain/league.dart';
+import '../domain/range_result.dart';
 import '../domain/resource.dart';
 import '../domain/submission.dart';
 
@@ -17,6 +20,12 @@ class OnlineSnapshot {
     required this.resources,
     required this.assignments,
     required this.submissions,
+    this.events = const [],
+    this.rsvps = const [],
+    this.readyMarks = const [],
+    this.ranges = const [],
+    this.league,
+    this.weeks = const [],
   });
   final Choir choir;
   final List<ChoirMember> members;
@@ -24,6 +33,21 @@ class OnlineSnapshot {
   final List<ChoirResource> resources;
   final List<Assignment> assignments;
   final List<Submission> submissions;
+  final List<ChoirEvent> events;
+
+  /// Mine, or everyone's for the conductor.
+  final List<EventRsvp> rsvps;
+  final List<ReadyMark> readyMarks;
+
+  /// Shared range results I may see (all for the conductor; others' only
+  /// once mine is shared).
+  final List<SharedRange> ranges;
+
+  /// The weekly league, if the conductor ever set one.
+  final ChoirLeague? league;
+
+  /// Practice weeks I may see.
+  final List<PracticeWeek> weeks;
 }
 
 /// The server behind an online choir (ADR-041), as [ChoirStore] uses it.
@@ -55,6 +79,41 @@ abstract interface class ChoirRemote {
   Future<void> putResource(ChoirResource resource);
   Future<void> deleteResource(ChoirResource resource);
   Future<void> putAssignment(Assignment assignment);
+
+  /// Conductor: adds or changes a rehearsal or concert.
+  Future<void> putEvent(ChoirEvent event);
+  Future<void> deleteEvent(ChoirEvent event);
+
+  /// My answer to [event]; null takes it back.
+  Future<void> setRsvp(
+    ChoirEvent event,
+    RsvpAnswer? answer, {
+    String note = '',
+  });
+
+  /// A singer marks (or unmarks) a piece as ready to sing alone.
+  Future<void> setReady(
+    String choirId,
+    String assignmentId,
+    String pieceId, {
+    required bool ready,
+  });
+
+  /// Shares my range result with [SharedRange.choirId], replacing an
+  /// earlier one.
+  Future<void> shareRange(SharedRange result);
+
+  /// Takes my shared range result off the choir's board.
+  Future<void> unshareRange(String choirId);
+
+  /// Conductor: switches the weekly league and sets its goal.
+  Future<void> setLeague(ChoirLeague league);
+
+  /// Reports my practice for one week, replacing an earlier report.
+  Future<void> reportWeek(PracticeWeek week);
+
+  /// Takes all my reports off the choir's league.
+  Future<void> leaveLeague(String choirId);
 
   /// Sends [take] (a submitted copy of the draft; its recording uploaded).
   Future<void> submitTake(Submission take);

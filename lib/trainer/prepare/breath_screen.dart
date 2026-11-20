@@ -7,6 +7,7 @@ import '../app/scope.dart';
 import '../ui/breath_flow.dart';
 import '../ui/kit.dart';
 import '../../domain/lang.dart';
+import '../ui/mascot_catalog.dart';
 
 /// One phase of the guided breathing loop.
 class BreathPhase {
@@ -173,6 +174,13 @@ class _BreathScreenState extends State<BreathScreen>
                     ],
                   ),
                 ),
+                if (mascotEnabled(context)) ...[
+                  MascotView(
+                    _done ? MascotState.breathDone : MascotState.breath,
+                    size: 48,
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 Semantics(
                   label: tr(
                     'Kalan süre ${_clock(_totalMs - _elapsedMs)}',
@@ -182,7 +190,7 @@ class _BreathScreenState extends State<BreathScreen>
                   child: Text(
                     _clock(_totalMs - _elapsedMs),
                     key: const Key('breath_clock'),
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: TC.primary,
                       fontWeight: FontWeight.w800,
                       fontSize: 16,
@@ -224,10 +232,10 @@ class _BreathScreenState extends State<BreathScreen>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           _done
-                              ? const Icon(Ic.check, size: 52, color: TC.green)
+                              ? Icon(Ic.check, size: 52, color: TC.green)
                               : Text(
                                   '$left',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 48,
                                     fontWeight: FontWeight.w800,
                                     color: TC.ink,
@@ -272,7 +280,7 @@ class _BreathScreenState extends State<BreathScreen>
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w700,
                                 color: !_done && i == index
-                                    ? Colors.white
+                                    ? TC.onSun
                                     : TC.muted,
                               ),
                             ),

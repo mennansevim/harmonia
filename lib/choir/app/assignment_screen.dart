@@ -95,6 +95,7 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
         builder: (route) => PracticeScreen(
           piece: piece,
           part: me?.part,
+          assignmentId: a.id,
           crumb: text.crumbPractice(choirRow.name),
           onReady: pieceOpen(s)
               ? () => Navigator.of(route).pushReplacement(
@@ -133,7 +134,7 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
                   Expanded(
                     child: Text(
                       text.caps(text.workingOnPiece),
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: TC.heroMuted,
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
@@ -156,14 +157,14 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
               const SizedBox(height: 12),
               Text(
                 piece.title,
-                style: TT.display.copyWith(color: Colors.white, fontSize: 37),
+                style: TT.display.copyWith(color: TC.onHero, fontSize: 37),
               ),
               const SizedBox(height: 12),
               Text(
                 '${piece.voicing} · ${text.modeName(piece.mode)} · '
                 '${text.sectionText(piece)} · '
                 '${piece.withAccompaniment ? text.accompanied : text.unaccompanied}',
-                style: const TextStyle(
+                style: TextStyle(
                   color: TC.heroMuted,
                   fontSize: 12,
                   height: 1.5,
@@ -172,7 +173,7 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
               const SizedBox(height: 12),
               Text(
                 text.modeHint(piece.mode),
-                style: const TextStyle(
+                style: TextStyle(
                   color: TC.heroMuted,
                   fontSize: 12,
                   height: 1.5,
@@ -183,7 +184,22 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
                     text.lateTag,
-                    style: const TextStyle(color: TC.heroMuted, fontSize: 12),
+                    style: TextStyle(color: TC.heroMuted, fontSize: 12),
+                  ),
+                ),
+              if (store.ladderStep(a.id, piece.id) case final reached?)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    store.isReady(a.id, piece.id)
+                        ? '${text.stepReached(reached)} · ${text.readyMarked}'
+                        : text.stepReached(reached),
+                    key: const Key('piece_ladder'),
+                    style: TextStyle(
+                      color: TC.sunInk,
+                      fontSize: 12,
+                      height: 1.5,
+                    ),
                   ),
                 ),
             ],
@@ -290,7 +306,6 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
         key: Key('piece_record_${piece.id}'),
         label: text.startTake,
         icon: Ic.mic,
-        color: TC.sun,
         onPressed: record,
       );
     }
@@ -472,7 +487,7 @@ class _ConductorPiece extends StatelessWidget {
                       style: TT.display.copyWith(fontSize: 32),
                     ),
                   ),
-                  const Icon(Ic.music2, color: TC.primary, size: 20),
+                  Icon(Ic.music2, color: TC.primary, size: 20),
                 ],
               ),
               const SizedBox(height: 12),
@@ -499,7 +514,8 @@ class _ConductorPiece extends StatelessWidget {
                       ),
                       Expanded(
                         child: Text(
-                          text.partShort(row),
+                          '${text.partShort(row)} · '
+                          '${text.readyOf(store.readyIn(a, piece.id, row.part), row.singers)}',
                           style: TT.small.copyWith(fontSize: 11),
                         ),
                       ),
@@ -507,6 +523,8 @@ class _ConductorPiece extends StatelessWidget {
                   ),
                 ),
               Text(text.rosterLimit, style: TT.small),
+              const SizedBox(height: 4),
+              Text(text.readySelfReport, style: TT.small),
             ],
           ),
         ),

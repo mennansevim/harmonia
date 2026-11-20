@@ -435,3 +435,108 @@ olmalıdır.
 **Drive klasör yerleşimi (kullanıcı kararı, 2026-11-10):** `Vocalart/<Koro>/Eserler/<Eser>/{MIDI ve nota, Kayıtlar/<Parti>}` ve `Vocalart/<Koro>/Kaynaklar/{Notalar, Prova kayıtları, Diğer}`. Önce eser: şef bir eserin tüm partilerini birlikte görür, partisyon şefi yalnız kendi parti klasörüne bakar. Dosya adı tarih · ad · ödev/deneme; sesli not kaydın yanında "… · Ad notu · Korist". Bu yerleşim Drive'da insanın gezinmesi içindir; yetki yine Supabase'tedir, Drive dosyaları kimseyle paylaşılmaz.
 
 **Sınırlar:** Drive bağlantısı ve `media` fonksiyonu yalnız yerel sunucuda gerçek Google ile denendi (2026-11-10: izin → klasörler → 6 yükleme/okuma aynı baytlarla); uygulama ekranlarından gerçek Drive akışı, uzak proje ve `.resonia`'dan geçiş yok. `drive.file` hassas/kısıtlı kapsam değil (Google Cloud'da doğrulandı); OAuth uygulaması Testing'de, refresh token 7 günde düşer, yayına alma ana sayfa + gizlilik politikası ister. Hesap silmede kişinin kendi kayıt/sesli not dosyaları Drive'dan silinir; şef önce koroyu siler (2026-11-11). Koro silinince Drive dosyaları silinmez; eser adı değişirse eski klasör yerinde kalır. Supabase/Google hesapları, alan adı ve Apple Sign In yeteneği kullanıcı yetkisi ister. Kural kaynağı: `lib/choir/domain/choir_access.dart` ↔ `supabase/migrations/20261110120000_choir_core.sql`; ikisi ayrı testlerle kilitli, birbirine otomatik bağlı değil.
+
+## ADR-042 — Premium derslerin devamıdır; her becerinin ilk basamağı ücretsiz
+
+**Tarih:** 2026-11-16 · **Durum:** kabul, kapı kapalı (kullanıcı: "premiıum derslerin devamı olabilir belki. ne önerirsin", ardından "bunu impelemte et").
+
+**Karar:** Beş beceri yolunun (nota, aralık, akor, dizi, akor yürüyüşü) ilk basamağı, yani ilk "Ara durak" dahil oraya kadar olan dersler ücretsizdir; sonraki basamaklar Premium'dur. Kural `lib/trainer/domain/pro_plan.dart` içinde `ProFeature.lessonPath` olarak durur; sınır yoldan türetilir (`ProPlan.lessonStage`), sabit dizin değildir. Kilit `LessonFlow` girişinde uygulanır (yerleştirme akışı dışındaki tüm ders girişleri buradan geçer) ve `ProLockScreen` üyelik sayfasına götürür. Tamamlanmış ders açık kalır; sonraki ara duraklar ve "Konser provası" da kilide dahildir (`isUnlocked`'ın "ara durak her zaman denenebilir" kuralından ayrı).
+
+**2026-11-15 kararıyla ilişki:** O karar "genel kulak eğitimi ve günlük alışkanlık ücretsiz kalır" diyordu. Bu ADR onu yalnız ders yolları için daraltır: serbest çalışma, günlük rota ve ilk basamak ücretsiz kalır.
+
+**Sınırlar:** `ProPlan.gateEnabled` kapalıdır; bugün kimse için hiçbir şey kilitli değildir. Satın alma, mağaza ürünü, fiyat ve doğrulanmış hak (PAY-01/02) yoktur; `hasPro` her zaman `false` döner ve cihazda saklanan bir bayrak değildir. Kapı, ödeme yolu kullanıcı yetkisiyle kurulmadan açılmamalıdır; açılırsa ilk basamaktan sonrası herkese kapanır. "Bir ücretsiz basamak" sınırını kullanıcı 2026-11-16'da onayladı ("Evet, kalsın"). Yerleştirme (placement) ile atlanan dersler tamamlanmış sayıldığı için açık kalır; bunun ücretli sınırla ilişkisi karara bağlanmadı. Kapı açıkken `nextNode` ücretli dersi de döndürür: ücretsiz basamağı bitiren kullanıcıda Bugün ve beceri sayfasındaki "sıradaki ders" eylemi kilit sayfasına çıkar; bu akış tasarlanmadı. Haftalık kişisel program bu kararın parçası değildir.
+
+## ADR-043 — Premium aylık ₺99 ve yıllık ₺599,99; deneme yalnız yıllıkta; koro paketi koro başına
+
+**Tarih:** 2026-11-16 · **Durum:** kabul (fiyat hedefi), satışta değil. İlk sürüm aylık ₺249,99 / yıllık ₺1.499,99 idi (commit `7cf521f`); kullanıcı aynı gün "aylık 99 lira olsun", "buradaki amaç biraz türkiye piyasasını düşük tutmak" dedi ve yıllık ₺599,99 ile koro başına paketi onayladı ("evet, ADR'yi güncelle").
+
+**Karar — Premium (Türkiye):** iki otomatik yenilenen abonelik:
+
+| Plan | Hedef fiyat | Aylık karşılığı | Deneme |
+|---|---|---|---|
+| Aylık | ₺99 | ₺99 | yok |
+| Yıllık | ₺599,99 | ≈ ₺50 (aylığa göre ≈ %50 indirim) | 7 gün ücretsiz |
+
+- Mağazada tek abonelik grubu/ürün: App Store'da bir abonelik grubu içinde `premium_monthly` ve `premium_yearly`; Play'de bir abonelik ürünü altında aylık ve yıllık temel plan. Plus ileride aynı grupta üst seviye olabilir.
+- Fiyatlar mağazanın TRY fiyat basamaklarına en yakın değere yuvarlanır; basamaklar doğrulanmadı.
+- Fiyatlar **Türkiye vitrini** içindir. Mağazalar ülke bazında fiyat verir; diğer ülkelerin fiyatı ayrı karar konusudur ve Türkiye fiyatına bağlı değildir.
+- İlk satışta 3 aylık "sınav dönemi" paketi yok; sınav dönemi talebi ölçülünce yeniden değerlendirilir.
+- Konservatuvar denemesi, akor kayıtları ve eğitimci onayı hazır olunca yeni kullanıcı fiyatı aylık ₺149–199 aralığına çıkarılabilir; mevcut aboneler eski fiyatta tutulabilir. Bu yalnız yön; karar değildir.
+
+**Karar — Koro paketi:** Premium'dan ve Plus'tan ayrı kalır (ADR-040). **Koro başına** satılır ve şef (ya da kurum) öder; şefin onayladığı koristler o koronun koro özelliklerini ek ödeme olmadan kullanır. Korist başına abonelik yoktur. Koro paketi Premium'u içermez: koristin bireysel ders devamı Premium'dur. Koro fiyatı **belirlenmedi**; konuşulan hipotez ≈ ₺399/ay/koro (35 kişide kişi başı ≈ ₺11), pilot korodan (ADR-041) sonra karar verilir.
+
+**Plus:** bu kararın dışında; eğitimci maliyeti (değerlendirme başına ≈ ₺400 varsayım) nedeniyle ₺99 düzeyine sığmaz, kaba yön ₺400–600; kota/fiyat/teslim HUM-07 pilotundan sonra.
+
+**Gerekçe:** Türkiye pazarında düşük fiyatla ilk kullanıcıyı ve D30/haftalık çalışma verisini hızlı toplamak; bugünkü Premium değeri esas olarak "derslerin devamı" ve günlük çalışmadır, sınav içeriği henüz kayıt ve eğitimci onayı beklemektedir. Konservatuvar sınavı mevsimsel olduğundan yıllık, 4–6 ay aylık ödemekten ucuz olmalıdır. Deneme yalnız yıllıkta: aylık zaten düşük riskli. Koroda alıcı şeftir; korist başına ödeme 35 kişilik amatör koroda benimsemeyi kırar, koro maliyetini Premium'a gömmek de koroyu kullanmayan öğrenciye ödetir.
+
+**Kaba net (varsayım):** KDV %20 ve küçük işletme komisyonu %15 ile aylık ≈ ₺70/ay, yıllık ≈ ₺425/yıl (≈ ₺35/ay) kalır; edinim, iade, destek, altyapı düşülmedi. Ücretli edinim (ör. kullanıcı başına ₺150) bu düzeyde katkıyı sıfıra yaklaştırır; düşük fiyat ağırlıkla organik büyümeyle sürdürülebilir. KDV/komisyon güncel mağaza ve vergi danışmanı doğrulaması ister. Gelir projeksiyonu değildir.
+
+**Güncelleme 2026-11-16 (PAY-02a, CONSENT-01):** Sağlayıcı seçimi kullanıcı kararıyla yapıldı: "rotori uygulamasını incele, aynısını uygula". Rotori `main` modeli taşındı: istemcide `in_app_purchase` (StoreKit 2 + Play Billing), sunucuda Supabase `verify-subscription` (App Store Server API / Play Developer API) + `app-store-notifications` / `play-store-notifications`, `subscriptions` tablosu ve `my_entitlement()`. RevenueCat kullanılmadı. Satın alma Supabase hesabına bağlıdır (`appAccountToken` / obfuscated account id = kullanıcı kimliği); kullanıcı "Supabase hesabı açabiliriz" diyerek Premium için giriş zorunluluğunu kabul etti. Ürünler: iOS `premium_monthly`/`premium_yearly`, Play `premium` (temel planlar `monthly`/`yearly`). Hesap açılışında yaş/veli onayı (kullanıcı kararı): doğum yılı beyanı; 13 altı hesap yok; 13–17 için veli e-postasına onay linki, onaylanana kadar koro kurma/katılma ve Premium satın alma sunucuda ve arayüzde kapalı. `ProPlan.gateEnabled` kapalı kalır (kullanıcı kararı: ayrı karar). Hiçbir şey deploy edilmedi; mağaza ürünleri, anahtarlar ve sırlar `supabase/IAP_SETUP.md` ile `supabase/PARENTAL_CONSENT.md`'deki elle adımlardır.
+
+**Uygulama sırası (her adım ayrı iş):**
+1. Mağaza ürünleri (App Store Connect, Play Console) — kullanıcı yapar ya da açık yetki verir.
+2. Satın alma ve hak doğrulama (PAY-02). Öneri RevenueCat (iki mağaza, makbuz doğrulama); alternatif mevcut Supabase'de Edge Function doğrulaması. **Seçim karara bağlanmadı.** Her durumda `hasPro` doğrulanmış haktan okunur, cihazda saklanan bir bayrak olmaz. Koro hakkı koro (`choir_id`) düzeyinde tutulur.
+3. Üyelik ekranı: aylık/yıllık seçimi, yenileme tutarı, deneme bitişi, iptal yolu, "satın alımı geri yükle", gizlilik/koşullar bağlantıları; koro kartı şefe yönelik.
+4. Kapı öncesi açıklar (ADR-042): ücretsiz basamağı bitirende "sıradaki ders" kilit sayfasına çıkıyor; yerleştirmeyle atlanan derslerin durumu.
+5. Sandbox senaryoları geçince `ProPlan.gateEnabled` açılır. Canlı ödeme ve mağaza yayını ayrı kullanıcı yetkisi ister.
+
+**Sınırlar:** Kodda fiyat, ürün kimliği, satın alma ya da hak yoktur; üyelik ekranı "Fiyat henüz belirlenmedi" ve kapalı düğmeyle kalır, kapı kapalıdır. Bu ADR satışa açma yetkisi vermez.
+
+## ADR-044 — İlk kurulum sonrası birincil aralık kancası
+
+**Tarih:** 2026-11-18 · **Durum:** GROW-03a kod/test tamam; doğrudan ilk
+60 saniye ve cihaz kabulü açık.
+
+**Karar:** Günlük hedef ve süre kurulumu korunur; Hazır ekranındaki tek
+birincil eylem mevcut dinle-tekrar et aralık testini açar. Seviye testi, ilk
+çalışma ve ana sayfa ikincil çıkışlardır. Onboarding tamamlanmadan route
+açılmaz. Mikrofon izni route geçişinde değil, aralık ekranındaki açık `Başla`
+eyleminde istenir. Kullanıcı geri dönerse Bugün ekranına gelir; tamamlanmamış
+test aralık, ses tipi, puan veya ilerleme yazmaz.
+
+**Gerekçe ve sınırlar:** Bu, GROWTH G1'e güvenli bir geçiş dilimidir ve
+ADR-022/ONB-01'in hesap gerektirmeyen, izin-öncesi kurulumunu korur. Açılıştan
+doğrudan aralık testine gitmez ve test 10 saniyelik değildir; “ilk 60 saniyede
+aha” iddiası için ayrı ürün kararı, gerçek cihaz zamanlaması, mikrofon
+doğruluğu ve kullanıcı ölçümü gerekir. Sonuç ses tipi veya sağlık ölçümü
+değildir; ADR-040 ve cihaz/benchmark kapıları değişmez.
+
+## ADR-045 — Aralık sonucu etiket değil ölçüm bağlamıdır
+
+**Tarih:** 2026-11-18 · **Durum:** GROW-04a kod/test tamam; kullanıcı kabulü
+açık.
+
+**Karar:** Deterministik 0–100 değer “eşleme göstergesi” diye adlandırılır;
+yetenek, başarı derecesi veya ses tipi değildir. Yayımlanmış aralık bantları
+sonuç kartında kullanıcıyı “dar”, “ortalamanın altında/üstünde” diye
+etiketlemez. Ana kart ölçülen yarım ses genişliğini ve koşulların sonucu
+değiştirebileceğini anlatır. Araştırma bağlamı yalnız açıklama içinde,
+hedef/sıralama olmadığı belirtilerek kalabilir. Oktav ve sent geri bildirimi
+yargı yerine düzeltme yönünü ve denemenin aralığa eklenip eklenmediğini söyler.
+
+**Gerekçe ve sınırlar:** Aralık tek oturum, cihaz ve ölçüm koşullarından
+etkilenir; küçük araştırma örneklerini kişisel norm veya eğitim hedefi gibi
+sunmak ürünü olduğundan kesin gösterir. Bu karar hesaplama formülünü, toleransı,
+kişisel history'yi veya açıklanabilirliği değiştirmez. Kod testi metnin ekranda
+olduğunu kanıtlar; motive edici algı, erişilebilir cihaz görünümü ve pedagojik
+kabul için UXR-01 katılımcı çalışması gerekir. Ürün genelindeki skor dili bu
+dilimle tamamlanmış sayılmaz.
+
+## ADR-046 — Paylaşım linki association kanıtı olmadan yayınlanmaz
+
+**Tarih:** 2026-11-19 · **Durum:** Yerel sözleşme ve adapter tamam; gerçek
+domain/platform doğrulaması açık.
+
+**Karar:** Aralık kartı yalnız HTTPS, exact `/range`, query/fragment/user-info
+taşımayan ve AASA ile Android `assetlinks.json` doğrulamasına ait dolu operator
+referansı bulunan URL'yi paylaşım metnine ve QR'a alır. Compile-time URL tek
+başına yeterli değildir; verified bayrağı veya referans eksikse çıktı linksiz
+kalır. URL'ye kişisel sonuç, skor, kullanıcı veya cihaz kimliği eklenmez.
+
+**Gerekçe ve sınırlar:** QR üretmek kolay, Universal Link/App Link açılışını
+kanıtlamak dış sistem işidir. Doğrulanmamış URL'yi karta basmak kırık edinim
+döngüsü ve yanıltıcı kabul üretir. Yerel fixture yalnız render, fail-closed
+sözleşme ve payload minimizasyonunu doğrular. Domain sahipliği, hosted dosyalar,
+iOS entitlement, Android intent filter, mağaza kimliği, fiziksel tarama ve
+uygulama açılışı ayrı kabul kapılarıdır; bunlar olmadan GROWTH G1 link maddesi
+tamamlanmış sayılmaz.

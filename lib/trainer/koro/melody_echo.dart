@@ -14,8 +14,12 @@ import '../../domain/lang.dart';
 import '../../infrastructure/audio/isolate_recording_pitch_worker.dart';
 import '../../infrastructure/audio/synthetic_melody_backend.dart';
 import '../app/scope.dart';
+import '../audio/trainer_audio.dart';
 import '../domain/music.dart';
+import '../domain/trainers.dart';
 import '../ui/kit.dart';
+import '../ui/motion.dart';
+import '../ui/round_streak.dart';
 import 'echo_end_detector.dart';
 import 'echo_trace_layout.dart';
 import 'melody_echo_levels.dart';
@@ -32,7 +36,11 @@ class MelodyEchoScreen extends StatefulWidget {
     this.worker,
     this.random,
     this.onRoundFinished,
+    this.examMode = false,
   });
+
+  /// Mock-exam station: no study aids (no slow listening).
+  final bool examMode;
   final MelodyReferenceBackend Function(DiagnosticMelodyReference)?
   backendFactory;
   final RecordingPitchWorker Function()? worker;
@@ -47,7 +55,25 @@ class MelodyEchoScreen extends StatefulWidget {
 
 /// Synthetic reference timing: 600 ms tones with 200 ms gaps.
 const _noteMs = 600, _slotMs = 800;
-const _responseWindow = Duration(seconds: 8);
+
+/// "Listen slowly" study playback: the same notes at half speed. It is a
+/// separate listening aid, never the attempt's reference, so the measured
+/// round, its window and level unlocks keep the normal tempo.
+const echoSlowFactor = 2.0;
+
+/// The current melody at [echoSlowFactor] slower, for listening only.
+SoundSpec slowEchoSpec(List<int> notes) => SoundSpec([
+  for (var i = 0; i < notes.length; i++)
+    ToneEvent(
+      i * _slotMs * echoSlowFactor / 1000,
+      _noteMs * echoSlowFactor / 1000,
+      [notes[i]],
+    ),
+]);
+
+/// Listening time: 8 s up to five notes, 9 s for six to eight (6.4 s of
+/// reference). Under the analyzer's 10 s recording limit either way.
+Duration _windowFor(int notes) => Duration(seconds: notes > 5 ? 9 : 8);
 
 class _MelodyEchoScreenState extends State<MelodyEchoScreen>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
@@ -65,6 +91,7 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
   int _level = 0;
   bool _started = false;
   bool _counted = false;
+  final RoundStreak _streak = RoundStreak();
   bool _reported = false;
 
   /// Whole octaves the melody is moved after a take sung an octave away, so
@@ -118,11 +145,23 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
     if (state != AppLifecycleState.resumed &&
         state != AppLifecycleState.inactive) {
       unawaited(_session?.cancel());
+      _stopSlow();
     }
+  }
+
+  /// The player a slow study playback started on, so leaving the screen (or
+  /// the app) stops it before any other screen opens the microphone.
+  TrainerAudio? _slowAudio;
+
+  void _stopSlow() {
+    final audio = _slowAudio;
+    _slowAudio = null;
+    if (audio != null) unawaited(audio.stop());
   }
 
   @override
   void dispose() {
+    _stopSlow();
     WidgetsBinding.instance.removeObserver(this);
     _tick.dispose();
     _live?.cancel();
@@ -178,7 +217,7 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
     final session = MelodySessionController(
       backend: backend,
       worker: widget.worker?.call() ?? IsolateRecordingPitchWorker(),
-      responseWindow: _responseWindow,
+      responseWindow: _windowFor(_notes.length),
     );
     session.addListener(_changed);
     return _session = session;
@@ -212,6 +251,7 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
         !outcome.needsRetry &&
         outcome.alignment != null) {
       _reported = true;
+      _streak.record(_passed(outcome));
       widget.onRoundFinished?.call();
     }
     if (outcome != null && !_counted && _passed(outcome)) {
@@ -226,7 +266,18 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
     setState(() {});
   }
 
+  /// Plays [slowEchoSpec] for study. Practice only: hidden on the exam route
+  /// and while a round is running.
+  void _listenSlowly() {
+    if (_notes.isEmpty) return;
+    final audio = _slowAudio = TrainerScope.read(context).audio;
+    unawaited(audio.play(slowEchoSpec(_notes)));
+  }
+
   Future<void> _go() async {
+    // A study playback must never be heard by the microphone.
+    await TrainerScope.read(context).audio.stop();
+    if (!mounted) return;
     final s = _session ?? await _open();
     if (!mounted || !s.canStart) return;
     setState(() {
@@ -312,12 +363,33 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
                     animation: _tick,
                     builder: (context, _) => Column(
                       children: [
-                        Tag(
-                          tr(
-                            'SEVİYE ${_level + 1}/${echoLevels.length} · ${echoLevels[_level].title.toUpperCase()}',
-                            'LEVEL ${_level + 1}/${echoLevels.length} · ${echoLevels[_level].title.toUpperCase()}',
-                          ),
-                          color: TC.koro,
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          runSpacing: 6,
+                          children: [
+                            Tag(
+                              tr(
+                                'SEVİYE ${_level + 1}/${echoLevels.length} · ${echoLevels[_level].title.toUpperCase()}',
+                                'LEVEL ${_level + 1}/${echoLevels.length} · ${echoLevels[_level].title.toUpperCase()}',
+                              ),
+                              color: TC.koro,
+                            ),
+                            // DESIGN-23b: the compact streak pill, as in
+                            // the quiz and clap rhythm.
+                            if (outcome != null &&
+                                _streak.active &&
+                                _passed(outcome))
+                              PopIn(
+                                key: ValueKey('echo_streak_${_streak.count}'),
+                                child: StreakChip(
+                                  key: const Key('echo_streak'),
+                                  count: _streak.count,
+                                  percent: ratioPercent(_ratio(outcome)!),
+                                ),
+                              ),
+                          ],
                         ),
                         const SizedBox(height: 10),
                         Text(
@@ -357,7 +429,9 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
                           ProgressBar(
                             value:
                                 (_phaseClock.elapsedMilliseconds /
-                                        _responseWindow.inMilliseconds)
+                                        _windowFor(
+                                          _notes.length,
+                                        ).inMilliseconds)
                                     .clamp(0.0, 1.0),
                             color: TC.koro,
                             height: 10,
@@ -403,8 +477,24 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
     return i;
   }
 
-  static bool _passed(MelodySessionOutcome o) =>
-      !o.needsRetry && o.alignment?.wholeSequenceCorrect == true;
+  /// Share of the melody sung right: correct notes over every step of the
+  /// alignment (missing, wrong pitch, wrong octave and extra notes count
+  /// against it). Null when there is no usable alignment.
+  static double? _ratio(MelodySessionOutcome o) {
+    final a = o.alignment;
+    if (o.needsRetry || a == null || a.status != PitchSequenceStatus.aligned) {
+      return null;
+    }
+    return roundRatio(
+      right: a.count(PitchSequenceStepKind.correct),
+      expected: a.steps.length,
+    );
+  }
+
+  /// The learner's success bar (Settings); at 100 % every note must be
+  /// right, the original whole-sequence rule. A wrong octave never counts.
+  bool _passed(MelodySessionOutcome o) =>
+      meetsPassBar(_ratio(o), TrainerScope.read(context).store.passPercent);
 
   String _title(
     SingleToneSessionPhase phase,
@@ -561,6 +651,24 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
     }
     final ready = s == null || s.canStart;
     if (!ready) return const [];
+    return [..._roundButtons(s, outcome), ..._slowLink()];
+  }
+
+  /// Study aid only off the exam route; a measured round never uses it.
+  List<Widget> _slowLink() => widget.examMode || _notes.isEmpty
+      ? const []
+      : [
+          TextLink(
+            tr('Yavaş dinle', 'Listen slowly'),
+            key: const Key('echo_slow'),
+            onTap: _listenSlowly,
+          ),
+        ];
+
+  List<Widget> _roundButtons(
+    MelodySessionController? s,
+    MelodySessionOutcome? outcome,
+  ) {
     if (!_started) {
       return [
         BigButton(
@@ -858,10 +966,10 @@ class _EchoPainter extends CustomPainter {
       head,
       12,
       Paint()
-        ..color = (ok ? TC.sun : TC.koro).withValues(alpha: 0.5)
+        ..color = (ok ? TC.sunInk : TC.koro).withValues(alpha: 0.5)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
     );
-    canvas.drawCircle(head, 7, Paint()..color = ok ? TC.sun : TC.koro);
+    canvas.drawCircle(head, 7, Paint()..color = ok ? TC.sunInk : TC.koro);
     canvas.drawCircle(
       head,
       7,

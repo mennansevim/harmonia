@@ -7,6 +7,7 @@ final class HumanReviewAssignment {
   HumanReviewAssignment({
     required String id,
     required String requestToken,
+    required String recordingToken,
     required String educatorToken,
     required String qualificationToken,
     required this.assignedAt,
@@ -14,6 +15,7 @@ final class HumanReviewAssignment {
     this.revokedAt,
   }) : id = _token(id),
        requestToken = _token(requestToken),
+       recordingToken = _token(recordingToken),
        educatorToken = _token(educatorToken),
        qualificationToken = _token(qualificationToken) {
     _requireUtc(assignedAt, 'assignedAt');
@@ -31,6 +33,7 @@ final class HumanReviewAssignment {
 
   final String id;
   final String requestToken;
+  final String recordingToken;
   final String educatorToken;
   final String qualificationToken;
   final DateTime assignedAt;

@@ -25,7 +25,12 @@ class SingleToneSessionScreen extends StatefulWidget {
     this.backend,
     this.worker,
     this.permissionRecovery,
+    this.onRoundFinished,
   });
+
+  /// Called once when a round reaches its finished phase (a round was done,
+  /// not necessarily measured as right). Used by the mock exam station.
+  final VoidCallback? onRoundFinished;
   final AudioLabBackend? backend;
   final RecordingPitchWorker? worker;
   final MicrophonePermissionRecovery? permissionRecovery;
@@ -38,6 +43,13 @@ class _SingleToneSessionScreenState extends State<SingleToneSessionScreen>
     with WidgetsBindingObserver {
   late final SingleToneSessionController session;
   bool _showDetails = false;
+  bool _reported = false;
+
+  void _onSession() {
+    if (_reported || session.phase != SingleToneSessionPhase.finished) return;
+    _reported = true;
+    widget.onRoundFinished?.call();
+  }
 
   @override
   void initState() {
@@ -46,7 +58,7 @@ class _SingleToneSessionScreenState extends State<SingleToneSessionScreen>
       backend: widget.backend ?? PluginAudioLabBackend(),
       worker: widget.worker ?? IsolateRecordingPitchWorker(),
       targetHz: 261.63,
-    );
+    )..addListener(_onSession);
     WidgetsBinding.instance.addObserver(this);
   }
 

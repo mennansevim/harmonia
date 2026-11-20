@@ -7,6 +7,9 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000001', 'sef@t'),
   ('00000000-0000-0000-0000-000000000002', 'yeni@t'),
   ('00000000-0000-0000-0000-000000000003', 'baska@t');
+-- CONSENT-01: choir create/join needs a declared adult (or parent consent).
+insert into account_age (user_id, birth_year, status)
+  select id, 1990, 'not_required' from auth.users on conflict do nothing;
 
 create function pg_temp.as_user(n int) returns void language sql as $$
   select set_config('role', 'authenticated', true),

@@ -9,16 +9,25 @@ import '../../infrastructure/storage/json_file_store.dart';
 import '../audio/synth.dart';
 import '../domain/curriculum.dart';
 import '../domain/music.dart';
+import '../domain/pro_plan.dart';
 import '../domain/review_memory.dart';
 import '../domain/trainers.dart';
 import '../home/daily_route.dart';
 import '../koro/range_score.dart' show rangeScoreModelVersion;
+import '../ui/round_streak.dart' show passPercentChoices;
+import '../../domain/lang.dart' show Lang;
 
 /// Where the local document lives. Tests use [MemoryTrainerPersistence].
 abstract interface class TrainerPersistence {
   Future<Map<String, Object?>?> read();
   Future<void> write(Map<String, Object?> document);
+
+  /// Removes the document and any copy set aside by [setAside].
   Future<void> delete();
+
+  /// Moves an unreadable document out of the way without destroying it, so
+  /// the learner can start over and the old file can still be recovered.
+  Future<void> setAside();
 }
 
 class FileTrainerPersistence implements TrainerPersistence {
@@ -29,18 +38,32 @@ class FileTrainerPersistence implements TrainerPersistence {
   Future<void> write(Map<String, Object?> document) => _store.write(document);
   @override
   Future<void> delete() => _store.delete();
+  @override
+  Future<void> setAside() => _store.setAside();
 }
 
 class MemoryTrainerPersistence implements TrainerPersistence {
   MemoryTrainerPersistence([this.document]);
   Map<String, Object?>? document;
+
+  /// The document moved away by [setAside], if any.
+  Map<String, Object?>? aside;
   @override
   Future<Map<String, Object?>?> read() async => document;
   @override
   Future<void> write(Map<String, Object?> document) async =>
       this.document = document;
   @override
-  Future<void> delete() async => document = null;
+  Future<void> delete() async {
+    document = null;
+    aside = null;
+  }
+
+  @override
+  Future<void> setAside() async {
+    aside = document;
+    document = null;
+  }
 }
 
 class NodeProgress {
@@ -121,6 +144,11 @@ class TrainerStore extends ChangeNotifier {
   DateTime get now => _clock();
 
   bool loaded = false;
+
+  /// The stored document exists but could not be read. While this is set
+  /// nothing is written: a save would replace the learner's progress with
+  /// an empty start. The app shows a recovery screen ([load] again, or
+  /// [startFresh]) instead of onboarding.
   bool loadFailed = false;
 
   // Onboarding and setup.
@@ -164,6 +192,11 @@ class TrainerStore extends ChangeNotifier {
   /// Short interface sounds (taps, choices, steps). Never reference pitches.
   bool uiSounds = true;
 
+  /// Shows the helper character (the bird) in lessons and feedback. Off
+  /// removes it everywhere; saves without the key keep it on. Separate from
+  /// the system's reduce-motion choice.
+  bool showMascot = true;
+
   // Progress.
   final Map<String, NodeProgress> nodes = {};
   final Map<String, Map<String, ItemStat>> stats = {};
@@ -184,6 +217,13 @@ class TrainerStore extends ChangeNotifier {
   final Map<String, DayActivity> days = {};
   int xp = 0;
   String? lastTrainer;
+
+  /// STRAT-03: which half of the app the shell shows. 'choir' opens the
+  /// choir mode with its own bottom bar; anything else is voice training.
+  String appMode = 'voice';
+
+  /// The choir the choir mode last showed (a choir id), if any.
+  String? choirModeId;
 
   /// Choir part the learner picked (VoicePart.name), null = not chosen.
   String? voicePart;
@@ -208,6 +248,9 @@ class TrainerStore extends ChangeNotifier {
   /// feeds XP, streak, mastery or history.
   int melodyEchoLevel = 0;
 
+  /// Rhythm echo ladder level reached (0-based). Practice progress only.
+  int rhythmEchoLevel = 0;
+
   /// Clap-back rhythm reached (0-based, easy to hard). Practice progress only.
   int clapLevel = 0;
 
@@ -216,8 +259,18 @@ class TrainerStore extends ChangeNotifier {
   /// `clapStyle`, which saved 0 even for learners who never picked.
   String? clapLook;
 
-  /// App language picked in Settings: 'tr', 'en', or null for the device's.
+  /// Success bar for the koro exercises, in percent of the round's events
+  /// (claps, melody notes) that must be right. Picked in Settings; 100 keeps
+  /// the original rule (every event right, nothing extra). Practice only.
+  int passPercent = 100;
+
+  /// App language picked in Settings: one of [Lang.supported], or null for
+  /// the device's.
   String? language;
+
+  /// Dark appearance picked in Settings (DESIGN-22). Off: the light sky
+  /// palette, the default.
+  bool darkMode = false;
 
   /// Day key of the last finished breathing guide. Self-paced and unmeasured:
   /// it ticks today's route step only, never streak, XP or mastery.
@@ -228,12 +281,14 @@ class TrainerStore extends ChangeNotifier {
     save();
   }
 
-  /// Today's route for the stored goal and minutes, echo step included.
+  /// Today's route for the stored goals and minutes, echo step included.
+  /// With several goals, today belongs to one of them (GOAL-MULTI-01).
   DailyRoute get route => routeFor(
     answers,
     dailyMinutes,
     lastEcho: echoLast,
     echoDoneToday: echoedToday,
+    today: now,
   );
 
   /// Last finished echo exercise (exam route, P4): its kind and day key.
@@ -245,6 +300,15 @@ class TrainerStore extends ChangeNotifier {
   void markEchoDone(EchoStep kind) {
     echoLast = kind;
     echoDay = dayKey(now);
+    save();
+  }
+
+  /// Day key of the last finished voice step (a full voice-count round or a
+  /// measured range). "Done", not "measured": it ticks the route step only.
+  String? voiceDay;
+  bool get voicedToday => voiceDay == dayKey(now);
+  void markVoiceDone() {
+    voiceDay = dayKey(now);
     save();
   }
 
@@ -266,6 +330,8 @@ class TrainerStore extends ChangeNotifier {
   /// Serialised, coalesced writes so rapid answers never interleave.
   void save() {
     notifyListeners();
+    // Never write over a document that could not be read.
+    if (loadFailed) return;
     _dirty = true;
     _pending ??= _flush();
   }
@@ -291,9 +357,26 @@ class TrainerStore extends ChangeNotifier {
     }
   }
 
+  /// Starts with an empty document after a failed [load]. The unreadable
+  /// file is moved aside, not deleted; "delete my data" ([resetAll]) removes
+  /// it. Throws when the file cannot be moved, leaving [loadFailed] set.
+  Future<void> startFresh() async {
+    if (!loadFailed) return;
+    await _persistence.setAside();
+    loadFailed = false;
+    notifyListeners();
+  }
+
+  /// Tells listeners that the clock moved on (the app came back on another
+  /// day): today's steps, the streak and due cards all read [now].
+  void clockMoved() {
+    if (loaded) notifyListeners();
+  }
+
   Future<void> resetAll() async {
     await flush();
     await _persistence.delete();
+    loadFailed = false;
     onboardingDone = false;
     setupDone = false;
     answers.clear();
@@ -309,24 +392,31 @@ class TrainerStore extends ChangeNotifier {
     hintsPromptShown = false;
     notifications = false;
     uiSounds = true;
+    showMascot = true;
     nodes.clear();
     gateAttempts.clear();
     stats.clear();
     days.clear();
     xp = 0;
     lastTrainer = null;
+    appMode = 'voice';
+    choirModeId = null;
     voicePart = null;
     seenTrainerSheets.clear();
     lastStreakCelebrated = null;
     koroRange = null;
     rangeScores.clear();
     melodyEchoLevel = 0;
+    rhythmEchoLevel = 0;
     clapLevel = 0;
     clapLook = null;
+    passPercent = 100;
     breathDay = null;
     echoLast = null;
     echoDay = null;
+    voiceDay = null;
     language = null;
+    darkMode = false;
     memory.clear();
     reviewDay = null;
     practiceMinutes.clear();
@@ -347,6 +437,43 @@ class TrainerStore extends ChangeNotifier {
     if (i <= 0 || node.isGate) return true;
     return isComplete(path.nodes[i - 1].id);
   }
+
+  /// Whether the Premium locks are shown. Follows [ProPlan.gateEnabled]
+  /// (off); tests turn it on to exercise the locked screens. Not stored.
+  @visibleForTesting
+  bool proGate = ProPlan.gateEnabled;
+
+  ValueListenable<bool>? _premium;
+
+  /// Connects the server-verified Premium entitlement (PAY-03,
+  /// `PremiumEntitlement`); null disconnects it. Changes rebuild listeners
+  /// but are never saved.
+  void attachPremium(ValueListenable<bool>? source) {
+    if (identical(source, _premium)) return;
+    _premium?.removeListener(notifyListeners);
+    _premium = source;
+    if (source == null) return; // Detaching while the app closes.
+    source.addListener(notifyListeners);
+    notifyListeners();
+  }
+
+  /// Premium as the server verified it (`my_entitlement()`), held in memory
+  /// only; false without a server, signed out, or until the server answers.
+  /// Deliberately not a stored flag: a local boolean would be a forgeable
+  /// entitlement (PAY-02).
+  bool get hasPro => _premium?.value ?? false;
+
+  /// A lesson past the free stage that this learner cannot open. Lessons
+  /// already completed stay open, and unlike [isUnlocked] this also covers
+  /// checkpoints and the final rehearsal.
+  bool isProLocked(LessonNode node) =>
+      !isComplete(node.id) &&
+      ProPlan.isLocked(
+        ProFeature.lessonPath,
+        level: ProPlan.lessonStage(node),
+        hasPro: hasPro,
+        gate: proGate,
+      );
 
   LessonNode? nextNode(TrainerKind trainer) {
     final path = trainerPaths[trainer]!;
@@ -510,7 +637,9 @@ class TrainerStore extends ChangeNotifier {
   /// Consecutive active days ending today (or yesterday if not yet today).
   int get streak {
     var cursor = DateTime(now.year, now.month, now.day);
-    if (!days.containsKey(dayKey(cursor))) {
+    // Today may hold a session without questions (a voice-count round):
+    // that must not hide a run that reached yesterday.
+    if (!activeOn(cursor)) {
       cursor = cursor.subtract(const Duration(days: 1));
     }
     var count = 0;
@@ -576,6 +705,7 @@ class TrainerStore extends ChangeNotifier {
       'hintsPromptShown': hintsPromptShown,
       'notifications': notifications,
       'uiSounds': uiSounds,
+      'showMascot': showMascot,
     },
     'nodes': {for (final e in nodes.entries) e.key: e.value.toJson()},
     'gateAttempts': {
@@ -600,6 +730,8 @@ class TrainerStore extends ChangeNotifier {
     },
     'xp': xp,
     'lastTrainer': lastTrainer,
+    'appMode': appMode,
+    'choirModeId': choirModeId,
     'voicePart': voicePart,
     'seenSheets': seenTrainerSheets.toList(),
     'lastStreakCelebrated': lastStreakCelebrated,
@@ -607,12 +739,16 @@ class TrainerStore extends ChangeNotifier {
     'rangeScores': rangeScores,
     'rangeScoreModel': rangeScoreModelVersion,
     'melodyEchoLevel': melodyEchoLevel,
+    'rhythmEchoLevel': rhythmEchoLevel,
     'clapLevel': clapLevel,
     'clapLook': clapLook,
+    'passPercent': passPercent,
     'breathDay': breathDay,
     'echoLast': echoLast?.id,
     'echoDay': echoDay,
+    'voiceDay': voiceDay,
     'language': language,
+    'darkMode': darkMode,
     'memoryModel': memoryModelVersion,
     'memory': {
       for (final t in memory.entries)
@@ -653,6 +789,7 @@ class TrainerStore extends ChangeNotifier {
     hintsPromptShown = get<bool>(prefs, 'hintsPromptShown') ?? false;
     notifications = get<bool>(prefs, 'notifications') ?? false;
     uiSounds = get<bool>(prefs, 'uiSounds') ?? true;
+    showMascot = get<bool>(prefs, 'showMascot') ?? true;
     nodes.clear();
     (get<Map<String, Object?>>(doc, 'nodes') ?? const {}).forEach((k, v) {
       if (v is Map<String, Object?>) {
@@ -717,6 +854,8 @@ class TrainerStore extends ChangeNotifier {
     });
     xp = get<int>(doc, 'xp') ?? 0;
     lastTrainer = get<String>(doc, 'lastTrainer');
+    appMode = get<String>(doc, 'appMode') == 'choir' ? 'choir' : 'voice';
+    choirModeId = get<String>(doc, 'choirModeId');
     voicePart =
         VoicePart.values.asNameMap().containsKey(get<String>(doc, 'voicePart'))
         ? get<String>(doc, 'voicePart')
@@ -741,11 +880,16 @@ class TrainerStore extends ChangeNotifier {
             .take(maxRangeScores),
       );
     melodyEchoLevel = (get<int>(doc, 'melodyEchoLevel') ?? 0).clamp(0, 99);
+    rhythmEchoLevel = (get<int>(doc, 'rhythmEchoLevel') ?? 0).clamp(0, 99);
     clapLevel = (get<int>(doc, 'clapLevel') ?? 0).clamp(0, 99);
     clapLook = get<String>(doc, 'clapLook');
+    passPercent = passPercentChoices.contains(get<int>(doc, 'passPercent'))
+        ? get<int>(doc, 'passPercent')!
+        : 100;
     breathDay = get<String>(doc, 'breathDay');
     echoLast = EchoStepInfo.fromId(get<String>(doc, 'echoLast'));
     echoDay = get<String>(doc, 'echoDay');
+    voiceDay = get<String>(doc, 'voiceDay');
     memory.clear();
     // Another model version's half-lives mean something else: start over
     // rather than reinterpret them.
@@ -784,6 +928,7 @@ class TrainerStore extends ChangeNotifier {
       }
     }
     final lang = get<String>(doc, 'language');
-    language = lang == 'tr' || lang == 'en' ? lang : null;
+    language = lang != null && Lang.supported.contains(lang) ? lang : null;
+    darkMode = get<bool>(doc, 'darkMode') ?? false;
   }
 }

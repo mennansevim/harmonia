@@ -13,15 +13,17 @@ import '../ui/celebration.dart';
 import '../ui/kit.dart';
 import '../ui/motion.dart';
 import '../../domain/lang.dart';
+import '../ui/mascot_catalog.dart';
 
 /// How the first run ends (PLACE-01).
-enum ObExit { home, lesson, placement }
+enum ObExit { home, range, lesson, placement }
 
 /// Vocalart's short first run (WIDE-01, UX-MOTION-01, PLACE-01): welcome →
-/// name → goal → level → daily minutes → first session or placement. A guide orb talks the learner
+/// name → goal → level → daily minutes → range, first session or placement. A guide orb talks the learner
 /// through each step; letters, choices and steps answer with short notes.
-/// The name is optional and stays on this device. Microphone check, range measurement and the reminder come later,
-/// when they are first useful (Settings, Exercises, Today). Choir membership
+/// The name is optional and stays on this device. The range hook is offered
+/// after setup, but microphone permission remains behind its explicit Start
+/// action. The reminder comes later, after the first practice. Choir membership
 /// is a context next to the goal, not a goal of its own (ADR-035). The
 /// current step is persisted so a killed app resumes there.
 class OnboardingFlow extends StatefulWidget {
@@ -86,14 +88,18 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
 
   void _pickGoal(PracticeGoal goal) {
     final store = TrainerScope.of(context).store;
-    uiFeedback(
-      context,
-      store.answers['goal'] == goal.id ? UiCue.tap : UiCue.select,
-    );
-    store.answers['goal'] = goal.id;
+    // Several goals may be chosen (GOAL-MULTI-01): a tap adds one at the
+    // end or takes it out. The order is the weight; the first is the main.
+    final goals = goalsFrom(store.answers);
+    final adding = !goals.remove(goal);
+    if (adding) goals.add(goal);
+    uiFeedback(context, adding ? UiCue.select : UiCue.deselect);
+    writeGoals(store.answers, goals, day: dayKey(store.now));
     // Rehearsal prep implies a choir; the box stays visible and can be
     // cleared.
-    if (goal == PracticeGoal.choir && !store.inChoir) _setChoir(store, true);
+    if (adding && goal == PracticeGoal.choir && !store.inChoir) {
+      _setChoir(store, true);
+    }
     store.save();
     setState(() {});
   }
@@ -149,16 +155,90 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     widget.onFinished(exit);
   }
 
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: TC.canvas,
-    body: SafeArea(
-      child: StepSwitcher(
-        forward: _forward,
-        child: KeyedSubtree(key: ValueKey(_step), child: _page()),
+  /// Question steps share a header that stays while their pages slide:
+  /// back, progress and the bird asking the question (MASCOT-07).
+  bool get _question => _step != Ob.welcome && _step != Ob.ready;
+
+  /// What the bird says on each question step.
+  String _guide(TrainerStore store) {
+    final name = store.username.trim();
+    return switch (_step) {
+      Ob.name => tr(
+        'Merhaba! Ben ses rehberin. Önce tanışalım.',
+        'Hi! I\'m your voice guide. Let\'s meet first.',
       ),
-    ),
-  );
+      Ob.goal =>
+        name.isEmpty
+            ? tr(
+                'Bugünkü çalışmanı hedefine göre kuracağım.',
+                'I\'ll build today\'s session around your goal.',
+              )
+            : tr(
+                'Tanıştığımıza sevindim, $name! Çalışmanı hedefine göre kuracağım.',
+                'Nice to meet you, $name! I\'ll build your session around your goal.',
+              ),
+      Ob.level => tr(
+        'Bildiklerini tekrar ettirmeyeyim; nereden başladığını söyle.',
+        'I won\'t make you repeat what you know; tell me where you start.',
+      ),
+      _ => tr(
+        'Az ama her gün, çok ama seyrekten iyidir. Sonra değiştirebilirsin.',
+        'A little every day beats a lot now and then. You can change it later.',
+      ),
+    };
+  }
+
+  /// The bird's pose per step: it waves hello, gets to work on the plan,
+  /// listens to where the learner is, and cheers the daily habit on.
+  MascotState get _pose => switch (_step) {
+    Ob.name => MascotState.welcome,
+    Ob.goal => MascotState.lessonStart,
+    Ob.level => MascotState.listening,
+    _ => MascotState.encourage,
+  };
+
+  /// The learner's latest answer on this step: a change bumps the bird.
+  Object? _reaction(TrainerStore store) => switch (_step) {
+    Ob.goal => goalsFrom(store.answers).join(','),
+    Ob.level => store.answers['level'],
+    Ob.minutes => store.dailyMinutes,
+    _ => null,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final store = TrainerScope.of(context).store;
+    return Scaffold(
+      backgroundColor: TC.canvas,
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_question) ...[
+              _ObHeader(step: _step, onBack: _back),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+                child: Entrance(
+                  child: MascotSpeaker(
+                    key: const Key('ob_speaker'),
+                    message: _guide(store),
+                    state: _pose,
+                    react: _reaction(store),
+                  ),
+                ),
+              ),
+            ],
+            Expanded(
+              child: StepSwitcher(
+                forward: _forward,
+                child: KeyedSubtree(key: ValueKey(_step), child: _page()),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _page() {
     final store = TrainerScope.of(context).store;
@@ -172,9 +252,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
         },
       ),
       Ob.name => _NameStep(
-        step: _step,
         initial: store.username,
-        onBack: _back,
         onDone: (name) {
           store.username = name;
           store.save();
@@ -182,38 +260,24 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
         },
       ),
       Ob.goal => _GoalStep(
-        step: _step,
-        name: store.username.trim(),
-        goal: PracticeGoalInfo.fromId(store.answers['goal']),
+        goals: goalsFrom(store.answers),
         inChoir: store.inChoir,
-        onBack: _back,
         onNext: _next,
         onGoal: _pickGoal,
         onChoir: (on) => _setChoir(store, on),
       ),
       Ob.level => _LevelStep(
-        step: _step,
         level: ExperienceLevelInfo.fromId(store.answers['level']),
-        onBack: _back,
         onNext: _next,
         onLevel: _pickLevel,
       ),
       Ob.minutes => _Frame(
-        step: _step,
-        onBack: _back,
         onNext: _next,
-        guide: tr(
-          'Az ama her gün, çok ama seyrekten iyidir. Sonra değiştirebilirsin.',
-          'A little every day beats a lot now and then. You can change it later.',
-        ),
         title: tr(
           'Günde kaç dakika ayırabilirsin?',
           'How many minutes a day can you spare?',
         ),
-        subtitle: tr(
-          'Kısa ama her gün çalışmak, uzun ama seyrek çalışmaktan iyidir.',
-          'A little every day beats a lot now and then.',
-        ),
+        // No subtitle: the bird already says why a little daily is better.
         child: Wrap(
           spacing: 10,
           runSpacing: 10,
@@ -231,11 +295,11 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                     labelStyle: TextStyle(
                       fontWeight: FontWeight.w800,
                       fontSize: 16,
-                      color: store.dailyMinutes == m ? Colors.white : TC.ink,
+                      color: store.dailyMinutes == m ? TC.onSun : TC.ink,
                     ),
-                    selectedColor: TC.primary,
-                    backgroundColor: Colors.white,
-                    side: const BorderSide(color: TC.line),
+                    selectedColor: TC.sun,
+                    backgroundColor: TC.card,
+                    side: BorderSide(color: TC.line),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 10,
@@ -254,6 +318,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
         ),
       ),
       Ob.ready => _Ready(
+        onRange: () => _finish(ObExit.range),
         onBegin: () => _finish(ObExit.lesson),
         onLater: () => _finish(ObExit.home),
         onPlacement: () => _finish(ObExit.placement),
@@ -262,83 +327,85 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   }
 }
 
-/// Shared page frame: progress, the guide's line, title, scrollable body
-/// that arrives in a stagger, and the continue button.
-class _Frame extends StatelessWidget {
-  const _Frame({
-    required this.step,
-    required this.onBack,
-    required this.title,
-    required this.child,
-    this.guide,
-    this.subtitle,
-    this.onNext,
-    this.nextLabel,
-  });
+/// Back arrow and step progress above the question steps. It stays while
+/// the pages slide; the segment for a step fills as the step arrives.
+class _ObHeader extends StatelessWidget {
+  const _ObHeader({required this.step, required this.onBack});
   final Ob step;
   final VoidCallback onBack;
-  final String title;
-  final String? guide;
-  final String? subtitle;
-  final Widget child;
-  final VoidCallback? onNext;
-  final String? nextLabel;
 
   /// Steps between welcome and ready: name, goal, level and minutes.
   static const _count = 4;
 
   @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+    child: Row(
+      children: [
+        BackSquare(onTap: onBack),
+        const SizedBox(width: 14),
+        for (var i = 0; i < _count; i++)
+          Expanded(
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 2),
+              height: 5,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: TC.line,
+                borderRadius: BorderRadius.circular(3),
+              ),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(end: i < step.index ? 1 : 0),
+                duration: ResoniaMotion.reduced(context)
+                    ? Duration.zero
+                    : Motion.step,
+                curve: Motion.curve,
+                builder: (context, v, _) => FractionallySizedBox(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: v,
+                  child: ColoredBox(color: TC.sun),
+                ),
+              ),
+            ),
+          ),
+        const SizedBox(width: 10),
+        Text('${step.index}/$_count', style: TT.small),
+      ],
+    ),
+  );
+}
+
+/// Shared page of a question step: the question the bird asks, the body
+/// that arrives in a stagger, and the continue button.
+class _Frame extends StatelessWidget {
+  const _Frame({
+    required this.title,
+    required this.child,
+    this.subtitle,
+    this.onNext,
+    this.nextLabel,
+  });
+  final String title;
+  final String? subtitle;
+  final Widget child;
+  final VoidCallback? onNext;
+  final String? nextLabel;
+
+  @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-        child: Row(
-          children: [
-            BackSquare(onTap: onBack),
-            const SizedBox(width: 14),
-            for (var i = 0; i < _count; i++)
-              Expanded(
-                child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 2),
-                  height: 5,
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(
-                    color: TC.line,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                  // The segment for this step fills as the step arrives.
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween(
-                      begin: i < step.index - 1 ? 1 : 0,
-                      end: i < step.index ? 1 : 0,
-                    ),
-                    duration: ResoniaMotion.reduced(context)
-                        ? Duration.zero
-                        : Motion.step,
-                    curve: Motion.curve,
-                    builder: (context, v, _) => FractionallySizedBox(
-                      alignment: Alignment.centerLeft,
-                      widthFactor: v,
-                      child: const ColoredBox(color: TC.primary),
-                    ),
-                  ),
-                ),
-              ),
-            const SizedBox(width: 10),
-            Text('${step.index}/$_count', style: TT.small),
-          ],
-        ),
-      ),
       Expanded(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
           children: [
-            if (guide != null) ...[
-              GuideBubble(key: ValueKey(guide), message: guide!),
-              const SizedBox(height: 18),
-            ],
-            Entrance(child: Text(title, style: TT.h2)),
+            // The bird's question: a large title under its line.
+            Entrance(
+              child: Text(
+                title,
+                style: TT.display.copyWith(fontSize: 30, height: 1.2),
+              ),
+            ),
             if (subtitle != null) ...[
               const SizedBox(height: 6),
               Entrance(index: 1, child: Text(subtitle!, style: TT.body)),
@@ -368,16 +435,8 @@ class _Welcome extends StatefulWidget {
 }
 
 class _WelcomeState extends State<_Welcome> {
-  bool _greeted = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_greeted) return;
-    _greeted = true;
-    // The notes around the orb pop in to a light rising run.
-    uiCue(context, UiCue.hello);
-  }
+  // The welcome is silent: the bird waves, it never whistles (user
+  // decision 2026-11-20).
 
   /// The seven note names in the learner's language.
   static List<String> get _notes => Lang.en
@@ -393,7 +452,21 @@ class _WelcomeState extends State<_Welcome> {
         children: [
           const Align(alignment: Alignment.centerRight, child: _LanguagePick()),
           const Spacer(),
-          Center(child: FloatingNotes(labels: _notes, size: 190)),
+          // MASCOT-07: the bird opens the app with a wave, as the one who
+          // will ask every question next. Without the helper the note orb.
+          Center(
+            child: mascotEnabled(context)
+                ? const PopIn(
+                    child: MascotView(
+                      MascotState.welcome,
+                      key: Key('ob_welcome_bird'),
+                      size: 170,
+                      badge: true,
+                      playClip: true,
+                    ),
+                  )
+                : FloatingNotes(labels: _notes, size: 190),
+          ),
           const SizedBox(height: 18),
           Entrance(
             index: 2,
@@ -402,13 +475,7 @@ class _WelcomeState extends State<_Welcome> {
                 'Sesini ve kulağını\nher gün geliştir',
                 'Grow your voice\nand ear every day',
               ),
-              style: TextStyle(
-                fontFamily: 'Lora',
-                fontSize: 34,
-                height: 1.1,
-                fontWeight: FontWeight.w400,
-                color: TC.ink,
-              ),
+              style: TT.serifTitle.copyWith(fontSize: 32, height: 1.1),
             ),
           ),
           const SizedBox(height: 10),
@@ -481,6 +548,7 @@ class _WelcomeState extends State<_Welcome> {
           BigButton(
             key: const Key('get_started'),
             label: tr('Başlayalım', 'Get started'),
+            color: TC.sun,
             chevron: true,
             onPressed: widget.onStart,
           ),
@@ -528,11 +596,11 @@ class _LanguagePick extends StatelessWidget {
                 showCheckmark: false,
                 labelStyle: TextStyle(
                   fontWeight: FontWeight.w700,
-                  color: current == code ? Colors.white : TC.ink,
+                  color: current == code ? TC.onSun : TC.ink,
                 ),
-                selectedColor: TC.primary,
+                selectedColor: TC.sun,
                 backgroundColor: TC.card,
-                side: const BorderSide(color: TC.line),
+                side: BorderSide(color: TC.line),
                 onSelected: (_) {
                   if (store.language == code) return;
                   uiFeedback(context, UiCue.select);
@@ -550,15 +618,8 @@ class _LanguagePick extends StatelessWidget {
 /// Optional first name. Each letter becomes a note tile that pops in with
 /// the next note of a pentatonic run, so typing a name plays a little tune.
 class _NameStep extends StatefulWidget {
-  const _NameStep({
-    required this.step,
-    required this.initial,
-    required this.onBack,
-    required this.onDone,
-  });
-  final Ob step;
+  const _NameStep({required this.initial, required this.onDone});
   final String initial;
-  final VoidCallback onBack;
   final ValueChanged<String> onDone;
 
   /// Longest stored name; longer input is cut at the field.
@@ -595,14 +656,8 @@ class _NameStepState extends State<_NameStep> {
   Widget build(BuildContext context) {
     final empty = _text.text.trim().isEmpty;
     return _Frame(
-      step: widget.step,
-      onBack: widget.onBack,
       onNext: _done,
       nextLabel: empty ? tr('Şimdilik atla', 'Skip for now') : null,
-      guide: tr(
-        'Merhaba! Ben ses rehberin. Önce tanışalım.',
-        'Hi! I\'m your voice guide. Let\'s meet first.',
-      ),
       title: tr('Sana nasıl seslenelim?', 'What should we call you?'),
       subtitle: tr(
         'İstersen boş bırak. Adın yalnız bu cihazda kalır.',
@@ -631,15 +686,15 @@ class _NameStepState extends State<_NameStep> {
                 fillColor: TC.card,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: TC.line),
+                  borderSide: BorderSide(color: TC.line),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: TC.line),
+                  borderSide: BorderSide(color: TC.line),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: TC.primary, width: 2),
+                  borderSide: BorderSide(color: TC.primary, width: 2),
                 ),
               ),
               onChanged: _changed,
@@ -656,23 +711,28 @@ class _NameStepState extends State<_NameStep> {
 
 class _GoalStep extends StatelessWidget {
   const _GoalStep({
-    required this.step,
-    required this.name,
-    required this.goal,
+    required this.goals,
     required this.inChoir,
-    required this.onBack,
     required this.onNext,
     required this.onGoal,
     required this.onChoir,
   });
-  final Ob step;
-  final String name;
-  final PracticeGoal? goal;
+
+  /// Chosen goals in the order they were picked; the first is the main one.
+  final List<PracticeGoal> goals;
   final bool inChoir;
-  final VoidCallback onBack;
   final VoidCallback onNext;
   final ValueChanged<PracticeGoal> onGoal;
   final ValueChanged<bool> onChoir;
+
+  /// "Main goal" / "2nd goal" for a chosen goal; null when not chosen.
+  String? _rank(PracticeGoal g) {
+    final i = goals.indexOf(g);
+    if (i < 0) return null;
+    return i == 0
+        ? tr('Ana hedef', 'Main goal')
+        : tr('${i + 1}. hedef', 'Goal ${i + 1}');
+  }
 
   static IconData _icon(PracticeGoal g) => switch (g) {
     PracticeGoal.beginner => Ic.sprout,
@@ -685,49 +745,39 @@ class _GoalStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _Frame(
-    step: step,
-    onBack: onBack,
-    onNext: goal == null ? null : onNext,
-    guide: name.isEmpty
-        ? tr(
-            'Bugünkü çalışmanı hedefine göre kuracağım.',
-            'I\'ll build today\'s session around your goal.',
-          )
-        : tr(
-            'Tanıştığımıza sevindim, $name! Çalışmanı hedefine göre kuracağım.',
-            'Nice to meet you, $name! I\'ll build your session around your goal.',
-          ),
+    onNext: goals.isEmpty ? null : onNext,
     title: tr('Ne için çalışıyorsun?', 'What are you practising for?'),
     subtitle: tr(
-      'Birini seç; bugünkü çalışman buna göre kurulur. Ayarlar\'dan '
-          'istediğin zaman değiştirebilirsin.',
-      'Pick one; today\'s session is built around it. You can change it '
-          'any time in Settings.',
+      'Birden fazla seçebilirsin. İlk seçtiğin ana hedef olur ve günlerin '
+          'çoğu ona ayrılır. Ayarlar\'dan değiştirebilirsin.',
+      'You can pick more than one. The first you pick is your main goal and '
+          'gets most of your days. You can change it in Settings.',
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final (i, g) in PracticeGoal.values.indexed)
+        for (final (i, g) in practiceGoalChoices.indexed)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Entrance(
               index: 2 + i,
               child: Bump(
-                trigger: g == goal,
+                trigger: goals.contains(g),
                 child: AppCard(
+                  lift: false,
                   key: Key('goal_${g.id}'),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 12,
                   ),
-                  border: g == goal ? TC.primary : null,
-                  color: g == goal ? TC.primarySoft : Colors.white,
+                  border: goals.contains(g) ? TC.primary : null,
+                  color: goals.contains(g) ? TC.primarySoft : TC.card,
                   onTap: () => onGoal(g),
                   // Merged into the card's node, so screen readers say
-                  // which goal is selected.
+                  // which goals are chosen and which one is the main.
                   child: Semantics(
-                    selected: g == goal,
-                    inMutuallyExclusiveGroup: true,
+                    checked: goals.contains(g),
+                    hint: _rank(g),
                     child: Row(
                       children: [
                         Icon(_icon(g), color: TC.primary),
@@ -751,11 +801,16 @@ class _GoalStep extends StatelessWidget {
                             ),
                             child: child,
                           ),
-                          child: Icon(
-                            g == goal ? Ic.circleDot : Ic.circle,
-                            key: ValueKey(g == goal),
-                            color: g == goal ? TC.primary : TC.faint,
-                          ),
+                          child: goals.contains(g)
+                              ? _RankBadge(
+                                  key: ValueKey(goals.indexOf(g)),
+                                  index: goals.indexOf(g),
+                                )
+                              : Icon(
+                                  Ic.square,
+                                  key: ValueKey(-1),
+                                  color: TC.faint,
+                                ),
                         ),
                       ],
                     ),
@@ -768,6 +823,7 @@ class _GoalStep extends StatelessWidget {
         Entrance(
           index: 2 + PracticeGoal.values.length,
           child: AppCard(
+            lift: false,
             key: const Key('ob_choir'),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             onTap: () => onChoir(!inChoir),
@@ -812,19 +868,36 @@ class _GoalStep extends StatelessWidget {
   );
 }
 
+/// A chosen goal's place in the order: "Ana" for the main one, then 2, 3…
+class _RankBadge extends StatelessWidget {
+  const _RankBadge({super.key, required this.index});
+  final int index;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(minWidth: 26),
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    decoration: BoxDecoration(
+      color: TC.sun,
+      borderRadius: BorderRadius.circular(999),
+    ),
+    child: Text(
+      index == 0 ? tr('Ana', 'Main') : '${index + 1}',
+      textAlign: TextAlign.center,
+      style: TT.small.copyWith(color: TC.onSun, fontWeight: FontWeight.w700),
+    ),
+  );
+}
+
 /// Where the learner starts (PLACE-01). Separate from the goal; it only
 /// decides whether a placement test is offered.
 class _LevelStep extends StatelessWidget {
   const _LevelStep({
-    required this.step,
     required this.level,
-    required this.onBack,
     required this.onNext,
     required this.onLevel,
   });
-  final Ob step;
   final ExperienceLevel? level;
-  final VoidCallback onBack;
   final VoidCallback onNext;
   final ValueChanged<ExperienceLevel> onLevel;
 
@@ -836,13 +909,7 @@ class _LevelStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _Frame(
-    step: step,
-    onBack: onBack,
     onNext: level == null ? null : onNext,
-    guide: tr(
-      'Bildiklerini tekrar ettirmeyeyim; nereden başladığını söyle.',
-      'I won\'t make you repeat what you know; tell me where you start.',
-    ),
     title: tr('Müzikte neredesin?', 'Where are you in music?'),
     subtitle: tr(
       'Biliyorsan kısa bir testle ileri atlarsın. Ayarlar\'dan '
@@ -861,13 +928,14 @@ class _LevelStep extends StatelessWidget {
               child: Bump(
                 trigger: l == level,
                 child: AppCard(
+                  lift: false,
                   key: Key('level_${l.id}'),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 12,
                   ),
                   border: l == level ? TC.primary : null,
-                  color: l == level ? TC.primarySoft : Colors.white,
+                  color: l == level ? TC.primarySoft : TC.card,
                   onTap: () => onLevel(l),
                   child: Semantics(
                     selected: l == level,
@@ -904,10 +972,12 @@ class _LevelStep extends StatelessWidget {
 
 class _Ready extends StatefulWidget {
   const _Ready({
+    required this.onRange,
     required this.onBegin,
     required this.onLater,
     required this.onPlacement,
   });
+  final VoidCallback onRange;
   final VoidCallback onBegin;
   final VoidCallback onLater;
   final VoidCallback onPlacement;
@@ -943,7 +1013,14 @@ class _ReadyState extends State<_Ready> {
     final level = ExperienceLevelInfo.fromId(store.answers['level']);
     final placement = trainer != null && (level?.offersPlacement ?? false);
     final rows = [
-      if (goal != null) (Ic.target, tr('Hedef', 'Goal'), goal.title),
+      if (goal != null)
+        (
+          Ic.target,
+          route.goals.length > 1
+              ? tr('Hedefler', 'Goals')
+              : tr('Hedef', 'Goal'),
+          [for (final g in route.goals) g.title].join(' · '),
+        ),
       if (level != null) (Ic.signal, tr('Seviye', 'Level'), level.title),
       if (route.breath)
         (
@@ -998,13 +1075,26 @@ class _ReadyState extends State<_Ready> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // MASCOT-07: the bird that asked the questions hands over
+                // the plan, large and centred.
+                if (mascotEnabled(context)) ...[
+                  const Center(
+                    child: PopIn(
+                      child: MascotView(
+                        MascotState.progress,
+                        key: Key('ob_ready_bird'),
+                        size: 112,
+                        badge: true,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 Row(
                   children: [
-                    const PopIn(child: GuideOrb(size: 56, talking: true)),
-                    const SizedBox(width: 14),
                     Expanded(
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           Entrance(
                             index: 1,
@@ -1018,6 +1108,7 @@ class _ReadyState extends State<_Ready> {
                                       ),
                                     ),
                               key: const Key('ob_ready_caps'),
+                              textAlign: TextAlign.center,
                               style: TT.caps,
                             ),
                           ),
@@ -1026,7 +1117,8 @@ class _ReadyState extends State<_Ready> {
                             index: 2,
                             child: Text(
                               tr('Planın kuruldu', 'Your plan is ready'),
-                              style: TT.h1,
+                              textAlign: TextAlign.center,
+                              style: TT.serifTitle,
                             ),
                           ),
                         ],
@@ -1073,44 +1165,32 @@ class _ReadyState extends State<_Ready> {
                 ),
                 const SizedBox(height: 16),
                 const Spacer(),
-                // Experienced: the placement test leads; otherwise it is
-                // an optional link under the first session.
-                if (placement && level == ExperienceLevel.experienced) ...[
-                  BigButton(
-                    key: const Key('ob_placement'),
-                    label: tr('Seviyemi bul', 'Find my level'),
-                    icon: Ic.target,
-                    onPressed: widget.onPlacement,
-                  ),
+                BigButton(
+                  key: const Key('ob_range'),
+                  label: tr('Ses aralığını bul', 'Find your vocal range'),
+                  icon: Ic.mic,
+                  onPressed: widget.onRange,
+                ),
+                if (placement)
                   Center(
                     child: TextLink(
-                      tr(
-                        'Testi atla, baştan başla',
-                        'Skip the test, start at the beginning',
-                      ),
-                      key: const Key('today_session_begin'),
-                      onTap: widget.onBegin,
+                      level == ExperienceLevel.experienced
+                          ? tr('Seviyemi bul', 'Find my level')
+                          : tr(
+                              'Önce kısa seviye testi',
+                              'Take a short placement first',
+                            ),
+                      key: const Key('ob_placement'),
+                      onTap: widget.onPlacement,
                     ),
                   ),
-                ] else ...[
-                  BigButton(
+                Center(
+                  child: TextLink(
+                    tr('İlk çalışmaya başla', 'Start the first session'),
                     key: const Key('today_session_begin'),
-                    label: tr('İlk çalışmaya başla', 'Start the first session'),
-                    icon: Ic.play,
-                    onPressed: widget.onBegin,
+                    onTap: widget.onBegin,
                   ),
-                  if (placement)
-                    Center(
-                      child: TextLink(
-                        tr(
-                          'Önce kısa seviye testi',
-                          'Take a short placement first',
-                        ),
-                        key: const Key('ob_placement'),
-                        onTap: widget.onPlacement,
-                      ),
-                    ),
-                ],
+                ),
                 Center(
                   child: TextLink(
                     tr('Ana sayfaya git', 'Go to home'),

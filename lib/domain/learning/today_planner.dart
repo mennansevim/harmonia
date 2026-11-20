@@ -31,6 +31,9 @@ class TodayPlanner {
     required List<ExerciseResult> results,
     required DateTime now,
     List<MeasuredExercise>? catalog,
+
+    /// Optional per-exercise state memo for this same [results] list.
+    Map<String, MasteryState>? memo,
   }) {
     final known = {
       for (final e in catalog ?? defaultMeasuredCatalog()) e.exerciseId: e,
@@ -45,7 +48,7 @@ class TodayPlanner {
         final all = comparableResults(results, e);
         if (all.isNotEmpty) anyHistory = true;
         final valid = all.where((r) => r.isValid).toList();
-        final state = SkillStatusEvaluator.exerciseState(e, results);
+        final state = SkillStatusEvaluator.memoState(e, results, memo);
         final mastered =
             state == MasteryState.supported ||
             state == MasteryState.independent ||

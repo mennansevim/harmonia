@@ -32,6 +32,26 @@ void main() {
     }
   });
 
+  test('an unreadable document is set aside, not destroyed', () async {
+    // AUDIT-01: starting over must leave the old bytes recoverable.
+    final store = JsonFileStore(() async => dir, 'doc');
+    await store.setAside(); // nothing stored: no-op
+    final file = File('${dir.path}/doc.json')..writeAsStringSync('{broken');
+    await expectLater(store.read(), throwsFormatException);
+    await store.setAside();
+    expect(file.existsSync(), isFalse);
+    final aside = File('${dir.path}/doc.unreadable.json');
+    expect(aside.readAsStringSync(), '{broken');
+    expect(await store.read(), isNull);
+
+    // A later copy replaces the earlier one; deleting removes it too.
+    await store.write({'a': 1});
+    await store.setAside();
+    expect(aside.readAsStringSync(), '{"a":1}');
+    await store.delete();
+    expect(aside.existsSync(), isFalse);
+  });
+
   test('store writes atomically, reads back and deletes', () async {
     final store = JsonFileStore(() async => dir, 'doc');
     expect(await store.read(), isNull);

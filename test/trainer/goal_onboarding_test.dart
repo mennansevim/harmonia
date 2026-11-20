@@ -50,6 +50,75 @@ Future<TrainerStore> _onboard(
 }
 
 void main() {
+  group('GOAL-MULTI-01 several goals share the days by weight', () {
+    const ear = PracticeGoal.ear;
+    const voice = PracticeGoal.voice;
+    const exam = PracticeGoal.exam;
+
+    test('the cycle gives n, n-1 … 1 days and starts on the main goal', () {
+      expect(goalCycle([ear]), [ear]);
+      expect(goalCycle([ear, voice]), [ear, voice, ear]);
+      expect(goalCycle([ear, voice, exam]), [
+        ear,
+        voice,
+        ear,
+        exam,
+        voice,
+        ear,
+      ]);
+      final six = goalCycle(PracticeGoal.values);
+      expect(six, hasLength(21));
+      for (final (i, g) in PracticeGoal.values.indexed) {
+        expect(six.where((x) => x == g), hasLength(6 - i), reason: g.id);
+      }
+      expect(goalOfDay(const [], 3), isNull);
+      expect(goalOfDay([ear, voice], -5), ear);
+      expect(goalOfDay([ear, voice], 4), voice);
+    });
+
+    test('a legacy single goal is read as a one-goal list; unknown ids and '
+        'repeats are dropped', () {
+      expect(goalsFrom({'goal': 'exam'}), [exam]);
+      expect(goalsFrom({}), isEmpty);
+      expect(
+        goalsFrom({
+          'goal': 'ear',
+          'goals': ['voice', 'nope', 7, 'voice', 'ear'],
+        }),
+        [voice, ear],
+      );
+      // An unreadable list falls back to the single goal.
+      expect(goalsFrom({'goal': 'ear', 'goals': 'voice'}), [ear]);
+    });
+
+    test('each day is planned by the goal whose day it is; every chosen '
+        'goal stays on the route', () {
+      final answers = <String, Object?>{};
+      writeGoals(answers, [ear, voice], day: '2026-10-29');
+      expect(answers['goal'], 'ear');
+      DailyRoute on(int day) =>
+          routeFor(answers, 10, today: DateTime(2026, 10, 29 + day));
+      // Day 0 and 2: the ear route (no voice step). Day 1: the voice route.
+      expect(on(0).goal, ear);
+      expect(on(0).voiceStep, isFalse);
+      expect(on(1).goal, voice);
+      expect(on(1).voiceStep, isTrue);
+      expect(on(2).goal, ear);
+      expect(on(3).goal, ear); // The cycle starts again.
+      expect(on(1).goals, [ear, voice]);
+      // Without a date, or with an unreadable start day, the main goal plans.
+      expect(routeFor(answers, 10).goal, ear);
+      answers['goalsDay'] = 'yesterday';
+      expect(on(1).goal, ear);
+      // A single goal plans every day, exactly as before.
+      writeGoals(answers, [voice], day: '2026-10-29');
+      expect(on(1).goal, voice);
+      expect(on(5).goal, voice);
+      writeGoals(answers, const [], day: '2026-10-29');
+      expect(answers, isEmpty);
+    });
+  });
+
   setUp(() {
     final binding = TestWidgetsFlutterBinding.ensureInitialized();
     binding.platformDispatcher.views.first.physicalSize = const Size(
@@ -226,19 +295,63 @@ void main() {
     await settle(tester);
     expect(find.text('Ne için çalışıyorsun?'), findsOneWidget);
     expect(store.answers['goal'], 'ear');
+    // Goals are a multi-choice list: checked or not, not one of a group.
     expect(
       tester.getSemantics(find.byKey(const Key('goal_ear'))),
       // ignore: deprecated_member_use
-      containsSemantics(isSelected: true, isInMutuallyExclusiveGroup: true),
+      containsSemantics(
+        hasCheckedState: true,
+        isChecked: true,
+        hint: 'Ana hedef',
+      ),
     );
     expect(
       tester.getSemantics(find.byKey(const Key('goal_voice'))),
       // ignore: deprecated_member_use
-      containsSemantics(isSelected: false),
+      containsSemantics(hasCheckedState: true, isChecked: false),
     );
   });
 
-  testWidgets('an ear goal without a choir has no Koro tab', (tester) async {
+  testWidgets('several goals: the first picked is the main one; taking it '
+      'out promotes the next', (tester) async {
+    final store = memoryStore();
+    await store.load();
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+    await tapKey(tester, 'get_started');
+    await tapKey(tester, 'ob_continue'); // Name is optional.
+    await tapKey(tester, 'ob_continue');
+    await tapKey(tester, 'goal_ear');
+    await tapKey(tester, 'goal_voice');
+    await tapKey(tester, 'goal_exam');
+    expect(store.answers['goals'], ['ear', 'voice', 'exam']);
+    expect(store.answers['goal'], 'ear');
+    expect(store.answers['goalsDay'], dayKey(store.now));
+    expect(find.text('Ana'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.byKey(const Key('goal_exam'))),
+      // ignore: deprecated_member_use
+      containsSemantics(isChecked: true, hint: '3. hedef'),
+    );
+
+    // Tapping a chosen goal takes it out; the next becomes the main one.
+    await tapKey(tester, 'goal_ear');
+    expect(store.answers['goals'], ['voice', 'exam']);
+    expect(store.answers['goal'], 'voice');
+
+    // With none chosen the step cannot go on.
+    await tapKey(tester, 'goal_voice');
+    await tapKey(tester, 'goal_exam');
+    expect(store.answers.containsKey('goal'), isFalse);
+    await tapKey(tester, 'ob_continue');
+    // Still on the goal step (its title may be scrolled out of the list).
+    expect(find.byKey(const Key('goal_exam')), findsOneWidget);
+    expect(find.byKey(const Key('level_beginner')), findsNothing);
+  });
+
+  testWidgets('an ear goal without a choir opens in voice training', (
+    tester,
+  ) async {
     final store = await _onboard(tester, 'ear', minutes: 5);
     expect(find.text('Aralık Eğitimi'), findsOneWidget);
     expect(
@@ -249,7 +362,11 @@ void main() {
     await tester.tap(find.text('Ana sayfaya git'));
     await settle(tester);
     expect(store.inChoir, isFalse);
-    expect(find.text('Koro'), findsNothing);
+    // STRAT-03: the mode switch is there for everyone, but the app opens in
+    // voice training and the bottom bar has no choir tab.
+    expect(store.appMode, 'voice');
+    expect(find.byKey(const Key('tab_koro')), findsNothing);
+    expect(find.byKey(const Key('choir_tab_home')), findsNothing);
     expect(find.byKey(const Key('route_voice')), findsNothing);
   });
 
@@ -313,6 +430,29 @@ void main() {
     expect(find.text('Nefesi atla, derse geç'), findsOneWidget);
     expect(find.text('Mikrofon kapalı'), findsOneWidget);
     expect(find.text('Sesin net geliyor mu?'), findsNothing);
+  });
+
+  testWidgets('the ready screen opens the range hook before asking for mic', (
+    tester,
+  ) async {
+    final store = await _onboard(tester, 'voice');
+    expect(find.byKey(const Key('ob_range')), findsOneWidget);
+    expect(find.text('Mikrofon izni gerekli'), findsNothing);
+
+    await tapKey(tester, 'ob_range');
+    await settle(tester);
+
+    expect(store.onboardingDone, isTrue);
+    expect(store.setupDone, isTrue);
+    expect(store.koroRange, isNull);
+    expect(find.text('Ses aralığını bul'), findsOneWidget);
+    expect(find.text('Başla'), findsOneWidget);
+    expect(find.text('Mikrofon izni gerekli'), findsNothing);
+
+    Navigator.of(tester.element(find.byType(Scaffold).last)).pop();
+    await settle(tester);
+    expect(find.byKey(const Key('today_begin')), findsOneWidget);
+    expect(store.koroRange, isNull);
   });
 
   testWidgets('a legacy finished save keeps its route and is not nagged', (
@@ -463,9 +603,17 @@ void main() {
     await tapKey(tester, 'open_settings');
     expect(find.text('Kulağımı geliştirmek'), findsOneWidget);
     await tapKey(tester, 'settings_goal');
-    await tester.tap(find.text('Konuşma ve sahne hazırlığı').last);
-    await settle(tester);
+    // Adding a goal keeps the main one; taking the main one out promotes
+    // the other. The last goal cannot be taken out.
+    await tapKey(tester, 'settings_goal_stage');
+    expect(store.answers['goals'], ['ear', 'stage']);
+    expect(store.answers['goal'], 'ear');
+    await tapKey(tester, 'settings_goal_ear');
+    expect(store.answers['goals'], ['stage']);
+    await tapKey(tester, 'settings_goal_stage');
     expect(store.answers['goal'], 'stage');
+    await tapKey(tester, 'settings_goal_done');
+    expect(find.text('Konuşma ve sahne hazırlığı'), findsOneWidget);
     await tapKey(tester, 'settings_minutes');
     await tester.tap(find.text('3 dk').last);
     await settle(tester);

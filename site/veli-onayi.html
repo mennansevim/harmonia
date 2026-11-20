@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Vocalart — Veli onayı</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>Vocalart — Veli onayı / Parental consent</h1>
+  <p class="lead" id="tr">Bağlantı kontrol ediliyor…</p>
+  <p class="lead" id="en" lang="en">Checking the link…</p>
+  <p><button id="confirm" type="button" hidden>Onaylıyorum / I confirm</button></p>
+  <p><a href="gizlilik.html">Gizlilik</a> · <a href="privacy.html">Privacy</a></p>
+</main>
+<script>
+// CONSENT-01: the e-mail links here with #token=… (the fragment never reaches
+// a server). Nothing is confirmed until the button is pressed.
+(function () {
+  var API = "https://wyzbfossrdvnocgsnfuw.supabase.co/functions/v1/parent-consent";
+  var TEXT = {
+    pending: ["Çocuğunuz Vocalart'ta (şan ve koro çalışma uygulaması) hesap açtı. Onayınızla çevrimiçi koroya katılabilir ve Premium alabilir. Hesap e-posta adresini, koroda görünen adı, partiyi, koroya gönderilen kayıtları ve geri bildirimleri, doğum yılını ve abonelik durumunu işler. Hesapsız çalışma telefonda kalır.",
+      "Your child created a Vocalart account (a singing and choir practice app). With your confirmation they can join an online choir and buy Premium. The account processes the e-mail address, choir display name, voice part, recordings and feedback sent to the choir, birth year and subscription status. Practice without an account stays on the phone."],
+    confirmed: ["Onayınız kaydedildi. Teşekkürler.", "Your consent is recorded. Thank you."],
+    already_confirmed: ["Bu hesap zaten onaylanmış.", "This account is already confirmed."],
+    expired: ["Bağlantının süresi dolmuş. Çocuğunuz uygulamadan yeni bağlantı isteyebilir.", "This link has expired. Your child can ask for a new one in the app."],
+    revoked: ["Bu onay geri alınmış.", "This consent was withdrawn."],
+    invalid: ["Bağlantı geçersiz ya da yenisi gönderilmiş. En son gelen e-postadaki bağlantıyı kullanın.", "This link is not valid or a newer one was sent. Use the link in the latest e-mail."],
+    error: ["Sunucuya ulaşılamadı. Biraz sonra yeniden deneyin.", "The server could not be reached. Try again later."]
+  };
+  var button = document.getElementById("confirm");
+  function show(state) {
+    var t = TEXT[state] || TEXT.invalid;
+    document.getElementById("tr").textContent = t[0];
+    document.getElementById("en").textContent = t[1];
+    button.hidden = state !== "pending";
+  }
+  function post(path, token) {
+    return fetch(API + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: token })
+    }).then(function (r) { if (!r.ok) throw new Error(); return r.json(); });
+  }
+  var token = new URLSearchParams(location.hash.slice(1)).get("token") || "";
+  if (!token) return show("invalid");
+  post("/status", token).then(function (r) { show(r.state); }, function () { show("error"); });
+  button.addEventListener("click", function () {
+    button.disabled = true;
+    post("/confirm", token).then(function (r) { show(r.result); },
+      function () { button.disabled = false; show("error"); });
+  });
+})();
+</script>
+</body>
+</html>

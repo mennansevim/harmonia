@@ -30,6 +30,9 @@ async function person(name: string) {
     email,
     password: "local-test-only-pw",
   });
+  // CONSENT-01: choir create/join needs a declared adult.
+  const { error: ageError } = await client.rpc("declare_birth_year", { y: 1990 });
+  if (ageError) throw ageError;
   return { client, id: data.user!.id, token: data.session!.access_token };
 }
 

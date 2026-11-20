@@ -8,6 +8,7 @@ import '../../application/result_history.dart';
 import '../../application/practice_preferences.dart';
 import '../../domain/content/draft_micro_lessons.dart';
 import '../../domain/learning/daily_plan.dart';
+import '../../domain/learning/measured_exercise.dart';
 import '../../domain/learning/practice_resume.dart';
 import '../../domain/learning/rhythm_next_step.dart';
 import '../../domain/learning/skill_graph.dart';
@@ -67,39 +68,74 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _tab = 0;
-  int _refresh = 0;
+
+  /// Selecting Today or Progress asks only that tab to re-read local history.
+  /// Tabs keep their state (scroll, preferences, pending saves) instead of
+  /// being recreated through a changing key.
+  int _todayRefresh = 0;
+  int _progressRefresh = 0;
 
   /// Tabs are built on first visit only, so opening the app reads local
   /// history once instead of once per tab.
   final Set<int> _visited = {0};
 
+  /// Reused while their inputs are unchanged, so switching tabs does not
+  /// rebuild the static Practice and Profile tabs.
+  _PracticeTab? _practiceTab;
+  _ProfileTab? _profileTab;
+
   void _select(int i) => setState(() {
-    if (i == 0 || i == 2) _refresh++;
+    if (i == 0) _todayRefresh++;
+    if (i == 2) _progressRefresh++;
     _tab = i;
     _visited.add(i);
   });
+
+  _PracticeTab _practice() {
+    final cached = _practiceTab;
+    if (cached != null &&
+        identical(cached.profile, widget.profile) &&
+        cached.channel == widget.channel) {
+      return cached;
+    }
+    return _practiceTab = _PracticeTab(
+      profile: widget.profile,
+      channel: widget.channel,
+    );
+  }
+
+  _ProfileTab _profile(ResultHistoryRepository? history) {
+    final cached = _profileTab;
+    if (cached != null &&
+        identical(cached.profile, widget.profile) &&
+        identical(cached.history, history) &&
+        cached.onOpenSettings == widget.onOpenSettings) {
+      return cached;
+    }
+    return _profileTab = _ProfileTab(
+      profile: widget.profile,
+      history: history,
+      onOpenSettings: widget.onOpenSettings,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final history = AppServices.maybeOf(context)?.history;
     final tabs = [
       _TodayTab(
-        key: ValueKey('today_$_refresh'),
         profile: widget.profile,
         history: history,
+        refreshToken: _todayRefresh,
         onOpenProfile: () => _select(3),
       ),
-      _PracticeTab(profile: widget.profile, channel: widget.channel),
+      _practice(),
       SkillMapScreen(
-        key: ValueKey('progress_$_refresh'),
         goal: widget.profile.goal,
         history: history,
+        refreshToken: _progressRefresh,
       ),
-      _ProfileTab(
-        profile: widget.profile,
-        history: history,
-        onOpenSettings: widget.onOpenSettings,
-      ),
+      _profile(history),
     ];
     final dark = Theme.of(context).brightness == Brightness.dark;
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -158,14 +194,17 @@ Future<void> _push(BuildContext context, Widget screen) =>
 
 class _TodayTab extends StatefulWidget {
   const _TodayTab({
-    super.key,
     required this.profile,
     required this.history,
     required this.onOpenProfile,
+    this.refreshToken = 0,
   });
   final LearnerProfile profile;
   final ResultHistoryRepository? history;
   final VoidCallback onOpenProfile;
+
+  /// A new value re-reads local history while keeping this tab's state.
+  final int refreshToken;
   @override
   State<_TodayTab> createState() => _TodayTabState();
 }
@@ -181,11 +220,18 @@ class _TodayView {
 class _TodayTabState extends ForegroundRefreshState<_TodayTab> {
   late Future<_TodayView> _data = _loadForView();
 
+  /// Budget the latest load actually used; null while that load still waits
+  /// for history. A budget read that lands during the wait is picked up by
+  /// that same load, so it needs no second history read.
+  DailyBudget? _dataBudget;
+  int _loadToken = 0;
+
   @override
   void refreshAfterForeground() => _reload();
 
   Future<_TodayView> _loadForView() {
-    final future = _load();
+    _dataBudget = null;
+    final future = _load(++_loadToken);
     // Own fast failures before FutureBuilder subscribes on the next frame;
     // the original future still delivers the error to the visible UI.
     future.ignore();
@@ -203,7 +249,8 @@ class _TodayTabState extends ForegroundRefreshState<_TodayTab> {
   void didUpdateWidget(covariant _TodayTab oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.history != widget.history ||
-        oldWidget.profile.goal != widget.profile.goal) {
+        oldWidget.profile.goal != widget.profile.goal ||
+        oldWidget.refreshToken != widget.refreshToken) {
       _data = _loadForView();
     }
   }
@@ -239,10 +286,9 @@ class _TodayTabState extends ForegroundRefreshState<_TodayTab> {
     _preferencesReadFailed = false;
     _weeklyGoalError = null;
     if (sourceChanged) {
-      final budgetChanged = _budget != DailyBudget.twelve;
       _budget = DailyBudget.twelve;
       _weeklyGoal = null;
-      if (budgetChanged) _data = _loadForView();
+      _reloadIfBudgetStale();
     }
     _loadPreferences(preferences);
   }
@@ -264,7 +310,7 @@ class _TodayTabState extends ForegroundRefreshState<_TodayTab> {
           if (next == _budget) return;
           setState(() {
             _budget = next;
-            _data = _loadForView();
+            _reloadIfBudgetStale();
           });
         })
         .catchError((Object _) => _reportPreferenceReadFailure(generation));
@@ -280,6 +326,13 @@ class _TodayTabState extends ForegroundRefreshState<_TodayTab> {
       if (!mounted || generation != _preferencesLoadGeneration) return;
       setState(() => _loadingPreferences = false);
     });
+  }
+
+  /// Reloads only when finished data was built with another budget. A load
+  /// still waiting for history reads [_budget] when it resumes.
+  void _reloadIfBudgetStale() {
+    final used = _dataBudget;
+    if (used != null && used != _budget) _data = _loadForView();
   }
 
   void _reportPreferenceReadFailure(int generation) {
@@ -338,18 +391,23 @@ class _TodayTabState extends ForegroundRefreshState<_TodayTab> {
     }
   }
 
-  Future<_TodayView> _load() async {
+  Future<_TodayView> _load(int token) async {
     final h = widget.history;
-    final budget = _budget;
     final entries = h == null ? const <ResultHistoryEntry>[] : await h.load();
+    // Read after history so a budget that arrived meanwhile is used.
+    final budget = _budget;
+    if (token == _loadToken) _dataBudget = budget;
     final results = [for (final e in entries) e.result];
     final now = DateTime.now();
+    // One catalog for all four views instead of one rebuilt per call/node.
+    final catalog = defaultMeasuredCatalog();
     return _TodayView(
       HomeData.build(
         graph: draftSkillGraph,
         goal: widget.profile.goal,
         results: results,
         now: now,
+        catalog: catalog,
       ),
       DailyPlanner.plan(
         graph: draftSkillGraph,
@@ -357,17 +415,20 @@ class _TodayTabState extends ForegroundRefreshState<_TodayTab> {
         results: results,
         now: now,
         budget: budget,
+        catalog: catalog,
       ),
       StartingCheckSummary.build(
         graph: draftSkillGraph,
         goal: widget.profile.goal,
         results: results,
+        catalog: catalog,
       ),
       PracticeResume.latest(
         graph: draftSkillGraph,
         goal: widget.profile.goal,
         results: results,
         now: now,
+        catalog: catalog,
       ),
     );
   }
@@ -401,6 +462,12 @@ class _TodayTabState extends ForegroundRefreshState<_TodayTab> {
           goal: widget.profile.goal,
           history: history,
           preferences: AppServices.maybeOf(context)?.preferences,
+          // The plan screen saves without waiting; take the choice directly
+          // instead of reading a store that may still be writing. The
+          // refresh after the plan closes then uses it.
+          onBudgetChanged: (budget) {
+            if (mounted) _budget = budget;
+          },
         ),
       ),
     );
@@ -465,6 +532,7 @@ class _TodayTabState extends ForegroundRefreshState<_TodayTab> {
               snap.connectionState == ConnectionState.done && !snap.hasError
               ? snap.data
               : null;
+          final focusLabel = d == null ? '' : todayStepText(d.home.step).$3;
           return CustomScrollView(
             slivers: [
               SliverToBoxAdapter(
@@ -533,14 +601,17 @@ class _TodayTabState extends ForegroundRefreshState<_TodayTab> {
                       SkillPath(
                         nodes: d.home.path,
                         focusId: d.home.step.node?.id,
-                        focusLabel: todayStepText(d.home.step).$3.isEmpty
+                        focusLabel: focusLabel.isEmpty
                             ? 'Buradasın'
-                            : todayStepText(d.home.step).$3,
+                            : focusLabel,
                         onOpen: _openNode,
                       ),
                       const SizedBox(height: ResoniaSpacing.md),
                       if (!d.startingCheck.isComplete) ...[
+                        // Keyed where it is listed: these cards come and go
+                        // with the data, so siblings must match by key.
                         _StartingCheckCard(
+                          key: const Key('starting_check_card'),
                           summary: d.startingCheck,
                           onOpen: _openStartingCheck,
                         ),
@@ -548,6 +619,7 @@ class _TodayTabState extends ForegroundRefreshState<_TodayTab> {
                       ],
                       if (d.resume case final resume?) ...[
                         _ResumePracticeCard(
+                          key: const Key('resume_practice_card'),
                           resume: resume,
                           onOpen: () => _openResume(resume),
                         ),
@@ -581,14 +653,17 @@ class _TodayTabState extends ForegroundRefreshState<_TodayTab> {
 }
 
 class _StartingCheckCard extends StatelessWidget {
-  const _StartingCheckCard({required this.summary, required this.onOpen});
+  const _StartingCheckCard({
+    super.key,
+    required this.summary,
+    required this.onOpen,
+  });
 
   final StartingCheckSummary summary;
   final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) => Card(
-    key: const Key('starting_check_card'),
     child: Padding(
       padding: const EdgeInsets.all(ResoniaSpacing.md),
       child: Column(
@@ -620,14 +695,17 @@ class _StartingCheckCard extends StatelessWidget {
 }
 
 class _ResumePracticeCard extends StatelessWidget {
-  const _ResumePracticeCard({required this.resume, required this.onOpen});
+  const _ResumePracticeCard({
+    super.key,
+    required this.resume,
+    required this.onOpen,
+  });
 
   final PracticeResume resume;
   final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) => Card(
-    key: const Key('resume_practice_card'),
     child: Padding(
       padding: const EdgeInsets.all(ResoniaSpacing.md),
       child: Column(
@@ -831,7 +909,7 @@ class _BetaSheet extends StatelessWidget {
             row(
               Icons.lock_outline_rounded,
               'Verilerin cihazında',
-              'Hesap gerekmez; ses kayıtları analizden sonra silinir ve hiçbir yere gönderilmez.',
+              'Hesap gerekmez; ses kayıtları cihazda işlenir ve hiçbir yere gönderilmez. Dinleyebilmen için son deneme cihazda geçici olarak tutulur, ekrandan çıkınca silinir.',
             ),
           ],
         ),

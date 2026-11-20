@@ -9,6 +9,7 @@ import 'package:resonia/trainer/audio/ui_sounds.dart';
 import 'package:resonia/trainer/onboarding/onboarding_flow.dart';
 import 'package:resonia/trainer/state/trainer_store.dart';
 import 'package:resonia/trainer/ui/kit.dart';
+import 'package:resonia/trainer/ui/mascot_catalog.dart';
 import 'package:resonia/trainer/ui/motion.dart';
 
 import 'trainer_app_test.dart' show app, memoryStore, settle, tapKey;
@@ -80,12 +81,13 @@ void main() {
       'note and the name reaches the ready screen', (tester) async {
     final store = await _toName(tester);
     final cues = _cues(tester);
-    expect(cues.where((c) => c == 'hello'), hasLength(1));
+    // The bird waves without a whistle.
+    expect(cues, isNot(contains('hello')));
     expect(cues, contains('advance'));
     expect(find.text('Sana nasıl seslenelim?'), findsOneWidget);
-    // The guide's line arrives after its typing beat, with a chirp.
+    // The guide's line arrives after its typing beat, without a sound.
     expect(find.text('Merhaba! Ben ses rehberin. Önce tanışalım.'), findsOne);
-    expect(cues, contains('chatter'));
+    expect(cues, isNot(contains('chatter')));
     expect(find.text('Şimdilik atla'), findsOneWidget);
 
     cues.clear();
@@ -123,6 +125,44 @@ void main() {
     expect(cues, contains('success'));
     // Let the one-shot celebration finish before the test ends.
     await settle(tester, 1600);
+  });
+
+  // MASCOT-07: one bird asks every question; it stays while the pages slide
+  // and changes pose per step. Switched off, only its name and line remain.
+  testWidgets('the bird asks every question from one persistent header', (
+    tester,
+  ) async {
+    MascotState pose() => tester
+        .widget<MascotView>(
+          find.descendant(
+            of: find.byKey(const Key('ob_speaker')),
+            matching: find.byType(MascotView),
+          ),
+        )
+        .state;
+    final store = await _toName(tester);
+    final speaker = tester.element(find.byKey(const Key('ob_speaker')));
+    expect(pose(), MascotState.welcome);
+    await tapKey(tester, 'ob_continue');
+    expect(find.byKey(const Key('ob_speaker')), findsOneWidget);
+    // Same element: the header stayed while the page slid.
+    expect(tester.element(find.byKey(const Key('ob_speaker'))), same(speaker));
+    expect(pose(), MascotState.lessonStart);
+    await tapKey(tester, 'goal_ear');
+    await tapKey(tester, 'ob_continue');
+    expect(pose(), MascotState.listening);
+
+    store.showMascot = false;
+    store.save();
+    await settle(tester);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('ob_speaker')),
+        matching: find.byType(MascotView),
+      ),
+      findsNothing,
+    );
+    expect(find.text('Vocalart'), findsOneWidget);
   });
 
   testWidgets('skipping the name keeps it empty and the plain ready title', (

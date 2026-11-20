@@ -353,7 +353,7 @@ class _ChainPainter extends CustomPainter {
             ..color = TC.limeShadow.withValues(alpha: 0.55)
             ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
         );
-        canvas.drawCircle(Offset(cx, y), 6.5, Paint()..color = TC.sun);
+        canvas.drawCircle(Offset(cx, y), 6.5, Paint()..color = TC.sunInk);
         canvas.drawCircle(
           Offset(cx, y),
           6.5,

@@ -107,7 +107,7 @@ class _HumanReviewPreviewScreenState extends State<HumanReviewPreviewScreen> {
                       fillColor: TC.canvas,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(16),
-                        borderSide: const BorderSide(color: TC.line),
+                        borderSide: BorderSide(color: TC.line),
                       ),
                     ),
                   ),

@@ -1,4 +1,6 @@
+import 'human_review_authorization.dart';
 import 'human_review_feedback.dart';
+import 'human_review_qualification.dart';
 
 /// Student-facing HUM-05 contracts. These values are local projections only;
 /// they do not prove delivery, identity, notification transport or entitlement.
@@ -7,18 +9,12 @@ enum HumanReviewStudentContentKind { educatorReview, aiCoach }
 final class HumanReviewEducatorDelivery {
   HumanReviewEducatorDelivery({
     required String deliveryToken,
-    required this.feedback,
+    required this.authorization,
     required String educatorDisplayName,
-    required String specialtyLabel,
     required this.deliveredAt,
   }) : deliveryToken = _token(deliveryToken),
        educatorDisplayName = _text(
          educatorDisplayName,
-         maxLength: 120,
-         allowEmpty: false,
-       ),
-       specialtyLabel = _text(
-         specialtyLabel,
          maxLength: 120,
          allowEmpty: false,
        ) {
@@ -29,10 +25,11 @@ final class HumanReviewEducatorDelivery {
   }
 
   final String deliveryToken;
-  final HumanReviewWrittenFeedback feedback;
+  final HumanReviewAuthorizedFeedback authorization;
   final String educatorDisplayName;
-  final String specialtyLabel;
   final DateTime deliveredAt;
+  HumanReviewWrittenFeedback get feedback => authorization.feedback;
+  HumanReviewSpecialty get specialty => authorization.qualification.specialty;
   HumanReviewStudentContentKind get kind =>
       HumanReviewStudentContentKind.educatorReview;
 }
@@ -74,15 +71,14 @@ final class HumanReviewClarificationThread {
 
   factory HumanReviewClarificationThread.available({
     required String threadToken,
-    required String deliveryToken,
-    required String educatorToken,
+    required HumanReviewEducatorDelivery delivery,
     required DateTime availableUntil,
   }) {
     _requireUtc(availableUntil, 'availableUntil');
     return HumanReviewClarificationThread._(
       threadToken: _token(threadToken),
-      deliveryToken: _token(deliveryToken),
-      educatorToken: _token(educatorToken),
+      deliveryToken: delivery.deliveryToken,
+      educatorToken: delivery.feedback.educatorToken,
       availableUntil: availableUntil,
       status: HumanReviewClarificationStatus.available,
     );
@@ -195,7 +191,7 @@ final class HumanReviewNotificationEnvelope {
 
 final class HumanReviewTaskSelection {
   HumanReviewTaskSelection({
-    required HumanReviewWrittenFeedback feedback,
+    required HumanReviewEducatorDelivery delivery,
     required Iterable<String> selectedExerciseIds,
   }) : selectedExerciseIds = List.unmodifiable(
          selectedExerciseIds.map(_token),
@@ -204,7 +200,7 @@ final class HumanReviewTaskSelection {
     if (selected.length != this.selectedExerciseIds.length) {
       throw ArgumentError('Selected exercise ids must be unique');
     }
-    final offered = feedback.practiceAssignments
+    final offered = delivery.feedback.practiceAssignments
         .map((task) => task.exerciseId)
         .toSet();
     if (!offered.containsAll(selected)) {

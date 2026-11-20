@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/application/melody_session.dart';
+import 'package:resonia/trainer/app/scope.dart';
 import 'package:resonia/trainer/domain/music.dart';
 import 'package:resonia/trainer/home/home_shell.dart';
 import 'package:resonia/trainer/koro/melody_echo.dart';
@@ -35,7 +36,7 @@ List<double> _sung(List<double> hz) {
 void main() {
   group('echo levels', () {
     test('go from easy to hard and stay within the reference limits', () {
-      expect(echoLevels, hasLength(6));
+      expect(echoLevels, hasLength(14));
       var previous = 0;
       for (final level in echoLevels) {
         expect(level.melodies.length, greaterThanOrEqualTo(4));
@@ -43,7 +44,7 @@ void main() {
         expect(notes, greaterThanOrEqualTo(previous));
         previous = notes;
         for (final m in level.melodies) {
-          expect(m.steps.length, inInclusiveRange(3, 5));
+          expect(m.steps.length, inInclusiveRange(3, 8));
           expect(m.highest - m.lowest, lessThanOrEqualTo(12));
         }
       }
@@ -79,6 +80,15 @@ void main() {
       expect(echoRange(null, null), (53, 69));
     });
 
+    test('slow listening is the same notes at half speed', () {
+      final spec = slowEchoSpec([60, 64, 67]);
+      expect(spec.events, hasLength(3));
+      expect([for (final e in spec.events) e.midiNotes.single], [60, 64, 67]);
+      expect(spec.events[1].startSeconds, closeTo(1.6, 1e-9));
+      expect(spec.events.first.durationSeconds, closeTo(1.2, 1e-9));
+      expect(echoSlowFactor, 2.0);
+    });
+
     test('never picks the same melody twice in a row', () {
       final random = math.Random(1);
       var last = pickEchoMelody(random, 2);
@@ -110,7 +120,7 @@ void main() {
       ),
     );
     await settle(tester);
-    expect(find.textContaining('SEVİYE 1/6'), findsOneWidget);
+    expect(find.textContaining('SEVİYE 1/14'), findsOneWidget);
     expect(find.byKey(const Key('echo_start')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('echo_start')));
@@ -155,9 +165,128 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('a lower success bar passes a melody with one wrong note', (
+    tester,
+  ) async {
+    final store = memoryStore({
+      'onboardingDone': true,
+      'setupDone': true,
+      'passPercent': 60,
+    });
+    await store.load();
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+    late _Backend backend;
+    Navigator.of(tester.element(find.byType(HomeShell))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MelodyEchoScreen(
+          random: math.Random(4),
+          worker: FakeRecordingPitchWorker.new,
+          backendFactory: (reference) => backend = _Backend(reference),
+        ),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('echo_start')));
+    await tester.pump();
+    backend.nextClip(List.filled(32000, 0.0));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    await tester.pump();
+    final hz = [...backend.reference.frequenciesHz];
+    // The last note three semitones sharp: a wrong pitch, not an octave.
+    hz[hz.length - 1] *= math.pow(2, 3 / 12);
+    backend.nextClip(_sung(hz));
+    backend.playbackEnd.complete();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('echo_finish')));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+    expect(hz.length, inInclusiveRange(3, 8));
+    expect(
+      tester.widget<Text>(find.byKey(const Key('echo_status'))).data,
+      'Ezgiyi tuttun',
+    );
+    expect(store.melodyEchoLevel, 1);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('the top level opens with an eight-note melody', (tester) async {
+    final store = memoryStore({
+      'onboardingDone': true,
+      'setupDone': true,
+      'melodyEchoLevel': 13,
+    });
+    await store.load();
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+    Navigator.of(tester.element(find.byType(HomeShell))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MelodyEchoScreen(
+          random: math.Random(4),
+          worker: FakeRecordingPitchWorker.new,
+          backendFactory: _Backend.new,
+        ),
+      ),
+    );
+    await settle(tester);
+    expect(find.textContaining('SEVİYE 14/14'), findsOneWidget);
+    expect(find.textContaining('8 nota.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   test('the echo level is read back from the saved document', () async {
     final store = memoryStore({'melodyEchoLevel': 3});
     await store.load();
     expect(store.melodyEchoLevel, 3);
   });
+
+  for (final exam in [false, true]) {
+    testWidgets('slow listening is offered in practice only (exam=$exam)', (
+      tester,
+    ) async {
+      final store = memoryStore({'onboardingDone': true, 'setupDone': true});
+      await store.load();
+      await tester.pumpWidget(app(store));
+      await settle(tester);
+      Navigator.of(tester.element(find.byType(HomeShell))).push(
+        MaterialPageRoute<void>(
+          builder: (_) => MelodyEchoScreen(
+            examMode: exam,
+            random: math.Random(4),
+            worker: FakeRecordingPitchWorker.new,
+            backendFactory: _Backend.new,
+          ),
+        ),
+      );
+      await settle(tester);
+      expect(find.byKey(const Key('echo_start')), findsOneWidget);
+      expect(
+        find.byKey(const Key('echo_slow')),
+        exam ? findsNothing : findsOneWidget,
+      );
+      if (!exam) {
+        final audio = TrainerScope.of(
+          tester.element(find.byType(MelodyEchoScreen)),
+        ).audio;
+        await tester.tap(find.byKey(const Key('echo_slow')));
+        await tester.pump();
+        expect(audio.playing.value, isTrue);
+        // Leaving the screen must stop it before another screen can open
+        // the microphone.
+        Navigator.of(tester.element(find.byType(MelodyEchoScreen))).pop();
+        await settle(tester);
+        expect(audio.playing.value, isFalse);
+        expect(tester.takeException(), isNull);
+      }
+      await tester.pumpWidget(const SizedBox());
+      await settle(tester);
+    });
+  }
 }

@@ -100,6 +100,19 @@ class ChoirScope extends InheritedNotifier<ChoirStore> {
 
 // Small pieces shared by the choir screens.
 
+/// Marks a choir screen shown as a tab of the choir mode's bottom bar
+/// rather than pushed: it has no back arrow, and actions that would close
+/// the page (leaving or deleting a choir) leave it in place instead.
+class ChoirTabFrame extends InheritedWidget {
+  const ChoirTabFrame({super.key, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<ChoirTabFrame>() != null;
+
+  @override
+  bool updateShouldNotify(ChoirTabFrame oldWidget) => false;
+}
+
 /// A pushed choir screen: a back arrow with where you are, a large title,
 /// the content, and one action held at the bottom.
 class ChoirPage extends StatelessWidget {
@@ -129,10 +142,19 @@ class ChoirPage extends StatelessWidget {
       body: SafeArea(
         child: Column(
           children: [
-            CrumbBar(
-              crumb: text.caps(crumb),
-              backLabel: MaterialLocalizations.of(context).backButtonTooltip,
-            ),
+            if (ChoirTabFrame.of(context))
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 16, 16, 0),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(text.caps(crumb), style: TT.crumb),
+                ),
+              )
+            else
+              CrumbBar(
+                crumb: text.caps(crumb),
+                backLabel: MaterialLocalizations.of(context).backButtonTooltip,
+              ),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(24, 4, 24, 20),
@@ -205,7 +227,7 @@ class DueShape extends StatelessWidget {
             if (count != null) ...[
               Text(
                 count.$1,
-                style: const TextStyle(
+                style: TextStyle(
                   color: TC.ink,
                   fontSize: 27,
                   fontWeight: FontWeight.w700,
@@ -214,7 +236,7 @@ class DueShape extends StatelessWidget {
               ),
               Text(
                 count.$2,
-                style: const TextStyle(
+                style: TextStyle(
                   color: TC.ink,
                   fontSize: 9,
                   fontWeight: FontWeight.w600,
@@ -226,7 +248,7 @@ class DueShape extends StatelessWidget {
                 child: Text(
                   text.dueLabel(now, due),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: TC.ink,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -247,7 +269,7 @@ class ChoirWave extends StatelessWidget {
     super.key,
     required this.peaks,
     this.progress = 0,
-    this.played = TC.sun,
+    this._played,
     this.rest = const Color(0xFF4A4D66),
     this.height = 84,
     this.onSeek,
@@ -259,7 +281,8 @@ class ChoirWave extends StatelessWidget {
 
   final List<double> peaks;
   final double progress;
-  final Color played;
+  final Color? _played;
+  Color get played => _played ?? TC.sun;
   final Color rest;
   final double height;
   final ValueChanged<double>? onSeek;
@@ -305,7 +328,7 @@ class ChoirWave extends StatelessWidget {
                   child: Stack(
                     alignment: Alignment.topCenter,
                     children: [
-                      Container(width: 2, height: height, color: Colors.white),
+                      Container(width: 2, height: height, color: TC.onHero),
                       Container(
                         width: 10,
                         height: 10,
@@ -365,7 +388,7 @@ class LimePlay extends StatelessWidget {
           width: 48,
           height: 48,
           child: busy
-              ? const Padding(
+              ? Padding(
                   padding: EdgeInsets.all(14),
                   child: CircularProgressIndicator(
                     color: TC.ink,
@@ -396,10 +419,19 @@ class ChoirRow extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.trailing,
+    this.leading,
     this.onTap,
-    this.color = Colors.white,
+    this._color,
+    this.tint,
   });
-  final Color color;
+
+  /// Stands in for the icon tile (the serif rank on the range board).
+  final Widget? leading;
+  final Color? _color;
+  Color get color => _color ?? TC.card;
+
+  /// Figma 86: a pastel row without the icon tile (the members list).
+  final Color? tint;
   final IconData icon;
   final String title;
   final String? subtitle;
@@ -408,17 +440,21 @@ class ChoirRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final plain = color == Colors.white;
+    final plain = color == TC.card;
     return Padding(
       padding: const EdgeInsets.only(bottom: 9),
       child: AppCard(
         padding: EdgeInsets.all(plain ? 16 : 20),
         onTap: onTap,
-        color: color,
-        radius: plain ? 12 : 20,
+        color: tint ?? color,
+        radius: plain ? 18 : 20,
         child: Row(
           children: [
-            if (plain)
+            if (leading != null)
+              leading!
+            else if (tint != null)
+              const SizedBox.shrink()
+            else if (plain)
               Container(
                 width: 36,
                 height: 36,
@@ -430,7 +466,9 @@ class ChoirRow extends StatelessWidget {
               )
             else
               Icon(icon, color: TC.ink, size: 29),
-            SizedBox(width: plain ? 13 : 14),
+            SizedBox(
+              width: leading == null && tint != null ? 0 : (plain ? 13 : 14),
+            ),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -453,11 +491,21 @@ class ChoirRow extends StatelessWidget {
             trailing ??
                 (onTap == null
                     ? const SizedBox.shrink()
-                    : Icon(
-                        plain ? Ic.chevronRight : Ic.arrowUpRight,
-                        color: plain ? TC.muted : TC.ink,
-                        size: plain ? 16 : 20,
-                      )),
+                    : plain
+                    ? Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: TC.primarySoft,
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: Icon(
+                          Ic.chevronRight,
+                          color: TC.primary,
+                          size: 16,
+                        ),
+                      )
+                    : Icon(Ic.arrowUpRight, color: TC.ink, size: 20)),
           ],
         ),
       ),
@@ -467,17 +515,17 @@ class ChoirRow extends StatelessWidget {
 
 InputDecoration choirField(String label) => InputDecoration(
   hintText: label.isEmpty ? null : label,
-  hintStyle: const TextStyle(color: TC.muted, fontSize: 14, height: 1.5),
+  hintStyle: TextStyle(color: TC.muted, fontSize: 14, height: 1.5),
   contentPadding: const EdgeInsets.all(16),
   filled: true,
-  fillColor: Colors.white,
+  fillColor: TC.card,
   border: OutlineInputBorder(
     borderRadius: BorderRadius.circular(12),
-    borderSide: const BorderSide(color: TC.line),
+    borderSide: BorderSide(color: TC.line),
   ),
   enabledBorder: OutlineInputBorder(
     borderRadius: BorderRadius.circular(12),
-    borderSide: const BorderSide(color: TC.line),
+    borderSide: BorderSide(color: TC.line),
   ),
 );
 

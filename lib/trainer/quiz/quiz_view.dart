@@ -3,14 +3,20 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+export 'listen_disc.dart';
+
 import '../app/scope.dart';
 import '../domain/music.dart';
 import '../domain/trainers.dart';
 import '../ui/interval_keyboard.dart';
 import '../ui/kit.dart';
 import '../ui/motion.dart';
+import '../ui/round_streak.dart';
+import '../../app/theme/resonia_theme.dart';
+import 'listen_disc.dart';
 import 'quiz.dart';
 import '../../domain/lang.dart';
+import '../../domain/turkish_suffix.dart';
 
 enum _Phase { answering, review, done }
 
@@ -31,7 +37,12 @@ class QuizView extends StatefulWidget {
     this.onExit,
     this.forceHints = false,
     this.stopWhen,
+    this.lead,
   });
+
+  /// Shown under the header, above the question (a lesson's chips); built
+  /// per question, so a "which one" question can leave the sound chips out.
+  final Widget Function(QuizQuestion question)? lead;
 
   final String title;
   final List<QuizQuestion> questions;
@@ -73,6 +84,13 @@ class _QuizViewState extends State<QuizView> {
   int? _secondsLeft;
   bool _disposed = false;
 
+  /// First-try right answers in a row on this screen; in memory only, like
+  /// the exercise screens (DESIGN-23). Never feeds XP or the daily streak.
+  final RoundStreak _streak = RoundStreak();
+
+  /// True while the current question was just answered right.
+  bool get _won => _phase == _Phase.done && _strip[_index] == true;
+
   QuizQuestion get _q => widget.questions[_index];
   Color get _color => widget.color ?? trainerColor(_q.trainer);
   TrainerScope get _scope => TrainerScope.of(context);
@@ -112,8 +130,27 @@ class _QuizViewState extends State<QuizView> {
   String get _defaultPrompt => switch (_q.type) {
     QuestionType.identify => _q.trainer.question,
     QuestionType.yesNo => tr('Duyduğun bu mu?', 'Is this what you heard?'),
-    QuestionType.find => tr('Seslerden hangisi?', 'Which of the sounds?'),
+    QuestionType.find => tr(
+      'Hangisi ${_label(_q.target, long: true)}?',
+      'Which one is ${_label(_q.target, long: true)}?',
+    ),
   };
+
+  /// "Do'yu dinle" on the reference pill; names that take no clean
+  /// Turkish ending ("Büyük 2'li") read "Dinle: Büyük 2'li".
+  String get _referenceLabel {
+    final name = _label(_q.target, long: true);
+    final acc = turkishAccusative(name);
+    return tr(acc == null ? 'Dinle: $name' : '$acc dinle', 'Hear $name');
+  }
+
+  /// "B'yi seç" once a key is chosen, a nudge before.
+  String get _submitLabel {
+    final i = _selectedSound;
+    if (i == null) return tr('Bir tuş seç', 'Pick a key');
+    final letter = String.fromCharCode(65 + i);
+    return tr('${turkishAccusative(letter)} seç', 'Choose $letter');
+  }
 
   void _startTimer() {
     _countdown?.cancel();
@@ -154,6 +191,7 @@ class _QuizViewState extends State<QuizView> {
     _firstAttempt = false;
     _records.add(AnswerRecord(_q, correct, chosen: chosen));
     _strip[_index] = correct;
+    _streak.record(correct);
     if (widget.record) {
       final key = _q.type == QuestionType.yesNo ? _q.target : _q.answer;
       _scope.store.recordAnswer(_q.trainer, key, correct);
@@ -293,24 +331,38 @@ class _QuizViewState extends State<QuizView> {
     },
     child: Scaffold(
       backgroundColor: TC.canvas,
-      body: SafeArea(
-        child: Column(
-          children: [
-            _header(),
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 200),
-                child: KeyedSubtree(
-                  key: ValueKey(_index),
-                  child: switch (_q.type) {
-                    QuestionType.identify => _identify(),
-                    QuestionType.yesNo => _yesNoBody(),
-                    QuestionType.find => _findBody(),
-                  },
-                ),
+      body: ColoredBox(
+        color: TC.canvas,
+        child: SafeArea(
+          child: Stack(
+            children: [
+              Column(
+                children: [
+                  _header(),
+                  ?widget.lead?.call(_q),
+                  Expanded(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 200),
+                      child: KeyedSubtree(
+                        key: ValueKey(_index),
+                        child: switch (_q.type) {
+                          QuestionType.identify => _identify(),
+                          QuestionType.yesNo => _yesNoBody(),
+                          QuestionType.find => _findBody(),
+                        },
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
+              if (_won && !ResoniaMotion.reduced(context))
+                _PlusOne(
+                  key: ValueKey('quiz_plus_$_index'),
+                  index: _index,
+                  count: widget.questions.length,
+                ),
+            ],
+          ),
         ),
       ),
     ),
@@ -325,14 +377,33 @@ class _QuizViewState extends State<QuizView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                trCaps(widget.title),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TT.crumb,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      trCaps(widget.title),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TT.crumb,
+                    ),
+                  ),
+                  if (_streak.active)
+                    PopIn(
+                      key: ValueKey('quiz_streak_${_streak.count}'),
+                      child: StreakChip(
+                        key: const Key('quiz_streak'),
+                        count: _streak.count,
+                      ),
+                    ),
+                ],
               ),
               const SizedBox(height: 6),
-              _EvidenceStrip(results: _strip, current: _index, color: _color),
+              _EvidenceStrip(
+                results: _strip,
+                current: _index,
+                color: _color,
+                shine: _won,
+              ),
             ],
           ),
         ),
@@ -347,22 +418,13 @@ class _QuizViewState extends State<QuizView> {
     ),
   );
 
-  Widget _statusText() {
-    final good = _phase == _Phase.done && _strip[_index] == true;
-    return Semantics(
-      liveRegion: true,
-      child: Text(
-        _status,
-        key: const Key('quiz_status'),
-        textAlign: TextAlign.center,
-        style: TT.h3.copyWith(color: good ? TC.green : TC.ink),
-      ),
-    );
-  }
+  /// Every question type shares the centred title (DESIGN-21).
+  Widget _statusText() => _findTitle();
 
   Widget _disc() => ListenDisc(
     color: _color,
     playing: _scope.audio.playing,
+    playLength: () => _scope.audio.playLength,
     timeFraction: _secondsLeft == null || widget.timeLimitSeconds == null
         ? null
         : _secondsLeft! / widget.timeLimitSeconds!,
@@ -370,6 +432,7 @@ class _QuizViewState extends State<QuizView> {
     onTap: _phase == _Phase.answering
         ? () => _scope.audio.play(_q.sound)
         : null,
+    celebrate: _won,
   );
 
   Widget _identify() {
@@ -423,21 +486,55 @@ class _QuizViewState extends State<QuizView> {
   }
 
   Widget _targetChip() {
-    final chip = Container(
+    // In a lesson the named sound can be heard for comparison, like the
+    // "Do'yu dinle" pill of the find question (DESIGN-21).
+    final playable = widget.forceHints && _q.type == QuestionType.yesNo;
+    final name = Text(
+      _label(_q.target, long: true),
+      style: TextStyle(
+        fontSize: 20,
+        fontWeight: FontWeight.w800,
+        color: _color,
+      ),
+    );
+    Widget chip = Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
       decoration: BoxDecoration(
         color: soft(_color),
         borderRadius: BorderRadius.circular(30),
       ),
-      child: Text(
-        _label(_q.target, long: true),
-        style: TextStyle(
-          fontSize: 20,
-          fontWeight: FontWeight.w800,
-          color: _color,
-        ),
-      ),
+      child: playable
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Ic.volume2, size: 20, color: _color),
+                const SizedBox(width: 8),
+                Flexible(child: name),
+              ],
+            )
+          : name,
     );
+    if (playable) {
+      chip = Semantics(
+        button: true,
+        label: _referenceLabel,
+        excludeSemantics: true,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: const Key('quiz_target_play'),
+            borderRadius: BorderRadius.circular(30),
+            onTap: () {
+              tapHaptic();
+              _scope.audio.play(
+                SoundFactory(_rand).item(_q.trainer, _q.target),
+              );
+            },
+            child: chip,
+          ),
+        ),
+      );
+    }
     if (!_explainable) return chip;
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -604,46 +701,106 @@ class _QuizViewState extends State<QuizView> {
     ],
   );
 
+  /// Figma DESIGN-20 "Hangisi Do?": the target sits in the question, a
+  /// reference pill plays it (lessons only, where the lead chips already
+  /// did), and the sounds are ivory piano keys A, B, C in one panel.
   Widget _findBody() {
     final n = _q.sounds.length;
     return Column(
       children: [
-        const SizedBox(height: 18),
-        _statusText(),
-        const SizedBox(height: 12),
-        _targetChip(),
-        const Spacer(),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Column(
-            children: [
-              for (var i = 0; i < n; i++)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: _SoundRow(
-                    letter: String.fromCharCode(65 + i),
-                    color: _color,
-                    selected: _selectedSound == i,
-                    wrong: _wrongSounds.contains(i),
-                    correct:
-                        _correctPick != null &&
-                        i == _q.correctIndex &&
-                        _phase != _Phase.answering,
-                    onTap: _phase == _Phase.answering
-                        ? () => _playSound(i)
-                        : null,
-                  ),
+        const SizedBox(height: 14),
+        _findTitle(),
+        const SizedBox(height: 14),
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 4,
+          children: [
+            if (widget.forceHints)
+              _ReferencePill(
+                key: const Key('quiz_find_reference'),
+                label: _referenceLabel,
+                onTap: () => _scope.audio.play(
+                  SoundFactory(_rand).item(_q.trainer, _q.target),
                 ),
-            ],
+              ),
+            if (_explainable)
+              IconButton(
+                key: const Key('quiz_what_is'),
+                tooltip: tr('Bu ne demek?', 'What does this mean?'),
+                color: TC.sunInk,
+                icon: const Icon(Ic.circleHelp),
+                onPressed: () => _explain([_q.target]),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Text(
+            _phase == _Phase.answering
+                ? tr(
+                    'Tuşlara dokun, sesleri karşılaştır.',
+                    'Tap the keys and compare the sounds.',
+                  )
+                : '',
+            key: const Key('quiz_find_hint'),
+            textAlign: TextAlign.center,
+            style: TT.body.copyWith(fontSize: 15),
           ),
         ),
-        const Spacer(),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, c) {
+              final h = math.max(120.0, math.min(260.0, c.maxHeight - 32));
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  // DESIGN-24: a real keyboard. Lacquered case, a red felt
+                  // strip the keys hang from, white keys parted by dark
+                  // gaps and decorative black keys between them.
+                  child: _PianoCase(
+                    height: h,
+                    keys: n,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < n; i++)
+                          Expanded(
+                            child: Padding(
+                              padding: EdgeInsets.only(
+                                left: i == 0 ? 0 : _PianoCase.gap / 2,
+                                right: i == n - 1 ? 0 : _PianoCase.gap / 2,
+                              ),
+                              child: _SoundKey(
+                                letter: String.fromCharCode(65 + i),
+                                selected: _selectedSound == i,
+                                wrong: _wrongSounds.contains(i),
+                                correct:
+                                    _correctPick != null &&
+                                    i == _q.correctIndex &&
+                                    _phase != _Phase.answering,
+                                onTap: _phase == _Phase.answering
+                                    ? () => _playSound(i)
+                                    : null,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
           child: _phase == _Phase.review
               ? _review(target: _q.answer, heard: _reviewChoice)
               : BigButton(
-                  label: tr('Bu ses', 'This sound'),
+                  key: const Key('quiz_find_submit'),
+                  label: _submitLabel,
                   onPressed:
                       _selectedSound != null && _phase == _Phase.answering
                       ? _submitFind
@@ -651,6 +808,29 @@ class _QuizViewState extends State<QuizView> {
                 ),
         ),
       ],
+    );
+  }
+
+  /// The centred question; the mascot's reaction pops up at its right
+  /// edge without pushing the words off centre.
+  /// The question title, centred. No mascot beside it (user decision
+  /// 2026-11-19): the answer feedback carries the reaction.
+  Widget _findTitle() {
+    final good = _phase == _Phase.done && _strip[_index] == true;
+    return Semantics(
+      liveRegion: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Text(
+          _status,
+          key: const Key('quiz_status'),
+          textAlign: TextAlign.center,
+          style: TT.display.copyWith(
+            fontSize: 32,
+            color: good ? TC.green : TC.ink,
+          ),
+        ),
+      ),
     );
   }
 
@@ -663,13 +843,26 @@ class _QuizViewState extends State<QuizView> {
       key: const Key('quiz_review'),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: TC.line),
+        color: TC.card,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: TC.cardShadow, width: 2),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Row(
+            children: [
+              Icon(Ic.sparkles, size: 18, color: _color),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  tr('Farkı dinle', 'Hear the difference'),
+                  style: TT.title.copyWith(fontSize: 15),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
           Row(
             children: [
               if (showHeard) ...[
@@ -714,97 +907,102 @@ class _EvidenceStrip extends StatelessWidget {
     required this.results,
     required this.current,
     required this.color,
+    this.shine = false,
   });
   final List<bool?> results;
   final int current;
   final Color color;
+
+  /// A light sweeps across the current segment once it turns green.
+  final bool shine;
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      for (var i = 0; i < results.length; i++)
-        Expanded(
-          child: Container(
-            height: 6,
-            margin: const EdgeInsets.symmetric(horizontal: 1.5),
-            decoration: BoxDecoration(
-              color: switch (results[i]) {
-                true => TC.green,
-                false => TC.coral,
-                null => i == current ? color.withValues(alpha: 0.35) : TC.line,
-              },
-              borderRadius: BorderRadius.circular(3),
+  Widget build(BuildContext context) {
+    final sweep = shine && !ResoniaMotion.reduced(context);
+    return Row(
+      children: [
+        for (var i = 0; i < results.length; i++)
+          Expanded(
+            child: Container(
+              height: 10,
+              margin: const EdgeInsets.symmetric(horizontal: 2),
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: switch (results[i]) {
+                  true => TC.green,
+                  false => TC.coral,
+                  null => i == current ? TC.sun : TC.orangeTrack,
+                },
+                borderRadius: BorderRadius.circular(5),
+              ),
+              child: sweep && i == current
+                  ? TweenAnimationBuilder<double>(
+                      key: ValueKey('quiz_shine_$i'),
+                      tween: Tween(begin: -0.4, end: 1.4),
+                      duration: const Duration(milliseconds: 600),
+                      curve: Curves.easeInOut,
+                      builder: (context, x, _) => FractionallySizedBox(
+                        alignment: Alignment(x * 2 - 1, 0),
+                        widthFactor: 0.35,
+                        child: ColoredBox(
+                          color: Colors.white.withValues(alpha: 0.55),
+                        ),
+                      ),
+                    )
+                  : null,
             ),
           ),
-        ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
-/// Large round listen button; an optional ring shows the time left.
-class ListenDisc extends StatelessWidget {
-  const ListenDisc({
-    super.key,
-    required this.color,
-    required this.playing,
-    required this.onTap,
-    this.timeFraction,
-    this.secondsLeft,
-  });
-  final Color color;
-  final ValueNotifier<bool> playing;
-  final VoidCallback? onTap;
-  final double? timeFraction;
-  final int? secondsLeft;
+/// "+1" rising from the answer to the progress strip after a right answer.
+class _PlusOne extends StatelessWidget {
+  const _PlusOne({super.key, required this.index, required this.count});
+
+  /// The segment that just turned green and how many there are; the "+1"
+  /// lands on that segment of the strip.
+  final int index;
+  final int count;
+
+  /// Where the strip sits across the screen (after the close button,
+  /// before the counter), as fractions of the width.
+  static const _stripStart = 0.17;
+  static const _stripEnd = 0.86;
+
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: tr('Tekrar dinle', 'Listen again'),
-    child: GestureDetector(
-      onTap: onTap,
-      child: ValueListenableBuilder<bool>(
-        valueListenable: playing,
-        builder: (context, isPlaying, _) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(
-              width: 172,
-              height: 172,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  SizedBox.expand(
-                    child: CircularProgressIndicator(
-                      value: timeFraction ?? 1,
-                      strokeWidth: 6,
-                      color: timeFraction == null ? TC.line : color,
-                      backgroundColor: TC.line,
-                    ),
-                  ),
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    width: isPlaying ? 140 : 128,
-                    height: isPlaying ? 140 : 128,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: isPlaying ? color : soft(color),
-                    ),
-                    child: Icon(
-                      isPlaying ? Ic.audioLines : Ic.rotateCcw,
-                      size: 48,
-                      color: isPlaying ? Colors.white : color,
-                    ),
-                  ),
-                ],
-              ),
+  Widget build(BuildContext context) => IgnorePointer(
+    child: ExcludeSemantics(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 700),
+        curve: Curves.easeOutCubic,
+        builder: (context, t, child) => Align(
+          alignment: Alignment.lerp(
+            const Alignment(0, 0.45),
+            Alignment(
+              (_stripStart +
+                          (_stripEnd - _stripStart) *
+                              (index + 0.5) /
+                              math.max(1, count)) *
+                      2 -
+                  1,
+              -0.96,
             ),
-            const SizedBox(height: 10),
-            Text(
-              secondsLeft != null
-                  ? tr('$secondsLeft sn', '$secondsLeft s')
-                  : tr('Tekrar dinle', 'Listen again'),
-              style: TT.small.copyWith(fontWeight: FontWeight.w700),
-            ),
-          ],
+            t,
+          )!,
+          child: Opacity(
+            opacity: (1 - t * t).clamp(0.0, 1.0),
+            child: Transform.scale(scale: 1 - 0.35 * t, child: child),
+          ),
+        ),
+        child: Text(
+          '+1',
+          style: TextStyle(
+            color: TC.green,
+            fontSize: 26,
+            fontWeight: FontWeight.w900,
+          ),
         ),
       ),
     ),
@@ -875,16 +1073,16 @@ class _OptionButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final fill = switch (state) {
       true => TC.green,
-      false => const Color(0xFFFDE5E1),
-      null => Colors.white,
+      false => TC.coralSoft,
+      null => TC.card,
     };
     final edge = switch (state) {
-      true => const Color(0xFF137A52),
+      true => const Color(0xFF3FA88F),
       false => TC.coral,
-      null => TC.line,
+      null => TC.cardShadow,
     };
     final fg = switch (state) {
-      true => Colors.white,
+      true => TC.onSun,
       false => TC.coral,
       null => TC.ink,
     };
@@ -913,7 +1111,7 @@ class _OptionButton extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8),
               decoration: BoxDecoration(
                 color: fill,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(20),
                 border: Border(
                   left: BorderSide(color: edge),
                   top: BorderSide(color: edge),
@@ -926,7 +1124,8 @@ class _OptionButton extends StatelessWidget {
                 child: Text(
                   text,
                   style: TextStyle(
-                    fontSize: 17,
+                    fontFamily: 'Manrope',
+                    fontSize: 19,
                     fontWeight: FontWeight.w800,
                     color: fg,
                   ),
@@ -940,74 +1139,290 @@ class _OptionButton extends StatelessWidget {
   }
 }
 
-class _SoundRow extends StatelessWidget {
-  const _SoundRow({
+/// The keyboard around the sound keys (DESIGN-24): a lacquered case, the
+/// red felt strip the keys hang from, and decorative black keys over each
+/// gap. The black keys take no taps: a touch on one reaches the white key
+/// under it. Its colours are a drawing (a real piano), the same in both
+/// palettes.
+class _PianoCase extends StatelessWidget {
+  const _PianoCase({
+    required this.height,
+    required this.keys,
+    required this.child,
+  });
+  final double height;
+  final int keys;
+  final Widget child;
+
+  /// Dark gap between two white keys.
+  static const gap = 3.0;
+  static const _felt = 7.0;
+  static const _caseTop = Color(0xFF2A2630);
+  static const _caseBottom = Color(0xFF16141A);
+  static const _feltColor = Color(0xFF9B1C2C);
+  static const _ebony = Color(0xFF15131A);
+  static const _ebonyTop = Color(0xFF3A3640);
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: height,
+    padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(22),
+      gradient: const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [_caseTop, _caseBottom],
+      ),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x33000000),
+          offset: Offset(0, 10),
+          blurRadius: 24,
+          spreadRadius: -6,
+        ),
+      ],
+    ),
+    child: ClipRRect(
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(8)),
+      child: Stack(
+        children: [
+          Positioned.fill(top: _felt - 2, child: child),
+          // Black keys over the gaps, about 60 % of the white key's length.
+          Positioned.fill(
+            child: IgnorePointer(
+              child: LayoutBuilder(
+                builder: (context, c) {
+                  final w = c.maxWidth / keys;
+                  final bw = w * 0.42;
+                  final bh = (c.maxHeight - _felt) * 0.56;
+                  return Stack(
+                    children: [
+                      for (var i = 1; i < keys; i++)
+                        Positioned(
+                          left: w * i - bw / 2,
+                          top: _felt - 2,
+                          width: bw,
+                          height: bh,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              borderRadius: const BorderRadius.vertical(
+                                bottom: Radius.circular(5),
+                              ),
+                              gradient: const LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                stops: [0, 0.82, 0.9, 1],
+                                colors: [_ebony, _ebony, _ebonyTop, _ebony],
+                              ),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x55000000),
+                                  offset: Offset(2, 3),
+                                  blurRadius: 4,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+          // The felt strip the keys disappear under.
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: _felt,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: _feltColor,
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x66000000),
+                    offset: Offset(0, 2),
+                    blurRadius: 3,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// One sound of a "which one" question as an ivory piano key: tap to hear
+/// it and choose it. Chosen, it sinks onto its ledge with a gold line
+/// underneath; after the answer it turns green or coral.
+class _SoundKey extends StatelessWidget {
+  const _SoundKey({
     required this.letter,
-    required this.color,
     required this.selected,
     required this.wrong,
     required this.correct,
     required this.onTap,
   });
   final String letter;
-  final Color color;
   final bool selected;
   final bool wrong;
   final bool correct;
   final VoidCallback? onTap;
+
+  static const _ledge = 6.0;
+
   @override
   Widget build(BuildContext context) {
-    final accent = correct
+    final fill = correct
         ? TC.green
         : wrong
-        ? TC.coral
-        : selected
-        ? color
-        : TC.line;
+        ? Color.lerp(TC.ivory, TC.coral, 0.45)!
+        : TC.ivory;
+    final edge = correct
+        ? TC.greenSoft
+        : wrong
+        ? TC.coralShadow
+        : TC.ivoryEdge;
+    final down = selected || correct;
+    // Letters keep 4.5:1 on every state: dark on ivory and light fills,
+    // white on a deep green.
+    final ink = fill.computeLuminance() > 0.4 ? TC.onIvory : Colors.white;
     return Semantics(
       button: true,
       label: tr('Ses $letter', 'Sound $letter'),
       selected: selected,
+      enabled: onTap != null,
       excludeSemantics: true,
       child: Shake(
         trigger: wrong ? letter : null,
         child: Bump(
           trigger: correct ? letter : null,
-          child: AppCard(
-            onTap: onTap,
-            border: accent == TC.line ? null : accent,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap == null
+                ? null
+                : () {
+                    tapHaptic();
+                    onTap!();
+                  },
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: accent == TC.line ? soft(color) : accent,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text(
-                    letter,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w900,
-                      color: accent == TC.line ? color : Colors.white,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
-                    selected
-                        ? tr(
-                            'Seçili · tekrar dinlemek için dokun',
-                            'Selected · tap to hear it again',
-                          )
-                        : tr('Dinle', 'Listen'),
-                    style: TT.title,
+                  child: Stack(
+                    children: [
+                      // The key's front lip, seen under it.
+                      Positioned.fill(
+                        top: _ledge,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: edge,
+                            borderRadius: const BorderRadius.vertical(
+                              bottom: Radius.circular(7),
+                            ),
+                          ),
+                        ),
+                      ),
+                      AnimatedPositioned(
+                        duration: const Duration(milliseconds: 120),
+                        curve: Curves.easeOut,
+                        left: 0,
+                        right: 0,
+                        top: down ? _ledge - 2 : 0,
+                        bottom: down ? 0 : _ledge,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 150),
+                          alignment: Alignment.bottomCenter,
+                          padding: const EdgeInsets.only(bottom: 18),
+                          // Ivory under the fallboard's shadow at the top,
+                          // brightest towards the player, a cool shade
+                          // down the right edge like a real key.
+                          decoration: BoxDecoration(
+                            borderRadius: const BorderRadius.vertical(
+                              bottom: Radius.circular(7),
+                            ),
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              stops: const [0, 0.14, 0.85, 1],
+                              colors: [
+                                Color.lerp(
+                                  fill,
+                                  Colors.black,
+                                  down ? 0.22 : 0.16,
+                                )!,
+                                Color.lerp(
+                                  fill,
+                                  Colors.black,
+                                  down ? 0.06 : 0.02,
+                                )!,
+                                fill,
+                                Color.lerp(
+                                  fill,
+                                  Colors.white,
+                                  correct || wrong ? 0.06 : 0.35,
+                                )!,
+                              ],
+                            ),
+                            border: Border(
+                              right: BorderSide(
+                                color: Color.lerp(fill, Colors.black, 0.12)!,
+                                width: 1.5,
+                              ),
+                            ),
+                          ),
+                          // Large system text must not burst a short key.
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.bottomCenter,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                AnimatedOpacity(
+                                  duration: const Duration(milliseconds: 150),
+                                  opacity: selected || correct || wrong ? 1 : 0,
+                                  child: Icon(
+                                    correct
+                                        ? Ic.check
+                                        : wrong
+                                        ? Ic.x
+                                        : Ic.volume2,
+                                    size: 20,
+                                    color: ink,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                Text(
+                                  letter,
+                                  style: TextStyle(
+                                    fontFamily: 'Manrope',
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.w600,
+                                    color: ink,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                Icon(Ic.circlePlay, color: color),
+                const SizedBox(height: 4),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  height: 4,
+                  margin: const EdgeInsets.symmetric(horizontal: 6),
+                  decoration: BoxDecoration(
+                    color: selected ? TC.sun : Colors.transparent,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
               ],
             ),
           ),
@@ -1015,6 +1430,51 @@ class _SoundRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The outlined "Do'yu dinle" pill: plays the sought sound for reference.
+class _ReferencePill extends StatelessWidget {
+  const _ReferencePill({super.key, required this.label, required this.onTap});
+  final String label;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: label,
+    excludeSemantics: true,
+    child: Material(
+      color: Colors.transparent,
+      shape: StadiumBorder(side: BorderSide(color: TC.pillLine, width: 1.5)),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: () {
+          tapHaptic();
+          onTap();
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Ic.volume2, size: 20, color: TC.sunInk),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TT.title.copyWith(fontSize: 17),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _PlayPill extends StatelessWidget {
@@ -1132,7 +1592,7 @@ class PianoAnswer extends StatelessWidget {
                   ? null
                   : Text(
                       PitchClass.name(pc, notation),
-                      style: const TextStyle(fontSize: 11, color: TC.muted),
+                      style: TextStyle(fontSize: 11, color: TC.muted),
                     ),
             ),
           ),

@@ -180,12 +180,12 @@ class _Badge extends StatelessWidget {
     key: const Key('applause_badge'),
     width: 88,
     height: 88,
-    decoration: const BoxDecoration(
+    decoration: BoxDecoration(
       color: TC.sun,
       shape: BoxShape.circle,
       boxShadow: [BoxShadow(color: TC.limeShadow, offset: Offset(0, 5))],
     ),
-    child: const Icon(LucideIcons.partyPopper, size: 40, color: TC.onSun),
+    child: Icon(LucideIcons.partyPopper, size: 40, color: TC.onSun),
   );
 }
 
@@ -212,7 +212,7 @@ class ApplausePiece {
   static const drag = 2.4;
   static const life = 0.9;
 
-  static const _colors = [
+  static final _colors = [
     TC.sun,
     TC.coral,
     TC.primaryFill,
@@ -273,7 +273,7 @@ class _ApplausePainter extends CustomPainter {
       if (k < 0 || k > 1) continue;
       final e = Curves.easeOutCubic.transform(k);
       _ring
-        ..color = TC.sun.withValues(alpha: 1 - k)
+        ..color = TC.sunInk.withValues(alpha: 1 - k)
         ..strokeWidth = 3 - 2 * e;
       canvas.drawCircle(c, 48 + 90 * e, _ring);
     }

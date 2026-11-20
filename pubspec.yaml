@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.22+22
+version: 1.0.33+33
 
 environment:
   sdk: ^3.12.2
@@ -56,6 +56,15 @@ dependencies:
   mobile_scanner: ^7.5.0
   http: ^1.6.0
   url_launcher: ^6.3.3
+  # Premium subscription: StoreKit 2 (iOS) / Play Billing (Android), ported
+  # from Rotori (PAY-03). Versions pinned to what Rotori main locks.
+  in_app_purchase: 3.3.0
+  # StoreKit 2 trial eligibility (isIntroductoryOfferEligible) and
+  # unfinished/all transactions.
+  in_app_purchase_platform_interface: 1.4.1
+  in_app_purchase_storekit: 0.4.12
+  # Play base plan / trial offer selection, plan change, owned purchases.
+  in_app_purchase_android: 0.5.3
 
 dev_dependencies:
   flutter_test:
@@ -85,6 +94,9 @@ flutter:
     - assets/audio/piano/chords/catalog.json
     - assets/audio/piano/notes/
     - assets/audio/clap/clap.wav
+    - assets/mascot/
+    - assets/mascot/anim/
+    - assets/mascot/clap/
 
   # SIL OFL 1.1: licences in assets/fonts/OFL-*.txt. Static Latin subsets cut
   # from the Google Fonts variable sources so FontWeight selects them reliably.
@@ -119,6 +131,10 @@ flutter:
           weight: 400
         - asset: assets/fonts/Lora-SemiBold.ttf
           weight: 600
+    - family: DMSerifDisplay
+      fonts:
+        - asset: assets/fonts/DMSerifDisplay-Regular.ttf
+          weight: 400
 
   # To add assets to your application, add an assets section, like this:
   # assets:

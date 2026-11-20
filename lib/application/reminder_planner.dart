@@ -13,7 +13,19 @@ import '../domain/lang.dart';
 /// The plan covers the next week day by day, then backs off to weekly: a
 /// learner who has not opened the app for a week is not reminded daily.
 /// Nothing here guilts or threatens; every text is plain and optional.
-enum ReminderKind { review, streak, choir, comeBack, range, routine, weekly }
+enum ReminderKind {
+  review,
+  streak,
+  choir,
+  comeBack,
+  range,
+  routine,
+  weekly,
+
+  /// A festival application deadline the conductor asked to be reminded
+  /// of (STRAT-03 Faz 6.3): 30, 7 and 1 days before.
+  festival,
+}
 
 class PlannedReminder {
   const PlannedReminder(this.at, this.kind, this.title, this.body);
@@ -38,6 +50,7 @@ class ReminderContext {
     this.activeDays = 0,
     this.sessionMinutes = const [],
     this.lastSent = const {},
+    this.festivalDeadlines = const [],
   });
 
   final DateTime now;
@@ -62,7 +75,17 @@ class ReminderContext {
 
   /// When each kind was last planned to fire.
   final Map<ReminderKind, DateTime> lastSent;
+
+  /// Festivals whose application deadline I asked to be reminded of: name
+  /// and the last day to apply (local calendar date).
+  final List<(String, DateTime)> festivalDeadlines;
 }
+
+/// Days before a festival deadline that get a reminder.
+const festivalLeadDays = [30, 7, 1];
+
+/// At most this many festival reminders in one plan (the platform keeps 16).
+const maxFestivalReminders = 6;
 
 /// Daily reminders for this many days, then [weeklyAfter] weekly ones.
 const dailyDays = 7;
@@ -197,6 +220,13 @@ PlannedReminder? _forDay(
       'Pick up your ear and voice practice where you left off.',
     ),
   ),
+  ReminderKind.festival => (
+    tr('Festival başvurusu yaklaşıyor', 'A festival deadline is near'),
+    tr(
+      'Başvuru koşullarını resmî sayfada kontrol et.',
+      'Check the terms on the official page.',
+    ),
+  ),
   ReminderKind.weekly => (
     tr('Haftalık hatırlatma', 'Weekly reminder'),
     tr(
@@ -237,5 +267,48 @@ List<PlannedReminder> planReminders(ReminderContext c) {
       ),
     );
   }
-  return out;
+  // Festival deadlines: their own days, replacing that day's other message
+  // so the learner never gets two on one day.
+  final festivals = festivalReminders(c, minute);
+  final festivalDays = {for (final f in festivals) _days(c.now, f.at)};
+  return [
+    for (final r in out)
+      if (!festivalDays.contains(_days(c.now, r.at))) r,
+    ...festivals,
+  ]..sort((a, b) => a.at.compareTo(b.at));
+}
+
+/// Reminders 30, 7 and 1 days before each watched festival deadline, at the
+/// reminder minute, still in the future; the earliest
+/// [maxFestivalReminders]; one per day.
+List<PlannedReminder> festivalReminders(ReminderContext c, int minute) {
+  final byDay = <int, PlannedReminder>{};
+  for (final (name, deadline) in c.festivalDeadlines) {
+    for (final lead in festivalLeadDays) {
+      final day = DateTime(deadline.year, deadline.month, deadline.day - lead);
+      final at = DateTime(
+        day.year,
+        day.month,
+        day.day,
+        minute ~/ 60,
+        minute % 60,
+      );
+      if (!at.isAfter(c.now)) continue;
+      final key = _days(c.now, at);
+      if (byDay.containsKey(key)) continue;
+      byDay[key] = PlannedReminder(
+        at,
+        ReminderKind.festival,
+        lead == 1
+            ? tr(
+                '$name: başvuru yarın bitiyor',
+                '$name: applications close tomorrow',
+              )
+            : tr('$name: başvuruya $lead gün', '$name: $lead days to apply'),
+        reminderText(ReminderKind.festival, c).$2,
+      );
+    }
+  }
+  final list = byDay.values.toList()..sort((a, b) => a.at.compareTo(b.at));
+  return list.take(maxFestivalReminders).toList();
 }

@@ -6,6 +6,10 @@
 //        → exchanges the code, keeps the refresh token in Vault, makes the
 //          choir's folders, and shows "connected, return to the app".
 //
+// Hosted Supabase serves a function's text/html as text/plain (the browser
+// shows the source and offers callback.txt), so with resultUrl set the
+// callback redirects to that static page with ?durum=<outcome> instead.
+//
 // state is signed (HMAC-SHA256) and lasts 10 minutes, so a callback can only
 // finish a start made by that choir's conductor.
 
@@ -28,7 +32,12 @@ export interface OAuthDeps {
   now(): number;
   /** Local stack: skip Google and go straight to the callback. */
   devConsent?: boolean;
+  /** Static result page (site/drive.html). Unset: answer with inline HTML. */
+  resultUrl?: string;
 }
+
+/** Callback outcomes, as site/drive.html reads them from ?durum=. */
+export type DriveOutcome = "ok" | "sure" | "yetki" | "izin" | "hata";
 
 const enc = new TextEncoder();
 const b64url = (bytes: Uint8Array) =>
@@ -78,6 +87,15 @@ const page = (title: string, body: string, status = 200) =>
   );
 
 export function createOAuthHandler(deps: OAuthDeps) {
+  // No choir name or email in the redirect: the result page is public.
+  const done = (outcome: DriveOutcome, title: string, body: string, status = 200) =>
+    deps.resultUrl
+      ? new Response(null, {
+        status: 303,
+        headers: { location: `${deps.resultUrl}?durum=${outcome}` },
+      })
+      : page(title, body, status);
+
   async function start(req: Request) {
     const auth = req.headers.get("authorization") ?? "";
     const client = createClient(deps.supabaseUrl, deps.anonKey, {
@@ -125,18 +143,18 @@ export function createOAuthHandler(deps: OAuthDeps) {
     );
     const code = url.searchParams.get("code");
     if (!state || !code) {
-      return page("Bağlantı kurulamadı", "Bağlantının süresi dolmuş. Uygulamadan yeniden deneyin.", 400);
+      return done("sure", "Bağlantı kurulamadı", "Bağlantının süresi dolmuş. Uygulamadan yeniden deneyin.", 400);
     }
     const { data: m } = await deps.admin.from("members").select("role")
       .eq("choir_id", state.c).eq("user_id", state.u).maybeSingle();
     const { data: choir } = await deps.admin.from("choirs").select("name")
       .eq("id", state.c).maybeSingle();
     if (m?.role !== "conductor" || !choir) {
-      return page("Bağlantı kurulamadı", "Bu koroya Drive bağlama yetkiniz yok.", 403);
+      return done("yetki", "Bağlantı kurulamadı", "Bu koroya Drive bağlama yetkiniz yok.", 403);
     }
     const tokens = await deps.exchange(code);
     if (!tokens.refresh) {
-      return page("Bağlantı kurulamadı", "Google uzun süreli izin vermedi. Yeniden deneyin.", 400);
+      return done("izin", "Bağlantı kurulamadı", "Google uzun süreli izin vermedi. Yeniden deneyin.", 400);
     }
     const drive = deps.driveWith(tokens.access);
     // Vocalart/<Choir>; subfolders are made on first use (layout.ts).
@@ -151,7 +169,8 @@ export function createOAuthHandler(deps: OAuthDeps) {
       by_user: state.u,
     });
     if (error) throw error;
-    return page(
+    return done(
+      "ok",
       "Drive bağlandı",
       `${choir.name} korosunun dosyaları ${tokens.email} hesabının Drive'ında “Vocalart / ${choir.name}” klasöründe tutulacak: eserler, partilere göre kayıtlar ve kaynaklar. Uygulamaya dönebilirsiniz.`,
     );
@@ -166,7 +185,10 @@ export function createOAuthHandler(deps: OAuthDeps) {
       return Response.json({ error: "not found" }, { status: 404 });
     } catch (e) {
       console.error(e);
-      return page("Bağlantı kurulamadı", "Google'a ulaşılamadı. Yeniden deneyin.", 502);
+      if (path !== "/callback") {
+        return Response.json({ error: "failed" }, { status: 502 });
+      }
+      return done("hata", "Bağlantı kurulamadı", "Google'a ulaşılamadı. Yeniden deneyin.", 502);
     }
   };
 }

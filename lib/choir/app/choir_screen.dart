@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../trainer/koro/voice_count.dart';
+import '../../trainer/app/scope.dart';
 import '../../trainer/ui/kit.dart';
+import '../domain/league.dart';
 import '../domain/assignment.dart';
 import '../domain/choir.dart';
 import '../domain/submission.dart';
@@ -9,7 +12,11 @@ import 'assignment_screen.dart';
 import 'choir_scope.dart';
 import 'choir_tab.dart';
 import 'choir_text.dart';
+import 'events_screen.dart';
+import 'festivals_screen.dart';
+import 'league_screen.dart';
 import 'library_screen.dart';
+import 'range_board_screen.dart';
 import 'review_screen.dart';
 
 Future<void> shareChoirPackage(BuildContext context, Choir choir) async {
@@ -48,6 +55,10 @@ class ChoirScreen extends StatelessWidget {
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => screen));
 
+    final nextEvent = store
+        .eventsOf(choirId)
+        .where((e) => e.isUpcoming(store.now))
+        .firstOrNull;
     final latest = mine.firstOrNull;
     final others = mine.skip(1);
     return ChoirPage(
@@ -69,6 +80,15 @@ class ChoirScreen extends StatelessWidget {
               label: Text(text.openWorkFile),
             ),
       children: [
+        if (nextEvent != null)
+          ChoirRow(
+            key: const Key('choir_next_event'),
+            color: TC.primarySoft,
+            icon: Ic.calendarDays,
+            title: '${text.eventKind(nextEvent.kind)} · ${nextEvent.title}',
+            subtitle: text.eventIn(store.now, nextEvent.startsAt),
+            onTap: () => push(EventScreen(eventId: nextEvent.id)),
+          ),
         if (conductor || leads)
           ChoirRow(
             key: const Key('choir_queue'),
@@ -118,12 +138,55 @@ class ChoirScreen extends StatelessWidget {
             onTap: () => push(AssignmentScreen(assignmentId: a.id)),
           ),
         ChoirRow(
+          key: const Key('choir_events'),
+          icon: Ic.calendarDays,
+          title: text.events,
+          subtitle: text.eventsCount(
+            store
+                .eventsOf(choirId)
+                .where((e) => e.isUpcoming(store.now))
+                .length,
+          ),
+          onTap: () => push(EventsScreen(choirId: choirId)),
+        ),
+        ChoirRow(
+          key: const Key('choir_range_board'),
+          icon: Ic.moveVertical,
+          title: text.rangeBoard,
+          subtitle: text.rangeBoardSub,
+          onTap: () => push(RangeBoardScreen(choirId: choirId)),
+        ),
+        ChoirRow(
+          key: const Key('choir_league'),
+          icon: Ic.trophy,
+          title: text.league,
+          subtitle: text.leagueSub,
+          onTap: () => push(
+            LeagueScreen(choirId: choirId, evidence: _weekEvidence(context)),
+          ),
+        ),
+        ChoirRow(
+          key: const Key('choir_festivals'),
+          icon: Ic.trophy,
+          title: text.festivals,
+          subtitle: text.festivalsSub,
+          onTap: () => push(const FestivalsScreen()),
+        ),
+        ChoirRow(
           key: const Key('choir_library'),
           icon: Ic.library,
           title: text.library,
           subtitle: text.librarySub,
           onTap: () => push(LibraryScreen(choirId: choirId)),
         ),
+        if (!conductor)
+          ChoirRow(
+            key: const Key('choir_ear'),
+            icon: Ic.layers,
+            title: text.choirEar,
+            subtitle: text.choirEarSub,
+            onTap: () => push(const VoiceCountScreen()),
+          ),
         if (!conductor && latest != null) ...[
           const SizedBox(height: 11),
           for (final p in latest.pieces) _PieceCard(piece: p, text: text),
@@ -145,6 +208,7 @@ class ChoirScreen extends StatelessWidget {
           for (final s in singers)
             ChoirRow(
               icon: Ic.userRound,
+              tint: TC.primarySoft,
               title: s.displayName,
               subtitle: s.part == null ? null : text.partName(s.part!),
             ),
@@ -157,6 +221,7 @@ class ChoirScreen extends StatelessWidget {
             onTap: () async {
               final store = ChoirScope.read(context).store;
               final nav = Navigator.of(context);
+              final asTab = ChoirTabFrame.of(context);
               final ok = await confirmDialog(
                 context,
                 title: text.leaveTitle,
@@ -165,7 +230,7 @@ class ChoirScreen extends StatelessWidget {
                 confirm: text.delete,
               );
               if (!ok) return;
-              nav.pop();
+              if (!asTab) nav.pop();
               await store.forgetChoir(choir);
             },
           ),
@@ -198,7 +263,7 @@ class _PieceCard extends StatelessWidget {
                   style: TT.display.copyWith(fontSize: 28),
                 ),
               ),
-              const Icon(Ic.music2, color: TC.primary, size: 20),
+              Icon(Ic.music2, color: TC.primary, size: 20),
             ],
           ),
           const SizedBox(height: 12),
@@ -249,7 +314,7 @@ class _LatestWork extends StatelessWidget {
           Text(
             text.caps(conductor ? text.workSummary : text.latestWork),
             style: TextStyle(
-              color: conductor ? TC.heroMuted : TC.sun,
+              color: conductor ? TC.heroMuted : TC.sunInk,
               fontSize: 10,
               fontWeight: FontWeight.w700,
               letterSpacing: 1.5,
@@ -259,7 +324,7 @@ class _LatestWork extends StatelessWidget {
           Text(
             a.title,
             style: TT.display.copyWith(
-              color: Colors.white,
+              color: TC.onHero,
               fontSize: 30,
               height: 1.2,
             ),
@@ -270,7 +335,7 @@ class _LatestWork extends StatelessWidget {
               Expanded(
                 child: Text(
                   detail,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: TC.heroMuted,
                     fontSize: 12,
                     height: 1.5,
@@ -302,4 +367,18 @@ class _LatestWork extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The week a singer would report, from the trainer's daily record on this
+/// device; null without the trainer.
+WeekEvidence? _weekEvidence(BuildContext context) {
+  final trainer = TrainerScope.maybeRead(context)?.store;
+  if (trainer == null) return null;
+  return () => weekEvidence(trainer.now, {
+    for (final e in trainer.days.entries)
+      ?DateTime.tryParse(e.key): (
+        questions: e.value.questions,
+        correct: e.value.correct,
+      ),
+  });
 }

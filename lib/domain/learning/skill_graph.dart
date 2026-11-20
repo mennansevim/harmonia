@@ -149,6 +149,7 @@ class SkillStatusEvaluator {
     SkillNode node,
     List<ExerciseResult> results, {
     List<MeasuredExercise>? catalog,
+    Map<String, MasteryState>? memo,
   }) {
     if (node.support != MeasurementSupport.measuredInApp) {
       return MasteryState.notMeasured;
@@ -158,7 +159,9 @@ class SkillStatusEvaluator {
     for (final id in node.exerciseIds) {
       final e = known.where((e) => e.exerciseId == id);
       states.add(
-        e.isEmpty ? MasteryState.notMeasured : exerciseState(e.single, results),
+        e.isEmpty
+            ? MasteryState.notMeasured
+            : memoState(e.single, results, memo),
       );
     }
     if (states.every((s) => s == MasteryState.notMeasured)) {
@@ -171,6 +174,17 @@ class SkillStatusEvaluator {
     ];
     return capped.reduce((a, b) => a.index <= b.index ? a : b);
   }
+
+  /// [exerciseState] through an optional per-exercise [memo]. A memo is only
+  /// valid for the one [results] list it was filled from; callers create a
+  /// fresh map per history load. Same answer as [exerciseState], computed once.
+  static MasteryState memoState(
+    MeasuredExercise e,
+    List<ExerciseResult> results,
+    Map<String, MasteryState>? memo,
+  ) => memo == null
+      ? exerciseState(e, results)
+      : memo.putIfAbsent(e.exerciseId, () => exerciseState(e, results));
 
   static MasteryState exerciseState(
     MeasuredExercise e,

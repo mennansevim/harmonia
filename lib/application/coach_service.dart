@@ -2,10 +2,11 @@ import 'dart:async';
 
 import '../domain/coach/coach_contract.dart';
 
-/// Server-side gateway (not implemented in the app; the mobile client holds
-/// no API key). Returns the model's parsed JSON reply.
+/// Server-side gateway (the mobile client holds no API key): the coach
+/// Edge Function, `HttpCoachGateway`. Returns the model's parsed JSON reply
+/// in [locale].
 abstract interface class CoachGateway {
-  Future<Object?> complete(CoachInput input);
+  Future<Object?> complete(CoachInput input, {required String locale});
 }
 
 enum CoachSource { ai, fallback }
@@ -34,14 +35,19 @@ class CoachService {
   Future<CoachMessage> explain(
     CoachInput input, {
     required String fallback,
+    String locale = 'tr',
   }) async {
     final g = gateway;
-    if (g == null) {
+    if (g == null || !CoachReplyValidator.locales.contains(locale)) {
       return CoachMessage(text: fallback, source: CoachSource.fallback);
     }
     try {
-      final raw = await g.complete(input).timeout(timeout);
-      final (reply, rejection) = CoachReplyValidator.validate(raw, input);
+      final raw = await g.complete(input, locale: locale).timeout(timeout);
+      final (reply, rejection) = CoachReplyValidator.validate(
+        raw,
+        input,
+        locale: locale,
+      );
       if (reply == null) {
         return CoachMessage(
           text: fallback,

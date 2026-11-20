@@ -9,6 +9,7 @@ import '../../domain/models/measurement_provenance.dart';
 import '../app/scope.dart';
 import '../domain/curriculum.dart';
 import '../domain/music.dart';
+import '../domain/placement.dart';
 import '../domain/trainers.dart';
 import '../quiz/quiz.dart';
 import '../quiz/quiz_view.dart';
@@ -16,8 +17,12 @@ import '../sing/trainer_pitch_sing_mobile.dart';
 import '../sing/trainer_pitch_sing_session.dart';
 import '../ui/interval_keyboard.dart';
 import '../ui/kit.dart';
+import '../ui/mascot_catalog.dart';
+import 'pitch_sing_card.dart';
+import 'pro_lock_screen.dart';
 import 'session_end.dart';
 import '../../domain/lang.dart';
+import '../home/today_steps.dart';
 
 /// Resonia lesson: Dinle (meet each new sound) → Söyle (sing it back,
 /// self-paced and unmeasured) → Ayırt et (scored listening practice).
@@ -46,6 +51,14 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
     QuizConfig.forNode(
       widget.node,
       voice: TrainerScope.read(context).store.part,
+      // Lessons are short and sized to the stated level; gates keep theirs.
+      length: widget.node.isGate
+          ? null
+          : lessonRoundLength(
+              ExperienceLevelInfo.fromId(
+                TrainerScope.read(context).store.answers['level'],
+              ),
+            ),
     ),
     random: _random,
   );
@@ -55,6 +68,12 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
   late final List<QuizQuestion> _practiceQuestions = widget.node.isGate
       ? _gen.session()
       : _gen.lessonPractice(widget.node);
+
+  /// Read once when the lesson opens: finishing a lesson must not swap the
+  /// result screen for the lock.
+  late final bool _proLocked = TrainerScope.read(
+    context,
+  ).store.isProLocked(widget.node);
   _Step _step = _Step.overview;
   int _page = 0;
   int _root = 0;
@@ -82,7 +101,30 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    if (_intro) _step = _Step.listen;
+    // A lesson opens on its first question: listening and singing are
+    // optional chips above it, not screens to click through first.
+    if (_intro) {
+      _step = _Step.listen;
+    } else if (!node.isGate) {
+      _step = _Step.practice;
+    }
+  }
+
+  /// A lesson's Listen or Sing page shown over the running round.
+  bool get _aside =>
+      !_intro && !node.isGate && (_step == _Step.listen || _step == _Step.sing);
+
+  void _openAside(_Step step) {
+    unawaited(TrainerScope.of(context).audio.stop());
+    setState(() {
+      _page = 0;
+      _step = step;
+    });
+  }
+
+  void _closeAside() {
+    _releaseSingSession();
+    setState(() => _step = _Step.practice);
   }
 
   @override
@@ -119,16 +161,7 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
   void _continue() {
     final next = TrainerScope.of(context).store.nextNode(kind);
     if (next == null) return;
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<bool>(
-        builder: (_) => LessonFlow(
-          node: next,
-          random: widget.random,
-          pitchSingSessionFactory: widget.pitchSingSessionFactory,
-        ),
-      ),
-      result: _passed,
-    );
+    _replaceWith(next, result: _passed);
   }
 
   /// A failed gate: the lesson right before it, or the gate again.
@@ -139,23 +172,31 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
     return prev.kind == NodeKind.lesson ? prev : null;
   }
 
-  void _openReplacing(LessonNode target) {
+  void _openReplacing(LessonNode target) => _replaceWith(target, result: false);
+
+  /// Inside today's walk the page is swapped in place, so the walk keeps
+  /// its step; elsewhere the route is replaced as before.
+  void _replaceWith(LessonNode target, {required bool result}) {
+    final page = LessonFlow(
+      node: target,
+      random: widget.random,
+      pitchSingSessionFactory: widget.pitchSingSessionFactory,
+    );
+    final frame = TodayStepFrame.maybeOf(context);
+    if (frame != null) {
+      frame.swap(page);
+      return;
+    }
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute<bool>(
-        builder: (_) => LessonFlow(
-          node: target,
-          random: widget.random,
-          pitchSingSessionFactory: widget.pitchSingSessionFactory,
-        ),
-      ),
-      result: false,
+      MaterialPageRoute<bool>(builder: (_) => page),
+      result: result,
     );
   }
 
   void _forward() {
     switch (_step) {
       case _Step.overview:
-        setState(() => _step = node.isGate ? _Step.practice : _Step.listen);
+        setState(() => _step = _Step.practice);
       case _Step.listen:
         if (_page < _pageCount - 1) {
           setState(() => _page++);
@@ -163,11 +204,10 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
           _finishNode(1);
           Navigator.of(context).pop(true);
         } else {
-          setState(() => _step = _Step.sing);
+          _closeAside();
         }
       case _Step.sing:
-        _releaseSingSession();
-        setState(() => _step = _Step.practice);
+        _closeAside();
       case _Step.practice || _Step.result:
         break;
     }
@@ -207,6 +247,7 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
       itemId: item,
       register: node.registers.first,
       voice: store.part,
+      measuredRange: measuredRange(store.koroRange),
       timbre: store.timbre,
     );
   }
@@ -271,56 +312,110 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) => switch (_step) {
-    _Step.practice => QuizView(
-      key: const ValueKey('practice'),
-      title: node.isGate
-          ? node.title
-          : tr('Ayırt et · ${node.title}', 'Tell apart · ${node.title}'),
-      color: color,
-      questions: _practiceQuestions,
-      showCounter: true,
-      forceHints: !node.isGate,
-      onExit: () => Navigator.of(context).pop(false),
-      onFinished: (summary) {
-        _summary = summary;
-        _finishNode(summary.accuracy, summary: summary);
-        setState(() => _step = _Step.result);
-      },
+    // Every way into a lesson except placement passes here, so the
+    // Premium lock lives here.
+    _ when _proLocked => ProLockScreen(node: node),
+    _Step.result => _result(),
+    _ when _intro || (node.isGate && _step == _Step.overview) => _frame(),
+    // The round stays alive under an open Listen/Sing page.
+    _ => Stack(
+      children: [
+        Offstage(offstage: _aside, child: _quiz()),
+        if (_aside) _frame(),
+      ],
     ),
-    _Step.result => SessionEnd(
-      node: node,
-      summary: _summary!,
-      passed: _passed,
-      retryConfig: _gen.config,
-      onDone: () => Navigator.of(context).pop(_passed),
-      onContinue: _continue,
-      onReviewPrevious: _previousLesson == null
-          ? null
-          : () => _openReplacing(_previousLesson!),
-      onRetryGate: node.isGate ? () => _openReplacing(node) : null,
-    ),
-    _ => _frame(),
   };
+
+  Widget _quiz() => QuizView(
+    key: const ValueKey('practice'),
+    title: node.isGate ? node.title : tr('Ayırt et', 'Tell apart'),
+    color: color,
+    questions: _practiceQuestions,
+    showCounter: true,
+    forceHints: !node.isGate,
+    lead: node.isGate ? null : _lead,
+    onExit: () => Navigator.of(context).pop(false),
+    onFinished: (summary) {
+      _summary = summary;
+      _finishNode(summary.accuracy, summary: summary);
+      setState(() => _step = _Step.result);
+    },
+  );
+
+  Widget _result() => SessionEnd(
+    node: node,
+    summary: _summary!,
+    passed: _passed,
+    retryConfig: _gen.config,
+    onDone: () => Navigator.of(context).pop(_passed),
+    onContinue: _continue,
+    onReviewPrevious: _previousLesson == null
+        ? null
+        : () => _openReplacing(_previousLesson!),
+    onRetryGate: node.isGate ? () => _openReplacing(node) : null,
+  );
+
+  /// Above the question, centred: the lesson's sounds to tap and hear,
+  /// then the optional explanation and sing-back pages. A "which one"
+  /// question leaves the sound chips out: its own reference pill plays
+  /// the sought sound (DESIGN-20).
+  Widget _lead(QuizQuestion q) {
+    final focus = node.newItems.isEmpty ? node.items : node.newItems;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+      child: Wrap(
+        key: const Key('lesson_lead'),
+        alignment: WrapAlignment.center,
+        spacing: 10,
+        children: [
+          // Find and yes/no questions offer their own reference in the
+          // body, so the row stays Anlat/Söyle there (DESIGN-21).
+          if (q.type == QuestionType.identify)
+            for (final item in focus)
+              LeadChip(
+                key: Key('lead_play_$item'),
+                icon: Ic.volume2,
+                label: _label(item, long: false),
+                color: color,
+                onTap: () => _play(item),
+              ),
+          LeadChip(
+            key: const Key('lead_learn'),
+            icon: Ic.bookOpen,
+            label: tr('Anlat', 'Explain'),
+            color: color,
+            quiet: true,
+            onTap: () => _openAside(_Step.listen),
+          ),
+          LeadChip(
+            key: const Key('lead_sing'),
+            icon: Ic.mic,
+            label: tr('Söyle', 'Sing'),
+            color: color,
+            quiet: true,
+            onTap: () => _openAside(_Step.sing),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _frame() {
     final (body, button) = switch (_step) {
-      _Step.overview => (
-        _overview(),
-        node.isGate
-            ? tr('Teste başla', 'Start the test')
-            : tr('Başla', 'Start'),
-      ),
+      _Step.overview => (_overview(), tr('Teste başla', 'Start the test')),
       _Step.listen => (
         _intro
             ? _introPage(path.introSlides[_page])
             : node.newItems.isEmpty
             ? _comparePage()
             : _meetPage(node.newItems[_page]),
-        _intro && _page == _pageCount - 1
+        _page < _pageCount - 1
+            ? tr('İleri', 'Next')
+            : _intro
             ? tr('Tamam', 'OK')
-            : tr('İleri', 'Next'),
+            : tr('Sorulara dön', 'Back to the questions'),
       ),
-      _ => (_singPage(), tr('Ayırt etmeye geç', 'On to telling apart')),
+      _ => (_singPage(), tr('Sorulara dön', 'Back to the questions')),
     };
     return Scaffold(
       backgroundColor: TC.canvas,
@@ -332,8 +427,10 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
               child: Row(
                 children: [
                   BackSquare(
-                    icon: Ic.x,
-                    onTap: () => Navigator.of(context).pop(false),
+                    icon: _aside ? Ic.arrowLeft : Ic.x,
+                    onTap: _aside
+                        ? _closeAside
+                        : () => Navigator.of(context).pop(false),
                   ),
                   Expanded(
                     child: Text(
@@ -343,7 +440,6 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
                       style: TT.crumb,
                     ),
                   ),
-                  if (!_intro && !node.isGate) _phaseDots(),
                 ],
               ),
             ),
@@ -370,30 +466,6 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
     );
   }
 
-  /// Dinle · Söyle · Ayırt et, current phase highlighted.
-  Widget _phaseDots() {
-    final active = switch (_step) {
-      _Step.overview => -1,
-      _Step.listen => 0,
-      _Step.sing => 1,
-      _ => 2,
-    };
-    return Row(
-      children: [
-        for (var i = 0; i < 3; i++)
-          Container(
-            margin: const EdgeInsets.only(left: 4),
-            width: i == active ? 18 : 8,
-            height: 8,
-            decoration: BoxDecoration(
-              color: i <= active ? color : TC.line,
-              borderRadius: BorderRadius.circular(4),
-            ),
-          ),
-      ],
-    );
-  }
-
   Widget _overview() {
     final stage =
         path.nodes
@@ -404,66 +476,37 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
             )
             .length +
         1;
-    final steps = node.isGate
-        ? [
-            (
-              Ic.clipboardCheck,
-              tr('Ayırt et', 'Tell apart'),
-              node.kind == NodeKind.finalExam
-                  ? tr(
-                      '20 soru · %80 ile tamamlanır',
-                      '20 questions · complete with 80%',
-                    )
-                  : tr(
-                      '12 soru · %80 ile önceki dersler de tamamlanır',
-                      '12 questions · 80% also completes the lessons before',
-                    ),
-            ),
-          ]
-        : [
-            (
-              Ic.ear,
-              tr('Dinle', 'Listen'),
-              node.newItems.isEmpty
-                  ? tr(
-                      'Bildiklerini yan yana çal',
-                      'Play what you know side by side',
-                    )
-                  : tr(
-                      'Yeni ${kind.unitWord}: ${node.newItems.map((i) => _label(i, long: false)).join(', ')}',
-                      'New ${kind.unitWord}: ${node.newItems.map((i) => _label(i, long: false)).join(', ')}',
-                    ),
-            ),
-            (
-              Ic.mic,
-              tr('Söyle', 'Sing'),
-              tr(
-                'Duyduğunu sesli tekrar et · ölçülmez',
-                'Sing back what you heard · not measured',
+    final steps = [
+      (
+        Ic.clipboardCheck,
+        tr('Ayırt et', 'Tell apart'),
+        node.kind == NodeKind.finalExam
+            ? tr(
+                '20 soru · %80 ile tamamlanır',
+                '20 questions · complete with 80%',
+              )
+            : tr(
+                '12 soru · %80 ile önceki dersler de tamamlanır',
+                '12 questions · 80% also completes the lessons before',
               ),
-            ),
-            (
-              Ic.clipboardCheck,
-              tr('Ayırt et', 'Tell apart'),
-              tr(
-                '${node.items.length} seçenekli kısa tur',
-                'A short round with ${node.items.length} choices',
-              ),
-            ),
-          ];
+      ),
+    ];
     return ListView(
       padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
       children: [
-        Text(switch (node.kind) {
-          NodeKind.checkpoint => tr('ARA DURAK', 'CHECKPOINT'),
-          NodeKind.finalExam => tr('KONSER PROVASI', 'DRESS REHEARSAL'),
-          _ => tr('BASAMAK $stage', 'STAGE $stage'),
-        }, style: TT.caps.copyWith(color: color)),
-        const SizedBox(height: 4),
-        Text(node.title, style: TT.h1),
-        const SizedBox(height: 6),
-        Text(node.subtitle, style: TT.body),
-        const SizedBox(height: 24),
+        LessonHero(
+          eyebrow: switch (node.kind) {
+            NodeKind.checkpoint => tr('ARA DURAK', 'CHECKPOINT'),
+            NodeKind.finalExam => tr('KONSER PROVASI', 'DRESS REHEARSAL'),
+            _ => tr('BASAMAK $stage', 'STAGE $stage'),
+          },
+          title: node.title,
+          body: node.subtitle,
+          mascot: node.kind == NodeKind.finalExam
+              ? MascotState.examStart
+              : MascotState.lessonStart,
+        ),
+        const SizedBox(height: 18),
         for (final (icon, title, body) in steps)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -489,19 +532,120 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
     );
   }
 
-  Widget _introPage(IntroSlide s) => ListView(
-    padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
-    children: [
-      Text('${_page + 1} / $_pageCount', style: TT.caps.copyWith(color: color)),
-      const SizedBox(height: 4),
-      Text(s.title, style: TT.h1),
-      const SizedBox(height: 8),
-      Text(s.body, style: TT.body),
-      const SizedBox(height: 20),
-      for (final b in s.bullets)
-        BulletCard(b, color: color, highlight: s.highlight),
-    ],
-  );
+  /// DESIGN-20 intro page: page dots, a hero card with the mascot reading
+  /// beside the title, then each point as a card with a tinted icon (the
+  /// first pitch page numbers its three steps), then one tip.
+  Widget _introPage(IntroSlide s) {
+    final steps = s.notes != null;
+    const stepIcons = [Ic.headphones, Ic.mic, Ic.target];
+    const pointIcons = [Ic.lightbulb, Ic.ear, Ic.sparkles, Ic.route];
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+      children: [
+        PageDots(count: _pageCount, index: _page),
+        const SizedBox(height: 14),
+        LessonHero(
+          eyebrow: tr(
+            'BAŞLARKEN · ${_page + 1} / $_pageCount',
+            'GETTING STARTED · ${_page + 1} / $_pageCount',
+          ),
+          title: s.title,
+          body: s.body,
+          mascot: _page == 0 ? MascotState.reading : MascotState.listening,
+        ),
+        const SizedBox(height: 18),
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 10),
+          child: Text(
+            steps
+                ? tr('ÜÇ ADIMDA ÇALIŞIRSIN', 'YOU WORK IN THREE STEPS')
+                : tr('BİLMEN GEREKENLER', 'GOOD TO KNOW'),
+            style: TT.caps,
+          ),
+        ),
+        for (final (i, text) in s.bullets.indexed)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: AppCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              child: Row(
+                children: [
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      TintIcon(
+                        steps
+                            ? stepIcons[i % stepIcons.length]
+                            : pointIcons[i % pointIcons.length],
+                        tint: i,
+                        size: 44,
+                      ),
+                      if (steps)
+                        Positioned(
+                          right: -5,
+                          top: -5,
+                          child: ExcludeSemantics(
+                            child: Container(
+                              width: 20,
+                              height: 20,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: TC.sun,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Text(
+                                '${i + 1}',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  color: TC.onSun,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        highlighted(
+                          text,
+                          s.highlight,
+                          color,
+                          style: steps
+                              ? TT.title.copyWith(fontSize: 16)
+                              : TextStyle(
+                                  fontSize: 15,
+                                  color: TC.ink,
+                                  height: 1.4,
+                                ),
+                        ),
+                        if (steps && i < s.notes!.length) ...[
+                          const SizedBox(height: 3),
+                          Text(s.notes![i], style: TT.small),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        if (steps) ...[
+          const SizedBox(height: 6),
+          TipRow(
+            tr(
+              'Bildiğin notaları ara duraklarda atlayabilirsin.',
+              'Use checkpoints to skip notes you already know.',
+            ),
+          ),
+        ],
+      ],
+    );
+  }
 
   List<(String, String)> _facts(String item) => switch (kind) {
     TrainerKind.pitch => [
@@ -543,17 +687,15 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
     return ListView(
       padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
       children: [
-        Text(
-          tr(
+        LessonHero(
+          eyebrow: tr(
             'DİNLE · ${_page + 1} / $_pageCount',
             'LISTEN · ${_page + 1} / $_pageCount',
           ),
-          style: TT.caps.copyWith(color: color),
+          title: _label(item),
+          body: itemFeel(kind, item),
+          mascot: MascotState.listening,
         ),
-        const SizedBox(height: 4),
-        Text(_label(item), style: TT.h1),
-        const SizedBox(height: 6),
-        Text(itemFeel(kind, item), style: TT.body),
         const SizedBox(height: 18),
         AppCard(
           child: Column(
@@ -649,19 +791,14 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
   Widget _comparePage() => ListView(
     padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
     children: [
-      Text(
-        tr('DİNLE · YAN YANA', 'LISTEN · SIDE BY SIDE'),
-        style: TT.caps.copyWith(color: color),
-      ),
-      const SizedBox(height: 4),
-      Text(node.title.replaceFirst(RegExp(r'^\d+\. '), ''), style: TT.h1),
-      const SizedBox(height: 6),
-      Text(
-        tr(
+      LessonHero(
+        eyebrow: tr('DİNLE · YAN YANA', 'LISTEN · SIDE BY SIDE'),
+        title: node.title.replaceFirst(RegExp(r'^\d+\. '), ''),
+        body: tr(
           'Her birini çal; aradaki farkı tek cümleyle kendine söyle.',
           'Play each one; tell yourself the difference in one sentence.',
         ),
-        style: TT.body,
+        mascot: MascotState.listening,
       ),
       const SizedBox(height: 18),
       for (final item in node.items)
@@ -813,98 +950,87 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
     SingleToneSessionPhase.analyzing,
   }.contains(session.phase);
 
+  /// Deviation scale plus, when there are enough pitched frames, the pitch
+  /// trace against the target line. Display only; nothing is stored.
+  Widget _singResult(
+    SingleToneSessionOutcome outcome,
+    double targetHz,
+    Color color,
+  ) {
+    final evidence = outcome.evidence;
+    final points = evidence == null
+        ? const <SingTracePoint>[]
+        : singTracePoints(evidence, targetHz);
+    final scale = SingDeviationScale(deviation: outcome.deviation!);
+    if (points.length < 2) return scale;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        scale,
+        const SizedBox(height: 10),
+        SingTraceChart(points: points, color: color),
+      ],
+    );
+  }
+
   Widget _pitchDiagnostic(String item) {
     final session = _singItem == item ? _singSession : null;
     final active = session != null && _singActive(session);
     final calibrated = session?.calibration?.isUsable == true;
     final outcome = session?.diagnosticOutcome;
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(Ic.mic, color: color),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  tr('İsteğe bağlı ses kontrolü', 'Optional voice check'),
-                  style: TT.title,
-                ),
-              ),
-              Text(tr('PUANSIZ', 'UNSCORED'), style: TT.caps),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Text(tr('Hedef nota', 'Target note'), style: TT.small),
-              const SizedBox(width: 8),
-              Text(
-                _label(item, long: false),
-                key: const Key('sing_target'),
-                style: TT.h3,
-              ),
-            ],
-          ),
-          if (session != null) ...[
-            const SizedBox(height: 12),
-            SingSteps(phase: session.phase),
-          ],
-          const SizedBox(height: 10),
-          Text(
-            session == null
-                ? _singUnavailable
-                      ? tr(
-                          'Ses kontrolü bu cihazda başlatılamadı · istersen adımı geç',
-                          'The voice check could not start on this device · skip the step if you like',
-                        )
-                      : tr(
-                          'Mikrofon yalnız sen başlatırsan açılır. Bu kontrol ders sonucunu değiştirmez.',
-                          'The microphone opens only if you start it. This check does not change the lesson result.',
-                        )
-                : _singPhaseLabel(session),
-            key: const Key('sing_diagnostic_status'),
-            style: TT.small,
-            semanticsLabel: session == null
-                ? _singUnavailable
-                      ? tr(
-                          'İsteğe bağlı ses kontrolü kullanılamıyor',
-                          'Optional voice check unavailable',
-                        )
-                      : tr(
-                          'İsteğe bağlı ses kontrolü hazır',
-                          'Optional voice check ready',
-                        )
-                : _singPhaseLabel(session),
-          ),
-          if (outcome != null && !active) ...[
-            const SizedBox(height: 12),
-            outcome.needsRetry || outcome.deviation == null
+    final String status;
+    final String statusSemantics;
+    if (session != null) {
+      status = statusSemantics = _singPhaseLabel(session);
+    } else if (_singUnavailable) {
+      status = tr(
+        'Ses kontrolü bu cihazda başlatılamadı · istersen adımı geç',
+        'The voice check could not start on this device · skip the step if you like',
+      );
+      statusSemantics = tr(
+        'İsteğe bağlı ses kontrolü kullanılamıyor',
+        'Optional voice check unavailable',
+      );
+    } else {
+      status = tr(
+        'Mikrofon yalnız sen başlatırsan açılır. Bu kontrol ders sonucunu değiştirmez.',
+        'The microphone opens only if you start it. This check does not change the lesson result.',
+      );
+      statusSemantics = tr(
+        'İsteğe bağlı ses kontrolü hazır',
+        'Optional voice check ready',
+      );
+    }
+    return PitchSingCard(
+      targetLabel: _label(item, long: false),
+      color: color,
+      session: session,
+      octaveShift: (session?.target ?? _singTarget(item)).octaveShift,
+      onListenBack: session != null && !active && session.canListenBack
+          ? () => unawaited(session.listenBack())
+          : null,
+      status: status,
+      statusSemantics: statusSemantics,
+      result: outcome != null && !active
+          ? outcome.needsRetry || outcome.deviation == null
                 ? const SingNotCounted()
-                : SingDeviationScale(deviation: outcome.deviation!),
-          ],
-          if (outcome?.evidence != null) ...[
-            const SizedBox(height: 6),
-            Text(
-              tr(
-                'Kaynak: ${_sourceLabel(outcome!.evidence!.provenance.source)}',
-                'Source: ${_sourceLabel(outcome.evidence!.provenance.source)}',
-              ),
-              key: const Key('sing_diagnostic_source'),
-              style: TT.small,
+                : _singResult(outcome, session!.target.frequencyHz, color)
+          : null,
+      source: outcome?.evidence == null
+          ? null
+          : tr(
+              'Kaynak: ${_sourceLabel(outcome!.evidence!.provenance.source)}',
+              'Source: ${_sourceLabel(outcome.evidence!.provenance.source)}',
             ),
-          ],
-          const SizedBox(height: 12),
-          if (active)
-            OutlinedButton.icon(
+      action: active
+          ? OutlinedButton.icon(
               key: const Key('sing_cancel'),
               onPressed: () => session.cancel(),
               icon: const Icon(Ic.circleStop),
               label: Text(tr('Durdur', 'Stop')),
             )
-          else if (!calibrated)
-            OutlinedButton.icon(
+          : !calibrated
+          ? OutlinedButton.icon(
               key: const Key('sing_calibrate'),
               onPressed: () => _calibrateSing(item),
               icon: const Icon(Ic.settings2),
@@ -912,8 +1038,7 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
                 tr('Ortamı ölç ve hazırla', 'Measure the room and get ready'),
               ),
             )
-          else
-            FilledButton.icon(
+          : FilledButton.icon(
               key: const Key('sing_start'),
               style: FilledButton.styleFrom(backgroundColor: color),
               onPressed: () => _startSing(item),
@@ -924,8 +1049,6 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
                     : tr('Tekrar dene', 'Try again'),
               ),
             ),
-        ],
-      ),
     );
   }
 
@@ -946,7 +1069,7 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
             'Duy, sonra kendi sesinle tekrar et',
             'Hear it, then sing it back',
           ),
-          style: TT.h1,
+          style: TT.serifTitle,
         ),
         const SizedBox(height: 6),
         Text(switch (kind) {
@@ -1071,69 +1194,6 @@ class ScaleLadder extends StatelessWidget {
   );
 }
 
-/// Where the attempt is: Dinle → Bekle → Söyle → Kontrol. Mirrors the
-/// session phase; the status line below carries the spoken text.
-class SingSteps extends StatelessWidget {
-  const SingSteps({super.key, required this.phase});
-  final SingleToneSessionPhase phase;
-
-  int get _at => switch (phase) {
-    SingleToneSessionPhase.referencePlaying => 0,
-    SingleToneSessionPhase.waiting => 1,
-    SingleToneSessionPhase.responding => 2,
-    SingleToneSessionPhase.assessing || SingleToneSessionPhase.analyzing => 3,
-    SingleToneSessionPhase.finished => 4,
-    _ => -1,
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final labels = [
-      tr('Dinle', 'Listen'),
-      tr('Bekle', 'Wait'),
-      tr('Söyle', 'Sing'),
-      tr('Kontrol', 'Check'),
-    ];
-    final at = _at;
-    return ExcludeSemantics(
-      child: Row(
-        children: [
-          for (var i = 0; i < labels.length; i++)
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(right: i < labels.length - 1 ? 6 : 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: i < at
-                            ? TC.ink
-                            : i == at
-                            ? TC.primary
-                            : TC.line,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      labels[i],
-                      style: TT.small.copyWith(
-                        color: i == at ? TC.primary : TC.muted,
-                        fontWeight: i == at ? FontWeight.w700 : FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Neutral state for an attempt that produced no usable pitch: no colour,
 /// no marker, nothing that reads as a result.
 class SingNotCounted extends StatelessWidget {
@@ -1148,7 +1208,7 @@ class SingNotCounted extends StatelessWidget {
     ),
     child: Row(
       children: [
-        const Icon(Ic.micOff, color: TC.muted, size: 20),
+        Icon(Ic.micOff, color: TC.muted, size: 20),
         const SizedBox(width: 10),
         Expanded(
           child: Text(
@@ -1214,7 +1274,7 @@ class SingDeviationScale extends StatelessWidget {
                           child: Container(
                             width: 16,
                             height: 16,
-                            decoration: const BoxDecoration(
+                            decoration: BoxDecoration(
                               color: TC.ink,
                               shape: BoxShape.circle,
                             ),
@@ -1255,4 +1315,116 @@ class SingDeviationScale extends StatelessWidget {
       ),
     );
   }
+}
+
+/// DESIGN-20 the head of every lesson info page (intro, listen, compare,
+/// checkpoint): eyebrow, title and explanation on the hero card with the
+/// mascot beside them, so all of them read as one family.
+class LessonHero extends StatelessWidget {
+  const LessonHero({
+    super.key,
+    required this.eyebrow,
+    required this.title,
+    required this.body,
+    required this.mascot,
+  });
+  final String eyebrow;
+  final String title;
+  final String body;
+  final MascotState mascot;
+  @override
+  Widget build(BuildContext context) {
+    final show = mascotEnabled(context);
+    return HeroCard(
+      padding: EdgeInsets.fromLTRB(20, 20, show ? 14 : 20, 20),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(eyebrow, style: TT.caps.copyWith(color: TC.eyebrow)),
+                const SizedBox(height: 8),
+                Text(title, style: TT.serifTitle.copyWith(fontSize: 26)),
+                const SizedBox(height: 10),
+                Text(
+                  body,
+                  style: TT.body.copyWith(color: TC.heroMuted, fontSize: 15),
+                ),
+              ],
+            ),
+          ),
+          // The gap goes with the bird: switched off, the text gets the width.
+          if (show) ...[
+            const SizedBox(width: 8),
+            MascotView(mascot, size: 84, badge: true),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A pill above the question: tap to hear a sound, or open a side page.
+class LeadChip extends StatelessWidget {
+  const LeadChip({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+    this.quiet = false,
+  });
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  /// Outlined instead of tinted: a way out of the round, not a sound.
+  final bool quiet;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: label,
+    excludeSemantics: true,
+    child: InkWell(
+      onTap: () {
+        tapHaptic();
+        onTap();
+      },
+      customBorder: const StadiumBorder(),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Center(
+          widthFactor: 1,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+            decoration: BoxDecoration(
+              color: quiet ? Colors.transparent : soft(color),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                color: quiet ? TC.line : color.withValues(alpha: 0.5),
+                width: 1.5,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 18, color: quiet ? TC.body : color),
+                const SizedBox(width: 8),
+                Text(
+                  label,
+                  style: TT.title.copyWith(
+                    fontSize: 15,
+                    color: quiet ? TC.body : TC.ink,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }

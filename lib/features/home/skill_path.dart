@@ -67,12 +67,22 @@ class SkillPath extends StatelessWidget {
       if (n.node.stage != stage) {
         stage = n.node.stage;
         indexInStage = 0;
-        children.add(_StageBanner(stage: stage, nodes: nodes, index: i));
+        // Keyed by the first node of the run: a stage may recur if the
+        // order interleaves stages, but node ids are unique.
+        children.add(
+          _StageBanner(
+            key: ValueKey(('stage', n.node.id)),
+            stage: stage,
+            nodes: nodes,
+            index: i,
+          ),
+        );
       }
       final nextSameStage =
           i + 1 < nodes.length && nodes[i + 1].node.stage == stage;
       children.add(
         _NodeRow(
+          key: ValueKey(('node', n.node.id)),
           node: n,
           offset: _offset(indexInStage),
           nextOffset: nextSameStage ? _offset(indexInStage + 1) : null,
@@ -92,6 +102,7 @@ class SkillPath extends StatelessWidget {
 
 class _StageBanner extends StatelessWidget {
   const _StageBanner({
+    super.key,
     required this.stage,
     required this.nodes,
     required this.index,
@@ -173,6 +184,7 @@ class _StageBanner extends StatelessWidget {
 
 class _NodeRow extends StatelessWidget {
   const _NodeRow({
+    super.key,
     required this.node,
     required this.offset,
     required this.nextOffset,

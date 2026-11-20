@@ -21,6 +21,17 @@ void main() {
     expect(e.properties['skill'], 'rhythm');
   });
 
+  test('range share funnel records intent without result or identity data', () {
+    for (final name in [
+      ProductEventName.rangeShareCardOpened,
+      ProductEventName.rangeShareRequested,
+    ]) {
+      final event = _e(name, const {});
+      expect(event.properties, isEmpty);
+      expect(() => _e(name, {'lowMidi': 53}), throwsArgumentError);
+    }
+  });
+
   test('free text, unknown keys and personal data are rejected', () {
     for (final bad in <Map<String, Object?>>[
       {'goal': 'conservatory', 'email': 'a@b.c'},

@@ -1,5 +1,185 @@
 # Resonia — Model devir ve genel işleyiş notu
 
+**2026-11-17 PAY-02c:** `is_premium(uuid)` authenticated direct execute
+kapatıldı; yalnız service_role. İstemci self-scoped `my_entitlement()` kullanır.
+Migration contract testi ve pgTAP cross-account denial eklendi. 45 hedefli
+Dart + 20 Deno; tam kapı format 568/0, analyze temiz, 1964 test + 7 skip.
+Docker kapalı: pgTAP/migration gerçek PostgreSQL'de çalışmadı; deploy yok.
+
+**2026-11-16 CONSENT-01a:** `AccountConsentController` refresh ve parent-email
+yanıtlarını exact auth owner revision'ına bağlar. Eski hesabın bekleyen refresh'i
+yeni hesabı bloke etmez; geç veli e-postası yanıtı yeni hesabın consent/masked
+email/cooldown durumuna yazılmaz. 2 yeni hesap-race testi; consent+Premium+koro
+ile 32 hedefli, tam kapı format 567/0, analyze temiz, 1956 test + 7 skip.
+Supabase/Resend/migration/sandbox/cihaz kanıtı değildir.
+
+**2026-11-16 PAY-02a + CONSENT-01 + CI-01:** Ödeme Rotori `main` modeliyle
+kuruldu (`in_app_purchase`, Supabase `verify-subscription` + bildirimler,
+`subscriptions`, `my_entitlement()`). `TrainerStore.hasPro` artık hep false
+değil: yalnız sunucu doğrulamalı `PremiumEntitlement`'tan, bellekte. İki
+anahtar kapalı: `ProPlan.salesEnabled` (üyelik ekranı satmaz) ve
+`gateEnabled` (kilit yok); ikisini açmak ayrı kullanıcı kararı. Premium
+Supabase hesabı ister; hesap açılışında doğum yılı, 13 altı engel (hesap
+silinmez, yalnız çıkış), 13–17 veli e-posta onayı (`parent-consent`,
+`site/veli-onayi.html`); koro kurma/katılma ve satın alma sunucuda da kapılı.
+Migration/pgTAP hiç çalıştırılmadı (Docker kapalı); koro RPC farkı elle
+kontrol edildi (yalnız onay satırı). Deploy/sır/mağaza ürünü yok:
+`supabase/IAP_SETUP.md`, `supabase/PARENTAL_CONSENT.md`.
+`.github/workflows/quality.yml` commit'lenmedi.
+
+**2026-11-16 SOC-01a:** `social/peer_comparison.dart`, opt-in alias-only ve
+raw-evidence-free contribution üretir. Exact exercise/skill/mode/difficulty/
+content/scoring/source/analyzer cohort; minimum 10 farklı participant+alias;
+deterministik tie rank. Mock/synthetic/unverified/invalid/unmeasured ve range
+ranking reddedilir; gateway kapalı. 10 yeni, result/cohort ile 23 hedefli test.
+Tam kapı format 550/0, analyze temiz, 1860 test + 7 opt-in skip. Gerçek
+hesap/moderasyon/anti-cheat/backend/topluluk değildir.
+
+**2026-11-16 PRO-LESSON-01:** ADR-042: Premium derslerin devamı; her
+becerinin ilk basamağı ücretsiz. `ProPlan.lessonStage/isProLesson`,
+`TrainerStore.isProLocked`, kilit `LessonFlow` girişinde, `ProLockScreen`.
+`gateEnabled` kapalı, `hasPro` hep `false`; ödeme yolu (PAY-01/02) kurulmadan
+kapıyı açma. 13 yeni test; tam kapı format 548/0, analyze temiz, 1850 test + 7
+opt-in skip. Cihazda görülmedi; haftalık kişisel program yok.
+
+**2026-11-16 TEACH-01a3:** `classroom_draft_store.dart`, assignment/report
+codec payload'larını bounded in-memory draft olarak tutar. Exact replay no-op;
+key/payload ve immutable draft-token conflict fail-closed, kapasitede eviction
+yok. Read güncel exact membership+UTC ister; revoke/expiry/foreign membership
+görünmez. Clear exact identity ile draft+command state'i kaldırır. 10 yeni,
+contract/codec ile 27 hedefli test; tam kapı format 546/0, analyze temiz, 1837
+test + 7 opt-in skip. Durable/encrypted/authenticated storage, outbox, backend
+publication veya teslim değildir.
+
+**2026-11-16 TEACH-01a2:** `classroom_contract_codec.dart`, private assignment
+ve privacy-minimized weekly report'u exact üyelik/revocation snapshot'ıyla
+strict şema v1 altında taşır. 24 KiB bütçe, exact nested alan/tür, UTC,
+enum/token/count ve domain kronolojisi yeniden doğrulanır; unknown schema
+implicit migrate edilmez, parse hatası kaynak token'ı yansıtmaz. Başlık/metin/
+score/hata/attempt/ham ses yok. 9 yeni, sözleşme/rapor regresyonlarıyla 22
+hedefli test; tam kapı format 544/0, analyze temiz, 1827 test + 7 opt-in skip.
+Gerçek auth/encryption/storage/yayın/teslim değildir.
+
+**2026-11-16 DESIGN-17:** Tasarım kuralları `docs/DESIGN_LANGUAGE.md`'de;
+yeni ekran ya da renk eklemeden önce oku. Basılabilen kart `DeckCard` (sert gölge
+yalnız onda, kullanıcı kararı); `AppCard`'a `onTap` verince kendiliğinden
+`DeckCard` olur, seçim satırı/cevap seçeneği için `lift: false`. `TC.notes` soru seçeneğine/klavyesine bağlanmaz (cevabı ele
+verir). Vitrin: `flutter test --no-pub test/trainer/design_language_sheet_test.dart
+--dart-define=TOUR_DIR=<mutlak klasör>`.
+
+**2026-11-16 DESIGN-16:** Görsel dil "kart destesi": `lib/trainer/ui/kit.dart`
+başındaki açıklama bunu anlatır. Renk eklerken elle `Color(0x…)` yazma,
+`TC` belirtecini kullan (tintli liste satırı için `TC.deckFills`). Sarı `sun`
+düğme hep mürekkep yazı taşır, beyaz değil.
+
+**2026-11-15 TEACH-01a:** `domain/teaching/classroom_contract.dart`, consent
+sürümlü/süreli exact öğrenci bağlantısı, tek egzersizli özel görev ve
+privacy-minimized haftalık aktivite snapshot'ı ekler. Başlık, attempt, skor,
+hata, timestamp, serbest metin ve ses paylaşılmaz; revoke görünürlüğü kapatır.
+Gateway auth/RBAC/consent audit/backend yokken fail-closed. 8 yeni, haftalık
+regresyonlarla 13 hedefli test; tam kapı format 540/0, analyze temiz, 1810 test
++ 6 opt-in skip. Gerçek hesap/panel/pilot/teslim değildir.
+
+**2026-11-15 HUM-06a9:** Local case store ilk snapshot'ı initial triage ile
+sınırlar; tek adımlı domain durum geçişi, terminal kapanış ve rerecord-only
+kayıt continuity uygular. Restore edilmiş ama ara durum atlayan/reopen yapan
+snapshot fail-closed; meşru rerecord ve active deadline uzatma korunur. 5 yeni,
+13 store/36 hedefli test; tam kapı format 537/0, analyze temiz, 1800 test + 6
+opt-in skip. Bu authenticated audit/revocation/backend değildir.
+
+**2026-11-15 HUM-06a8:** `human_review_case_store.dart`, strict vaka
+snapshot'ına bounded local revision/CAS ve idempotency sınırı ekler. Stale
+yazar latest state'i ezemez; exact replay ilk sonucunu verir ama rollback
+yapmaz; key/payload/case conflict, kimlik veya zaman/kayıt revision gerilemesi
+fail-closed. 8 yeni store testi, hedefli 31; tam kapı format 537/0, analyze
+temiz, 1795 test + 6 opt-in skip. Bunu durable/encrypted/multi-process backend,
+auth/RBAC, imza, audit veya gerçek concurrency kanıtı sayma.
+
+**2026-11-15 PRO-01:** Konumlandırma kararı: sınav hazırlığı ana vaat, Pro
+onun etrafında; genel kulak eğitimi ücretsiz; koro ayrı paket. Sınır
+`ProPlan` (`trainer/domain/pro_plan.dart`) içinde ve `gateEnabled` kapalı.
+Akor kayıtları + eğitimci onayı + kullanıcının ödeme yetkisi olmadan kapıyı
+açma, ekranlara kilit bağlama, fiyat ilan etme. Fiyat henüz karar değil.
+
+**2026-11-15 MEL-LADDER-02:** Ezgi referansı artık 3–8 nota
+(`DiagnosticMelodyReference.maxNotes`); ezgi tekrarı 14 seviye, 6+ notada
+dinleme penceresi 9 sn. Daha uzun ezgi eklemeden önce analizörün 10 sn kayıt
+sınırını hesaba kat (nota başına 800 ms). Uzun ezgiler gerçek sesle
+doğrulanmadı; sentetik/fake testle geçmiş sayma.
+
+**2026-11-15 RHY-LADDER-01:** "Ritim tekrarı" merdiven modunda çalışır
+(`RhythmImitationScreen.passPercent` verilince): `rhythmLadderPatterns` 4–16
+vuruş, tek geçen deneme sonraki seviyeyi açar, 10 vuruştan sonra noktalar
+gizli ve pencereler 180/65 ms. Aksak ritim ve `draftRhythmPatterns` yolu eski
+iki-temiz-deneme ölçütünde kalır; ikisini karıştırma. Yeni desen eklerken en
+kısa aralık 2×180 ms'den geniş kalmalı (test yakalar). Açılış `LaunchSplash`
+yalnız gerçek uygulamada açık. Cihaz denemesi ve eğitimci onayı yok.
+
+**2026-11-15 HUM-06a7:** Service-case teslimi artık yalnız yorum yazarlık
+zamanını değil `deliveredAt` anındaki assignment erişimini de doğrular.
+`accessUntil` veya `revokedAt` sonrasında teslim operasyonu ve delivered
+snapshot restore fail-closed. Hedefli 23 test; tam kapı format 528/0, analyze
+temiz, 1772 test + 6 opt-in skip. Bu yerel zaman bağı backend revocation,
+auth/RBAC, trusted persistence, gerçek teslim veya insan yazarlığı değildir.
+
+**2026-11-15 HUM-06a6:** `human_review_case_codec.dart`, service-case
+snapshot'ını schema v1/exact key/16 KiB sınırıyla taşır. Restore assignment,
+recording, chronology, reason ve delivery invariant'larını tekrar doğrular;
+malformed source generic hata verir. Storage gateway backend yokken kapalıdır.
+7 codec + 14 operasyon testi hedefli geçti; tam kapı format 525/0, analyze
+temiz, 1766 test + 6 opt-in skip. Bunu auth, imza/content hash, trusted
+persistence, revoke/delete, audit veya insan yazarlığı sayma.
+
+**2026-11-14 HUM-06a5:** Human-review vakası bound request'in exact kayıt
+token'ını taşır. Assignment aynı token'ı zorunlu alır; assign/reassign,
+delivery, QA ve appeal yanlış/eski/paralel kaydı fail-closed reddeder.
+Rerecord yeni token'ı saklayıp assignment snapshot'ını temizler. Hedefli 50
+test geçti. Bu yerel bağ upload/storage/content hash, private playback,
+revocation, kimlik veya insan yazarlığı kanıtı değildir; HUM-06b dış kapıları
+açıktır.
+
+**2026-11-12 HUM-05a2:**
+`human_review_delivery.dart` öğrenci tesliminde artık raw feedback değil
+HUM-04a2 `HumanReviewAuthorizedFeedback` ister. Specialty qualification'dan;
+clarification delivery+educator scope'u ve task selection offered tasks aynı
+delivery'den gelir. Güncellenen 9 delivery + 22 regresyon testi hedefli geçti,
+tam kalite format 497/0, analyze temiz, 1697 test başarılı ve 6 opt-in test
+skip. Bu bağ gerçek backend delivery/auth/credential/audit,
+insan yazarlığı veya push transport değildir; unavailable gateway kapalıdır.
+
+**2026-11-12 STRAT-02 (takvim, hazırım, araştırma kaydı):**
+Etkinlikler `choir_items` 'event' satırıdır (`ChoirEvent`); yanıt `event_rsvps`,
+"hazırım" `ready_marks`. Kural kaynağı yine `choir_access.dart` ↔
+`20261112120100_choir_events.sql`; birini değiştiren `FakeChoirRemote`,
+`choir_events_test.dart` ve `supabase/tests/choir_events_test.sql`'i birlikte
+günceller. Yeni enum değeri ayrı migration'dadır (aynı transaction'da
+kullanılamaz). `SupabaseChoirRemote.pull` eksik `event_rsvps`/`ready_marks`
+tablosunu boş sayar: eski şemalı sunucuda uygulama bozulmaz (uzak `vocalart-koro` 2026-11-12'de migrate edildi). Basamak
+(`ChoirStore.ladder`) yalnız cihazdadır, sunucuya gönderme. "Hazırım" öz
+beyandır; puana, ustalığa ya da otomatik değerlendirmeye bağlama.
+`ResearchLog` varsayılan kapalıdır ve ağ sink'i yoktur; yükleme eklemek ayrı
+kullanıcı yetkisi, rıza metni ve gizlilik etiketi ister. Uzak migration ve
+deploy yapılmadı.
+
+**2026-11-12 HUM-04a2:**
+`human_review_authorization.dart`, HUM-04 feedback'i HUM-01a qualification ve
+exact review goal ile bağlar. Educator/qualification mismatch, specialty,
+expiry/revocation, assignment window veya authored-time açığı varsa envelope
+kurulmaz; ayrı gateway backend yokken fail-closed. 6 yeni + 16 regresyon test
+hedefli geçti; tam kalite format 497/0, analyze temiz, 1697 test başarılı ve
+6 opt-in test skip. Bunu auth, credential lookup, insan
+yazarlığı, private playback, audit veya gerçek delivery kanıtı sayma.
+
+**2026-11-12 HUM-01a:**
+`domain/human_review/human_review_qualification.dart`, eğitimci uzmanlığını
+yalnız token veya beyanla kabul etmez. Exact hedef uzmanlığı, opaque verifier/
+evidence/rubrik referansı, UTC validity/revocation ve HUM-04 assignment window
+eşleşmesi fail-closed; unavailable gateway kanıt uydurmaz. 8 yeni adversarial
+test + HUM-04a regresyonları hedefli geçti; tam kalite format 485/0, analyze
+temiz, 1643 test başarılı ve 6 opt-in test skip. Bunu gerçek
+kimlik/diploma/pedagojik yetkinlik/insan yazarlığı kanıtı sayma; sonraki gerçek
+kapı doğrulayıcı+eğitimci, evidence storage, RBAC/audit, sözleşme ve pilottur.
+
 **2026-11-11 HUM-07a:**
 `domain/human_review/human_review_capacity.dart`, Plus fiyatı veya deadline'ı
 değil; integer kuruş/baz puanlı capacity+economics sensitivity sözleşmesidir.
@@ -64,6 +244,38 @@ oluştur, davet kodu/QR, katılma isteği onayı, parti/partisyon şefi ataması
 uzak depo). Uzak Supabase projesi, Google Cloud OAuth ve Apple Sign In için
 kullanıcı yetkisi gerekir; plan `~/.claude/plans/sunny-noodling-magpie.md`
 değil, ADR-041 + CURRENT_ROADMAP esas.
+
+**2026-11-14 HUM-03a2:** `human_review_request_binding.dart` tam yerel draft'ı
+ledger-issued reservation'a bağlar; incomplete/backdated/restored reddedilir.
+Triage consumed reservation zorunlu alır, request/goal'ü bağdan türetir ve
+consumption öncesi vaka kurmaz. Reservation constructor/state-copy dışarıya
+kapalı. 5 yeni bağ + 13 operasyon testi; draft/ledger ile hedefli 31 geçti.
+Tam kapı format 501/0, analyze temiz, 1713 test + 6 opt-in skip. Bu gerçek
+entitlement, upload, ödeme, backend kabulü veya transaction değildir.
+
+**2026-11-14 HUM-06a3:** Bound request'ten gelen `HumanReviewServiceCase.goal`
+artık delivery authorization hedefiyle teslim, QA ve appeal sınırlarında exact
+eşleşir. Aynı request/educator/delivery/zaman alanlarıyla farklı hedef delivery
+nesnesi değiştirilemez. Voice/conservatoryEar karşıtları dahil request-binding,
+authorization ve delivery ile hedefli 33 test geçti. Bu gerçek identity,
+credential, insan yazarlığı, persistence veya bağımsız QA kanıtı değildir. Tam
+kapı format 501/0, analyze temiz, 1713 test + 6 opt-in skip.
+
+**2026-11-14 HUM-06a4:** Service case artık exact assignment id,
+qualification token, assigned/access/revoked zamanlarını saklıyor. Assign ve
+reassign aynı request ve etkin erişim penceresini zorunlu tutuyor; review ve
+deadline erişimi aşamıyor. Delivery/QA/appeal paralel assignment nesnesini
+reddediyor. Hedefli 34; tam kapı format 501/0, analyze temiz, 1714 test + 6
+opt-in skip. Snapshot gerçek auth, revocation propagation, credential, audit
+veya insan yazarlığı değildir.
+
+**2026-11-12 HUM-06a2:** `human_review_operations.dart` artık serbest teslim
+token'ı/eğitimciyle delivery, QA veya appeal kurmaz. Vaka request token'ını
+taşır; `HumanReviewEducatorDelivery` üzerinden request+educator+delivery token+
+deliveredAt bağlanır. QA/appeal aynı delivery'yi zorunlu alır. 12 operasyon ve
+16 delivery/authorization regresyon testi geçti; tam kapı format 497/0,
+analyze temiz, 1698 test + 6 opt-in skip. Bu auth/RBAC/storage/audit,
+gerçek ikinci eğitimci QA'sı veya iade değildir; HUM-06b dış kapıları açık.
 
 **2026-11-09 HUM-06a:**
 `domain/human_review/human_review_operations.dart`, gerçek servis workflow'u
@@ -284,7 +496,8 @@ kapıları açık, commit/push/deploy yok.
 ## 1. Önce oku ve mevcut durumu kontrol et
 
 1. `AGENTS.md` ve bu not.
-2. `CURRENT_ROADMAP.md` (özellikle “Bir sonraki oturum”).
+2. `CURRENT_ROADMAP.md` (özellikle “Bir sonraki oturum”) ve büyüme
+   öncelikleri için `GROWTH_ROADMAP.md` (çakışmada büyüme kapıları önce).
 3. `IMPLEMENTATION_ROADMAP.md` ve son `IMPLEMENTATION_LOG.md` paketleri.
 4. `AUDIO_TESTING.md`, `ARCHITECTURE.md`, `DECISIONS.md`.
 5. Piyano işinde `PIANO_REFERENCES.md`; öğrenme/Plus işinde

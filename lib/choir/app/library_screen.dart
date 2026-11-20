@@ -73,13 +73,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
           key: const Key('library_search'),
           controller: _search,
           onChanged: (_) => setState(() {}),
-          decoration: choirField(text.searchLibrary).copyWith(
-            prefixIcon: const Icon(Ic.search, size: 18, color: TC.muted),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide.none,
-            ),
-          ),
+          decoration: choirField(
+            text.searchLibrary,
+          ).copyWith(prefixIcon: Icon(Ic.search, size: 18, color: TC.muted)),
         ),
         const SizedBox(height: 20),
         Wrap(
@@ -102,22 +98,22 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     Expanded(
                       child: Text(
                         text.caps(text.archiveEyebrow),
-                        style: const TextStyle(
-                          color: TC.sun,
+                        style: TextStyle(
+                          color: TC.sunInk,
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 1.5,
                         ),
                       ),
                     ),
-                    const Icon(Ic.library, color: TC.sun, size: 28),
+                    Icon(Ic.library, color: TC.sunInk, size: 28),
                   ],
                 ),
                 const SizedBox(height: 12),
                 Text(
                   text.archiveHeadline,
                   style: TT.display.copyWith(
-                    color: Colors.white,
+                    color: TC.onHero,
                     fontSize: 30,
                     height: 1.15,
                   ),
@@ -125,7 +121,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 const SizedBox(height: 12),
                 Text(
                   text.archiveBody,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: TC.heroMuted,
                     fontSize: 13,
                     height: 1.5,
@@ -263,7 +259,7 @@ class _AddSheetState extends State<_AddSheet> {
 
   Future<void> _pick() async {
     final picked = await ChoirScope.read(context).files.pick();
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
     setState(() {
       _file = picked;
       if (_title.text.trim().isEmpty) {
@@ -280,7 +276,7 @@ class _AddSheetState extends State<_AddSheet> {
       lastDate: now,
       initialDate: now,
     );
-    if (day != null) setState(() => _day = day);
+    if (day != null && mounted) setState(() => _day = day);
   }
 
   bool get _ready =>

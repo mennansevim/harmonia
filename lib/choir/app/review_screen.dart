@@ -160,7 +160,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
     final text = CT.of(context);
     if (_recordingVoice) {
       await _capture.stop();
-      setState(() => _recordingVoice = false);
+      // The screen may have been left while the recorder was stopping.
+      if (mounted) setState(() => _recordingVoice = false);
       return;
     }
     if (!await _capture.requestPermission()) {
@@ -404,7 +405,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   Expanded(
                     child: Text(
                       text.caps('$name · ${text.sentRecording}'),
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: TC.heroMuted,
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
@@ -412,7 +413,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                       ),
                     ),
                   ),
-                  const Icon(Ic.headphones, color: TC.sun, size: 20),
+                  Icon(Ic.headphones, color: TC.sunInk, size: 20),
                 ],
               ),
               const SizedBox(height: 12),
@@ -438,7 +439,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   Expanded(
                     child: Text(
                       clockText(_position),
-                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                      style: TextStyle(color: TC.onHero, fontSize: 12),
                     ),
                   ),
                   LimePlay(
@@ -454,7 +455,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                         TextButton(
                           key: const Key('review_speed'),
                           style: TextButton.styleFrom(
-                            foregroundColor: Colors.white,
+                            foregroundColor: TC.onHero,
                           ),
                           onPressed: () {
                             final next = _speed == 1 ? 1.25 : 1.0;
@@ -469,7 +470,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                           onPressed: total == 0
                               ? null
                               : () => _player.seek(Duration.zero),
-                          color: Colors.white,
+                          color: TC.onHero,
                           disabledColor: TC.heroMuted,
                           icon: const Icon(Ic.rotateCcw, size: 20),
                         ),

@@ -8,17 +8,24 @@ import '../app/scope.dart';
 import '../domain/curriculum.dart';
 import '../domain/music.dart';
 import '../domain/trainers.dart';
+import '../exam/mock_exam_screen.dart';
+import '../home/home_shell.dart' show focusTrainer, lessonShare;
+import '../learn/lesson_flow.dart';
+import '../learn/review_cards.dart';
+import '../domain/pro_plan.dart';
 import '../learn/skill_screen.dart';
 import '../prepare/breath_screen.dart';
+import '../prepare/warm_up_screen.dart';
 import '../settings/settings_tab.dart';
 import '../stats/stats_tab.dart';
 import '../ui/kit.dart';
-import 'aksak_patterns.dart';
+import '../../domain/content/rhythm_patterns.dart';
 import 'clap_rhythm.dart';
 import 'melody_echo.dart';
 import 'range_test.dart';
 import 'voice_count.dart';
 import '../../domain/lang.dart';
+import '../ui/mascot_catalog.dart';
 
 /// Exercise library ("Egzersizler" tab, for every learner — ADR-035): ear
 /// training paths plus single-voice and 2/3/4-voice work built on the
@@ -35,16 +42,35 @@ class KoroHub extends StatefulWidget {
   State<KoroHub> createState() => _KoroHubState();
 }
 
-enum _Category { all, warmup, ear, voice, rhythm, parts }
+/// The main areas of the library (user decision 2026-11-15). The choir has
+/// its own app mode and is not listed here.
+/// Ear first (STRAT-04 design 2): the lesson paths and the "pick up" card
+/// open the tab; chips and blocks follow this order.
+enum _Category { all, ear, voice, exam }
 
 extension on _Category {
   String get label => switch (this) {
     _Category.all => tr('Tümü', 'All'),
-    _Category.warmup => tr('Isınma', 'Warm-up'),
-    _Category.ear => tr('Kulak', 'Ear'),
-    _Category.voice => tr('Ses', 'Voice'),
-    _Category.rhythm => tr('Ritim', 'Rhythm'),
-    _Category.parts => tr('Çok sesli', 'Parts'),
+    _Category.ear => tr('Kulak ve Solfej', 'Ear & Solfège'),
+    _Category.voice => tr('Ses Akademisi', 'Voice Academy'),
+    _Category.exam => tr('Sınav Hazırlık', 'Exam Prep'),
+  };
+
+  /// What the area holds, under its heading.
+  String get about => switch (this) {
+    _Category.all => '',
+    _Category.ear => tr(
+      'Nota, aralık, akor, ezgi ve ritim',
+      'Notes, intervals, chords, melody and rhythm',
+    ),
+    _Category.voice => tr(
+      'Nefes, ses aralığı ve doğru perde',
+      'Breath, vocal range and singing in tune',
+    ),
+    _Category.exam => tr(
+      'Konservatuvar sınavına hazırlık',
+      'Getting ready for the conservatory exam',
+    ),
   };
 }
 
@@ -59,6 +85,8 @@ class _Exercise {
     this.tag,
     this.progress,
     this.muted = false,
+    this.lab = false,
+    this.skill,
   });
   final Key? key;
   final _Category category;
@@ -73,22 +101,17 @@ class _Exercise {
   /// Lesson-path completion; only ear-training paths have one.
   final double? progress;
   final bool muted;
+
+  /// Not finished yet (experimental, draft or coming soon): listed under
+  /// the Laboratuvar heading, after the ready exercises.
+  final bool lab;
+
+  /// A lesson path: drawn as a coloured tile in the skill grid.
+  final TrainerKind? skill;
 }
 
 class _KoroHubState extends State<KoroHub> {
   var _category = _Category.all;
-  final _search = TextEditingController();
-  var _query = '';
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
-
-  /// Turkish-aware lower case, so "ISINMA" finds "Isınma".
-  static String _fold(String s) =>
-      (Lang.en ? s : s.replaceAll('I', 'ı').replaceAll('İ', 'i')).toLowerCase();
 
   void _push(Widget screen, {bool legacy = false, bool deviceOnly = false}) {
     final scope = TrainerScope.of(context);
@@ -121,14 +144,27 @@ class _KoroHubState extends State<KoroHub> {
     return [
       _Exercise(
         key: const Key('lib_breath'),
-        category: _Category.warmup,
+        category: _Category.voice,
         icon: Ic.wind,
         title: tr('Nefes', 'Breath'),
         subtitle: tr(
-          '2 dk · yönlendirmeli, mikrofonsuz',
+          '2 dk · adım adım, mikrofonsuz',
           '2 min · guided, no microphone',
         ),
         onTap: () => _push(const BreathScreen()),
+      ),
+      _Exercise(
+        key: const Key('lib_warmup'),
+        category: _Category.voice,
+        icon: Ic.music2,
+        title: tr('Ses ısınması', 'Vocal warm-up'),
+        subtitle: tr(
+          '3 kısa kalıp · senin aralığında, mikrofonsuz',
+          '3 short patterns · in your range, no microphone',
+        ),
+        tag: draft,
+        lab: true,
+        onTap: () => _push(const WarmUpScreen()),
       ),
       for (final kind in TrainerKind.values)
         _Exercise(
@@ -138,11 +174,14 @@ class _KoroHubState extends State<KoroHub> {
           title: kind.shortTitle,
           subtitle: tr(
             '${store.completedCount(kind)} / '
-                '${trainerPaths[kind]!.lessonCount} ders',
+                '${trainerPaths[kind]!.lessonCount} ders · '
+                '${lessonShare(store, kind)}',
             '${store.completedCount(kind)} / '
-                '${trainerPaths[kind]!.lessonCount} lessons',
+                '${trainerPaths[kind]!.lessonCount} lessons · '
+                '${lessonShare(store, kind)}',
           ),
           progress: store.mastery(kind),
+          skill: kind,
           onTap: () => openSkill(context, kind),
         ),
       _Exercise(
@@ -154,10 +193,11 @@ class _KoroHubState extends State<KoroHub> {
           'Hear a single note, sing the same pitch',
         ),
         tag: experimental,
+        lab: true,
         onTap: () => _push(const SingleToneSessionScreen(), legacy: true),
       ),
       _Exercise(
-        category: _Category.voice,
+        category: _Category.ear,
         icon: Ic.music2,
         title: tr('Ezgi tekrarı', 'Melody echo'),
         subtitle: tr(
@@ -165,10 +205,11 @@ class _KoroHubState extends State<KoroHub> {
           'Listen, sing, compare; easy to hard',
         ),
         tag: experimental,
+        lab: true,
         onTap: () => _push(const MelodyEchoScreen(), deviceOnly: true),
       ),
       _Exercise(
-        category: _Category.rhythm,
+        category: _Category.ear,
         icon: Ic.pointer,
         title: tr('Ritim tekrarı', 'Rhythm echo'),
         subtitle: tr(
@@ -176,43 +217,46 @@ class _KoroHubState extends State<KoroHub> {
           'Tap back the rhythm you hear',
         ),
         tag: draft,
-        onTap: () =>
-            _push(RhythmImitationScreen(history: scope.history), legacy: true),
-      ),
-      _Exercise(
-        key: const Key('koro_clap'),
-        category: _Category.rhythm,
-        icon: Ic.hand,
-        title: tr('Alkışla ritim', 'Clap the rhythm'),
-        subtitle: tr(
-          'Dinle, sıra sende alkışla; kolaydan zora',
-          'Listen, then clap it back; easy to hard',
-        ),
-        tag: draft,
-        onTap: () => _push(const ClapRhythmScreen()),
-      ),
-      _Exercise(
-        key: const Key('koro_aksak'),
-        category: _Category.rhythm,
-        icon: Ic.chartLine,
-        title: tr('Aksak ritim', 'Odd-metre rhythm'),
-        subtitle: tr(
-          '5/8, 7/8, 9/8 ve 10/8 kalıpları',
-          '5/8, 7/8, 9/8 and 10/8 patterns',
-        ),
-        tag: draft,
+        lab: true,
         onTap: () => _push(
           RhythmImitationScreen(
             history: scope.history,
-            patterns: draftAksakPatterns,
-            title: tr('Aksak ritim', 'Odd-metre rhythm'),
+            passPercent: store.passPercent,
+            initialPatternId:
+                rhythmLadderPatterns[store.rhythmEchoLevel.clamp(
+                      0,
+                      rhythmLadderPatterns.length - 1,
+                    )]
+                    .exercise
+                    .exercise
+                    .id,
+            onLevelPassed: (index) {
+              if (index + 1 > store.rhythmEchoLevel &&
+                  index + 1 < rhythmLadderPatterns.length) {
+                store.rhythmEchoLevel = index + 1;
+                store.save();
+              }
+            },
           ),
           legacy: true,
         ),
       ),
       _Exercise(
+        key: const Key('koro_clap'),
+        category: _Category.ear,
+        icon: Ic.hand,
+        title: tr('Alkışla ritim', 'Clap the rhythm'),
+        subtitle: tr(
+          'Dinle, sıra sende alkışla; aksak 5/8–10/8 dahil',
+          'Listen, then clap it back; odd metres 5/8–10/8 included',
+        ),
+        tag: draft,
+        lab: true,
+        onTap: () => _push(const ClapRhythmScreen()),
+      ),
+      _Exercise(
         key: const Key('koro_voices'),
-        category: _Category.parts,
+        category: _Category.ear,
         icon: Ic.layers,
         title: tr('Kaç ses duyuyorsun?', 'How many voices do you hear?'),
         subtitle: tr(
@@ -223,7 +267,7 @@ class _KoroHubState extends State<KoroHub> {
         onTap: () => _push(const VoiceCountScreen()),
       ),
       _Exercise(
-        category: _Category.parts,
+        category: _Category.exam,
         icon: Ic.piano,
         title: tr('2 / 3 / 4 sesli tekrar', '2 / 3 / 4-part echo'),
         subtitle: tr(
@@ -232,10 +276,18 @@ class _KoroHubState extends State<KoroHub> {
         ),
         tag: tr('YAKINDA', 'COMING SOON'),
         muted: true,
+        lab: true,
         onTap: () => _push(const ChordPlaceholderScreen(), legacy: true),
       ),
     ];
   }
+
+  String get _sectionTitle => _category == _Category.all
+      ? tr('Tüm egzersizler', 'All exercises')
+      : _category.label;
+
+  static String _countLabel(int n) =>
+      tr('$n egzersiz', n == 1 ? '1 exercise' : '$n exercises');
 
   @override
   Widget build(BuildContext context) {
@@ -245,17 +297,23 @@ class _KoroHubState extends State<KoroHub> {
         range != null && range.length == 2 && range.every((m) => m != null)
         ? '${PitchClass.midiName(range[0]!, store.notation)} – ${PitchClass.midiName(range[1]!, store.notation)}'
         : null;
-    final q = _fold(_query.trim());
     final shown = [
       for (final c in _Category.values.skip(1))
         for (final e in _exercises())
-          if (e.category == c &&
-              (_category == _Category.all || _category == c) &&
-              (q.isEmpty ||
-                  _fold(e.title).contains(q) ||
-                  _fold(e.subtitle).contains(q)))
+          if (e.category == c && (_category == _Category.all || _category == c))
             e,
     ];
+    final ready = [
+      for (final e in shown)
+        if (!e.lab) e,
+    ];
+    final lab = [
+      for (final e in shown)
+        if (e.lab) e,
+    ];
+    // The range test and the mock exam are cards, not grid items.
+    bool cardOf(_Category c) =>
+        (c == _Category.voice || c == _Category.exam || c == _Category.all);
     return Scaffold(
       backgroundColor: TC.canvas,
       body: SafeArea(
@@ -276,13 +334,6 @@ class _KoroHubState extends State<KoroHub> {
               )
             else
               TopBar(title: tr('Egzersizler', 'Exercises')),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 6, 20, 4),
-              child: _SearchField(
-                controller: _search,
-                onChanged: (v) => setState(() => _query = v),
-              ),
-            ),
             SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
               key: const Key('lib_categories'),
@@ -305,27 +356,79 @@ class _KoroHubState extends State<KoroHub> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
                 children: [
-                  if (q.isEmpty &&
-                      (_category == _Category.all ||
-                          _category == _Category.voice)) ...[
-                    const SizedBox(height: 8),
-                    _RangeCard(
-                      rangeText: rangeText,
-                      onTap: () => _push(const RangeTestScreen()),
-                    ),
+                  if (shown.isEmpty && !cardOf(_category)) ...[
+                    _Section(_sectionTitle, _countLabel(0)),
+                    const _Empty(),
                   ],
-                  _Section(
-                    _category == _Category.all
-                        ? tr('Tüm egzersizler', 'All exercises')
-                        : _category.label,
-                    tr(
-                      '${shown.length} egzersiz',
-                      shown.length == 1
-                          ? '1 exercise'
-                          : '${shown.length} exercises',
+                  // One block per main area: its heading, its card (range
+                  // test, mock exam) and its ready exercises.
+                  for (final area in _Category.values.skip(1))
+                    if ((_category == _Category.all || _category == area) &&
+                        (cardOf(area) ||
+                            ready.any((e) => e.category == area))) ...[
+                      _Section(
+                        area.label,
+                        _category == _Category.all
+                            ? ''
+                            : _countLabel(
+                                ready.where((e) => e.category == area).length,
+                              ),
+                        key: Key('area_${area.name}'),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Text(area.about, style: TT.small),
+                      ),
+                      if (area == _Category.exam) ...[
+                        _MockExamCard(
+                          onTap: () => _push(const MockExamScreen()),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                      if (area == _Category.voice) ...[
+                        _RangeCard(
+                          rangeText: rangeText,
+                          onTap: () => _push(const RangeTestScreen()),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                      if (area == _Category.ear) ...[
+                        _ContinueHero(onChanged: () => setState(() {})),
+                        const SizedBox(height: 12),
+                        _SkillGrid(
+                          skills: [
+                            for (final e in ready)
+                              if (e.skill != null) e,
+                          ],
+                          onChanged: () => setState(() {}),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                      _Grid([
+                        for (final e in ready)
+                          if (e.category == area && e.skill == null) e,
+                      ]),
+                    ],
+                  if (lab.isNotEmpty) ...[
+                    _Section(
+                      tr('Laboratuvar', 'Lab'),
+                      _countLabel(lab.length),
+                      key: const Key('lib_lab'),
                     ),
-                  ),
-                  if (shown.isEmpty) const _Empty() else _Grid(shown),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Text(
+                        tr(
+                          'Henüz bitmemiş çalışmalar. Deneyebilirsin; '
+                              'sonuçları taslaktır.',
+                          'Work that is not finished yet. You can try it; '
+                              'results are drafts.',
+                        ),
+                        style: TT.small,
+                      ),
+                    ),
+                    _Grid(lab),
+                  ],
                   const SizedBox(height: 16),
                   Text(
                     tr(
@@ -347,59 +450,6 @@ class _KoroHubState extends State<KoroHub> {
   }
 }
 
-class _SearchField extends StatelessWidget {
-  const _SearchField({required this.controller, required this.onChanged});
-  final TextEditingController controller;
-  final ValueChanged<String> onChanged;
-  @override
-  Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(minHeight: 48),
-    margin: const EdgeInsets.only(bottom: 4),
-    padding: const EdgeInsets.only(left: 14, right: 6),
-    decoration: BoxDecoration(
-      color: TC.card,
-      borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: TC.line),
-      boxShadow: const [BoxShadow(color: TC.cardShadow, offset: Offset(0, 4))],
-    ),
-    child: Row(
-      children: [
-        const Icon(Ic.search, color: TC.muted, size: 20),
-        const SizedBox(width: 10),
-        Expanded(
-          child: TextField(
-            key: const Key('lib_search'),
-            controller: controller,
-            onChanged: onChanged,
-            textInputAction: TextInputAction.search,
-            style: const TextStyle(fontSize: 14, color: TC.ink),
-            decoration: InputDecoration(
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(vertical: 15),
-              border: InputBorder.none,
-              hintText: tr('Egzersiz ara', 'Search exercises'),
-              hintStyle: const TextStyle(color: TC.muted, fontSize: 14),
-            ),
-          ),
-        ),
-        ListenableBuilder(
-          listenable: controller,
-          builder: (context, _) => controller.text.isEmpty
-              ? const SizedBox.shrink()
-              : IconButton(
-                  tooltip: tr('Aramayı temizle', 'Clear search'),
-                  onPressed: () {
-                    controller.clear();
-                    onChanged('');
-                  },
-                  icon: const Icon(Ic.x, size: 18, color: TC.body),
-                ),
-        ),
-      ],
-    ),
-  );
-}
-
 class _Empty extends StatelessWidget {
   const _Empty();
   @override
@@ -407,15 +457,17 @@ class _Empty extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 48),
     child: Column(
       children: [
-        const Icon(Ic.search, color: TC.faint, size: 28),
-        const SizedBox(height: 12),
+        if (mascotEnabled(context)) ...[
+          const MascotView(MascotState.quiet, size: 72, still: true),
+          const SizedBox(height: 12),
+        ],
         Text(
           tr('Egzersiz bulunamadı', 'No exercise found'),
           style: TT.title.copyWith(color: TC.body),
         ),
         const SizedBox(height: 4),
         Text(
-          tr('Başka bir arama deneyebilirsin.', 'Try another search.'),
+          tr('Başka bir kategori seç.', 'Pick another category.'),
           style: TT.small,
         ),
       ],
@@ -424,7 +476,7 @@ class _Empty extends StatelessWidget {
 }
 
 class _Section extends StatelessWidget {
-  const _Section(this.text, this.count);
+  const _Section(this.text, this.count, {super.key});
   final String text;
   final String count;
   @override
@@ -463,32 +515,25 @@ class _CategoryChip extends StatelessWidget {
         tapHaptic();
         onTap();
       },
-      customBorder: const StadiumBorder(),
+      customBorder: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+      ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
         child: Center(
           widthFactor: 1,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-            decoration: ShapeDecoration(
-              color: selected ? TC.hero : TC.card,
-              shape: StadiumBorder(
-                side: selected
-                    ? BorderSide.none
-                    : const BorderSide(color: TC.line),
-              ),
-              shadows: selected
-                  ? const [
-                      BoxShadow(color: Color(0xFFCFC4DB), offset: Offset(0, 3)),
-                    ]
-                  : null,
+            decoration: BoxDecoration(
+              color: selected ? TC.sun : TC.card,
+              borderRadius: BorderRadius.circular(16),
             ),
             child: Text(
               label,
               style: TextStyle(
-                color: selected ? Colors.white : TC.body,
+                color: selected ? TC.onSun : TC.body,
                 fontSize: 13,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
               ),
             ),
           ),
@@ -500,6 +545,54 @@ class _CategoryChip extends StatelessWidget {
 
 /// Wide coral card on top: the (experimental) range test and its last
 /// result.
+class _MockExamCard extends StatelessWidget {
+  const _MockExamCard({required this.onTap});
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => AppCard(
+    key: const Key('lib_mock_exam'),
+    padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+    onTap: onTap,
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                trCaps(tr('Deneme sınavı · puansız', 'Mock exam · unscored')),
+                style: TT.caps.copyWith(
+                  color: TC.primary,
+                  fontSize: 9,
+                  letterSpacing: 1.2,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                tr('Konservatuvar denemesi', 'Conservatory mock exam'),
+                style: TT.title.copyWith(fontSize: 16),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                tr(
+                  'Tek ses, çok ses, ezgi, ritim ve eser; jüri sırasıyla',
+                  'Single note, chords, melody, rhythm and piece; in jury '
+                      'order',
+                ),
+                style: TT.small,
+              ),
+            ],
+          ),
+        ),
+        if (mascotEnabled(context)) ...[
+          const SizedBox(width: 8),
+          const MascotView(MascotState.choir, size: 64, badge: true),
+        ],
+      ],
+    ),
+  );
+}
+
 class _RangeCard extends StatelessWidget {
   const _RangeCard({required this.rangeText, required this.onTap});
   final String? rangeText;
@@ -507,126 +600,71 @@ class _RangeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AppCard(
     key: const Key('koro_range'),
-    color: TC.coralSoft,
-    padding: EdgeInsets.zero,
+    color: TC.primarySoft,
+    border: TC.primary,
+    padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
     onTap: onTap,
-    child: Stack(
+    child: Row(
       children: [
-        Positioned(
-          right: -18,
-          bottom: -50,
-          child: IgnorePointer(
-            child: Container(
-              width: 145,
-              height: 145,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0x38FF6259), width: 24),
-              ),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 60,
-                height: 60,
-                decoration: BoxDecoration(
-                  color: TC.coral,
-                  borderRadius: BorderRadius.circular(18),
-                  boxShadow: const [
-                    BoxShadow(color: TC.coralShadow, offset: Offset(0, 5)),
-                  ],
+              Text(
+                trCaps(
+                  tr(
+                    'Sesli egzersiz · deneysel',
+                    'Voice exercise · experimental',
+                  ),
                 ),
-                child: const Icon(Ic.mic, color: Colors.white, size: 28),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      trCaps(
-                        tr(
-                          'Sesli egzersiz · deneysel',
-                          'Voice exercise · experimental',
-                        ),
-                      ),
-                      style: TT.caps.copyWith(
-                        color: TC.coralDeep,
-                        fontSize: 9,
-                        letterSpacing: 1.2,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      tr('Ses aralığını ölç', 'Measure your range'),
-                      style: TT.title.copyWith(fontSize: 15),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      rangeText == null
-                          ? tr(
-                              'Piyanoyu dinle, tekrar et · mikrofon gerekli',
-                              'Hear the piano, repeat it · microphone needed',
-                            )
-                          : tr(
-                              'Son ölçüm: $rangeText · taslak',
-                              'Last measured: $rangeText · draft',
-                            ),
-                      style: TT.small.copyWith(color: const Color(0xFF6E5558)),
-                    ),
-                  ],
+                style: TT.caps.copyWith(
+                  color: TC.primary,
+                  fontSize: 9,
+                  letterSpacing: 1.2,
                 ),
               ),
-              const SizedBox(width: 8),
-              Container(
-                width: 34,
-                height: 34,
-                decoration: const BoxDecoration(
-                  color: Color(0x9EFFFFFF),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Ic.chevronRight,
-                  color: TC.coralDeep,
-                  size: 20,
-                ),
+              const SizedBox(height: 4),
+              Text(
+                tr('Ses aralığını ölç', 'Measure your range'),
+                style: TT.title.copyWith(fontSize: 16),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                rangeText == null
+                    ? tr(
+                        'Piyanoyu dinle, tekrar et · mikrofon gerekli',
+                        'Hear the piano, repeat it · microphone needed',
+                      )
+                    : tr(
+                        'Son ölçüm: $rangeText · taslak',
+                        'Last measured: $rangeText · draft',
+                      ),
+                style: TT.small,
               ),
             ],
           ),
         ),
+        if (mascotEnabled(context)) ...[
+          const SizedBox(width: 8),
+          const MascotView(MascotState.lessonStart, size: 64, badge: true),
+        ],
       ],
     ),
   );
 }
 
-/// Two columns; each row as tall as its taller card (text scale safe).
+/// Figma 35-37: one full-width pastel row per exercise, its icon in a white
+/// tile on the right.
 class _Grid extends StatelessWidget {
   const _Grid(this.items);
   final List<_Exercise> items;
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      for (var i = 0; i < items.length; i += 2)
+      for (var i = 0; i < items.length; i++)
         Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: _ExerciseCard(items[i], tone: i)),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: i + 1 < items.length
-                      ? _ExerciseCard(items[i + 1], tone: i + 1)
-                      : const SizedBox.shrink(),
-                ),
-              ],
-            ),
-          ),
+          padding: const EdgeInsets.only(bottom: 8),
+          child: _ExerciseCard(items[i], tone: i),
         ),
     ],
   );
@@ -641,24 +679,273 @@ class _ExerciseCard extends StatelessWidget {
     opacity: e.muted ? 0.7 : 1,
     child: AppCard(
       key: e.key,
+      color: TC.deckFills[tone % TC.deckFills.length],
+      padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+      onTap: e.onTap,
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(e.title, style: TT.title.copyWith(height: 1.3)),
+                const SizedBox(height: 2),
+                Text(e.subtitle, style: TT.small),
+                if (e.tag != null && e.progress == null) ...[
+                  const SizedBox(height: 8),
+                  Tag(e.tag!, color: e.muted ? TC.muted : TC.koro),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(e.icon, color: TC.onSun, size: 24),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// STRAT-04 design 2: the lesson to go on with, as one hero card on top of
+/// the ear area. The skill is the one the Today route would pick.
+class _ContinueHero extends StatelessWidget {
+  const _ContinueHero({required this.onChanged});
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = TrainerScope.of(context).store;
+    final kind = focusTrainer(store);
+    final next = store.nextNode(kind);
+    final done = store.completedCount(kind);
+    final total = trainerPaths[kind]!.lessonCount;
+    final stage = next == null ? null : ProPlan.lessonStage(next) + 1;
+    Future<void> open() async {
+      if (next == null) {
+        await openSkill(context, kind);
+      } else {
+        await Navigator.of(
+          context,
+        ).push<bool>(MaterialPageRoute(builder: (_) => LessonFlow(node: next)));
+      }
+      onChanged();
+    }
+
+    return HeroCard(
+      key: const Key('lib_continue'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr('KALDIĞIN YER', 'PICK UP WHERE YOU LEFT'),
+                      style: TT.heroCaps,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      next == null
+                          ? kind.shortTitle
+                          : '${kind.shortTitle} · ${next.title}',
+                      style: TT.title.copyWith(
+                        color: TC.onHero,
+                        fontSize: 19,
+                        height: 1.25,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      stage == null
+                          ? tr(
+                              '$done / $total ders · tamamlandı',
+                              '$done / $total lessons · finished',
+                            )
+                          : tr(
+                              '$done / $total ders · '
+                                  '${lessonShare(store, kind)} · '
+                                  'Basamak $stage',
+                              '$done / $total lessons · '
+                                  '${lessonShare(store, kind)} · '
+                                  'Stage $stage',
+                            ),
+                      style: TextStyle(
+                        color: TC.heroMuted,
+                        fontSize: 13,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (mascotEnabled(context)) ...[
+                const SizedBox(width: 8),
+                const MascotView(MascotState.reading, size: 64, badge: true),
+              ],
+            ],
+          ),
+          const SizedBox(height: 12),
+          ProgressBar(
+            value: total == 0 ? 0 : done / total,
+            color: TC.sun,
+            track: TC.heroTrack,
+            height: 6,
+          ),
+          const SizedBox(height: 14),
+          BigButton(
+            key: const Key('lib_continue_go'),
+            label: next == null
+                ? tr('Beceriyi aç', 'Open the skill')
+                : tr('Derse devam et', 'Continue the lesson'),
+            onPressed: open,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// STRAT-04 design 2: lesson paths as a two-column grid of coloured tiles,
+/// each with its own icon chip, count and progress; due review cards join
+/// the grid as a gold-edged tile.
+class _SkillGrid extends StatelessWidget {
+  const _SkillGrid({required this.skills, required this.onChanged});
+  final List<_Exercise> skills;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = TrainerScope.of(context).store;
+    final due = store.dueReview.length;
+    final tiles = <Widget>[
+      for (final e in skills) _SkillTile(e),
+      if (due > 0)
+        _ReviewTile(
+          due: due,
+          onTap: () async {
+            await Navigator.of(context).push<void>(
+              MaterialPageRoute(builder: (_) => const ReviewSession()),
+            );
+            onChanged();
+          },
+        ),
+    ];
+    return LayoutBuilder(
+      builder: (context, box) {
+        const gap = 10.0;
+        final w = (box.maxWidth - gap) / 2;
+        // An odd last tile takes the whole row instead of leaving a hole.
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (var i = 0; i < tiles.length; i++)
+              SizedBox(
+                width: tiles.length.isOdd && i == tiles.length - 1
+                    ? box.maxWidth
+                    : w,
+                child: tiles[i],
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _SkillTile extends StatelessWidget {
+  const _SkillTile(this.e);
+  final _Exercise e;
+
+  @override
+  Widget build(BuildContext context) {
+    final (fill, accent) = skillTone(e.skill!);
+    return AppCard(
+      key: e.key,
+      color: fill,
       padding: const EdgeInsets.all(14),
       onTap: e.onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ToneIcon(e.icon, tone: tone, size: 43),
-          const SizedBox(height: 14),
-          Text(e.title, style: TT.title.copyWith(height: 1.3)),
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: accent,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(e.icon, color: TC.canvas, size: 22),
+          ),
+          const SizedBox(height: 12),
+          Text(e.title, style: TT.title.copyWith(height: 1.25)),
           const SizedBox(height: 2),
-          Text(e.subtitle, style: TT.small),
-          const SizedBox(height: 10),
-          const Spacer(),
-          if (e.progress != null)
-            ProgressBar(value: e.progress!, height: 3, color: TC.primaryFill)
-          else if (e.tag != null)
-            Tag(e.tag!, color: e.muted ? TC.muted : TC.koro),
+          Text(
+            e.subtitle,
+            style: TT.small.copyWith(color: accent),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 8),
+          ProgressBar(
+            value: e.progress ?? 0,
+            color: accent,
+            track: TC.canvas,
+            height: 4,
+          ),
         ],
       ),
+    );
+  }
+}
+
+class _ReviewTile extends StatelessWidget {
+  const _ReviewTile({required this.due, required this.onTap});
+  final int due;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+    key: const Key('lib_review'),
+    color: TC.streak,
+    border: TC.sun,
+    padding: const EdgeInsets.all(14),
+    onTap: onTap,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: TC.sun,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(Ic.repeat, color: TC.onSun, size: 22),
+        ),
+        const SizedBox(height: 12),
+        Text(tr('Tekrar', 'Review'), style: TT.title.copyWith(height: 1.25)),
+        const SizedBox(height: 2),
+        Text(
+          tr('$due kart hazır', '$due cards ready'),
+          style: TT.small.copyWith(color: TC.onStreak),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(height: 12),
+      ],
     ),
   );
 }

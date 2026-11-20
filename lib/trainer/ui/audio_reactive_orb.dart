@@ -252,28 +252,28 @@ class _OrbPalette {
   final Color light, deep, glow, ring;
 
   static _OrbPalette of(OrbPhase p) => switch (p) {
-    OrbPhase.idle => const _OrbPalette(
-      Color(0xFF9A82EC),
-      TC.primaryDeep,
-      Color(0x557455DB),
+    OrbPhase.idle => _OrbPalette(
+      Color(0xFF8EC5FF),
+      Color(0xFF2459A8),
+      Color(0x554DA3FF),
       TC.primaryFill,
     ),
-    OrbPhase.listening => const _OrbPalette(
-      Color(0xFF9C84F0),
-      TC.primary,
-      Color(0x887455DB),
+    OrbPhase.listening => _OrbPalette(
+      Color(0xFF9BD0FF),
+      Color(0xFF3F7FE8),
+      Color(0x884DA3FF),
       TC.primaryFill,
     ),
-    OrbPhase.soundDetected => const _OrbPalette(
+    OrbPhase.soundDetected => _OrbPalette(
       TC.peach,
       TC.coralShadow,
       Color(0x99FF6259),
       TC.coral,
     ),
-    OrbPhase.completed => const _OrbPalette(
-      Color(0xFFE9FAA0),
+    OrbPhase.completed => _OrbPalette(
+      Color(0xFFFFE0A3),
       TC.limeShadow,
-      Color(0x88D9F574),
+      Color(0x88FFC96B),
       TC.limeShadow,
     ),
   };

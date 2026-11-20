@@ -9,6 +9,7 @@ import '../domain/assignment.dart';
 import '../domain/choir.dart';
 import '../domain/part_ladder.dart';
 import '../midi/part_renderer.dart';
+import '../online/online_section.dart';
 import 'choir_scope.dart';
 import 'choir_text.dart';
 import 'piece_audio.dart';
@@ -22,11 +23,16 @@ class PracticeScreen extends StatefulWidget {
     super.key,
     required this.piece,
     required this.part,
+    this.assignmentId,
     this.crumb = '',
     this.onReady,
   });
   final AssignmentPiece piece;
   final ChoirPart? part;
+
+  /// The assignment this piece is practised for; with it the furthest
+  /// ladder step is remembered and "ready" can be marked.
+  final String? assignmentId;
   final String crumb;
 
   /// Moves on to recording; null once the piece is sent.
@@ -145,6 +151,13 @@ class _PracticeScreenState extends State<PracticeScreen>
         _stale = false;
         _busy = false;
       });
+      // Practising a ladder step of my own part leaves a trace on this
+      // device; a hand-made mix or another part does not.
+      final step = _step;
+      final assignmentId = widget.assignmentId;
+      if (step != null && assignmentId != null && _own == widget.part) {
+        await scope.store.reachStep(assignmentId, widget.piece.id, step);
+      }
       await _player.play();
     } on RenderTooLong {
       if (mounted) {
@@ -224,6 +237,10 @@ class _PracticeScreenState extends State<PracticeScreen>
         ),
         const SizedBox(height: 12),
         _Steps(step: _step, enabled: own != null, onStep: _useStep),
+        if (widget.assignmentId != null && widget.part != null) ...[
+          const SizedBox(height: 12),
+          _Ready(assignmentId: widget.assignmentId!, piece: piece),
+        ],
         const SizedBox(height: 12),
         AppCard(
           padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
@@ -278,7 +295,7 @@ class _PracticeScreenState extends State<PracticeScreen>
                     width: 52,
                     child: Text(
                       clockText(_position),
-                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                      style: TextStyle(color: TC.onHero, fontSize: 12),
                     ),
                   ),
                   const Spacer(),
@@ -286,7 +303,7 @@ class _PracticeScreenState extends State<PracticeScreen>
                     key: const Key('practice_restart'),
                     tooltip: text.replayStart,
                     onPressed: ms == 0 ? null : _restart,
-                    color: Colors.white,
+                    color: TC.onHero,
                     disabledColor: TC.muted,
                     icon: const Icon(Ic.skipBack),
                   ),
@@ -304,8 +321,8 @@ class _PracticeScreenState extends State<PracticeScreen>
                     tooltip: text.loop,
                     isSelected: _loop,
                     onPressed: () => _changed(() => _loop = !_loop),
-                    color: Colors.white,
-                    selectedIcon: const Icon(Ic.repeat, color: TC.sun),
+                    color: TC.onHero,
+                    selectedIcon: Icon(Ic.repeat, color: TC.sunInk),
                     icon: const Icon(Ic.repeat),
                   ),
                   const Spacer(),
@@ -409,6 +426,71 @@ class _Steps extends StatelessWidget {
   }
 }
 
+/// "I can hold my part alone": the singer's own word, offered once they
+/// practised the last ladder step. Not a measurement; the choir sees it.
+class _Ready extends StatefulWidget {
+  const _Ready({required this.assignmentId, required this.piece});
+  final String assignmentId;
+  final AssignmentPiece piece;
+  @override
+  State<_Ready> createState() => _ReadyState();
+}
+
+class _ReadyState extends State<_Ready> {
+  var _busy = false;
+
+  Future<void> _set(bool ready) async {
+    final store = ChoirScope.read(context).store;
+    final assignment = store.assignments
+        .where((a) => a.id == widget.assignmentId)
+        .firstOrNull;
+    if (assignment == null || _busy) return;
+    setState(() => _busy = true);
+    await runOnline(
+      context,
+      () => store.setReady(assignment, widget.piece.id, ready: ready),
+    );
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = ChoirScope.of(context).store;
+    final text = CT.of(context);
+    final reached = store.ladderStep(widget.assignmentId, widget.piece.id);
+    final ready = store.isReady(widget.assignmentId, widget.piece.id);
+    final can = ready || reached == PartStep.alone;
+    return AppCard(
+      key: const Key('practice_ready_card'),
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(text.readyTitle, style: TT.title)),
+              Switch(
+                key: const Key('practice_ready_switch'),
+                value: ready,
+                onChanged: can && !_busy ? _set : null,
+              ),
+            ],
+          ),
+          if (reached != null) ...[
+            Text(
+              text.stepReached(reached),
+              key: const Key('practice_reached'),
+              style: TT.small,
+            ),
+            const SizedBox(height: 4),
+          ],
+          Text(can ? text.readyBody : text.readyNeedsLastStep, style: TT.small),
+        ],
+      ),
+    );
+  }
+}
+
 class _Level extends StatelessWidget {
   const _Level({
     super.key,
@@ -434,7 +516,7 @@ class _Level extends StatelessWidget {
           ),
           Text(
             shown ?? '%${(value * 100).round()}',
-            style: const TextStyle(
+            style: TextStyle(
               color: TC.primary,
               fontWeight: FontWeight.w600,
               fontSize: 13.5,

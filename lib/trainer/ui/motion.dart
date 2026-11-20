@@ -8,11 +8,12 @@ import '../../app/theme/resonia_theme.dart';
 import '../app/scope.dart';
 import '../audio/ui_sounds.dart';
 import 'kit.dart';
+import 'mascot_catalog.dart';
 
 /// Resonia's shared motion language (UX-MOTION-01). Every screen that adopts
 /// it moves the same way: content arrives in a short stagger from below,
 /// choices pop on a spring with a matching note, steps slide sideways, and
-/// a guide speaks in a bubble after a brief "typing" beat. Everything is
+/// the guide speaks after a brief "typing" beat. Everything is
 /// short enough that a tap is never kept waiting, and with reduced motion
 /// the content is simply there.
 abstract final class Motion {
@@ -225,26 +226,38 @@ class _BumpState extends State<Bump> with SingleTickerProviderStateMixin {
   );
 }
 
-/// The guide: a softly breathing orb that "types" and then says [message]
-/// in a bubble beside it, with a short chirp. A new message replays the
-/// typing beat.
-class GuideBubble extends StatefulWidget {
-  const GuideBubble({super.key, required this.message, this.speak = true});
+/// The onboarding speaker (MASCOT-07, after the Gizmo pattern): the bird
+/// sits at the top of every question step as the one asking, with its name
+/// and a short spoken line under it. It stays put while the steps slide
+/// beneath it; only its pose and line change, so the learner talks to one
+/// character from start to end.
+///
+/// Motion: a new [state] swaps the pose with a springy scale and fade; a new
+/// [message] replays a short typing beat before the line shows; a new,
+/// non-null [react] (the learner's answer) bumps the bird once. With reduced
+/// motion the pose and line are simply there. With the helper switched off
+/// only the name and line remain.
+class MascotSpeaker extends StatefulWidget {
+  const MascotSpeaker({
+    super.key,
+    required this.message,
+    this.state = MascotState.welcome,
+    this.name = 'Vocalart',
+    this.react,
+    this.playClip = true,
+  });
   final String message;
-
-  /// Plays the chatter cue when the line appears.
-  final bool speak;
+  final MascotState state;
+  final String name;
+  final Object? react;
+  final bool playClip;
 
   @override
-  State<GuideBubble> createState() => _GuideBubbleState();
+  State<MascotSpeaker> createState() => _MascotSpeakerState();
 }
 
-class _GuideBubbleState extends State<GuideBubble>
-    with TickerProviderStateMixin {
-  late final AnimationController _breath = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 2400),
-  );
+class _MascotSpeakerState extends State<MascotSpeaker>
+    with SingleTickerProviderStateMixin {
   // The typing beat; when it completes the line shows.
   late final AnimationController _beat = AnimationController(
     vsync: this,
@@ -255,13 +268,15 @@ class _GuideBubbleState extends State<GuideBubble>
   bool _started = false;
 
   @override
+  void initState() {
+    super.initState();
+    _beat; // Create now: reduced motion never touches it, dispose() does.
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final reduced = ResoniaMotion.reduced(context);
-    if (reduced != _reduced || !_started) {
-      _reduced = reduced;
-      reduced ? _breath.stop() : _breath.repeat();
-    }
+    _reduced = ResoniaMotion.reduced(context);
     if (!_started) {
       _started = true;
       _say();
@@ -269,7 +284,7 @@ class _GuideBubbleState extends State<GuideBubble>
   }
 
   @override
-  void didUpdateWidget(GuideBubble old) {
+  void didUpdateWidget(MascotSpeaker old) {
     super.didUpdateWidget(old);
     if (old.message != widget.message) _say();
   }
@@ -286,71 +301,108 @@ class _GuideBubbleState extends State<GuideBubble>
   void _beatDone(AnimationStatus status) {
     if (status != AnimationStatus.completed || !mounted) return;
     setState(() => _typing = false);
-    if (widget.speak) uiCue(context, UiCue.chatter);
   }
 
   @override
   void dispose() {
     _beat.dispose();
-    _breath.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    // Screen readers get the line at once, not the typing beat.
-    label: widget.message,
-    liveRegion: true,
-    excludeSemantics: true,
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AnimatedBuilder(
-          animation: _breath,
-          builder: (context, _) =>
-              GuideOrb(size: 40, phase: _breath.value, talking: !_typing),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: AnimatedSize(
-            duration: const Duration(milliseconds: 220),
-            curve: Motion.curve,
-            alignment: Alignment.topLeft,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: TC.card,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(4),
-                  topRight: Radius.circular(16),
-                  bottomLeft: Radius.circular(16),
-                  bottomRight: Radius.circular(16),
+  Widget build(BuildContext context) {
+    final bird = mascotEnabled(context);
+    final swap = _reduced ? Duration.zero : const Duration(milliseconds: 320);
+    return Semantics(
+      // Screen readers get the line at once, not the typing beat.
+      label: '${widget.name}: ${widget.message}',
+      liveRegion: true,
+      excludeSemantics: true,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          if (bird) ...[
+            Bump(
+              trigger: widget.react,
+              child: SizedBox.square(
+                dimension: 64,
+                child: AnimatedSwitcher(
+                  duration: swap,
+                  switchInCurve: Motion.spring,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, anim) => FadeTransition(
+                    opacity: anim,
+                    child: ScaleTransition(
+                      scale: Tween(begin: 0.7, end: 1.0).animate(anim),
+                      child: child,
+                    ),
+                  ),
+                  child: MascotView(
+                    widget.state,
+                    key: ValueKey(widget.state),
+                    size: 64,
+                    badge: true,
+                    playClip: widget.playClip,
+                  ),
                 ),
-                border: Border.all(color: TC.line),
-                boxShadow: const [
-                  BoxShadow(color: TC.cardShadow, offset: Offset(0, 3)),
-                ],
-              ),
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 200),
-                child: _typing
-                    ? const _TypingDots(key: ValueKey('typing'))
-                    : Text(
-                        widget.message,
-                        key: ValueKey(widget.message),
-                        style: TT.body.copyWith(color: TC.ink),
-                      ),
               ),
             ),
+            const SizedBox(width: 12),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  widget.name,
+                  style: TT.small.copyWith(
+                    color: TC.ink,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.2,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                AnimatedSize(
+                  duration: swap,
+                  curve: Motion.curve,
+                  alignment: Alignment.topLeft,
+                  child: AnimatedSwitcher(
+                    duration: _reduced
+                        ? Duration.zero
+                        : const Duration(milliseconds: 200),
+                    layoutBuilder: (current, previous) => Stack(
+                      alignment: Alignment.topLeft,
+                      children: [...previous, ?current],
+                    ),
+                    child: _typing
+                        ? const Align(
+                            key: ValueKey('typing'),
+                            alignment: Alignment.centerLeft,
+                            child: _TypingDots(),
+                          )
+                        : Text(
+                            widget.message,
+                            key: ValueKey(widget.message),
+                            style: TT.body.copyWith(
+                              color: TC.muted,
+                              fontSize: 15,
+                              height: 1.35,
+                            ),
+                          ),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 class _TypingDots extends StatefulWidget {
-  const _TypingDots({super.key});
+  const _TypingDots();
   @override
   State<_TypingDots> createState() => _TypingDotsState();
 }
@@ -391,7 +443,7 @@ class _TypingDotsState extends State<_TypingDots>
                 child: Container(
                   width: 7,
                   height: 7,
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     color: TC.faint,
                     shape: BoxShape.circle,
                   ),
@@ -404,101 +456,363 @@ class _TypingDotsState extends State<_TypingDots>
   );
 }
 
-/// Resonia's guide character: a violet voice orb with a lime glint and a
-/// small face. [phase] 0..1 drives a gentle breathing scale; [talking]
-/// opens the mouth.
-class GuideOrb extends StatelessWidget {
-  const GuideOrb({
+/// The mascot's poses, one image each under `assets/mascot/`. A screen picks
+/// the pose that matches what the learner is doing; the name is the file.
+enum MascotPose {
+  /// Singing into a handheld microphone: welcome, speaking.
+  sarki,
+
+  /// Eyes closed, hands on the headphones: listening, range test.
+  dinle,
+
+  /// Conducting with a baton: choir.
+  sef,
+
+  /// Reading a song book: today, lessons.
+  kitap,
+
+  /// At the studio microphone: recording, singing a target note.
+  studyo,
+
+  /// Holding the trophy: round and session end.
+  kupa,
+
+  /// Sitting cross-legged, calm: breathing.
+  nefes,
+
+  /// Holding a heart with a note: encouragement, guide messages.
+  kalp,
+
+  /// Climbing the growth steps: progress.
+  buyume;
+
+  String get asset => 'assets/mascot/$name.png';
+}
+
+/// Vocalart's mascot: a round sky-blue bird wearing headphones, in the
+/// poses of [MascotPose]. [phase] 0..1 drives a gentle breathing scale.
+/// [talking] picks the singing pose when [pose] is not given and the
+/// listening pose when it is false. If the image cannot be loaded the old
+/// code-drawn bird is shown, so a screen never loses its guide.
+class GuideBird extends StatelessWidget {
+  const GuideBird({
     super.key,
     this.size = 40,
     this.phase = 0,
     this.talking = false,
-    this.color = TC.primaryFill,
+    this.pose,
   });
 
   final double size;
   final double phase;
   final bool talking;
-  final Color color;
+  final MascotPose? pose;
+
+  @override
+  Widget build(BuildContext context) =>
+      Mascot(size: size, phase: phase, talking: talking, pose: pose);
+}
+
+/// The mascot as decoration on a screen (a hero card, a result page). The
+/// same picture as [GuideBird], but not the guide: only the guide corner and
+/// the guide bubble speak for the app.
+class Mascot extends StatelessWidget {
+  const Mascot({
+    super.key,
+    this.size = 40,
+    this.phase = 0,
+    this.talking = false,
+    this.pose,
+  });
+
+  final double size;
+  final double phase;
+  final bool talking;
+  final MascotPose? pose;
 
   @override
   Widget build(BuildContext context) {
     final s = 1 + 0.035 * math.sin(phase * 2 * math.pi);
+    final shown = pose ?? (talking ? MascotPose.sarki : MascotPose.dinle);
     return ExcludeSemantics(
       child: Transform.scale(
         scale: s,
+        alignment: Alignment.bottomCenter,
         child: SizedBox.square(
           dimension: size,
-          child: CustomPaint(painter: _OrbFace(color, talking)),
+          child: Image.asset(
+            shown.asset,
+            fit: BoxFit.contain,
+            alignment: Alignment.bottomCenter,
+            filterQuality: FilterQuality.medium,
+            gaplessPlayback: true,
+            errorBuilder: (context, error, stack) =>
+                CustomPaint(painter: _BirdPainter(talking)),
+          ),
         ),
       ),
     );
   }
 }
 
-class _OrbFace extends CustomPainter {
-  _OrbFace(this.color, this.talking);
-  final Color color;
-  final bool talking;
+/// How a [LiveMascot] moves. Every motion is finite (it settles by itself, so
+/// `pumpAndSettle` and reduced-motion users are never stuck) and replays on tap.
+enum MascotMotion { bounce, sway, heartbeat }
+
+class LiveMascot extends StatefulWidget {
+  const LiveMascot({
+    super.key,
+    required this.pose,
+    required this.motion,
+    this.size = 56,
+  });
+
+  final MascotPose pose;
+  final MascotMotion motion;
+  final double size;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final r = size.width / 2;
-    final c = Offset(r, r);
-    canvas.drawCircle(
-      c.translate(0, r * 0.08),
-      r,
-      Paint()..color = Color.lerp(color, Colors.black, 0.22)!,
-    );
-    canvas.drawCircle(
-      c,
-      r,
-      Paint()
-        ..shader = RadialGradient(
-          center: const Alignment(-0.35, -0.45),
-          radius: 1.05,
-          colors: [Color.lerp(color, Colors.white, 0.35)!, color],
-        ).createShader(Rect.fromCircle(center: c, radius: r)),
-    );
-    // Lime glint, the brand's highlight.
-    canvas.drawCircle(
-      c.translate(-r * 0.42, -r * 0.45),
-      r * 0.14,
-      Paint()..color = TC.sun,
-    );
-    final eye = Paint()..color = Colors.white;
-    final pupil = Paint()..color = TC.ink;
-    for (final dx in [-0.28, 0.28]) {
-      final at = c.translate(r * dx, -r * 0.05);
-      canvas.drawCircle(at, r * 0.15, eye);
-      canvas.drawCircle(at.translate(0, r * 0.03), r * 0.075, pupil);
+  State<LiveMascot> createState() => _LiveMascotState();
+}
+
+class _LiveMascotState extends State<LiveMascot>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  );
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_started) {
+      _started = true;
+      if (!ResoniaMotion.reduced(context)) _c.forward();
     }
-    final mouth = Rect.fromCenter(
-      center: c.translate(0, r * 0.38),
-      width: r * (talking ? 0.32 : 0.36),
-      height: r * (talking ? 0.26 : 0.08),
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(mouth, Radius.circular(r * 0.14)),
-      Paint()..color = talking ? TC.ink : Colors.white.withValues(alpha: 0.9),
-    );
+  }
+
+  void _replay() {
+    if (ResoniaMotion.reduced(context)) return;
+    _c.forward(from: 0);
   }
 
   @override
-  bool shouldRepaint(_OrbFace old) =>
-      old.color != color || old.talking != talking;
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      // Replaying a decorative flourish changes no app state and exposes no
+      // action. Keep it out of the accessibility tree instead of presenting
+      // an unlabeled button; the surrounding screen carries the meaning.
+      excludeFromSemantics: true,
+      onTap: _replay,
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (context, child) {
+          final t = _c.value;
+          // Fade the motion out over the last 25% so it settles softly.
+          final k = t < 0.75 ? 1.0 : (1 - t) / 0.25;
+          var dy = 0.0;
+          var angle = 0.0;
+          var scale = 1.0;
+          switch (widget.motion) {
+            case MascotMotion.bounce:
+              dy =
+                  -widget.size * 0.16 * k * math.sin(t * 3 * 2 * math.pi).abs();
+            case MascotMotion.sway:
+              angle = 0.09 * k * math.sin(t * 3 * 2 * math.pi);
+            case MascotMotion.heartbeat:
+              scale = 1 + 0.07 * k * math.pow(math.sin(t * 4 * math.pi), 8);
+          }
+          return Transform.translate(
+            offset: Offset(0, dy),
+            child: Transform.rotate(
+              angle: angle,
+              alignment: Alignment.bottomCenter,
+              child: Transform.scale(
+                scale: scale,
+                alignment: Alignment.bottomCenter,
+                child: child,
+              ),
+            ),
+          );
+        },
+        child: Mascot(size: widget.size, pose: widget.pose),
+      ),
+    );
+  }
 }
 
-/// Bright tile colours for notes and letters, cycling in this order.
-const noteTileColors = [
-  TC.coral,
-  Color(0xFFF5A524),
-  Color(0xFF8DB93A),
-  Color(0xFF2BB3A3),
-  Color(0xFF1E88E5),
-  TC.primaryFill,
-  TC.magenta,
-];
+/// DESIGN-20 the one way a screen places the mascot beside its title: the
+/// bird in a soft round glow, bottom-aligned, decorative only. Every hero
+/// card and intro page uses it, so the bird keeps one size ratio and one
+/// halo across the app instead of a hand-tuned spot per screen.
+class MascotBadge extends StatelessWidget {
+  const MascotBadge({
+    super.key,
+    required this.pose,
+    this.size = 88,
+    this.motion = MascotMotion.sway,
+  });
+
+  final MascotPose pose;
+  final double size;
+  final MascotMotion motion;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: SizedBox.square(
+      dimension: size,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: TC.mascotGlow,
+              shape: BoxShape.circle,
+            ),
+            child: SizedBox.square(dimension: size * 0.92),
+          ),
+          LiveMascot(size: size * 0.96, pose: pose, motion: motion),
+        ],
+      ),
+    ),
+  );
+}
+
+/// The bird on a 72-unit grid, scaled to the widget.
+class _BirdPainter extends CustomPainter {
+  _BirdPainter(this.talking);
+  final bool talking;
+
+  static const _body = Color(0xFF85B7EB);
+  static const _deep = Color(0xFF378ADD);
+  static const _belly = Color(0xFFE6F1FB);
+  static const _phones = Color(0xFFFAC775);
+  static const _beak = Color(0xFFEF9F27);
+  static const _blush = Color(0xFFED93B1);
+  static const _mouth = Color(0xFF4A1B0C);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 72);
+    final deep = Paint()..color = _deep;
+    final beak = Paint()..color = _beak;
+
+    // Tail and feet sit behind the body.
+    canvas.drawPath(_poly(const [(15, 52), (4, 58), (17, 61)]), deep);
+    final foot = Paint()
+      ..color = _beak
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(const Offset(30, 65), const Offset(30, 69), foot);
+    canvas.drawLine(const Offset(42, 65), const Offset(42, 69), foot);
+
+    // Three crest feathers.
+    canvas.drawPath(
+      Path()
+        ..moveTo(36, 20)
+        ..cubicTo(30, 15, 30, 10, 33, 8)
+        ..cubicTo(34, 12, 36, 15, 38, 19)
+        ..close()
+        ..moveTo(37, 20)
+        ..cubicTo(37, 13, 39, 9, 43, 9)
+        ..cubicTo(42, 13, 41, 17, 40, 20)
+        ..close()
+        ..moveTo(39, 21)
+        ..cubicTo(43, 15, 47, 14, 50, 16)
+        ..cubicTo(46, 18, 43, 20, 41, 22)
+        ..close(),
+      deep,
+    );
+
+    canvas.drawCircle(const Offset(36, 43), 23, Paint()..color = _body);
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(36, 54), width: 28, height: 20),
+      Paint()..color = _belly,
+    );
+    for (final (x, turn) in const [(15.0, 0.21), (57.0, -0.21)]) {
+      canvas.save();
+      canvas.translate(x, 49);
+      canvas.rotate(turn);
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset.zero, width: 9, height: 18),
+        deep,
+      );
+      canvas.restore();
+    }
+
+    final eye = Paint()..color = TC.ink;
+    final glint = Paint()..color = Colors.white;
+    final blush = Paint()..color = _blush;
+    for (final x in const [27.0, 45.0]) {
+      canvas.drawCircle(Offset(x, 39), 3.6, eye);
+      canvas.drawCircle(Offset(x + 1.2, 37.8), 1.2, glint);
+    }
+    for (final x in const [20.0, 52.0]) {
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(x, 46), width: 7.2, height: 4.4),
+        blush,
+      );
+    }
+
+    if (talking) {
+      canvas.drawPath(_poly(const [(29, 44), (43, 44), (36, 48)]), beak);
+      canvas.drawOval(
+        Rect.fromCenter(center: const Offset(36, 50), width: 9, height: 8),
+        Paint()..color = _mouth,
+      );
+      canvas.drawPath(_poly(const [(31, 52), (41, 52), (36, 57)]), beak);
+    } else {
+      canvas.drawPath(_poly(const [(31, 44), (41, 44), (36, 51)]), beak);
+    }
+
+    // Headphones: a band over the head and a cup on each side.
+    canvas.drawArc(
+      Rect.fromCircle(center: const Offset(36, 38), radius: 23),
+      math.pi,
+      math.pi,
+      false,
+      Paint()
+        ..color = _phones
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5,
+    );
+    final cup = Paint()..color = _phones;
+    for (final x in const [6.0, 55.0]) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(x, 32, 11, 17),
+          const Radius.circular(4.5),
+        ),
+        cup,
+      );
+    }
+    canvas.restore();
+  }
+
+  static Path _poly(List<(double, double)> points) {
+    final path = Path()..moveTo(points.first.$1, points.first.$2);
+    for (final (x, y) in points.skip(1)) {
+      path.lineTo(x, y);
+    }
+    return path..close();
+  }
+
+  @override
+  bool shouldRepaint(_BirdPainter old) => old.talking != talking;
+}
+
+/// Bright tile colours for notes and letters, cycling in this order: the
+/// note colours, Do to Si ([TC.notes]).
+List<Color> get noteTileColors => TC.notes;
 
 /// A squarish, slightly tilted tile with a tiny face: one letter of a name
 /// or one note of a scale.
@@ -518,7 +832,7 @@ class NoteTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = noteTileColors[index % noteTileColors.length];
     final tilt = (index.isEven ? -1 : 1) * 0.06;
-    final ink = color.computeLuminance() > 0.4 ? TC.ink : Colors.white;
+    final ink = color.computeLuminance() > 0.4 ? TC.onSun : Colors.white;
     return Transform.rotate(
       angle: tilt,
       child: Container(
@@ -657,10 +971,10 @@ class _FloatingNotesState extends State<FloatingNotes>
             clipBehavior: Clip.none,
             children: [
               Center(
-                child: GuideOrb(
-                  size: s * 0.42,
+                child: MascotView(
+                  MascotState.welcome,
+                  size: s * 0.6,
                   phase: _c.value * 2,
-                  talking: true,
                 ),
               ),
               for (var i = 0; i < n; i++)

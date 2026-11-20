@@ -139,4 +139,32 @@ void main() {
     expect(data.practicedToday, isTrue);
     expect(data.streakDays, 1);
   });
+
+  test('per-load state memo gives the same skill states as no memo', () {
+    final results = [
+      for (var d = 0; d < 6; d++)
+        _perc(0, _now.subtract(Duration(days: d, hours: 1))),
+      _perc(1, _now.subtract(const Duration(hours: 2)), wrong: 3),
+    ];
+    final memo = <String, MasteryState>{};
+    for (final goal in PracticeGoal.values) {
+      for (final n in draftSkillGraph.forGoal(goal)) {
+        expect(
+          SkillStatusEvaluator.stateOf(n, results, memo: memo),
+          SkillStatusEvaluator.stateOf(n, results),
+          reason: n.id,
+        );
+      }
+    }
+    expect(memo, isNotEmpty);
+    final built = HomeData.build(
+      graph: draftSkillGraph,
+      goal: PracticeGoal.foundations,
+      results: results,
+      now: _now,
+    );
+    for (final p in built.path) {
+      expect(p.state, SkillStatusEvaluator.stateOf(p.node, results));
+    }
+  });
 }

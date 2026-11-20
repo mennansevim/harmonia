@@ -78,8 +78,8 @@ import '../../domain/lang.dart';
 }
 
 String get draftCriterionNote => tr(
-  'Taslak ölçüt: art arda iki deneme eksik/fazla vuruşsuz ve ortalama sapma ≤ 60 ms. Eğitimci onayı bekliyor.',
-  'Draft criterion: two attempts in a row with no missing or extra taps and a mean offset ≤ 60 ms. Awaiting educator approval.',
+  'Taslak ölçüt: art arda iki deneme eksik/fazla vuruşsuz ve ortalama sapma ≤ 80 ms. Eğitimci onayı bekliyor.',
+  'Draft criterion: two attempts in a row with no missing or extra taps and a mean offset ≤ 80 ms. Awaiting educator approval.',
 );
 
 /// (title, reason, action) for the home recommendation across skills.

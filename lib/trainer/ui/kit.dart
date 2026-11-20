@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
+import '../../app/theme/resonia_theme.dart';
 import '../../domain/lang.dart';
 import '../domain/trainers.dart';
 import 'motion.dart';
@@ -10,69 +11,428 @@ import 'motion.dart';
 /// The design's line icons, at the thin stroke its Figma frames use.
 typedef Ic = LucideIcons300;
 
-/// Vocalart visual system (Figma Make, DESIGN-14): warm cream canvas,
-/// off-white cards that sit on a hard bottom shadow, deep aubergine heroes,
-/// lime calls to action, coral and lavender accents.
-abstract final class TC {
-  /// #7455DB / #6849CC in the design: the deeper one is the text and icon
-  /// colour (4.5:1 on every light surface), the other the solid fill.
-  static const primary = Color(0xFF6849CC);
-  static const primaryFill = Color(0xFF7455DB);
-  static const primaryDeep = Color(0xFF5C3FB4);
-  static const primarySoft = Color(0xFFEEE7FF);
-  static const koro = primary;
+/// Vocalart visual system, "card deck" (DESIGN-16, user decision
+/// 2026-11-16): warm cream canvas, white cards, vivid purple heroes, sunny
+/// yellow calls to action, orange progress, and heavy rounded Manrope
+/// headings. Every sound is a card: a card you can press stands on a hard
+/// sand shadow and sinks when pressed ([DeckCard]).
+///
+/// Each colour has one job; the rules and the screens that still break them
+/// are in docs/DESIGN_LANGUAGE.md. Read it before adding a colour.
+///
+/// Some names predate the palette: `lime*` is now the sunny yellow and
+/// [TT.serifTitle] is Manrope. They are kept to avoid a wide rename.
+/// Light or dark: which [TrainerPalette] the [TC] tokens read
+/// (DESIGN-22, user decision 2026-11-20). Light is the default.
+enum TrainerBrightness {
+  light,
+  dark;
 
-  /// Lime: the primary call to action and the highlight on a hero. Always
-  /// carries ink, never white.
-  static const sun = Color(0xFFD9F574);
-  static const onSun = Color(0xFF292238);
-  static const limeShadow = Color(0xFFA9CC3E);
-  static const limeSoft = Color(0xFFE9F8C8);
-  static const limeDeep = Color(0xFF477719);
+  String get id => name;
+  static TrainerBrightness fromId(String? id) =>
+      id == 'dark' ? TrainerBrightness.dark : TrainerBrightness.light;
+}
+
+/// Every colour token of the trainer, for one brightness. [TC] reads the
+/// active one; screens never pick a palette themselves.
+///
+/// [dark] is the DESIGN-18/19 "Okyanus" palette, unchanged. [light] is the
+/// DESIGN-22 sky palette: pale blue canvas and heroes, white cards, navy
+/// ink, a lime call to action that carries dark ink.
+final class TrainerPalette {
+  const TrainerPalette({
+    required this.brightness,
+    required this.primary,
+    required this.primaryFill,
+    required this.primaryDeep,
+    required this.primarySoft,
+    required this.sun,
+    required this.onSun,
+    required this.sunInk,
+    required this.limeShadow,
+    required this.limeSoft,
+    required this.limeDeep,
+    required this.coral,
+    required this.coralDeep,
+    required this.coralSoft,
+    required this.coralShadow,
+    required this.peach,
+    required this.streak,
+    required this.onStreak,
+    required this.warnSoft,
+    required this.warn,
+    required this.teal,
+    required this.magenta,
+    required this.amber,
+    required this.sky,
+    required this.green,
+    required this.greenSoft,
+    required this.red,
+    required this.ink,
+    required this.hero,
+    required this.heroTrack,
+    required this.heroTile,
+    required this.body,
+    required this.muted,
+    required this.faint,
+    required this.line,
+    required this.canvas,
+    required this.card,
+    required this.cardShadow,
+    required this.heroShadow,
+    required this.heroMuted,
+    required this.onHero,
+    required this.heroGlass,
+    required this.navBar,
+    required this.navPill,
+    required this.eyebrow,
+    required this.heroFrom,
+    required this.heroTo,
+    required this.heroLine,
+    required this.glow,
+    required this.mascotGlow,
+    required this.bar,
+    required this.tints,
+    required this.orange,
+    required this.orangeDeep,
+    required this.orangeTrack,
+    required this.ivory,
+    required this.ivoryEdge,
+    required this.onIvory,
+    required this.pillLine,
+  });
+
+  final Brightness brightness;
+  final Color primary;
+  final Color primaryFill;
+  final Color primaryDeep;
+  final Color primarySoft;
+  final Color sun;
+  final Color onSun;
+
+  /// [sun] as a glyph, text or thin stroke on a card, canvas or hero: lime
+  /// on dark; deep lime green on light, where lime would not read.
+  final Color sunInk;
+  final Color limeShadow;
+  final Color limeSoft;
+  final Color limeDeep;
+  final Color coral;
+  final Color coralDeep;
+  final Color coralSoft;
+  final Color coralShadow;
+  final Color peach;
+  final Color streak;
+  final Color onStreak;
+  final Color warnSoft;
+  final Color warn;
+  final Color teal;
+  final Color magenta;
+  final Color amber;
+  final Color sky;
+  final Color green;
+  final Color greenSoft;
+  final Color red;
+  final Color ink;
+  final Color hero;
+  final Color heroTrack;
+  final Color heroTile;
+  final Color body;
+  final Color muted;
+  final Color faint;
+  final Color line;
+  final Color canvas;
+  final Color card;
+  final Color cardShadow;
+  final Color heroShadow;
+  final Color heroMuted;
+  final Color onHero;
+  final Color heroGlass;
+  final Color navBar;
+  final Color navPill;
+  final Color eyebrow;
+  final Color heroFrom;
+  final Color heroTo;
+  final Color heroLine;
+  final Color glow;
+  final Color mascotGlow;
+  final Color bar;
+  final List<Color> tints;
+  final Color orange;
+  final Color orangeDeep;
+  final Color orangeTrack;
+  final Color ivory;
+  final Color ivoryEdge;
+  final Color onIvory;
+  final Color pillLine;
+
+  /// DESIGN-18/19 "Okyanus": the values the app shipped with before
+  /// DESIGN-22, kept exactly.
+  static const dark = TrainerPalette(
+    brightness: Brightness.dark,
+    primary: Color(0xFFD4F36A),
+    primaryFill: Color(0xFF3F7FE8),
+    primaryDeep: Color(0xFFE6F8A8),
+    primarySoft: Color(0xFF1D3E73),
+    sun: Color(0xFFD4F36A),
+    onSun: Color(0xFF1E2A0A),
+    sunInk: Color(0xFFD4F36A),
+    limeShadow: Color(0xFFA9C94A),
+    limeSoft: Color(0xFF3D4660),
+    limeDeep: Color(0xFFDDF58C),
+    coral: Color(0xFFE5455F),
+    coralDeep: Color(0xFFFF8FA3),
+    coralSoft: Color(0xFF4A2A45),
+    coralShadow: Color(0xFFB03048),
+    peach: Color(0xFFFF9B7A),
+    streak: Color(0xFF3F3520),
+    onStreak: Color(0xFFFFD98A),
+    warnSoft: Color(0xFF3F3520),
+    warn: Color(0xFFFFC96B),
+    teal: Color(0xFF6FD3C2),
+    magenta: Color(0xFFE05A9D),
+    amber: Color(0xFFFFC96B),
+    sky: Color(0xFF4DA3FF),
+    green: Color(0xFF6FD3C2),
+    greenSoft: Color(0xFF14473F),
+    red: Color(0xFFFF8A8A),
+    ink: Color(0xFFF4F7FF),
+    hero: Color(0xFF2459A8),
+    heroTrack: Color(0x33FFFFFF),
+    heroTile: Color(0xFF1B4C94),
+    body: Color(0xFFC9D6EE),
+    muted: Color(0xFF9FB3D1),
+    faint: Color(0xFF7186A6),
+    line: Color(0xFF2A4470),
+    canvas: Color(0xFF0E1B33),
+    card: Color(0xFF16294A),
+    cardShadow: Color(0xFF07142B),
+    heroShadow: Color(0xFF0F2F63),
+    heroMuted: Color(0xFFC4D6F5),
+    onHero: Color(0xFFFFFFFF),
+    heroGlass: Color(0x2BFFFFFF),
+    navBar: Color(0xFF0E1B33),
+    navPill: Color(0xFF1D3E73),
+    eyebrow: Color(0xFF4DA3FF),
+    heroFrom: Color(0xFF18365F),
+    heroTo: Color(0xFF214E8C),
+    heroLine: Color(0xFF3866A3),
+    glow: Color(0x243F7FE8),
+    mascotGlow: Color(0x2E4DA3FF),
+    bar: Color(0xFF29466F),
+    tints: [
+      Color(0xFF6FD3C2),
+      Color(0xFF4DA3FF),
+      Color(0xFFFF8A8A),
+      Color(0xFFFFC96B),
+    ],
+    orange: Color(0xFFFFA24D),
+    orangeDeep: Color(0xFFFFB679),
+    orangeTrack: Color(0xFF24467F),
+    ivory: Color(0xFFECE8DE),
+    ivoryEdge: Color(0xFFB8B1A2),
+    onIvory: Color(0xFF1E2A44),
+    pillLine: Color(0xFF6F9FDB),
+  );
+
+  /// DESIGN-22 sky palette. Text tokens keep 4.5:1 on the canvas, white
+  /// cards and the pale hero; lime fills carry [onSun], never white.
+  static const light = TrainerPalette(
+    brightness: Brightness.light,
+    primary: Color(0xFF2A5FAE),
+    primaryFill: Color(0xFF2F6DB5),
+    primaryDeep: Color(0xFF1C467F),
+    primarySoft: Color(0xFFE4F0FC),
+    sun: Color(0xFFD4F36A),
+    onSun: Color(0xFF1E2A0A),
+    sunInk: Color(0xFF3F7A1E),
+    limeShadow: Color(0xFFA9C94A),
+    limeSoft: Color(0xFFEEF8D9),
+    limeDeep: Color(0xFF3F7A1E),
+    coral: Color(0xFFD83A55),
+    coralDeep: Color(0xFFB0233F),
+    coralSoft: Color(0xFFFDE5EA),
+    coralShadow: Color(0xFFA82B44),
+    peach: Color(0xFFB8501A),
+    streak: Color(0xFFFFE9D6),
+    onStreak: Color(0xFF8A3A0E),
+    warnSoft: Color(0xFFFFF1D6),
+    warn: Color(0xFF8A6400),
+    teal: Color(0xFF2FA58A),
+    magenta: Color(0xFFB8357D),
+    amber: Color(0xFFD99A00),
+    sky: Color(0xFF2F7DE0),
+    green: Color(0xFF1E7A4F),
+    greenSoft: Color(0xFFE1F4E8),
+    red: Color(0xFFC0392B),
+    ink: Color(0xFF14213D),
+    hero: Color(0xFFD9EBFA),
+    heroTrack: Color(0xFFFFFFFF),
+    heroTile: Color(0xFFC9E3F8),
+    body: Color(0xFF2E3B55),
+    muted: Color(0xFF55667C),
+    faint: Color(0xFF8494A8),
+    line: Color(0xFFE2E9F1),
+    canvas: Color(0xFFF5F9FC),
+    card: Color(0xFFFFFFFF),
+    cardShadow: Color(0xFFDCE5EE),
+    heroShadow: Color(0xFFB9D3EC),
+    heroMuted: Color(0xFF3E4F66),
+    onHero: Color(0xFF14213D),
+    heroGlass: Color(0x8CFFFFFF),
+    navBar: Color(0xFFFFFFFF),
+    navPill: Color(0xFFEEF8D9),
+    eyebrow: Color(0xFF2A5FAE),
+    heroFrom: Color(0xFFDDEDFB),
+    heroTo: Color(0xFFD2E7F9),
+    heroLine: Color(0xFFC3DBF1),
+    glow: Color(0x80CFE5F8),
+    mascotGlow: Color(0x80FFFFFF),
+    bar: Color(0xFFC9E3F8),
+    tints: [
+      Color(0xFF1E7A4F),
+      Color(0xFF2A5FAE),
+      Color(0xFFB0233F),
+      Color(0xFF8A6400),
+    ],
+    orange: Color(0xFFE0702A),
+    orangeDeep: Color(0xFFA8480F),
+    orangeTrack: Color(0xFFE2E9F1),
+    ivory: Color(0xFFFFFDF7),
+    ivoryEdge: Color(0xFFD9D2C2),
+    onIvory: Color(0xFF1E2A44),
+    pillLine: Color(0xFF9DBBE0),
+  );
+}
+
+/// Colour tokens. Each reads the active [TrainerPalette]; [TC.use] switches
+/// it and the app root rebuilds every element (`TrainerApp`), as a language
+/// change does. Never cache a token in a field that outlives a build.
+abstract final class TC {
+  static TrainerPalette _p = TrainerPalette.light;
+
+  /// The active palette.
+  static TrainerPalette get palette => _p;
+  static bool get isDark => _p.brightness == Brightness.dark;
+
+  /// Switches every token. Callers rebuild the tree afterwards.
+  static void use(TrainerBrightness b) => _p = b == TrainerBrightness.dark
+      ? TrainerPalette.dark
+      : TrainerPalette.light;
+
+  /// Brand accent for text, icons and outlines: lime on the dark canvas,
+  /// deep sky blue on the light one.
+  static Color get primary => _p.primary;
+  static Color get primaryFill => _p.primaryFill;
+  static Color get primaryDeep => _p.primaryDeep;
+  static Color get primarySoft => _p.primarySoft;
+  static Color get koro => _p.primary;
+
+  /// The primary call to action and the highlight on a hero: lime on both
+  /// palettes. Always carries [onSun], never white.
+  static Color get sun => _p.sun;
+  static Color get onSun => _p.onSun;
+
+  /// [sun] where it is a glyph, text or stroke rather than a fill.
+  static Color get sunInk => _p.sunInk;
+  static Color get limeShadow => _p.limeShadow;
+  static Color get limeSoft => _p.limeSoft;
+  static Color get limeDeep => _p.limeDeep;
 
   /// Coral: microphone, range and choir accents. The fill carries white
   /// glyphs only; [coralDeep] is its text colour.
-  static const coral = Color(0xFFFF6259);
-  static const coralDeep = Color(0xFFB63E38);
-  static const coralSoft = Color(0xFFFFE3DF);
-  static const coralShadow = Color(0xFFD94E47);
-  static const peach = Color(0xFFFF8A6B);
+  static Color get coral => _p.coral;
+  static Color get coralDeep => _p.coralDeep;
+  static Color get coralSoft => _p.coralSoft;
+  static Color get coralShadow => _p.coralShadow;
+  static Color get peach => _p.peach;
 
-  /// Streak chip: warm butter with brown text.
-  static const streak = Color(0xFFFFE8B4);
-  static const onStreak = Color(0xFF714817);
-  static const warnSoft = Color(0xFFFFF1CD);
-  static const warn = Color(0xFF8E5A1F);
+  /// Streak chip.
+  static Color get streak => _p.streak;
+  static Color get onStreak => _p.onStreak;
+  static Color get warnSoft => _p.warnSoft;
+  static Color get warn => _p.warn;
 
-  /// Success fill (rings, toggles, in tune). Too light for text; use
-  /// [green] there.
-  static const teal = Color(0xFF8DB93A);
-  static const magenta = Color(0xFFC2307A);
-  static const amber = Color(0xFFC98400);
-  static const sky = Color(0xFF1E88E5);
+  /// Success fill (rings, toggles, in tune). Use [green] for text.
+  static Color get teal => _p.teal;
+  static Color get magenta => _p.magenta;
+  static Color get amber => _p.amber;
+  static Color get sky => _p.sky;
 
   /// Success text and ticks, deep enough for 4.5:1.
-  static const green = Color(0xFF4F741B);
-  static const red = Color(0xFFD92D20);
+  static Color get green => _p.green;
 
-  /// Plum ink: the darkest text. The hero surface is the deep aubergine.
-  static const ink = Color(0xFF292238);
-  static const hero = Color(0xFF432A72);
-  static const heroTrack = Color(0x33FFFFFF);
-  static const heroTile = Color(0xFF54397F);
-  static const body = Color(0xFF5F5867);
-  static const muted = Color(0xFF6F6877);
-  static const faint = Color(0xFFA9A2B0);
-  static const line = Color(0xFFE5DEE7);
+  /// Soft success fill behind [green] ticks (done lessons, ready banners).
+  static Color get greenSoft => _p.greenSoft;
+  static Color get red => _p.red;
 
-  /// Cream canvas; cards stand off it by a hairline and a hard shadow.
-  static const canvas = Color(0xFFF8F5EF);
-  static const card = Color(0xFFFFFEFA);
-  static const cardShadow = Color(0xFFECE6E7);
-  static const heroShadow = Color(0xFFDED5EB);
-  static const heroMuted = Color(0xFFC9BFDA);
-  static const navBar = Color(0xFFFFFEFA);
-  static const navPill = Color(0xFFE8DDFF);
+  /// The darkest text, and the hero surface.
+  static Color get ink => _p.ink;
+  static Color get hero => _p.hero;
+  static Color get heroTrack => _p.heroTrack;
+  static Color get heroTile => _p.heroTile;
+  static Color get body => _p.body;
+  static Color get muted => _p.muted;
+  static Color get faint => _p.faint;
+  static Color get line => _p.line;
+
+  /// Canvas and cards.
+  static Color get canvas => _p.canvas;
+  static Color get card => _p.card;
+  static Color get cardShadow => _p.cardShadow;
+  static Color get heroShadow => _p.heroShadow;
+  static Color get heroMuted => _p.heroMuted;
+
+  /// Strong text and glyphs on a hero (white on dark, ink on light), and the
+  /// translucent tile a hero row or pill sits on.
+  static Color get onHero => _p.onHero;
+  static Color get heroGlass => _p.heroGlass;
+  static Color get navBar => _p.navBar;
+  static Color get navPill => _p.navPill;
+
+  /// DESIGN-19: eyebrow over page and hero titles, the hero gradient and
+  /// its hairline, the soft glow behind a page header and a mascot, and the
+  /// bar of a chart.
+  static Color get eyebrow => _p.eyebrow;
+  static Color get heroFrom => _p.heroFrom;
+  static Color get heroTo => _p.heroTo;
+  static Color get heroLine => _p.heroLine;
+  static Color get glow => _p.glow;
+  static Color get mascotGlow => _p.mascotGlow;
+  static Color get bar => _p.bar;
+
+  /// Tinted icon squares of a list row, cycled. The glyph takes the colour,
+  /// the square 12 % of it.
+  static List<Color> get tints => _p.tints;
+
+  /// Orange: progress through a round. [orangeDeep] is its text colour.
+  static Color get orange => _p.orange;
+  static Color get orangeDeep => _p.orangeDeep;
+  static Color get orangeTrack => _p.orangeTrack;
+
+  /// DESIGN-20 sound keys of a "which one is it?" question.
+  static Color get ivory => _p.ivory;
+  static Color get ivoryEdge => _p.ivoryEdge;
+  static Color get onIvory => _p.onIvory;
+
+  /// Outline of a quiet secondary pill on the canvas.
+  static Color get pillLine => _p.pillLine;
+
+  /// Row fills for a list of tinted cards, cycled in order.
+  static List<Color> get deckFills => [primarySoft, coralSoft, limeSoft];
+
+  /// Note colours, by note name: Do, Re, Mi, Fa, Sol, La, Si. A sharp or a
+  /// flat takes the colour of the natural note it is written on. Only where
+  /// notes are shown as notes, never on a quiz option. They carry large bold
+  /// white glyphs only, never small text.
+  static List<Color> get notes => [
+    coral,
+    const Color(0xFFE08A00),
+    const Color(0xFF2E9E6B),
+    const Color(0xFF1A9E94),
+    const Color(0xFF2F7DE0),
+    primaryFill,
+    magenta,
+  ];
 }
 
 /// The design's three icon tints, cycled across a row of cards: lavender,
@@ -108,6 +468,17 @@ class ToneIcon extends StatelessWidget {
 /// skills apart.
 Color trainerColor(TrainerKind kind) => TC.primary;
 
+/// A skill's own tile colours on the Exercises grid (STRAT-04 design 2):
+/// a dark fill and a bright accent for its icon chip, progress and count.
+/// Built from existing tokens only; never used on quiz options.
+(Color fill, Color accent) skillTone(TrainerKind kind) => switch (kind) {
+  TrainerKind.pitch => (TC.primarySoft, TC.sky),
+  TrainerKind.interval => (TC.coralSoft, TC.coralDeep),
+  TrainerKind.chord => (TC.greenSoft, TC.teal),
+  TrainerKind.scale => (TC.heroTile, TC.heroMuted),
+  TrainerKind.progression => (TC.limeSoft, TC.peach),
+};
+
 IconData trainerIcon(TrainerKind kind) => switch (kind) {
   TrainerKind.pitch => Ic.circleDot,
   TrainerKind.interval => Ic.moveVertical,
@@ -121,18 +492,30 @@ Color _shade(Color c, double amount) {
   return hsl.withLightness((hsl.lightness + amount).clamp(0.0, 1.0)).toColor();
 }
 
-Color soft(Color c) =>
-    Color.alphaBlend(c.withValues(alpha: 0.12), Colors.white);
+Color soft(Color c) => Color.alphaBlend(c.withValues(alpha: 0.12), TC.card);
+
+/// Status bar glyphs for the active palette: light on dark, dark on light.
+/// Only the status bar fields are set, so Android keeps its own navigation
+/// bar colour (`SystemUiOverlayStyle.light`/`.dark` would paint it black).
+SystemUiOverlayStyle trainerStatusBar() => SystemUiOverlayStyle(
+  statusBarColor: Colors.transparent,
+  statusBarIconBrightness: TC.isDark ? Brightness.light : Brightness.dark,
+  statusBarBrightness: TC.isDark ? Brightness.dark : Brightness.light,
+);
 
 ThemeData trainerTheme() {
   final base = ThemeData(
     useMaterial3: true,
-    fontFamily: 'Manrope',
+    fontFamily: 'Inter',
+    brightness: TC.palette.brightness,
     colorScheme: ColorScheme.fromSeed(
       seedColor: TC.primary,
+      brightness: TC.palette.brightness,
       primary: TC.primary,
+      onPrimary: TC.onSun,
       secondaryContainer: TC.navPill,
       surface: TC.card,
+      onSurface: TC.ink,
     ),
     scaffoldBackgroundColor: TC.canvas,
     splashFactory: InkRipple.splashFactory,
@@ -140,26 +523,34 @@ ThemeData trainerTheme() {
   return base.copyWith(
     pageTransitionsTheme: resoniaPageTransitions,
     textTheme: base.textTheme.apply(bodyColor: TC.ink, displayColor: TC.ink),
-    appBarTheme: const AppBarTheme(
+    appBarTheme: AppBarTheme(
       backgroundColor: TC.canvas,
       surfaceTintColor: Colors.transparent,
       foregroundColor: TC.ink,
       elevation: 0,
-      systemOverlayStyle: SystemUiOverlayStyle.dark,
+      systemOverlayStyle: trainerStatusBar(),
     ),
-    bottomSheetTheme: const BottomSheetThemeData(
+    bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: TC.card,
       surfaceTintColor: Colors.transparent,
     ),
     chipTheme: base.chipTheme.copyWith(
-      shape: const StadiumBorder(side: BorderSide(color: Colors.transparent)),
-      side: BorderSide.none,
+      // Same shape and colours as [OptionChip] (Figma 89/95).
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      side: BorderSide(color: TC.line),
       backgroundColor: TC.card,
-      selectedColor: TC.hero,
-      labelStyle: const TextStyle(
+      selectedColor: TC.sun,
+      checkmarkColor: TC.onSun,
+      secondaryLabelStyle: TextStyle(
+        color: TC.onSun,
+        fontWeight: FontWeight.w600,
+        fontFamily: 'Inter',
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      labelStyle: TextStyle(
         color: TC.ink,
         fontWeight: FontWeight.w600,
-        fontFamily: 'Manrope',
+        fontFamily: 'Inter',
       ),
     ),
     sliderTheme: base.sliderTheme.copyWith(
@@ -174,7 +565,7 @@ ThemeData trainerTheme() {
     switchTheme: SwitchThemeData(
       trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
       trackColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? TC.teal : TC.line,
+        (s) => s.contains(WidgetState.selected) ? TC.primary : TC.line,
       ),
       thumbColor: WidgetStateProperty.all(Colors.white),
     ),
@@ -184,12 +575,12 @@ ThemeData trainerTheme() {
         foregroundColor: TC.ink,
         backgroundColor: TC.card,
         iconSize: 18,
-        side: const BorderSide(color: TC.line),
+        side: BorderSide(color: TC.line),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         textStyle: const TextStyle(
           fontWeight: FontWeight.w700,
           fontSize: 14,
-          fontFamily: 'Manrope',
+          fontFamily: 'Inter',
         ),
       ),
     ),
@@ -235,76 +626,98 @@ class _ThumbDot extends SliderComponentShape {
 abstract final class TT {
   /// Hero card titles: a work, a choir, a promise. Smaller than [h1], as the
   /// page title leads and the card sits under it.
-  static const display = TextStyle(
+  static TextStyle get display => TextStyle(
+    fontFamily: 'Manrope',
     fontSize: 22,
-    fontWeight: FontWeight.w700,
-    color: TC.ink,
-    height: 1.2,
-    letterSpacing: -0.4,
-  );
-  static const h1 = TextStyle(
-    fontSize: 29,
     fontWeight: FontWeight.w800,
     color: TC.ink,
-    height: 1.1,
-    letterSpacing: -1.4,
+    height: 1.2,
+    letterSpacing: -0.2,
   );
-  static const h2 = TextStyle(
+
+  /// Step titles inside a flow (welcome, onboarding result, lesson pages).
+  /// The name is historical: it is Manrope ExtraBold like every heading.
+  static TextStyle get serifTitle => TextStyle(
+    fontFamily: 'Manrope',
+    fontSize: 30,
+    fontWeight: FontWeight.w800,
+    color: TC.ink,
+    height: 1.15,
+    letterSpacing: -0.3,
+  );
+
+  /// Page titles ("Bugün sesin nasıl?", "Gelişim"): Manrope ExtraBold 30.
+  static TextStyle get h1 => TextStyle(
+    fontSize: 30,
+    fontFamily: 'Manrope',
+    fontWeight: FontWeight.w800,
+    color: TC.ink,
+    height: 1.2,
+    letterSpacing: -0.5,
+  );
+  static TextStyle get h2 => TextStyle(
     fontSize: 22,
-    fontWeight: FontWeight.w700,
+    fontFamily: 'Manrope',
+    fontWeight: FontWeight.w800,
     color: TC.ink,
     height: 1.15,
     letterSpacing: -0.8,
   );
-  static const h3 = TextStyle(
+  static TextStyle get h3 => TextStyle(
     fontSize: 18,
-    fontWeight: FontWeight.w700,
+    fontFamily: 'Manrope',
+    fontWeight: FontWeight.w800,
     color: TC.ink,
   );
 
   /// Section heading in sentence case ("Hızlı egzersizler").
-  static const section = TextStyle(
+  static TextStyle get section => TextStyle(
     fontSize: 16,
+    fontFamily: 'Manrope',
     fontWeight: FontWeight.w800,
     color: TC.ink,
     letterSpacing: -0.3,
   );
-  static const title = TextStyle(
+  static TextStyle get title => TextStyle(
     fontSize: 14,
     fontWeight: FontWeight.w600,
     color: TC.ink,
     height: 1.5,
   );
-  static const body = TextStyle(fontSize: 13, color: TC.body, height: 1.5);
+
+  /// 15 pt (DESIGN-20, user decision 2026-11-19): readable for older
+  /// learners without zooming.
+  static TextStyle get body =>
+      TextStyle(fontSize: 15, color: TC.body, height: 1.45);
 
   /// Medium weight: Manrope's regular strokes render too thin at 12 pt to
   /// keep the muted colour at 4.5:1.
-  static const small = TextStyle(
+  static TextStyle get small => TextStyle(
     fontSize: 12,
     fontWeight: FontWeight.w500,
     color: TC.muted,
     height: 1.4,
   );
-  static const caps = TextStyle(
+  static TextStyle get caps => TextStyle(
     fontSize: 10,
     fontWeight: FontWeight.w700,
     color: TC.muted,
     letterSpacing: 1.5,
   );
 
-  /// Eyebrow over a page title: coral capitals, widely tracked.
-  static const crumb = TextStyle(
+  /// Eyebrow over a page title: blue capitals, widely tracked (DESIGN-19).
+  static TextStyle get crumb => TextStyle(
     fontSize: 10,
     fontWeight: FontWeight.w800,
-    color: TC.coralDeep,
-    letterSpacing: 1.8,
+    color: TC.eyebrow,
+    letterSpacing: 1.5,
   );
 
-  /// The lime label at the top of a hero card.
-  static const heroCaps = TextStyle(
+  /// The label at the top of a hero card: eyebrow blue (DESIGN-19).
+  static TextStyle get heroCaps => TextStyle(
     fontSize: 10,
-    fontWeight: FontWeight.w700,
-    color: TC.sun,
+    fontWeight: FontWeight.w800,
+    color: TC.eyebrow,
     letterSpacing: 1.5,
   );
 }
@@ -340,7 +753,7 @@ class BigButton extends StatefulWidget {
     super.key,
     required this.label,
     required this.onPressed,
-    this.color = TC.sun,
+    this.color,
     this.icon,
     this.chevron = false,
     this.busy = false,
@@ -348,7 +761,10 @@ class BigButton extends StatefulWidget {
 
   final String label;
   final VoidCallback? onPressed;
-  final Color color;
+
+  /// Null: yellow on a purple [HeroCard] ("Derse başla"), the purple
+  /// primary everywhere else ("İleri", "Başlat").
+  final Color? color;
   final IconData? icon;
   final bool chevron;
   final bool busy;
@@ -368,24 +784,17 @@ class _BigButtonState extends State<BigButton> {
   Widget build(BuildContext context) {
     final enabled = widget.onPressed != null && !widget.busy;
     final lit = enabled || widget.busy;
-    final fill = lit ? widget.color : const Color(0xFFE8E3E8);
-    final plain = widget.color == Colors.white || widget.color == TC.card;
-    // The design's buttons stand on a hard ledge a shade darker than
-    // themselves; it sinks away while pressed.
-    final ledge = !lit
-        ? const Color(0xFFD8D2DA)
-        : widget.color == TC.sun
-        ? TC.limeShadow
-        : widget.color == TC.coral
-        ? TC.coralShadow
-        : plain
-        ? TC.cardShadow
-        : _shade(widget.color, -0.12);
-    final light = widget.color.computeLuminance() > 0.35;
+    final base = widget.color ?? TC.sun;
+    final fill = lit ? base : TC.line;
+    final plain = base == Colors.white || base == TC.card;
+    // Yellow and white buttons are flat; the purple primary carries a soft
+    // purple drop shadow.
+    final soft = lit && base == TC.primary;
+    final light = base.computeLuminance() > 0.35;
     final fg = !lit
         ? TC.muted
         : light
-        ? TC.ink
+        ? TC.onSun
         : Colors.white;
     void activate() {
       tapHaptic();
@@ -412,15 +821,20 @@ class _BigButtonState extends State<BigButton> {
           duration: const Duration(milliseconds: 90),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 90),
-            height: 52,
-            margin: EdgeInsets.only(top: _down ? 3 : 0, bottom: _down ? 1 : 4),
+            height: 56,
             decoration: BoxDecoration(
               color: fill,
-              borderRadius: BorderRadius.circular(17),
+              borderRadius: BorderRadius.circular(soft ? 19 : 18),
               border: plain ? Border.all(color: TC.line) : null,
-              boxShadow: [
-                BoxShadow(color: ledge, offset: Offset(0, _down ? 1 : 4)),
-              ],
+              boxShadow: soft
+                  ? const [
+                      BoxShadow(
+                        color: Color(0x2E5C33B0),
+                        offset: Offset(0, 4),
+                        blurRadius: 6,
+                      ),
+                    ]
+                  : null,
             ),
             alignment: Alignment.center,
             child: widget.busy
@@ -442,8 +856,8 @@ class _BigButtonState extends State<BigButton> {
                               maxLines: 1,
                               style: TextStyle(
                                 color: fg,
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w800,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
@@ -534,8 +948,8 @@ class SoftButton extends StatelessWidget {
               onPressed!();
             },
       style: TextButton.styleFrom(
-        foregroundColor: const Color(0xFF4C357B),
-        backgroundColor: const Color(0xFFE9DFFF),
+        foregroundColor: TC.ink,
+        backgroundColor: TC.navPill,
         minimumSize: const Size.fromHeight(50),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
       ),
@@ -571,11 +985,22 @@ class HeroCard extends StatelessWidget {
     container: true,
     child: Container(
       margin: const EdgeInsets.only(bottom: 10),
+      // DESIGN-19: a 120° navy-to-blue wash on a blue hairline, soft drop.
       decoration: BoxDecoration(
-        color: TC.hero,
-        borderRadius: BorderRadius.circular(26),
+        gradient: LinearGradient(
+          begin: Alignment(-1, -0.6),
+          end: Alignment(1, 0.6),
+          colors: [TC.heroFrom, TC.heroTo],
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: TC.heroLine),
         boxShadow: const [
-          BoxShadow(color: TC.heroShadow, offset: Offset(0, 10)),
+          BoxShadow(
+            color: Color(0x1F000000),
+            offset: Offset(0, 8),
+            blurRadius: 24,
+            spreadRadius: -6,
+          ),
         ],
       ),
       clipBehavior: Clip.antiAlias,
@@ -587,7 +1012,7 @@ class HeroCard extends StatelessWidget {
         children: [
           if (ring && orbs != HeroOrbs.none)
             ...switch (orbs) {
-              HeroOrbs.plan => const [
+              HeroOrbs.plan => [
                 _Orb(
                   right: -36,
                   bottom: -58,
@@ -610,7 +1035,7 @@ class HeroCard extends StatelessWidget {
                   c: Color(0x73FFFFFF),
                 ),
               ],
-              HeroOrbs.level => const [
+              HeroOrbs.level => [
                 _Orb(right: -55, top: -74, size: 170, width: 28, c: TC.coral),
               ],
               HeroOrbs.none => const <Widget>[],
@@ -665,13 +1090,13 @@ class HeroPill extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
     decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: 0.17),
+      color: TC.heroGlass,
       borderRadius: BorderRadius.circular(99),
     ),
     child: Text(
       text,
-      style: const TextStyle(
-        color: Colors.white,
+      style: TextStyle(
+        color: TC.onHero,
         fontSize: 11,
         fontWeight: FontWeight.w800,
         letterSpacing: 0.8,
@@ -701,11 +1126,10 @@ class BackSquare extends StatelessWidget {
         Container(
           width: 42,
           height: 42,
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: TC.card,
             shape: BoxShape.circle,
             border: Border.fromBorderSide(BorderSide(color: TC.line)),
-            boxShadow: [BoxShadow(color: TC.cardShadow, offset: Offset(0, 4))],
           ),
         ),
         IconButton(
@@ -713,7 +1137,7 @@ class BackSquare extends StatelessWidget {
           constraints: const BoxConstraints.tightFor(width: 48, height: 48),
           padding: EdgeInsets.zero,
           onPressed: onTap ?? () => Navigator.of(context).maybePop(),
-          icon: Icon(icon, color: const Color(0xFF443B4C), size: 20),
+          icon: Icon(icon, color: TC.body, size: 20),
         ),
       ],
     ),
@@ -778,14 +1202,16 @@ class ProgressBar extends StatelessWidget {
   const ProgressBar({
     super.key,
     required this.value,
-    this.color = TC.primary,
-    this.height = 6,
-    this.track = TC.line,
+    this._color,
+    this.height = 8,
+    this._track,
   });
   final double value;
-  final Color color;
+  final Color? _color;
+  Color get color => _color ?? TC.orange;
   final double height;
-  final Color track;
+  final Color? _track;
+  Color get track => _track ?? TC.orangeTrack;
   @override
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(height),
@@ -811,7 +1237,7 @@ class TopBar extends StatelessWidget {
     this.title,
     this.leading,
     this.progress,
-    this.progressColor = TC.primary,
+    this._progressColor,
     this.counter,
     this.onBack,
     this.trailing,
@@ -819,7 +1245,8 @@ class TopBar extends StatelessWidget {
   final String? title;
   final Widget? leading;
   final double? progress;
-  final Color progressColor;
+  final Color? _progressColor;
+  Color get progressColor => _progressColor ?? TC.primary;
   final String? counter;
   final VoidCallback? onBack;
   final Widget? trailing;
@@ -859,7 +1286,7 @@ class TopBar extends StatelessWidget {
                   const SizedBox(width: 10),
                   Text(
                     counter!,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: TC.body,
@@ -881,33 +1308,44 @@ class AppCard extends StatelessWidget {
     required this.child,
     this.padding = const EdgeInsets.all(16),
     this.onTap,
-    this.color = TC.card,
+    this._color,
     this.border,
-    this.radius = 20,
+    this.radius = 22,
     this.ledge,
+    this.lift = true,
   });
   final Widget child;
   final EdgeInsets padding;
+
+  /// With a tap the card is pressable and is drawn as a [DeckCard] (hard
+  /// shadow, sinks when pressed): docs/DESIGN_LANGUAGE.md §3.
   final VoidCallback? onTap;
-  final Color color;
+  final Color? _color;
+  Color get color => _color ?? TC.card;
   final Color? border;
   final double radius;
 
-  /// Colour of the hard shadow under the card; defaults to a shade under
-  /// the card's own fill.
+  /// False keeps a tappable card flat: choice rows and answer options show
+  /// their state with a border, like [ChoiceTile], not with a shadow.
+  final bool lift;
+
+  /// Colour of the hard shadow under a tinted card; a white card stays flat
+  /// even with one (a pressable card is a [DeckCard]).
   final Color? ledge;
   @override
   Widget build(BuildContext context) {
+    if (onTap != null && lift) {
+      return DeckCard(
+        onTap: onTap,
+        color: color,
+        border: border,
+        padding: padding,
+        radius: radius,
+        child: child,
+      );
+    }
     final plain = color == Colors.white || color == TC.card;
-    final shadow =
-        ledge ??
-        switch (color) {
-          TC.primarySoft => const Color(0xFFD5C8ED),
-          TC.coralSoft => const Color(0xFFEDCBC8),
-          TC.limeSoft => const Color(0xFFD3E6A8),
-          TC.warnSoft => const Color(0xFFECDFBD),
-          _ => plain ? TC.cardShadow : _shade(color, -0.08),
-        };
+    final shadow = ledge ?? (plain ? TC.cardShadow : _shade(color, -0.08));
     return Semantics(
       container: true,
       child: Container(
@@ -921,7 +1359,11 @@ class AppCard extends StatelessWidget {
               : plain
               ? Border.all(color: TC.line)
               : null,
-          boxShadow: [BoxShadow(color: shadow, offset: const Offset(0, 5))],
+          // A resting card is flat; only a tinted card given a [ledge]
+          // stands on a hard shadow. A pressable one is a [DeckCard].
+          boxShadow: plain || ledge == null
+              ? null
+              : [BoxShadow(color: shadow, offset: const Offset(0, 5))],
         ),
         child: Material(
           type: MaterialType.transparency,
@@ -941,18 +1383,125 @@ class AppCard extends StatelessWidget {
   }
 }
 
-/// Status pill; lime is the app's signature for "look at this".
+/// A card you press: white (or tinted) on a hard sand shadow; it sinks
+/// onto its shadow while held. The deck's one tactile gesture, for a card
+/// that opens or plays something. A card that only shows a state is an
+/// [AppCard].
+class DeckCard extends StatefulWidget {
+  const DeckCard({
+    super.key,
+    required this.child,
+    required this.onTap,
+    this._color,
+    this.border,
+    this.padding = const EdgeInsets.all(16),
+    this.radius = 22,
+    this.semanticLabel,
+  });
+
+  /// Depth of the hard shadow; a press moves the card down by all of it.
+  static const depth = 5.0;
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final Color? _color;
+  Color get color => _color ?? TC.card;
+  final Color? border;
+  final EdgeInsets padding;
+  final double radius;
+  final String? semanticLabel;
+
+  @override
+  State<DeckCard> createState() => _DeckCardState();
+}
+
+class _DeckCardState extends State<DeckCard> {
+  bool _down = false;
+
+  void _press(bool down) {
+    if (_down != down) setState(() => _down = down);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onTap != null;
+    final plain = widget.color == TC.card || widget.color == Colors.white;
+    final shadow = plain ? TC.cardShadow : _shade(widget.color, -0.08);
+    final sunk = enabled && _down;
+    final duration = ResoniaMotion.reduced(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 90);
+    void activate() {
+      tapHaptic();
+      widget.onTap!();
+    }
+
+    // Its own node: the card's text, button role and tap together, so
+    // VoiceOver reads and activates it as one control, while a control
+    // inside it (a [BigButton], a switch) keeps a node of its own. The
+    // outer box keeps the card's full height, pressed or not, so the list
+    // never moves.
+    return Semantics(
+      container: true,
+      child: Semantics(
+        button: enabled,
+        enabled: enabled,
+        label: widget.semanticLabel,
+        onTap: enabled ? activate : null,
+        child: GestureDetector(
+          excludeFromSemantics: true,
+          behavior: HitTestBehavior.opaque,
+          onTapDown: enabled ? (_) => _press(true) : null,
+          onTapCancel: () => _press(false),
+          onTapUp: enabled ? (_) => _press(false) : null,
+          onTap: enabled ? activate : null,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: DeckCard.depth),
+            child: AnimatedContainer(
+              duration: duration,
+              curve: Curves.easeOut,
+              transform: Matrix4.translationValues(
+                0,
+                sunk ? DeckCard.depth : 0,
+                0,
+              ),
+              decoration: BoxDecoration(
+                color: widget.color,
+                borderRadius: BorderRadius.circular(widget.radius),
+                border: Border.all(
+                  color: widget.border ?? (plain ? TC.line : widget.color),
+                  width: widget.border != null ? 1.5 : 1,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: shadow,
+                    offset: Offset(0, sunk ? 0 : DeckCard.depth),
+                  ),
+                ],
+              ),
+              padding: widget.padding,
+              child: widget.child,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Status pill; yellow is the app's signature for "look at this".
 class TiltTag extends StatelessWidget {
-  const TiltTag(this.text, {super.key, this.color = TC.sun});
+  const TiltTag(this.text, {super.key, this._color});
   final String text;
-  final Color color;
+  final Color? _color;
+  Color get color => _color ?? TC.sun;
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
     decoration: ShapeDecoration(color: color, shape: const StadiumBorder()),
     child: Text(
       text,
-      style: const TextStyle(
+      style: TextStyle(
         color: TC.ink,
         fontSize: 11,
         fontWeight: FontWeight.w600,
@@ -980,31 +1529,34 @@ class OptionChip extends StatelessWidget {
     label: label,
     excludeSemantics: true,
     child: Material(
-      color: selected ? TC.hero : TC.card,
-      shape: StadiumBorder(
-        side: selected ? BorderSide.none : const BorderSide(color: TC.line),
+      // Figma 89/95: purple when chosen, white otherwise, rounded square.
+      // The hairline keeps an unchosen chip visible on a white sheet.
+      color: selected ? TC.sun : TC.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: selected ? TC.sun : TC.line),
       ),
       child: InkWell(
-        customBorder: const StadiumBorder(),
+        borderRadius: BorderRadius.circular(16),
         onTap: () {
           tapHaptic();
           onTap();
         },
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (selected) ...[
-                const Icon(Ic.check, color: Colors.white, size: 12),
+                Icon(Ic.check, color: TC.onSun, size: 12),
                 const SizedBox(width: 5),
               ],
               Flexible(
                 child: Text(
                   label,
                   style: TextStyle(
-                    color: selected ? Colors.white : TC.muted,
-                    fontSize: 11,
+                    color: selected ? TC.onSun : TC.body,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -1048,7 +1600,7 @@ class ChoiceTile extends StatelessWidget {
     this.multi = true,
     this.leading,
     this.trailing,
-    this.color = TC.primary,
+    this._color,
   });
   final String label;
   final bool selected;
@@ -1056,7 +1608,8 @@ class ChoiceTile extends StatelessWidget {
   final bool multi;
   final String? leading;
   final String? trailing;
-  final Color color;
+  final Color? _color;
+  Color get color => _color ?? TC.primary;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -1134,14 +1687,12 @@ class _Indicator extends StatelessWidget {
     width: 22,
     height: 22,
     decoration: BoxDecoration(
-      color: selected ? color : Colors.white,
+      color: selected ? color : TC.card,
       shape: multi ? BoxShape.rectangle : BoxShape.circle,
       borderRadius: multi ? BorderRadius.circular(6) : null,
       border: Border.all(color: selected ? color : TC.faint, width: 1.6),
     ),
-    child: selected
-        ? const Icon(Ic.check, size: 16, color: Colors.white)
-        : null,
+    child: selected ? Icon(Ic.check, size: 16, color: TC.onSun) : null,
   );
 }
 
@@ -1153,14 +1704,15 @@ class Segmented<T> extends StatelessWidget {
     required this.selected,
     required this.label,
     required this.onChanged,
-    this.color = TC.primary,
+    this._color,
     this.joined = false,
   });
   final List<T> values;
   final T selected;
   final String Function(T) label;
   final ValueChanged<T> onChanged;
-  final Color color;
+  final Color? _color;
+  Color get color => _color ?? TC.primary;
   final bool joined;
 
   @override
@@ -1180,24 +1732,18 @@ class Segmented<T> extends StatelessWidget {
                 },
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 160),
-                  height: 40,
+                  height: 48,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: v == selected ? color : TC.card,
                     borderRadius: BorderRadius.circular(joined ? 10 : 14),
-                    border: joined
-                        ? null
-                        : Border.all(
-                            color: v == selected ? color : TC.line,
-                            width: 1.5,
-                          ),
                   ),
                   child: Text(
                     label(v),
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
                       fontSize: 14,
-                      color: v == selected ? Colors.white : TC.ink,
+                      color: v == selected ? TC.onSun : TC.ink,
                     ),
                   ),
                 ),
@@ -1351,9 +1897,10 @@ Widget highlighted(
   String text,
   List<String>? words,
   Color color, {
-  TextStyle style = const TextStyle(fontSize: 14.5, color: TC.ink, height: 1.4),
+  TextStyle? style,
   TextAlign align = TextAlign.start,
 }) {
+  style ??= TextStyle(fontSize: 14.5, color: TC.ink, height: 1.4);
   if (words == null || words.isEmpty) {
     return Text(text, style: style, textAlign: align);
   }
@@ -1385,5 +1932,376 @@ Widget highlighted(
   return Text.rich(
     TextSpan(style: style, children: spans),
     textAlign: align,
+  );
+}
+
+/// DESIGN-20 page position of a short slide deck: one gold pill for the
+/// current page, small dots for the rest. Announced as "Page 1 of 3".
+class PageDots extends StatelessWidget {
+  const PageDots({super.key, required this.count, required this.index});
+  final int count;
+  final int index;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: tr('Sayfa ${index + 1} / $count', 'Page ${index + 1} of $count'),
+    excludeSemantics: true,
+    child: Row(
+      children: [
+        for (var i = 0; i < count; i++)
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            margin: const EdgeInsets.only(right: 6),
+            width: i == index ? 26 : 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: i <= index ? TC.sun : TC.orangeTrack,
+              borderRadius: BorderRadius.circular(4),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+/// DESIGN-20 one practical tip under a slide: a gold bulb on a soft gold
+/// strip. Information only, never a tap.
+class TipRow extends StatelessWidget {
+  const TipRow(this.text, {super.key});
+  final String text;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    decoration: BoxDecoration(
+      color: TC.warnSoft,
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(Ic.lightbulb, size: 18, color: TC.sunInk),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            text,
+            style: TT.small.copyWith(color: TC.onStreak, height: 1.4),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// DESIGN-19 tinted icon square of a list row: the glyph in [TC.tints]
+/// colour on 12 % of it.
+class TintIcon extends StatelessWidget {
+  const TintIcon(this.icon, {super.key, this.tint = 0, this.size = 40});
+  final IconData icon;
+  final int tint;
+  final double size;
+  @override
+  Widget build(BuildContext context) {
+    final c = TC.tints[tint % TC.tints.length];
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: c.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(size * 0.3),
+      ),
+      child: Icon(icon, color: c, size: size * 0.5),
+    );
+  }
+}
+
+/// DESIGN-19 counted figure in a small card: the number large, what it
+/// counts under it, a tinted badge top right. Shows a state; never a tap.
+class StatTile extends StatelessWidget {
+  const StatTile({
+    super.key,
+    required this.value,
+    required this.label,
+    this.icon,
+    this.tint = 0,
+    this.semanticLabel,
+    this.compact = false,
+  });
+  final String value;
+  final String label;
+  final IconData? icon;
+  final int tint;
+  final String? semanticLabel;
+
+  /// One line high: tinted icon on the left, the figure beside it.
+  final bool compact;
+  @override
+  Widget build(BuildContext context) {
+    final c = TC.tints[tint % TC.tints.length];
+    if (compact) {
+      return Semantics(
+        container: true,
+        label: semanticLabel,
+        excludeSemantics: semanticLabel != null,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: TC.card,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: TC.line),
+          ),
+          child: Row(
+            children: [
+              if (icon != null) ...[
+                TintIcon(icon!, tint: tint, size: 36),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      value,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontFamily: 'Manrope',
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: TC.ink,
+                        height: 1.1,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TT.small,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return Semantics(
+      container: true,
+      label: semanticLabel,
+      excludeSemantics: semanticLabel != null,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 96),
+        padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+        decoration: BoxDecoration(
+          color: TC.card,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: TC.line),
+        ),
+        child: Stack(
+          children: [
+            if (icon != null)
+              Positioned(
+                top: 0,
+                right: 0,
+                child: Container(
+                  width: 27,
+                  height: 27,
+                  decoration: BoxDecoration(
+                    color: c,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Icon(icon, size: 15, color: TC.canvas),
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.only(top: 26),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    value,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: 'Manrope',
+                      fontSize: 27,
+                      fontWeight: FontWeight.w700,
+                      color: TC.ink,
+                      height: 1,
+                      letterSpacing: -0.5,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(label, style: TT.small),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// DESIGN-19 grouped list: one bordered card, rows split by hairlines.
+class RowGroup extends StatelessWidget {
+  const RowGroup({super.key, required this.children});
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      color: TC.card,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: TC.line),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: Column(
+      children: [
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) Divider(height: 1, thickness: 1, color: TC.line),
+          children[i],
+        ],
+      ],
+    ),
+  );
+}
+
+/// One row of a [RowGroup]: tinted icon, title, muted line, trailing
+/// (an arrow by default when it opens something).
+class GroupRow extends StatelessWidget {
+  const GroupRow({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.leading,
+    this.trailing,
+    this.onTap,
+    this.dim = false,
+  });
+  final String title;
+  final String? subtitle;
+  final Widget? leading;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  /// Done rows: the title steps back.
+  final bool dim;
+  @override
+  Widget build(BuildContext context) => Material(
+    type: MaterialType.transparency,
+    child: InkWell(
+      onTap: onTap == null
+          ? null
+          : () {
+              tapHaptic();
+              onTap!();
+            },
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 60),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
+          child: Row(
+            children: [
+              if (leading != null) ...[leading!, const SizedBox(width: 12)],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        height: 1.25,
+                        color: dim ? TC.muted : TC.ink,
+                      ),
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle!,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TT.small,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              trailing ??
+                  (onTap == null
+                      ? const SizedBox.shrink()
+                      : Icon(Ic.arrowRight, size: 18, color: TC.muted)),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// DESIGN-19 section head: blue eyebrow, sentence-case title, an optional
+/// count on the right.
+class SectionHead extends StatelessWidget {
+  const SectionHead({
+    super.key,
+    required this.eyebrow,
+    required this.title,
+    this.count,
+  });
+  final String eyebrow;
+  final String title;
+  final String? count;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(trCaps(eyebrow), style: TT.crumb),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(title, style: TT.section),
+              ),
+            ),
+            if (count != null)
+              Text(
+                count!,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: TC.muted,
+                ),
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+/// The soft blue glow at the top right of a page (DESIGN-19).
+class PageGlow extends StatelessWidget {
+  const PageGlow({super.key});
+  @override
+  Widget build(BuildContext context) => Positioned.fill(
+    child: IgnorePointer(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            center: Alignment(0.6, -0.75),
+            radius: 0.7,
+            colors: [TC.glow, Color(0x003F7FE8)],
+          ),
+        ),
+      ),
+    ),
   );
 }

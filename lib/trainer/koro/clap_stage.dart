@@ -360,10 +360,19 @@ class ClapStagePainter extends CustomPainter {
 
     final mid = Offset(cx, wrist - 62);
     final top = Offset(cx, wrist - 118);
+    // A faint ring behind the hands that flares on each clap (DESIGN-23);
+    // the old solid disc read as an empty placeholder at rest.
     canvas.drawCircle(
       Offset(cx, wrist - 64),
       60 * (1 + 0.05 * impact),
-      Paint()..color = TC.limeSoft,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2 + 2 * impact
+        ..color = Color.lerp(
+          TC.line,
+          TC.sun,
+          impact.clamp(0.0, 1.0),
+        )!.withValues(alpha: 0.7 + 0.3 * impact.clamp(0.0, 1.0)),
     );
 
     if (!reduced && style == ClapStyle.glow) _glow(canvas, mid, p);
@@ -601,7 +610,7 @@ class ClapStagePainter extends CustomPainter {
 
   /// Sound rings, three echoes expanding from the palms.
   void _rings(Canvas c, Offset at, ClapPose p) {
-    const colors = [TC.primary, TC.limeDeep, TC.primary];
+    final colors = [TC.primary, TC.limeDeep, TC.primary];
     for (var i = 0; i < 3; i++) {
       final k = (p.since - i * 0.08) / 0.6;
       if (k < 0 || k >= 1) continue;
@@ -643,10 +652,10 @@ class ClapStagePainter extends CustomPainter {
           ..strokeWidth = 3
           ..strokeJoin = StrokeJoin.round,
       );
-      c.drawPath(star, Paint()..color = TC.sun.withValues(alpha: fade));
+      c.drawPath(star, Paint()..color = TC.sunInk.withValues(alpha: fade));
     }
     final r = math.Random(p.count * 7919 + 3);
-    const colors = [TC.coral, TC.primary, TC.limeDeep, TC.sun];
+    final colors = [TC.coral, TC.primary, TC.limeDeep, TC.sun];
     for (var i = 0; i < 10; i++) {
       final a = -math.pi / 2 + (r.nextDouble() * 2 - 1) * 1.5;
       final v = 220 + r.nextDouble() * 200;
@@ -741,7 +750,8 @@ class ClapStagePainter extends CustomPainter {
       c.drawCircle(
         o,
         2.4 * (1 - k),
-        Paint()..color = (i.isEven ? TC.sun : TC.ink).withValues(alpha: 1 - k),
+        Paint()
+          ..color = (i.isEven ? TC.sunInk : TC.ink).withValues(alpha: 1 - k),
       );
     }
   }
@@ -834,7 +844,7 @@ class ClapStagePainter extends CustomPainter {
     final s = p.since;
     if (s > 1.0) return;
     final r = math.Random(p.count * 613 + 1);
-    const colors = [TC.primary, TC.coral, TC.limeDeep, TC.sky];
+    final colors = [TC.primary, TC.coral, TC.limeDeep, TC.sky];
     final flip = p.count.isEven ? 1.0 : -1.0;
     for (var i = 0; i < 3; i++) {
       final dx = ((i - 1) * 55 + (r.nextDouble() * 20 - 10)) * flip;

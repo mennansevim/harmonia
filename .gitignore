@@ -52,3 +52,19 @@ app.*.map.json
 # QA run output (videos, screenshots); evidence/ stays tracked
 /qa/artifacts/runs/
 /qa/reports/current.json
+
+# Large source/design files kept locally, not in git (>1 MB)
+assets/mascot/anim_src/01_off_pitch.webp
+assets/mascot/anim_src/02_good_pitch.webp
+assets/mascot/anim_src/03_your_turn.webp
+assets/mascot/anim_src/04_listen.webp
+assets/mascot/anim_src/05_hello.webp
+assets/mascot/anim_src/07_celebrate.webp
+assets/mascot/anim_src/clap_pose.png
+design-exports/figma-brief-2026-11-18/vocalart-ekran-panosu.html
+design-exports/figma-brief-2026-11-18/vocalart-figma-paket-v2.zip
+design-exports/figma-brief-2026-11-18/vocalart-figma-paket.zip
+design-exports/yeni-karakter/ekranlar.png
+design-exports/yeni-karakter/okyanus.png
+design-exports/yeni-karakter/paletler.png
+docs/product/ekran_turu_STRAT03.pdf

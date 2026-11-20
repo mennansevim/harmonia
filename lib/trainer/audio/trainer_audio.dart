@@ -39,12 +39,16 @@ class TrainerAudio {
   final bool _silent;
   Timbre timbre = Timbre.piano;
   final ValueNotifier<bool> playing = ValueNotifier(false);
+
+  /// Length of the sound [play] started last; the listen ring fills over it.
+  Duration playLength = Duration.zero;
   Timer? _timer;
   int _epoch = 0;
 
   Future<void> play(SoundSpec spec) async {
     final epoch = ++_epoch;
     _timer?.cancel();
+    playLength = Duration(milliseconds: (spec.durationSeconds * 1000).round());
     playing.value = true;
     _timer = Timer(
       Duration(milliseconds: (spec.durationSeconds * 1000).round() + 150),
@@ -108,6 +112,7 @@ class TrainerAudio {
     }
     final epoch = ++_epoch;
     _timer?.cancel();
+    playLength = Duration(milliseconds: (seconds * 1000).round());
     playing.value = true;
     try {
       _player ??= JustAudioClipPlayer(fadeOnInterrupt: true);

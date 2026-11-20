@@ -13,12 +13,13 @@ class IntervalKeyboard extends StatelessWidget {
   const IntervalKeyboard({
     super.key,
     required this.interval,
-    this.color = TC.primary,
+    this._color,
     this.height = 96,
   });
 
   final IntervalType interval;
-  final Color color;
+  final Color? _color;
+  Color get color => _color ?? TC.primary;
   final double height;
 
   static const _whites = [0, 2, 4, 5, 7, 9, 11];
@@ -139,21 +140,22 @@ class NotesKeyboard extends StatelessWidget {
     required this.root,
     required this.tones,
     required this.caption,
-    this.color = TC.primary,
+    this._color,
     this.height = 96,
   });
 
   final int root;
   final List<int> tones;
   final String caption;
-  final Color color;
+  final Color? _color;
+  Color get color => _color ?? TC.primary;
   final double height;
 
   static const _whites = [0, 2, 4, 5, 7, 9, 11];
   static const _blackAfterWhite = {1: 1, 3: 2, 6: 4, 8: 5, 10: 6};
 
   /// A chord: its notes, and the gaps between them in semitones.
-  factory NotesKeyboard.chord(ChordQuality chord, {Color color = TC.primary}) {
+  factory NotesKeyboard.chord(ChordQuality chord, {Color? color}) {
     final names = [
       for (final t in chord.tones)
         PitchClass.name(chord.exampleRoot + t, NoteNames.current),
@@ -176,7 +178,7 @@ class NotesKeyboard extends StatelessWidget {
 
   /// A scale: its notes up to the octave and the step pattern
   /// (T/W = whole tone, 2 keys; Y/H = semitone, 1 key).
-  factory NotesKeyboard.scale(ScaleType scale, {Color color = TC.primary}) {
+  factory NotesKeyboard.scale(ScaleType scale, {Color? color}) {
     final steps = [...scale.steps, 12];
     final pattern = [
       for (var i = 1; i < steps.length; i++)

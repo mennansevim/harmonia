@@ -20,11 +20,15 @@ class DiagnosticMelodyReference {
     if (id.trim().isEmpty ||
         contentVersion.trim().isEmpty ||
         frequenciesHz.length < 3 ||
-        frequenciesHz.length > 5 ||
+        frequenciesHz.length > maxNotes ||
         frequenciesHz.any((hz) => !hz.isFinite || hz < 80 || hz > 1200)) {
-      throw ArgumentError('Need an identified 3–5 note diagnostic reference');
+      throw ArgumentError('Need an identified 3–8 note diagnostic reference');
     }
   }
+
+  /// 8 since 2026-11-15 (user decision; was 5): eight 800 ms slots are
+  /// 6.4 s, inside the 10 s the recording analyzer accepts.
+  static const maxNotes = 8;
   final String id, contentVersion;
   final List<double> frequenciesHz;
 }

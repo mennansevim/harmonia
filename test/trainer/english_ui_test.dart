@@ -106,7 +106,10 @@ void main() {
     await tapKey(tester, 'ob_continue');
     expectEnglish(visibleWording(tester), 'ready');
     expect(find.text('Your plan is ready'), findsOneWidget);
-    await tester.tap(find.text('Go to home'));
+    final home = find.text('Go to home');
+    await tester.ensureVisible(home);
+    await tester.pump();
+    await tester.tap(home);
     await settle(tester);
 
     // English defaults to letter names; solfège has the longest Settings
@@ -115,11 +118,15 @@ void main() {
     store.notation = NoteNotation.solfege;
     expectEnglish(await wordingWithScroll(tester), 'Today');
     expect(find.text('Today'), findsWidgets);
-    for (final tab in ['tab_1', 'tab_koro', 'tab_2']) {
+    for (final tab in ['tab_1', 'tab_2']) {
       await tapKey(tester, tab);
       expectEnglish(await wordingWithScroll(tester), tab);
     }
+    // The choir mode (STRAT-03): its own page, in English too.
+    await tapKey(tester, 'mode_choir');
+    expectEnglish(await wordingWithScroll(tester), 'choir mode');
     expect(find.text('Choir'), findsWidgets);
+    await tapKey(tester, 'mode_voice');
     // Settings sits behind the profile button at the top of the tab.
     tester
         .state<ScrollableState>(find.byType(Scrollable).last)

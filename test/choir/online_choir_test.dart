@@ -5,12 +5,14 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/choir/app/choir_scope.dart';
 import 'package:resonia/choir/app/choir_tab.dart';
+import 'package:resonia/choir/app/choir_text.dart';
 import 'package:resonia/choir/data/choir_bundle.dart';
 import 'package:resonia/choir/data/choir_store.dart';
 import 'package:resonia/choir/domain/choir.dart';
 import 'package:resonia/choir/online/choir_backend.dart';
 import 'package:resonia/choir/online/invite_code.dart';
 import 'package:resonia/choir/online/online_choir_controller.dart';
+import 'package:resonia/choir/online/online_section.dart';
 import 'package:resonia/trainer/ui/kit.dart';
 
 import 'support/fake_choir_backend.dart';
@@ -127,7 +129,8 @@ void main() {
 
     testWidgets('sign in with an emailed code', (tester) async {
       final online = await device(tester, FakeChoirBackend(server));
-      expect(find.text('Çevrimiçi koro'), findsOneWidget);
+      expect(find.text('Koronla buradan çalış'), findsOneWidget);
+      expect(find.byKey(const Key('online_sign_in_setup')), findsOneWidget);
 
       await tap(tester, find.byKey(const Key('online_sign_in')));
       await tester.enterText(
@@ -163,6 +166,61 @@ void main() {
       expect(online.signedIn, isTrue);
       expect(find.byKey(const Key('online_join')), findsOneWidget);
       expect(find.text('sef@koro.org olarak girildi'), findsOneWidget);
+    });
+
+    testWidgets('the keyboard alone signs in: return sends, then verifies', (
+      tester,
+    ) async {
+      // AUDIT-06: return did nothing on either field and the code field had
+      // to be tapped before typing.
+      final online = await device(tester, FakeChoirBackend(server));
+      await tap(tester, find.byKey(const Key('online_sign_in')));
+      final emailField = find.byKey(const Key('sign_in_email'));
+      await tester.enterText(emailField, 'sef@koro.org');
+      await tester.pump();
+
+      // Return is not a way around the consent box.
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(server.sentCodes, isEmpty);
+
+      await tap(tester, find.byKey(const Key('sign_in_consent')));
+      await tester.showKeyboard(emailField);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(server.sentCodes['sef@koro.org'], '123456');
+
+      // The code field already has the keyboard and keeps only digits.
+      final codeField = find.byKey(const Key('sign_in_code'));
+      expect(tester.widget<TextField>(codeField).autofocus, isTrue);
+      await tester.enterText(codeField, '12 34-56');
+      await tester.pump();
+      expect(tester.widget<TextField>(codeField).controller!.text, '123456');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(online.signedIn, isTrue);
+    });
+
+    testWidgets('an unexpected failure is said and reported, never thrown', (
+      tester,
+    ) async {
+      // AUDIT-04: runOnline let anything but a server refusal escape, so the
+      // calling screen kept its busy state for good.
+      await device(tester, FakeChoirBackend(server));
+      final context = tester.element(find.byKey(const Key('online_sign_in')));
+      late bool ok;
+      await tester.runAsync(() async {
+        ok = await runOnline(context, () async => throw StateError('disk'));
+      });
+      await tester.pump();
+      expect(ok, isFalse);
+      expect(tester.takeException(), isStateError);
+      expect(
+        find.text(CT.of(context).backendProblem(BackendProblem.unknown)),
+        findsOneWidget,
+      );
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
     });
 
     testWidgets('conductor sets up a choir and gets an invite code', (

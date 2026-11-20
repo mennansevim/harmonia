@@ -269,21 +269,25 @@ class ChoirTab extends StatelessWidget {
     const SizedBox(height: 26),
     Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Text(
-        text.emptyBody,
-        style: TT.body.copyWith(color: TC.muted, fontSize: 14),
-      ),
+      child: Text(text.emptyBody, style: TT.body.copyWith(color: TC.muted)),
     ),
-    const SizedBox(height: 58),
+    const SizedBox(height: 40),
+    // STRAT-03 Faz 1: two ways in, nothing else to choose.
     BigButton(
       key: const Key('choir_open_package'),
-      label: text.openPackage,
+      label: text.haveInvite,
       icon: Ic.fileInput,
       onPressed: () => openBundleFlow(context),
     ),
+    const SizedBox(height: 10),
+    OutlinedButton.icon(
+      key: const Key('choir_create'),
+      onPressed: create,
+      icon: const Icon(Ic.plus, size: 18),
+      label: Text(text.setUpChoir),
+    ),
     Caption(text.caps(text.howItWorks)),
     Text(text.howBody, style: TT.body.copyWith(color: TC.muted)),
-    TextLink(text.createChoir, onTap: create),
   ];
 }
 
@@ -346,7 +350,7 @@ class _ChoirCard extends StatelessWidget {
                         color: TC.sun,
                         borderRadius: BorderRadius.circular(13),
                       ),
-                      child: const Icon(Ic.users, color: TC.onSun),
+                      child: Icon(Ic.users, color: TC.onSun),
                     ),
                   ),
                   TiltTag(conductor ? text.conductorTag : text.memberTag),
@@ -355,7 +359,7 @@ class _ChoirCard extends StatelessWidget {
               const SizedBox(height: 12),
               Text(
                 choir.name,
-                style: TT.display.copyWith(color: Colors.white, fontSize: 26),
+                style: TT.display.copyWith(color: TC.onHero, fontSize: 26),
               ),
               const SizedBox(height: 12),
               Text(
@@ -364,7 +368,7 @@ class _ChoirCard extends StatelessWidget {
                     : text.partName(
                         store.meIn(choir.id)?.part ?? ChoirPart.soprano,
                       ),
-                style: const TextStyle(
+                style: TextStyle(
                   color: TC.heroMuted,
                   fontSize: 13,
                   height: 1.5,

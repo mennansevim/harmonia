@@ -30,6 +30,8 @@ class RhythmImitationController extends ChangeNotifier {
     required RhythmPattern initialPattern,
     this.idleTimeout = const Duration(milliseconds: 2500),
     this.history,
+    this.ladderPassPercent,
+    this.onLevelPassed,
     List<RhythmPattern>? catalog,
     DateTime Function()? clock,
     String Function()? newAttemptId,
@@ -41,6 +43,44 @@ class RhythmImitationController extends ChangeNotifier {
   static String _randomAttemptId() =>
       '${DateTime.now().microsecondsSinceEpoch}-'
       '${Random.secure().nextInt(1 << 32).toRadixString(16)}';
+
+  /// Ladder mode when set: one attempt that catches at least this percent
+  /// of the rhythm opens the next level, and the two-clean-attempts
+  /// recommendation is not computed. Blind levels pass [blindBarRelief]
+  /// points lower (never under [minPassPercent]).
+  final int? ladderPassPercent;
+  static const blindBarRelief = 10, minPassPercent = 60;
+
+  /// Ladder mode: called once with the catalog index of a passed level.
+  final void Function(int index)? onLevelPassed;
+
+  bool get isLadder => ladderPassPercent != null;
+
+  /// The bar the current pattern must reach in ladder mode.
+  int get passPercent {
+    final bar = ladderPassPercent ?? 100;
+    if (_pattern.showsBeats) return bar;
+    return max(min(bar, minPassPercent), bar - blindBarRelief);
+  }
+
+  /// Ladder mode: the finished attempt reached [passPercent].
+  bool get passed {
+    final ratio = outcome?.caughtRatio;
+    return isLadder &&
+        !isGuided &&
+        ratio != null &&
+        ratio * 100 >= passPercent - 1e-9;
+  }
+
+  /// Ladder mode, after a pass: on to the next level and straight into its
+  /// reference, so the learner never has to raise the level by hand.
+  Future<void> advanceAndListen() async {
+    if (phase != RhythmImitationPhase.finished || followingPattern == null) {
+      return;
+    }
+    advancePattern();
+    await listen();
+  }
 
   /// Optional local history; a finished attempt is recorded exactly once.
   final ResultHistoryRepository? history;
@@ -299,6 +339,7 @@ class RhythmImitationController extends ChangeNotifier {
             protocol: _pattern.exercise.protocol,
             tapTimestamps: taps,
             referencePlays: referencePlays,
+            blind: !_pattern.showsBeats,
           )
         : await RhythmImitationEvaluator.evaluateGuided(
             referenceOnsetsMs: segment.onsetsMs,
@@ -308,6 +349,7 @@ class RhythmImitationController extends ChangeNotifier {
           );
     if (epoch != _epoch || _closed) return;
     outcome = result;
+    if (passed) onLevelPassed?.call(catalog.indexOf(_pattern));
     _set(RhythmImitationPhase.finished);
     if (!isGuided) await _record(epoch, result);
   }
@@ -330,6 +372,10 @@ class RhythmImitationController extends ChangeNotifier {
       );
       if (epoch != _epoch || _closed) return;
       recordOutcome = saved;
+      if (isLadder) {
+        notifyListeners();
+        return;
+      }
       final entries = await store.load();
       if (epoch != _epoch || _closed) return;
       nextStep = RhythmNextStepPolicy.recommend(

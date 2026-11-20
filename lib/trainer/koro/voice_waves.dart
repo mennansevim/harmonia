@@ -404,7 +404,7 @@ class _WavesPainter extends CustomPainter {
 
   /// At 120 Hz and 62 px/s, every 6th sample is about 3 px apart.
   static const _stride = 6;
-  static const _layers = [
+  static final _layers = [
     TC.primaryFill,
     TC.coral,
     TC.limeShadow,

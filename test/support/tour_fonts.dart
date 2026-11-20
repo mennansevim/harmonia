@@ -24,6 +24,7 @@ Future<void> loadTourFonts() async {
     for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold'])
       'assets/fonts/Inter-$w.ttf',
   ]);
+  await load('DMSerifDisplay', ['assets/fonts/DMSerifDisplay-Regular.ttf']);
   await load('Lora', [
     'assets/fonts/Lora-Regular.ttf',
     'assets/fonts/Lora-SemiBold.ttf',

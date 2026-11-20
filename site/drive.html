@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Vocalart — Google Drive bağlantısı</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1 id="title">Google Drive bağlantısı</h1>
+  <p class="lead" id="body">Bu sayfa, uygulamadan Drive bağlarken açılır. Uygulamaya dönebilirsiniz.</p>
+</main>
+<script>
+(function () {
+  var tr = !/^en\b/i.test(navigator.language || "tr");
+  var failed = tr ? "Bağlantı kurulamadı" : "Could not connect";
+  var text = {
+    ok: tr
+      ? ["Drive bağlandı", "Koronun dosyaları bağladığınız Google hesabının Drive'ında “Vocalart” klasöründe tutulacak: eserler, partilere göre kayıtlar ve kaynaklar. Uygulamaya dönebilirsiniz."]
+      : ["Drive connected", "The choir's files will be kept in the “Vocalart” folder of the Google account you connected: pieces, recordings by part and resources. You can return to the app."],
+    sure: tr
+      ? [failed, "Bağlantının süresi dolmuş. Uygulamadan yeniden deneyin."]
+      : [failed, "The link has expired. Try again from the app."],
+    yetki: tr
+      ? [failed, "Bu koroya Drive bağlama yetkiniz yok."]
+      : [failed, "You are not allowed to connect Drive for this choir."],
+    izin: tr
+      ? [failed, "Google uzun süreli izin vermedi. Uygulamadan yeniden deneyin."]
+      : [failed, "Google did not grant long-term access. Try again from the app."],
+    hata: tr
+      ? [failed, "Google'a ulaşılamadı. Uygulamadan yeniden deneyin."]
+      : [failed, "Google could not be reached. Try again from the app."]
+  }[new URLSearchParams(location.search).get("durum")];
+  if (!text) return;
+  document.documentElement.lang = tr ? "tr" : "en";
+  document.title = "Vocalart — " + text[0];
+  document.getElementById("title").textContent = text[0];
+  document.getElementById("body").textContent = text[1];
+})();
+</script>
+</body>
+</html>

@@ -5,10 +5,10 @@ import '../lang.dart';
 /// Two developer text drafts, not the promised 12 approved micro-units.
 /// No recorded examples, runnable checks or lesson completion evidence yet.
 /// Built once per wording language: lesson text is part of the catalog.
-final _lessonsByLang = <bool, MicroLessonCatalog>{};
+final _lessonsByLang = <String, MicroLessonCatalog>{};
 
 MicroLessonCatalog get draftMicroLessons =>
-    _lessonsByLang[Lang.en] ??= _buildLessons();
+    _lessonsByLang[Lang.code] ??= _buildLessons();
 
 MicroLessonCatalog _buildLessons() => MicroLessonCatalog(
   graph: draftSkillGraph,

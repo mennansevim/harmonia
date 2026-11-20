@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/application/practice_preferences.dart';
 import 'package:resonia/application/practice_reminder.dart';
+import 'package:resonia/application/research_log.dart';
 import 'package:resonia/application/result_history.dart';
 import 'package:resonia/choir/data/choir_store.dart';
 import 'package:resonia/infrastructure/audio/orphan_audio_cleaner.dart';
@@ -16,6 +17,7 @@ import 'package:resonia/trainer/audio/trainer_audio.dart';
 import 'package:resonia/trainer/domain/music.dart';
 import 'package:resonia/trainer/home/home_shell.dart';
 import 'package:resonia/trainer/koro/range_ladder.dart';
+import 'package:resonia/trainer/koro/range_result_share.dart';
 import 'package:resonia/trainer/koro/range_test.dart';
 import 'package:resonia/trainer/state/trainer_store.dart';
 
@@ -71,7 +73,10 @@ class _Bundle extends CachingAssetBundle {
   }
 }
 
-Future<TrainerStore> _pumpHome(WidgetTester tester) async {
+Future<TrainerStore> _pumpHome(
+  WidgetTester tester, {
+  ResearchLog? research,
+}) async {
   final store = TrainerStore(
     MemoryTrainerPersistence(null),
     clock: () => DateTime(2026, 11, 3, 9),
@@ -96,6 +101,7 @@ Future<TrainerStore> _pumpHome(WidgetTester tester) async {
       purgeTempAudio: () async => const OrphanCleanupReport(),
       liveAudio: false,
       startupCleanup: () async {},
+      research: research,
     ),
   );
   for (var i = 0; i < 6; i++) {
@@ -222,7 +228,10 @@ void main() {
   testWidgets('play-and-listen run saves the range and the practice register', (
     tester,
   ) async {
-    final store = await _pumpHome(tester);
+    final research = ResearchLog(MemoryResearchPersistence());
+    await research.load();
+    await research.setConsent(true);
+    final store = await _pumpHome(tester, research: research);
     final singer = _Singer(53, 69);
     Navigator.of(tester.element(find.byType(HomeShell))).push(
       MaterialPageRoute<void>(
@@ -260,6 +269,9 @@ void main() {
     // (83−60)/40·100 = 57.5, all on the first try:
     // 0.625·57.5 + 0.375·100 = 73. The 16-semitone width is not scored.
     expect(store.rangeScores, [73]);
+    // A scripted probe is not the microphone, and this learner is in no
+    // choir: nothing to share (STRAT-03 Faz 3.3).
+    expect(find.byKey(const Key('range_share_card')), findsNothing);
     // The dial fills the first screen; the lazy list builds the score next.
     await tester.scrollUntilVisible(
       find.byKey(const Key('range_score_note')),
@@ -267,13 +279,52 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('73'), findsOneWidget);
-    expect(find.text('İlk testin'), findsOneWidget);
+    expect(find.text('İlk ölçümün'), findsOneWidget);
     expect(find.byKey(const Key('range_score_note')), findsOneWidget);
     expect(find.text('Genişlik'), findsNothing);
     expect(
-      find.textContaining('Eğitimsiz yetişkinler için tipik'),
+      find.textContaining('Bu testte ölçülen genişlik: 16 yarım ses'),
       findsOneWidget,
     );
+    expect(find.textContaining('tipik'), findsNothing);
+    expect(find.textContaining('altında'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('range_public_card_open')),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byKey(const Key('range_public_card_open')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('range_public_card')), findsOneWidget);
+    expect(find.textContaining('eşleme göstergesi 73/100'), findsOneWidget);
+    expect(
+      find.text('Ölçülen aralık · ses tipi veya yetenek değil'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Yüzdelik gösterilmez'), findsOneWidget);
+    expect(
+      research.events.where(
+        (event) => event['event'] == 'rangeShareCardOpened',
+      ),
+      hasLength(1),
+    );
+    final sent = <(String, Uint8List?)>[];
+    debugRangeCardSharer = (text, png) async => sent.add((text, png));
+    addTearDown(() => debugRangeCardSharer = null);
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const Key('range_public_share')));
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+    });
+    await tester.pumpAndSettle();
+    expect(sent, hasLength(1));
+    expect(
+      research.events.where((event) => event['event'] == 'rangeShareRequested'),
+      hasLength(1),
+    );
+    Navigator.of(
+      tester.element(find.byKey(const Key('range_public_card'))),
+    ).pop();
+    await tester.pumpAndSettle();
     // The result stays readable at 320 px wide and 1.8× text.
     tester.view
       ..physicalSize = const Size(320, 700)

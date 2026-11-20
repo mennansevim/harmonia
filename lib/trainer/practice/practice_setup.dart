@@ -372,9 +372,9 @@ class _Chip extends StatelessWidget {
         height: big ? 44 : 40,
         padding: const EdgeInsets.symmetric(horizontal: 14),
         alignment: Alignment.center,
-        decoration: ShapeDecoration(
-          color: selected ? color : Colors.white,
-          shape: const StadiumBorder(),
+        decoration: BoxDecoration(
+          color: selected ? color : TC.primarySoft,
+          borderRadius: BorderRadius.circular(16),
         ),
         child: FittedBox(
           fit: BoxFit.scaleDown,
@@ -383,7 +383,7 @@ class _Chip extends StatelessWidget {
             style: TextStyle(
               fontWeight: FontWeight.w600,
               fontSize: 14,
-              color: selected ? Colors.white : TC.body,
+              color: selected ? TC.onSun : TC.body,
             ),
           ),
         ),

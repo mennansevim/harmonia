@@ -6,6 +6,7 @@ import '../../trainer/ui/kit.dart';
 import '../app/choir_scope.dart';
 import '../app/choir_screen.dart';
 import '../app/choir_text.dart';
+import '../app/events_screen.dart';
 import '../domain/choir.dart';
 import 'choir_backend.dart';
 import 'invite_code.dart';
@@ -27,6 +28,7 @@ class _OnlineChoirScreenState extends State<OnlineChoirScreen> {
   DriveStatus? _drive;
   var _loading = true;
   var _opening = false;
+  var _openingEvents = false;
 
   @override
   void initState() {
@@ -85,6 +87,23 @@ class _OnlineChoirScreenState extends State<OnlineChoirScreen> {
       await nav.push(
         MaterialPageRoute<void>(
           builder: (_) => ChoirScreen(choirId: widget.choirId),
+        ),
+      );
+    }
+  }
+
+  /// The calendar needs no Drive: dates and answers live on the server.
+  Future<void> _openEvents() async {
+    final store = ChoirScope.read(context).store;
+    final nav = Navigator.of(context);
+    setState(() => _openingEvents = true);
+    final ok = await runOnline(context, () => store.syncOnline(widget.choirId));
+    if (!mounted) return;
+    setState(() => _openingEvents = false);
+    if (ok) {
+      await nav.push(
+        MaterialPageRoute<void>(
+          builder: (_) => EventsScreen(choirId: widget.choirId),
         ),
       );
     }
@@ -244,7 +263,7 @@ class _OnlineChoirScreenState extends State<OnlineChoirScreen> {
                 ? text.driveConnected(_drive?.email)
                 : text.driveConnectHint,
             trailing: _drive?.connected == true
-                ? const Icon(Ic.check, color: TC.primary)
+                ? Icon(Ic.check, color: TC.primary)
                 : null,
             onTap: _drive?.connected == true ? null : _connectDrive,
           ),
@@ -257,6 +276,21 @@ class _OnlineChoirScreenState extends State<OnlineChoirScreen> {
               style: TT.small.copyWith(color: TC.muted),
             ),
           ),
+        ChoirRow(
+          key: const Key('open_online_events'),
+          icon: Ic.calendarDays,
+          title: text.events,
+          subtitle: text.eventsSub,
+          trailing: _openingEvents
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : null,
+          onTap: _openingEvents ? null : _openEvents,
+        ),
+        const SizedBox(height: 12),
         ChoirRow(
           key: const Key('open_online_work'),
           color: TC.sun,
@@ -277,6 +311,7 @@ class _OnlineChoirScreenState extends State<OnlineChoirScreen> {
           conducts ? text.deleteChoir : text.leaveOnline,
           onTap: () async {
             final nav = Navigator.of(context);
+            final asTab = ChoirTabFrame.of(context);
             final ok = await _confirm(
               conducts ? text.deleteConfirm(c.choir.name) : text.leaveConfirm,
               conducts ? text.deleteChoir : text.leaveOnline,
@@ -290,7 +325,7 @@ class _OnlineChoirScreenState extends State<OnlineChoirScreen> {
                     : b.removeMember(c.id, c.me.userId),
               ),
             );
-            if (done) nav.pop();
+            if (done && !asTab) nav.pop();
           },
         ),
       ],

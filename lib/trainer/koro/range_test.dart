@@ -8,20 +8,27 @@ import '../../domain/audio/audio_capture.dart';
 import '../../domain/audio/live_pitch_tracker.dart';
 import '../../domain/audio/recording_pitch_analyzer.dart';
 import '../../domain/audio/yin_pitch_frame_analyzer.dart';
+import '../../domain/analytics/product_event.dart';
 import '../../infrastructure/audio/isolate_recording_pitch_worker.dart';
 import '../../infrastructure/audio/plugin_audio_lab_backend.dart';
 import '../../infrastructure/permissions/permission_handler_microphone_recovery.dart';
+import '../../choir/app/choir_scope.dart';
+import '../../choir/app/range_share_card.dart';
 import '../app/scope.dart';
 import '../domain/music.dart';
 import '../ui/audio_reactive_orb.dart';
 import '../ui/kit.dart';
+import '../ui/motion.dart';
 import '../ui/range_dial.dart';
 import 'range_ladder.dart';
+import 'range_result_share.dart';
 import 'range_score.dart';
 import 'range_visuals.dart';
 import 'pulse_chain.dart';
 import 'particle_flow.dart';
 import '../../domain/lang.dart';
+import '../ui/mascot_clip.dart';
+import '../ui/mascot_catalog.dart';
 
 /// One sung take reduced to a single representative pitch, or a reason why
 /// no pitch is reported. Never a score.
@@ -213,8 +220,14 @@ class RangeTestScreen extends StatefulWidget {
     this.recovery,
     this.playNote,
     this.pause = const Duration(milliseconds: 900),
+    this.measuredByMicrophone,
   });
   final RangeProbe? probe;
+
+  /// Whether the takes came from the device microphone. Only such a result
+  /// may be shared with a choir; defaults to "the probe is the microphone".
+  /// Tests that drive the screen with a scripted probe set it explicitly.
+  final bool? measuredByMicrophone;
   final MicrophonePermissionRecovery? recovery;
 
   /// Plays one reference note and completes when it is over; defaults to
@@ -241,6 +254,7 @@ class _RangeTestScreenState extends State<RangeTestScreen>
   /// This run's score and its place among the learner's saved tests.
   RangeScore? _score;
   int? _rank, _tests;
+  DateTime? _finishedAt;
   String? _failure;
   double _level = -60;
   StreamSubscription<double>? _levels;
@@ -253,6 +267,8 @@ class _RangeTestScreenState extends State<RangeTestScreen>
   @override
   void initState() {
     super.initState();
+    // Decode the mascot clips' first frames now, so none appears late.
+    if (TrainerScope.read(context).store.showMascot) MascotClipView.warmUp();
     _flash = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 900),
@@ -403,10 +419,12 @@ class _RangeTestScreenState extends State<RangeTestScreen>
       _saved = true;
       final store = TrainerScope.of(context).store;
       store.koroRange = '${bounds.lowMidi}-${bounds.highMidi}';
+      store.markVoiceDone();
       // The measured range picks the practice register; nobody is asked
       // for a voice group. Settings can still change it.
       final part = suggestPart(bounds.lowMidi, bounds.highMidi);
       if (part != null) store.voicePart = part.name;
+      _finishedAt = store.now.toUtc();
       final score = _score = RangeScore.of(_ladder!);
       if (score != null) {
         store.addRangeScore(score.points);
@@ -462,6 +480,20 @@ class _RangeTestScreenState extends State<RangeTestScreen>
     }
   }
 
+  /// Which mascot clip, if any, matches the moment: it listens with the
+  /// singer while the piano plays, invites them on their turn, settles
+  /// calmly after a matched note and winces after a clear miss (nothing for
+  /// a wrong-octave or unmeasured take).
+  MascotState? _mascotState() => switch (_stage) {
+    _Stage.playing => MascotState.listening,
+    _Stage.listening => MascotState.yourTurn,
+    _Stage.feedback when _last?.judgement.match == RangeMatch.matched =>
+      MascotState.correct,
+    _Stage.feedback when _last?.judgement.match == RangeMatch.missed =>
+      MascotState.tryAgain,
+    _ => null,
+  };
+
   Widget _body() {
     final notation = TrainerScope.of(context).store.notation;
     String name(int midi) => PitchClass.midiName(midi, notation);
@@ -469,11 +501,21 @@ class _RangeTestScreenState extends State<RangeTestScreen>
       case _Stage.intro:
         return _Page(
           icon: Ic.mic,
+          hero: mascotEnabled(context)
+              ? const PopIn(
+                  child: MascotView(
+                    MascotState.listening,
+                    size: 112,
+                    still: true,
+                  ),
+                )
+              : null,
           title: tr('Ses aralığını bul', 'Find your range'),
           body: tr(
-            'Piyano bir nota çalar, sen aynı notayı "aa" ile 3 saniye tekrar edersin. Önce tize, sonra pese doğru nota nota ilerleriz; iki denemede tutturamadığın yerde o yön biter.\n\nYanlış oktavda söylenen nota ulaşılmış sayılmaz. Kayıtlar cihazdan çıkmaz ve analizden sonra silinir. Sonuç ses tipi değildir; onu eğitmen ya da koro şefi belirler.',
-            'The piano plays a note and you repeat it on "aa" for 3 seconds. We climb note by note, then go down; a direction ends where two attempts miss.\n\nA note sung in the wrong octave does not count as reached. Recordings stay on the device and are deleted after analysis. The result is not a voice type; a teacher or conductor decides that.',
+            'Piyano bir nota çalar, sen de aynı notayı söylersin. Mikrofon gerekir.',
+            'The piano plays a note and you sing it back. A microphone is needed.',
           ),
+          footer: const _RangeIntroSteps(),
           button: tr('Başla', 'Start'),
           onPressed: _start,
           secondary: tr('Şimdi değil', 'Not now'),
@@ -545,7 +587,8 @@ class _RangeTestScreenState extends State<RangeTestScreen>
       case _Stage.listening:
       case _Stage.feedback:
       case _Stage.turn:
-        return _LadderView(
+        final mascot = mascotEnabled(context) ? _mascotState() : null;
+        final ladderView = _LadderView(
           ladder: _ladder!,
           stage: _stage,
           last: _last,
@@ -558,6 +601,29 @@ class _RangeTestScreenState extends State<RangeTestScreen>
               ? () => setState(() => _skip = true)
               : null,
           skipping: _skip,
+        );
+        // Display only: the clip follows the stage and the judgement the
+        // ladder already made; it never feeds back into scoring. The Stack
+        // is always there so the ladder keeps its state between stages.
+        return Stack(
+          children: [
+            ladderView,
+            if (mascot != null)
+              Positioned(
+                top: 4,
+                right: 12,
+                child: IgnorePointer(
+                  child: MascotView(
+                    mascot,
+                    key: ValueKey(
+                      'mascot_${mascot.name}_${_ladder!.log.length}',
+                    ),
+                    size: 84,
+                    playClip: true,
+                  ),
+                ),
+              ),
+          ],
         );
       case _Stage.result:
         final bounds = _ladder?.bounds;
@@ -586,6 +652,18 @@ class _RangeTestScreenState extends State<RangeTestScreen>
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(18, 24, 18, 16),
                 children: [
+                  if (mascotEnabled(context)) ...[
+                    const Center(
+                      child: PopIn(
+                        child: MascotView(
+                          MascotState.celebrate,
+                          size: 92,
+                          playClip: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                  ],
                   Text(
                     tr('SES ARALIĞI', 'VOCAL RANGE'),
                     textAlign: TextAlign.center,
@@ -616,12 +694,12 @@ class _RangeTestScreenState extends State<RangeTestScreen>
                                 '${name(low)} – ${name(high)}',
                                 key: const Key('range_result'),
                                 textAlign: TextAlign.center,
-                                style: TT.h2.copyWith(color: Colors.white),
+                                style: TT.h2.copyWith(color: TC.onHero),
                               ),
                               if (store.part case final part?)
                                 Text(
                                   part.title,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     color: TC.heroMuted,
                                     fontSize: 13,
                                     fontWeight: FontWeight.w700,
@@ -637,17 +715,50 @@ class _RangeTestScreenState extends State<RangeTestScreen>
                             '${bounds.semitones} semitones · about ${bounds.octaves.toStringAsFixed(1)} octaves · ${_ladder!.reached.length} notes matched',
                           ),
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: TC.heroMuted,
-                            fontSize: 12.5,
-                          ),
+                          style: TextStyle(color: TC.heroMuted, fontSize: 12.5),
                         ),
                       ],
                     ),
                   ),
                   if (_score case final score?) ...[
+                    const SizedBox(height: 10),
+                    SoftButton(
+                      key: const Key('range_public_card_open'),
+                      label: tr('Sonuç kartını paylaş', 'Share result card'),
+                      onPressed: () {
+                        final research = TrainerScope.of(context).research;
+                        research?.record(ProductEventName.rangeShareCardOpened);
+                        showTrainerSheet<void>(
+                          context,
+                          (_) => RangeResultShareSheet(
+                            result: RangeShareSnapshot(
+                              lowMidi: low,
+                              highMidi: high,
+                              matchScore: score.points,
+                            ),
+                            notation: notation,
+                            appLink: configuredRangeAppLink(),
+                            onShareRequested: () => research?.record(
+                              ProductEventName.rangeShareRequested,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                  if (_score case final score?) ...[
                     _ScoreCard(score: score, rank: _rank, tests: _tests),
                     const SizedBox(height: 10),
+                    if (ChoirScope.maybeOf(context) != null &&
+                        (widget.measuredByMicrophone ??
+                            _probe is MicRangeProbe))
+                      RangeShareCard(
+                        lowMidi: low,
+                        highMidi: high,
+                        matchScore: score.points,
+                        modelVersion: rangeScoreModelVersion,
+                        measuredAt: _finishedAt ?? store.now,
+                      ),
                   ],
                   AppCard(
                     radius: 18,
@@ -753,24 +864,6 @@ class _ScoreCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final band = switch (score.band) {
-      RangeBand.narrow => tr(
-        'Eğitimsiz yetişkinlerin tipik aralığından ($rangeTypicalLow–$rangeTypicalHigh yarım ses) dar',
-        'Narrower than the typical untrained adult range ($rangeTypicalLow–$rangeTypicalHigh semitones)',
-      ),
-      RangeBand.typical => tr(
-        'Eğitimsiz yetişkinler için tipik ($rangeTypicalLow–$rangeTypicalHigh yarım ses)',
-        'Typical for untrained adults ($rangeTypicalLow–$rangeTypicalHigh semitones)',
-      ),
-      RangeBand.wide => tr(
-        'Tipik aralıktan geniş, şarkıcı ortalamasının ($rangeSingerAverage yarım ses) altında',
-        'Wider than typical, below the singers\' average ($rangeSingerAverage semitones)',
-      ),
-      RangeBand.singer => tr(
-        'Araştırmadaki şarkıcı ortalaması ($rangeSingerAverage yarım ses) veya üstü',
-        'At or above the singers\' average in research ($rangeSingerAverage semitones)',
-      ),
-    };
     final parts = [
       (tr('İsabet', 'Accuracy'), score.accuracy),
       (tr('İlk denemede', 'First try'), score.firstTry),
@@ -783,11 +876,16 @@ class _ScoreCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text(tr('EŞLEME', 'MATCH'), style: TT.caps)),
+              Expanded(
+                child: Text(
+                  tr('EŞLEME GÖSTERGESİ', 'MATCH INDICATOR'),
+                  style: TT.caps,
+                ),
+              ),
               IconButton(
                 key: const Key('range_score_info'),
                 tooltip: tr('Nasıl hesaplanır?', 'How is it calculated?'),
-                icon: const Icon(Ic.info, size: 20, color: TC.muted),
+                icon: Icon(Ic.info, size: 20, color: TC.muted),
                 visualDensity: VisualDensity.compact,
                 onPressed: () => _explain(context),
               ),
@@ -807,10 +905,10 @@ class _ScoreCard extends StatelessWidget {
           if (rank != null && tests != null)
             Text(
               tests == 1
-                  ? tr('İlk testin', 'Your first test')
+                  ? tr('İlk ölçümün', 'Your first measurement')
                   : tr(
-                      'Kendi önceki denemelerine göre: $tests testin içinde $rank.',
-                      'Compared with your own earlier tests: No. $rank of $tests.',
+                      'Kendi önceki ölçümlerinle karşılaştırma: $tests ölçüm içinde $rank. sıra.',
+                      'Compared only with your earlier measurements: No. $rank of $tests.',
                     ),
               key: const Key('range_score_rank'),
               style: TT.small.copyWith(fontWeight: FontWeight.w800),
@@ -845,7 +943,14 @@ class _ScoreCard extends StatelessWidget {
               ),
             ),
           const SizedBox(height: 8),
-          Text(band, key: const Key('range_score_band'), style: TT.small),
+          Text(
+            tr(
+              'Bu testte ölçülen genişlik: ${score.semitones} yarım ses. Gün, ortam ve sesin rahatlığı sonucu değiştirebilir.',
+              'Width measured in this test: ${score.semitones} semitones. The day, setting and vocal comfort can change the result.',
+            ),
+            key: const Key('range_score_band'),
+            style: TT.small,
+          ),
           const SizedBox(height: 6),
           Text(
             tr(
@@ -909,16 +1014,17 @@ class _ScoreCard extends StatelessWidget {
                     'phone, not with other users.',
               ),
               tr(
-                'Referans bant araştırmadan gelir: eğitimsiz yetişkinler '
-                    'genelde $rangeTypicalLow–$rangeTypicalHigh yarım ses '
-                    'söyler; küçük bir çalışmada (1972) şarkıcı olmayanlar '
-                    '≈18, şarkıcılar ≈$rangeSingerAverage yarım ses. Bir '
-                    'sıralama, ses tipi veya eğitmen değerlendirmesi değildir.',
-                'The reference band comes from research: untrained adults '
-                    'commonly sing $rangeTypicalLow–$rangeTypicalHigh '
-                    'semitones; in a small 1972 study non-singers averaged '
-                    '≈18 and singers ≈$rangeSingerAverage. It is not a ranking, '
-                    'a voice type or a teacher\'s assessment.',
+                'Araştırma bağlamı sonuç kartında bir hedef veya etiket olarak '
+                    'kullanılmaz. Yayımlanmış özetlerde eğitimsiz yetişkinler '
+                    'için $rangeTypicalLow–$rangeTypicalHigh yarım ses ve küçük '
+                    'bir 1972 çalışmasında şarkıcılar için yaklaşık '
+                    '$rangeSingerAverage yarım ses bildirilmiştir. Bunlar bir '
+                    'sıralama, ses tipi, yetenek veya eğitmen değerlendirmesi değildir.',
+                'Research context is not used as a target or label on the result '
+                    'card. Published summaries report $rangeTypicalLow–$rangeTypicalHigh '
+                    'semitones for untrained adults and about $rangeSingerAverage '
+                    'for singers in a small 1972 study. These are not a ranking, '
+                    'voice type, measure of ability or teacher assessment.',
               ),
             ])
               Padding(
@@ -976,12 +1082,12 @@ class _LadderView extends StatelessWidget {
         'Matched · ${j.closeness!.round()}% close',
       ),
       RangeMatch.octaveOff => tr(
-        'Doğru nota, ama ${j.octave.abs()} oktav ${j.octave < 0 ? 'pes' : 'tiz'}. Sayılmadı.$again',
-        'Right note, but ${j.octave.abs()} octave${j.octave.abs() > 1 ? 's' : ''} ${j.octave < 0 ? 'low' : 'high'}. Not counted.$again',
+        'Doğru nota, ${j.octave.abs()} oktav ${j.octave < 0 ? 'pes' : 'tiz'}. Bu deneme aralığa eklenmedi.$again',
+        'Right note, ${j.octave.abs()} octave${j.octave.abs() > 1 ? 's' : ''} ${j.octave < 0 ? 'low' : 'high'}. This try was not added to the range.$again',
       ),
       RangeMatch.missed => tr(
         '${j.cents! > 0 ? 'Tiz' : 'Pes'} kaldı (${j.cents!.abs().round()} sent).$again',
-        'Too ${j.cents! > 0 ? 'high' : 'low'} (${j.cents!.abs().round()} cents).$again',
+        'A little ${j.cents! > 0 ? 'high' : 'low'} (${j.cents!.abs().round()} cents).$again',
       ),
       RangeMatch.unmeasured =>
         '${failure ?? tr('Ölçülemedi.', 'Not measured.')}$again',
@@ -1192,7 +1298,7 @@ class _TurnCue extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Ic.mic, size: 20, color: TC.coralDeep),
+            Icon(Ic.mic, size: 20, color: TC.coralDeep),
             const SizedBox(width: 8),
             Text(
               tr('Şimdi sen söyle', 'Now you sing'),
@@ -1317,6 +1423,102 @@ class _LadderChain extends StatelessWidget {
   }
 }
 
+/// DESIGN-20 the range test's how-to as three numbered steps and two
+/// plain rules, instead of one centred paragraph.
+class _RangeIntroSteps extends StatelessWidget {
+  const _RangeIntroSteps();
+  @override
+  Widget build(BuildContext context) {
+    final steps = [
+      (
+        Ic.headphones,
+        tr('Dinle', 'Listen'),
+        tr('Piyano bir nota çalar.', 'The piano plays a note.'),
+      ),
+      (
+        Ic.mic,
+        tr('Söyle', 'Sing'),
+        tr(
+          'Aynı notayı "aa" diye 3 saniye tut.',
+          'Hold the same note on "aa" for 3 seconds.',
+        ),
+      ),
+      (
+        Ic.moveVertical,
+        tr('Yüksel, sonra in', 'Up, then down'),
+        tr(
+          'Önce tize, sonra pese gideriz. İki denemede tutmayan yönde dururuz.',
+          'We go up, then down. A direction stops after two missed tries.',
+        ),
+      ),
+    ];
+    final rules = [
+      (
+        Ic.shield,
+        tr(
+          'Kayıtlar cihazından çıkmaz, analizden sonra silinir.',
+          'Recordings stay on your device and are deleted after analysis.',
+        ),
+      ),
+      (
+        Ic.info,
+        tr(
+          'Yanlış oktavdaki nota sayılmaz. Sonuç ses tipini söylemez; onu eğitmenin ya da koro şefin belirler.',
+          'A note in the wrong octave does not count. The result is not a voice type; a teacher or conductor decides that.',
+        ),
+      ),
+    ];
+    return Column(
+      key: const Key('range_intro_steps'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, (icon, title, body)) in steps.indexed)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: AppCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                children: [
+                  TintIcon(icon, tint: i, size: 40),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${i + 1}. $title',
+                          style: TT.title.copyWith(fontSize: 15),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(body, style: TT.small),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        const SizedBox(height: 6),
+        for (final (icon, text) in rules)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6, left: 4, right: 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: Icon(icon, size: 15, color: TC.faint),
+                ),
+                const SizedBox(width: 8),
+                Expanded(child: Text(text, style: TT.small)),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 class _Page extends StatelessWidget {
   const _Page({
     required this.icon,
@@ -1370,9 +1572,9 @@ class _Page extends StatelessWidget {
                 Text(
                   body,
                   textAlign: TextAlign.center,
-                  style: TT.body.copyWith(color: TC.muted, fontSize: 14),
+                  style: TT.body.copyWith(color: TC.muted),
                 ),
-                if (footer != null) ...[const SizedBox(height: 26), footer!],
+                if (footer != null) ...[const SizedBox(height: 20), footer!],
               ],
             ),
           ),
@@ -1466,7 +1668,7 @@ class _RangeChart extends StatelessWidget {
                                 height: 8,
                                 child: Container(
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFE4E3EF),
+                                    color: TC.line,
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                 ),

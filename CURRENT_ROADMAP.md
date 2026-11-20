@@ -1,5 +1,1249 @@
 # Resonia — Current Roadmap
 
+**2026-11-20 — MASCOT-08 iki kanatlı kuş, kodla alkış:** Ana karakter
+resminde mikrofonu tutan parmaklı bir el + iki kanat vardı (üç uzuv);
+Masko klipleri bunu taşıyordu ve alkışta kanatlar ele dönüşüyordu. Yeni
+ana poz (Masko "Headset singer"): tam iki kanat, mikrofon kulaklığa bağlı.
+"Merhaba" klibi bu pozdan yeniden yapıldı. Alkış artık video değil: poz
+gövde + iki kanat katmanına ayrıldı, `ClapBird` kanatları kodla çevirip
+her vuruşta göbek önünde buluşturuyor (her tempoda iki kanat garanti).
+Masko'da üç alkış denemesi ve "sıra sende" yine el/üçüncü kanat ürettiği
+için kullanılmadı ($3,25 harcandı, kalan $3,50). Tam kapı geçti (2099 test
++ 7 skip); gerçek cihazda görülmedi. **Açık:** 01–04 ve 07 klipleri hâlâ
+eski poz (kulaklıkta mikrofon yok). 03 "sıra sende" sonradan yeni pozdan
+yeniden yapıldı (kanat yana açılır, gövde önüne geçmez; $0,75, kalan
+$2,75).
+
+**2026-11-20 — DESIGN-24 ıslıksız maskot, piyano tuşları, cam dinleme
+düğmesi:** Maskot artık ıslık çalmıyor. "Hangisi?" sorusunun tuşları gerçek
+piyano (gövde, keçe, siyah tuşlar, net aralıklar). Dinleme düğmesi sıvı cam
+küre. Tam kapı geçti (2098 test + 7 skip); gerçek cihazda görülmedi.
+
+**2026-11-20 — MASCOT-07 onboarding'de konuşan maskot:** Gizmo
+örneğindeki gibi soru adımlarında maskot üstte sabit duruyor, adı ve
+cümlesiyle soruyu o soruyor; sayfalar altında kayıyor, pozu adıma göre
+değişiyor, seçime zıplayarak tepki veriyor. Karşılamada büyük el sallayan
+maskot, hazır ekranında büyüme pozu. Tam kapı geçti (2098 test + 7 skip);
+simülatörde görüldü, gerçek cihazda görülmedi. Maskotun adı kullanıcı
+kararıyla "Vocalart" kaldı.
+
+**2026-11-20 — DESIGN-22 açık tema + koyu mod (kullanıcı kararı):**
+Uygulama artık varsayılan olarak açık "gök" paletinde (taslaktaki açık mavi
+zemin, beyaz kartlar, limon ana eylem); koyu mod eski "Okyanus" lacivert
+yüzeylerini korur, vurgusu kullanıcı kararıyla altından limona geçti. Bugün başlığındaki ay/güneş düğmesi ve Ayarlar ›
+Görünüm ile geçilir, tercih kalıcıdır. Renk belirteçleri tek palete bağlı;
+ayrıntı `docs/DESIGN_LANGUAGE.md` DESIGN-22. Tam kapı geçti (2097 test +
+7 skip), erişilebilirlik denetimi iki paleti de çalıştırıyor. Simülatörde
+Bugün/Egzersizler/ders görüldü; koro, sınav ve çizimli ekranlar iki temada
+tek tek denetlenmedi; gerçek cihazda görülmedi. **Karar bekliyor:**
+taslaktaki ortadaki mikrofon sekmesi ve ayrı kayıt ekranı.
+
+**2026-11-20 — LISTEN-01, WARMUP-01, DUET-D1 (kullanıcı kararı):**
+"Söyle" kartında **Kaydını dinle**: son deneme cihazda geçici tutulur, yeni denemede
+ve dersten çıkınca silinir; gizlilik metinleri buna göre güncellendi.
+**Ses ısınması** (taslak içerik, eğitimci onayı bekliyor): 3 kalıp öğrencinin
+aralığında, mikrofonsuz, Lab'da. **Kendinle düet**: eşlikli koro kaydının
+üstüne ikinci parti; yalnız cihazda, gönderilemez. Düet fazları:
+[KORO_DUET_FAZLARI_2026-11-20.md](./docs/product/KORO_DUET_FAZLARI_2026-11-20.md)
+(D2 şef kayıtları, D3 üye kayıtları — rıza/hukuk kararı, D4 sanal koro —
+yayın kararı). Tam kapı geçti (2069 test + 7 skip). Cihazda görülmedi.
+
+**2026-11-20 — Gece paketi (PERF-02, KEY-01, PLAN-01, TRACE-01, ECHO-SLOW-01):**
+Ana ekran hesapları katalog paylaşımı + alıştırma durumu memo'su (aynı
+sonuç); SkillPath ve koşullu kartlar anahtarlı; plan ekranında seçilen süre
+kaydı beklemeden Bugün'e geçer; "Söyle" sonucunda puansız perde izi (ses
+saklanmaz); ezgi tekrarında yarım hızda "Yavaş dinle" (yalnız dinleme, sınavda
+gizli, tur başlarken ve ekrandan çıkınca durur). Tam kapı geçti (2042 test + 7 skip). Cihazda
+görülmedi. "Kaydını dinle" kullanıcı kararıyla aynı gün LISTEN-01 olarak
+yapıldı (yukarıda).
+
+**2026-11-20 — RANGE-01 "Söyle" kartı ölçülen aralıkta:** Derslerdeki
+puansız söyleme kartının hedefi artık aralık testinin sonucuna göre tam
+oktavla kayar (nota aynı); kartta "Aralığına göre bir oktav aşağıda" yazar.
+Aralık testi yoksa davranış değişmez; dinleme soruları ve pes/tiz bölge
+alıştırmalarının çalınan sesleri değişmez. Ezgi tekrarı zaten ölçülen aralığı
+kullanıyordu. Tam kapı geçti (2033 test + 7 skip). Cihazda görülmedi.
+**Karar bekliyor:** sınavdaki ezgi adımı da öğrencinin aralığına kaydırılıyor;
+"sınavda transpoze yardımı yok" ilkesiyle çelişiyor.
+
+**2026-11-20 — STRAT-05 gelir sıralı rakip analizi (yalnız belge):** Tahmini
+gelire göre 10 ses/vokal uygulaması ve ortak özellikleri
+[RAKIP_GELIR_OZELLIK_ANALIZI_2026-11-20.md](./docs/product/RAKIP_GELIR_OZELLIK_ANALIZI_2026-11-20.md)'de.
+Gerçek MRR yayımlanmıyor; rakamlar tahmin aracı/şirket beyanı. Önerilen sıra:
+aralık testi → kişiselleştirme, ders sonu kaydını dinleme, vokal ısınma,
+ezgide yavaşlatma, uzun vadede koro düeti. Kod değişmedi; kullanıcı kararı bekliyor.
+
+**2026-11-20 — PERF-01 Bugün/Gelişim sekme yenilemesi:** Sekme seçimi artık
+değişen anahtarla iki sekmeyi baştan kurmuyor; yalnız seçilen sekme geçmişi
+yeniden okur, durumunu korur. Kayıtlı günlük süre ilk yüklemeye girer (ikinci
+okuma yok); plan ekranında seçilen süre kapanınca Bugün'e yansır (önceden
+eski süre kalıyordu). 3 yeni test eski kodda kırmızı, yeni kodda yeşil.
+STRAT-04c ile birlikte tam kapı geçti (2022 test + 7 skip). Açık: yeniden yüklemede iskelet/kaydırma sıfırlanması (ürün kararı),
+ağır domain hesaplarının tekrarı, liste anahtarları.
+
+**2026-11-20 — STRAT-04c:** Egzersizler sekmesi tasarım 2: başta
+"Kaldığın yer" hero kartı, ders yolları renkli 2 sütunlu ızgara, vadesi gelen
+tekrar kartları ayrı altın karo; Kulak ve Solfej en üstte. Tam kod kapısı
+geçti (2022 test + 7 skip); cihazda görülmedi.
+
+**2026-11-19 — STRAT-04b:** Erişilebilirlik denetimindeki Gelişim
+"Rozetler" kontrast kırmızısı, stok kontrolün 4 px'lik örneğinin sekme çubuğu
+kenarlığına taşmasıydı; test yardımcısı düzeltildi, uygulama değişmedi. Tam
+kod kapısı geçiyor (2015 test + 7 skip); cihaz/ses/eğitim kapıları ayrı.
+
+**2026-11-19 — STRAT-04a tasarım düzeltmeleri:** Konservatuvar hedefi
+onboarding'de 2. sırada; yeni kullanıcıya sıfır seri kartı yok; ders sonu
+"BU TURDA/PUANSIZ" dili; beceri sayfasında basamak içeriği ve ayrı Premium
+işareti; kilit sayfası basamak önizlemesi. Kapı ve satış kapalı. Tam kapıda
+önceden var olan erişilebilirlik kontrast kırmızısı açık (Gelişim "Rozetler").
+
+**2026-11-19 — STRAT-04 analiz (yalnız belge):** Tasarım, Premium ayrımı,
+müfredat derinliği ve eksikler
+[UX_PREMIUM_MUFREDAT_ANALIZI_2026-11-19.md](./docs/product/UX_PREMIUM_MUFREDAT_ANALIZI_2026-11-19.md)'de.
+Ana bulgu: 128 ders durağı 5–9 haftada biter; 9–12 aylık sınav hazırlığı için
+mod çarpanıyla ≈300–400 durak öneriliyor. K1–K10 kararları kullanıcıda; kod,
+kapı ve fiyat değişmedi.
+
+**2026-11-19 — GROW-04b ders sonucu yargısız dil dilimi:** Çekirdek ders
+sonucunda çoklu karışıklık artık “hata/mistake” diye etiketlenmiyor; kaç ses
+ayrımının karıştığını gözleme dayalı biçimde söylüyor. Kısa tekrar eyleminin
+erişilebilir etiketi de “yanlışlar/misses” yerine “karışanlar/mix-ups” oldu.
+Deterministik doğru sayısı, yüzde, %80 ara-durak kapısı, kayıt ve ilerleme
+kuralları değişmedi. Yeni çoklu-karışıklık ve eylem etiketi regresyonlarıyla
+sonuç dili **8/8**, route/gate/celebration dahil hedefli paket **49/49** geçti.
+İlk koşudaki tek test hatası ürün davranışı değil, erişilebilir etiketi birleşmiş
+semantics ağacında arayan test yöntemiydi; doğrudan widget sözleşmesine
+daraltıldı. Analyze ve diff temiz. Bu kod kapısı motive edici algıyı veya
+pedagojik kabulü kanıtlamaz: gerçek öğrenci/eğitimci UXR-01 ve ürün genelindeki
+kalan yüzey taraması açıktır.
+
+**2026-11-19 — CHOIR-B9a AAC küçülme kapısı:** Mevcut yerel
+AAC-LC/M4A hattı artık yalnız çıktı WAV kaynağından gerçekten küçükse M4A'yı
+yükleme ve cihazda tutma yoluna alıyor. Platform codec'i başarı dönse bile boş,
+eşit veya daha büyük çıktı “sıkıştırma” sayılmıyor; geçici M4A silinip kayıpsız
+WAV fallback korunuyor. Yeni fake-codec regresyonuyla hedefli koro paketi
+**14/14**, tam Flutter **2008 geçti + 7 opt-in atlandı**; analyze ve diff
+temiz. GROWTH_ROADMAP'teki AAC kod maddesi,
+daha önceki CHOIR-B9 iOS simülatör entegrasyonu ve Android derleme kanıtıyla
+eşlendi. Android gerçek cihaz codec/kalite, gerçek şarkı, gerçek Drive yüklemesi
+ve eski WAV migration'ı hâlâ dış QA kapılarıdır; bunlar tamamlanmış sayılmadı.
+
+**2026-11-19 — GROW-02c doğrulanmış app-link/QR kapısı:** Paylaşım kartına
+link ve QR üretme yolu eklendi ancak fail-closed: yalnız HTTPS `/range`,
+query/fragment/user-info taşımayan ve AASA + `assetlinks.json` doğrulama
+referansı bulunan yapılandırma yayınlanabiliyor. Eksik, bozuk veya yalnız URL
+verilmiş yapılandırma kartta, QR'da ve paylaşım metninde görünmüyor. Üretimde
+henüz doğrulanmış domain olmadığı için varsayılan davranış linksiz; sahte link
+eklenmedi. Linkli 9:16 kart taşma vermeyecek boyuta indirildi ve QR erişilebilir
+görsel etiketi taşıyor. Aynı turda ilk karede zaten çalan `ListenDisc`in
+`MediaQuery`yi `initState` sırasında okuma hatası kapatıldı. Final hedefli
+**25/25**, analyze/format temiz. Tam Flutter ikinci koşu 0 hata verdi
+(machine: hidden harness olayları dahil 2261 success, 7 opt-in skip); son
+environment wiring'i ayrıca hedefli pakette geçti. Gerçek domain, AASA,
+assetlinks, iOS/Android açılışı ve fiziksel QR taraması dış kapı; GROWTH link
+maddesi tamamlanmadı.
+
+**2026-11-20 — MASCOT-06 Alkışla ritimde alkışlayan kuş:** "Dinle"
+adımında eller yerine `ClapBird` referansı çalar (kanatlar her onset'te
+birleşir); sıra öğrenciye geçince eller döner. Saat: `_go` ticker'ı
+`ValueNotifier<Duration>` ile besler. Referans sesin başına `clapLeadInMs`
+(~292 ms, bir tam kanat hazırlığı) sessizlik eklendi; puanlama ritmin kendi
+onset'leriyle aynı (yalnız çalma kayması). Maskot kapalı veya Hareketi
+Azalt'ta eller kalır; hazır ipucu "Kuş alkışlar…" olur. Testler lead-in'e
+göre güncellendi, yeni entegrasyon testi ilk üç onset'te temas karesini
+doğrular. `quality_check` 2090 geçti, 7 atlandı. Simülatörde maskot
+geçici açılıp gerçek ekranda alkış gözle görüldü, sonra ayar eski haline
+(kapalı) döndü. **Sınır:** gerçek cihazda ses–görüntü senkronu ve
+oynatıcı gecikmesi ölçülmedi.
+
+**2026-11-20 — MASCOT-05 Masko klip seti + tekrar kullanılabilir alkış:**
+Kullanıcı onayıyla Masko'da $4,375 (kalan $6,25): mikrofonsuz poz
+("Ready stance") + 6 klip. Eski Kling klipleri (01–04, oturan eski kuş)
+aynı dosya adlarıyla yenisiyle değişti: tekrar dene, doğru, sıra sende
+(mikrofonu uzatır), dinliyor; yeni `07_celebrate` oturum sonu ve ses
+aralığı sonucunda `playClip: true` ile oynar (yalnız ölçülmüş sonuçta;
+ölçümsüz `progress` değişmedi). Kutlama klibi zıplama yüzünden %6,5 küçük
+(script uyarısı). **Alkış:** Masko tek alkış istenmesine rağmen 3–4 küçük
+çarpma üretti; temiz kapanış (kare 5–12) ileri+geri oynatılarak tek temaslı
+`06_clap.webp` (24 fps, 15 kare, temas = 7, ilk = son poz) yapıldı.
+`ClapTimeline` (saf, test edilmiş) her onset'te temas karesini gösterir,
+yavaş tempoda dinlenir, hızlıda kanatları kısmen açar, ilk vuruşu asla
+geciktirmez. `ClapBird(onsetsMs:, clock:)` / `ClapBird.fromGaps([...])`
+ses saatine bağlanabilir; Maskot kapalıysa yok, Hareketi Azalt'ta sabit.
+`mascot_preview`'da 4 ritim. `quality_check` geçti (2089 test, 7 atlandı);
+simülatörde önizleme gözle kontrol edildi. **Sınır:** still poz PNG'leri (sarki/dinle/kupa)
+hâlâ eski oturan kuş, Hareketi Azalt'ta fark görünür; gerçek cihaz yok.
+
+**2026-11-20 — MASCOT-04 Masko "merhaba" klibi:** Kullanıcının düzeltilmiş
+maskotu (Masko'da yeni "LoveBird", mikrofonlu; eski yanlış "lovebird"
+kullanılmadı) Masko MCP ile 3 sn, tek seferlik, şeffaf "Wave hello" klibi
+oldu (kullanıcı onayıyla $0,75; hesapta $0,25 kaldı, bir sonraki klip için
+kredi gerekir). Şeffaf WebM → kareler → `assets/mascot/anim_src/05_hello.webp`
+→ `tool/mascot_clips.sh` → `assets/mascot/anim/05_hello.webp` (37 kare,
+12 fps, 399 KB, zoom uyarısı yok). `MascotClip.hello`,
+`MascotState.welcome` artık bu klibi taşır; giriş "hazır" sayfası
+(`onboarding_flow.dart`) `still: true` yerine `playClip: true` ile klibi
+bir kez oynatır, Hareketi Azalt'ta still `sarki` pozu kalır. Sohbet balonu
+ve halka gibi `phase` kullanan welcome yerleri değişmedi. Masko player
+Flutter'da yok, eklenmedi. `dart tool/quality_check.dart` geçti (2070 test,
+7 atlandı). **Sınır:** cihazda/simülatörde oynatma ve `mascot_preview`
+gözle kontrolü yapılmadı; kontak sayfası gözle kontrol edildi. Masko
+dosyaları özel; kalıcı link/yayın yok.
+
+**2026-11-19 — MASCOT-03 maskot klip dönüştürme hattı:** `tool/mascot_clips.sh`
+(ffmpeg + img2webp) AI kliplerini tek formata getirir: 320 px kare tuval, ilk
+kare dinlenme pozuna göre aynı kuş boyu (%80) ve aynı ayak taban çizgisi
+(%97), 12 fps, lossy q70. Dört klip 4,49 MB → 1,83 MB; orijinaller
+`assets/mascot/anim_src/` (bundle'a girmez). Kontak sayfası ve açık zemin
+üstünde kenar gözle kontrol edildi; `mascot_clip_test` geçti. Cihazda oynatma
+ve tam suite bu adımda koşulmadı.
+
+**2026-11-19 — MASCOT-02 merkezi maskot kataloğu + "Maskotu göster":**
+Maskot artık `mascot_catalog.dart` içindeki durum→görsel tablosundan geliyor;
+Ayarlar'da `Maskotu göster` anahtarı (varsayılan açık, eski kayıtlar açık)
+tüm ekranlarda canlı etkili, kapalıyken yer/animasyon/semantik bırakmıyor.
+Hareketi Azalt ayrı tercih (still poz). `MascotClipView` Hareketi Azalt hatası
+düzeltildi. Tam kapı geçti (format/analyze temiz, 2007 test + 7 atlandı); kalan sınırlar IMPLEMENTATION_LOG.md'de:
+gerçek cihaz, VoiceOver, büyük yazı ve tüm dersin maskotsuz gezilmesi açık.
+
+**2026-11-18 — GROW-04a aralık sonucu motive edici dil dilimi:** Aralık
+sonucundaki eşleme değeri artık `Eşleme göstergesi` olarak adlandırılıyor;
+kartın ana yüzünden “tipik”, “dar”, “ortalamanın altında/üstünde” etiketleri
+kaldırıldı. Yerine ölçülen yarım ses genişliği ile gün, ortam ve ses rahatlığı
+bağlamı gösteriliyor. Kişisel karşılaştırma yalnız cihazdaki önceki ölçümler
+olarak açıklanıyor; paylaşım kartı göstergenin ses tipi veya yetenek olmadığını
+açıkça söylüyor. Yanlış oktav ve sent sapması geri bildirimi de yargı yerine
+denemenin aralığa eklenmediğini ve düzeltme yönünü anlatıyor. Deterministik
+hesap, tolerans, kayıt ve başarı yazımı değişmedi. Hedefli **26/26**, tam
+Flutter machine sonucu **2234 geçti + 7 opt-in atlandı**; analyze ve format
+temiz. Fiziksel cihaz/öğrenci algısı ve ürün genelindeki bütün skor dili için
+UXR-01 kabulü açık; G1 skor dili bütünü tamamlanmadı.
+
+**2026-11-18 — MASCOT-01 ilk maskot animasyonları (prototip):** Aralık
+testinde maskot artık sıra şarkıcıya geçince Kling ile üretilmiş şeffaf
+"sıra sende" klibini, açık bir kaçırmadan sonra (yalnız `RangeMatch.missed`)
+"kulaklığı kaldırma" klibini bir kez oynatıyor; puan ve yargı değişmedi. Klip
+testleri **4/4**, tam Flutter **1983 geçti + 7 opt-in atlandı**, analyze
+temiz. Klipler simülatör galerisinde şeffaf ve doğru oynuyor; ilk kare
+önbelleği sayesinde yeniden oynatmada boşluk kalmadı. Aralık ekranı canlı
+görülmedi. 02/04 AI klipleri
+üretilmedi (Weave ücretli plan gerekiyor); durum makinesi ve gerçek cihaz QA
+açık.
+
+**2026-11-18 — GROW-03a onboarding sonrası aralık kancası:** İlk kurulumun
+Hazır ekranında birincil eylem artık `Ses aralığını bul`; kurulum güvenle
+tamamlandıktan sonra mevcut `RangeTestScreen` açılıyor. Mikrofon izni bu
+geçişte istenmiyor, yalnız test içindeki açık `Başla` eyleminde isteniyor;
+geri dönüş Bugün ekranına gidiyor ve test tamamlanmadıysa aralık/başarı
+yazılmıyor. Seviye testi, ilk çalışma ve ana sayfa ikincil çıkışları korundu.
+Yeni kanca, TR/EN görünürlük, erişilebilirlik profilleri ve aralık regresyonu
+dahil hedefli **71/71**; tam Flutter **1979 geçti + 7 opt-in atlandı**;
+analyze temiz. Dekoratif `LiveMascot` dokunma alanı görseli bozmadan semantik
+ağaçtan çıkarıldı. Bu paket açılıştan doğrudan 60 saniyelik sonuç akışı,
+fiziksel cihaz mikrofon doğruluğu, gerçek süre ölçümü veya onboarding dönüşüm
+kanıtı değildir; GROW-03 bütünü açık.
+
+**2026-11-18 — GROW-02b opt-in yerel paylaşım funnel çekirdeği:** Aralık sonuç
+kartının açılması ve açık paylaş düğmesine basılması, yalnız araştırma izni
+verilmişse yerel `ResearchLog` içinde iki ayrı, özelliksiz olay olarak
+kaydediliyor. Olaylar sonuç, nota, puan, kimlik, kayıt veya serbest metin
+taşımıyor; `shareRequested` yalnız niyettir, OS paylaşımının teslim edildiği
+iddiası değildir. Şema/izin/persistence ve gerçek aralık akışı testli. Ana
+karttaki kalıcı maskotu geçici rehber kuşu sanan eski test de kullanıcı
+tasarımı korunarak `GuideCorner` kapsamına daraltıldı. Hedefli **37/37**, tam
+Flutter **1974 geçti + 7 opt-in atlandı**, analyze ve diff temiz. Harici
+analitik sağlayıcı, install→ödeme funnelı, gerçek paylaşım teslimi, app
+linki/QR ve fiziksel cihaz QA açık; GROW-02 bütünü tamamlanmadı.
+
+**2026-11-18 — GROW-02a güvenli aralık paylaşım kartı:** Aralık sonucu artık
+9:16 yerel kart önizlemesi ve yalnız açık düğmeyle OS paylaşım yüzeyi sunuyor.
+Kart yalnız düşük/yüksek nota, yarım ses ve deterministik eşleme puanını taşır;
+ad, hesap, kayıt, ses tipi veya doğrulanmamış kullanıcı yüzdeliği taşımaz.
+Rasterizasyon başarısızsa aynı sınırlı metne düşer. Snapshot sınırları,
+claim-minimizasyonu, 9:16 oranı, paylaşmadan gönderim olmaması ve gerçek sonuç
+ekranı bağlantısı testli; hedefli **32/32**, tam Flutter **1972 geçti + 7
+opt-in atlandı**, analyze ve bu paketin formatı temiz. Tam kalite komutu bu
+paket dışındaki mevcut `range_board_screen.dart`, `onboarding_flow.dart` ve
+`kit.dart` format farkında durdu; kullanıcı değişiklikleri korunarak bunlar
+yeniden biçimlendirilmedi. App linki/QR, doğrulanmış cohort yüzdeliği, fiziksel
+cihaz PNG/share-sheet QA ve paylaşım funnel analitiği açık; kart bunları
+tamamlanmış göstermez.
+
+**2026-11-18 — PAY-02f Play RTDN OIDC kimliği:** Pub/Sub push URL'sindeki
+paylaşılan `?secret=` kaldırıldı. Uç artık Google JWKS ile RS256 imzayı,
+Google issuer'ını, exact audience'ı, en çok 1 saatlik token yaşını, exact
+kullanıcı-yönetimli push servis hesabı e-postasını ve `email_verified=true`
+claim'ini doğruluyor; eksik yapılandırma 503, kimlik uyuşmazlığı 403 ile
+fail-closed. Özel anahtar Supabase'e girmez. Gerçek/lokal RSA imza, yanlış
+anahtar/audience/issuer/e-posta/süre ve legacy query-secret senaryoları dahil
+OIDC **5/5**, tüm ağsız Edge **61/61** geçti; Deno fmt/check ve diff temiz.
+Google Cloud IAM/Pub/Sub yapılandırması, hosted JWKS erişimi, test bildirimi ve
+deploy kullanıcı yetkisi gerektiren dış kapılardır; gerçek RTDN teslimi henüz
+kanıtlanmadı.
+
+**2026-11-17 — PAY-02e Sandbox/canlı yetki ayrımı:** Abonelik deployment'ı
+artık tek bir mağaza ortamı kabul ediyor; migration varsayılanı fail-closed
+`Production`. `verify-subscription` ortamı sahiplik/yazımdan önce reddediyor,
+`is_premium` aynı ayarı yeniden denetlediği için eski, bildirimle gelen veya
+yarışan Sandbox satırı canlı Premium açamıyor. Ayrı test projesi açıkça
+`Sandbox` yapılabilir; iki ortam aynı anda yetki vermez. Üyelik ekranı ortam
+uyuşmazlığını TR/EN açıklıyor. Core **17/17**, üyelik+contract **15/15**, tüm
+ağsız Edge **57/57**, yerel-stack Edge **7/7**; kalite kapısı format **569/0**,
+analyze temiz, **1969 test geçti ve 7 opt-in test atlandı**. Yerel veritabanı
+migration'lardan sıfırlandı; subscriptions pgTAP **37/37**, tüm pgTAP
+**221/221** geçti. Bunlar ayrı Supabase sandbox projesi, gerçek StoreKit/Play
+sandbox, deploy veya cihaz kanıtı değildir; ödeme kod bulgusu kalmadı,
+mağaza/deploy/cihaz/hukuk dış kapıları açık.
+
+**2026-11-17 — GROWTH-00 büyüme roadmap'i eklendi:** [`GROWTH_ROADMAP.md`](./GROWTH_ROADMAP.md)
+12 ayda $100K MRR hedefiyle G0 (odak) → G1 (viral MVP: onboarding = aralık
+testi, paylaşım kartı, paywall, analitik, ±20 cent doğruluk kapısı) → G2
+(elde tutma) → G3 (dağıtım) → G4 (ölçekleme) fazlarını ve karar kapılarını
+tanımlar; çakışmada büyüme kapıları bu dokümanın önüne geçer. Yalnız plan;
+kod değişikliği yok, sayılar varsayım.
+
+**2026-11-17 — PAY-02d Play voided restore kapısı:** Play iade/chargeback
+RTDN'i artık yalnız mevcut aboneliği `revoked` yapmıyor; yüksek entropili
+purchase token'ın SHA-256 özetini kullanıcı hesabından bağımsız kalıcı
+`play_voided_purchases` tombstone'una atomik yazar. Restore/sync ön kontrolü
+403 `purchase_voided`; RTDN ile doğrulama yarışırsa DB trigger'ı upsert'i
+`revoked` tutar ve Edge kalıcı satır durumunu döndürür. Ham RTDN gövdesi
+saklanmaz; iade edilmiş restore için üyelik ekranı TR/EN açıklama gösterir.
+Hedefli subscription core **16/16**, üyelik+contract **13/13**; tüm ağsız
+Edge **56/56**; kalite kapısı format **569/0**, analyze temiz, **1967 test
+geçti ve 7 opt-in test atlandı**. pgTAP planı 31'e çıkarıldı ama
+Docker kapalı olduğundan gerçek PostgreSQL'de çalışmadı; RTDN/Play sandbox,
+deploy ve cihaz kapıları açık.
+
+**2026-11-17 — CONSENT-01b alıcı bazlı e-posta kötüye kullanım sınırı:**
+Veli onayı gönderimi artık hesap başına 3/gün sınırına ek olarak aynı alıcıya
+farklı hesaplardan toplam **6/gün** ve 60 sn bekleme uygular. Adres veritabanına
+yazılmaz: gün + normalize adres, ayrı `CONSENT_RATE_LIMIT_SECRET` ile
+HMAC-SHA256 yapılır; günlük anahtar ertesi gün değişir ve eski sayaçlar
+fırsatçı temizlenir. SQL satır kilidi yarışları kapatır; Edge hata sözleşmesi
+`recipient_cooldown`/`recipient_daily_limit` içerir. Hedefli **10 Deno + 2
+Dart test geçti**; tüm ağsız Edge paketi **54/54**, kalite kapısı format
+**569/0**, analyze temiz, **1965 test geçti ve 7 opt-in test atlandı**.
+Migration/pgTAP Docker kapalı olduğundan gerçek PostgreSQL'de, Resend teslimi
+ve hosted function canlıda doğrulanmadı; deploy/sır girişi yok.
+
+**2026-11-17 — PAY-02c Premium helper yetki daraltması:**
+`is_premium(uuid)` doğrudan RPC yürütmesi authenticated rolden kaldırıldı;
+yalnız service_role çağırabilir. Mobil istemcinin tek yüzeyi olan
+`my_entitlement()` kendi `auth.uid()` değeri için açık kalır ve security-definer
+içinden helper'ı kullanır. pgTAP planına başka hesabın UUID'sini sorgulama
+reddi, Flutter'a migration grant sözleşme testi eklendi. Hedefli **45 Dart +
+20 Deno test geçti**; tam kapı format **568/0**, analyze temiz, **1964 test
+geçti ve 7 opt-in test atlandı**. Docker kapalı olduğundan yeni pgTAP testi
+gerçek PostgreSQL'de çalıştırılmadı; migration/deploy/sandbox/cihaz açık.
+
+**2026-11-17 — PAY-02b abonelik sahipliği ve onay sonrası bağlama:** İki orta
+inceleme bulgusu kapandı. Token'sız Apple işlemi artık ilk talep edene
+bağlanmıyor (`transaction_missing_account_token`; yalnız mevcut sahip
+yeniler, Play değişmedi). Veli onayı/doğum yılı yüzünden reddedilen mağaza
+işlemi, kapı açılınca `syncOwned()` ile pencere açmadan bir kez bağlanıyor;
+sunucu onay kapısı gevşetilmedi. Deno 53 geçti; tam kapı format 567/0,
+analyze temiz, **1963 test geçti** (7 opt-in atlandı).
+Açık: düşük bulgular, pgTAP, StoreKit/Play sandbox, cihaz; migration canlıya
+yalnız onay akışlı sürümden sonra (`PARENTAL_CONSENT.md`).
+
+**2026-11-16 — CONSENT-01a hesap değişimi yarış kapısı:**
+`AccountConsentController` yenileme ve veli e-postası yanıtlarını artık exact
+hesap revizyonuna bağlıyor. Eski hesabın bekleyen yenilemesi yeni hesabın ilk
+yenilemesini bloke etmiyor; eski hesaptan geç dönen veli e-postası sonucu,
+maskeli adresi veya cooldown'ı yeni hesaba yazamıyor. İki hesap-geçişi
+regresyonu eklendi; consent + Premium + koro akışlarında hedefli **32 test
+geçti**. Tam kapı format **567/0**, analyze temiz, **1956 test geçti ve 7
+opt-in test atlandı**. Bu gerçek Supabase/Resend, migration, sandbox veya cihaz
+doğrulaması değildir; dış kapılar açık.
+
+**2026-11-16 — CI-01 + PAY-02a + CONSENT-01 (diamond-dogs tarama kararları):**
+Tarama karnesi `docs/diamond-dogs/` (5 kırmızı alan). Kararlar: ilk kullanıcı
+kendi koro, davetli kapalı beta, opt-in telemetri + crash, Apple/Google girişi,
+push + CI, domain işi donduruldu. Yapılan: dal `origin/ios-kalite-denetimi`'ye
+push'landı (upstream ayarlı). `.github/workflows/quality.yml` (macOS, Flutter
+3.44.4, `quality_check --fetch`) yazıldı; commit'lenmediği için henüz hosted
+run yok. Ödeme Rotori `main`'den taşındı: `in_app_purchase` 3.3.0, iOS
+`premium_monthly`/`premium_yearly`, Play `premium`; `TrainerStore.hasPro`
+yalnız sunucuda doğrulanmış `my_entitlement()`'tan, bellekte. Supabase:
+`20261116120000_subscriptions.sql`, `verify-subscription`, iki bildirim
+fonksiyonu. Veli onayı: `20261116130000_parental_consent.sql`,
+`parent-consent` fonksiyonu, `site/veli-onayi.html`, istemcide yıl seçici /
+13 altı engel / veli e-postası / bekleme ekranı; koro ve satın alma kapıları.
+Kalite kapısı geçti: 1954 test + 7 skip; Deno 51 geçti. **Doğrulanmadı:**
+SQL migration ve pgTAP hiç çalıştırılmadı (Docker kapalı), StoreKit/Play
+sandbox, Resend e-postası, hosted fonksiyonlar, cihaz. Deploy, sır, mağaza
+ürünü yok. `ProPlan.salesEnabled` (yeni, üyelik ekranı satmaz) ve `gateEnabled` kapalı. Migration push'lanınca doğum yılı
+beyan etmemiş mevcut hesaplar koro kuramaz/katılamaz: önce bu istemci
+yayınlanmalı. Gizlilik politikası doğum yılı/veli e-postası/abonelik için
+güncellenmedi; KVKK hukuk görüşü bekliyor. Commit yok.
+
+**2026-11-16 — iOS IPA 1.0.30+30:** `pubspec.yaml` 1.0.29+29 → 1.0.30+30;
+önceki IPA `build/ios/ipa-1.0.29+29/`. Kaynak `74330c8` (PRO-LESSON-01,
+CLAP-MERGE-01, HUM-06a8/a9, ADR-043) + commit'lenmemiş REV-01 belgeleri ve
+SOC-01a dosyaları. Kalite kapısı geçti (1860 test, 7 skip). `flutter build
+ipa --release` exit 0; `build/ios/ipa/Vocalart.ipa` 36950063 byte, SHA-256
+`114f43466fd577b9c6f6d1eba5017921da2eb04e0b4378f4ddafc21cc97b9c9f`.
+`verify_ios_ipa.py` geçti (1.0.30 / 30, imza doğrulandı, ekip L3Z9U2B39K).
+Premium kapısı kapalı. Upload, TestFlight ve fiziksel cihaz denemesi
+yapılmadı; commit/push yok.
+
+**2026-11-16 — REV-01 ek gelir paketleri (yalnız belge):** `PRODUCT_SPEC.md`
+"Ek gelir paketleri" bölümü: Türkiye — (1) kurum lisansı (kurs/dershane/
+güzel sanatlar lisesi, öğrenci başına yıllık, TEACH-01 temeli), (2) yenilenmeyen
+sınav dönemi paketi, (3) Plus tek seferlik eğitimci değerlendirmesi, (4)
+makam/usul paketi; Dünya — (5) ABRSM/Trinity/RCM formatına uygun kulak
+paketleri (marka/içerik kullanmadan, hukuk kontrolü), (6) uluslararası koro
+paketi, (7) aksak ritim paketi. Reklam, ömür boyu satın alma ve lisanslı şarkı
+önerilmedi. Yön ve öncelik; fiyat/ürün/satış kararı değil, talep ölçülmedi.
+Ön koşul PAY-02. Kod değişmedi. Commit yok.
+
+**2026-11-16 — PRICE-01b Premium ₺99 / ₺599,99 ve koro başına paket (yalnız
+belge):** Kullanıcı kararıyla ADR-043 güncellendi: Türkiye vitrininde aylık
+**₺99**, yıllık **₺599,99** (≈ ₺50/ay), 7 gün deneme yalnız yıllıkta. Koro
+paketi Premium'dan ayrı, **koro başına**, şef öder; onaylı koristler ek
+ödemesiz; fiyat pilot sonrası (≈ ₺399/ay/koro yalnız hipotez). Kaba net aylık
+≈ ₺70; ücretli edinimde katkı sıfıra yaklaşır. Kod değişmedi, kapı kapalı,
+mağaza/ödeme yok; TRY basamakları ve vergi doğrulanmadı.
+
+**2026-11-16 — SOC-01a opt-in exact cohort karşılaştırma sınırı:** Yeni
+`peer_comparison.dart`, açık rıza sürümü + UTC karar zamanı + güvenli takma ad
+ile tek bir gerçek ölçümü küçültülmüş contribution'a çevirir. Contribution
+session/target/measurements/errors/timestamp/raw audio taşımaz; skor integer
+baz puana yuvarlanır. Cohort exercise/skill/mod/zorluk/content/scoring/source/
+analyzer alanlarında exact eşleşir. Mock, sentetik, unverified, geçersiz veya
+ölçülmemiş sonuçlar ve **ses aralığı sıralaması** kesin reddedilir. En az 10
+farklı participant+alias yoksa board hiçbir entry açmaz; hazır board skor ve
+alias ile deterministik sıralanır, eşitlik aynı rank'i paylaşır. Gateway gerçek
+hesap/moderasyon/backend yokken fail-closed. **10 yeni test**, result/cohort
+regresyonlarıyla hedefli **23 test geçti**; analyze temiz. Bu yerel preview
+gerçek leaderboard, adil ranking, anti-cheat, kimlik veya yayın kanıtı değildir.
+Tam kapı format **550/0**, analyze temiz, **1860 test geçti ve 7 opt-in test
+atlandı**.
+
+**2026-11-16 — PRICE-01 Premium aylık/yıllık fiyat kararı (yalnız belge):**
+ADR-043: Premium aylık **₺249,99**, yıllık **₺1.499,99** (≈ ₺125/ay, ≈ %50
+indirim), 7 gün ücretsiz deneme yalnız yıllıkta; 3 aylık sınav paketi ilk
+satışta yok, Plus ayrı ve pilot sonrası. Fiyatlar mağaza TRY basamaklarına
+yuvarlanacak (doğrulanmadı); KDV/komisyon varsayımı vergi/mağaza doğrulaması
+ister. Satın alma altyapısı (RevenueCat önerisi vs Supabase doğrulama) karara
+bağlanmadı. Kod değişmedi: fiyat, ürün kimliği, satın alma, hak yok;
+`gateEnabled` kapalı. Sıra: mağaza ürünleri → PAY-02 → üyelik ekranı →
+ADR-042 açıkları → sandbox → kapı. Commit yok.
+
+**2026-11-16 — PRO-LESSON-01 Premium = derslerin devamı (kod + test, kapı
+kapalı):** ADR-042 ile her becerinin ilk basamağı ücretsiz, sonrası Premium.
+Kural `ProPlan`'da (`ProFeature.lessonPath`), kilit `LessonFlow` girişinde,
+açıklama `ProLockScreen`'de; ders listesi ve üyelik sayfası metni güncellendi.
+`ProPlan.gateEnabled = false` değişmedi: **bugün hiçbir şey kilitli değil**.
+13 yeni test; tam kapı format **548/0**, analyze temiz, **1850 test geçti ve
+7 opt-in test atlandı**. Satın alma/fiyat/hak doğrulaması (PAY-01/02) yok;
+kapı onlarsız açılmamalı. Kilitli ekranlar cihazda görülmedi, haftalık kişisel
+program yapılmadı; ücretsiz sınırı kullanıcı onayladı. Commit yok.
+
+**2026-11-16 — TEACH-01a3 bounded yerel sınıf taslak store'u:** Yeni
+`classroom_draft_store.dart`, TEACH-01 görev ve küçültülmüş haftalık rapor
+codec payload'larını yalnız cihaz içi bounded bellekte tutar. Exact
+idempotency replay aynı sonucu verir; aynı anahtarın farklı draft/payload için
+kullanımı ve aynı assignment/report token'ının değiştirilmesi fail-closed.
+Draft/command kapasitesi dolunca eviction yapılmaz. Okuma, çağıranın güncel
+exact membership snapshot'ını ve UTC zamanı ister; sonradan revoke edilmiş,
+süresi bitmiş veya başka üyeliğe ait draft görünmez. Temizleme token'a değil
+class/educator/learner/consent/access dahil exact üyelik kimliğine bağlıdır ve
+draftlarla replay kayıtlarını birlikte kaldırır. **10 yeni store testi**,
+contract+codec regresyonlarıyla hedefli **27 test geçti**; analyze temiz. Bu
+in-memory store için tam kapı format **546/0**, analyze temiz, **1837 test
+geçti ve 7 opt-in test atlandı**. Store durable/encrypted/authenticated
+değildir, publication outbox veya öğretmene teslim kanıtı değildir;
+TEACH-01b dış kapıları açık.
+
+**2026-11-16 — TEACH-01a2 strict sınıf sözleşmesi codec'i:** Yeni
+`classroom_contract_codec.dart`, özel görevi ve privacy-minimized haftalık
+raporu üyelik/izin snapshot'ıyla birlikte şema v1 olarak kodlar. Exact root,
+nested üyelik, payload ve aktivite alanları; UTC kronolojisi; 24 KiB bütçe;
+token, sayaç ve enum doğrulaması restore sırasında fail-closed uygulanır.
+Revocation restore edilir ve görev/rapor anından önceyse payload reddedilir;
+başka üyeliğe bağlı nesne encode edilemez. Başlık, serbest metin, score, hata,
+attempt, timestamp listesi veya ham ses codec sınırını geçmez. Bilinmeyen/eski
+şema sessiz migrate edilmez; hata mesajı kaynak token'ı yansıtmaz. **9 yeni
+codec testi**, sözleşme ve haftalık rapor regresyonlarıyla hedefli **22 test
+geçti**; analyze temiz. Tam kapı format **544/0**, analyze temiz, **1827 test
+geçti ve 7 opt-in test atlandı**. Bu codec authenticated kimlik, şifreleme,
+imza, kalıcı storage, yayın veya teslim kanıtı değildir; TEACH-01b dış kapıları
+açık.
+
+**2026-11-16 — CLAP-MERGE-01 aksak ritim alkışla ritime birleşti (kod +
+test):** Kullanıcı kararıyla Egzersizler'de yalnız "Alkışla ritim" var;
+"Aksak ritim" kartı kaldırıldı (aksak kalıplar alkış merdiveninde). Alkış
+sonucu artık ritim tekrarı/aksak metriklerini gösteriyor (zamanında/kaymış/
+eksik-fazla, yakalama yüzdesi, ölçüm ayrıntısı: sapmalar, deneysel puan,
+dinleme sayısı). Sıra sende ekranına "Bir kez daha dinle" eklendi (tur
+puanlanmadan düşer). Rubrik ve tolerans değişmedi; ±10 ms "zamanında" bandı
+mikrofon alkışı için dar, karar bekliyor. Gerçek cihazda denenmedi; commit yok.
+
+**2026-11-16 — iOS IPA 1.0.29+29:** `pubspec.yaml` 1.0.28+28 → 1.0.29+29;
+önceki IPA `build/ios/ipa-1.0.28+28/`. Kaynak: `ios-kalite-denetimi` dalı
+`3269767` (LESSON-FLOW-02, DESIGN-16) + commit'lenmemiş DESIGN-17/17b
+(tasarım dili, `DeckCard`, nota renkleri, basılabilen kartlar). Derlemeden önce
+kalite kapısı geçti (çalışma ağacında 1817 test, 7 skip). Tanımlar önceki
+derlemenin `Generated.xcconfig` değerinden (beta + SUPABASE_URL/KEY
+publishable); geçici dosya derlemeden sonra silindi. `flutter build ipa
+--release --dart-define-from-file=<…>
+--export-options-plist=build/ios/ExportOptions-1.0.29.plist` exit 0.
+`build/ios/ipa/Vocalart.ipa` 36953413 byte, SHA-256
+`1af3378f6fbac0da509ea26976d58c96e73a545b7cbd5d3576ce1538af6273a3`.
+`verify_ios_ipa.py` geçti (1.0.29 / 29, imza doğrulandı, ekip L3Z9U2B39K).
+Upload, TestFlight ve fiziksel cihaz denemesi yapılmadı; commit/push yok.
+
+**2026-11-18 — DESIGN-20 "Hangisi Do?" tuş ekranı + giriş sayfası + maskot
+yerleşimi (kod + test, cihazda denenmedi):** Kullanıcının görseline göre
+"hangisi" sorusu ortalı hedefli başlık, "Do'yu dinle" hapı (yalnız derste),
+fildişi A/B/C tuş paneli ve "B'yi seç" düğmesiyle yenilendi. Başlarken
+sayfaları maskotlu hero kart, simgeli kartlar ve ipucu satırı aldı; maskot
+`MascotBadge` ile tek ölçüde. Ses aralığı girişi adım kartlarına bölündü;
+çocuk/yaşlı için ağır Türkçe terimler sadeleşti (sezgisel inceleme, gerçek
+kullanıcı testi değil). Ders içi bilgi sayfaları (Anlat, yan yana, ara
+durak) aynı `LessonHero` başlığını kullanır. 1.6x/2.0x yazıda 0 taşma. Tam
+kapı geçti, 1993 test + 7 atlandı. 2026-11-19 (DESIGN-20b, kullanıcı kararı): gövde yazısı
+`TT.body` 13 → 15 pt; 1.0x/1.6x/2.0x turda 0 taşma. DESIGN-21 (kullanıcı seçimi): dinleme düğmesi ilerleme halkalı sarı daire, tüm soru başlıkları ortalı, evet/hayır dersinde hedef çipi sesi çalar ve üst çip satırı sabit. DESIGN-22: üst mod geçişi tek iOS tarzı toggle, Egzersizler araması kaldırıldı; tam kapı 1996 test + 7 atlandı. DESIGN-23: soru başlığında maskot yok; doğru cevapta halka kapanır ve yeşil onay + kıvılcım; ilk denemede üst üste doğrular `StreakChip` ve şeride uçan +1 ile; Alkışla ritimde Dinle → Say → Alkışla şeridi, dört sayım noktası, geçişte yeşil onay ve seri çipi (ölçüm değişmedi; mikrofon algısı cihazda doğrulanmadı). DESIGN-23b: ezgi tekrarı ve ses sayısı da aynı seri çipini kullanır; eski afiş kaldırıldı. **Sınır:** cihaz/VoiceOver,
+gerçek yaş grubu testi ve yeni metinlerin diğer dil çevirileri açık.
+
+**2026-11-18 — DESIGN-19b UX düzeltme notları (kod + test, cihazda
+denenmedi):** Kullanıcının "Harmonia UI/UX düzeltme notları"na göre. Bugün:
+"Bugün N adım" ve adımlar tek çalışma kartında (maskot, süre, adımlar,
+tamamlanma, tek altın düğme); ayrı adım listesi kalktı; seri/hafta kutuları
+tek satır; açıklamalar kısaldı. Gelişim: üstte seviye kartı (seviye, toplam
+XP, kalan XP, maskot, 10 px çubuk, "XP çalışma miktarı, müzikal yetenek
+ölçümü değil"), altında soru/seri/aktif gün, sade 7 gün grafiği, rozet özeti
+(bir kazanılan + sıradaki hedef; kazanma tarihi tutulmadığı için "son" denmez)
+ve `BadgeCollectionScreen`. Yeni "Müzikal beceri haritası": dinleme
+becerilerinde ilk deneme doğruluğu, en az 10 cevap yoksa "Yeterli veri yok"
+(öneri kartıyla aynı eşik; rubrik değişmedi) + taslak ses aralığı. Soru
+ekranında cevaptan sonra küçük maskot: doğruda şarkı, yanlışta kalp. Tam
+kapı: format 0, analyze temiz, 1986 test + 7 atlandı. **Sınır:** notlardaki
+beceri listesi kesik geldi; ritim/ezgi beceri olarak eklenmedi, rozet kazanma
+ve seviye atlama maskot animasyonu eklenmedi, diğer ekranlar sırada.
+
+**2026-11-18 — DESIGN-19 Figma "soft-wink" ilk dilim + MASCOT-02 klipler
+(kod + test, cihazda denenmedi):** Kullanıcı `soft-wink-67389707.figma.site`
+tasarımını istedi, önce birkaç sayfa. Ortak: `TC` kanvas #0E1B33, kart
+#16294A, çizgi #2A4470; göz başlığı (`TT.crumb`, `TT.heroCaps`) mavi #4DA3FF;
+`HeroCard` 120° lacivert→mavi, ince mavi çizgi, 18 köşe; alt çubukta seçili
+sekme altın %12 hap. Yeni kit parçaları `StatTile`, `RowGroup`/`GroupRow`,
+`TintIcon`, `SectionHead`, `PageGlow`. Bugün: tarih + "Merhaba, ad", seri ve
+bu hafta kutuları, maskotlu hero içinde altın ana düğme, "Bugünün adımları"
+gruplu listesi. Gelişim: son 7 gün soru grafiği (dakika ölçülmediği için soru),
+seri/aktif gün kutuları, yuvarlak rozet rafı; "ölçüm değildir" uyarıları
+korundu. MASCOT-02: Harmonia prototip paketinden `02_good_pitch` ve
+`04_listen` eklendi; ses aralığı testinde piyano çalarken dinleme, sırada
+şarkı, eşleşen notada huzurlu dinleme, kaçan notada yüz buruşturma; tek nota
+kartında referans çalarken dinleme, hedef oktavda ölçülünce huzurlu klip.
+Klip yalnız görüntü, skora girmez. Format 0 değişiklik, analyze temiz, tam test
+1986 geçti + 7 atlandı. **Sınır:** Egzersizler, Koro, karşılama ve diğer
+ekranlar henüz Figma'ya çevrilmedi; `DeckCard` sert gölgesi (DESIGN-17 kararı)
+değişmedi; 4 sekmeli gezinme (Koro altta) uygulanmadı; klipler prototip
+(alfa kenarları cihazda denetlenmeli). Commit yok.
+
+**2026-11-18 — DESIGN-18 Okyanus teması + pozlu maskot (kod + test, cihazda
+denenmedi):** Kullanıcı Okyanus paletini ve verdiği 9 pozlu mavi kuşu seçti.
+`TC` belirteçleri koyu laciverte çevrildi, ad ve görevler korundu; altın
+dolgu üstü yazı `TC.onSun`. `GuideBird` pozlu görsel oldu (`MascotPose`,
+`assets/mascot/`), eski çizim yedek. Pozlar: karşılama/Bugün hero (kitap),
+oturum sonu ve ses aralığı sonucu (kupa), ses aralığı girişi (dinleyen),
+rehber köşesi (kalp). Mevcut animasyonlar (alkış, kutlama, nefes, orb, dalga,
+parçacık, açılış) **silinmedi**; yalnız orb ve ışımalar yeni renklere
+uyarlandı. `dart format` 0 değişiklik, analyze temiz; ekran turu 79 kare.
+**Sınır:** Yalnız `trainer` tarafı ve ortak kit elden geçirildi; `lib/features`
+altındaki eski ekranlar ve koro ekranlarının tek tek görsel denetimi yapılmadı,
+elle yazılmış açık renkler kalmış olabilir. Açık tema yok. Pozlar tek üretimden
+kesildi (kenar kalıntısı olabilir; "defter" pozu temiz kesilemediği için
+kullanılmadı). Maskotun nefes, koro ve gelişim ekranlarındaki pozları ve
+Flutter animasyonları (zıplama, sallanma, kalp atışı) **henüz yok**; HTML
+denemesi `design-exports/yeni-karakter/`. Cihaz, VoiceOver ve kontrast ölçümü
+yapılmadı.
+  Ek (DESIGN-18b): Nefes başlığına `nefes`/`kupa`, Gelişim seviye kartına
+  `buyume` pozu eklendi; analyze temiz, `test/trainer` geçti. Koro ekranları
+  ve Flutter hareketleri hâlâ yok.
+  Ek (DESIGN-18c): `LiveMascot` sonlu zıplama/sallanma/kalp atışı; Koro
+  merkezi kartları poz aldı. Tam test geçti; cihaz/görsel ayar yok,
+  `lib/choir` ekranları değişmedi.
+
+**2026-11-16 — DESIGN-17b dokunulabilen kartlar deste kartı (kod + test):**
+Kullanıcı kararıyla (sert gölge yalnız basılabilen kartta) `onTap` verilen
+`AppCard` artık `DeckCard` çiziyor: Egzersizler ve Gelişim kategori satırları,
+Hızlı egzersizler, beceri yolunda açık dersler ve ara duraklar, koro
+satırları, ders içi çalma kartları gölgeli ve basılınca iniyor; kilitli
+dersler ve durum kartları düz. Seçim satırları ve cevap seçenekleri
+(onboarding hedef/koro/seviye, "Kaç ses duyuyorsun?", sesle tanıma A/B/C)
+`lift: false` ile düz kaldı. `DeckCard` anlamsal düğümü `AppCard` kalıbına
+çekildi (`MergeSemantics` yerine kapsayıcı düğüm): kart metniyle tek düğme,
+içindeki `BigButton` ayrı düğüm. `deck_card_test` 5 → 7. Doğrulama:
+`dart tool/quality_check.dart` format/analyze temiz; çalışma ağacında
+**1817 test geçti, 7 opt-in atlandı** (başka oturumun commit'lenmemiş 21
+testi dahil). Kişisel tur (78 kare) ve ilk kez koro turu (45 kare) gözle
+incelendi; palet kalıntısı ya da okunmayan yazı yok. Açık: hızlı dokunuşta
+iniş görünmeyebilir ve InkWell dalgası kalktı (cihazda denenecek); Ayarlar
+satırları gölgesiz (ayrı karar). Commit/push yok.
+
+**2026-11-16 — DESIGN-17 tasarım dili belgesi ve kit eklemeleri (kod + test):**
+Kullanıcı isteğiyle "kart destesi" dili `docs/DESIGN_LANGUAGE.md` olarak
+yazıldı: tek metafor (her ses bir kart), renk görevleri tablosu, durum kartı /
+deste kartı ayrımı, liste kuralı, yazı, düğmeler, nota renkleri, beş ekran
+kalıbı ve bugün kurala uymayan yerlerin ayrı listesi. Kit: yeni `DeckCard`
+(sert kum gölgesi üstünde, basılıyken gölgesine iner; kutu yüksekliği
+değişmez; azaltılmış harekette anlık; ekran okuyucuda metniyle tek düğme;
+eylemsizken buton değil) ve `TC.notes`
+(Do–Si yedi renk; karşılamadaki `noteTileColors` artık buradan okur). Nota
+renkleri soru seçeneklerine ve soru klavyesine bağlanmadı; belgeye yasak
+olarak yazıldı. `AppCard` renkli kart gölgelerindeki eski palet sabitleri
+kaldırıldı; kit'teki DM Serif/Inter/lime/Figma açıklamaları düzeltildi.
+Karşılama başlığı elle yazılmış DM Serif yerine `TT.serifTitle` (Manrope).
+`DeckCard` henüz hiçbir ekranda kullanılmıyor. Kullanıcı kararı (2026-11-16):
+sert gölge yalnız basılabilen kartta, durum kartı gölgesiz; DESIGN-16'daki
+"gölgeli beyaz kartlar" ifadesinin yerine geçer. Dokunulabilen satırların
+`DeckCard`'a taşınması sıradaki iş (belge §9). Yeni testler:
+`deck_card_test` (5; ekran okuyucuda tek düğme dahil) ve `TOUR_DIR` ile kapılı `design_language_sheet_test`
+(iki PNG vitrin). Doğrulama: `dart tool/quality_check.dart` format/analyze
+temiz; çalışma ağacında **1815 test geçti, 7 opt-in atlandı** (başka oturumun
+commit'lenmemiş 21 testi dahil). Ekran turunda yalnız karşılama karesi
+değişti; 23/25/27/28/48 iki aynı kod koşusunda da farklı çıkıyor (zaman ya da
+animasyon kaynaklı, bu işle ilgisiz). Referans tuvali bu oturumdan
+okunamadı; belge kod ve turdan türetildi. Cihaz, karanlık mod, büyük yazı,
+İngilizce bakılmadı. Commit/push yok.
+
+**2026-11-16 — DESIGN-16 "kart destesi" görsel dili (kod + test):** Kullanıcı
+kararıyla (tasarım 3 · Kart destesi) tüm uygulama yeni palete geçti: krem
+zemin (#FFF6E5), canlı mor (#6C3BFF) hero ve birincil düğmeler, sarı çağrı
+düğmesi (#FFE14D, mürekkep yazı), turuncu tur ilerlemesi, kum rengi sert
+gölgeli beyaz kartlar, başlıklarda Manrope ExtraBold. `kit.dart` (TC renkleri,
+TT başlıkları, ProgressBar, AppCard), soru ekranı (dinleme düğmesi deste
+üstünde ses kartı, turuncu ilerleme şeridi, seçenek düğmeleri), Bugün ve
+Ayarlar yenilendi. Bugün üst geçişi krem → sarı yerine düz krem: "yatay"
+erişilebilirlik profilinde alt başlık kontrastı 1.01'e düşüyordu. `lib/trainer`
+ve `lib/choir` içindeki eski pastel elle renkler belirtece bağlandı: yeni
+`TC.deckFills` (lavanta/mercan/sarı) Egzersizler, Gelişim ve Bugün adım
+kutularında; yeni `TC.greenSoft` tamamlanan ders ve hazır kayıt bandında;
+`TC.heroMuted`, `TC.coralSoft`, `TC.line`, `TC.ink`, `TC.teal`, `TC.primarySoft`
+diğer yerlerde. Maskot, küre, alkış sahnesi gibi çizim renklerine dokunulmadı.
+Doğrulama: `dart tool/quality_check.dart` format/analyze temiz, **1789 test geçti, 6 opt-in atlandı** (commit içeriği tek başına; çalışma ağacında başka oturumun commit'lenmemiş 21 testiyle 1810);
+ekran turu (78 kare, 0 atlanan adım) üretildi ve gözle bakıldı. Açık: cihazda
+denenmedi; karanlık mod, büyük yazı ve İngilizce düzen bakılmadı; koro (şef)
+ekranları turda yok, yalnız testleri geçti; eğitimci/kullanıcı onayı yok.
+Ölçüm, tolerans ve `ProPlan.gateEnabled` değişmedi. Commit/push yok.
+
+**2026-11-15 — TEACH-01a izinli özel sınıf sözleşmesi:** Yeni
+`classroom_contract.dart`, sınıf/öğretmen/öğrenci bağını açık consent sürümü ve
+zaman sınırlı erişimle kurar. Görev yalnız exact aktif üyelikte tek öğrenci +
+tek mevcut egzersiz ID'sine bağlanır; serbest metin, puan veya ses taşımaz.
+Haftalık sınıf snapshot'ı mevcut yerel aktivite raporundan yalnız aktif gün,
+geçerli/eksik tur, önceki hafta karşılaştırması ve egzersiz ID/tur sayısını
+alır; başlık, attempt, skor, hata, timestamp ve ham ses paylaşmaz. Revocation
+görev görünürlüğünü ve yeni raporu kapatır; gateway gerçek auth/RBAC, consent
+audit ve backend yokken fail-closed. **8 yeni sözleşme testi**, haftalık rapor
+regresyonlarıyla hedefli **13 test geçti**; analyze temiz. Bu sınıf kodu,
+hesap, yayın veya gerçek öğretmen paneli değildir. Tam kapı format **540/0**,
+analyze temiz, **1810 test geçti ve 6 opt-in test atlandı**; pilot ve backend
+kapıları açıktır.
+
+**2026-11-15 — LESSON-FLOW-02 ders girişi sadeleşti, soru ekranı yenilendi
+(kod + test):** Kullanıcı kararıyla kulak derslerinde (nota, aralık, akor,
+dizi, akor yürüyüşü) özet → Dinle → Söyle ekranları kalktı; ders doğrudan
+ilk soruyla açılır. Sorunun üstünde dersin sesleri "dokun, dinle" çipleri
+olarak durur; "Anlat" (eski Dinle sayfaları) ve "Söyle" (isteğe bağlı,
+puansız ses kontrolü) çipleri tur çalışırken üstte açılır, "Sorulara dön"
+ile kapanır ve tur kaldığı yerden sürer. Tanıtım düğümü (slaytlar) ve
+kapıların tek özet ekranı (12/20 soru, %80) aynı kaldı. Ders turu 10 →
+**8 / 6 / 5 soru** (yeni başlayan / biraz biliyorum / deneyimli; seviye
+belirtilmemişse 8); ara durak 12 ve final 20 değişmedi. Soru ekranı: derinlikli
+dinleme küresi ve haleler, alta doğru renk geçişi, yumuşak gölgeli seçenekler,
+yanlışta "Farkı dinle" kartı (kıyas zaten vardı, görünümü yenilendi). Kalite
+kapısı format/analyze temiz, **1802 test geçti, 6 opt-in atlandı**; ekran
+turu görüntüleriyle bakıldı. Açık: cihazda denenmedi; derste çiplerle sesleri
+dinleyebilmek ilk-deneme kanıtını kolaylaştırır (yardım olarak ayrı
+işaretlenmiyor); 5 soruda tek yanlış %80 sınırındadır; eğitimci onayı yok.
+Commit/push yok.
+
+**2026-11-15 — HUM-06a9 yerel vaka geçiş sürekliliği:** Snapshot store artık
+boş yerel geçmişi yalnız ilk triage snapshot'ıyla başlatır ve sonraki yazılarda
+domain durum makinesinin izin verdiği tek adımlı geçişleri zorunlu tutar.
+Restore edilmiş fakat ara durumu atlayan snapshot'lar, terminal vakayı yeniden
+açma ve rerecord isteği dışında kayıt token/revision değiştirme fail-closed;
+meşru rerecord ve aynı durumdaki deadline uzatma korunur. Store testleri **8 →
+13**, human-review hedefli testler **31 → 36**. Tam kapı format **537/0**,
+analyze temiz, **1800 test geçti ve 6 opt-in test atlandı**. Bu local geçmiş
+doğrulaması authenticated audit trail veya backend revocation değildir;
+HUM-06b açık.
+
+**2026-11-15 — HUM-06a8 revision/idempotency kontrollü yerel vaka store'u:**
+Yeni `LocalHumanReviewCaseSnapshotStore`, strict codec snapshot'larını bounded
+bellekte tutar. İlk yazma revision 0 bekler; güncelleme mevcut revision'ı exact
+eşleştirir, böylece eski yazar yeni vakayı ezemez. Exact idempotency replay ilk
+sonucunu döndürür ve son durumu geri almaz; aynı anahtarın başka payload/vaka
+için kullanımı, kimlik değişimi, gerileyen kayıt revision'ı/zaman ve kapasite
+aşımı fail-closed. **8 yeni store testi**, human-review hedefli **31 test**
+geçti. Tam kapı format **537/0**, analyze temiz, **1795 test geçti ve 6 opt-in
+test atlandı**. Store kalıcı, şifreli, çok süreçli veya authenticated değildir;
+gerçek transaction/audit/RBAC backend'i HUM-06b kapısıdır.
+
+**2026-11-15 — iOS IPA 1.0.28+28:** `pubspec.yaml` 1.0.27+27 → 1.0.28+28;
+önceki IPA `build/ios/ipa-1.0.27+27/`. Kaynak: `ios-kalite-denetimi` dalı,
+commit `f59acde` (RHY-LADDER-01/02, MEL-LADDER-02, NAV-AREAS-01, PRO-01
+kapalı, açılış bilgisi). Derlemeden önce kalite kapısı geçti (1787 test, 6
+skip). `flutter build ipa --release --dart-define-from-file=<beta +
+SUPABASE_URL/KEY publishable> --export-options-plist=build/ios/ExportOptions-1.0.28.plist`
+exit 0; tanım dosyası geçiciydi ve derlemeden sonra silindi.
+`build/ios/ipa/Vocalart.ipa` 36943680 byte, SHA-256
+`2b38650d0c3217dc18704812fc6bca847b97c17295dd8eded7d016961c8f450b`.
+`verify_ios_ipa.py` geçti. Upload, TestFlight ve fiziksel cihaz denemesi
+yapılmadı; push yok.
+
+**2026-11-15 — PRO-01 konumlandırma kararı ve ücretsiz/Pro sınırı (karar +
+kapalı kod):** Kullanıcı kararı: ürün genel "şarkı söyleme uygulaması" değil
+**konservatuvar/yetenek sınavına hazırlık** olarak konumlanır; Pro bu içerik
+etrafında kurulur, genel kulak eğitimi ve günlük alışkanlık ücretsiz kalır,
+koro ayrı (koro başına) paket olur. Gerekçe aynı günkü rakip taraması:
+Simply/Yousician lisanslı şarkı kütüphanesi satıyor, kulak uygulamaları
+ücretsiz ya da birkaç dolarlık tek ödeme, Türkiye sınav formatına birebir
+uyan mağaza uygulaması aramada çıkmadı (tek arama; fiyatlar çoğunlukla
+üçüncü taraf kaynak, TR mağaza fiyatları doğrulanmadı). Sınır
+`lib/trainer/domain/pro_plan.dart` içinde: ücretsiz ritim 1–7 (noktalı),
+ezgi 1–6; Pro ritim 8–20, ezgi 7–14, konservatuvar denemesi, 2/3/4 sesli
+tekrar, ayrıntılı gelişim. `ProPlan.gateEnabled = false`: **hiçbir şey
+kilitli değil**, ekranlara bağlanmadı. Kalite kapısı temiz, **1787 test
+geçti, 6 opt-in atlandı**. Sıra: (1) akor kayıtları + reviewed manifest,
+(2) eğitimci onayı, (3) kullanıcı yetkisiyle ödeme/mağaza ürünü, (4) kilit
+arayüzü. Açık: fiyat (konuşulan aralık yıllık ₺1.200–1.500, aylık ₺199–249,
+olası 3 aylık sınav paketi — karar değil), satın alma altyapısı, hukuk/vergi,
+koro paketi fiyatı. Canlı ödeme ve mağaza işlemi ayrı kullanıcı yetkisi ister.
+
+**2026-11-15 — MEL-LADDER-02 ezgi 6–8 nota (kod + test):** Kullanıcı kararıyla
+`DiagnosticMelodyReference` sınırı 3–5 → **3–8 nota**
+(`maxNotes = 8`). Ezgi tekrarı 10 → **14 seviye**: altı ses adım adım, altı
+ses atlamalı, yedi ses, sekiz ses (majör/minör gam ve cümleler; hepsi ≤ 1
+oktav). 6–8 notalı ezgide dinleme penceresi 8 → 9 sn (referans en çok 6,4 sn;
+analizörün 10 sn kayıt sınırının altında). Hizalama, tolerans ve geçme
+çizgisi değişmedi. Kalite kapısı format/analyze temiz, **1785 test geçti, 6
+opt-in atlandı**. Açık: 6–8 notalı ezgi gerçek mikrofon/insan sesiyle
+denenmedi (segmentleme uzun cümlede sınanmadı, 9 sn yeter mi bilinmiyor);
+8 notalı grafikte nota etiketlerinin sıkışması görsel kontrol edilmedi;
+taslak içerik, eğitimci onayı yok. Commit/push yok.
+
+**2026-11-15 — RHY-LADDER-02 usta turu (kod + test):** Ritim merdiveni 13 →
+**20 seviye**. 16 vuruşluk seviyeden sonra 7 "Usta" seviyesi gelir: yine
+10 → 16 vuruş, daha çok senkoplu giriş, noktasız ve **tek dinleme**
+(`maxReferencePlays: 1`). Ölçüm, pencereler ve geçme çizgisi noktasız
+seviyelerle aynıdır. Ezgi tekrarı 10 seviyede kaldı: ölçüm altyapısı 3–5
+nota kabul ediyor; 6–8 notalı ezgiler bu sınırı değiştirmeyi gerektirir
+(kullanıcı kararı bekliyor). Kalite kapısı format/analyze temiz, **1784 test
+geçti, 6 opt-in atlandı**. Açık: cihaz denemesi ve eğitimci onayı yok;
+Pro/ücretli katman için yalnız öneri konuşuldu, kod, fiyat ya da ödeme yok.
+
+**2026-11-15 — NAV-AREAS-01 Egzersizler ana alanları (kod + test):** Kullanıcı
+kararıyla Egzersizler sekmesindeki altı filtre (Isınma/Kulak/Ses/Ritim/Çok
+sesli) üç ana alana indirildi: **Ses Akademisi** (nefes, ses aralığı testi,
+dinle ve söyle), **Kulak ve Solfej** (nota/aralık/akor/dizi/akor yürüyüşü
+dersleri, kaç ses, ezgi tekrarı, ritim/alkış/aksak) ve **Sınav Hazırlık**
+(konservatuvar denemesi, 2/3/4 sesli tekrar). "Tümü" görünümü artık alan
+başlıklarıyla bloklara ayrılır; bitmemiş çalışmalar yine en altta
+Laboratuvar'dadır. Koro kendi uygulama modunda kalır, bu ekranda listelenmez.
+Yalnız gruplama değişti; hiçbir egzersiz, ölçüm ya da etiket değişmedi.
+Kalite kapısı format/analyze temiz, **1784 test geçti, 6 opt-in atlandı**.
+Açık: cihazda/ekran görüntüsünde görsel kontrol yapılmadı (uzun çip
+etiketleri, İngilizce, büyük yazı); Ana sayfa ve Gelişim sekmeleri bu
+alanlara göre yeniden düzenlenmedi. Commit/push yok.
+
+**2026-11-15 — RHY-LADDER-01 ritim merdiveni, ezgi seviyeleri, açılış ekranı
+(kod + test):** Kullanıcı kararıyla "Ritim tekrarı" (Egzersizler → Ritim)
+artık `rhythmLadderPatterns` ile 13 seviyedir: her seviyede bir vuruş artar,
+4 → 16 vuruş, hepsi 80 BPM. İlk 7 seviyede (≤ 10 vuruş) noktalar görünür;
+11–16 vuruşta dinlerken/dokunurken ekran boştur, sonuçta karşılaştırma yine
+çizilir. Noktasız seviyelerde pencereler biraz geniştir (eşleşme 160 → 180
+ms, zamanında 50 → 65 ms; sonuçta `beatsHidden` + kullanılan pencereler
+saklanır). Geçiş ölçütü yüzde: yakalanan vuruş / (referans + fazla vuruş);
+çizgi Ayarlar'daki başarı çizgisidir (`passPercent`), noktasız seviyede 10
+puan düşük (en az %60). Tek geçen deneme sonraki seviyeyi açar; alttaki
+düğme "Sonraki seviye" olur ve basınca yeni referans kendiliğinden çalar
+(eski hata: son desende yalnız "Tekrar dinle ve dene" kalıyordu). Ulaşılan
+seviye `TrainerStore.rhythmEchoLevel` ile saklanır. Aksak ritim ve eski
+uygulama yolu (iki temiz deneme ölçütü) değişmedi. "Ezgi tekrarı" 6 → 10
+seviye (kromatik, makam rengi, uzak atlama, yön değiştiren; hepsi 5 nota,
+≤ 1 oktav). Gerçek uygulamada açılışta `LaunchSplash`: 28 maddelik
+"Biliyor muydunuz?" listesinden bir bilgi, ~2,8 sn, dokununca geçer (test
+enjekte edilen store'da kapalı). `dart tool/quality_check.dart`
+format/analyze temiz, **1784 test geçti, 6 opt-in atlandı**. Açık: cihazda
+deneme yapılmadı (dokunma zamanlaması, 16 vuruşun süresi, açılış ekranı
+görünümü); yeni desenler ve ezgiler taslaktır, eğitimci onayı yok; noktasız
+pencereler ve %10 indirim kullanıcı isteğiyle seçilmiş başlangıç değerleridir,
+benchmark yok; bilgi maddeleri eğitimci/editör gözünden geçmedi. Commit/push
+yok.
+
+**2026-11-15 — HUM-06a7 teslim erişim sürekliliği:** Yetkili yorumun
+`authoredAt` zamanı erişim içindeyken teslimin daha sonra yapılabildiği boşluk
+kapatıldı. `HumanReviewServiceCase.deliver`, teslim anında atamanın başlamış,
+henüz sona ermemiş ve iptal edilmemiş olmasını zorunlu tutar; strict snapshot
+restore da erişim sonu/iptal sonrası teslim kanıtını reddeder. Erişim sonu,
+iptal ve bozuk delivered snapshot senaryolarıyla hedefli **23 test geçti**.
+Tam kapı format **528/0**, analyze temiz, **1772 test geçti ve 6 opt-in test
+atlandı**. Bu yerel zaman bağı backend revocation propagation, auth/RBAC,
+trusted persistence, gerçek teslim veya insan yazarlığı kanıtı değildir.
+
+**2026-11-15 — EXAM-SIM-01 konservatuvar denemesi (kod + test) ve akor kayıt
+listesi:** Egzersizler sekmesine `lib_mock_exam` kartı ve
+`lib/trainer/exam/` eklendi. `MockExamScreen` jüri sırasıyla 7 istasyon
+gösterir: tek ses, iki/üç/dört ses, ezgi tekrarı, ritim tekrarı, eser
+seslendirme. Tek ses, ezgi ve ritim mevcut ekranları açar
+(`onRoundFinished`; `SingleToneSessionScreen`'e aynı kanca eklendi). Eser
+istasyonu süre tutar ve öz gözlem işaretletir; kayıt/ölçüm yok. İki/üç/dört
+ses istasyonları "KAYIT BEKLENİYOR" ile kapalıdır; sentetik yedek yok. Deneme
+**not/puan vermez**, yalnız "yapıldı/atlandı" durumu tutar; sonuç saklanmaz,
+XP/seri/ustalık/history'ye yazılmaz. Kaydedilecek 58 akorun önerisi:
+`docs/product/AKOR_KAYIT_LISTESI_2026-11-15.md`. `dart tool/quality_check.dart`
+format/analyze temiz, **1770 test geçti, 6 opt-in atlandı**. Açık: kullanıcı
+piyano kayıtları ve reviewed manifest, eğitimci onayı (liste ve istasyon
+sırası), jüri rubriği/puanlama kararı, tek ses ve ezgi istasyonlarının
+cihazda denenmesi (testte yalnız eser istasyonu ve kapalı istasyonlar
+yüründü), İngilizce/karanlık mod/büyük yazı görsel kontrolü. Commit/push yok.
+
+**2026-11-15 — HUM-06a6 strict vaka snapshot sınırı:**
+`HumanReviewServiceCaseCodec`, vaka durumunu sürümlü ve 16 KiB sınırında JSON
+olarak taşır; unknown/eksik alan, yanlış scalar/enum/UTC, bozuk kronoloji,
+status ile uyuşmayan atama/teslim/reason ve kayıt token'ı kopukluğu fail-closed
+reddedilir. Restore işlemi domain invariant'larını yeniden kurar; parse
+hataları öğrenci/kayıt içeriğini hata metnine taşımaz. Storage gateway'i
+trusted backend yokken kapalıdır. Codec + operasyon hedefli **21 test geçti**;
+tam kapı format **525/0**, analyze temiz, **1766 test geçti ve 6 opt-in test
+atlandı**.
+Bu paket şifreleme, imza/content hash, auth/RBAC, gerçek persistence/audit,
+storage revoke/delete veya insan yazarlığı kanıtı değildir.
+
+**2026-11-15 — iOS IPA 1.0.27+27:** `pubspec.yaml` 1.0.26+26 → 1.0.27+27; önceki IPA `build/ios/ipa-1.0.26+26/`. Kaynak: `ios-kalite-denetimi` dalı (DESIGN-15k–15n dahil). Derlemeden önce `dart tool/quality_check.dart` geçti (1759 test, 6 skip). `flutter build ipa --release --dart-define-from-file=<beta + SUPABASE_URL/KEY publishable> --export-options-plist=build/ios/ExportOptions-1.0.27.plist` exit 0; tanım dosyası geçiciydi ve derlemeden sonra silindi. `build/ios/ipa/Vocalart.ipa` 36907187 byte, SHA-256 `c9b149ddac99711692d6f47ddefc5c565233b5f76bc749524b5009f3e6bf1614`. `verify_ios_ipa.py`: geçti — 1.0.27 (27), imza doğrulandı, ekip L3Z9U2B39K. Upload, TestFlight ve fiziksel cihaz denemesi yapılmadı.
+
+**2026-11-15 — DESIGN-15n sıralama satırında sağdaki değer seçili sıralamayı izler (kod + test):** Ses aralığı sıralamasında sağdaki serif değer ve altındaki etiket artık seçili sıralamaya göre değişir: Eşleşme → puan, Genişlik → yarım ses sayısı, En tiz → en tiz nota, En pes → en pes nota. Sağda gösterilen bilgi alt satırdan çıkar; eşleşme dışı sıralamalarda "Eşleşme N" alt satıra geri gelir (`rangeScoreLabel` geri eklendi). `range_board_test` sağdaki değeri iki sıralamada doğruluyor. Doğrulama: `dart tool/quality_check.dart` format/analyze temiz, **1759 test geçti, 6 opt-in atlandı**; koro turu 33 ve 35 gözle görüldü. Sınırlar DESIGN-15k ile aynı (cihaz, karanlık mod, büyük yazı, İngilizce bakılmadı).
+
+**2026-11-15 — DESIGN-15m sıralama satırı (kod + test):** Kullanıcı isteğiyle Ses aralığı sıralaması satırı Figma 89'a göre düzenlendi: solda DM Serif sıra numarası (birinci mor), ortada ad ve parti · aralık · yarım ses, sağda serif eşleşme puanı ve altında "Eşleşme" etiketi. `ChoirRow` yeni `leading` parametresi aldı; başlık artık "1. Ece" değil yalnız ad, puan alt satırdan sağa taşındı; kullanılmayan `rangeScoreLabel` silindi. `range_board_test` sıra numarasını satır içinde ayrı metin olarak bekliyor. Doğrulama: `dart tool/quality_check.dart` format/analyze temiz, **1759 test geçti, 6 opt-in atlandı**; koro ekran turu 33, 35, 36 gözle görüldü. Sınır: sağdaki değer her sıralamada eşleşme puanıdır; "Genişlik / En tiz / En pes" sıralamasında sıralama ölçütü alt satırda kalır. Simülatör/gerçek cihaz, karanlık mod, büyük yazı, İngilizce düzen bakılmadı. Push/deploy yok.
+
+**2026-11-15 — DESIGN-15l denetimde ertelenen üç görsel fark (kod + test):** Kullanıcı isteğiyle DESIGN-15k'da bilerek bırakılanlar giderildi. (1) Kaynaklar arama kutusu diğer koro alanları gibi ince çerçeveli (çerçevesiz geçersiz kılma kaldırıldı). (2) Yeni `TT.serifTitle` (DM Serif 30): onboarding sonucu "Planın kuruldu" ve ders akışı başlıkları (tanıtım slaytı, ders özeti, dinle, söyle; `lesson_flow.dart` 5 başlık) sınav sorusu ve onboarding sorularıyla aynı serif. (3) Lig hedef kartında büyük "27 / 40"ın altındaki "27 / 40 gün" tekrarı kaldırıldı; kullanılmayan `leagueProgress` metni silindi, `league_test` büyük sayıyı bekliyor. Doğrulama: `dart tool/quality_check.dart` format/analyze temiz, **1759 test geçti, 6 opt-in atlandı**; ekran turu yeniden üretildi (0 atlanan adım) ve değişen 7 kare gözle görüldü. Sınırlar DESIGN-15k ile aynı: simülatör/gerçek cihaz, karanlık mod, büyük yazı, İngilizce düzen bakılmadı. Hâlâ dokunulmadı: sıralama satırında serif sıra/sağ skor (başlık metnine bağlı testler). Push/deploy yok.
+
+**2026-11-15 — DESIGN-15k tasarım sonrası ekran denetimi (kod + test):** İki ekran turu (kişisel 79, koro 45 kare) güncel kodla üretildi ve her kare tek tek gözle incelendi. Giderilenler: (1) Ayarlar satırlarında değer metni gevşek flex olduğu için başlık sıkışıyor ("Çalışma aralığım", "Premium ve Plus", "Araştırma ölçümü" iki satıra kırılıyordu) ve ok kutusu sağ kenara yaslanmıyordu; değer artık 150 dp ile sınırlı, ok sağda hizalı. (2) `OptionChip` seçilmemiş hâli beyaz kart üstünde görünmüyordu (şef "Bu ana geri bildirim ekle" sayfası); ince çerçeve eklendi. (3) Ses aralığı sıralaması ve Festivaller filtre çipleri eski hap/patlıcan stilindeydi; tema `chipTheme` yeni mor r16 stile alındı. (4) Material `Switch` seçili rengi yeşildi (Lig, festival hatırlatması, metronom), Ayarlar'daki mor anahtarla aynı oldu. (5) Festival kartında "Resmî sayfayı aç" soluk metin bağlantısıydı; lavanta `SoftButton` oldu. (6) Beceri istatistiğinde etiket sütunu dardı ("Dominant 7'li" çubuğa değiyor, "Yarım eksik 7'li" kırılıyordu); 96 → 124 dp. (7) Kayıt hazırlığı hero başlığı "Tek telefon yeter." diğer hero başlıkları gibi DM Serif. (8) Kişisel ekran turu bayattı: tanıtım üç slayt olduğu ve sekme dokunuşu sayfayı kaydırdığı için ders içi ekranlar ve Ayarlar seçim sayfaları hiç yakalanmıyordu (10 adım atlanıyordu); tur onarıldı, 0 atlanan adım, bu kareler de incelendi. Doğrulama: `dart tool/quality_check.dart` format/analyze temiz, **1759 test geçti, 6 opt-in atlandı**; düzeltilen ekranlar yeniden üretilen tur karelerinde görüldü. Sınırlar: denetim test ortamı karelerinde yapıldı (♭/♯ kutu görünümü test fontu kaynaklı, bilinen); simülatör/gerçek cihaz, karanlık mod, büyük yazı ve İngilizce düzen bu turda bakılmadı; Figma kareleriyle yeniden piksel karşılaştırması yapılmadı. Bilerek dokunulmadı: Kaynaklar arama kutusunun çerçevesiz oluşu, "Planın kuruldu" ve ders tanıtım başlıklarının sans kalması, Lig hero'sunda "27 / 40 gün" tekrarı, sıralama satırında serif sıra/sağ skor (önceki karar). Commit/push/deploy yok.
+
+**2026-11-14 — STRAT-03 Faz 6.3 festival son tarihi hatırlatması (kod + test) ve döngü sonu:**
+Festival kartında başvurusu açık çağrılar için "Hatırlatma" anahtarı: açıkken
+son tarihten 30, 7 ve 1 gün önce, kullanıcının hatırlatma saatinde yerel
+bildirim planlanır (`ReminderKind.festival`, `festivalReminders`). Aynı gün iki
+bildirim gitmez (festival o günün diğer mesajının yerine geçer), en fazla 6
+festival hatırlatması (platform sınırı 16). İzlenenler yalnız cihazda
+(`ChoirStore.watchedFestivals`); plan uygulama arka plana geçince kurulur ve
+yalnız Ayarlar'da bildirimler açıksa çalışır. Push, yeni izin ya da sunucu yok.
+Kalite kapısı: format 523/0, analyze temiz, **1759 test geçti, 6 opt-in skip**
+(4 yeni). Gerçek cihazda bildirim denenmedi.
+**STRAT-03 döngüsü burada durdu: kodla yapılabilecek işler bitti.** Açık
+kalanlar dış yetki/karar ister: 1.5 davet bağlantısı (alan adı, AASA,
+assetlinks); 2.2 değişkenli metinler (çeviri kararı K8 ile anlamlı); 2.4
+sunucu bölgesi (K6); 2.5 analitik yüklemesi; 2.6 push (APNs/FCM); 3.1 gerçek
+cihaz kabulü; dört yeni migration'ın (`range_results`, `festivals`,
+`coach_quota`, `choir_league`) ve `coach` fonksiyonunun uzağa deploy'u; 4.1
+model seçimi ve ücretli değerlendirme (K7); 4.3 koçun ekrana bağlanması (deploy
+sonrası); 5b küresel lig (K9, yaş kapısı, moderasyon); festival kayıtlarının
+resmî sayfadan doğrulanması (K10); Faz 7 ödeme (yeni bağımlılık, hukuk, canlı
+ödeme yetkisi, K11); Faz 8 çeviri ve yayın. Commit yok.
+
+**2026-11-14 — STRAT-03 Faz 5a haftalık koro ligi (kod + test; migration yalnız yerelde):**
+Koro sayfasında "Haftalık koro ligi". Şef ligi açar/kapatır ve haftalık ortak
+hedefi (çalışma günü, 10'ar adım) belirler. Korist, cihazındaki kayıttan
+hesaplanan haftasını görür ("Bu hafta 4 gün çalıştın · ilk deneme doğruluğu
+75/100") ve isterse "Haftamı koroyla paylaş" der; çalışma günü = o gün en az
+bir egzersiz cevaplanmış gün, doğruluk = haftanın dinleme sorularında ilk
+deneme oranı. Ekranda: ortak hedef ilerleme çubuğu, partiler arası lig
+(paylaşanların ortalama günü), "Haftanın sopranosu/altosu/tenoru/bası" (en çok
+gün, eşitlikte doğruluk; partide en az iki paylaşan ve en az bir gün gerekir).
+Görünürlük aralık sıralamasıyla aynı: şef hepsini, korist kendi haftasını
+paylaşınca diğerlerini görür; "Ligden çık" raporları siler; sunucu yalnız bu
+ve geçen haftayı kabul eder. Sunucu: `20261114120300_choir_league.sql`
+(`choir_league`, `practice_weeks`, `set_league`, `report_week`,
+`leave_league`, üyelikte temizlik). Kanıt: yerel pgTAP **146/146** (12 yeni);
+kalite kapısı format 522/0, analyze temiz, **1755 test geçti, 6 opt-in skip**
+(6 yeni). Sınırlar: migration **uzağa uygulanmadı**; rapor elle gönderilir
+(otomatik haftalık gönderim yok); değerler cihazda hesaplanır, sunucu
+doğrulayamaz; cihazdaki koroda yalnız kişi görür; ses kalitesi ölçmez.
+Faz 5b (küresel lig) K9 kararı, hesap/yaş kapısı/moderasyon bekliyor. Commit yok.
+
+**2026-11-14 — STRAT-03 Faz 4 AI koç geçidi (kod + test; deploy ve ücretli çağrı yok):**
+Yeni Edge Function `coach` (`supabase/functions/coach`, çekirdek
+`_shared/coach_core.ts`): oturum zorunlu; girdi yalnız `CoachInput` yükünün
+tam şekli (serbest metin, fazla alan, 0–100 dışı değer → 400); günlük kota
+(`coach_usage` + yalnız service role'ün çağırabildiği `_coach_take`,
+varsayılan 3); model yanıtı uygulamadaki doğrulayıcıyla aynı kurallarla
+denetlenir (skor alanı, izinsiz egzersiz, 280+ karakter, yüzde/hazırlık/
+garanti/sağlık/eğitimci taklidi, geçersiz ölçümde övgü → 502). Günlüğe
+yalnız kendi durum satırımız yazılır (anahtar sızmaz). `OPENAI_API_KEY` ya da
+`COACH_MODEL` yoksa fonksiyon 503 döner ve modele hiçbir şey gitmez; model
+adı kodda sabit değil (K7: `gpt-4o-mini` OpenAI sayfasında Deprecated).
+Uygulama: `CoachReplyValidator` dile duyarlı (TR + EN kural listeleri;
+listesi olmayan dilde AI metni yok), `CoachGateway.complete(locale:)`,
+`HttpCoachGateway` (yalnız `{input, locale}` gönderir; 200 dışı her yanıtta
+uygulamanın kendi metni). Kanıt: Deno **8/8** (sahte bağımlılıklar), yerel
+pgTAP **134/134** (5 yeni kota testi), kalite kapısı format 519/0, analyze
+temiz, **1749 test geçti, 6 opt-in skip** (3 yeni). Sınırlar: fonksiyon ve
+migration **deploy edilmedi**, anahtar yok, gerçek modelle hiç çağrı
+yapılmadı; Türkçe/İngilizce değerlendirme seti gerçek modelde koşulmadı (4.1);
+koç henüz hiçbir ekrana bağlı değil (egzersiz sonu açıklama 4.3 bekliyor);
+yaş kapısı ve gizlilik metni yok. Commit yok.
+
+**2026-11-14 — STRAT-03 Faz 6 festival rehberi (kod + test; tablo yalnız yerelde) ve 3.2 düzeltmesi:**
+Koro sayfasında "Festivaller": başvurusu açık olanlar en yakın son tarihe göre
+önde, sonra başlangıç tarihine göre; bölge süzgeci (Türkiye, Avrupa, Asya…),
+"Başvuruya N gün" / "Başvuru kapalı" / "açıklanmadı", erken kayıt, kısa özet,
+"Resmî sayfayı aç" ve her kartta son kontrol tarihi ile yöntemi. Uygulamayla
+gelen 13 kayıt (`festival_seed.dart`: Linz WCG, Wernigerode, Burgas, Hull,
+Grado, Riga, Calella, Marktoberdorf, Tallinn, Hội An, Türkiye Korolar Şenliği,
+İBB İstanbul, Akdeniz Ü.) 14 Kasım web aramasından; hepsi "arama sonuçlarından,
+resmî sayfada doğrulanmadı" diye gösterilir, 90 günü geçen kayıt "güncel
+olmayabilir" uyarısı alır. Sunucu: `20261114120100_festivals.sql` (yalnız
+`published` satırlar herkese okunur, API'den yazım yok, https ve tarih
+denetimleri); sunucudaki kayıt aynı kimlikli paketli kaydın yerine geçer,
+tablo yoksa paketli liste kalır. Kanıt: yerel pgTAP **129/129** (5 yeni);
+kalite kapısı format 517/0, analyze temiz, **1746 test geçti, 6 opt-in skip**
+(7 yeni). Sınırlar: migration **uzağa uygulanmadı**; kayıtların resmî sayfadan
+insan doğrulaması yapılmadı (K10: kim, ne sıklıkla); "takvime ekle" ve son
+tarih hatırlatması (6.3) push/hatırlatma işine bağlı, yapılmadı; Tolosa,
+Llangollen, Cork, Arezzo, Europa Cantat, Kuzey Amerika kayıtları yok.
+**3.2 düzeltmesi:** canlı, puansız perde göstergesi zaten Söyle adımında
+(`SingLiveMeter`) ve ezgi yankısında vardı; analizdeki "yalnız aralık
+testinde" ifadesi yanlıştı ve yol haritasında düzeltildi. Kalan iş cihaz
+kabulü (3.1). Commit yok.
+
+**2026-11-14 — STRAT-03 Faz 3.4 rozetler ve paylaşım kartı (kod + test):**
+Gelişim sekmesinde seviye kartının altında "Rozetler": 11 rozet (3/7/30 gün üst
+üste, 10/50 çalışma günü, ilk ders, 10 ders, aralığını ölçtün, ezgi yankısı 3.
+seviye, alkış ritmi 3. seviye, koristlerde "partini tek başına çalıştın" = son
+parti basamağı). Hepsi yalnız cihazdaki kayıttan deterministik okunur
+(`lib/trainer/domain/badges.dart`, en uzun seri takvim günüyle); kazanılmamış
+rozet ilerlemesiyle (3/7) görünür. Kartta "Yaptığın çalışmayı sayar; beceri ya
+da ses kalitesi ölçmez" yazar. Kazanılmış rozete dokununca önizlemeli paylaşım
+kartı açılır; "Paylaş" kartı PNG olarak çizip metinle birlikte mevcut
+`share_plus` ile gönderir (çizim olmazsa yalnız metin). Paylaşılan içerikte ad,
+ses, puan ya da kişisel veri yok; sunucu yok. Kalite kapısı: format 513/0,
+analyze temiz, **1739 test geçti, 6 opt-in skip** (4 yeni). Sınırlar: kazanma
+tarihi tutulmuyor (rozet, kayıt silinirse kaybolur); gerçek paylaşım sayfası
+ve PNG cihazda denenmedi; seri/aralık paylaşım kartı yalnız rozet üzerinden.
+Commit yok.
+
+**2026-11-14 — STRAT-03 Faz 3.3 koristler arası ses aralığı sıralaması (kod + test; migration yalnız yerelde):**
+Korist mikrofonla bitirdiği aralık testini seçtiği koroyla paylaşabilir
+(sonuç ekranında "Koronla paylaş"; dokunmadan hiçbir şey gitmez) ve partindeki
+ile korodaki yerini görür. Koro sayfasında "Ses aralığı sıralaması": varsayılan
+sıra RANGE-04 eşleşme puanı (K4 kullanıcı kararı; rubrik değişmedi), ayrıca
+genişlik / en tiz / en pes sırası ve parti süzgeci; parti başına rozetler (en
+temiz eşleşme, en geniş aralık, sopranoda/tenorda en tiz, altoda/basta en pes;
+partide en az iki paylaşan gerekir). "Taslak ölçüm; ses tipi ya da yetenek
+belgesi değil" etiketi sayfanın başında. Görünürlük (K5 açık, öneri
+uygulandı): şef hepsini, korist kendisininkini ve ancak kendi sonucunu
+paylaştıktan sonra diğerlerini görür; paylaşımı kaldırmak satırı siler; 20 saat
+içinde ikinci paylaşım reddedilir; farklı puan sürümü karışmaz. Sunucu:
+`20261114120000_range_results.sql` (`range_results`, RLS, `_shared_range`
+yardımcı, `share_range`, `unshare_range`, üyelik silinince temizlik). Kural
+eşliği `ChoirAccess.canShareRange/canSeeRange` ↔ SQL ↔ `FakeChoirRemote`.
+Kanıt: yerel Supabase'de pgTAP **124/124** (14 yeni); kalite kapısı format
+510/0, analyze temiz, **1735 test geçti, 6 opt-in skip** (yeni
+`test/choir/range_board_test.dart` 10 test + aralık testinde betikli probun
+paylaşım kartı göstermediği denetimi). Sınırlar: migration **uzak
+`vocalart-koro`ya uygulanmadı** (deploy onayı gerekir; uzak sunucuda tablo
+yokken uygulama boş liste okur); değerler cihazda üretilir, sunucu yeniden
+hesaplayamaz (bu yüzden yalnız koro içi); cihazdaki (paketli) koroda sonucu
+yalnız kişi görür; gerçek mikrofon ve cihazda denenmedi; cihaz kabul kapısı
+(3.1) kapanmadığı için "taslak" etiketi kalıyor. Commit yok.
+
+**2026-11-14 — STRAT-03 Faz 2.1 çok dilli metin altyapısı (kod + test):**
+819 `tr()` çağrısını tek tek değiştirmeden üçüncü dil eklenebilir hale geldi:
+İngilizce kaynak metin anahtardır (`lib/l10n/catalogs.dart`), `tr()` ve koro
+`CT._()` Türkçe dışındaki dillerde önce katalogdan okur, eksikte İngilizceye
+düşer. `Lang.use(code)` / `Lang.code`; ders, ritim ve aksak önbellekleri artık
+dil koduna göre ayrılıyor. Desteklenen diller ve Ayarlar › Dil listesi
+katalogdan türetiliyor; kayıtlı dil bu listeye göre doğrulanıyor.
+`dart tool/extract_strings.dart [--write dosya]` çevirmen şablonunu çıkarır:
+1520 benzersiz düz metin (1753 çağrı), 255 değişkenli (`$n gün`) ve 48 düz
+olmayan çağrı. **Hiç katalog yok:** çeviri ve anadili gözden geçirme dış kapı
+(K8); değişkenli metinler çevrilemez, Faz 2.2'de yer tutucuya taşınmalı.
+Faz 2.3 nota adı (Harf / Solfej) ayarı zaten vardı; Almanca H/B gösterimi
+yok. 2.4 sunucu bölgesi, 2.5 analitik yüklemesi ve 2.6 push ayrı yetki
+bekliyor, yapılmadı. Kalite kapısı: format 506/0, analyze temiz, tüm testler
+geçti (9 yeni: katalog geri düşüşü, CT, önbellek kodu, araç ayrıştırıcısı ve
+CLI), 6 opt-in skip. Commit yok.
+
+**2026-11-14 — STRAT-03 Faz 1 iki modlu kabuk ve koro girişi (kod + test):**
+Kullanıcı "tümüne sırayla başla" dedi; [küresel yol haritası](docs/product/GLOBAL_ROADMAP_2026-11-14.md)
+§13 Faz 1. K1 (iki mod) ve K2 (geçiş herkese görünür) önerilen haliyle
+uygulandı. Kabuğun üstünde `Ses eğitimi | Koro` geçişi (`mode_voice`,
+`mode_choir`); seçim `TrainerStore.appMode` olarak saklanır, eski kayıt
+`voice` açılır. Ses eğitimi çubuğu Bugün · Egzersizler · Gelişim (eski
+`tab_koro` sekmesi kalktı). Koro modu kendi çubuğunu taşır: korist Koro ·
+Ödevler · Takvim · Kütüphane; partisyon şefi + Dinleme; şef Koro · Ödevler ·
+Dinleme (bekleyen sayısıyla) · Takvim · Üyeler (çevrimiçi koroda sunucunun üye
+sayfası, cihazdaki koroda koristler + paket paylaşımı). Sekme olarak gösterilen
+koro sayfasında geri oku yok (`ChoirTabFrame`); koro silme/ayrılma sekmeyi
+kapatmaya çalışmıyor. Birden çok koroda başlıktaki ad seçiciyi açar
+(`choirModeId` saklanır). 48 saat içinde prova/konser ya da ödev son tarihi
+varsa uygulama koro modunda açılır. Koro ana sayfasında sıradaki etkinlik
+satırı ve koristler için "Koro kulağı" (Kaç ses?) satırı. Koro yokken giriş iki
+düğme: "Davet kodum var" ve "Koro kur" (çevrimiçi derlemede ikisi de önce
+girişe götürür). Kalite kapısı: format 502/0, analyze temiz, **1716 test geçti,
+6 opt-in skip** (yeni: şef çubuğu/geri oku yok, koro seçici; güncellenen: kabuk,
+İngilizce tur, erişilebilirlik turu, ekran turu, çevrimiçi giriş, onboarding,
+Laboratuvar testleri). Sınırlar: davet bağlantısı (Universal/App Links, 1.5)
+alan adı ve imza yapılandırması ister, yapılmadı; giriş sonrası otomatik "kodla
+katıl" adımı yok; `KoroHub` sınıf adı değişmedi; çevrimiçi korolar cihaza
+aynalanmadan (Drive ya da takvim açılmadan) koro çubuğunda görünmez; simülatör
+ve gerçek cihazda denenmedi. Ses motoru, puanlama, SQL ve yetki kuralları
+değişmedi. Commit yok.
+
+**2026-11-14 — STRAT-03 küresel analiz ve yol haritası (yalnız belge, kod yok):**
+[docs/product/GLOBAL_ROADMAP_2026-11-14.md](docs/product/GLOBAL_ROADMAP_2026-11-14.md)
+tek dosyada: iki modlu kabuk (Ses eğitimi / Koro, ayrı alt çubuklar, geçiş
+düğmesi), koro girişi, `gen_l10n` geçişi (819 `tr()` çağrısı üçüncü dili
+engelliyor), canlı perde basamakları ve Android gecikme riski, koristler arası
+ses aralığı sıralaması (RANGE-04 eşleşme puanı varsayılan ölçüt; genişlik ve uç
+notalar ayrı sütun), sunucu bölgesi, AI koç geçidi, ligler, küresel festival
+rehberi ve ülke kademeli fiyat. Masa başı araştırmadır; rakip sayıları üçüncü
+taraf tahminidir. `gpt-4o-mini` OpenAI model sayfasında Deprecated görünüyor.
+Hiçbir iş başlamadı. K4 kararı verildi (2026-11-14): aralık sıralamasında
+varsayılan ölçüt eşleşme puanı, RANGE-04 rubriği değişmez. Kalan 11 karar
+(K1–K3, K5–K12) bekleniyor.
+
+**2026-11-14 — HUM-06a5 kayıt–atama sürekliliği:** Triage vakası artık bağlı
+başvurunun kayıt token'ını taşır; yeniden kayıt yeni token'ı saklayıp revizyonu
+artırır. `HumanReviewAssignment` exact kayıt token'ı olmadan kurulamaz; ilk
+atama ve yeniden atama vaka kaydıyla eşleşmeden kabul edilmez. Delivery,
+bağımsız QA ve itiraz aynı kayıt–atama bağını tekrar doğruladığı için eski
+kayda ya da paralel kayda yazılmış yorum yeni revizyona sokulamaz. Hedefli
+human-review paketinde **50 test geçti**. Bu token bağı ses içeriğinin hash'i,
+upload/storage bütünlüğü, gerçek erişim iptali, kimlik veya insan yazarlığı
+kanıtı değildir; fiziksel cihaz/eğitimci/pilot kapıları açıktır.
+
+**2026-11-14 — HUM-06a4 vaka–atama sürekliliği:** Servis vakası artık yalnız
+educator token saklamıyor; exact `HumanReviewAssignment` kimliği, qualification
+token'ı, atama anı, erişim sonu ve varsa geri çekme anını taşıyor. İlk atama ve
+yeniden atama request'i vakayla eşleşmeden kurulamaz; review erişim dışında
+başlayamaz ve deadline erişim penceresini aşamaz. Delivery, bağımsız QA ve
+itiraz aynı atama alanlarını tekrar doğruladığı için paralel bir atama nesnesi
+aynı educator/request/hedef üzerinden zincire sokulamıyor. 14 operasyon testi
+ve request-binding/authorization/delivery regresyonlarıyla hedefli **34 test
+geçti**. Tam kalite kapısı format 501/0, analyze temiz, **1714 test geçti ve 6
+opt-in test skip edildi**. Bu yerel bağ gerçek atama, auth/RBAC, credential,
+storage/audit veya insan yazarlığı kanıtı değildir.
+
+**2026-11-14 — HUM-06a3 başvuru hedefi sürekliliği:** Triage vakasının
+tamamlanmış taslaktan türettiği hedef artık teslim yetkilendirmesinin hedefiyle
+birebir eşleşmeden `delivered` durumuna geçemiyor. Aynı denetim bağımsız QA ve
+itiraz sınırında da yeniden yapılıyor; aynı request/educator/delivery/zaman
+belirteçleriyle farklı hedefte yetkilendirilmiş bir yorum nesnesi yer
+değiştiremiyor. Operasyon testleri voice/conservatoryEar karşıt örnekleriyle
+teslim, QA ve itirazı kapsıyor; authorization/request-binding/delivery ile
+hedefli **33 test geçti**. Tam kalite kapısı format 501/0, analyze temiz,
+**1713 test geçti ve 6 opt-in test skip edildi**. Bu yerel hedef bağı gerçek
+kimlik, uzmanlık kanıtı, insan yazarlığı, backend kaydı veya bağımsız eğitimci
+QA'sı değildir.
+
+**2026-11-14 — HUM-03a2 taslak–hak–triage bağı:** Yerel olarak tamamlanmış
+Plus başvuru taslağı artık hak rezervasyonundan kopuk biçimde servis vakasına
+dönüşemiyor. Yeni `HumanReviewBoundRequest`; sürümlü onay, 30–120 sn kayıt
+hipotezi, request token ve ledger rezervasyonunu bağlar. Yalnız ledger'ın
+tükettiği, geri yüklenmemiş ve taslaktan önce oluşturulmamış rezervasyon
+triage'a girebilir; vaka hedefi ve request token'ı bu bağdan türetilir. Hak
+rezervasyonu kurucusu ve durum kopyası dışarıdan üretilemez. 5 yeni bağ testi
+ve güncellenen 13 operasyon testi; draft/ledger regresyonlarıyla hedefli 31
+test geçti. Tam kalite kapısı format 501/0, analyze temiz, **1713 test geçti ve
+6 opt-in test skip edildi**. Bu yerel bağ gerçek entitlement, ödeme, upload, backend kabulü,
+kimlik veya atomik sunucu transaction'ı değildir.
+
+**2026-11-12 — GOAL-MULTI-01 çoklu hedef ve gün payı ağırlığı (kod + test):**
+Kullanıcı kararıyla "Ne için çalışıyorsun?" adımı ve Ayarlar › Çalışma hedefi
+çoklu seçim oldu. Seçim sırası ağırlıktır: ilk seçilen **ana hedef**. Ağırlık
+gün payı olarak uygulanır: n hedefte ilki n, sonraki n-1 … son 1 gün alır ve
+günler eşit yayılır (iki hedef: A B A; üç hedef: A B A C B A). Her gün rotayı
+o günün hedefi, mevcut tek hedefli kuralla kurar; bu yüzden günlük süre sözü
+ve hedefe özel adımlar (ses adımı, sınav tekrarı, hazırlanan içerik notu)
+değişmez. Sayım hedeflerin seçildiği günden başlar (o gün ana hedefin).
+Günün hedefinin parkuru bittiyse ders diğer seçili hedeflerden gelir. Eski
+tek `goal` kaydı tek hedefli liste olarak okunur; `goal` ana hedefi tutmaya
+devam eder (yerleştirme, araştırma günlüğü aynı). Tam kalite kapısı format
+temiz, analyze temiz, **1707 test geçti ve 6 opt-in test skip edildi**. Açık:
+ağırlık kuralı taslak ürün kuralıdır, eğitimci onayı yok; Bugün kartı günün
+hangi hedefe ait olduğunu yazmıyor; sıra yalnız seçip kaldırarak değişiyor
+(sürükleme yok); cihazda denenmedi. iOS IPA **1.0.26+26** bu değişiklikle
+yerelde üretildi ve doğrulandı; upload/TestFlight yapılmadı.
+
+**2026-11-12 — UX-GUIDE-01 rehber kuş ve köşe bildirimi (kod + test):**
+Kullanıcı seçimiyle rehber karakteri mor küreden **gök mavisi, kulaklıklı
+kanaryaya** döndü (`GuideBird`, kodla çizilir; görsel/lisanslı varlık yok).
+Rehberin sesi **ıslık**: sentezleyiciye kayan perdeli `UiTimbre.whistle`
+eklendi; karşılama `hello` cue'su ıslık oldu, `whistle` ve `peep` yeni.
+Kuş her zaman görünmez (kullanıcı düzeltmesi): yalnız söyleyecek bir şeyi
+olunca ana kabuğun sağ alt köşesinde alt çubuğun arkasından çıkar
+(`GuideCorner`), ıslık çalar, balonda söyler ve 7 sn sonra ekrandan çıkar;
+kuşa ya da balona dokunmak hemen gönderir. Şimdilik iki gerçek bildirim var, ikisi de
+öğrencinin kendi kaydından okunur: bugün vadesi gelen tekrar kartları ve
+bugünkü çalışmayla korunacak seri. Her olgu günde bir kez duyurulur. Arayüz sesleri kapalıysa ıslık çalmaz. Kuş yalnız
+konuşur; puan, ölçüm veya karar üretmez. Tam kalite kapısı format temiz,
+analyze temiz, **1703 test geçti ve 6 opt-in test skip edildi**. iOS IPA
+**1.0.25+25** yerelde üretildi ve doğrulandı; upload/TestFlight yapılmadı.
+Açık: gerçek cihazda ıslığın tınısı/seviyesi ve hareket akıcılığı, VoiceOver/TalkBack,
+balonun alt köşedeki içerikle çakışması (küçük ekranlar), kabuk dışındaki ekranlarda
+(ders, mikrofonlu çalışma, koro) görünmemesi, bildirim kaynaklarının
+genişletilmesi ve onboarding adım balonlarının sessiz kalması kullanıcı kararı
+bekler.
+
+**2026-11-12 — HUM-06a2 yetkili teslim bağlı operasyon/QA/itiraz zinciri:**
+Hizmet vakası artık başvuru token'ını taşır ve `delivered` durumuna serbest
+educator token'ıyla değil, HUM-05a2 `HumanReviewEducatorDelivery` ile geçer.
+Başvuru, atanmış eğitimci, teslim token'ı ve teslim zamanı vaka kaydına
+bağlanır. Bağımsız QA ve itiraz aynı gerçek delivery nesnesini zorunlu alır;
+başka başvuru/eğitimci/teslim token'ı üzerinden vaka atlanamaz. Operasyon testi
+11'den 12'ye çıkarıldı; authorization/delivery regresyonlarıyla hedefli 28 test
+geçti. Tam kalite kapısı format 497/0, analyze temiz, **1698 test geçti ve 6
+opt-in test skip edildi**. Bu yerel zincir gerçek auth/RBAC, storage revoke/delete, audit/outbox,
+kalıcı transaction, hukuk politikası veya gerçek ikinci eğitimci QA'sı değildir.
+
+**2026-11-12 — HUM-05a2 yetkili öğrenci teslim zinciri:** Öğrenciye gösterilen
+eğitimci teslimi artık ham `HumanReviewWrittenFeedback` kabul etmiyor;
+HUM-04a2 authorization zarfı zorunlu. Uzmanlık etiketi serbest metin değil,
+qualification specialty'sinden türetiliyor. Açıklama thread'i delivery ve
+educator token'ını aynı teslimden alıyor; ödev seçimi de yalnız aynı teslimdeki
+üç görevden yapılabiliyor. AI koç türü ayrı, push payload içeriksiz ve gateway
+backend yokken kapalı kalıyor. Güncellenen 9 teslim testi; authorization,
+qualification ve feedback regresyonlarıyla hedefli 31 test geçti, scoped analyze
+temiz. Tam kalite kapısı format 497/0, analyze temiz, **1697 test geçti ve 6
+opt-in test skip edildi**. Bu zincir gerçek teslim, kimlik, uzmanlık, insan yazarlığı veya push
+transport kanıtı değildir.
+
+**2026-11-12 — STRAT-02 ilk paket B1–B6 (kod + test; migration uzakta uygulandı):**
+Kullanıcı onayıyla ([strateji](docs/product/PRODUCT_STRATEGY_2026-11-12.md)).
+**B1 takvim:** şef prova/konser ekler, düzenler, siler (Koro › "Provalar ve
+konserler"); korist "Geliyorum / Belki / Gelemiyorum" yanıtı ve isteğe bağlı not
+verir, aynı yanıta dokununca geri alır. Yanıtı yalnız kendisi ve şef görür;
+yanıtsız korist "yok" diye değil "yanıt yok" diye listelenir. **B2:** Bugün'de
+7 gün içindeki en yakın etkinlik satırı (mevcut ödev son tarihi satırının
+yanında). **B3:** parti basamaklarında çalışılan en ileri basamak cihazda
+saklanır (sunucuya gitmez); son basamak çalışıldıktan sonra "Provaya hazırım"
+açılır, şefin ödev özetinde parti başına "N/M hazırım dedi" görünür ve bunun
+koristin kendi beyanı olduğu, ölçüm olmadığı yazılır. **B4:** Egzersizler'de
+DENEYSEL/TASLAK/YAKINDA çalışmalar hazır olanların altında "Laboratuvar"
+başlığında; hiçbiri gizlenmedi. **B6:** Ayarlar › "Araştırma ölçümü" varsayılan
+kapalı; açılınca günün biten adımları dakikasıyla ve rastgele bir kodla yalnız
+cihazda tutulur, hiçbir şey gönderilmez, kapatınca ya da "Verilerimi sil" ile
+silinir. **B5 ve "pratik seviyesi" etiketi zaten koddaydı** (onboarding
+"İlk çalışmaya başla" ile bitiyor; `level_scope` metni var): değişiklik yok.
+Sunucu: `20261112120000_choir_event_kind.sql` + `20261112120100_choir_events.sql`
+(etkinlik = `choir_items` 'event'; `event_rsvps`, `ready_marks`, `set_rsvp`,
+`set_ready`, temizlik tetikleyicileri). Kanıt: yerel Supabase'de pgTAP
+**110/110** (24 yeni); kalite kapısı format 497/0, analyze temiz, **1697 test
+geçti, 6 opt-in skip**. İki migration kullanıcı onayıyla **uzak `vocalart-koro`ya
+uygulandı** (2026-11-12, `supabase db push --linked`; uzakta 7/7 migration,
+iki tablo RLS açık, `set_rsvp`/`set_ready` ve `item_kind` 'event' var).
+Simülatörde (iPhone 17 Pro, uzak sunucuya bağlı debug derleme) şef yolu
+denendi: etkinlik ekleme, düzenleme, Bugün satırı ve silme çalıştı, her adım
+uzak DB'de doğrulandı; deneme etkinliği silindi. Sınırlar: korist yanıtı ve
+"hazırım" uzakta denenmedi (parti atanmış ikinci hesap, "hazırım" için ayrıca
+Drive'da eser + ödev gerekir); pgTAP yalnız yerelde koştu; gerçek cihaz yok.
+Takvim artık Drive şartı olmadan açılıyor: çevrimiçi koro ekranında
+`open_online_events` satırı (widget testi Drive'sız koroda geçiyor;
+simülatörde Drive'lı Agora Voice'ta satır ve açılış görüldü, Drive'sız koro
+uzakta denenmedi). `STRAT02 Deneme` test korosu kullanıcı
+onayıyla silindi; uzakta yalnız Agora Voice var.
+Gerçek cihazda denenmedi; push bildirimi, yoklama işaretleme, takvim dışa
+aktarma ve etkinlik hatırlatması yok. Cihazdaki (paketli) koroda yanıt şefe
+gitmez, ekranda yazıyor. Araştırma kaydı D7/D30 üretmez; yalnız ham yerel
+olaydır. Ses motoru, puanlama ve eşikler değişmedi. Commit yok.
+
+**2026-11-12 — HUM-04a2 qualification bağlı yorum yetkisi:** HUM-04'ün
+yapılandırılmış eğitimci yorumunu HUM-01a qualification kaydına bağlayan yerel
+authorization envelope eklendi. Hedef uzmanlığı, educator ve qualification
+token'ı, atama erişim penceresi, expiry/revocation ve yorum yazım zamanı birlikte
+uyuşmadan güvenli delivery gateway tipine girilemiyor. Gateway backend yokken
+fail-closed. 6 yeni adversarial test; qualification ve feedback regresyonlarıyla
+hedefli 22 test geçti. Tam kalite kapısı format 497/0, analyze temiz, **1697
+test geçti ve 6 opt-in test skip edildi**. Bu zarf gerçek kimlik, belge,
+insan yazarlığı, backend yetkisi veya teslim kanıtı değildir.
+
+**2026-11-12 — STRAT-01 ürün stratejisi önerisi (yalnız belge; onay bekliyor):**
+[docs/product/PRODUCT_STRATEGY_2026-11-12.md](docs/product/PRODUCT_STRATEGY_2026-11-12.md)
+depo denetimi + rakip/fiyat taraması (resmî site ve App Store sayfaları,
+12 Kasım 2026) ile hazırlandı. Öneri: önce koro, koro başına merkezi ödeme,
+korist ödev için ödemez; kişisel Vocal Pro eğitimci onaylı içerikten sonra.
+İlk paket önerisi B1–B6 (prova/konser etkinliği + katılım yanıtı, Bugün'de
+koro kartı, kalıcı basamak + "hazırım" panosu, Egzersizler'de Laboratuvar
+grubu, onboarding'in ilk çalışmayla bitmesi, izinli analitik). Sınırlar: masa
+başı; rakip uygulamalar denenmedi, ekranlar koddan ve tasarım çıktılarından
+değerlendirildi, tüm fiyatlar hipotez. Kod, abonelik ayarı ve tasarım
+değişmedi; test koşulmadı (kod değişikliği yok). Commit yok.
+
+**2026-11-12 — AUDIT-01–06 iOS kalite denetimi (kod + test):** Uçtan uca
+denetimde bulunan hatalar önce başarısız testle kanıtlanıp düzeltildi.
+**Veri koruma:** kişisel ilerleme dosyası okunamazsa uygulama artık ilk açılış
+gibi davranıp üzerine yazmıyor; "Kayıtlı ilerlemen okunamadı" ekranı yeniden
+denemeyi veya onaylı sıfırdan başlamayı sunar, okunamayan dosya silinmez
+(`ear_trainer.unreadable.json`). **Seri:** soru içermeyen bir oturum (Kaç ses)
+dünkü seriyi 0'a düşürmüyor. **Gün dönümü:** arka planda geceyi geçiren
+uygulama dönünce Bugün sekmesini yeniler. **Çevrimiçi koro:** JSON olmayan
+sunucu yanıtı ve asılı kalan istek ekranı meşgul bırakmıyor; `runOnline` hiçbir
+hatayı dışarı fırlatmıyor; sunucu istemcisi başlatılamazsa kişisel çalışma yine
+açılır. **Cila:** giriş ekranında klavye return'ü çalışır, kod alanı odaklı ve
+yalnız rakam; açılışta beyaz parlama yok. Kalite kapısı format 489/0, analyze
+temiz, **1658 test geçti ve 6 opt-in test skip edildi** (baseline 1643).
+Sınırlar: gerçek cihazda denenmedi; `Supabase.initialize` hatası ve gerçek
+sunucu zaman aşımı üretilerek denenmedi (yalnız sahte istemci). Açık bulgular
+(kod değişmedi, karar/dış kaynak ister): Supabase oturumu Keychain yerine
+varsayılan depoda; yükleme tüm dosyayı belleğe okuyor; iPad hedef ailesinde ama
+iPad düzeni denetlenmedi; `integration_test` yolculuklarının ikisi kaldırılmış
+`tab_3` anahtarını arıyor. Ayrıntı ve kanıt: IMPLEMENTATION_LOG "AUDIT-01–06".
+Commit yok.
+
+**2026-11-12 — HUM-01a eğitimci uzmanlığı doğrulama sınırı:** Eğitimciyi
+yalnız istemci token'ı veya kendi beyanıyla “doğrulanmış” saymayan saf domain
+sözleşmesi eklendi. Opaque kanıt/verifier/rubrik referansı, UTC doğrulama ve
+geçerlilik penceresi ile geri çekme sınırı taşınır; konservatuvar işitme, koro,
+şan ve çalgı uzmanlıkları birbirine sessizce yetki vermez. Atama; eğitimci ve
+qualification token'ına, hedef uzmanlığa ve doğrulama penceresine birebir
+uymalı; erişim qualification süresi veya geri çekme anını aşamaz. Backend
+yokken gateway fail-closed. 8 yeni adversarial test ve HUM-04a regresyonları
+hedefli geçti. Tam kalite kapısı format 485/0, analyze temiz, **1643 test
+geçti ve 6 opt-in test skip edildi**. Bu kod kimliği, diplomayı, öğretme
+yetkinliğini veya insan yazarlığını doğrulamaz; gerçek doğrulayıcı, kanıt,
+RBAC/audit ve eğitimci pilotu dış kapıdır.
+
+**2026-11-12 — Drive bağlama sonuç sayfası (kod; canlıda değil):** Gerçek
+cihazda Drive bağlama sonrası tarayıcı callback'in HTML kaynağını metin olarak
+gösterdi (barındırılan Supabase fonksiyon HTML'ini `text/plain` sunuyor).
+Callback artık sonucu `https://vocalart.app/drive.html?durum=…` statik
+sayfasına 303 ile yollar; yeni `site/drive.html`. Sınır: `deno check` temiz,
+fonksiyon testleri çalıştırılmadı (yerel Supabase kapalı); site yayını ve
+`drive-oauth` deploy'u kullanıcı yetkisi bekliyor. Commit yok.
+
+**2026-11-11 — Bugün kartı: adımlar adıyla, adım atlama (kod + test):**
+Bugün kartı günün bütün adımlarını numaralı ve gerçek adıyla listeler (ör.
+"Nota: Başlarken", "Ses aralığı testi"); sıradaki adım "Şimdi" ile işaretli,
+ilerleme "1/3 tamamlandı" ile gösterilir, eski ayrı adım kartları kaldırıldı.
+"Çalışmaya başla" artık rotanın bütün adımlarını (nefes → tekrar kartları →
+ders → yankı → ses) sırayla açar; her adımın altında "ADIM 2/3 · Sırada: Ses"
+şeridi ve "Atla" vardır. Herhangi bir açık adıma dokununca akış oradan başlar.
+Atlamak yapmak sayılmaz (iz, XP, seri yazılmaz). Ses adımı artık tam bir
+"Kaç ses" turu veya ölçülmüş aralıkla `voiceDay` olarak tamamlanır. Sınır:
+gerçek cihazda denenmedi; mikrofonlu adımlar kendi başlangıç ekranında açılır,
+mikrofon kendiliğinden açılmaz. Commit yok.
+
+**2026-11-11 — Koro egzersizleri: başarı ölçüsü, seri, uzayan alkış ritmi (kod + test):**
+Alkışla ritim, ritmin alkış sayısına ulaşınca hemen değerlendirir; sondan gelen
+yankı/fazla alkış artık "fazla" sayılmaz. Ayarlar'a **Başarı ölçüsü** (%60–100)
+eklendi; doğru oranı = doğru olay ÷ (beklenen + fazla). Alkışla ritim, ezgi
+tekrarı (yanlış oktav hâlâ doğru sayılmaz) ve ses sayma bu ölçüyü kullanır.
+Varsayılan %100 eski "hepsi doğru" kuralıdır; ölçüyü kullanıcı seçer.
+Merdivenin ikinci yarısında (seviye 7+) nokta/izler gizlenir, yalnız kulakla
+çalışılır. Ritimler tam ölçü eklenerek uzar (4→15 alkış, azalmadan). Üst üste
+2+ başarıda ekranda seri bandı açılır: seri sayısı, teşvik mesajı ve turun
+yüzdesi. Seri yalnız ekran içi bellektir; günlük seri/XP/ustalık değişmez.
+Sınırlar: gerçek cihaz ve mikrofonla denenmedi. Eşik ve uzunluk değerleri
+benchmark değil, ürün tercihi. Eski ritim tekrarı/aksak ekranı
+(`RhythmImitationScreen`) ve Dinle ve söyle bu ölçüyü kullanmıyor.
+
 **2026-11-11 — HUM-07a kapasite ve birim maliyet stres kapısı:** Plus'ın
 “ayda 1 hak / 3 iş günü” hipotezini satış vaadine çevirmeden değerlendiren saf
 domain modeli eklendi. Talep; aktif abone, hak ve kullanım baz puanından yukarı
@@ -1627,11 +2871,11 @@ Durum sözlüğü: **Planlandı → Geliştiriliyor → Kod-test tamamlandı →
 | J. Sonuçlar / gelişim | Geliştiriliyor | Sonuç v2 + katı `fromJson`; **yerel geçmiş (CORE-05): attempt ID tekilleştirme, çakışmada üzerine yazmama, açık kapasite, seri atomik yazma, bozuk dosyayı koruma; geçmiş ekranı (aynı cohort'ta ≥3 geçerli deneme yoksa “bilinmiyor”), tek/toplu silme**; ritim sonuçları `touch` kaynağıyla kaydediliyor | Upload/consent kısmı (DATA-03, backend) | — |
 | K. Offline / hesap / backend | Geliştiriliyor | Atomik yerel JSON store + misafir profil + yerel sonuç geçmişi; DATA-03b tek-commit toplu import, attempt-id dedup/conflict ve kapasite raporu (tamamen offline) | Backend ADR (DATA-01), sync/outbox (DATA-02), sunucu consent/upload | Backend hesabı/maliyet onayı |
 | L. AI koç | Geliştiriliyor | **Girdi/çıktı sözleşmesi, katı doğrulayıcı, zaman aşımı + yedek, 12 yerel eval (AI-02a); canlı çağrı yok** | AI-01 sunucu gateway, AI-03 gerçek model eval, UI bağlantısı | Ücretli API onayı, gateway |
-| M. Plus eğitimci | Geliştiriliyor | HUMAN_REVIEW tasarımı; HUM-02a yerel draft/önizleme; HUM-03a in-memory hak ledger; HUM-04a atama/yorum; HUM-05a öğrenci teslim/açıklama/push; HUM-06a hizmet operasyonları/QA/itiraz; HUM-07a kapasite/birim maliyet stres kapısı | HUM-01, HUM-02b, HUM-03b, HUM-04b, HUM-05b, HUM-06b, HUM-07b | Backend kimlik/yetki/audit, gerçek eğitimci kapasitesi ve QA, kayıt/silme, hukuk/fiyat onayı, notification transport, kalıcı transaction/ödeme |
+| M. Plus eğitimci | Geliştiriliyor | HUMAN_REVIEW tasarımı; HUM-01a uzmanlık doğrulama sınırı; HUM-02a yerel draft/önizleme; HUM-03a in-memory hak ledger + HUM-03a2 taslak/hak/triage bağı; HUM-04a atama/yorum + HUM-04a2 qualification bağlı authorization; HUM-05a öğrenci teslim/açıklama/push + HUM-05a2 yetkili teslim bağı; HUM-06a hizmet operasyonları/QA/itiraz + HUM-06a2 yetkili teslim bağı + HUM-06a3 başvuru hedefi + HUM-06a4 vaka/atama sürekliliği + HUM-06a5 kayıt/atama sürekliliği + HUM-06a6 strict snapshot/restore sınırı + HUM-06a7 teslim erişim sürekliliği + HUM-06a8 revision/idempotency kontrollü yerel store + HUM-06a9 yerel geçiş sürekliliği; HUM-07a kapasite/birim maliyet stres kapısı | HUM-01b, HUM-02b, HUM-03b, HUM-04b, HUM-05b, HUM-06b, HUM-07b | Backend kimlik/yetki/audit, gerçek doğrulayıcı/eğitimci kapasitesi ve QA, kayıt/silme, hukuk/fiyat onayı, notification transport, kalıcı transaction/ödeme |
 | N. İleri konservatuvar | Planlandı | — | CONS-03–05 | Güncel resmî kaynak, eğitimci rubriği |
 | O. Koro | Planlandı | Route politikası: hoparlörde rehberli parti desteklenmez | CHOIR-01–05 | Kulaklıklı cihaz spike, eğitimci |
 | P. Abonelik / haklar | Planlandı | Ayarlarda “satın alma yok” bilgisi | PAY-01–03 | Mağaza hesabı, sandbox, canlı ödeme onayı |
-| Q. Öğretmen / sosyal | Planlandı | — | TEACH-01, SOC-01 | İzinli sınıf pilotu |
+| Q. Öğretmen / sosyal | Geliştiriliyor | TEACH-01a izinli exact öğrenci bağı, özel egzersiz görevi, privacy-minimized haftalık aktivite snapshot'ı ve fail-closed gateway; SOC-01a opt-in alias-only exact cohort, minimum 10 ve mock/sentetik/unverified/range dışlama | TEACH-01b authenticated hesap/RBAC/consent audit/panel; SOC-01b auth/yaş kapısı/moderasyon/anti-cheat/backend | Backend + izinli gerçek sınıf/topluluk pilotu; rapor fayda ve ranking güvenliği testi |
 
 ## Üç teslim kapsamı
 
@@ -1975,3 +3219,10 @@ Kod yazmaya başlamadan önce `PRODUCT_SPEC.md`, `ARCHITECTURE.md` ve `DECISIONS
 ## 2026-10-31 — Legato ve isim araştırması (uygulama değişikliği yok)
 
 Kullanıcı isteğiyle güncel Trainer/Choir kaynakları Legato'nun resmi mağaza ve ürün sayfalarıyla karşılaştırıldı. Rapor: [Legato ve isim araştırması](docs/research/2026-10-31-legato-and-naming.md). Seçili isimler için TR/US Apple Search API sonuçları aynı klasörde JSON olarak saklandı. Canlı perde/insan sesi doğrulaması, eser bazlı süre günlüğü ve cihazlar arası devamlılık öncelik önerileridir; uygulanmış özellik veya kabul edilmiş yeni kapsam değildir. Uygulama kodu, skor kapıları ve mevcut kullanıcı değişiklikleri değiştirilmedi. Bu araştırmada uygulama kurulmadı, cihaz testi veya test paketi çalıştırılmadı.
+
+### 2026-11-11 · Nota eğitimi "Söyle" kartı canlandırıldı (PitchSingCard)
+- Yeni `lib/trainer/learn/pitch_sing_card.dart`: ikonlu Dinle→Bekle→Söyle→Kontrol çubuğu (aktif adım büyür/renklenir), dinleme/söyleme boyunca `AudioReactiveOrb` canlı seviye, Söyle aşamasında `LivePitchTracker` ile canlı Pes–Tiz göstergesi (yalnız görüntü; eşiksiz, yanlış oktavda işaret yok), aynı oktavda ölçülen denemede küçük kutlama + yön geri bildirimi; "İstersen dene, istersen atla" ve PUANSIZ etiketi.
+- Ölçüm/puan değişmedi: sonuç hâlâ tüm kayıt analizinden, `scoringEnabled=false`, ilerlemeye yazılmaz. Kutlama başarı değil "ses ölçüldü" anlamında; yanlış oktav/ölçülemeyen denemede yok. Reduced motion: orb durur, geçişler anında.
+- Mobil kompozisyon `PluginAudioLabBackend(livePcm: true)` oldu (canlı ipucu için; WAV/analiz aynı).
+- Testler: `test/trainer/pitch_sing_card_test.dart` (4), mevcut sing UI testleri `ensureVisible` ile uyarlandı. `dart tool/quality_check.dart` geçti (1635 test).
+- Sınır: gerçek cihazda/mikrofonla doğrulanmadı; livePcm yolunun bu ekranda gerçek cihaz davranışı ve canlı YIN ipucunun doğruluğu bekliyor.

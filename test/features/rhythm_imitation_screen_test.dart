@@ -246,4 +246,63 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
   });
+
+  testWidgets('ladder: a pass offers the next level and starts it; blind '
+      'levels hide the dots', (tester) async {
+    tester.view.physicalSize = const Size(390, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final player = FakeClipPlayer();
+    final passed = <int>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RhythmImitationScreen(
+          player: player,
+          passPercent: 80,
+          onLevelPassed: passed.add,
+        ),
+      ),
+    );
+    expect(find.textContaining('SEVİYE 1/20'), findsOneWidget);
+    expect(find.byKey(const Key('rhythm_track')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('rhythm_listen')));
+    await tester.pump();
+    player.end.complete();
+    await tester.pump();
+    final pad = tester.getCenter(find.byKey(const Key('rhythm_tap_pad')));
+    for (final ms in [0, 750, 1500, 2250]) {
+      final g = await tester.createGesture();
+      await g.down(pad, timeStamp: Duration(milliseconds: 10000 + ms));
+      await g.up(timeStamp: Duration(milliseconds: 10050 + ms));
+      await tester.pump();
+    }
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(passed, [0]);
+    expect(find.text('Ritmi yakaladın'), findsOneWidget);
+    expect(find.textContaining('%100 kadarını yakaladın'), findsOneWidget);
+    expect(find.byKey(const Key('rhythm_retry')), findsNothing);
+    player.end = Completer();
+    await tester.tap(find.byKey(const Key('rhythm_next_level')));
+    await tester.pump();
+    expect(find.textContaining('SEVİYE 2/20'), findsOneWidget);
+    expect(find.text('Dinle… (dokunuşlar değerlendirilmez)'), findsOneWidget);
+    player.end.complete();
+    await tester.pump();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RhythmImitationScreen(
+          key: UniqueKey(),
+          player: FakeClipPlayer(),
+          passPercent: 80,
+          initialPatternId: rhythmLadderPatterns.last.exercise.exercise.id,
+        ),
+      ),
+    );
+    expect(find.textContaining('SEVİYE 20/20'), findsOneWidget);
+    expect(find.byKey(const Key('rhythm_blind')), findsOneWidget);
+    expect(find.byKey(const Key('rhythm_track')), findsNothing);
+  });
 }

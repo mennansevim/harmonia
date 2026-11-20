@@ -1,17 +1,25 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:resonia/application/account_consent_controller.dart';
 import 'package:resonia/application/practice_preferences.dart';
 import 'package:resonia/application/practice_reminder.dart';
+import 'package:resonia/application/premium_entitlement.dart';
 import 'package:resonia/application/result_history.dart';
 import 'package:resonia/choir/data/choir_store.dart';
+import 'package:resonia/domain/account_consent.dart';
 import 'package:resonia/infrastructure/audio/orphan_audio_cleaner.dart';
+import 'package:resonia/infrastructure/purchases/purchase_service.dart';
 import 'package:resonia/trainer/app/trainer_app.dart';
 import 'package:resonia/trainer/audio/trainer_audio.dart';
 import 'package:resonia/trainer/domain/curriculum.dart';
 import 'package:resonia/trainer/domain/trainers.dart';
 import 'package:resonia/trainer/state/trainer_store.dart';
+import 'package:resonia/trainer/ui/kit.dart';
+
+import '../choir/support/fake_consent_backend.dart';
 
 TrainerStore memoryStore([Map<String, Object?>? doc]) => TrainerStore(
   MemoryTrainerPersistence(doc),
@@ -71,8 +79,12 @@ Widget app(
   PracticeReminderCoordinator? reminders,
   ChoirStore? choir,
   Future<OrphanCleanupReport> Function()? purgeTemp,
+  PremiumEntitlement? premium,
+  AccountConsentController? consent,
 }) => TrainerApp(
   store: store,
+  premium: premium,
+  consent: consent,
   audio: TrainerAudio.silent(),
   reminders:
       reminders ??
@@ -86,6 +98,29 @@ Widget app(
   liveAudio: false,
   startupCleanup: () async {},
 );
+
+/// Counts silent store syncs and keeps the consent hook (CONSENT-01).
+class _SyncPurchases extends PurchaseService {
+  _SyncPurchases() : super(playStore: false);
+  int syncs = 0;
+  void Function()? onConsentRequired;
+
+  @override
+  void listen({
+    required void Function() onPurchased,
+    void Function(String message)? onError,
+    void Function()? onConsentRequired,
+  }) => this.onConsentRequired = onConsentRequired;
+
+  @override
+  void stop() {}
+
+  @override
+  Future<bool> syncOwned() async {
+    syncs++;
+    return false;
+  }
+}
 
 Future<void> settle(WidgetTester tester, [int ms = 600]) async {
   for (var i = 0; i < ms ~/ 100; i++) {
@@ -123,6 +158,42 @@ void main() {
       2532,
     );
     binding.platformDispatcher.views.first.devicePixelRatio = 3;
+  });
+
+  // DESIGN-22: the saved appearance is applied at start, and the Today
+  // button switches the palette in place and saves the choice.
+  testWidgets('appearance is restored and toggles in place', (tester) async {
+    addTearDown(() => TC.use(TrainerBrightness.light));
+    final saved = MemoryTrainerPersistence({
+      'onboardingDone': true,
+      'setupDone': true,
+      'darkMode': true,
+    });
+    final store = TrainerStore(saved, clock: () => DateTime(2026, 10, 29, 9));
+    await store.load();
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+    expect(TC.isDark, isTrue);
+    expect(find.byIcon(Ic.sun), findsOneWidget);
+    Color canvas() => Theme.of(
+      tester.element(find.byKey(const Key('toggle_appearance'))),
+    ).scaffoldBackgroundColor;
+    expect(canvas(), TrainerPalette.dark.canvas);
+
+    await tapKey(tester, 'toggle_appearance');
+    expect(TC.isDark, isFalse);
+    expect(store.darkMode, isFalse);
+    expect(find.byIcon(Ic.moon), findsOneWidget);
+    expect(canvas(), TrainerPalette.light.canvas);
+    await settle(tester);
+    expect(saved.document?['darkMode'], isFalse);
+
+    final reopened = TrainerStore(
+      MemoryTrainerPersistence(saved.document),
+      clock: () => DateTime(2026, 10, 29, 9),
+    );
+    await reopened.load();
+    expect(reopened.darkMode, isFalse);
   });
 
   // Onboarding journeys: goal_onboarding_test.dart (WIDE-01).
@@ -243,9 +314,10 @@ void main() {
       await tapKey(tester, 'lesson_next');
     }
     expect(store.isComplete(intro.id), isTrue);
-    // Today's session continues with lesson 1's overview.
-    expect(find.text(path.nodes[1].title), findsOneWidget);
-    expect(find.text('BASAMAK 1'), findsOneWidget);
+    // Today's session continues straight into lesson 1's first question.
+    expect(find.byKey(const Key('lesson_lead')), findsOneWidget);
+    expect(find.byKey(const Key('lesson_next')), findsNothing);
+    expect(find.text('1 / 8'), findsOneWidget);
   });
 
   testWidgets('voice tab lists the workshop and opens the voice-count drill', (
@@ -264,14 +336,26 @@ void main() {
           (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
         )
         .last;
+    // STRAT-04 design 2: the ear block opens the tab; the voice block
+    // (range test) follows it.
+    await tester.scrollUntilVisible(
+      find.text('Ses aralığını ölç'),
+      200,
+      scrollable: list,
+    );
     expect(find.text('Ses aralığını ölç'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('YAKINDA'),
       200,
       scrollable: list,
     );
-    expect(find.text('Aksak ritim'), findsOneWidget);
     expect(find.text('YAKINDA'), findsOneWidget);
+    // Ready work sits in its area, above the lab.
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('koro_voices')),
+      -200,
+      scrollable: list,
+    );
     await tapKey(tester, 'koro_voices');
     expect(find.text('Kaç ses duyuyorsun?'), findsOneWidget);
     await tapKey(tester, 'voices_3', settleMs: 1500);
@@ -284,21 +368,37 @@ void main() {
     await tester.pumpWidget(app(store));
     await settle(tester);
     await tapKey(tester, 'tab_1');
-    await tapKey(tester, 'cat_rhythm');
-    expect(find.byKey(const Key('koro_clap')), findsOneWidget);
-    expect(find.byKey(const Key('skill_pitch')), findsNothing);
-    expect(find.byKey(const Key('koro_range')), findsNothing);
-    expect(find.text('TASLAK'), findsNWidgets(3));
     await tapKey(tester, 'cat_ear');
+    expect(find.text('Kulak ve Solfej'), findsNWidgets(2));
     expect(find.byKey(const Key('skill_pitch')), findsOneWidget);
     expect(
-      find.text('0 / ${trainerPaths[TrainerKind.pitch]!.lessonCount} ders'),
+      find.text(
+        '0 / ${trainerPaths[TrainerKind.pitch]!.lessonCount} ders · %0',
+      ),
       findsOneWidget,
     );
-    expect(find.text('DENEYSEL'), findsNothing);
+    expect(find.byKey(const Key('koro_range')), findsNothing);
+    expect(find.byKey(const Key('lib_mock_exam')), findsNothing);
+    expect(find.byKey(const Key('lib_breath')), findsNothing);
     await tapKey(tester, 'cat_voice');
     expect(find.byKey(const Key('koro_range')), findsOneWidget);
+    expect(find.byKey(const Key('lib_breath')), findsOneWidget);
+    expect(find.byKey(const Key('skill_pitch')), findsNothing);
+    await tapKey(tester, 'cat_exam');
+    expect(find.byKey(const Key('lib_mock_exam')), findsOneWidget);
+    expect(find.byKey(const Key('koro_range')), findsNothing);
+    expect(find.byKey(const Key('skill_pitch')), findsNothing);
+    expect(find.text('YAKINDA'), findsOneWidget);
     await tapKey(tester, 'cat_all');
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('lib_breath')),
+      200,
+      scrollable: find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .last,
+    );
     expect(find.byKey(const Key('lib_breath')), findsOneWidget);
   });
 
@@ -481,5 +581,49 @@ void main() {
     expect(find.byKey(const Key('get_started')), findsOneWidget);
     expect(history.clears, 2);
     expect(choir.clears, 1);
+  });
+
+  testWidgets('an opened consent gate binds the store purchase once; a '
+      'refused stream purchase refreshes consent', (tester) async {
+    final store = memoryStore({'onboardingDone': true, 'setupDone': true});
+    await store.load();
+    final backend = FakeConsentBackend();
+    final users = StreamController<String?>.broadcast();
+    addTearDown(users.close);
+    final consent = AccountConsentController(
+      backend,
+      userId: () => 'u1',
+      userChanges: users.stream,
+    );
+    addTearDown(consent.dispose);
+    final purchases = _SyncPurchases();
+    final premium = PremiumEntitlement(
+      userId: () => 'u1',
+      userChanges: users.stream,
+      fetch: () async => false,
+      purchases: purchases,
+    );
+    addTearDown(premium.dispose);
+
+    await tester.pumpWidget(app(store, premium: premium, consent: consent));
+    await settle(tester);
+    expect(consent.gate, ConsentGate.needsBirthYear);
+    expect(purchases.syncs, 0);
+
+    // The server refused a stream purchase: consent is asked again.
+    final before = backend.fetches;
+    purchases.onConsentRequired!();
+    await settle(tester);
+    expect(backend.fetches, before + 1);
+    expect(purchases.syncs, 0);
+
+    // An adult year opens the gate: one silent sync, not on later refreshes.
+    await consent.declareBirthYear(DateTime.now().toUtc().year - 30);
+    await settle(tester);
+    expect(consent.gate, ConsentGate.allowed);
+    expect(purchases.syncs, 1);
+    await consent.refresh();
+    await settle(tester);
+    expect(purchases.syncs, 1);
   });
 }

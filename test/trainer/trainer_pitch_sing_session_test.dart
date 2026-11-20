@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/application/single_tone_session.dart';
 import 'package:resonia/domain/audio/audio_capture.dart';
 import 'package:resonia/domain/models/measurement_provenance.dart';
+import 'package:resonia/infrastructure/audio/pcm16_wav.dart';
 import 'package:resonia/trainer/audio/synth.dart';
 import 'package:resonia/trainer/domain/curriculum.dart';
 import 'package:resonia/trainer/domain/music.dart';
@@ -90,6 +92,95 @@ void main() {
     );
     expect(target.register, Register.medium);
     expect(target.midi, 60);
+  });
+
+  group('measured range', () {
+    TrainerPitchSingTarget target(
+      String item, {
+      Register register = Register.medium,
+      VoicePart? voice,
+      (int, int)? range,
+    }) => TrainerPitchSingTarget.forNode(
+      node: _pitchNode(registers: [register]),
+      itemId: item == '0' || item == '4' ? item : '4',
+      register: register,
+      voice: voice,
+      measuredRange: range,
+    );
+
+    test('no range keeps the lesson note', () {
+      final t = target('4');
+      expect(t.midi, 64);
+      expect(t.octaveShift, 0);
+    });
+
+    test('a lesson note already inside the range stays put', () {
+      final t = target('4', range: (55, 72));
+      expect(t.midi, 64);
+      expect(t.octaveShift, 0);
+    });
+
+    test('a note above a low range moves down whole octaves only', () {
+      // E4 (64) is above G2–A3; E3 (52) fits two semitones inside.
+      final t = target('4', range: (43, 57));
+      expect(t.midi, 52);
+      expect(t.octaveShift, -1);
+      expect(t.frequencyHz, closeTo(midiToHz(52), 1e-9));
+      expect(t.midi % 12, 64 % 12);
+    });
+
+    test('a high-register drill comes down for a narrow voice', () {
+      // High C (72) for a G3–G4 voice: C4 (60) is the singable octave.
+      final t = target('0', register: Register.high, range: (55, 67));
+      expect(t.midi, 60);
+      expect(t.octaveShift, -1);
+      expect(t.register, Register.high);
+    });
+
+    test('a note below a high range moves up', () {
+      final t = target('0', register: Register.low, range: (60, 79));
+      expect(t.midi, 72);
+      expect(t.octaveShift, 2);
+    });
+
+    test('edge margin is preferred, the plain range is the fallback', () {
+      // E4 (64): inside 62–74 margin is 64..72, so it stays.
+      expect(TrainerPitchSingTarget.singableMidi(64, (62, 74)), 64);
+      // C4 (60) in 59–70: margin 61..68 holds no C; plain range keeps 60.
+      expect(TrainerPitchSingTarget.singableMidi(60, (59, 70)), 60);
+      // C5 (72) in 59–70: margin has no C, plain range has 60.
+      expect(TrainerPitchSingTarget.singableMidi(72, (59, 70)), 60);
+    });
+
+    test('the nearest fitting octave wins', () {
+      // C4 (60) in 44–80: 48, 60 and 72 fit; the note itself wins.
+      expect(TrainerPitchSingTarget.singableMidi(60, (44, 80)), 60);
+      // Two octaves away when one is not enough: C2-range voice.
+      expect(TrainerPitchSingTarget.singableMidi(72, (40, 52)), 48);
+      // Only one C fits: 72 in 67–83, 48 in 41–57.
+      expect(TrainerPitchSingTarget.singableMidi(60, (67, 83)), 72);
+      expect(TrainerPitchSingTarget.singableMidi(60, (41, 57)), 48);
+    });
+
+    test('lower choir voice still applies before the range', () {
+      final t = target(
+        '0',
+        register: Register.high,
+        voice: VoicePart.tenor,
+        range: (48, 64),
+      );
+      expect(t.register, Register.medium);
+      expect(t.midi, 60);
+      expect(t.octaveShift, 0);
+    });
+
+    test('stored range parsing ignores missing, broken and narrow values', () {
+      expect(measuredRange(null), isNull);
+      expect(measuredRange('abc'), isNull);
+      expect(measuredRange('55'), isNull);
+      expect(measuredRange('55-63'), isNull);
+      expect(measuredRange('55-64'), (55, 64));
+    });
   });
 
   test(
@@ -254,5 +345,58 @@ void main() {
     expect(backend.calls.where((call) => call == 'close'), hasLength(1));
     expect(session.phase, SingleToneSessionPhase.closed);
     session.dispose();
+  });
+
+  test('the last take plays back from memory until the next attempt', () async {
+    final backend = FakeRoutedAudioLabBackend();
+    final player = _Player();
+    final target = TrainerPitchSingTarget.forNode(
+      node: _pitchNode(),
+      itemId: '4',
+      register: Register.medium,
+    );
+    final session = TrainerPitchSingSession(
+      target: target,
+      capture: backend,
+      referencePlayer: player,
+      worker: FakeRecordingPitchWorker(),
+      calibrationDuration: const Duration(milliseconds: 1),
+      responseDelay: const Duration(milliseconds: 1),
+      responseWindow: const Duration(milliseconds: 5),
+    );
+    backend.nextClip(_noise(2));
+    await session.calibrate();
+    expect(session.canListenBack, isFalse, reason: 'room noise is no take');
+
+    backend.nextClip(_answer(target.frequencyHz));
+    final run = session.startAttempt();
+    await _settle(5);
+    player.completion.complete();
+    await run;
+    expect(session.canListenBack, isTrue);
+
+    player.calls.clear();
+    player.completion = Completer<void>();
+    await session.listenBack();
+    expect(player.calls, ['play']);
+    final wav = Pcm16Wav.decode(Uint8List.fromList(player.bytes!));
+    expect(wav.samples, isNotEmpty);
+
+    // A new attempt stops the playback before anything else and drops the
+    // old take, so the microphone never hears it.
+    backend.nextClip(_answer(target.frequencyHz));
+    final again = session.startAttempt();
+    expect(session.canListenBack, isFalse);
+    await _settle(5);
+    expect(player.calls[1], 'stop');
+    player.completion.complete();
+    await again;
+    expect(session.canListenBack, isTrue);
+
+    await session.close();
+    expect(session.canListenBack, isFalse);
+    await session.listenBack();
+    // Listen-back once, then the second attempt's reference; closed: none.
+    expect(player.calls.where((c) => c == 'play').length, 2);
   });
 }

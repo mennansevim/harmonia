@@ -331,7 +331,8 @@ void main() {
       find.bySemanticsLabel('${_path.nodes[1].title}, sıradaki ders'),
       findsOneWidget,
     );
-    expect(find.text('BAŞLA'), findsOneWidget);
+    // Figma 11: the current lesson says so on its row.
+    expect(find.text('Şimdi başla'), findsOneWidget);
     // A locked lesson does not open.
     final locked = _path.nodes.indexed
         .where((e) => !e.$2.isGate && e.$1 > 2)

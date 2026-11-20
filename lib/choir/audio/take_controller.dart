@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 
@@ -189,6 +190,21 @@ class TakeController extends ChangeNotifier {
     resultDurationMs = (out.length - 44) ~/ 2 * 1000 ~/ part.sampleRateHz;
   }
 
+  /// After an accompanied take: the same part with this take's voice laid in
+  /// at the current alignment, so a second part can be sung over it. Null
+  /// before a reviewed accompanied take. Local only; nothing is sent.
+  Future<RenderedPart?> duetAccompaniment() async {
+    final part = _part;
+    if (phase != TakePhase.review || part == null) return null;
+    final bytes = await File(_vocalPath).readAsBytes();
+    final samples = await _layerOff(bytes, part, _lagMs - alignmentMs);
+    return RenderedPart(
+      samples: samples,
+      sampleRateHz: part.sampleRateHz,
+      countInSamples: part.countInSamples,
+    );
+  }
+
   /// Moves the voice against the accompaniment and mixes again.
   Future<void> setAlignment(int ms) async {
     if (phase != TakePhase.review || _part == null) return;
@@ -221,6 +237,17 @@ class TakeController extends ChangeNotifier {
 
 Future<Uint8List> _encodeOff(RenderedPart part) =>
     Isolate.run(() => encodeWav(part.samples, part.sampleRateHz));
+
+Future<Int16List> _layerOff(Uint8List vocal, RenderedPart part, int offsetMs) =>
+    Isolate.run(
+      () => layerVocal(
+        vocal: readWav(vocal),
+        accompaniment: part.samples,
+        sampleRateHz: part.sampleRateHz,
+        countInSamples: part.countInSamples,
+        offsetMs: offsetMs,
+      ),
+    );
 
 Future<int> _durationOff(Uint8List bytes) =>
     Isolate.run(() => readWav(bytes).durationMs);

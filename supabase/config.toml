@@ -435,3 +435,18 @@ verify_jwt = false
 # Checks the caller's token itself, like media.
 [functions.account]
 verify_jwt = false
+
+# Store server notifications have no user JWT: Apple posts the signed payload
+# and Pub/Sub pushes with a Google-signed OIDC JWT. Both only refresh existing
+# rows from the store's API (IAP_SETUP.md). verify-subscription keeps the
+# platform JWT check and resolves the caller itself.
+[functions.app-store-notifications]
+verify_jwt = false
+
+[functions.play-store-notifications]
+verify_jwt = false
+
+# The parent opens the link without a session; the request route checks the
+# child's token itself (PARENTAL_CONSENT.md).
+[functions.parent-consent]
+verify_jwt = false

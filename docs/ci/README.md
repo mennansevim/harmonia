@@ -42,8 +42,12 @@ Simülatör/cihaz gerektirdiği için `quality_check` içinde koşmaz (yalnız f
 kontrol edilir). Mikrofonu açmaz, bildirim izin sistem penceresine dokunmaz,
 çalan sesi kulakla doğrulamaz: fiziksel cihaz/insan sesi kapısı değildir.
 
-Bu dosya workflow değildir. `.github/workflows` altında aktif job oluşturulmadı;
-CI sağlayıcısı/izinleri/runner/SDK ve gerçek hosted run kullanıcı koordinasyonuyla
-belirlenir. Yeşil kod kontrolü fiziksel mikrofon, pedagojik kabul veya yayın
+**2026-11-16 CI-01:** Kullanıcı kararıyla (diamond-dogs taraması) ilk hosted
+workflow yazıldı: `.github/workflows/quality.yml`. GitHub Actions, `macos-latest`,
+Flutter 3.44.4 stable (Dart 3.12.2, release feed'de doğrulandı), tek adım
+`dart tool/quality_check.dart --fetch`, 30 dk job timeout, `contents: read`.
+`main` ve `ios-kalite-denetimi` push'larında, PR'larda ve elle tetiklenir.
+Build/imza/mağaza/deploy adımı yok. Workflow commit'lenip push'lanana kadar
+çalışmaz; ilk hosted run sonucu henüz görülmedi. Yeşil kod kontrolü fiziksel mikrofon, pedagojik kabul veya yayın
 hazırlığı demek değildir. macOS native isolate testleri doğrulanabilir; diğer CI
 işletim sistemi matrisi henüz doğrulanmadı. iOS Xcode/lipo engeli ayrı duruyor.

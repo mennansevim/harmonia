@@ -107,6 +107,17 @@ abstract final class PitchClass {
       '${name(midi % 12, notation)}${midi ~/ 12 - 1}';
 }
 
+/// The learner's measured range from the range test, stored as
+/// `"low-high"` MIDI, or null when untested, unreadable or narrower than
+/// nine semitones (too narrow to place lesson notes inside it).
+(int, int)? measuredRange(String? stored) {
+  final r = stored?.split('-').map(int.tryParse).toList();
+  if (r == null || r.length != 2) return null;
+  final (low, high) = (r[0], r[1]);
+  if (low == null || high == null || high - low < 9) return null;
+  return (low, high);
+}
+
 double midiToHz(num midi) => 440.0 * math.pow(2, (midi - 69) / 12).toDouble();
 
 double hzToMidi(double hz) => 69 + 12 * math.log(hz / 440) / math.ln2;

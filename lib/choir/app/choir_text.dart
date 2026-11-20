@@ -1,10 +1,15 @@
 import 'package:flutter/widgets.dart';
 
+import '../../domain/lang.dart';
+
 import '../data/choir_bundle.dart';
 import '../online/choir_backend.dart';
 import '../domain/assignment.dart';
 import '../domain/choir.dart';
+import '../domain/event.dart';
+import '../domain/festival.dart';
 import '../domain/part_ladder.dart';
+import '../domain/range_result.dart';
 import '../domain/resource.dart';
 import '../domain/submission.dart';
 
@@ -12,13 +17,20 @@ import '../domain/submission.dart';
 /// so a choir abroad can use the module today; the rest of the app is still
 /// Turkish. New languages are added here.
 class CT {
-  const CT(this.en);
+  const CT(this.en, [this.language = 'en']);
   final bool en;
 
-  static CT of(BuildContext context) =>
-      CT(Localizations.localeOf(context).languageCode != 'tr');
+  /// The catalog language when [en] is true (STRAT-03 Faz 2.1): English
+  /// source texts are looked up in it, falling back to English.
+  final String language;
 
-  String _(String tr, String english) => en ? english : tr;
+  static CT of(BuildContext context) {
+    final code = Localizations.localeOf(context).languageCode;
+    return CT(code != 'tr', code);
+  }
+
+  String _(String tr, String english) =>
+      en ? translateEnglish(english, language) : tr;
 
   /// Section labels in capitals. Dart's toUpperCase ignores Turkish, where
   /// i capitalises to İ and ı to I.
@@ -280,6 +292,16 @@ class CT {
     'Listen to your part and sing along.',
   );
   String get listenBack => _('Kaydını dinle', 'Listen to your take');
+  String get duetOver =>
+      _('Üstüne ikinci parti söyle', 'Sing a second part over it');
+  String get duetTitle => _('Kendinle düet', 'Duet with yourself');
+  String get duetLocal => _(
+    'Bu düet yalnız bu cihazda; koroya gönderilmez ve bu ekrandan çıkınca '
+        'silinir. İlk kaydın gönderilmek için hâlâ geri dönebilirsin.',
+    'This duet stays on this device; it is not sent to the choir and is '
+        'deleted when you leave this screen. Go back to send your first take.',
+  );
+  String get duetBack => _('İlk kayda dön', 'Back to the first take');
   String get crumbTakeCheck => _('Kayıt kontrolü', 'Take check');
   String get takeReady => _('Kayıt hazır', 'Take ready');
   String get yourTake => _('Kaydın', 'Your take');
@@ -904,6 +926,10 @@ class CT {
       'Şef koronun Google Drive hesabını henüz bağlamadı.',
       'Your conductor has not connected the choir\'s Google Drive yet.',
     ),
+    BackendProblem.consentRequired => _(
+      'Bunun için önce doğum yılın, 18 yaşından küçüksen velinin onayı gerekiyor.',
+      'This needs your birth year first and, if you are under 18, a parent\'s confirmation.',
+    ),
     BackendProblem.offline => _(
       'Bağlantı yok. İnternetini kontrol edip yeniden dene.',
       'No connection. Check your internet and try again.',
@@ -953,4 +979,319 @@ class CT {
   );
   String get driveCheckAgain =>
       _('Bağladım, kontrol et', 'Connected, check again');
+
+  // Calendar
+  String get events => _('Provalar ve konserler', 'Rehearsals and concerts');
+  String get eventsSub =>
+      _('Takvim ve katılım yanıtları', 'Calendar and who is coming');
+  String eventsCount(int n) => n == 0
+      ? _('Yaklaşan etkinlik yok', 'Nothing coming up')
+      : _('$n yaklaşan etkinlik', n == 1 ? '1 coming up' : '$n coming up');
+  String get noEvents => _(
+    'Henüz prova ya da konser eklenmedi.',
+    'No rehearsal or concert has been added yet.',
+  );
+  String get noEventsConductor => _(
+    'İlk provayı ekle; koristler tarihini görür ve gelip gelmeyeceğini yazar.',
+    'Add the first rehearsal; singers see the date and say whether they are coming.',
+  );
+  String get upcoming => _('Yaklaşan', 'Coming up');
+  String get pastEvents => _('Geçmiş', 'Past');
+  String get newEvent => _('Yeni etkinlik', 'New event');
+  String get editEvent => _('Etkinliği düzenle', 'Edit event');
+  String get saveEvent => _('Kaydet', 'Save');
+  String eventKind(EventKind k) => switch (k) {
+    EventKind.rehearsal => _('Prova', 'Rehearsal'),
+    EventKind.concert => _('Konser', 'Concert'),
+  };
+  String get eventTitle => _('Başlık', 'Title');
+  String get eventTitleHint => _('Örn. Salı provası', 'e.g. Tuesday rehearsal');
+  String get eventWhen => _('Tarih ve saat', 'Date and time');
+  String get chooseWhen => _('Tarih ve saat seç', 'Choose date and time');
+  String get eventPlace => _('Yer', 'Place');
+  String get eventPlaceHint => _('Salon, adres', 'Hall, address');
+  String get eventNote => _('Not', 'Note');
+  String get eventNoteHint => _(
+    'Çalışılacak eserler, getirilecekler',
+    'Pieces to rehearse, what to bring',
+  );
+  String get needTitleWhen =>
+      _('Başlık ve tarih gerekli.', 'A title and a date are needed.');
+  String get deleteEvent => _('Etkinliği sil', 'Delete event');
+  String get deleteEventBody => _(
+    'Etkinlik ve verilen yanıtlar silinir.',
+    'The event and its answers are deleted.',
+  );
+
+  /// "3 gün sonra", "Bugün", "Yarın".
+  String eventIn(DateTime now, DateTime at) {
+    final local = at.toLocal();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(local.year, local.month, local.day);
+    final days = day.difference(today).inDays;
+    if (days < 0) return _('Geçti', 'Past');
+    if (days == 0) return _('Bugün', 'Today');
+    if (days == 1) return _('Yarın', 'Tomorrow');
+    return _('$days gün sonra', 'In $days days');
+  }
+
+  String get areYouComing => _('Geliyor musun?', 'Are you coming?');
+  String rsvp(RsvpAnswer a) => switch (a) {
+    RsvpAnswer.coming => _('Geliyorum', 'Coming'),
+    RsvpAnswer.maybe => _('Belki', 'Maybe'),
+    RsvpAnswer.notComing => _('Gelemiyorum', 'Not coming'),
+  };
+  String get rsvpNoteHint =>
+      _('Şefe not (isteğe bağlı)', 'A note for the conductor (optional)');
+  String get rsvpNoteSave => _('Notu kaydet', 'Save note');
+  String get rsvpSaved => _('Yanıtın kaydedildi.', 'Your answer is saved.');
+  String get rsvpLocalOnly => _(
+    'Bu koro yalnız bu cihazda; yanıtın şefe gitmez.',
+    'This choir lives on this device only; your answer does not reach the conductor.',
+  );
+  String get rsvpSeenBy => _(
+    'Yanıtını yalnız sen ve şef görür.',
+    'Only you and the conductor see your answer.',
+  );
+  String get answers => _('Yanıtlar', 'Answers');
+  String get noAnswer => _('Yanıt yok', 'No answer');
+  String rsvpSummary(int coming, int maybe, int notComing, int none) => _(
+    '$coming geliyor · $maybe belki · $notComing gelemiyor · $none yanıt yok',
+    '$coming coming · $maybe maybe · $notComing not coming · $none no answer',
+  );
+
+  // Ready for rehearsal
+  String stepReached(PartStep s) => _(
+    'En son basamak: ${s.index + 1}/${PartStep.values.length} · ${stepName(s)}',
+    'Furthest step: ${s.index + 1} of ${PartStep.values.length} · ${stepName(s)}',
+  );
+  String get readyTitle => _('Provaya hazırım', 'Ready for rehearsal');
+  String get readyBody => _(
+    'Partini tek başına tutabiliyorsan işaretle. Kendi beyanın; ölçüm değil. Koro görür.',
+    'Mark it when you can hold your part alone. It is your own word, not a measurement. The choir sees it.',
+  );
+  String get readyNeedsLastStep => _(
+    'Son basamağı ("Partin yok") çalıştıktan sonra işaretleyebilirsin.',
+    'You can mark it after practising the last step ("Part missing").',
+  );
+  String get readyMarked =>
+      _('Hazırım diye işaretledin', 'You marked it ready');
+  String readyOf(int ready, int singers) =>
+      _('$ready/$singers hazırım dedi', '$ready of $singers said ready');
+  String get readySelfReport => _(
+    '"Hazırım" koristin kendi beyanıdır; ölçüm değildir.',
+    '"Ready" is the singer\'s own word, not a measurement.',
+  );
+
+  // Choir mode (STRAT-03 Faz 1): its own bottom bar and home.
+  String get modeVoice => _('Ses eğitimi', 'Voice training');
+  String get modeVoiceShort => _('Ses', 'Voice');
+  String get modeChoir => _('Koro', 'Choir');
+  String get modeSwitchLabel =>
+      _('Ses eğitimi ile koro arasında geç', 'Switch between voice and choir');
+  String get tabHome => _('Koro', 'Choir');
+  String get tabWork => _('Ödevler', 'Assignments');
+  String get tabCalendar => _('Takvim', 'Calendar');
+  String get tabLibrary => _('Kütüphane', 'Library');
+  String get tabListen => _('Dinleme', 'Listening');
+  String get tabMembers => _('Üyeler', 'Members');
+  String get pickChoir => _('Koro seç', 'Choose a choir');
+  String get manageChoirs => _('Koro ekle ya da katıl', 'Add or join a choir');
+  String get nextRehearsal => _('Sıradaki prova', 'Next rehearsal');
+  String get nextConcert => _('Sıradaki konser', 'Next concert');
+  String get thisWeeksWork => _('Bu haftanın ödevi', 'This week\'s work');
+  String get queueEmpty => _(
+    'Bekleyen kayıt yok. Gönderilen kayıtlar burada sıraya girer.',
+    'Nothing waiting. Sent takes queue up here.',
+  );
+  String get choirEntryTitle =>
+      _('Koronla buradan çalış', 'Work with your choir here');
+  String get choirEntryBody => _(
+    'Şefin bir davet kodu verdiyse onunla katıl. Şefsen koronu kur ve koristleri davet et.',
+    'If your conductor gave you an invite code, join with it. If you conduct, set up your choir and invite the singers.',
+  );
+  String get haveInvite => _('Davet kodum var', 'I have an invite code');
+  String get setUpChoir => _('Koro kur', 'Set up a choir');
+  String get openFromFile => _('Dosyadan aç', 'Open from a file');
+  String get choirEar => _('Koro kulağı', 'Choir ear');
+  String get choirEarSub => _(
+    'Kaç ses duyuyorsun? 2, 3 ya da 4 sesli dokular',
+    'How many voices? 2, 3 or 4-part textures',
+  );
+
+  // Range board (STRAT-03 Faz 3.3)
+  String get rangeBoard => _('Ses aralığı sıralaması', 'Vocal range board');
+  String get rangeBoardSub => _(
+    'Koristlerin paylaştığı aralık testleri',
+    'Range tests the singers shared',
+  );
+  String rangeSortName(RangeSort s) => switch (s) {
+    RangeSort.match => _('Eşleşme', 'Match'),
+    RangeSort.width => _('Genişlik', 'Width'),
+    RangeSort.highest => _('En tiz', 'Highest'),
+    RangeSort.lowest => _('En pes', 'Lowest'),
+  };
+  String get allParts => _('Tüm partiler', 'All parts');
+  String get rangeDraft => _(
+    'Taslak ölçüm. Eşleşme puanı ulaştığın notaları ne kadar temiz tuttuğunu gösterir; aralık genişliği puana girmez. Ses tipi ya da yetenek belgesi değildir.',
+    'Draft measurement. The match score is how cleanly you held the notes you reached; range width is not part of it. Not a voice type or a skill grade.',
+  );
+  String get rangeShareFirst => _(
+    'Diğerlerinin sonuçlarını görmek için önce kendi sonucunu paylaş: aralık testini bitir ve "Koronla paylaş"a dokun.',
+    'Share your own result to see the others: finish the range test and tap "Share with your choir".',
+  );
+  String get rangeEmpty =>
+      _('Henüz kimse paylaşmadı.', 'Nobody has shared yet.');
+  String get rangeUnshare =>
+      _('Sonucumu sıralamadan kaldır', 'Take my result off the board');
+  String get rangeDeviceOnly => _(
+    'Bu koro yalnız bu cihazda: sonucunu yalnız sen görürsün.',
+    'This choir is on this device only: only you see your result.',
+  );
+  String rangeSemitones(int n) => _('$n yarım ses', '$n semitones');
+  String rangeScoreLabel(int score) => _('Eşleşme $score', 'Match $score');
+  String get rangeBadges => _('Rozetler', 'Badges');
+  String rangeBadgeName(RangeBadge b, ChoirPart part) => switch (b) {
+    RangeBadge.cleanest => _(
+      'En temiz eşleşme · ${partName(part)}',
+      'Cleanest match · ${partName(part)}',
+    ),
+    RangeBadge.widest => _(
+      'En geniş aralık · ${partName(part)}',
+      'Widest range · ${partName(part)}',
+    ),
+    RangeBadge.highest => _(
+      'En tiz ${partName(part).toLowerCase()}',
+      'Highest ${partName(part).toLowerCase()}',
+    ),
+    RangeBadge.lowest => _(
+      'En pes ${partName(part).toLowerCase()}',
+      'Lowest ${partName(part).toLowerCase()}',
+    ),
+  };
+  String get rangeShareTitle => _('Koronla paylaş', 'Share with your choir');
+  String get rangeShareBody => _(
+    'Sonucun yalnız seçtiğin koroya gider; şef ve sonucunu paylaşan koristler görür. İstediğin zaman kaldırabilirsin. Rahat ettiğin yerde durman, daha yüksek sıradan önemlidir.',
+    'Your result goes only to the choir you pick; the conductor and singers who shared theirs see it. You can take it off any time. Stopping where it is comfortable matters more than a higher place.',
+  );
+  String get rangeShared => _('Paylaşıldı', 'Shared');
+  String rangeStanding(
+    int inPart,
+    int partSize,
+    int inChoir,
+    int choirSize,
+  ) => _(
+    'Partinde $inPart. / $partSize · koroda $inChoir. / $choirSize',
+    'In your part $inPart of $partSize · in the choir $inChoir of $choirSize',
+  );
+
+  // Festival guide (STRAT-03 Faz 6)
+  String get festivals => _('Festivaller', 'Festivals');
+  String get festivalsSub => _(
+    'Çoksesli koro festivalleri ve yarışmaları',
+    'Polyphonic choir festivals and competitions',
+  );
+  String get festivalsNote => _(
+    'Özet ve bağlantıdır; koşulları resmî sayfa belirler. Başvurmadan önce resmî sayfayı aç.',
+    'A summary and a link; the official page sets the terms. Open it before you apply.',
+  );
+  String festivalRegion(FestivalRegion? r) => switch (r) {
+    null => _('Tümü', 'All'),
+    FestivalRegion.turkey => _('Türkiye', 'Türkiye'),
+    FestivalRegion.europe => _('Avrupa', 'Europe'),
+    FestivalRegion.northAmerica => _('Kuzey Amerika', 'North America'),
+    FestivalRegion.asia => _('Asya', 'Asia'),
+    FestivalRegion.other => _('Diğer', 'Other'),
+  };
+  String festivalKind(FestivalKind k) => switch (k) {
+    FestivalKind.festival => _('Festival', 'Festival'),
+    FestivalKind.competition => _('Yarışma', 'Competition'),
+  };
+  String applyDaysLeft(int days) => days == 0
+      ? _('Başvuru bugün bitiyor', 'Applications close today')
+      : _(
+          'Başvuruya $days gün',
+          days == 1 ? '1 day to apply' : '$days days to apply',
+        );
+  String get applyClosed => _('Başvuru kapalı', 'Applications closed');
+  String get applyUnknown =>
+      _('Başvuru tarihi açıklanmadı', 'Application date not announced');
+  String applyBy(String date) => _('Son başvuru $date', 'Apply by $date');
+  String earlyBy(String date) => _('Erken kayıt $date', 'Early bird $date');
+  String checked(String date, FestivalCheck c) => switch (c) {
+    FestivalCheck.official => _(
+      'Son kontrol $date · resmî sayfadan',
+      'Last checked $date · on the official page',
+    ),
+    FestivalCheck.webSearch => _(
+      'Son kontrol $date · arama sonuçlarından, resmî sayfada doğrulanmadı',
+      'Last checked $date · from search results, not confirmed on the official page',
+    ),
+  };
+  String get festivalStale => _(
+    'Bu bilgi 90 günden eski; güncel olmayabilir.',
+    'This is over 90 days old and may be out of date.',
+  );
+  String get openOfficial => _('Resmî sayfayı aç', 'Open the official page');
+  String get noFestivals =>
+      _('Bu bölgede kayıt yok.', 'Nothing listed for this region.');
+
+  // Weekly league (STRAT-03 Faz 5a)
+  String get league => _('Haftalık koro ligi', 'Weekly choir league');
+  String get leagueSub => _(
+    'Ortak hedef, partiler arası lig, haftanın en düzenlileri',
+    'Shared goal, part league, the week\'s most regular',
+  );
+  String get leagueOff => _(
+    'Şef ligi henüz açmadı.',
+    'Your conductor has not switched the league on.',
+  );
+  String get leagueSwitch => _('Ligi aç', 'League on');
+  String leagueGoal(int n) =>
+      _('Haftalık hedef: $n çalışma günü', 'Weekly goal: $n practice days');
+  String get leagueNote => _(
+    'Çalışma günlerini sayar: o gün en az bir egzersiz cevapladın mı. Ses kalitesi ya da yetenek ölçmez. Şef her raporu görür; korist diğerlerini kendi haftasını paylaşınca görür.',
+    'It counts practice days: did you answer at least one exercise that day. Not voice quality or skill. The conductor sees every report; a singer sees the others after sharing their own week.',
+  );
+  String get partLeague => _('Partiler arası lig', 'Part league');
+  String partLine(double avg, int n) => _(
+    'Ortalama ${avg.toStringAsFixed(1)} gün · $n kişi',
+    'Average ${avg.toStringAsFixed(1)} days · $n singers',
+  );
+  String get weekBestTitle =>
+      _('Haftanın en düzenlileri', 'This week\'s most regular');
+  String weekBestOf(ChoirPart p) => switch (p) {
+    ChoirPart.soprano => _('Haftanın sopranosu', 'Soprano of the week'),
+    ChoirPart.alto => _('Haftanın altosu', 'Alto of the week'),
+    ChoirPart.tenor => _('Haftanın tenoru', 'Tenor of the week'),
+    ChoirPart.bass => _('Haftanın bası', 'Bass of the week'),
+  };
+  String get weekBestRule => _(
+    'En çok çalışma günü; eşitlikte ilk deneme dinleme doğruluğu. Partide en az iki kişi gerekir.',
+    'Most practice days; ties go to first-try listening accuracy. A part needs at least two singers.',
+  );
+  String myWeekLine(int days, int? accuracy) => accuracy == null
+      ? _('Bu hafta $days gün çalıştın', 'You practised $days days this week')
+      : _(
+          'Bu hafta $days gün çalıştın · ilk deneme doğruluğu $accuracy/100',
+          'You practised $days days this week · first-try accuracy $accuracy/100',
+        );
+  String get shareWeek =>
+      _('Haftamı koroyla paylaş', 'Share my week with the choir');
+  String get weekShared => _('Haftan paylaşıldı', 'Your week is shared');
+  String get leaveLeagueLink =>
+      _('Ligden çık ve raporlarımı sil', 'Leave and delete my reports');
+  String get noReports =>
+      _('Bu hafta henüz rapor yok.', 'No reports this week yet.');
+
+  String get remindDeadline =>
+      _('Son tarihi hatırlat', 'Remind me of the deadline');
+  String get reminderOn => _(
+    'Hatırlatma açık · 30, 7 ve 1 gün önce',
+    'Reminder on · 30, 7 and 1 days before',
+  );
+  String get reminderNeedsNotifications => _(
+    'Bildirimler Ayarlar\'da açıksa gelir.',
+    'Arrives if notifications are on in Settings.',
+  );
 }

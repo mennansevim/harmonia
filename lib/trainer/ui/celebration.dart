@@ -252,7 +252,7 @@ class FireworkShell {
   static const drag = 1.9;
   static const life = 1.15;
 
-  static const _palettes = [
+  static final _palettes = [
     [TC.sun, TC.limeShadow],
     [TC.coral, TC.peach],
     [TC.primaryFill, TC.navPill],

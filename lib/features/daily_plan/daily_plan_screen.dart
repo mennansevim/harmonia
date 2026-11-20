@@ -25,7 +25,13 @@ class DailyPlanScreen extends StatefulWidget {
     this.preferences,
     this.clock,
     this.exerciseScreen,
+    this.onBudgetChanged,
   });
+
+  /// Told about every budget the learner picks, before the (unawaited) save,
+  /// so a caller never has to read it back from a store that may still be
+  /// writing.
+  final ValueChanged<DailyBudget>? onBudgetChanged;
   final PracticeGoal goal;
   final ResultHistoryRepository history;
 
@@ -142,6 +148,7 @@ class _DailyPlanScreenState extends ForegroundRefreshState<DailyPlanScreen> {
           selected: {_budget},
           onSelectionChanged: (s) {
             _budget = s.single;
+            widget.onBudgetChanged?.call(_budget);
             // Convenience only; a failed save keeps today's choice.
             widget.preferences
                 ?.saveDailyBudget(_budget)

@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vocalart karakter, palet ve hareket denemesi</title>
+<style>
+@font-face{font-family:M;src:url(../../assets/fonts/Manrope-Medium.ttf);font-weight:500}
+@font-face{font-family:M;src:url(../../assets/fonts/Manrope-SemiBold.ttf);font-weight:600}
+@font-face{font-family:M;src:url(../../assets/fonts/Manrope-Bold.ttf);font-weight:700}
+@font-face{font-family:M;src:url(../../assets/fonts/Manrope-ExtraBold.ttf);font-weight:800}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#E9E7E4;font-family:M,system-ui,sans-serif;padding:36px 40px;width:1800px;color:#222}
+h1{font-size:22px;font-weight:800;margin-bottom:6px}
+.sub{font-size:14px;color:#666;margin-bottom:16px;max-width:1200px;line-height:1.4}
+.sw{display:flex;gap:8px;margin-bottom:22px;flex-wrap:wrap}
+.sw button{font:700 13px M;border:0;border-radius:20px;padding:8px 14px;background:#fff;cursor:pointer;color:#222}
+.sw button.on{background:#222;color:#fff}
+.grid{display:grid;grid-template-columns:repeat(5,300px);gap:36px 36px}
+.pal{--bg:#111113;--card:#1C1C21;--card2:#25252C;--tx:#fff;--mut:#9A9AA6;--acc:#A582F4;--acctx:#111;--acc2:#D8F46A;--acc3:#FF6B57;--splash:#A582F4;--splashtx:#111;--btn:#000;--btntx:#fff;--nav:#1C1C21;--hi:#2A2336;--hib:#4A3A72}
+.pal[data-p="cimen"]{--bg:#131F24;--card:#1F2F36;--card2:#2B4049;--mut:#8FA5AF;--acc:#58CC02;--acctx:#0E2A00;--acc2:#1CB0F6;--acc3:#FF9600;--splash:#58CC02;--splashtx:#0E2A00;--btn:#131F24;--btntx:#fff;--nav:#1F2F36;--hi:#1E3B2A;--hib:#3C7A22}
+.pal[data-p="krem"]{--bg:#FFF6E9;--card:#FFFFFF;--card2:#FFE9CE;--tx:#2E2A4A;--mut:#7C7792;--acc:#F47D31;--acctx:#fff;--acc2:#FFC845;--acc3:#5B4FD1;--splash:#FFC247;--splashtx:#2E2A4A;--btn:#2E2A4A;--btntx:#fff;--nav:#FFFFFF;--hi:#FFE2C0;--hib:#F47D31}
+.pal[data-p="okyanus"]{--bg:#0B1E3F;--card:#142D58;--card2:#1D3E73;--mut:#9FB4D6;--acc:#FFC96B;--acctx:#2A1B00;--acc2:#6FD3C2;--acc3:#FF8FA3;--splash:linear-gradient(180deg,#2A6BC0,#0B1E3F);--splashtx:#fff;--btn:#FFC96B;--btntx:#2A1B00;--nav:#142D58;--hi:#1D3E73;--hib:#6FA6E8}
+.pal[data-p="neon"]{--bg:#0A0A0A;--card:#181818;--card2:#262626;--mut:#A7A7A7;--acc:#1ED760;--acctx:#04210F;--acc2:#FF2E93;--acc3:#FFD166;--splash:radial-gradient(circle at 50% 38%,#17462B,#0A0A0A 70%);--splashtx:#fff;--btn:#1ED760;--btntx:#04210F;--nav:#181818;--hi:#0F2B1B;--hib:#1ED760}
+.phone{width:300px;height:620px;border-radius:46px;border:5px solid #000;overflow:hidden;position:relative;background:var(--bg);color:var(--tx);box-shadow:0 14px 30px rgba(0,0,0,.18)}
+.phone.sp{background:var(--splash);color:var(--splashtx)}
+.island{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:98px;height:28px;border-radius:20px;background:#000;z-index:5}
+.sb{position:absolute;top:14px;left:26px;right:24px;display:flex;justify-content:space-between;font-size:13px;font-weight:800;z-index:6}
+.bat{background:#34c759;color:#000;border-radius:6px;padding:0 5px;font-size:10px;line-height:15px}
+.body{position:absolute;inset:52px 18px 0 18px}
+.logo{font-size:30px;font-weight:800;letter-spacing:-1.5px}
+.pill{background:color-mix(in srgb,currentColor 14%,transparent);border-radius:20px;padding:5px 11px;font-size:11px;font-weight:700;display:inline-block}
+h2{font-size:26px;font-weight:800;letter-spacing:-.8px;line-height:1.05}
+.mut{color:var(--mut);font-size:12.5px;font-weight:500}
+.chips{display:flex;gap:8px;margin-top:14px}
+.chip{flex:1;background:var(--card);border-radius:14px;padding:9px;display:flex;gap:8px;align-items:center;font-size:12px;font-weight:800;line-height:1.1}
+.chip small{display:block;color:var(--mut);font-weight:500;font-size:10px}
+.ico{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-size:15px;color:#111;flex:none}
+.dose{background:var(--acc);border-radius:22px;margin-top:12px;padding:14px;position:relative;height:150px;color:var(--acctx);overflow:hidden}
+.dose .k{font-size:9.5px;font-weight:800;letter-spacing:1.5px}
+.dose h3{font-size:21px;font-weight:800;letter-spacing:-.6px;line-height:1.05;margin-top:5px;width:150px}
+.btn{display:inline-block;background:var(--acctx);color:var(--acc);border-radius:14px;padding:9px 14px;font-weight:800;font-size:12px}
+.bar{height:4px;border-radius:4px;background:color-mix(in srgb,var(--acctx) 20%,transparent);position:absolute;left:14px;right:14px;bottom:12px}
+.bar i{position:absolute;left:0;top:0;bottom:0;width:38%;background:var(--acctx);border-radius:4px}
+.sec{display:flex;justify-content:space-between;align-items:baseline;margin:10px 0 8px}
+.sec b{font-size:15px;font-weight:800}.sec span{font-size:10px;color:var(--mut);font-weight:700;letter-spacing:1px}
+.row{background:var(--card);border-radius:16px;padding:9px;display:flex;gap:10px;align-items:center;margin-bottom:8px;font-size:13px;font-weight:800}
+.row small{display:block;font-size:10.5px;color:var(--mut);font-weight:500;margin-top:2px}
+.row.act{background:var(--hi);border:1px solid var(--hib)}
+.row.lock{opacity:.55}
+.nav{position:absolute;left:12px;right:12px;bottom:14px;height:60px;border-radius:24px;background:var(--nav);display:flex;justify-content:space-around;align-items:center;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.nav div{text-align:center;font-size:9px;font-weight:700;color:var(--mut)}
+.nav div.on{color:var(--tx)}
+.nav .ico{width:28px;height:28px;margin:0 auto 2px;font-size:14px;background:var(--card2);color:var(--mut)}
+.nav .on .ico{color:#111}
+.cta{position:absolute;left:18px;right:18px;border-radius:18px;text-align:center;font-weight:800;font-size:14px;padding:15px;box-shadow:0 4px 0 rgba(0,0,0,.28);background:var(--acc);color:var(--acctx)}
+.cta.k{background:var(--btn);color:var(--btntx)}
+.foot{position:absolute;left:0;right:0;text-align:center;font-size:11.5px;font-weight:600}
+.k2{font-size:10px;font-weight:800;letter-spacing:1.5px;color:var(--acc)}
+.bubble{position:absolute;background:#fff;color:#111;border-radius:14px;padding:6px 10px;font-size:11px;font-weight:800;box-shadow:0 3px 0 rgba(0,0,0,.12)}
+.card{background:var(--card);border-radius:20px;padding:14px}
+.stage{position:relative;border-radius:24px;background:radial-gradient(circle at 50% 58%,color-mix(in srgb,var(--acc) 30%,var(--bg)),var(--bg) 72%);overflow:hidden}
+.week{display:flex;justify-content:space-between;margin-top:10px}
+.week div{text-align:center;font-size:9.5px;color:var(--mut);font-weight:700}
+.week i{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:color-mix(in srgb,var(--acc3) 22%,var(--card));color:var(--acc3);font-style:normal;font-size:13px;margin-bottom:3px}
+.week .t i{background:var(--acc3);color:#111}
+.stat{flex:1;background:var(--card);border-radius:16px;padding:10px 12px}
+.stat small{font-size:9px;letter-spacing:1.4px;color:var(--mut);font-weight:800}
+.stat b{display:flex;gap:8px;align-items:center;font-size:20px;margin-top:6px}
+.bars{display:flex;align-items:flex-end;gap:8px;height:90px;margin-top:10px}
+.bars i{flex:1;border-radius:8px 8px 4px 4px;background:var(--card2);transform-origin:bottom;animation:grow 1.2s cubic-bezier(.2,.9,.3,1.2) both}
+.bars i.h{background:var(--acc)}
+.badge{width:62px;height:62px;border-radius:20px;display:grid;place-items:center;font-size:26px}
+.ch{position:absolute;transform-origin:50% 100%;filter:drop-shadow(0 8px 8px rgba(0,0,0,.22))}
+@keyframes popin{0%{transform:scale(.4) translateY(30px);opacity:0}60%{transform:scale(1.08) translateY(-4px);opacity:1}100%{transform:none;opacity:1}}
+@keyframes sing{0%,100%{transform:translateY(0) rotate(-2.5deg) scale(1)}50%{transform:translateY(-8px) rotate(2.5deg) scale(1.03,.99)}}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}
+@keyframes squash{0%,100%{transform:scale(1,1)}50%{transform:scale(1.035,.965)}}
+@keyframes jump{0%,100%{transform:translateY(0) scale(1,1)}25%{transform:translateY(-16px) scale(.96,1.05)}50%{transform:translateY(0) scale(1.06,.93)}62%{transform:translateY(0) scale(.99,1.01)}}
+@keyframes sway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+@keyframes tilt{0%,100%{transform:rotate(-2deg) scale(1)}50%{transform:rotate(2deg) scale(1.03)}}
+@keyframes hop{0%,100%{transform:translate(0,0) rotate(0)}30%{transform:translate(2px,-10px) rotate(2deg)}60%{transform:translate(0,0) rotate(0)}}
+@keyframes zen{0%,100%{transform:scale(1) translateY(0)}50%{transform:scale(1.07) translateY(-4px)}}
+@keyframes beat{0%,100%{transform:scale(1)}12%{transform:scale(1.08)}24%{transform:scale(1)}36%{transform:scale(1.05)}48%{transform:scale(1)}}
+@keyframes ring{0%{transform:scale(.55);opacity:.55}100%{transform:scale(1.5);opacity:0}}
+@keyframes float{0%{transform:translateY(8px) rotate(-6deg);opacity:0}25%{opacity:1}100%{transform:translateY(-26px) rotate(8deg);opacity:0}}
+@keyframes fall{0%{transform:translateY(-20px) rotate(0);opacity:0}15%{opacity:1}100%{transform:translateY(160px) rotate(260deg);opacity:0}}
+@keyframes wave{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+@keyframes grow{0%{transform:scaleY(0)}100%{transform:scaleY(1)}}
+@keyframes slide{0%{transform:translateY(8px);opacity:0}100%{transform:none;opacity:1}}
+@keyframes fill{0%{height:20%}100%{height:60%}}
+.m-sing{animation:popin .7s both,sing 1.3s ease-in-out .7s infinite}
+.m-read{animation:popin .7s both,breathe 3.2s ease-in-out .7s infinite}
+.m-studio{animation:popin .7s both,squash .62s ease-in-out .7s infinite}
+.m-win{animation:popin .7s both,jump 1.5s ease-in-out .8s infinite}
+.m-conduct{animation:popin .7s both,sway 1.7s ease-in-out .7s infinite}
+.m-listen{animation:popin .7s both,tilt 3.4s ease-in-out .7s infinite}
+.m-climb{animation:popin .7s both,hop 2s ease-in-out .8s infinite}
+.m-zen{animation:popin .8s both,zen 4.2s ease-in-out .8s infinite}
+.m-heart{animation:popin .7s both,beat 1.3s ease-in-out .7s infinite}
+.fl{position:absolute;font-weight:800;animation:float 2.4s ease-in infinite}
+.cf{position:absolute;width:9px;height:9px;top:0;animation:fall 2.6s linear infinite}
+.wv{display:flex;gap:4px;align-items:center;justify-content:center;height:46px}
+.wv i{width:5px;height:100%;border-radius:4px;background:var(--acc);animation:wave .9s ease-in-out infinite}
+.rg{position:absolute;border-radius:50%;border:3px solid var(--acc);animation:ring 4.2s ease-out infinite}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+.cmp{display:grid;grid-template-columns:170px repeat(3,300px);gap:24px;align-items:start;margin-bottom:30px}
+.cmp .lbl b{font-size:18px;display:block}.cmp .lbl span{font-size:12px;color:#666;line-height:1.4;display:block;margin-top:4px}
+.dots{display:flex;gap:5px;margin-top:8px;flex-wrap:wrap}.dots i{width:22px;height:22px;border-radius:7px;border:1px solid rgba(0,0,0,.12)}
+.legend{width:300px;padding:6px}
+</style>
+</head>
+<body>
+<h1>Vocalart: karakter pozları, renk paletleri ve hareket</h1>
+<div class="sub" id="sub"></div>
+<div class="sw" id="sw"></div>
+<div id="root"></div>
+
+<script>
+const PAL=[
+ {id:'lavanta',name:'Lavanta Gece',like:'Simply Piano / Lilo çizgisi',note:'Koyu zemin, lavanta ana renk, lime vurgu.',c:['#111113','#A582F4','#D8F46A','#FF6B57','#FFFFFF']},
+ {id:'cimen',name:'Çimen',like:'Duolingo çizgisi',note:'Koyu lacivert-yeşil zemin, canlı yeşil ana renk, mavi ve turuncu vurgu.',c:['#131F24','#58CC02','#1CB0F6','#FF9600','#FFFFFF']},
+ {id:'krem',name:'Sıcak Krem',like:'Headspace çizgisi',note:'Açık krem zemin, turuncu ana renk, sarı ve mor vurgu. Mavi kuş burada en çok öne çıkar.',c:['#FFF6E9','#F47D31','#FFC845','#5B4FD1','#2E2A4A']},
+ {id:'okyanus',name:'Okyanus',like:'Calm çizgisi',note:'Derin mavi zemin, altın CTA, nane yeşili vurgu. Sakin, nefes ve gevşeme hissi.',c:['#0B1E3F','#FFC96B','#6FD3C2','#FF8FA3','#FFFFFF']},
+ {id:'neon',name:'Neon Siyah',like:'Spotify / Yousician çizgisi',note:'Saf siyah zemin, neon yeşil ana renk, pembe vurgu. En enerjik, müzik hissi.',c:['#0A0A0A','#1ED760','#FF2E93','#FFD166','#FFFFFF']}
+];
+const P=(n,st,cls)=>`<img class="ch ${cls||''}" src="poz/${n}.png" style="${st}">`;
+const status='<div class="island"></div><div class="sb"><span>9:41</span><span class="bat">78</span></div>';
+const nav=(on)=>{const it=[['⌂','Bugün','var(--acc)'],['♫','Egzersiz','var(--acc2)'],['☺','Koro','var(--acc3)'],['▥','Gelişim','#fff']];
+ return '<div class="nav">'+it.map((x,i)=>`<div class="${i==on?'on':''}"><span class="ico" ${i==on?`style="background:${x[2]}"`:''}>${x[0]}</span>${x[1]}</div>`).join('')+'</div>';};
+const S={};
+S.karsilama=()=>`<div class="phone sp">${status}<div class="body">
+ <div style="display:flex;justify-content:space-between;align-items:center"><span class="logo">vocalart.</span><span class="pill">sesin yolculuğu</span></div>
+ <div style="position:relative;height:262px;margin-top:8px">
+  ${P('sarki','left:34px;top:6px;width:226px','m-sing')}
+  <span class="fl" style="left:6px;top:150px;font-size:26px;color:var(--acc2)">♪</span>
+  <span class="fl" style="right:2px;top:120px;font-size:22px;animation-delay:1.1s">♫</span>
+  <span class="bubble" style="left:2px;top:14px;transform:rotate(-8deg);background:var(--acc2);color:#111">Do ♪</span>
+  <span class="bubble" style="right:0;top:70px;transform:rotate(8deg)">La!</span>
+ </div>
+ <h2 style="text-align:center;font-size:30px;margin-top:8px">Küçük sesler.</h2><h2 style="text-align:center;font-size:30px">Büyük sahneler.</h2>
+ <p style="text-align:center;font-size:12.5px;margin-top:10px;line-height:1.35;opacity:.8">Yeni ses arkadaşınla tanış. Biraz nefes,<br>biraz pratik, bambaşka bir sen.</p></div>
+ <div class="cta k" style="bottom:56px">Hadi başlayalım →</div><div class="foot" style="bottom:26px">Zaten hesabım var</div></div>`;
+S.bugun=()=>`<div class="phone">${status}<div class="body">
+ <div style="display:flex;justify-content:space-between;align-items:center"><span class="logo">vocalart.</span><span class="pill" style="background:var(--card)">Ayarlar ⚙</span></div>
+ <h2 style="margin-top:12px;font-size:24px">Merhaba, Alex!</h2><div class="mut" style="margin-top:3px">Bugünkü küçük kazanca hazır mısın?</div>
+ <div class="chips"><div class="chip"><span class="ico" style="background:var(--acc3)">🔥</span><span>8 gün<small>seri devam</small></span></div><div class="chip"><span class="ico" style="background:var(--acc2)">⚡</span><span>3 / 3 adım<small>bu hafta</small></span></div></div>
+ <div class="dose"><div class="k">SANA ÖZEL · BUGÜN</div><h3>Sesini aç, ritmini yakala.</h3><div style="margin-top:8px"><span class="btn">Çalışmaya başla</span></div>
+  ${P('kitap','right:-4px;top:16px;width:112px','m-read')}<div class="bar"><i></i></div></div>
+ <div class="sec"><b>Küçük yolculuğun</b><span>ÜNİTE 01</span></div>
+ <div class="row"><span class="ico" style="background:var(--acc2)">✓</span><div>Nefes<small>2 dk · mikrofonsuz · tamam</small></div></div>
+ <div class="row act"><span class="ico" style="background:var(--acc)">♪</span><div>Aralıklar<small>Duyduğunu söyle</small></div><span style="margin-left:auto;color:var(--acc)">▶</span></div></div>${nav(0)}</div>`;
+S.sarki=()=>`<div class="phone">${status}<div class="body">
+ <div style="display:flex;align-items:center;gap:12px"><span style="font-size:18px">✕</span><div style="flex:1;height:8px;border-radius:8px;background:var(--card);position:relative"><i style="position:absolute;left:0;top:0;bottom:0;width:42%;background:var(--acc);border-radius:8px"></i></div><span class="pill" style="background:var(--card)">2 / 5</span></div>
+ <div class="k2" style="margin-top:16px">AŞAMA 2 · SESİNİ DUY</div><h2 style="margin-top:6px;font-size:23px">Sesin. Senin dünyan.</h2><div class="mut" style="margin-top:4px">Önce dinle, sonra bir dene.</div>
+ <div class="stage" style="height:196px;margin-top:6px">${P('studyo','left:50px;top:6px;width:178px','m-studio')}</div>
+ <div class="card" style="margin-top:10px;display:flex;gap:12px;align-items:center;padding:10px 14px"><span class="ico" style="background:var(--acc);color:var(--acctx);width:38px;height:38px;border-radius:12px">🔊</span><div><div style="font-size:20px;font-weight:800">La · 440 Hz</div><div class="mut" style="font-size:11px">Hedef nota</div></div></div>
+ <div class="wv" style="margin-top:8px">${Array.from({length:21},(_,i)=>`<i style="animation-delay:${(i*0.07).toFixed(2)}s;opacity:${(0.5+0.5*Math.sin(i/21*Math.PI)).toFixed(2)}"></i>`).join('')}</div>
+ <div class="mut" style="text-align:center;font-size:11.5px">Çok yakın. Böyle devam!</div></div>
+ <div class="cta" style="bottom:56px">Dokun ve söyle →</div><div class="foot" style="bottom:26px;color:var(--mut)">Şimdilik atla, dinleyeyim</div></div>`;
+S.bitis=()=>`<div class="phone">${status}<div class="body">
+ <div style="display:flex;justify-content:space-between"><span class="k2">TEBRİKLER!</span><span>✕</span></div>
+ <div class="stage" style="height:150px;margin-top:6px">
+  ${P('kupa','left:70px;top:6px;width:128px','m-win')}
+  ${[['var(--acc2)',30,0],['var(--acc)',210,.6],['var(--acc3)',90,1.2],['#fff',240,1.8],['var(--acc2)',150,.9]].map(c=>`<i class="cf" style="left:${c[1]}px;background:${c[0]};animation-delay:${c[2]}s"></i>`).join('')}</div>
+ <h2 style="text-align:center;margin-top:8px;font-size:28px;color:var(--acc3)">8 gün. Hepsi sen.</h2><div class="mut" style="text-align:center;margin-top:4px">Azar azar, ilerliyorsun.</div>
+ <div class="card" style="margin-top:12px;padding:11px 12px"><div style="font-size:12px;font-weight:800;display:flex;justify-content:space-between">Haftalık düzenin <span>🔥</span></div>
+  <div class="week"><div><i>✓</i>P</div><div><i>✓</i>S</div><div><i>✓</i>Ç</div><div><i>✓</i>P</div><div><i>✓</i>C</div><div><i>✓</i>C</div><div class="t"><i>🔥</i>P</div></div></div>
+ <div style="display:flex;gap:10px;margin-top:10px"><div class="stat"><small>KAZANILAN PUAN</small><b><span class="ico" style="background:var(--acc2)">⚡</span>+30</b></div><div class="stat"><small>HEDEFE YAKINLIK</small><b><span class="ico" style="background:var(--acc)">★</span>86%</b></div></div></div>
+ <div class="cta" style="bottom:56px">Devam et →</div><div class="foot" style="bottom:26px;color:var(--mut)">Yarın görüşürüz, Alex</div></div>`;
+S.koro=()=>`<div class="phone">${status}<div class="body">
+ <div class="k2">BİRLİKTE SÖYLE</div><h2 style="margin-top:4px;font-size:28px">Koro</h2>
+ <div class="dose" style="background:var(--hi);color:var(--tx);margin-top:12px;height:176px;border:1px solid var(--hib)">
+  <div class="k" style="color:var(--acc)">KOROLARIM · ÜYE</div><h3 style="width:150px;margin-top:6px">Oda Korosu</h3><div class="mut" style="margin-top:4px">Parti: Alto</div>
+  <div style="display:flex;gap:6px;margin-top:12px"><span class="pill" style="background:var(--card2);font-size:10px">Soprano</span><span class="pill" style="background:var(--acc);color:var(--acctx);font-size:10px">Alto</span></div>
+  <div style="margin-top:12px"><span class="btn" style="background:var(--tx);color:var(--bg)">Koroya git</span></div>
+  ${P('sef','right:-8px;top:34px;width:122px','m-conduct')}</div>
+ <div class="sec"><b>Son ödev</b><span>3 GÜN KALDI</span></div>
+ <div class="row"><span class="ico" style="background:var(--acc3)">♪</span><div>Gloria<small>SATB · Solfej · Ölçü 12–30</small></div><span style="margin-left:auto;color:var(--mut)">›</span></div>
+ <div class="row"><span class="ico" style="background:var(--acc2)">♪</span><div>Kyrie<small>SATB · Sözlü</small></div><span style="margin-left:auto;color:var(--mut)">›</span></div>
+ <div class="row lock"><span class="ico" style="background:var(--card2);color:var(--tx)">+</span><div>Davet dosyasını aç<small>Başka bir koroya katıl</small></div></div></div>${nav(2)}</div>`;
+S.aralik=()=>`<div class="phone sp">${status}<div class="body">
+ <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:18px">‹</span><span class="pill">isteğe bağlı mikrofon</span></div>
+ <h2 style="margin-top:10px;font-size:27px">Ses aralığını<br>birlikte bulalım.</h2>
+ <div style="position:relative;height:236px;margin-top:4px">
+  ${P('dinle','left:14px;top:34px;width:168px','m-listen')}
+  <div style="position:absolute;right:6px;top:10px;bottom:10px;width:34px;border-radius:17px;background:color-mix(in srgb,currentColor 18%,transparent);overflow:hidden"><div style="position:absolute;left:0;right:0;bottom:12%;border-radius:17px;background:var(--acc2);animation:fill 2.4s ease-in-out infinite alternate"></div></div>
+  <span style="position:absolute;right:44px;top:20px;font-size:10px;font-weight:800">Sol4</span><span style="position:absolute;right:44px;bottom:20px;font-size:10px;font-weight:800">Do3</span></div>
+ <div class="card" style="background:rgba(0,0,0,.78);color:#fff;margin-top:4px"><div style="font-size:15px;font-weight:800">Sessiz bir yerde dur</div><div class="mut" style="margin-top:4px;line-height:1.35;color:#B9B9C4">Kayıtlar cihazdan çıkmaz. En düşük ve en yüksek rahat notanı söyleyeceksin.</div></div></div>
+ <div class="cta k" style="bottom:56px">Mikrofonu aç →</div><div class="foot" style="bottom:26px">Şimdi değil</div></div>`;
+S.gelisim=()=>`<div class="phone">${status}<div class="body">
+ <div class="k2">İLERLEME</div><h2 style="margin-top:4px;font-size:28px">Gelişim</h2>
+ <div class="card" style="margin-top:12px;position:relative;padding-top:12px"><div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;margin-right:88px"><span>Bu hafta</span><span style="color:var(--acc2)">5 gün</span></div>
+  <div class="bars" style="margin-right:88px">${[60,80,20,90,55,100,12].map((h,i)=>`<i class="${[2,6].includes(i)?'':'h'}" style="height:${h}%;animation-delay:${i*.1}s"></i>`).join('')}</div>
+  <div class="week" style="margin-top:6px;margin-right:88px"><div>P</div><div>S</div><div>Ç</div><div>P</div><div>C</div><div>C</div><div>P</div></div>
+  ${P('buyume','right:-6px;bottom:6px;width:100px','m-climb')}</div>
+ <div style="display:flex;gap:10px;margin-top:10px"><div class="stat"><small>SERİ</small><b><span class="ico" style="background:var(--acc3)">🔥</span>8 gün</b></div><div class="stat"><small>ÇALIŞMA</small><b><span class="ico" style="background:var(--acc2)">⏱</span>74 dk</b></div></div>
+ <div class="sec"><b>Rozetlerim</b><span>3 / 12</span></div>
+ <div style="display:flex;gap:10px"><span class="badge" style="background:var(--acc2)">🎵</span><span class="badge" style="background:var(--acc)">🌬</span><span class="badge" style="background:var(--acc3)">🔥</span><span class="badge" style="background:var(--card);opacity:.7">🔒</span></div></div>${nav(3)}</div>`;
+S.nefes=()=>`<div class="phone">${status}<div class="body">
+ <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:18px">✕</span><span class="pill" style="background:var(--card)">Nefes · 1 / 4</span></div>
+ <div class="k2" style="margin-top:18px">ISINMA · NEFES</div><h2 style="margin-top:6px;font-size:26px">Burnundan al,<br>yavaşça ver.</h2>
+ <div style="position:relative;height:250px;margin-top:6px"><div style="position:absolute;left:50%;top:48%;width:0;height:0">${[0,1.4,2.8].map(d=>`<i class="rg" style="width:200px;height:200px;left:-100px;top:-100px;animation-delay:${d}s"></i>`).join('')}</div>
+  ${P('nefes','left:50px;top:26px;width:190px','m-zen')}</div>
+ <div style="text-align:center;font-size:34px;font-weight:800;letter-spacing:-1px;margin-top:-4px">4 sn</div><div class="mut" style="text-align:center">Mikrofon gerekmiyor</div></div>
+ <div class="cta" style="bottom:56px">Hazırım →</div><div class="foot" style="bottom:26px;color:var(--mut)">Atla</div></div>`;
+S.rehber=()=>`<div class="phone">${status}<div class="body">
+ <div class="k2">PRATİK YAP</div><h2 style="margin-top:4px;font-size:28px">Egzersizler</h2>
+ <div style="display:flex;gap:8px;margin-top:12px"><span class="pill" style="background:var(--acc);color:var(--acctx)">Tümü</span><span class="pill" style="background:var(--card)">Ses</span><span class="pill" style="background:var(--card)">Ritim</span><span class="pill" style="background:var(--card)">Kulak</span></div>
+ <div class="row" style="margin-top:12px"><span class="ico" style="background:var(--acc2)">≋</span><div>Nefes<small>2 dk · mikrofonsuz</small></div></div>
+ <div class="row"><span class="ico" style="background:var(--acc)">♪</span><div>Aralıklar<small>Kulak · duyduğunu söyle</small></div></div>
+ <div class="row"><span class="ico" style="background:var(--acc3)">👏</span><div>Ritim tekrarı<small>Alkışla ve tekrarla</small></div></div>
+ <div class="row"><span class="ico" style="background:var(--acc2)">♫</span><div>Melodi yankısı<small>Dinle, sen söyle</small></div></div>
+ <div class="bubble" style="left:18px;right:104px;bottom:92px;font-size:12px;line-height:1.3;padding:10px 12px;border-radius:18px 18px 4px 18px;animation:slide .6s both">Tekrar günü geldi: 4 kart seni bekliyor. İstersen şimdi bakalım!</div>
+ ${P('kalp','right:-4px;bottom:64px;width:92px','m-heart')}</div>${nav(1)}</div>`;
+const ORDER=['karsilama','bugun','sarki','bitis','koro','aralik','gelisim','nefes','rehber'];
+const LABEL={karsilama:'Karşılama',bugun:'Bugün',sarki:'Şarkı söyle',bitis:'Oturum sonu',koro:'Koro',aralik:'Ses aralığı',gelisim:'Gelişim',nefes:'Nefes',rehber:'Rehber balonu'};
+const POSE={karsilama:'şarkı söyleyen',bugun:'kitap okuyan',sarki:'stüdyo mikrofonu',bitis:'kupa kazanan',koro:'şef',aralik:'dinleyen',gelisim:'merdiveni çıkan',nefes:'meditasyon',rehber:'kalp tutan'};
+const root=document.getElementById('root'),sw=document.getElementById('sw'),sub=document.getElementById('sub');
+const mode=location.hash.replace('#','')||'all';
+let cur=(new URLSearchParams(location.search).get('p'))||'lavanta';
+function legend(p){return `<div class="legend"><h1 style="font-size:20px">${p.name}</h1><div class="sub" style="margin:6px 0 10px">${p.like}</div><div class="dots">${p.c.map(c=>`<i style="background:${c};width:34px;height:34px;border-radius:10px"></i>`).join('')}</div><div class="sub" style="margin-top:12px;font-size:13px">${p.note}</div></div>`;}
+function render(){
+ const p=PAL.find(x=>x.id==cur);
+ if(mode=='paletler'){
+  sub.textContent='5 palet: bugün en çok indirilen ve satan uygulamaların kimliğinden esinlendi (birebir kopya değil; hex değerleri hafızadan, canlı doğrulanmadı). Her satırda aynı 3 ekran: karşılama, Bugün, oturum sonu.';
+  sw.style.display='none';
+  root.innerHTML=PAL.map(p=>`<div class="cmp pal" data-p="${p.id}"><div class="lbl"><b>${p.name}</b><span>${p.like}</span><span>${p.note}</span><div class="dots">${p.c.map(c=>`<i style="background:${c}"></i>`).join('')}</div></div>${S.karsilama()}${S.bugun()}${S.bitis()}</div>`).join('');
+  document.body.style.width='1400px';return;}
+ sub.textContent='Her sayfada farklı poz ve o sayfaya uygun hareket (giriş zıplaması + döngü). Paleti üstten değiştir. Hareketler OS "hareketi azalt" ayarında kapanır.';
+ sw.innerHTML=PAL.map(x=>`<button class="${x.id==cur?'on':''}" onclick="cur='${x.id}';render()">${x.name} <small style="opacity:.6">· ${x.like}</small></button>`).join('');
+ root.innerHTML=`<div class="pal" data-p="${cur}"><div class="grid">${ORDER.map(k=>`<div>${S[k]()}<div style="text-align:center;font-size:12px;color:#555;margin-top:8px;font-weight:700">${LABEL[k]} · ${POSE[k]}</div></div>`).join('')}<div>${legend(p)}</div></div></div>`;
+}
+render();
+</script>
+</body>
+</html>

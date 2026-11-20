@@ -1,0 +1,211 @@
+import 'package:flutter/material.dart';
+
+import '../../domain/lang.dart';
+import '../ui/kit.dart';
+
+/// One step of today's route as the walk sees it: how to tell it is done
+/// and the page that runs it. The home card builds the same list it shows.
+class TodayStep {
+  const TodayStep({
+    required this.id,
+    required this.short,
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.isDone,
+    this.unavailable,
+    required this.page,
+    this.afterFirst,
+  });
+
+  /// Stable id ('breath', 'review', 'lesson', 'echo', 'voice').
+  final String id;
+
+  /// Short name, used in "Sırada: …" on the step strip.
+  final String short;
+
+  /// Its real name on today's card (e.g. "Perde: Do ve Sol") and what it asks.
+  final String title;
+  final String subtitle;
+  final IconData icon;
+
+  /// Why the step cannot open here (e.g. device-only); null = it can.
+  final String? unavailable;
+
+  /// Whether the step counts as done today (read live from the store).
+  final bool Function() isDone;
+
+  /// The page that runs the step; null = nothing to open (e.g. no lesson).
+  final Widget? Function() page;
+
+  /// A second page opened after the first one returns true (the lesson's
+  /// intro, then the lesson). Null = the step is one page.
+  final Widget? Function()? afterFirst;
+}
+
+/// What a step page popped with when the learner pressed the strip's
+/// "skip" / "next" button.
+const todayNext = #todayNext;
+
+/// Walks [steps] in order from the first one not done today. Each step page
+/// carries a strip with "skip" (or "next" once done), so the learner can
+/// move between exercises. Leaving a step any other way (back, close) ends
+/// the walk unless the step got done meanwhile or said "go on" (true).
+///
+/// [from] starts the walk at a step the learner tapped; earlier steps are
+/// left as they are.
+Future<void> walkToday(
+  NavigatorState nav,
+  List<TodayStep> steps, {
+  int from = 0,
+}) async {
+  for (var i = from; i < steps.length; i++) {
+    final step = steps[i];
+    if (i != from && step.isDone()) continue;
+    final page = step.page();
+    if (page == null) continue;
+    final nextIndex = steps.indexed
+        .skip(i + 1)
+        .where((e) => !e.$2.isDone())
+        .map((e) => e.$1)
+        .firstOrNull;
+    final next = nextIndex == null ? null : steps[nextIndex].short;
+    Future<Object?> open(Widget child) => nav.push<Object?>(
+      MaterialPageRoute<Object?>(
+        builder: (_) => TodayStepFrame(
+          position: i + 1,
+          count: steps.length,
+          next: next,
+          isDone: step.isDone,
+          child: child,
+        ),
+      ),
+    );
+    var result = await open(page);
+    if (result == true && step.afterFirst != null) {
+      final second = step.afterFirst!();
+      if (second != null) result = await open(second);
+    }
+    if (!nav.mounted) return;
+    final goOn = result == todayNext || result == true || step.isDone();
+    if (!goOn) return;
+  }
+}
+
+/// A step page plus the route strip under it: "Adım 2/4 · Sırada: Ders" and
+/// a skip button. The page itself can be swapped in place ([swap]) so a
+/// lesson that moves on to its next node stays inside the same walk.
+class TodayStepFrame extends StatefulWidget {
+  const TodayStepFrame({
+    super.key,
+    required this.position,
+    required this.count,
+    required this.next,
+    required this.isDone,
+    required this.child,
+  });
+  final int position;
+  final int count;
+
+  /// Short name of the next step not done today; null = this is the last.
+  final String? next;
+  final bool Function() isDone;
+  final Widget child;
+
+  /// The frame around [context], if the page runs inside today's walk.
+  static TodayStepFrameState? maybeOf(BuildContext context) =>
+      context.findAncestorStateOfType<TodayStepFrameState>();
+
+  @override
+  State<TodayStepFrame> createState() => TodayStepFrameState();
+}
+
+class TodayStepFrameState extends State<TodayStepFrame> {
+  late Widget _child = widget.child;
+  int _generation = 0;
+
+  /// Replaces the page in place (a fresh state), keeping the walk going.
+  void swap(Widget page) => setState(() {
+    _generation++;
+    _child = page;
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final done = widget.isDone();
+    final next = widget.next;
+    final label = next == null
+        ? (done ? tr('Bitir', 'Finish') : tr('Atla ve bitir', 'Skip, finish'))
+        : (done ? tr('Sıradaki', 'Next') : tr('Atla', 'Skip'));
+    return Material(
+      color: TC.canvas,
+      child: Column(
+        children: [
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeBottom: true,
+              child: KeyedSubtree(key: ValueKey(_generation), child: _child),
+            ),
+          ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: TC.card,
+              border: Border(top: BorderSide(color: TC.line)),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 6, 8, 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: tr(
+                                'ADIM ${widget.position}/${widget.count}',
+                                'STEP ${widget.position}/${widget.count}',
+                              ),
+                              style: TT.caps,
+                            ),
+                            if (next != null)
+                              TextSpan(
+                                text: tr(
+                                  '  ·  Sırada: $next',
+                                  '  ·  Up next: $next',
+                                ),
+                                style: TT.small,
+                              ),
+                          ],
+                        ),
+                        key: const Key('today_step_position'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    TextButton.icon(
+                      key: const Key('today_step_skip'),
+                      onPressed: () => Navigator.of(context).pop(todayNext),
+                      style: TextButton.styleFrom(
+                        foregroundColor: TC.primary,
+                        minimumSize: const Size(48, 48),
+                      ),
+                      iconAlignment: IconAlignment.end,
+                      icon: const Icon(Ic.chevronRight, size: 18),
+                      label: Text(
+                        label,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

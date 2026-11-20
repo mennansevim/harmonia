@@ -1,7 +1,7 @@
 # Resonia çalışma kuralları
 
 Yeni model/ajan önce `MODEL_HANDOFF.md`, `CURRENT_ROADMAP.md`,
-`IMPLEMENTATION_ROADMAP.md`, `IMPLEMENTATION_LOG.md`, `AUDIO_TESTING.md` ve
+`IMPLEMENTATION_ROADMAP.md`, `GROWTH_ROADMAP.md`, `IMPLEMENTATION_LOG.md`, `AUDIO_TESTING.md` ve
 ilgili mimari/ürün kararlarını okusun. Geçmiş log tarihsel; güncel kod, son
 kullanıcı açıklaması ve handoff mevcut durumu belirler.
 
