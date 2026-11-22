@@ -1,6 +1,15 @@
 /// `touch` = on-screen pointer timestamps (rhythm taps), never audio.
 enum MeasurementSource { unverified, mock, synthetic, microphone, touch }
 
+extension MeasurementSourceEvidence on MeasurementSource {
+  /// Sources that can describe the learner's own assessed attempt.
+  ///
+  /// Mock, synthetic and legacy/unverified evidence may still be rendered for
+  /// diagnostics, but must not become success or progress.
+  bool get isLearnerMeasurement =>
+      this == MeasurementSource.microphone || this == MeasurementSource.touch;
+}
+
 /// Origin is not a claim of accuracy, consent, or device validation.
 class MeasurementProvenance {
   const MeasurementProvenance({

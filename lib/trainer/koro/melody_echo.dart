@@ -1,4 +1,7 @@
 import 'dart:async';
+import '../domain/skill_axes.dart';
+import '../domain/pro_plan.dart';
+import '../settings/premium_sheet.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -85,11 +88,18 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
   );
   final Stopwatch _phaseClock = Stopwatch();
   MelodySessionController? _session;
+
+  /// The open backend's kept take, for "listen to your take" (practice
+  /// listening only; never analysed again or stored).
+  ReplayableTakeSource? _takes;
   Future<void>? _closing;
   SingleToneSessionPhase? _seenPhase;
   EchoMelody? _melody;
   List<int> _notes = const [];
   int _level = 0;
+
+  /// The Premium sheet already shown in this visit.
+  bool _sheetShown = false;
   bool _started = false;
   bool _counted = false;
   final RoundStreak _streak = RoundStreak();
@@ -136,7 +146,7 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
     super.didChangeDependencies();
     if (_melody == null) {
       final store = TrainerScope.read(context).store;
-      _level = store.melodyEchoLevel.clamp(0, echoLevels.length - 1);
+      _level = store.melodyEchoLevel.clamp(0, store.playableMelodyLevel);
       _pick();
     }
   }
@@ -193,6 +203,7 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
   void _retire() {
     final old = _session;
     _session = null;
+    _takes = null;
     _live?.cancel();
     _live = null;
     if (old == null) return;
@@ -210,6 +221,9 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
     final backend =
         widget.backendFactory?.call(reference) ??
         SyntheticMelodyBackend.mobile(reference);
+    _takes = backend is ReplayableTakeSource
+        ? backend as ReplayableTakeSource
+        : null;
     if (backend case final LiveSampleSource live) {
       _live = live.liveSamples.listen(
         (chunk) => _tracker.add(chunk, live.liveSampleRateHz),
@@ -252,10 +266,21 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
         !outcome.needsRetry &&
         outcome.alignment != null) {
       _reported = true;
-      _streak.record(_passed(outcome));
-      widget.onRoundFinished?.call();
+      if (outcome.isProgressEligible) {
+        _streak.record(_passed(outcome));
+        widget.onRoundFinished?.call();
+        // ADR-049: the learner's own microphone round feeds the Hafıza axis.
+        if (_ratio(outcome) case final ratio?) {
+          TrainerScope.read(
+            context,
+          ).store.recordMicRound(SkillAxis.memory, ratio);
+        }
+      }
     }
-    if (outcome != null && !_counted && _passed(outcome)) {
+    if (outcome != null &&
+        !_counted &&
+        outcome.isProgressEligible &&
+        _passed(outcome)) {
       _counted = true;
       final store = TrainerScope.read(context).store;
       if (_level + 1 > store.melodyEchoLevel &&
@@ -278,9 +303,11 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
   Future<void> _go() async {
     // A study playback must never be heard by the microphone.
     await TrainerScope.read(context).audio.stop();
+    await _takes?.stopTake();
     if (!mounted) return;
     final s = _session ?? await _open();
     if (!mounted || !s.canStart) return;
+    _takes?.forgetTake();
     setState(() {
       _started = true;
       _counted = false;
@@ -292,6 +319,8 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
         s.outcome?.retryReason == SessionRetryReason.calibrationRequired;
     if (stale) {
       await s.calibrate();
+      // The calibration read is room noise, not a take.
+      _takes?.forgetTake();
       if (!mounted || _session != s || s.calibration?.isUsable != true) {
         return;
       }
@@ -331,8 +360,22 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
   void _another() {
     _retire();
     final store = TrainerScope.read(context).store;
+    // A reached level past the free ones stays saved; without Premium the
+    // learner keeps playing the last free level and sees the sheet once.
+    if (store.melodyEchoLevel > store.playableMelodyLevel &&
+        _level == store.playableMelodyLevel &&
+        !_sheetShown) {
+      _sheetShown = true;
+      unawaited(
+        showPremiumSheet(
+          context,
+          lead: ProFeature.melodyEcho,
+          source: 'melody_echo',
+        ),
+      );
+    }
     setState(() {
-      _level = store.melodyEchoLevel.clamp(0, echoLevels.length - 1);
+      _level = store.melodyEchoLevel.clamp(0, store.playableMelodyLevel);
       _pick();
     });
     unawaited(_go());
@@ -564,6 +607,13 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
       }
       if (_passed(outcome)) {
         final store = TrainerScope.of(context).store;
+        if (store.melodyEchoLevel > store.playableMelodyLevel &&
+            _level == store.playableMelodyLevel) {
+          return tr(
+            'Sonraki seviye Premium’da; bu seviyede yeni ezgilerle devam edebilirsin.',
+            'The next level is in Premium; you can keep going here with new melodies.',
+          );
+        }
         return store.melodyEchoLevel > _level
             ? tr(
                 'Seviye ${store.melodyEchoLevel + 1} açıldı.',
@@ -667,8 +717,25 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
     }
     final ready = s == null || s.canStart;
     if (!ready) return const [];
-    return [..._roundButtons(s, outcome), ..._slowLink()];
+    return [
+      ..._roundButtons(s, outcome),
+      ..._listenBackLink(outcome),
+      ..._slowLink(),
+    ];
   }
+
+  /// After a finished round with a kept take: hear yourself back. Practice
+  /// listening only, hidden on the exam route.
+  List<Widget> _listenBackLink(MelodySessionOutcome? outcome) =>
+      widget.examMode || outcome == null || _takes?.lastTake == null
+      ? const []
+      : [
+          TextLink(
+            tr('Kaydını dinle', 'Listen to your take'),
+            key: const Key('echo_listen_back'),
+            onTap: () => unawaited(_takes?.playTake()),
+          ),
+        ];
 
   /// Study aid only off the exam route; a measured round never uses it.
   List<Widget> _slowLink() => widget.examMode || _notes.isEmpty

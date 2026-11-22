@@ -19,6 +19,9 @@ enum ReminderKind {
   choir,
   comeBack,
   range,
+
+  /// The range was measured a week or more ago: "has your voice changed?"
+  rangeRetest,
   routine,
   weekly,
 
@@ -47,6 +50,7 @@ class ReminderContext {
     this.choirDue,
     this.choirTitle,
     this.rangeMeasured = true,
+    this.daysSinceRangeTest,
     this.activeDays = 0,
     this.sessionMinutes = const [],
     this.lastSent = const {},
@@ -66,6 +70,9 @@ class ReminderContext {
   final DateTime? choirDue;
   final String? choirTitle;
   final bool rangeMeasured;
+
+  /// Whole days since the last range test, or null if never measured.
+  final int? daysSinceRangeTest;
 
   /// Days with any practice, ever.
   final int activeDays;
@@ -90,6 +97,10 @@ const maxFestivalReminders = 6;
 /// Daily reminders for this many days, then [weeklyAfter] weekly ones.
 const dailyDays = 7;
 const weeklyAfter = 2;
+
+/// Days after a range test before the weekly re-test is suggested (the
+/// same week as the home card's "Sesin değişti mi?").
+const rangeRetestReminderDays = 7;
 
 /// Days a kind stays "stale" after it was sent.
 const freshnessDays = 7;
@@ -122,6 +133,7 @@ const _weight = {
   ReminderKind.streak: 3.0,
   ReminderKind.comeBack: 3.0,
   ReminderKind.range: 2.0,
+  ReminderKind.rangeRetest: 1.8,
   ReminderKind.routine: 1.0,
 };
 
@@ -143,6 +155,9 @@ PlannedReminder? _forDay(
     if (streakAlive) ReminderKind.streak,
     if (idle >= 3 && idle < 99) ReminderKind.comeBack,
     if (!c.rangeMeasured && c.activeDays >= 3) ReminderKind.range,
+    if (c.daysSinceRangeTest case final d?
+        when d + _days(c.now, at) >= rangeRetestReminderDays)
+      ReminderKind.rangeRetest,
     ReminderKind.routine,
   ];
   ReminderKind? best;
@@ -211,6 +226,13 @@ PlannedReminder? _forDay(
     tr(
       'Piyano çalar, sen tekrar edersin. Dersler senin aralığında çalar.',
       'The piano plays, you repeat. Lessons then play in your range.',
+    ),
+  ),
+  ReminderKind.rangeRetest => (
+    tr('Sesin değişti mi?', 'Has your voice changed?'),
+    tr(
+      'Aralık testinin üzerinden bir hafta geçti; istersen yeniden ölç.',
+      'A week since your range test; measure again if you like.',
     ),
   ),
   ReminderKind.routine => (

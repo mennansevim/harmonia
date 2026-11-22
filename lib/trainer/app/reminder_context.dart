@@ -29,6 +29,7 @@ ReminderContext reminderContextFor(
     choirDue: due?.$2.dueAt?.toLocal(),
     choirTitle: due?.$2.title,
     rangeMeasured: store.koroRange != null,
+    daysSinceRangeTest: store.daysSinceRangeTest,
     activeDays: store.activeDayCount,
     sessionMinutes: store.practiceMinutes,
     lastSent: lastSent,

@@ -2,6 +2,18 @@
 
 **Güncelleme:** 2026-10-11. Bu dosya uygulanmış altyapıyı ve henüz uygulanmamış cihaz işlerini ayırır.
 
+**2026-11-22 — F1-RESULT-03:** Melodi yankısı ve alkış ritminde tanı sonucu
+gösterilebilir; yalnız öğrenene ait kaynak seviye, seri, tur ve deneme sınavı
+tamamlanması üretebilir. Fake'te `microphone` etiketi sözleşme testidir;
+gerçek mikrofon doğruluğu veya cihaz doğrulaması değildir. Ortak
+`ExerciseResult` dönüşümü hâlâ açıktır.
+
+**2026-11-22 — F1-RESULT-02:** Aralık analyzer provenance'ı artık
+`RangeTake`/`RangeAttempt` boyunca korunur. Yalnız öğrenene ait kaynak tüm
+ölçülmüş denemelerde mevcutsa aralık puanı, register ve tamamlanma yerel
+gelişime yazılır; mock/sentetik/unverified koşu tanı amaçlı kalır. Bu kod
+kapısı gerçek mikrofon doğruluğu veya cihaz doğrulaması değildir.
+
 ## Şu an kodda olan
 
 - `ExerciseProtocol`: nota onset/süreleri ve ritim onset'leri beat biriminde; BPM, ölçü pay/payda, 12TET/A4 bağlamı, birlikte/sıralı referans, exact/anyOrder cevap, bekleme, referans dinleme kotası, ipucu/transpozisyon/eşlik politikası. Beat birimi ölçünün paydasına karşılık gelir.

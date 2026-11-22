@@ -9,6 +9,7 @@ import '../../domain/audio/live_pitch_tracker.dart';
 import '../../domain/audio/recording_pitch_analyzer.dart';
 import '../../domain/audio/yin_pitch_frame_analyzer.dart';
 import '../../domain/analytics/product_event.dart';
+import '../../domain/models/measurement_provenance.dart';
 import '../../infrastructure/audio/isolate_recording_pitch_worker.dart';
 import '../../infrastructure/audio/plugin_audio_lab_backend.dart';
 import '../../infrastructure/permissions/permission_handler_microphone_recovery.dart';
@@ -35,10 +36,17 @@ import '../ui/mascot_characters.dart';
 /// One sung take reduced to a single representative pitch, or a reason why
 /// no pitch is reported. Never a score.
 class RangeTake {
-  const RangeTake.pitch(double this.hz) : failure = null;
-  const RangeTake.failed(String this.failure) : hz = null;
+  const RangeTake.pitch(
+    double this.hz, {
+    this.source = MeasurementSource.unverified,
+  }) : failure = null;
+  const RangeTake.failed(
+    String this.failure, {
+    this.source = MeasurementSource.unverified,
+  }) : hz = null;
   final double? hz;
   final String? failure;
+  final MeasurementSource source;
 }
 
 abstract interface class RangeProbe {
@@ -127,7 +135,10 @@ RangeTake evaluateRangeEvidence(RecordingPitchEvidence evidence) {
       ),
     );
   }
-  return RangeTake.pitch(evidence.representativeFrequencyHz!);
+  return RangeTake.pitch(
+    evidence.representativeFrequencyHz!,
+    source: evidence.provenance.source,
+  );
 }
 
 class MicRangeProbe implements RangeProbe, LivePitchProbe {
@@ -392,7 +403,7 @@ class _RangeTestScreenState extends State<RangeTestScreen>
       }
       final before = _ladder!.direction;
       setState(() {
-        _ladder = _ladder!.record(take.hz);
+        _ladder = _ladder!.record(take.hz, source: take.source);
         _last = _ladder!.log.last;
         _failure = take.failure;
         _stage = _Stage.feedback;
@@ -424,20 +435,23 @@ class _RangeTestScreenState extends State<RangeTestScreen>
     if (bounds != null && !_saved) {
       _saved = true;
       final store = TrainerScope.of(context).store;
-      store.koroRange = '${bounds.lowMidi}-${bounds.highMidi}';
-      store.markVoiceDone();
-      // The measured range picks the practice register; nobody is asked
-      // for a voice group. Settings can still change it.
-      final part = suggestPart(bounds.lowMidi, bounds.highMidi);
-      if (part != null) store.voicePart = part.name;
       _finishedAt = store.now.toUtc();
       final score = _score = RangeScore.of(_ladder!);
-      if (score != null) {
+      final progressEligible = RangeScore.isProgressEligible(_ladder!);
+      if (progressEligible) {
+        store.koroRange = '${bounds.lowMidi}-${bounds.highMidi}';
+        store.markVoiceDone();
+        // The measured range picks the practice register; nobody is asked
+        // for a voice group. Settings can still change it.
+        final part = suggestPart(bounds.lowMidi, bounds.highMidi);
+        if (part != null) store.voicePart = part.name;
+      }
+      if (score != null && progressEligible) {
         store.addRangeScore(score.points);
         _rank = personalRank(score.points, store.rangeScores);
         _tests = store.rangeScores.length;
       }
-      store.save();
+      if (progressEligible) store.save();
     }
     setState(() => _stage = _Stage.result);
   }

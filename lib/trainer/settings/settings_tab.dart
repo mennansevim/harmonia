@@ -21,7 +21,7 @@ import '../ui/kit.dart';
 import '../ui/round_streak.dart';
 import '../prepare/mic_check_screen.dart';
 import 'mascot_picker_screen.dart';
-import 'membership_screen.dart';
+import 'premium_sheet.dart';
 import '../ui/mascot_characters.dart';
 import '../../domain/audio/mic_check.dart';
 import '../../domain/lang.dart';
@@ -611,11 +611,7 @@ class SettingsTab extends StatelessWidget {
                       'All practice is free today',
                     ),
                     value: tr('Yakında', 'Soon'),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const MembershipScreen(),
-                      ),
-                    ),
+                    onTap: () => openMembership(context, source: 'settings'),
                   ),
                 ]),
                 _Caption(tr('HAKKINDA', 'ABOUT')),

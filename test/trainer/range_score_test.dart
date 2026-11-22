@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:resonia/domain/models/measurement_provenance.dart';
 import 'package:resonia/trainer/koro/range_ladder.dart';
 import 'package:resonia/trainer/koro/range_score.dart';
 import 'package:resonia/trainer/state/trainer_store.dart';
@@ -36,6 +37,28 @@ void main() {
     expect(rangeScoreAccuracyWeight, closeTo(0.625, 1e-12));
     expect(rangeScoreFirstTryWeight, closeTo(0.375, 1e-12));
     expect(rangeScoreModelVersion, 'match-1');
+  });
+
+  test('only learner evidence is eligible for range progress', () {
+    RangeLadder run(MeasurementSource source) {
+      var ladder = RangeLadder.start(57);
+      for (var i = 0; i < 3; i++) {
+        ladder = ladder.record(_hz(ladder.currentMidi), source: source);
+      }
+      return ladder;
+    }
+
+    expect(
+      RangeScore.isProgressEligible(run(MeasurementSource.microphone)),
+      isTrue,
+    );
+    for (final source in const [
+      MeasurementSource.unverified,
+      MeasurementSource.mock,
+      MeasurementSource.synthetic,
+    ]) {
+      expect(RangeScore.isProgressEligible(run(source)), isFalse);
+    }
   });
 
   test('a clean run scores its parts', () {

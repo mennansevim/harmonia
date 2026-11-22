@@ -4,11 +4,13 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/domain/audio/audio_capture.dart';
+import 'package:resonia/domain/audio/pitch_deviation.dart';
 import 'package:resonia/trainer/app/scope.dart';
 import 'package:resonia/trainer/audio/trainer_audio.dart';
 import 'package:resonia/trainer/domain/curriculum.dart';
 import 'package:resonia/trainer/domain/trainers.dart';
 import 'package:resonia/trainer/learn/lesson_flow.dart';
+import 'package:resonia/trainer/learn/pitch_sing_card.dart';
 import 'package:resonia/trainer/sing/trainer_pitch_sing_session.dart';
 import 'package:resonia/trainer/state/trainer_store.dart';
 
@@ -183,5 +185,26 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('sing_celebration')), findsOneWidget);
     expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  group('singFeedbackText', () {
+    PitchDeviation off(double cents) => PitchDeviation(
+      detectedHz: 440 * math.pow(2, cents / 1200).toDouble(),
+      targetHz: 440,
+    );
+
+    test('names the target and the measured cents within a semitone', () {
+      expect(
+        singFeedbackText(off(-18), 'La4'),
+        'La4 notasının 18 sent altındaydın; bir dahakine azıcık yükselt.',
+      );
+      expect(singFeedbackText(off(32), 'La4'), contains('32 sent üstündeydin'));
+    });
+
+    test('gives no number past a semitone or on the target', () {
+      expect(singFeedbackText(off(140), 'La4'), contains('Başka bir notaya'));
+      expect(singFeedbackText(off(140), 'La4'), isNot(contains('sent')));
+      expect(singFeedbackText(off(0.2), 'La4'), contains('denk geldin'));
+    });
   });
 }

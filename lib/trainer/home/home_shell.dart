@@ -33,6 +33,7 @@ import '../ui/guide_corner.dart';
 import '../ui/kit.dart';
 import 'daily_route.dart';
 import 'today_steps.dart';
+import 'week_plan_screen.dart';
 import '../learn/skill_screen.dart';
 import '../../domain/lang.dart';
 import '../ui/mascot_catalog.dart';
@@ -571,6 +572,7 @@ List<TodayStep> todaySteps(TrainerStore store, {required bool liveAudio}) {
   final lesson = store.nextNode(trainer);
   final hasRange = store.koroRange != null;
   final due = store.dueReview;
+  final weak = route.weakStep ? store.weakPracticeTrainer(trainer) : null;
   return [
     if (route.breath)
       TodayStep(
@@ -637,6 +639,26 @@ List<TodayStep> todaySteps(TrainerStore store, {required bool liveAudio}) {
                 return node == null ? null : LessonFlow(node: node);
               }
             : null,
+      ),
+    // Deep session: practice on the weakest measured listening skill other
+    // than today's lesson (F3). Left out without such evidence.
+    if (weak != null)
+      TodayStep(
+        id: 'weak',
+        short: tr('Zayıf beceri', 'Weak skill'),
+        title: tr(
+          'Zayıf beceri · ${weak.shortTitle}',
+          'Weak skill · ${weak.shortTitle}',
+        ),
+        subtitle: store.answersToday(weak) >= weakStepAnswers
+            ? tr('Bugün yapıldı', 'Done today')
+            : tr(
+                '$weakStepAnswers soru serbest pratik · ilk denemesi en düşük',
+                '$weakStepAnswers questions of free practice · lowest first try',
+              ),
+        icon: trainerIcon(weak),
+        isDone: () => store.answersToday(weak) >= weakStepAnswers,
+        page: () => PracticeSetupScreen(trainer: weak),
       ),
     // Exam route: one repetition exercise, alternating melody / clap.
     // "Done", not "measured": a draft lab exercise that feeds no XP,
@@ -774,8 +796,8 @@ class _PlayTabState extends State<PlayTab> {
                         const SizedBox(height: 4),
                         Text(
                           tr(
-                            'Bugünkü ~${store.dailyMinutes} dakikalık çalışman hazır.',
-                            'Your ~${store.dailyMinutes}-minute practice is ready.',
+                            'Bugünkü ~${store.sessionMinutes} dakikalık çalışman hazır.',
+                            'Your ~${store.sessionMinutes}-minute practice is ready.',
                           ),
                           style: TT.body.copyWith(color: TC.muted),
                         ),
@@ -1362,6 +1384,50 @@ Future<void> showVoicePartSheet(BuildContext context) {
 /// Today's plan in one hero: what today holds (each step by its real name),
 /// which one is next, how far along the day is, and one primary action.
 /// Any open step can be tapped to start the walk from there.
+/// Answers in the weak skill today that tick the deep-session step.
+const weakStepAnswers = 10;
+
+/// Today's session length: short, normal or deep (F3). Changes today's
+/// route only; the daily setting and XP goal stay as they are.
+class SessionPicker extends StatelessWidget {
+  const SessionPicker({super.key, required this.store});
+  final TrainerStore store;
+
+  static String label(int m) => switch (m) {
+    3 => tr('Kısa', 'Short'),
+    8 => tr('Normal', 'Normal'),
+    _ => tr('Derin', 'Deep'),
+  };
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: tr('Bugünkü seans süresi', 'Today\'s session length'),
+    child: Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final m in sessionChoices)
+          ChoiceChip(
+            key: Key('session_$m'),
+            label: Text(tr('${label(m)} · $m dk', '${label(m)} · $m min')),
+            selected: store.sessionChoice == m,
+            showCheckmark: false,
+            materialTapTargetSize: MaterialTapTargetSize.padded,
+            labelStyle: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+              color: store.sessionChoice == m ? TC.onSun : TC.ink,
+            ),
+            selectedColor: TC.sun,
+            backgroundColor: TC.card,
+            side: BorderSide(color: TC.line),
+            onSelected: (_) => store.pickSession(m),
+          ),
+      ],
+    ),
+  );
+}
+
 class _DailyRoute extends StatelessWidget {
   const _DailyRoute({required this.store, required this.onBegin});
   final TrainerStore store;
@@ -1432,11 +1498,13 @@ class _DailyRoute extends StatelessWidget {
                       children: [
                         Text(
                           tr(
-                            'SANA ÖZEL · ~${store.dailyMinutes} DK',
-                            'FOR YOU · ~${store.dailyMinutes} MIN',
+                            'SANA ÖZEL · ~${store.sessionMinutes} DK',
+                            'FOR YOU · ~${store.sessionMinutes} MIN',
                           ),
                           style: TT.heroCaps,
                         ),
+                        const SizedBox(height: 8),
+                        SessionPicker(store: store),
                         const SizedBox(height: 8),
                         Text(
                           allDone
@@ -1510,11 +1578,70 @@ class _DailyRoute extends StatelessWidget {
             ],
           ),
         ),
+        Align(
+          alignment: Alignment.center,
+          child: TextButton.icon(
+            key: const Key('week_plan_link'),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const WeekPlanScreen()),
+            ),
+            icon: Icon(Ic.calendarDays, size: 18),
+            label: Text(tr('7 günlük planı gör', 'See the 7-day plan')),
+          ),
+        ),
+        if (store.rangeRetestDue) ...[
+          const SizedBox(height: 4),
+          _RetestCard(days: store.daysSinceRangeTest!),
+        ],
         const SizedBox(height: 12),
         if (pending != null) _PendingContent(text: pending),
       ],
     );
   }
+}
+
+/// F4 weekly re-test: a week after the last range test, ask once more.
+/// The result stays an experimental indicator (ADR-045), so the card
+/// promises no change, only a fresh look.
+class _RetestCard extends StatelessWidget {
+  const _RetestCard({required this.days});
+  final int days;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+    key: const Key('range_retest'),
+    onTap: () => Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const RangeTestScreen())),
+    child: Row(
+      children: [
+        TintIcon(Ic.mic, tint: 2),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                tr('Sesin değişti mi?', 'Has your voice changed?'),
+                style: TT.title,
+              ),
+              Text(
+                tr(
+                  'Son aralık testinden $days gün geçti; bir daha bak. '
+                      'Deneysel gösterge, doğrulanmış ölçüm değil.',
+                  '$days days since your last range test; take another '
+                      'look. An experimental indicator, not a validated '
+                      'measurement.',
+                ),
+                style: TT.small,
+              ),
+            ],
+          ),
+        ),
+        Icon(Ic.chevronRight, color: TC.muted),
+      ],
+    ),
+  );
 }
 
 /// One step on the hero: its number (or a tick), its real name and what it

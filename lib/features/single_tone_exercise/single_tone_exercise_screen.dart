@@ -4,6 +4,7 @@ import '../../app/theme/resonia_theme.dart';
 import '../../domain/audio/pitch_analyzer.dart';
 import '../../domain/models/exercise.dart';
 import '../../domain/models/exercise_result.dart';
+import '../../domain/models/measurement_provenance.dart';
 import '../../domain/models/score_metric.dart';
 import '../../domain/scoring/pitch_exercise_scorer.dart';
 import '../../infrastructure/audio/mock/mock_pitch_analyzer.dart';
@@ -256,6 +257,20 @@ class _FeedbackCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!result.provenance.source.isLearnerMeasurement &&
+        result.isValid &&
+        result.scores.overall.isMeasured &&
+        result.errors.isEmpty) {
+      return _StatusCard(
+        key: const Key('feedback_demo_match'),
+        color: context.resultColors.correct,
+        icon: Icons.science_outlined,
+        title: 'Örnek eşleşti',
+        message:
+            'Bu simülasyon hedefe uyuyor; senin başarın veya gelişim kaydın değildir.',
+        scores: result.scores,
+      );
+    }
     if (result.isSuccess) {
       return _StatusCard(
         key: const Key('feedback_success'),

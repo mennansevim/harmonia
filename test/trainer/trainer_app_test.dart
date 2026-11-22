@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:resonia/application/coach_service.dart';
 import 'package:resonia/application/account_consent_controller.dart';
 import 'package:resonia/application/practice_preferences.dart';
 import 'package:resonia/application/practice_reminder.dart';
@@ -81,10 +82,12 @@ Widget app(
   Future<OrphanCleanupReport> Function()? purgeTemp,
   PremiumEntitlement? premium,
   AccountConsentController? consent,
+  CoachService? coach,
 }) => TrainerApp(
   store: store,
   premium: premium,
   consent: consent,
+  coach: coach,
   audio: TrainerAudio.silent(),
   reminders:
       reminders ??

@@ -14,6 +14,7 @@ import '../domain/music.dart';
 import '../domain/pro_plan.dart';
 import '../domain/review_memory.dart';
 import '../domain/skill_level.dart';
+import '../domain/progress_insight.dart';
 import '../domain/skill_axes.dart';
 import '../domain/trainers.dart';
 import '../home/daily_route.dart';
@@ -132,6 +133,10 @@ class DayActivity {
 
   /// Per-trainer accuracy samples for the trend charts: trainer -> [c, n].
   final Map<String, List<int>> byTrainer = {};
+
+  /// ADR-049 microphone rounds: axis name (rhythm/memory) -> [sum of match
+  /// rates in whole percent, rounds].
+  final Map<String, List<int>> byRound = {};
 }
 
 String dayKey(DateTime d) =>
@@ -281,7 +286,25 @@ class TrainerStore extends ChangeNotifier {
   final List<int> rangeScores = [];
   static const maxRangeScores = 50;
 
+  /// Day key of the last finished range test; drives the weekly
+  /// "Sesin değişti mi?" card (F4). Null before the first test.
+  String? lastRangeDay;
+
+  /// Whole days since the last range test; null without one.
+  int? get daysSinceRangeTest {
+    final k = lastRangeDay;
+    final d = k == null ? null : DateTime.tryParse(k);
+    if (d == null) return null;
+    final today = DateTime(now.year, now.month, now.day);
+    return today.difference(DateTime(d.year, d.month, d.day)).inDays;
+  }
+
+  /// A week after the last range test the home card asks to repeat it.
+  static const rangeRetestDays = 7;
+  bool get rangeRetestDue => (daysSinceRangeTest ?? -1) >= rangeRetestDays;
+
   void addRangeScore(int points) {
+    lastRangeDay = dayKey(now);
     rangeScores.add(points.clamp(0, 100));
     if (rangeScores.length > maxRangeScores) {
       rangeScores.removeRange(0, rangeScores.length - maxRangeScores);
@@ -329,11 +352,41 @@ class TrainerStore extends ChangeNotifier {
   /// With several goals, today belongs to one of them (GOAL-MULTI-01).
   DailyRoute get route => routeFor(
     answers,
-    dailyMinutes,
+    sessionMinutes,
     lastEcho: echoLast,
     echoDoneToday: echoedToday,
     today: now,
   );
+
+  /// Today's session length (F3): the learner's pick for today, else the
+  /// daily setting itself (so routes without a pick are unchanged). A pick
+  /// lasts one day. [sessionChoice] is the chip shown as selected.
+  String? sessionDay;
+  int? sessionPick;
+  bool get sessionPickedToday =>
+      sessionDay == dayKey(now) && sessionPick != null;
+  int get sessionMinutes => sessionPickedToday ? sessionPick! : dailyMinutes;
+  int get sessionChoice =>
+      sessionPickedToday ? sessionPick! : defaultSessionFor(dailyMinutes);
+  void pickSession(int minutes) {
+    if (!sessionChoices.contains(minutes)) return;
+    sessionDay = dayKey(now);
+    sessionPick = minutes;
+    save();
+  }
+
+  /// The listening skill a deep session practises: the weakest measured one
+  /// that is not [lessonTrainer] (today's lesson already covers it). Null
+  /// without such evidence: the step is then left out, not guessed.
+  TrainerKind? weakPracticeTrainer(TrainerKind lessonTrainer) => progressInsight
+      .measured
+      .map((e) => e.kind)
+      .where((k) => k != lessonTrainer)
+      .firstOrNull;
+
+  /// First-try answers given today in [trainer].
+  int answersToday(TrainerKind trainer) =>
+      days[dayKey(now)]?.byTrainer[trainer.id]?[1] ?? 0;
 
   /// Last finished echo exercise (exam route, P4): its kind and day key.
   /// "Done", not "measured": it ticks the route step only, never XP, streak,
@@ -458,6 +511,9 @@ class TrainerStore extends ChangeNotifier {
     clapLook = null;
     passPercent = 100;
     breathDay = null;
+    sessionDay = null;
+    sessionPick = null;
+    lastRangeDay = null;
     echoLast = null;
     echoDay = null;
     voiceDay = null;
@@ -522,6 +578,33 @@ class TrainerStore extends ChangeNotifier {
         gate: proGate,
       );
 
+  /// Whether [feature] at [level] is closed to this learner now (gate on,
+  /// no verified Premium). Every paywall trigger asks this one question.
+  bool isFeatureLocked(ProFeature feature, {int level = 0}) =>
+      ProPlan.isLocked(feature, level: level, hasPro: hasPro, gate: proGate);
+
+  /// The highest melody echo level this learner may play (0-based).
+  int get playableMelodyLevel {
+    final top = ProPlan.melodyLevels - 1;
+    return isFeatureLocked(
+          ProFeature.melodyEcho,
+          level: ProPlan.freeMelodyLevels,
+        )
+        ? (ProPlan.freeMelodyLevels - 1).clamp(0, top)
+        : top;
+  }
+
+  /// The highest rhythm echo level this learner may play (0-based).
+  int get playableRhythmLevel {
+    final top = ProPlan.rhythmLevels - 1;
+    return isFeatureLocked(
+          ProFeature.rhythmLadder,
+          level: ProPlan.freeRhythmLevels,
+        )
+        ? (ProPlan.freeRhythmLevels - 1).clamp(0, top)
+        : top;
+  }
+
   LessonNode? nextNode(TrainerKind trainer) {
     final path = trainerPaths[trainer]!;
     for (final n in path.nodes) {
@@ -555,6 +638,16 @@ class TrainerStore extends ChangeNotifier {
     );
   }
 
+  /// F4 strengths and weaknesses from the listening trainers (first try).
+  ProgressInsight get progressInsight => ProgressInsight.from([
+    for (final k in TrainerKind.values)
+      (
+        kind: k,
+        correct: itemStats(k).values.fold(0, (s, i) => s + i.correct),
+        answers: itemStats(k).values.fold(0, (s, i) => s + i.attempts),
+      ),
+  ]);
+
   /// ADR-047 four axes from this device's evidence; each keeps its source.
   List<AxisSummary> get skillAxisSummary {
     var correct = 0, answers = 0;
@@ -568,7 +661,7 @@ class TrainerStore extends ChangeNotifier {
     return skillAxes(
       earTotal: (correct: correct, answers: answers),
       earDays: [
-        for (var i = 13; i >= 0; i--)
+        for (var i = earSummaryDays - 1; i >= 0; i--)
           () {
             var c = 0, n = 0;
             final day = days[dayKey(today.subtract(Duration(days: i)))];
@@ -585,8 +678,19 @@ class TrainerStore extends ChangeNotifier {
       clapLevel: clapLevel,
       rhythmEchoLevel: rhythmEchoLevel,
       melodyEchoLevel: melodyEchoLevel,
+      clapDays: _roundDays(SkillAxis.rhythm, today),
+      melodyDays: _roundDays(SkillAxis.memory, today),
     );
   }
+
+  List<RoundDay> _roundDays(SkillAxis axis, DateTime today) => [
+    for (var i = earSummaryDays - 1; i >= 0; i--)
+      () {
+        final r =
+            days[dayKey(today.subtract(Duration(days: i)))]?.byRound[axis.name];
+        return (percentSum: r?[0] ?? 0, rounds: r?[1] ?? 0);
+      }(),
+  ];
 
   /// Review cards of [trainer] due now: the skill is fading there.
   int dueCountOf(TrainerKind trainer) =>
@@ -692,6 +796,20 @@ class TrainerStore extends ChangeNotifier {
     if (correct) t[0]++;
     xp += correct ? 10 : 2;
     lastTrainer = trainer.id;
+    save();
+  }
+
+  /// ADR-049: one finished round of the clap rhythm ([SkillAxis.rhythm]) or
+  /// melody echo ([SkillAxis.memory]) with its match rate 0–1. Callers pass
+  /// only the learner's own eligible microphone rounds; a retry, silence or
+  /// unmeasured round is never recorded. Other axes are ignored.
+  void recordMicRound(SkillAxis axis, double ratio) {
+    if (axis != SkillAxis.rhythm && axis != SkillAxis.memory) return;
+    if (!ratio.isFinite) return;
+    final day = days.putIfAbsent(dayKey(now), DayActivity.new);
+    final r = day.byRound.putIfAbsent(axis.name, () => [0, 0]);
+    r[0] += (ratio.clamp(0.0, 1.0) * 100).round();
+    r[1]++;
     save();
   }
 
@@ -892,6 +1010,7 @@ class TrainerStore extends ChangeNotifier {
           'c': d.value.correct,
           's': d.value.sessions,
           't': d.value.byTrainer,
+          if (d.value.byRound.isNotEmpty) 'r': d.value.byRound,
         },
     },
     'xp': xp,
@@ -910,6 +1029,9 @@ class TrainerStore extends ChangeNotifier {
     'clapLook': clapLook,
     'passPercent': passPercent,
     'breathDay': breathDay,
+    'sessionDay': sessionDay,
+    'lastRangeDay': lastRangeDay,
+    'sessionPick': sessionPick,
     'echoLast': echoLast?.id,
     'echoDay': echoDay,
     'voiceDay': voiceDay,
@@ -1019,6 +1141,17 @@ class TrainerStore extends ChangeNotifier {
           d.byTrainer[t] = [cn[0] as int, cn[1] as int];
         }
       });
+      (get<Map<String, Object?>>(v, 'r') ?? const {}).forEach((a, pr) {
+        if (pr is List &&
+            pr.length == 2 &&
+            pr[0] is int &&
+            pr[1] is int &&
+            (pr[1] as int) > 0 &&
+            (pr[0] as int) >= 0 &&
+            (pr[0] as int) <= 100 * (pr[1] as int)) {
+          d.byRound[a] = [pr[0] as int, pr[1] as int];
+        }
+      });
       days[k] = d;
     });
     xp = get<int>(doc, 'xp') ?? 0;
@@ -1056,6 +1189,9 @@ class TrainerStore extends ChangeNotifier {
         ? get<int>(doc, 'passPercent')!
         : 100;
     breathDay = get<String>(doc, 'breathDay');
+    sessionDay = get<String>(doc, 'sessionDay');
+    lastRangeDay = get<String>(doc, 'lastRangeDay');
+    sessionPick = get<int>(doc, 'sessionPick');
     echoLast = EchoStepInfo.fromId(get<String>(doc, 'echoLast'));
     echoDay = get<String>(doc, 'echoDay');
     voiceDay = get<String>(doc, 'voiceDay');

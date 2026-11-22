@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../domain/pro_plan.dart';
+import '../settings/premium_sheet.dart';
 import '../../app/theme/resonia_theme.dart';
 import '../../features/chord_exercise/chord_placeholder_screen.dart';
 import '../../features/rhythm_imitation/rhythm_imitation_screen.dart';
@@ -12,7 +14,6 @@ import '../exam/mock_exam_screen.dart';
 import '../home/home_shell.dart' show focusTrainer, lessonShare;
 import '../learn/lesson_flow.dart';
 import '../learn/review_cards.dart';
-import '../domain/pro_plan.dart';
 import '../learn/skill_screen.dart';
 import '../prepare/breath_screen.dart';
 import '../prepare/warm_up_screen.dart';
@@ -21,6 +22,7 @@ import '../stats/stats_tab.dart';
 import '../ui/kit.dart';
 import '../../domain/content/rhythm_patterns.dart';
 import 'clap_rhythm.dart';
+import 'dictation.dart';
 import 'melody_echo.dart';
 import 'range_test.dart';
 import 'voice_count.dart';
@@ -225,7 +227,7 @@ class _KoroHubState extends State<KoroHub> {
             initialPatternId:
                 rhythmLadderPatterns[store.rhythmEchoLevel.clamp(
                       0,
-                      rhythmLadderPatterns.length - 1,
+                      store.playableRhythmLevel,
                     )]
                     .exercise
                     .exercise
@@ -253,6 +255,30 @@ class _KoroHubState extends State<KoroHub> {
         tag: draft,
         lab: true,
         onTap: () => _push(const ClapRhythmScreen()),
+      ),
+      _Exercise(
+        key: const Key('koro_melodic_dictation'),
+        category: _Category.ear,
+        icon: Ic.music2,
+        title: tr('Ezgi diktesi', 'Melodic dictation'),
+        subtitle: tr(
+          'Kısa ezgiyi dinle, notalarını klavyeden seç',
+          'Hear a short melody, tap its notes',
+        ),
+        tag: draft,
+        onTap: () => _push(const MelodicDictationScreen()),
+      ),
+      _Exercise(
+        key: const Key('koro_rhythm_dictation'),
+        category: _Category.ear,
+        icon: Ic.pointer,
+        title: tr('Ritim diktesi', 'Rhythmic dictation'),
+        subtitle: tr(
+          'Ritmi dinle, üç çizimden doğrusunu seç',
+          'Hear a rhythm, pick it from three drawings',
+        ),
+        tag: draft,
+        onTap: () => _push(const RhythmDictationScreen()),
       ),
       _Exercise(
         key: const Key('koro_voices'),
@@ -381,7 +407,14 @@ class _KoroHubState extends State<KoroHub> {
                       ),
                       if (area == _Category.exam) ...[
                         _MockExamCard(
-                          onTap: () => _push(const MockExamScreen()),
+                          onTap: () =>
+                              store.isFeatureLocked(ProFeature.mockExam)
+                              ? showPremiumSheet(
+                                  context,
+                                  lead: ProFeature.mockExam,
+                                  source: 'mock_exam',
+                                )
+                              : _push(const MockExamScreen()),
                         ),
                         const SizedBox(height: 10),
                       ],

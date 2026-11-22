@@ -1,5 +1,204 @@
 # Resonia — Uygulama kaydı
 
+## 2026-11-22 — Rakip analizi sonrası uygulama içi paket (A–D) ve ThinkingOrbs
+
+Kullanıcı: rakip analizinden çıkan uygulama içi fazları "hepsini sırayla yap
+ama (2/3/4 ses) henüz hazır değil"; ardından "nefes alma ve ilgili diğer
+işlemler için [ThinkingOrbs] efektlerini kullan".
+
+Önce kod taraması yapıldı; listedeki bazı maddeler zaten vardı (tek ses
+kartında kendini dinle + perde izi, aralıkta ısınma, melodide yavaş dinleme
+ve oktav taşıma, nota başı cent etiketi, alkış/melodi seviyeleri) ve yeniden
+yazılmadı. Yapılanlar:
+
+- **A2 cent geri bildirimi:** `singFeedbackText` tek ses kartında hedef notayı
+  ve yarım ses içindeki sapmayı yazar ("La4 notasının 18 sent altındaydın").
+  Yarım sesten uzakta sayı verilmez; eşik/rubrik değişmedi.
+- **A1 melodi yankısında "Kaydını dinle":** `ReplayableTakeSource`
+  (`SyntheticMelodyBackend`) son okunan kaydı tutar; kalibrasyon okuması
+  atılır, sınav yolunda bağlantı yok. Analiz/puan/saklama yok.
+- **A5 derece (fonksiyonel kulak) modu:** serbest çalışmada Nota Eğitimi
+  "Referans nota" çipi Yok → Do → Kadans (derece). Her soruda rastgele
+  tonda I–IV–V–I kadansı, cevaplar hareketli-do derece etiketi ("3 · Mi");
+  bul sorusunun tüm sesleri aynı tonda. Ders müfredatına bağlanmadı;
+  sabit/hareketli do kararı eğitimci kabulü bekliyor (F10).
+- **A6 / ADR-049:** alkış ritmi (Ritim) ve melodi yankısı (Hafıza) turları,
+  yalnız öğrenene ait uygun mikrofon turunda, gün başına eşleşme toplamı ve
+  tur sayısı olarak `DayActivity.byRound` (`r`) altında saklanır. Eksen
+  tur varken `GÖSTERGE · cihazda doğrulanmadı`; görüntü tabanı 3 tur
+  (`axisRoundFloor`, rubrik değil). Dokunmalı ritim yankısı mikrofon sayısına
+  karışmaz, basamak olarak kalır. Bozuk/şişik kayıt yüklemede düşer.
+- **B2/B3 dikte:** `MelodicDictationScreen` (Do ile başlayan 3–7 notalık
+  diyatonik ezgi, tek oktav piyano ile sırayla cevap) ve
+  `RhythmDictationScreen` (alkış listesinden yakın zorlukta üç çizimden
+  seçim). Dokunmalı pratik, puan değil; yerel basamak `answers` altında.
+  Egzersizler'e TASLAK etiketiyle eklendi.
+- **Haftalık aralık testi hatırlatıcısı:** `ReminderKind.rangeRetest`, son
+  testten 7 gün sonra "Sesin değişti mi?" (ADR-027 kuralları, izin değişmedi).
+- **Rozet:** `days100` (100 çalışma günü).
+- **Haftalık özet:** Gelişim'de "BU HAFTA" kartı, her eksen kendi kaynağıyla
+  ayrı satır (`weeklyReport`); tek sayı yok.
+- **ThinkingOrbs (MIT):** breathing/listening/working tasarımları Dart'a
+  çevrildi (`lib/trainer/ui/thinking_orb.dart`); orijinal golden vektörlerle
+  12 karede nokta nokta eşleşme testi var. Nefes ekranı `OrbBreathFlow`
+  (halka nefesle açılıp kapanır, yeşil→mor); mikrofon kontrolünde hazırlan =
+  breathing, kayıt = listening, kontrol = working; ısınmada çalarken küçük
+  breathing. MIT bildirimi `THIRD_PARTY_NOTICES.md` ve uygulama içi
+  `LicenseRegistry` ile taşınır. Eski `BreathFlow` widget'ı ve testi duruyor.
+
+Yapılmadı / karar bekliyor: aralık söyleme (B1) ve uzun ses sabitliği (B4)
+ölçüm kapıları (ADR-016, F20); siren/glide (B5) segmentasyon işi; porte ile
+deşifre (B6) yeni çizici; şarkı cümlesi kataloğu (C1, lisans); önce/sonra
+kayıt saklama (C3, korumalı ses saklama kararı); meydan okumalar (D1/D2,
+DESIGN-29 kullanıcı kararı + ADR-005); öğretmen ödevi (E5, korumalı karar);
+2/3/4 ses (kullanıcı: hazır değil). Melodi döngüsü (A3) yavaş dinleme
+varken düşük değerli bulundu.
+
+Tam kalite kapısı (`dart tool/quality_check.dart`): format 623 dosya / 0
+değişiklik, analiz temiz, **2215 geçti + 10 skip**. Cihaz/simülatörde
+görülmedi; commit yok.
+
+## 2026-11-22 — F1-RESULT-03 melodi/alkış provenance kapısı
+
+- `MelodySessionOutcome.isProgressEligible`, geçerli hizalamaya ek olarak
+  öğrenene ait ölçüm kaynağını şart koşuyor. Melodi ekranı yalnız bu kapıda
+  seri/tur, seviye ve deneme sınavı tamamlanması yazıyor.
+- `ClapListener.source` açık sözleşme oldu; gerçek listener `microphone`, test
+  doubles kaynağını açıkça bildiriyor. Alkış ekranı yalnız öğrenen kaynağında
+  seri, tur ve seviye ilerletiyor.
+- Fake audio laboratuvarının varsayılanı `mock`; ilerleme testleri gerektiğinde
+  `microphone` etiketini açıkça veriyor. Bu etiket gerçek mikrofon/cihaz QA
+  kanıtı değildir.
+- Hedefli melodi/alkış paketi **51 geçti**. Tam kalite kapısı: format
+  salt-okunur temiz, `flutter analyze` temiz, **2182 geçti + 10 skip**.
+- Sınır: tanı sonucu ekranda kalabilir ama gelişim değildir. Melodi/alkış hâlâ
+  practice-only modeller kullanıyor; ortak `ExerciseResult` dönüşümü ve tüm
+  üretici denetimi açık. Commit/push/deploy yapılmadı; Agora kaynaklarına
+  dokunulmadı.
+
+## 2026-11-22 — iOS IPA 1.0.35+35
+
+Kullanıcı: "ipa derle yaptıklarına bakayım". Sürüm 1.0.35+35; tanımlar
+1.0.34 arşivindeki App.framework'ten (URL + publishable key) geçici JSON'a
+alındı, derlemeden sonra silindi; kanal beta; Sentry DSN yok. IPA 44455767
+byte, SHA-256 c662ecc9…d233, Apple Distribution imzalı. Upload yok.
+
+## 2026-11-22 — ADR-048 Sentry ve paywall
+
+Kullanıcı: "sentry olsun, paywall menüde olabilir ya da kilitli sesleri
+açmayı denerken"; çalışma sırasında "karar verirken rotori uygulamasının
+dinamiklerinden örnek al". Rotori `rotori-mobile` salt okunur incelendi:
+`main.dart` Sentry init, `docs/OBSERVABILITY_SETUP.md`,
+`features/shared/rotori_premium_sheet.dart`.
+
+- `flutter pub add sentry_flutter` (10.6.0; pubspec/lock değişti).
+- `infrastructure/crash/crash_reporting.dart`, `main.dart` `CrashReporting.run`.
+- `domain/analytics/product_event.dart`: `paywallViewed`.
+- `trainer/settings/premium_sheet.dart`: avantaj listesi, sheet, plan açıcı.
+- Store: `isFeatureLocked`, `playableMelodyLevel`, `playableRhythmLevel`.
+- Tetikler: `pro_lock_screen.dart`, `settings_tab.dart`, `melody_echo.dart`,
+  `koro_hub.dart` (ritim başlangıcı + deneme sınavı), `stats_tab.dart`.
+- `site/gizlilik.html`, `site/privacy.html`, `ios/Runner/PrivacyInfo.xcprivacy`.
+- Test: `paywall_and_crash_test.dart` (8). Tam kapı 2181 + 10 skip.
+  `flutter build ios --simulator --debug` başarılı (Sentry SPM paketi çekildi).
+- Sınırlar: DSN yok → Sentry kapalı; gate/sales kapalı; commit yok.
+
+## 2026-11-22 — F1-RESULT-02 aralık geçmişi provenance kapısı
+
+- `RangeTake` ve `RangeAttempt` ölçüm kaynağını kaybetmeden taşıyor;
+  `evaluateRangeEvidence` kayıt analyzer provenance'ını koruyor.
+- `RangeScore.isProgressEligible` bütün ölçülmüş denemelerin öğrenene ait
+  kaynak olmasını şart koşuyor.
+- Aralık ekranı yalnız uygun kanıtta `koroRange`, pratik register'ı, tamamlanma
+  ve 0–100 yerel geçmiş yazıyor. Tanı/script/sentetik koşu sonucu ekranda
+  incelenebilir ancak gelişim değildir.
+- Hedefli range/domain paketi **51 geçti**. Tam kalite kapısı: format
+  salt-okunur temiz, `flutter analyze` temiz, **2173 geçti + 10 skip**.
+- Sınır: testte microphone etiketi yalnız sözleşme fake'idir; gerçek mikrofon
+  doğruluğu/cihaz QA değildir. Alkış ve melodi yankısı practice-only kalıyor;
+  tüm üreticilerin ortak sözleşme denetimi açık. Commit/push/deploy yapılmadı;
+  Agora kaynaklarına dokunulmadı.
+
+## 2026-11-22 — F1-RESULT-01 öğrenen kanıtı kapısı
+
+- `MeasurementSourceEvidence.isLearnerMeasurement`: yalnız `microphone` ve
+  `touch` öğrenen ölçümü; `mock`/`synthetic`/`unverified` tanı amaçlı.
+- `ExerciseResult.isProgressEligible`: geçerli + ölçülmüş + öğrenen kaynağı.
+  `isSuccess` bu kapıyı zorunlu tutuyor.
+- `SkillProgress.withResult` uygun olmayan sonucu gelişime yazmıyor.
+- Tek ses ekranında temiz mock skor artık başarı kartı değil, "Örnek eşleşti"
+  tanı kartı gösteriyor ve bunun kullanıcının başarısı/gelişimi olmadığını
+  söylüyor.
+- Hedefli domain/widget paketi: **65 geçti**. Tam kalite kapısı: format
+  salt-okunur temiz, `flutter analyze` temiz, **2172 geçti + 10 skip**.
+- Sınır: tüm egzersiz üreticilerinin ortak sözleşme denetimi, gerçek mikrofon/
+  cihaz doğruluğu ve eğitimci kabulü açık. Mock/sentetik test bunların kanıtı
+  değildir. Commit/push/deploy yapılmadı; Agora kaynaklarına dokunulmadı.
+
+## 2026-11-22 — Faz A: seans seçimi, 7 günlük plan, Kulak trendi, yeniden test
+
+Kullanıcı: "buradaki işleyişte neleri yaptık geri kalanı fazlara böl ve
+başla", sonra "ben yatıyorum. fazların hepsini tamamla en son kontrol
+edeceğim". Faz B (karar ister) ve Faz C (yetki ister) dokunulmadı.
+
+- `GROWTH_ROADMAP.md`: "Kalan işin yürütme fazları" (A kod, B karar, C dış).
+- A1 `daily_route.dart`: `sessionChoices [3, 8, 15]`, `deepSessionMinutes`,
+  `defaultSessionFor`, `DailyRoute.weakStep`. Store: `sessionDay`,
+  `sessionPick`, `sessionMinutes` (seçim yoksa `dailyMinutes`),
+  `sessionChoice`, `pickSession`, `weakPracticeTrainer`, `answersToday`.
+  `home_shell.dart`: `SessionPicker`, `weak` adımı (`weakStepAnswers = 10`).
+- A2 `weekPlan(...)` + `home/week_plan_screen.dart`, Bugün'de bağlantı.
+- A3 `skill_axes.dart`: `thisMonth/lastMonth/monthDelta`, 8 haftalık `weeks`,
+  store 60 gün okur; `EarTrendScreen`, Kulak satırı dokunulabilir.
+- A4 store `lastRangeDay`, `daysSinceRangeTest`, `rangeRetestDue` (7 gün);
+  `_RetestCard`.
+- Testler: `session_length_test.dart` (5), `week_plan_and_retest_test.dart`
+  (5), `skill_axes_test.dart` +2. Erişilebilirlik denetimi ilk koşuda seans
+  çipleri (compact, <48 px) için 12 vakada düştü; `padded` ile düzeldi.
+  Tam kapı 2170 + 10 skip.
+- Sınırlar: cihaz/simülatör yok; push hatırlatma yok; commit yok.
+
+## 2026-11-22 — Uzak Supabase: 6 migration ve coach deploy (kullanıcı)
+
+Kullanıcı kendi terminalinde `supabase db push` ve
+`supabase functions deploy coach` çalıştırdı (proje Mumbai).
+
+- Uygulanan migration'lar: range_results, festivals, coach_quota,
+  choir_league, subscriptions, parental_consent (yalnız coach_quota değil;
+  hepsi bekleyen yerel migration'lardı). Hata yok.
+- Etki: `create_choir` ve `request_join` artık `account_consent_ok` ister;
+  doğum yılı bildirmemiş hesap yeni koro kuramaz/katılamaz (mevcut üyelik
+  sürer). 13–17 veli e-postası için `parent-consent` fonksiyonu deploy
+  edilmedi.
+- `coach` deploy edildi; `supabase secrets list` (yalnız ad/özet) gösteriyor
+  ki `OPENAI_API_KEY` ve `COACH_MODEL` yok → fonksiyon 503, uygulama kendi
+  metnini gösterir.
+- Aynı gün kullanıcı secret'ları girdi: `OPENAI_API_KEY`, `COACH_MODEL`,
+  `COACH_DAILY_LIMIT` (00:35 UTC, yalnız adlar doğrulandı). Gerçek model
+  cevabı uygulamadan henüz görülmedi.
+
+## 2026-11-22 — AI-03 Gelişim koç kartı
+
+Kullanıcı: "openai verebilirim", ardından "Evet, kur". Anahtar sohbete
+yazılmadı; secret ve deploy kullanıcıda.
+
+- `trainer/domain/progress_insight.dart`: `ProgressInsight.from`, en zayıf /
+  en güçlü (≥10 cevap, ilk deneme), `fallbackText`, `coachInput()`.
+- `domain/coach/coach_contract.dart`: `CoachInput.progressSummary`
+  (mode `progress_summary`, timing/memory `not_measured`); promptVersion
+  `coach-prompt-2`. `coach_core.ts` aynı sürüm + `progress_summary` cümlesi.
+- `application/coach_service.dart`: `cacheKey` bellek önbelleği (yalnız AI
+  cevabı), `GatedCoachGateway`. `HttpCoachGateway` isteğe bağlı `apikey`.
+- `TrainerApp`/`TrainerScope`: `coach` servisi; gerçek uygulamada
+  `OnlineConfig` + oturum token'ı + `ConsentGate.allowed` şartı.
+- `stats_tab.dart`: `ProgressCoachCard`; `ProFeature.coach` (Premium).
+- `site/gizlilik.html`, `site/privacy.html`: OpenAI veri işleyen maddesi.
+- Testler: `progress_coach_test.dart` (8), Deno `coach_test.ts` +1 (9/9).
+  Tam kapı 2158 + 10 skip.
+- Sınırlar: gerçek OpenAI çağrısı yapılmadı; secret/migration/deploy/site
+  yayını yok; önbellek uygulama yeniden açılınca sıfırlanır (sunucu kotası
+  korur); commit yok.
+
 ## 2026-11-22 — DESIGN-31 dört eksen özeti (ADR-047)
 
 Kullanıcı: "Evet, başla"; eksen eşlemesi düzeltmesinden sonra "Şimdi kur,

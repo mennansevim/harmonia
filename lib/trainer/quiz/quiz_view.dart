@@ -297,6 +297,7 @@ class _QuizViewState extends State<QuizView> {
   }
 
   String _label(String id, {bool long = false}) {
+    if (_q.tonal) return degreeLabel(int.parse(id));
     final store = _scope.store;
     return itemLabel(
       _q.trainer,
@@ -450,6 +451,7 @@ class _QuizViewState extends State<QuizView> {
     final store = _scope.store;
     final usePiano =
         _q.trainer == TrainerKind.pitch &&
+        !_q.tonal &&
         store.keyboard &&
         store.transposition == 0;
     return Column(

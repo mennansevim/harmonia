@@ -25,6 +25,9 @@ enum ProFeature {
   chordEcho,
   detailedStats,
   lessonPath,
+
+  /// AI explanation of the progress card (ADR-047 personal coaching).
+  coach,
 }
 
 class ProPlan {
@@ -75,7 +78,8 @@ class ProPlan {
     ProFeature.lessonPath => level >= freeLessonStages,
     ProFeature.mockExam ||
     ProFeature.chordEcho ||
-    ProFeature.detailedStats => true,
+    ProFeature.detailedStats ||
+    ProFeature.coach => true,
   };
 
   /// Whether the learner is stopped at this content right now. [gate]

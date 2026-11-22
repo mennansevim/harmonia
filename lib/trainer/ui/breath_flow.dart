@@ -8,6 +8,7 @@ import 'package:flutter/widget_previews.dart';
 import '../koro/particle_flow.dart' show flowColor;
 import 'audio_reactive_orb.dart' show emaStep;
 import 'kit.dart';
+import 'thinking_orb.dart';
 
 /// What the breath is doing in one step of a guide.
 enum BreathKind { inhale, hold, exhale }
@@ -423,3 +424,54 @@ class _BreathFlowPreviewState extends State<_BreathFlowPreview>
 
 @Preview(name: 'Nefes akışı · al 4 · tut 2 · ver 6', size: Size(390, 320))
 Widget breathFlowPreview() => const _BreathFlowPreview();
+
+/// The breath guide as a ThinkingOrbs "breathing" ring: the dotted ring
+/// opens while breathing in, stays while holding and closes while breathing
+/// out, its ink moving from green (empty) to purple (full). Same inputs as
+/// [BreathFlow]; [child] (the countdown) sits in the middle. Reduce Motion
+/// keeps the ring still but still opens and closes it with the breath.
+class OrbBreathFlow extends StatelessWidget {
+  const OrbBreathFlow({
+    super.key,
+    required this.steps,
+    required this.elapsedMs,
+    required this.running,
+    required this.done,
+    required this.size,
+    this.child,
+  });
+
+  final List<BreathStep> steps;
+  final int elapsedMs;
+  final bool running;
+  final bool done;
+  final double size;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final fullness = done ? 0.5 : breathAt(steps, elapsedMs / 1000).fullness;
+    return SizedBox.square(
+      key: const Key('breath_flow'),
+      dimension: size,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          // The screen ticks ten times a second; ease between ticks.
+          TweenAnimationBuilder<double>(
+            tween: Tween(end: fullness),
+            duration: const Duration(milliseconds: 120),
+            builder: (context, f, _) => ThinkingOrb(
+              design: OrbDesign.breathing,
+              size: size,
+              breath: f,
+              color: Color.lerp(TC.green, TC.primary, f),
+              running: running && !done,
+            ),
+          ),
+          ?child,
+        ],
+      ),
+    );
+  }
+}

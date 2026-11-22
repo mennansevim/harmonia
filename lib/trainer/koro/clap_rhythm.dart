@@ -6,12 +6,14 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../../domain/audio/audio_capture.dart';
+import '../domain/skill_axes.dart';
 import '../../domain/audio/clap_onset_detector.dart';
 import '../../domain/audio/event_rhythm_analyzer.dart';
 import '../../domain/audio/rhythm_analyzer.dart';
 import '../../domain/audio/rhythm_imitation.dart';
 import '../../domain/content/rhythm_patterns.dart';
 import '../../domain/lang.dart';
+import '../../domain/models/measurement_provenance.dart';
 import '../../infrastructure/audio/just_audio_clip_player.dart';
 import '../../infrastructure/audio/pcm16_wav.dart';
 import '../../infrastructure/audio/plugin_audio_lab_backend.dart';
@@ -31,6 +33,11 @@ import 'clap_stage.dart';
 import 'your_turn.dart';
 
 enum RhythmFamily { western, turkish }
+
+/// A clap comparison can be rendered for diagnostic sources, but only the
+/// learner's own capture may unlock levels, streaks or exam completion.
+bool isClapProgressEligible(MeasurementSource source) =>
+    source.isLearnerMeasurement;
 
 /// One rhythm to clap: onsets in beats at [bpm] beats per minute.
 class ClapRhythm {
@@ -465,6 +472,7 @@ Pcm16Wav renderCountIn(double bpm, {int beats = 4, int sampleRateHz = 48000}) {
 /// Hears the learner's claps. [start] resolves once the microphone is
 /// really open; [onClap] gets ms since then.
 abstract interface class ClapListener {
+  MeasurementSource get source;
   Future<bool> requestPermission();
   Future<void> start(void Function(int ms) onClap);
   Future<void> stop();
@@ -474,6 +482,9 @@ abstract interface class ClapListener {
 class MicClapListener implements ClapListener {
   final _backend = PluginAudioLabBackend(livePcm: true);
   StreamSubscription<List<double>>? _samples;
+
+  @override
+  MeasurementSource get source => MeasurementSource.microphone;
 
   @override
   Future<bool> requestPermission() => _backend.requestMicrophonePermission();
@@ -769,15 +780,26 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
           );
     if (!mounted || run != _run) return;
     final passed = _passed(result);
-    if (result != null) widget.onRoundFinished?.call();
-    if (passed) {
+    final progressEligible =
+        _ear != null && isClapProgressEligible(_ear!.source);
+    if (result != null && progressEligible) {
+      widget.onRoundFinished?.call();
+      // ADR-049: the learner's own microphone round feeds the Ritim axis.
+      final ratio = _ratio(result);
+      if (ratio != null) {
+        TrainerScope.read(
+          context,
+        ).store.recordMicRound(SkillAxis.rhythm, ratio);
+      }
+    }
+    if (passed && progressEligible) {
       final store = TrainerScope.read(context).store;
       if (_level + 1 > store.clapLevel && _level + 1 < _ladder.length) {
         store.clapLevel = _level + 1;
         store.save();
       }
     }
-    if (result != null) _streak.record(passed);
+    if (result != null && progressEligible) _streak.record(passed);
     setState(() {
       _result = result;
       _spanRatio = clapSpanRatio(reference, _claps.take(256).toList());

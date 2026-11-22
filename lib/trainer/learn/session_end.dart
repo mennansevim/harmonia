@@ -123,13 +123,16 @@ class SessionEnd extends StatelessWidget {
       ..sort(
         (a, b) => (a.value.$1 / a.value.$2).compareTo(b.value.$1 / b.value.$2),
       );
-    String label(String id) => itemLabel(
-      kind,
-      id,
-      notation: store.notation,
-      transposition: store.transposition,
-      long: true,
-    );
+    final tonal = retryConfig?.tonal == true && kind == TrainerKind.pitch;
+    String label(String id) => tonal
+        ? degreeLabel(int.parse(id))
+        : itemLabel(
+            kind,
+            id,
+            notation: store.notation,
+            transposition: store.transposition,
+            long: true,
+          );
     final missed = [
       for (final e in items)
         if (e.value.$1 < e.value.$2) e.key,

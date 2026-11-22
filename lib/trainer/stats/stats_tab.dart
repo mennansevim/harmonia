@@ -1,3 +1,5 @@
+import '../../application/coach_service.dart';
+import '../domain/pro_plan.dart';
 import '../domain/skill_axes.dart';
 import '../domain/skill_level.dart';
 import 'dart:math' as math;
@@ -10,6 +12,7 @@ import '../domain/trainers.dart';
 import '../koro/range_test.dart';
 import '../learn/skill_screen.dart';
 import '../state/trainer_store.dart';
+import '../settings/premium_sheet.dart';
 import '../settings/settings_tab.dart';
 import '../ui/kit.dart';
 import 'badge_shelf.dart';
@@ -84,6 +87,8 @@ class StatsTab extends StatelessWidget {
                 BadgeShelf(store: store),
                 const SizedBox(height: 24),
                 _AxisSummary(store: store),
+                const SizedBox(height: 16),
+                ProgressCoachCard(store: store),
                 const SizedBox(height: 24),
                 _SkillMap(store: store),
                 if (_suggestion(store) case final k?) ...[
@@ -554,6 +559,13 @@ class _AxisSummary extends StatelessWidget {
                 title: a.axis.title,
                 leading: TintIcon(_axisIcon(a.axis), tint: i % TC.tints.length),
                 subtitle: axisLine(a),
+                onTap: a.axis == SkillAxis.ear
+                    ? () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const EarTrendScreen(),
+                        ),
+                      )
+                    : null,
                 trailing: Tag(
                   axisStatusLabel(a),
                   color: switch (a.status) {
@@ -566,8 +578,241 @@ class _AxisSummary extends StatelessWidget {
             ),
         ],
       ),
+      if (weeklyReport(store.skillAxisSummary) case final lines
+          when lines.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        AppCard(
+          key: const Key('weekly_report'),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(tr('BU HAFTA', 'THIS WEEK'), style: TT.caps),
+              const SizedBox(height: 6),
+              for (final l in lines)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(l, style: TT.body),
+                ),
+            ],
+          ),
+        ),
+      ],
     ],
   );
+}
+
+/// F4 coach card: the app's own strengths/weaknesses text first; with a
+/// server, consent and (once the gate opens) Premium, an AI explanation of
+/// the same evidence replaces it. The AI never sees audio or identity and
+/// never sets a value; its text is labelled as such.
+class ProgressCoachCard extends StatefulWidget {
+  const ProgressCoachCard({super.key, required this.store});
+  final TrainerStore store;
+
+  @override
+  State<ProgressCoachCard> createState() => _ProgressCoachCardState();
+}
+
+class _ProgressCoachCardState extends State<ProgressCoachCard> {
+  CoachMessage? _message;
+  String? _asked;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _ask();
+  }
+
+  @override
+  void didUpdateWidget(ProgressCoachCard old) {
+    super.didUpdateWidget(old);
+    _ask();
+  }
+
+  void _ask() {
+    final insight = widget.store.progressInsight;
+    final input = insight.coachInput();
+    final coach = TrainerScope.of(context).coach;
+    final locked = widget.store.isFeatureLocked(ProFeature.coach);
+    if (input == null || coach == null || locked) return;
+    // One question per day and evidence: the card rebuilds on every store
+    // change, and the server allows only a few calls a day.
+    final key = '${dayKey(widget.store.now)}|${input.payload}';
+    if (key == _asked) return;
+    _asked = key;
+    coach
+        .explain(
+          input,
+          fallback: insight.fallbackText,
+          locale: Lang.code,
+          cacheKey: key,
+        )
+        .then((m) {
+          if (mounted && _asked == key) setState(() => _message = m);
+        });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final insight = widget.store.progressInsight;
+    final ai = _message?.source == CoachSource.ai ? _message : null;
+    return AppCard(
+      key: const Key('progress_coach'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Ic.sparkles, size: 18, color: TC.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  tr('Güçlü ve zayıf yönler', 'Strengths and weaknesses'),
+                  style: TT.title,
+                ),
+              ),
+              if (ai != null)
+                Tag(tr('AI AÇIKLAMASI', 'AI EXPLANATION'), color: TC.primary),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            ai?.text ?? insight.fallbackText,
+            key: Key(ai != null ? 'progress_coach_ai' : 'progress_coach_own'),
+            style: TT.body,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            ai != null
+                ? tr(
+                    'Yapay zekâ yalnız dinleme derslerindeki ilk deneme '
+                        'özetini açıklar; ses kaydı veya ad görmez, puan '
+                        'vermez, ölçüm yapmaz. Eğitmen değildir.',
+                    'The AI only explains your first-try listening summary; '
+                        'it sees no recording or name, gives no score and '
+                        'measures nothing. It is not a teacher.',
+                  )
+                : tr(
+                    'Dinleme derslerindeki ilk deneme doğruluğundan '
+                        'hesaplanır; ritim ve hafıza henüz ölçülmüyor.',
+                    'From first-try accuracy in listening lessons; rhythm '
+                        'and memory are not measured yet.',
+                  ),
+            style: TT.small,
+          ),
+          if (widget.store.isFeatureLocked(ProFeature.coach) &&
+              insight.hasEvidence &&
+              TrainerScope.of(context).coach != null)
+            TextButton.icon(
+              key: const Key('progress_coach_premium'),
+              onPressed: () => showPremiumSheet(
+                context,
+                lead: ProFeature.coach,
+                source: 'progress_coach',
+              ),
+              icon: Icon(Ic.gem, size: 16),
+              label: Text(
+                tr('Premium’la AI açıklaması', 'AI explanation with Premium'),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// F4 trend: weekly first-try accuracy of the listening trainers together
+/// for the last [earTrendWeeks] weeks, with week and month comparisons.
+/// Weeks under the answer floor show as empty, never as zero.
+class EarTrendScreen extends StatelessWidget {
+  const EarTrendScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = TrainerScope.of(context).store;
+    final ear = store.skillAxisSummary.firstWhere(
+      (a) => a.axis == SkillAxis.ear,
+    );
+    String delta(int? d, String trName, String enName) => d == null
+        ? tr('$trName: yeterli veri yok', '$enName: not enough data')
+        : tr(
+            '$trName: ${d > 0 ? '+' : ''}$d puan',
+            '$enName: ${d > 0 ? '+' : ''}$d points',
+          );
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('Kulak gelişimi', 'Ear progress'))),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+        children: [
+          Text(
+            tr(
+              'Beş dinleme eğitiminde ilk denemede doğru oranı, haftalık. '
+                  'Bir hafta $axisAnswerFloor cevaptan azsa boş kalır.',
+              'First-try accuracy across the five listening trainers, by '
+                  'week. A week under $axisAnswerFloor answers stays empty.',
+            ),
+            style: TT.small,
+          ),
+          const SizedBox(height: 16),
+          AppCard(
+            key: const Key('ear_trend_chart'),
+            child: SizedBox(
+              height: 160,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (final (i, w) in ear.weeks.indexed)
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            Text(w == null ? '–' : percent(w), style: TT.small),
+                            const SizedBox(height: 4),
+                            Container(
+                              key: Key('ear_week_$i'),
+                              height: w == null ? 4 : 4 + 100 * w,
+                              decoration: BoxDecoration(
+                                color: w == null ? TC.line : TC.primary,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              i == ear.weeks.length - 1
+                                  ? tr('bu', 'now')
+                                  : '-${ear.weeks.length - 1 - i}',
+                              style: TT.small,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            delta(ear.weekDelta, 'Bu hafta / geçen hafta', 'This week / last'),
+            key: const Key('ear_trend_week'),
+            style: TT.body,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            delta(
+              ear.monthDelta,
+              'Son 30 gün / önceki 30',
+              'Last 30 days / prior 30',
+            ),
+            key: const Key('ear_trend_month'),
+            style: TT.body,
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 IconData _axisIcon(SkillAxis a) => switch (a) {
@@ -611,26 +856,42 @@ String axisLine(AxisSummary a) {
         '${percent(a.accuracy!)} ilk denemede · ${a.answers} cevap',
         '${percent(a.accuracy!)} first try · ${a.answers} answers',
       );
-      if (a.weekDelta case final d?) {
-        final signed = d > 0 ? '+$d' : '$d';
-        return tr(
-          '$base · bu hafta geçen haftaya göre $signed puan',
-          '$base · this week $signed points vs last week',
-        );
-      }
-      if (a.thisWeek case final w?) {
-        return tr(
-          '$base · bu hafta ${percent(w)}',
-          '$base · this week ${percent(w)}',
-        );
-      }
-      return base;
+      String signed(int d) => d > 0 ? '+$d' : '$d';
+      final parts = [
+        base,
+        if (a.weekDelta case final d?)
+          tr('hafta ${signed(d)} puan', 'week ${signed(d)} pts')
+        else if (a.thisWeek case final w?)
+          tr('bu hafta ${percent(w)}', 'this week ${percent(w)}'),
+        if (a.monthDelta case final d?)
+          tr('ay ${signed(d)} puan', 'month ${signed(d)} pts'),
+      ];
+      return parts.join(' · ');
     case AxisSource.microphone:
       if (a.rangeSemitones case final n?) {
         return tr(
           'Son aralık testi: $n yarım ses · deneysel, cihazda doğrulanmadı',
           'Last range test: $n semitones · experimental, not device-verified',
         );
+      }
+      if (a.rounds > 0) {
+        String signed(int d) => d > 0 ? '+$d' : '$d';
+        return [
+          if (a.accuracy case final r?)
+            tr('Eşleşme ${percent(r)}', 'Match ${percent(r)}')
+          else
+            tr(
+              'Yeterli tur yok · ${a.rounds}/$axisRoundFloor',
+              'Not enough rounds · ${a.rounds}/$axisRoundFloor',
+            ),
+          tr('${a.rounds} mikrofon turu', '${a.rounds} microphone rounds'),
+          if (a.weekDelta case final d?)
+            tr('hafta ${signed(d)} puan', 'week ${signed(d)} pts'),
+          tr(
+            'gösterge, cihazda doğrulanmadı',
+            'indicator, not device-verified',
+          ),
+        ].join(' · ');
       }
       return tr(
         'Aralık testi yapılmadı · Egzersizler sekmesinde',

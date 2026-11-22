@@ -242,13 +242,18 @@ class DailyRoute {
     this.goal,
     this.goals = const [],
     this.echoStep,
+    this.weakStep = false,
   });
 
   factory DailyRoute.forMinutes(int minutes) => minutes <= 3
       ? const DailyRoute(breathSeconds: 0, voiceStep: false)
       : minutes <= 5
       ? const DailyRoute(breathSeconds: 60, voiceStep: false)
-      : const DailyRoute(breathSeconds: 120, voiceStep: true);
+      : DailyRoute(
+          breathSeconds: 120,
+          voiceStep: true,
+          weakStep: minutes >= deepSessionMinutes,
+        );
 
   /// The route for a goal; null keeps the legacy minutes-only route.
   ///
@@ -269,6 +274,7 @@ class DailyRoute {
               ? EchoStep.melody
               : (echoDoneToday ? lastEcho : lastEcho.other))
         : null;
+    final weak = minutes >= deepSessionMinutes;
     return switch (goal) {
       // Listening goals: breath only when there is time, no microphone step.
       PracticeGoal.beginner ||
@@ -278,6 +284,7 @@ class DailyRoute {
         voiceStep: false,
         goal: goal,
         echoStep: echo,
+        weakStep: weak,
       ),
       // Voice goals always start with breath; the optional voice step joins
       // from 5 minutes.
@@ -285,6 +292,7 @@ class DailyRoute {
         breathSeconds: short ? 60 : 120,
         voiceStep: minutes > 3,
         goal: goal,
+        weakStep: weak,
       ),
       PracticeGoal.stage => DailyRoute(
         breathSeconds: short ? 60 : 120,
@@ -320,10 +328,15 @@ class DailyRoute {
     goal: goal,
     goals: all,
     echoStep: echoStep,
+    weakStep: weakStep,
   );
 
   /// The echo exercise of an exam route longer than 5 minutes; else null.
   final EchoStep? echoStep;
+
+  /// A deep session (from [deepSessionMinutes]) adds practice on the
+  /// learner's weakest measured listening skill, when there is one.
+  final bool weakStep;
 
   bool get breath => breathSeconds > 0;
   int get stepCount =>
@@ -335,6 +348,22 @@ class DailyRoute {
 
 /// Daily minutes offered in onboarding and Settings.
 const dailyMinuteChoices = [3, 5, 10, 15, 20];
+
+/// Today's session lengths on the home card (F3): short, normal, deep.
+/// Picking one changes only today's route, never the daily setting or the
+/// XP goal.
+const sessionChoices = [3, 8, 15];
+
+/// From this many minutes a session adds the weak-skill step.
+const deepSessionMinutes = 15;
+
+/// The chip shown as selected when none was picked today: the daily
+/// setting rounded to a choice (5 and 10 → 8, 20 → 15).
+int defaultSessionFor(int dailyMinutes) => dailyMinutes <= 3
+    ? 3
+    : dailyMinutes < deepSessionMinutes
+    ? 8
+    : 15;
 
 /// Today's route for the stored goals and minutes. [today] decides whose
 /// day it is when several goals are chosen; without it the main goal plans.
@@ -353,4 +382,41 @@ DailyRoute routeFor(
     lastEcho: lastEcho,
     echoDoneToday: echoDoneToday,
   ).withGoals(goals);
+}
+
+/// One day of the 7-day plan (F2).
+typedef PlanDay = ({
+  DateTime date,
+  PracticeGoal? goal,
+  DailyRoute route,
+  TrainerKind? lesson,
+});
+
+/// The next 7 days from [today], as the route would plan them now: whose
+/// goal it is, which steps, and the first unfinished path on that goal's
+/// track ([hasLesson] says whether a path still has a lesson). A draft
+/// projection, not a promise: progress and session picks change it.
+List<PlanDay> weekPlan(
+  Map<String, Object?> answers,
+  int minutes, {
+  required DateTime today,
+  required bool Function(TrainerKind) hasLesson,
+}) {
+  final goals = goalsFrom(answers);
+  final start = DateTime(today.year, today.month, today.day);
+  final daysIn = _daysBetween(answers['goalsDay'], start);
+  return [
+    for (var i = 0; i < 7; i++)
+      () {
+        final goal = goalOfDay(goals, daysIn + i);
+        final route = DailyRoute.plan(goal: goal, minutes: minutes);
+        final track = goal?.track ?? const <TrainerKind>[];
+        return (
+          date: start.add(Duration(days: i)),
+          goal: goal,
+          route: route,
+          lesson: route.lesson ? track.where(hasLesson).firstOrNull : null,
+        );
+      }(),
+  ];
 }

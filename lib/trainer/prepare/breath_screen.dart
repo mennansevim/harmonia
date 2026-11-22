@@ -219,7 +219,7 @@ class _BreathScreenState extends State<BreathScreen>
                             '${phase.verb}, $left seconds',
                           ),
                     excludeSemantics: true,
-                    child: BreathFlow(
+                    child: OrbBreathFlow(
                       steps: _flowSteps,
                       elapsedMs: _elapsedMs,
                       running: !_paused && !_done,

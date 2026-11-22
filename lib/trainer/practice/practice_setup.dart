@@ -24,6 +24,10 @@ class _PracticeSetupScreenState extends State<PracticeSetupScreen> {
   IntervalDirection _direction = IntervalDirection.ascending;
   bool _inversions = false;
   bool _reference = false;
+
+  /// Tonal mode (note trainer): a cadence in a random key before each
+  /// note, answered as a scale degree. Replaces the fixed reference note.
+  bool _tonal = false;
   String _preset = 'custom';
   bool _loaded = false;
 
@@ -61,6 +65,7 @@ class _PracticeSetupScreenState extends State<PracticeSetupScreen> {
           _direction;
       _inversions = saved['inversions'] == true;
       _reference = saved['reference'] == true;
+      _tonal = saved['tonal'] == true;
     }
   }
 
@@ -73,6 +78,7 @@ class _PracticeSetupScreenState extends State<PracticeSetupScreen> {
       'direction': _direction.name,
       'inversions': _inversions,
       'reference': _reference,
+      'tonal': _tonal,
     };
     store.save();
   }
@@ -99,7 +105,8 @@ class _PracticeSetupScreenState extends State<PracticeSetupScreen> {
       pool: kind.allItems.where(_items.contains).toList(),
       registers: [_register],
       direction: _direction,
-      reference: _reference,
+      reference: _reference && !_tonal,
+      tonal: _tonal,
       inversions: _inversions,
       timeLimitSeconds: _limit,
       length: kind == TrainerKind.pitch ? 8 : 20,
@@ -132,12 +139,15 @@ class _PracticeSetupScreenState extends State<PracticeSetupScreen> {
   @override
   Widget build(BuildContext context) {
     final store = TrainerScope.of(context).store;
-    String label(String id) => itemLabel(
-      kind,
-      id,
-      notation: store.notation,
-      transposition: store.transposition,
-    );
+    final tonal = _tonal && kind == TrainerKind.pitch;
+    String label(String id) => tonal
+        ? degreeLabel(int.parse(id))
+        : itemLabel(
+            kind,
+            id,
+            notation: store.notation,
+            transposition: store.transposition,
+          );
     final columns = switch (kind) {
       TrainerKind.pitch || TrainerKind.interval => 4,
       TrainerKind.scale => 2,
@@ -299,7 +309,10 @@ class _PracticeSetupScreenState extends State<PracticeSetupScreen> {
                             ),
                           ),
                           _Chip(
-                            label: _reference
+                            key: const Key('practice_reference'),
+                            label: _tonal
+                                ? tr('Kadans (derece)', 'Cadence (degree)')
+                                : _reference
                                 ? tr(
                                     '${PitchClass.name(0, TrainerScope.of(context).store.notation)} (her soruda)',
                                     '${PitchClass.name(0, TrainerScope.of(context).store.notation)} (every question)',
@@ -307,8 +320,17 @@ class _PracticeSetupScreenState extends State<PracticeSetupScreen> {
                                 : tr('Yok', 'Off'),
                             selected: false,
                             color: color,
-                            onTap: () =>
-                                setState(() => _reference = !_reference),
+                            // Off → reference note → cadence → off.
+                            onTap: () => setState(() {
+                              if (_tonal) {
+                                _tonal = false;
+                                _reference = false;
+                              } else if (_reference) {
+                                _tonal = true;
+                              } else {
+                                _reference = true;
+                              }
+                            }),
                           ),
                         ],
                       ),
@@ -345,6 +367,7 @@ class _Section extends StatelessWidget {
 
 class _Chip extends StatelessWidget {
   const _Chip({
+    super.key,
     required this.label,
     required this.selected,
     required this.color,

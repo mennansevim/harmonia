@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/domain/audio/audio_capture.dart';
+import 'package:resonia/domain/models/measurement_provenance.dart';
 import 'package:resonia/trainer/koro/clap_rhythm.dart';
 import 'package:resonia/application/practice_preferences.dart';
 import 'package:resonia/application/practice_reminder.dart';
@@ -460,6 +461,8 @@ void main() {
 }
 
 class _TourEar implements ClapListener {
+  @override
+  final MeasurementSource source = MeasurementSource.mock;
   void Function(int ms)? _onClap;
   void clap(int ms) => _onClap?.call(ms);
   @override

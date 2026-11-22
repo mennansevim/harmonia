@@ -6,12 +6,15 @@ import 'package:resonia/domain/audio/audio_capture.dart';
 import 'package:resonia/domain/audio/event_rhythm_analyzer.dart';
 import 'package:resonia/domain/audio/rhythm_analyzer.dart';
 import 'package:resonia/domain/lang.dart';
+import 'package:resonia/domain/models/measurement_provenance.dart';
 import 'package:resonia/trainer/home/home_shell.dart';
 import 'package:resonia/trainer/koro/clap_rhythm.dart';
 
 import 'trainer_app_test.dart' show app, memoryStore, settle, tapKey;
 
 class _Ear implements ClapListener {
+  @override
+  final MeasurementSource source = MeasurementSource.microphone;
   void Function(int ms)? _onClap;
   bool stopped = false;
   void clap(int ms) => _onClap?.call(ms);

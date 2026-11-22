@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/trainer/domain/skill_axes.dart';
 import 'package:resonia/trainer/domain/trainers.dart';
+import 'package:resonia/trainer/state/trainer_store.dart';
 import 'package:resonia/trainer/stats/stats_tab.dart';
 
 import 'trainer_app_test.dart' show app, memoryStore, settle;
@@ -86,6 +87,29 @@ void main() {
     expect(e2.weekDelta, isNull);
   });
 
+  test('month comparison and weekly trend need the floor per window', () {
+    final days = [
+      for (var i = 0; i < 60; i++)
+        i == 5
+            ? (correct: 5, answers: 10)
+            : i == 55
+            ? (correct: 8, answers: 10)
+            : _zero,
+    ];
+    final ear = _of(
+      _axes(total: (correct: 13, answers: 20), days: days),
+      SkillAxis.ear,
+    );
+    expect(ear.lastMonth, 0.5);
+    expect(ear.thisMonth, 0.8);
+    expect(ear.monthDelta, 30);
+    expect(ear.weeks, hasLength(earTrendWeeks));
+    expect(ear.weeks.last, 0.8, reason: 'day 55 is in the newest week');
+    expect(ear.weeks.first, 0.5, reason: 'day 5 is in the oldest week');
+    expect(ear.weeks.where((w) => w != null), hasLength(2));
+    expect(axisLine(ear), contains('ay +30 puan'));
+  });
+
   test('range test never feeds the ear axis and stays an indicator', () {
     final a = _axes(range: '48-62');
     final voice = _of(a, SkillAxis.voice);
@@ -129,6 +153,87 @@ void main() {
     expect(_of(a, SkillAxis.rhythm).status, AxisStatus.practiceOnly);
   });
 
+  test('ADR-049: microphone rounds make Ritim/Hafıza an indicator', () {
+    RoundDay day(int pct, int n) => (percentSum: pct, rounds: n);
+    final quiet = List.filled(7, day(0, 0));
+    final a = skillAxes(
+      earTotal: _zero,
+      earDays: const [],
+      koroRange: null,
+      clapLevel: 1,
+      rhythmEchoLevel: 3,
+      melodyEchoLevel: 0,
+      clapDays: [
+        ...quiet.take(6), day(120, 2), // last week: 2 rounds, 60 %
+        ...quiet.take(4), day(160, 2), day(90, 1), day(0, 0), // 3 rounds
+      ],
+      melodyDays: [day(70, 1)],
+    );
+    final rhythm = _of(a, SkillAxis.rhythm);
+    expect(rhythm.status, AxisStatus.indicator);
+    expect(rhythm.source, AxisSource.microphone);
+    expect(rhythm.rounds, 5);
+    expect(rhythm.accuracy, closeTo(3.7 / 5, 1e-9));
+    expect(rhythm.thisWeek, closeTo(2.5 / 3, 1e-9));
+    expect(rhythm.lastWeek, isNull, reason: 'under the round floor');
+    expect(rhythm.steps, hasLength(2), reason: 'ladder steps are kept');
+    expect(axisLine(rhythm), contains('5 mikrofon turu'));
+    expect(axisLine(rhythm), contains('cihazda doğrulanmadı'));
+    expect(axisStatusLabel(rhythm), 'GÖSTERGE');
+
+    final memory = _of(a, SkillAxis.memory);
+    expect(memory.status, AxisStatus.indicator);
+    expect(memory.accuracy, isNull, reason: 'one round is under the floor');
+    expect(axisLine(memory), contains('Yeterli tur yok · 1/3'));
+  });
+
+  test('store keeps microphone rounds per day and reloads them', () async {
+    final store = memoryStore({'onboardingDone': true, 'setupDone': true});
+    await store.load();
+    store.recordMicRound(SkillAxis.rhythm, 0.8);
+    store.recordMicRound(SkillAxis.rhythm, 0.5);
+    store.recordMicRound(SkillAxis.rhythm, 1.4); // clamped to 100 %
+    store.recordMicRound(SkillAxis.memory, double.nan); // ignored
+    store.recordMicRound(SkillAxis.ear, 0.9); // not a round axis
+    final rhythm = _of(store.skillAxisSummary, SkillAxis.rhythm);
+    expect(rhythm.rounds, 3);
+    expect(rhythm.accuracy, closeTo(2.3 / 3, 1e-9));
+    expect(_of(store.skillAxisSummary, SkillAxis.memory).rounds, 0);
+    expect(_of(store.skillAxisSummary, SkillAxis.ear).answers, 0);
+    expect(store.days.values.single.byRound, {
+      'rhythm': [230, 3],
+    });
+  });
+
+  test('saved rounds reload; a torn or inflated entry is dropped', () async {
+    final saved = MemoryTrainerPersistence({
+      'onboardingDone': true,
+      'setupDone': true,
+      'days': {
+        dayKey(DateTime.now()): {
+          'q': 0,
+          'c': 0,
+          's': 0,
+          't': <String, Object?>{},
+          'r': {
+            'rhythm': [150, 2],
+            'memory': [900, 2], // more than 100 % a round: dropped
+          },
+        },
+      },
+    });
+    final store = TrainerStore(saved);
+    await store.load();
+    expect(_of(store.skillAxisSummary, SkillAxis.rhythm).rounds, 2);
+    expect(_of(store.skillAxisSummary, SkillAxis.memory).rounds, 0);
+    store.recordMicRound(SkillAxis.memory, 0.6);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    final reopened = TrainerStore(MemoryTrainerPersistence(saved.document));
+    await reopened.load();
+    expect(_of(reopened.skillAxisSummary, SkillAxis.memory).rounds, 1);
+    expect(_of(reopened.skillAxisSummary, SkillAxis.rhythm).rounds, 2);
+  });
+
   testWidgets('Progress tab shows the four axes with their status', (
     tester,
   ) async {
@@ -165,5 +270,48 @@ void main() {
     expect(find.text('ÖLÇÜLMÜYOR'), findsNWidgets(2));
     expect(find.textContaining('12 yarım ses'), findsWidgets);
     expect(find.textContaining('10 cevap'), findsWidgets);
+  });
+
+  testWidgets('ear trend screen draws 8 weeks and both comparisons', (
+    tester,
+  ) async {
+    final view = tester.view;
+    view.physicalSize = const Size(1170, 2532);
+    view.devicePixelRatio = 3;
+    addTearDown(view.reset);
+    final store = memoryStore({'onboardingDone': true, 'setupDone': true});
+    await store.load();
+    for (var i = 0; i < 10; i++) {
+      store.recordAnswer(TrainerKind.pitch, '0', i < 8);
+    }
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+    tester
+        .state<NavigatorState>(find.byType(Navigator).first)
+        .push(MaterialPageRoute<void>(builder: (_) => const EarTrendScreen()));
+    await settle(tester, 1000);
+    for (var i = 0; i < earTrendWeeks; i++) {
+      expect(find.byKey(Key('ear_week_$i')), findsOneWidget);
+    }
+    expect(find.text('%80'), findsOneWidget);
+    expect(find.textContaining('yeterli veri yok'), findsNWidgets(2));
+  });
+
+  test('weekly report: one line per axis with data, sources kept apart', () {
+    RoundDay day(int pct, int n) => (percentSum: pct, rounds: n);
+    final a = skillAxes(
+      earTotal: (correct: 9, answers: 12),
+      earDays: [(correct: 9, answers: 12)],
+      koroRange: '48-60',
+      clapLevel: 0,
+      rhythmEchoLevel: 0,
+      melodyEchoLevel: 0,
+      clapDays: [day(240, 3)],
+    );
+    final lines = weeklyReport(a);
+    expect(lines, hasLength(2));
+    expect(lines[0], 'Ritim: eşleşme %80 · mikrofon, gösterge');
+    expect(lines[1], 'Kulak: ilk denemede %75 · dokunmalı cevaplar');
+    expect(weeklyReport(_axes()), isEmpty);
   });
 }

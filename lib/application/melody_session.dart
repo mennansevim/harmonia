@@ -7,6 +7,7 @@ import '../domain/audio/capture_quality.dart';
 import '../domain/audio/pitch_segmenter.dart';
 import '../domain/audio/pitch_sequence_alignment.dart';
 import '../domain/audio/recording_pitch_analyzer.dart';
+import '../domain/models/measurement_provenance.dart';
 import 'single_tone_session.dart';
 
 /// Declares the reference bound to this backend. A declaration is not content
@@ -68,6 +69,13 @@ class MelodySessionOutcome {
   /// a pitch trace. PCM is not retained.
   final RecordingPitchEvidence? recording;
   bool get needsRetry => retryReason != null;
+
+  /// A diagnostic match may be shown for any source, but only the learner's
+  /// own capture can unlock practice progress or complete an exam station.
+  bool get isProgressEligible =>
+      !needsRetry &&
+      alignment != null &&
+      segments?.provenance.source.isLearnerMeasurement == true;
 }
 
 /// CORE-04a local, unscored diagnostic session. Reuses SESSION-01 capture,

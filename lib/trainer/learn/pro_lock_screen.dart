@@ -4,7 +4,7 @@ import '../../domain/lang.dart';
 import '../domain/curriculum.dart';
 import '../domain/pro_plan.dart';
 import '../domain/trainers.dart';
-import '../settings/membership_screen.dart';
+import '../settings/premium_sheet.dart';
 import '../ui/kit.dart';
 import '../ui/mascot_catalog.dart';
 
@@ -130,10 +130,10 @@ class ProLockScreen extends StatelessWidget {
                   BigButton(
                     key: const Key('pro_lock_membership'),
                     label: tr('Premium’u incele', 'Look at Premium'),
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const MembershipScreen(),
-                      ),
+                    onPressed: () => openMembership(
+                      context,
+                      lead: ProFeature.lessonPath,
+                      source: 'lesson_lock',
                     ),
                   ),
                   Center(

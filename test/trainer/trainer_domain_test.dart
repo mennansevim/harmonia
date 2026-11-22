@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/domain/audio/recording_pitch_analyzer.dart';
+import 'package:resonia/domain/models/measurement_provenance.dart';
 import 'package:resonia/infrastructure/audio/pcm16_wav.dart';
 import 'package:resonia/trainer/audio/synth.dart';
 import 'package:resonia/trainer/domain/curriculum.dart';
@@ -246,6 +247,15 @@ void main() {
           ),
         );
         expect(take.hz, closeTo(220, 2));
+        expect(take.source, MeasurementSource.unverified);
+        final microphoneTake = evaluateRangeEvidence(
+          RecordingPitchAnalyzer().analyze(
+            samples: tone.samples,
+            sampleRateHz: 16000,
+            source: MeasurementSource.microphone,
+          ),
+        );
+        expect(microphoneTake.source, MeasurementSource.microphone);
         final silent = evaluateRangeEvidence(
           RecordingPitchAnalyzer().analyze(
             samples: List.filled(16000, 0.0),

@@ -35,6 +35,7 @@ String badgeTitle(PracticeBadge b) => switch (b) {
   PracticeBadge.streak100 => tr('100 gün üst üste', '100 days in a row'),
   PracticeBadge.days10 => tr('10 çalışma günü', '10 practice days'),
   PracticeBadge.days50 => tr('50 çalışma günü', '50 practice days'),
+  PracticeBadge.days100 => tr('100 çalışma günü', '100 practice days'),
   PracticeBadge.lesson1 => tr('İlk ders', 'First lesson'),
   PracticeBadge.lessons10 => tr('10 ders', '10 lessons'),
   PracticeBadge.rangeMeasured => tr('Aralığını ölçtün', 'Range measured'),
@@ -58,7 +59,9 @@ IconData badgeIcon(PracticeBadge b) => switch (b) {
   PracticeBadge.streak14 ||
   PracticeBadge.streak30 ||
   PracticeBadge.streak100 => Ic.flame,
-  PracticeBadge.days10 || PracticeBadge.days50 => Ic.calendarDays,
+  PracticeBadge.days10 ||
+  PracticeBadge.days50 ||
+  PracticeBadge.days100 => Ic.calendarDays,
   PracticeBadge.lesson1 || PracticeBadge.lessons10 => Ic.bookOpen,
   PracticeBadge.rangeMeasured => Ic.moveVertical,
   PracticeBadge.echo3 => Ic.music2,

@@ -51,7 +51,7 @@ void main() {
     expect(analyzer.calls, 0);
   });
 
-  testWidgets('single-flight clears stale success and failure retries safely', (
+  testWidgets('single-flight clears stale demo result and retries safely', (
     tester,
   ) async {
     final analyzer = _Analyzer();
@@ -59,7 +59,7 @@ void main() {
       MaterialApp(home: SingleToneExerciseScreen(pitchAnalyzer: analyzer)),
     );
     await choose(tester, 'correct');
-    expect(find.byKey(const Key('feedback_success')), findsOneWidget);
+    expect(find.byKey(const Key('feedback_demo_match')), findsOneWidget);
     final gate = Completer<PitchAnalysisResult>();
     analyzer.next = gate.future;
     final action = tester
@@ -69,7 +69,7 @@ void main() {
     action();
     await tester.pump();
     expect(analyzer.calls, 2);
-    expect(find.byKey(const Key('feedback_success')), findsNothing);
+    expect(find.byKey(const Key('feedback_demo_match')), findsNothing);
     expect(find.byKey(const Key('demo_pending')), findsOneWidget);
     for (final button in tester.widgetList<ChunkyButton>(
       find.byType(ChunkyButton),
@@ -206,7 +206,7 @@ void main() {
     expect(find.text('C4'), findsOneWidget);
   });
 
-  testWidgets('picking the correct scenario shows success feedback', (
+  testWidgets('a matching mock scenario stays labelled as a demo', (
     tester,
   ) async {
     await tester.pumpWidget(_demo());
@@ -216,8 +216,15 @@ void main() {
     await tester.pump(); // start analyzing
     await tester.pumpAndSettle(); // simulated analyzer latency
 
-    expect(find.text('Doğru!'), findsOneWidget);
-    expect(find.byIcon(Icons.check_circle), findsOneWidget);
+    expect(find.text('Örnek eşleşti'), findsOneWidget);
+    expect(
+      find.text(
+        'Bu simülasyon hedefe uyuyor; senin başarın veya gelişim kaydın değildir.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byIcon(Icons.science_outlined), findsOneWidget);
+    expect(find.byKey(const Key('feedback_success')), findsNothing);
   });
 
   testWidgets('picking a wrong-octave scenario shows the octave warning', (

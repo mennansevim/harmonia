@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../../domain/models/measurement_provenance.dart';
 import 'range_ladder.dart';
 
 /// RANGE-04: deterministic 0–100 match score of one range test, from the
@@ -110,6 +111,17 @@ class RangeScore {
 
   /// Each part 0–100. [width] is descriptive and not in [total].
   final double width, accuracy, firstTry;
+
+  /// Whether every measured attempt contributing to this result belongs to
+  /// the learner. Diagnostic/scripted ladders may render a score, but must
+  /// not enter learner history or progress.
+  static bool isProgressEligible(RangeLadder ladder) {
+    final measured = ladder.log.where(
+      (attempt) => attempt.judgement.match != RangeMatch.unmeasured,
+    );
+    return measured.isNotEmpty &&
+        measured.every((attempt) => attempt.source.isLearnerMeasurement);
+  }
 
   double get total =>
       rangeScoreAccuracyWeight * accuracy + rangeScoreFirstTryWeight * firstTry;

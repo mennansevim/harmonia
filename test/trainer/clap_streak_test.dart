@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/domain/audio/audio_capture.dart';
+import 'package:resonia/domain/models/measurement_provenance.dart';
 import 'package:resonia/trainer/home/home_shell.dart';
 import 'package:resonia/trainer/koro/aksak_patterns.dart';
 import 'package:resonia/trainer/koro/clap_rhythm.dart';
@@ -14,6 +15,8 @@ import 'package:resonia/trainer/ui/round_streak.dart';
 import 'trainer_app_test.dart' show app, memoryStore, settle, tapKey;
 
 class _Ear implements ClapListener {
+  @override
+  final MeasurementSource source = MeasurementSource.microphone;
   void Function(int ms)? _onClap;
   bool stopped = false;
   void clap(int ms) => _onClap?.call(ms);
@@ -81,6 +84,17 @@ Future<void> _clap(WidgetTester tester, _Ear ear, Iterable<int> ms) async {
 
 void main() {
   group('success bar and streak helpers', () {
+    test('only learner capture may unlock clap progress', () {
+      expect(isClapProgressEligible(MeasurementSource.microphone), isTrue);
+      for (final source in const [
+        MeasurementSource.unverified,
+        MeasurementSource.mock,
+        MeasurementSource.synthetic,
+      ]) {
+        expect(isClapProgressEligible(source), isFalse);
+      }
+    });
+
     test('ratio counts extras against the round', () {
       expect(roundRatio(right: 6, expected: 6), 1.0);
       expect(roundRatio(right: 6, expected: 6, extra: 2), 0.75);

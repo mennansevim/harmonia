@@ -1,5 +1,102 @@
 # Resonia — Current Roadmap
 
+**2026-11-22 — Uygulama içi paket (A–D) + ThinkingOrbs:** tek ses kartında
+cent'li geri bildirim; melodi yankısında "Kaydını dinle"; Nota Eğitimi serbest
+çalışmasında kadanslı derece modu; ADR-049 kodu (alkış → Ritim, melodi →
+Hafıza mikrofon turları, GÖSTERGE); ezgi ve ritim diktesi (dokunmalı, TASLAK);
+haftalık aralık testi hatırlatıcısı; 100 çalışma günü rozeti; Gelişim'de
+"Bu hafta" kartı; nefes/mikrofon kontrolü/ısınmada ThinkingOrbs (MIT, golden
+testli Dart çevirisi). Tam kapı: format/analiz temiz, **2215 + 10 skip**.
+**Açık:** cihaz/simülatör görünümü, eğitimci kabulü (derece etiketleri,
+dikte içeriği), B1/B4/B5/B6/C1/C3/D1–D2/E5 kararları, 2/3/4 ses kayıtları.
+
+**2026-11-22 — F1-RESULT-03 melodi/alkış provenance kapısı:** Melodi yankısı
+ve alkış ritmi tanı sonucunu göstermeye devam edebilir; ancak yalnız öğrenene
+ait `microphone`/`touch` kaynağı seviye, seri, tur kaydı ve deneme sınavı
+tamamlanması üretebilir. Fake audio laboratuvarının varsayılan kaynağı `mock`;
+testte `microphone` etiketi yalnız sözleşme fake'idir, gerçek cihaz kanıtı
+değildir. 51 hedefli test ve tam kalite kapısı geçti (**2182 + 10 skip**);
+format ve analiz temiz. **Açık:** melodi/alkışın ortak `ExerciseResult`
+sözleşmesine taşınması ve tüm üreticilerin denetimi, gerçek mikrofon/cihaz
+doğruluğu ve eğitimci kabulü.
+
+**2026-11-22 — iOS IPA 1.0.35+35:** `pubspec.yaml` 1.0.34+34 → 1.0.35+35.
+Kaynak: `54d00b8` + commit'siz çalışma ağacı (AI-03 koç kartı, Faz A,
+ADR-048 Sentry/paywall). Aynı gün tam kapı geçti (2181 + 10 skip). Tanımlar:
+`RESONIA_CHANNEL=beta`, SUPABASE_URL/KEY publishable (1.0.34 arşivinden;
+geçici dosya silindi); `SENTRY_DSN` verilmedi → Sentry kapalı.
+`flutter build ipa --release --export-options-plist=build/ios/ExportOptions-1.0.35.plist`
+exit 0. `build/ios/ipa/Vocalart.ipa` 44455767 byte, SHA-256
+`c662ecc9da23b7225ee1ef1d20d16d30d666f5bdda2b8e4bc585161ec856d233`; 1.0.35 (35),
+`com.mennansevim.vocalart`, Apple Distribution (L3Z9U2B39K), Sentry.framework
+içinde. Upload, TestFlight ve cihaz denemesi yapılmadı.
+
+**2026-11-22 — ADR-048 Sentry ve paywall (Rotori düzeni):** `sentry_flutter
+10.6.0`; `CrashReporting` DSN yoksa no-op, PII/ekran görüntüsü/UI ağacı/dokunma
+breadcrumb'ı kapalı, kullanıcı kimliği yok, ağ breadcrumb'ı ve olay
+`user`/`request` atılır; yerel hata günlüğü korunur, Sentry onun üstüne
+zincirlenir. Paywall: `showPremiumSheet` (tüm avantajlar, tetikleyen en
+üstte, "Planları gör"), `openMembership`, `paywallViewed` olayı;
+`TrainerStore.isFeatureLocked`, `playableMelodyLevel/RhythmLevel`. Tetikler:
+ders kilidi, koç kartı, melodi yankısı ileri seviye, ritim yankısı başlangıcı,
+deneme sınavı; menü Ayarlar → Premium ve Plus. Gizlilik sayfaları + iOS
+privacy manifest (CrashData). 8 yeni test; tam kapı geçti (**2181 + 10
+skip**); iOS simülatör debug derlemesi başarılı. **Açık:** Sentry projesi ve
+`SENTRY_DSN` (kullanıcı), gerçek olay doğrulaması, kapı/satış kapalı
+olduğundan paywall cihazda görülmedi, eski ritim ekranında seviye seçimi
+kilidi.
+
+**2026-11-22 — F1-RESULT-02 aralık geçmişi provenance kapısı:** Ses aralığı
+akışında kayıt kaynağı artık `RecordingPitchEvidence` → `RangeTake` →
+`RangeAttempt` boyunca korunuyor. Yalnız bütün ölçülmüş denemeleri öğrenene ait
+`microphone`/`touch` kaynağı taşıyan koşu yerel aralık geçmişine, pratik
+register'ına ve tamamlanma durumuna yazılabiliyor. Unverified/mock/sentetik
+koşu tanı sonucunu gösterebilir ama gelişim üretmiyor. 51 hedefli test ve tam
+kalite kapısı geçti (**2173 + 10 skip**); format ve analiz temiz. **Açık:**
+alkış ritmi ve melodi yankısı bugün açıkça "practice only" ayrı modeller;
+ortak sonuç sözleşmesine geçiş denetimi, gerçek cihaz/mikrofon doğruluğu ve
+eğitimci kabulü tamamlanmadı.
+
+**2026-11-22 — F1-RESULT-01 öğrenen kanıtı kapısı:** Ortak
+`ExerciseResult` başarı ve `SkillProgress` gelişim yazımı artık yalnız geçerli,
+ölçülmüş ve öğrenene ait `microphone`/`touch` kanıtını kabul ediyor.
+`mock`, `synthetic` ve `unverified` kaynaklar 0–100 ölçüm taşısalar bile tanı
+amaçlı kalıyor; başarı veya gelişim üretmiyor. Tek ses laboratuvarı bu durumda
+"Örnek eşleşti" diyerek simülasyonu açıkça ayırıyor. 65 hedefli test ve tam
+kalite kapısı geçti (**2172 + 10 skip**); format ve analiz temiz. **Açık:** tüm
+egzersiz üreticilerinin ortak sonuç sözleşmesi denetimi, gerçek mikrofon/cihaz
+doğruluğu ve eğitimci kabulü. Kod testi bunların kanıtı değildir.
+
+**2026-11-22 — Faz A tamam (kod): seans, 7 günlük plan, Kulak trendi,
+yeniden test kartı:** (1) Bugün kartında "Kısa 3 / Normal 8 / Derin 15 dk"
+seçimi; yalnız bugünün rotasını değiştirir (günlük ayar ve XP hedefi aynı;
+seçim yapılmayan gün eski rota). Derin seans, bugünkü dersten farklı en zayıf
+ölçülmüş dinleme becerisine 10 soruluk serbest pratik adımı ekler; kanıt yoksa
+adım yok. (2) "7 günlük planı gör": hedef döngüsü, adımlar ve hedefin ilk
+bitmemiş dersiyle taslak projeksiyon. (3) Kulak satırı → "Kulak gelişimi":
+8 haftalık ilk deneme grafiği, hafta ve son 30 gün / önceki 30 farkı (her
+pencere ≥10 cevap, azsa boş). (4) Son aralık testinden 7 gün sonra Bugün'de
+"Sesin değişti mi?" kartı (`lastRangeDay`; gösterge dili). 4 yeni test
+dosyası/ek; erişilebilirlik denetimi seans çiplerinde 48 px dokunma alanı
+istedi, düzeltildi. Tam kapı geçti (**2170 + 10 skip**). **Açık:**
+simülatör/cihazda görülmedi; yeniden test bildirimi (push) yok, yalnız kart;
+eski kayıtlarda `lastRangeDay` yok, kart ilk yeni testten sonra çalışır.
+
+**2026-11-22 — AI-03 Gelişim koç kartı (F4, ADR-047):** Dört eksenin
+altında "Güçlü ve zayıf yönler". Hesap deterministik: beş dinleme eğitiminde
+≥10 cevaplı becerilerin ilk deneme doğruluğu; en zayıf ve (ikinci ölçülmüş
+beceri varsa) en güçlü. Önce uygulamanın kendi metni; sunucu + hesap +
+`ConsentGate.allowed` varsa mevcut `coach` Edge Function'ına
+`progress_summary` özeti gider (beceri adı, doğruluk, doğru/yanlış sayısı,
+izinli egzersizler; ses/ad/kimlik yok), cevap iki tarafta doğrulanır ve
+"AI AÇIKLAMASI" etiketiyle gösterilir. Gün + kanıt başına tek çağrı (bellek
+önbelleği). `ProFeature.coach` Premium; kapı kapalıyken açık. Prompt sürümü
+`coach-prompt-2` (iki taraf). Gizlilik sayfalarına OpenAI eklendi. 8 Dart +
+1 Deno testi; tam kapı geçti (**2158 + 10 skip**), Deno coach 9/9.
+**Açık (kullanıcı yetkisi):** `OPENAI_API_KEY`/`COACH_MODEL` secret, kota
+migration'ı, `coach` deploy, site yayını, KVKK metninin hukuki gözden
+geçirmesi; gerçek model cevabı hiç görülmedi; cihazda denenmedi.
+
 **2026-11-22 — DESIGN-31 Gelişim'de dört eksen özeti (ADR-047):** Beceri
 haritasının üstünde "Müzikal profil": Ses, Ritim, Kulak, Hafıza; her satır
 kendi kaynağını ve durum etiketini taşır, eksenler tek puanda birleşmez.

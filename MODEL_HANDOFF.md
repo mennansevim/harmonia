@@ -1,5 +1,14 @@
 # Resonia — Model devir ve genel işleyiş notu
 
+**2026-11-22 APP-PACK + ORBS:** ADR-049 kodu var: `TrainerStore.recordMicRound`
+yalnız uygun mikrofon turunu `DayActivity.byRound` altına yazar; Ritim/Hafıza
+eksenleri tur varken GÖSTERGE. Yeni: derece modu (`QuizConfig.tonal`), ezgi/
+ritim diktesi (`koro/dictation.dart`), `ReminderKind.rangeRetest`, `days100`,
+`weeklyReport`. ThinkingOrbs (MIT) Dart çevirisi `ui/thinking_orb.dart`;
+golden testi `test/trainer/thinking_orb_test.dart`. Sonsuz dönen küre
+`pumpAndSettle` testlerini kilitleyebilir: yeni ekranda Reduce Motion ya da
+`pump` kullan. Ayrıntı `IMPLEMENTATION_LOG.md`.
+
 **2026-11-17 PAY-02c:** `is_premium(uuid)` authenticated direct execute
 kapatıldı; yalnız service_role. İstemci self-scoped `my_entitlement()` kullanır.
 Migration contract testi ve pgTAP cross-account denial eklendi. 45 hedefli

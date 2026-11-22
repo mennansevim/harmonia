@@ -739,6 +739,38 @@ class SingLiveMeter extends StatelessWidget {
   }
 }
 
+/// What to change next time after a measured in-octave attempt: the
+/// direction and, within a semitone, the measured distance in cents
+/// ("Do4'ün 18 sent altında"). Display only: no tolerance band, no verdict.
+/// Beyond a semitone it is another note, so no number is given.
+String singFeedbackText(PitchDeviation deviation, String targetLabel) {
+  final cents = deviation.absoluteCents.round();
+  if (cents.abs() > 100) {
+    return tr(
+      'Başka bir notaya kaydın; hedefi tekrar dinleyip dene.',
+      'You drifted to another note; listen again and retry.',
+    );
+  }
+  if (cents == 0) {
+    return tr(
+      'Hedef perdenin üstüne denk geldin ($targetLabel).',
+      'You landed on the target pitch ($targetLabel).',
+    );
+  }
+  final n = cents.abs();
+  return cents > 0
+      ? tr(
+          '$targetLabel notasının $n sent üstündeydin; bir dahakine azıcık '
+              'alçalt.',
+          '$n cents above $targetLabel; come down a touch next time.',
+        )
+      : tr(
+          '$targetLabel notasının $n sent altındaydın; bir dahakine azıcık '
+              'yükselt.',
+          '$n cents below $targetLabel; go up a touch next time.',
+        );
+}
+
 /// A small lime banner after a measured attempt in the target octave: it
 /// celebrates that the voice was measured, and says which way to move next
 /// time. It is not an accuracy verdict and never appears for a wrong octave
@@ -759,27 +791,7 @@ class SingCelebration extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cents = deviation.absoluteCents.round();
-    // Beyond a semitone it is another note, not "a little" off.
-    final next = cents.abs() > 100
-        ? tr(
-            'Başka bir notaya kaydın; hedefi tekrar dinleyip dene.',
-            'You drifted to another note; listen again and retry.',
-          )
-        : cents > 0
-        ? tr(
-            'Biraz üstündeydin; bir dahakine azıcık alçalt.',
-            'You were a little above; come down a touch next time.',
-          )
-        : cents < 0
-        ? tr(
-            'Biraz altındaydın; bir dahakine azıcık yükselt.',
-            'You were a little below; go up a touch next time.',
-          )
-        : tr(
-            'Hedef perdenin üstüne denk geldin.',
-            'You landed on the target pitch.',
-          );
+    final next = singFeedbackText(deviation, targetLabel);
     final text = tr(
       'Sesin ölçüldü, güzel deneme! $next',
       'Your voice was measured, nice try! $next',

@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../application/coach_service.dart';
 import '../../application/practice_reminder.dart';
 import '../../application/research_log.dart';
 import '../../application/result_history.dart';
@@ -18,6 +19,7 @@ class TrainerScope extends InheritedNotifier<TrainerStore> {
     this.history,
     this.research,
     this.purgeTempAudio,
+    this.coach,
     this.liveAudio = true,
     required super.child,
   }) : super(notifier: store);
@@ -32,6 +34,10 @@ class TrainerScope extends InheritedNotifier<TrainerStore> {
 
   /// "Delete my data" for recordings still in the temp folder.
   final Future<OrphanCleanupReport> Function()? purgeTempAudio;
+
+  /// AI explanation of the progress card; null without a server (the card
+  /// then shows only the app's own text).
+  final CoachService? coach;
 
   /// False in widget tests: choir screens must not open real microphones.
   final bool liveAudio;

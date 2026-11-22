@@ -10,6 +10,7 @@ import 'package:resonia/application/practice_reminder.dart';
 import 'package:resonia/application/research_log.dart';
 import 'package:resonia/application/result_history.dart';
 import 'package:resonia/choir/data/choir_store.dart';
+import 'package:resonia/domain/models/measurement_provenance.dart';
 import 'package:resonia/infrastructure/audio/orphan_audio_cleaner.dart';
 import 'package:resonia/trainer/app/trainer_app.dart';
 import 'package:resonia/trainer/audio/piano_notes.dart';
@@ -24,9 +25,10 @@ import 'package:resonia/trainer/state/trainer_store.dart';
 /// Sings whatever the voice can reach: [low]..[high] in tune, everything
 /// else an octave off (the classic wrong-octave answer).
 class _Singer implements RangeProbe {
-  _Singer(this.low, this.high);
+  _Singer(this.low, this.high, {this.source = MeasurementSource.unverified});
   final int low;
   final int high;
+  final MeasurementSource source;
   int? playing;
   int? comfortMidi = 57;
   final played = <int>[];
@@ -40,14 +42,14 @@ class _Singer implements RangeProbe {
     final comfort = comfortMidi;
     if (comfort != null) {
       comfortMidi = null;
-      return RangeTake.pitch(midiToHz(comfort));
+      return RangeTake.pitch(midiToHz(comfort), source: source);
     }
     final target = playing!;
     if (target >= low && target <= high) {
-      return RangeTake.pitch(midiToHz(target) * 1.01);
+      return RangeTake.pitch(midiToHz(target) * 1.01, source: source);
     }
     final octave = target > high ? -12 : 12;
-    return RangeTake.pitch(midiToHz(target + octave));
+    return RangeTake.pitch(midiToHz(target + octave), source: source);
   }
 
   @override
@@ -232,7 +234,10 @@ void main() {
     await research.load();
     await research.setConsent(true);
     final store = await _pumpHome(tester, research: research);
-    final singer = _Singer(53, 69);
+    // Fake transport, explicit learner-source contract. This is not device
+    // accuracy evidence; it only verifies that microphone-tagged takes may
+    // enter local progress.
+    final singer = _Singer(53, 69, source: MeasurementSource.microphone);
     Navigator.of(tester.element(find.byType(HomeShell))).push(
       MaterialPageRoute<void>(
         builder: (_) => RangeTestScreen(

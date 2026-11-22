@@ -11,6 +11,7 @@ enum PracticeBadge {
   streak100(100),
   days10(10),
   days50(50),
+  days100(100),
   lesson1(1),
   lessons10(10),
   rangeMeasured(1),
@@ -68,7 +69,9 @@ List<BadgeState> practiceBadges(BadgeEvidence e) {
     PracticeBadge.streak14 ||
     PracticeBadge.streak30 ||
     PracticeBadge.streak100 => e.bestStreak,
-    PracticeBadge.days10 || PracticeBadge.days50 => e.activeDays,
+    PracticeBadge.days10 ||
+    PracticeBadge.days50 ||
+    PracticeBadge.days100 => e.activeDays,
     PracticeBadge.lesson1 || PracticeBadge.lessons10 => e.finishedLessons,
     PracticeBadge.rangeMeasured => e.rangeMeasured ? 1 : 0,
     PracticeBadge.echo3 => e.echoLevel,

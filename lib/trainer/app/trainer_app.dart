@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../app/app_services.dart';
 import '../../application/account_consent_controller.dart';
+import '../../application/coach_service.dart';
 import '../../application/practice_reminder.dart';
 import '../../application/premium_entitlement.dart';
 import '../../application/research_log.dart';
@@ -22,6 +23,7 @@ import '../../choir/online/supabase_choir_backend.dart';
 import '../../choir/online/supabase_choir_remote.dart';
 import '../../infrastructure/account/supabase_consent_backend.dart';
 import '../../infrastructure/audio/orphan_audio_cleaner.dart';
+import '../../infrastructure/coach/http_coach_gateway.dart';
 import '../../infrastructure/notifications/flutter_practice_reminder_platform.dart';
 import '../../infrastructure/purchases/purchase_service.dart'
     show storePlatformSupported;
@@ -58,6 +60,7 @@ class TrainerApp extends StatefulWidget {
     this.premium,
     this.consent,
     this.research,
+    this.coach,
     this.launchSplash,
   });
 
@@ -87,6 +90,9 @@ class TrainerApp extends StatefulWidget {
 
   /// Account age and parental consent (CONSENT-01); built with [online].
   final AccountConsentController? consent;
+
+  /// AI progress explanation (F4); built with [online]. Tests inject one.
+  final CoachService? coach;
 
   @override
   State<TrainerApp> createState() => _TrainerAppState();
@@ -139,6 +145,23 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
       widget.premium ??
       (widget.store == null && OnlineConfig.enabled && storePlatformSupported
           ? PremiumEntitlement.supabase(Supabase.instance.client)
+          : null);
+  late final CoachService? _coach =
+      widget.coach ??
+      (widget.store == null && OnlineConfig.enabled
+          ? CoachService(
+              gateway: GatedCoachGateway(
+                HttpCoachGateway(
+                  functionsUrl: Uri.parse('${OnlineConfig.url}/functions/v1'),
+                  apiKey: OnlineConfig.key,
+                  accessToken: () async =>
+                      Supabase.instance.client.auth.currentSession?.accessToken,
+                ),
+                // Only a settled adult account or a minor with a parent's
+                // confirmation; signed out never asks.
+                allowed: () => _consent?.gate == ConsentGate.allowed,
+              ),
+            )
           : null);
   late final ResearchLog _research =
       widget.research ??
@@ -342,6 +365,7 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
     purgeTempAudio:
         widget.purgeTempAudio ??
         OrphanAudioCleaner(getTemporaryDirectory).purge,
+    coach: _coach,
     liveAudio: widget.liveAudio,
     child: AppServices(
       history: _history,

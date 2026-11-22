@@ -3,6 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/application/melody_session.dart';
+import 'package:resonia/domain/audio/audio_capture.dart';
+import 'package:resonia/infrastructure/audio/synthetic_melody_backend.dart';
+import 'package:resonia/domain/models/measurement_provenance.dart';
 import 'package:resonia/trainer/app/scope.dart';
 import 'package:resonia/trainer/domain/music.dart';
 import 'package:resonia/trainer/home/home_shell.dart';
@@ -14,10 +17,29 @@ import '../support/fake_recording_pitch_worker.dart';
 import 'trainer_app_test.dart' show app, memoryStore, settle;
 
 class _Backend extends FakeRoutedAudioLabBackend
-    implements MelodyReferenceBackend {
+    implements MelodyReferenceBackend, ReplayableTakeSource {
   _Backend(this.reference);
   @override
   final DiagnosticMelodyReference reference;
+
+  CapturedAudioSamples? _take;
+  int takePlays = 0;
+
+  @override
+  Future<CapturedAudioSamples> readRecording() async {
+    final take = await super.readRecording();
+    _take = take.samples.isEmpty ? null : take;
+    return take;
+  }
+
+  @override
+  CapturedAudioSamples? get lastTake => _take;
+  @override
+  void forgetTake() => _take = null;
+  @override
+  Future<void> playTake() async => takePlays++;
+  @override
+  Future<void> stopTake() async {}
 }
 
 /// Sine tones for [hz], 600 ms each with 200 ms gaps, at 16 kHz.
@@ -134,7 +156,10 @@ void main() {
       'Dinle',
     );
 
-    backend.nextClip(_sung(backend.reference.frequenciesHz));
+    backend.nextClip(
+      _sung(backend.reference.frequenciesHz),
+      source: MeasurementSource.microphone,
+    );
     backend.playbackEnd.complete();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
@@ -161,6 +186,9 @@ void main() {
     expect(store.melodyEchoLevel, 1);
     expect(rounds, 1, reason: 'one finished round reports once');
     expect(find.byKey(const Key('echo_next')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('echo_listen_back')));
+    await tester.pump();
+    expect(backend.takePlays, 1, reason: 'the finished take plays back');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
   });
@@ -196,7 +224,7 @@ void main() {
     final hz = [...backend.reference.frequenciesHz];
     // The last note three semitones sharp: a wrong pitch, not an octave.
     hz[hz.length - 1] *= math.pow(2, 3 / 12);
-    backend.nextClip(_sung(hz));
+    backend.nextClip(_sung(hz), source: MeasurementSource.microphone);
     backend.playbackEnd.complete();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));

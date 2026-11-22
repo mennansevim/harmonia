@@ -8,6 +8,7 @@ import '../audio/trainer_audio.dart';
 import '../domain/trainers.dart';
 import '../koro/melody_echo_levels.dart' show echoRange;
 import '../ui/kit.dart';
+import '../ui/thinking_orb.dart';
 
 /// One guided warm-up pattern: a short note shape sung on a syllable, then
 /// moved up a semitone for each repeat.
@@ -218,11 +219,22 @@ class _WarmUpScreenState extends State<WarmUpScreen>
                   Text(p.how, style: TT.small),
                   const SizedBox(height: 10),
                   _playing == p.id
-                      ? OutlinedButton.icon(
-                          key: Key('warmup_stop_${p.id}'),
-                          onPressed: _stop,
-                          icon: const Icon(Ic.circleStop),
-                          label: Text(tr('Durdur', 'Stop')),
+                      ? Row(
+                          children: [
+                            OutlinedButton.icon(
+                              key: Key('warmup_stop_${p.id}'),
+                              onPressed: _stop,
+                              icon: const Icon(Ic.circleStop),
+                              label: Text(tr('Durdur', 'Stop')),
+                            ),
+                            const SizedBox(width: 12),
+                            ThinkingOrb(
+                              key: const Key('warmup_orb'),
+                              design: OrbDesign.breathing,
+                              size: 36,
+                              color: TC.primary,
+                            ),
+                          ],
                         )
                       : OutlinedButton.icon(
                           key: Key('warmup_play_${p.id}'),

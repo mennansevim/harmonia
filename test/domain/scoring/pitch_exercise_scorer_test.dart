@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/domain/audio/pitch_analyzer.dart';
 import 'package:resonia/domain/models/exercise.dart';
 import 'package:resonia/domain/models/exercise_result.dart';
+import 'package:resonia/domain/models/measurement_provenance.dart';
 import 'package:resonia/domain/models/score_metric.dart';
 import 'dart:convert';
 import 'package:resonia/domain/scoring/pitch_exercise_scorer.dart';
@@ -27,6 +28,10 @@ void main() {
 
   test('an accurate, stable note is reported as success with no errors', () {
     const pitch = PitchAnalysisResult(
+      provenance: MeasurementProvenance(
+        source: MeasurementSource.microphone,
+        analyzerVersion: 'pitch-test-1',
+      ),
       detectedFrequencyHz: 262.5,
       centsDifference: 6,
       octaveOffset: 0,
@@ -42,6 +47,27 @@ void main() {
     expect(result.scores.overall.value, greaterThan(80));
     expect(result.scores.timing.status, ScoreMetricStatus.notApplicable);
     expect(result.scores.memory.status, ScoreMetricStatus.notApplicable);
+  });
+
+  test('a clean mock score is diagnostic, never learner success', () {
+    const pitch = PitchAnalysisResult(
+      provenance: MeasurementProvenance(
+        source: MeasurementSource.mock,
+        analyzerVersion: 'mock-test-1',
+      ),
+      detectedFrequencyHz: 262.5,
+      centsDifference: 6,
+      octaveOffset: 0,
+      voicedRatio: 0.95,
+      stabilityCents: 8,
+      isNoisy: false,
+    );
+
+    final result = scoreFor(pitch);
+
+    expect(result.scores.overall.isMeasured, isTrue);
+    expect(result.isProgressEligible, isFalse);
+    expect(result.isSuccess, isFalse);
   });
 
   test('a wrong note within the same octave is flagged as wrong_note', () {

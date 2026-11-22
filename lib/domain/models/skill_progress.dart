@@ -90,6 +90,7 @@ class SkillProgress {
   /// Pure aggregation, no AI involved — see ARCHITECTURE.md's domain layer
   /// list ("Progress aggregation").
   SkillProgress withResult(ExerciseResult result) {
+    if (!result.isProgressEligible) return this;
     if (result.skill != skill ||
         result.difficulty != difficulty ||
         result.exerciseMode != exerciseMode ||
@@ -99,8 +100,6 @@ class SkillProgress {
         result.provenance.analyzerVersion != analyzerVersion) {
       throw ArgumentError('Cannot aggregate results from a different cohort');
     }
-    if (!result.isValid || !result.scores.hasMeasurements) return this;
-
     return SkillProgress(
       userId: userId,
       skill: skill,

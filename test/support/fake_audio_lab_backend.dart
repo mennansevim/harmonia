@@ -9,6 +9,7 @@ class FakeAudioLabBackend implements AudioLabBackend, AudioRecordingReader {
 
   /// Optional PCM returned by readRecording; caller keeps `captured` in sync.
   List<double>? recordedSamples;
+  MeasurementSource capturedSource = MeasurementSource.mock;
   @override
   Future<CapturedAudioSamples> readRecording() async {
     calls.add('read');
@@ -17,7 +18,7 @@ class FakeAudioLabBackend implements AudioLabBackend, AudioRecordingReader {
         ? CapturedAudioSamples(
             sampleRateHz: captured.sampleRateHz,
             samples: recordedSamples ?? List.filled(captured.sampleCount, 0),
-            source: MeasurementSource.mock,
+            source: capturedSource,
           )
         : await readGate!.future;
   }
@@ -119,8 +120,13 @@ class FakeRoutedAudioLabBackend extends FakeAudioLabBackend
   }
 
   /// Sets matching metadata + PCM for the next stop/read pair.
-  void nextClip(List<double> samples, {int sampleRateHz = 16000}) {
+  void nextClip(
+    List<double> samples, {
+    int sampleRateHz = 16000,
+    MeasurementSource source = MeasurementSource.mock,
+  }) {
     recordedSamples = samples;
+    capturedSource = source;
     captured = CapturedAudio(
       sampleRateHz: sampleRateHz,
       sampleCount: samples.length,

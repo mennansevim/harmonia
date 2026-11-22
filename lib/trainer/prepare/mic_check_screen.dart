@@ -8,6 +8,7 @@ import '../../infrastructure/audio/plugin_audio_lab_backend.dart';
 import '../../infrastructure/permissions/permission_handler_microphone_recovery.dart';
 import '../app/scope.dart';
 import '../ui/kit.dart';
+import '../ui/thinking_orb.dart';
 
 /// Short label of a finished check, e.g. for the onboarding card.
 String micCheckStatusLabel(MicCheckStatus status) => switch (status) {
@@ -327,13 +328,30 @@ class _PhaseCard extends StatelessWidget {
           };
     final recording =
         phase == MicCheckPhase.silence || phase == MicCheckPhase.voice;
+    // ThinkingOrbs: breathe while getting ready, listen while the
+    // microphone records, work while the take is checked.
+    final orb = unavailable
+        ? null
+        : switch (phase) {
+            MicCheckPhase.getReady => OrbDesign.breathing,
+            MicCheckPhase.silence || MicCheckPhase.voice => OrbDesign.listening,
+            MicCheckPhase.assessing => OrbDesign.working,
+            _ => null,
+          };
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Icon(icon, color: TC.primary),
+              orb == null
+                  ? Icon(icon, color: TC.primary)
+                  : ThinkingOrb(
+                      key: Key('mic_check_orb_${orb.name}'),
+                      design: orb,
+                      size: 40,
+                      color: TC.primary,
+                    ),
               const SizedBox(width: 12),
               Expanded(
                 child: Semantics(
