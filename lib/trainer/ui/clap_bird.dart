@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import '../../app/theme/resonia_theme.dart';
 import 'clap_timeline.dart';
 import 'mascot_catalog.dart' show mascotEnabled;
+import 'mascot_characters.dart';
 
 /// The clap bird is drawn from three layers of the two-wing headset pose
 /// (Masko "Headset singer"): the body and each wing, cut apart by
@@ -80,6 +81,35 @@ const clapWingRight = ClapWing(
   turnDeg: -32,
 );
 
+/// One character's clap layers (body and two wings on a 512 px canvas)
+/// and where each wing swings. A character without a rig never claps; the
+/// clap screen shows the hands instead.
+@immutable
+class ClapRig {
+  const ClapRig({
+    required this.body,
+    required this.wingLeftAsset,
+    required this.wingRightAsset,
+    required this.wingLeft,
+    required this.wingRight,
+  });
+
+  final String body;
+  final String wingLeftAsset;
+  final String wingRightAsset;
+  final ClapWing wingLeft;
+  final ClapWing wingRight;
+
+  /// The default bird's rig (`tool/mascot_clap_rig.py`).
+  static const standard = ClapRig(
+    body: clapBodyAsset,
+    wingLeftAsset: clapWingLeftAsset,
+    wingRightAsset: clapWingRightAsset,
+    wingLeft: clapWingLeft,
+    wingRight: clapWingRight,
+  );
+}
+
 /// The helper bird clapping a rhythm: the wings meet exactly on every
 /// onset of [onsetsMs] (ms on the rhythm's clock), rest between slow
 /// claps, and open only part way when claps come fast.
@@ -126,46 +156,47 @@ class ClapBird extends StatefulWidget {
   /// Decodes the clap layers ahead of time and keeps them for the app's
   /// lifetime (about 1.3 MB), so a clap screen starts with no empty box.
   /// Optional; calling it again does nothing.
-  static Future<void> warmUp() {
-    if (!_warm) {
-      _warm = true;
-      _ClapLayers.acquire(); // Never released: an app-lifetime reference.
+  /// [rig] is the default bird's unless given.
+  static Future<void> warmUp([ClapRig rig = ClapRig.standard]) {
+    if (_warm.add(rig)) {
+      _ClapLayers.acquire(rig); // Never released: an app-lifetime reference.
     }
-    return _ClapLayers.acquire().then((_) => _ClapLayers.release());
+    return _ClapLayers.acquire(rig).then((_) => _ClapLayers.release(rig));
   }
 
-  static bool _warm = false;
+  static final Set<ClapRig> _warm = {};
 
   @override
   State<ClapBird> createState() => _ClapBirdState();
 }
 
-/// The three layers decoded once and shared by every [ClapBird] on screen
-/// (about 1.3 MB of pixels); freed when the last one goes, unless
+/// The three layers of a rig decoded once and shared by every [ClapBird]
+/// on screen (about 1.3 MB of pixels); freed when the last one goes, unless
 /// [ClapBird.warmUp] keeps them.
 abstract final class _ClapLayers {
-  static Future<List<ui.Image>?>? _load;
-  static int _users = 0;
+  static final _load = <ClapRig, Future<List<ui.Image>?>>{};
+  static final _users = <ClapRig, int>{};
 
-  static Future<List<ui.Image>?> acquire() {
-    _users++;
-    return _load ??= _decode();
+  static Future<List<ui.Image>?> acquire(ClapRig rig) {
+    _users[rig] = (_users[rig] ?? 0) + 1;
+    return _load[rig] ??= _decode(rig);
   }
 
-  static void release() {
-    _users--;
-    if (_users > 0) return;
-    _users = 0;
-    final load = _load;
-    _load = null;
-    load?.then((layers) {
+  static void release(ClapRig rig) {
+    final left = (_users[rig] ?? 1) - 1;
+    if (left > 0) {
+      _users[rig] = left;
+      return;
+    }
+    _users.remove(rig);
+    _load.remove(rig)?.then((layers) {
       for (final l in layers ?? const <ui.Image>[]) {
         l.dispose();
       }
     });
   }
 
-  static Future<List<ui.Image>?> _decode() async {
+  static Future<List<ui.Image>?> _decode(ClapRig rig) async {
     Future<ui.Image> one(String asset) async {
       final data = await rootBundle.load(asset);
       final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
@@ -176,9 +207,9 @@ abstract final class _ClapLayers {
 
     try {
       return await Future.wait([
-        one(clapBodyAsset),
-        one(clapWingLeftAsset),
-        one(clapWingRightAsset),
+        one(rig.body),
+        one(rig.wingLeftAsset),
+        one(rig.wingRightAsset),
       ]);
     } catch (_) {
       return null; // Missing asset: the bird simply is not shown.
@@ -188,7 +219,8 @@ abstract final class _ClapLayers {
 
 /// Paints the body and the two wings at closure [t].
 class _ClapRigPainter extends CustomPainter {
-  _ClapRigPainter(this.layers, this.t);
+  _ClapRigPainter(this.rig, this.layers, this.t);
+  final ClapRig rig;
   final List<ui.Image> layers;
   final double t;
 
@@ -212,8 +244,8 @@ class _ClapRigPainter extends CustomPainter {
     }
     canvas.drawImage(layers[0], Offset.zero, paint);
     for (final (wing, image) in [
-      (clapWingLeft, layers[1]),
-      (clapWingRight, layers[2]),
+      (rig.wingLeft, layers[1]),
+      (rig.wingRight, layers[2]),
     ]) {
       canvas.save();
       canvas.transform(wing.matrixAt(t).storage);
@@ -224,7 +256,8 @@ class _ClapRigPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ClapRigPainter old) => old.t != t || old.layers != layers;
+  bool shouldRepaint(_ClapRigPainter old) =>
+      old.t != t || old.layers != layers || old.rig != rig;
 }
 
 class _ClapBirdState extends State<ClapBird>
@@ -232,6 +265,7 @@ class _ClapBirdState extends State<ClapBird>
   late final Ticker _ticker = createTicker(_tick);
   late ClapTimeline _timeline = ClapTimeline(clapTiming, widget.onsetsMs);
   List<ui.Image>? _layers;
+  ClapRig? _rig;
   int _frame = 0;
   bool? _reduced;
   bool _disposed = false;
@@ -239,19 +273,31 @@ class _ClapBirdState extends State<ClapBird>
   @override
   void initState() {
     super.initState();
-    _ClapLayers.acquire().then((layers) {
-      if (_disposed) return;
+    widget.clock?.addListener(_onClock);
+  }
+
+  /// Loads the picked character's rig; a character without one shows
+  /// nothing here (the clap screen hides the bird for it).
+  void _useRig(ClapRig? rig) {
+    if (rig == _rig) return;
+    final old = _rig;
+    _rig = rig;
+    _layers = null;
+    if (old != null) _ClapLayers.release(old);
+    if (rig == null) return;
+    _ClapLayers.acquire(rig).then((layers) {
+      if (_disposed || _rig != rig) return;
       setState(() => _layers = layers);
       // The internal clock waits for the layers, so a cold start does not
       // spend the first windup on an empty box.
       _restart();
     });
-    widget.clock?.addListener(_onClock);
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _useRig(currentMascot(context).clapRig);
     // Other dependencies (the helper switch, text size…) must not restart
     // a rhythm that is playing: only a change of reduced motion does.
     final reduced = ResoniaMotion.reduced(context);
@@ -310,7 +356,8 @@ class _ClapBirdState extends State<ClapBird>
     _disposed = true;
     widget.clock?.removeListener(_onClock);
     _ticker.dispose();
-    _ClapLayers.release();
+    final rig = _rig;
+    if (rig != null) _ClapLayers.release(rig);
     super.dispose();
   }
 
@@ -318,15 +365,16 @@ class _ClapBirdState extends State<ClapBird>
   Widget build(BuildContext context) {
     if (!mascotEnabled(context)) return const SizedBox.shrink();
     final layers = _layers;
+    final rig = _rig;
     return ExcludeSemantics(
       child: SizedBox.square(
         dimension: widget.size,
-        child: layers == null || layers.length < 3
+        child: layers == null || rig == null || layers.length < 3
             ? null
             : CustomPaint(
                 // The timeline step, for tests and the widget inspector.
                 key: ValueKey('clap-frame-$_frame'),
-                painter: _ClapRigPainter(layers, clapClosure(_frame)),
+                painter: _ClapRigPainter(rig, layers, clapClosure(_frame)),
               ),
       ),
     );

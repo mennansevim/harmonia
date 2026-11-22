@@ -17,6 +17,7 @@ import '../../choir/app/range_share_card.dart';
 import '../app/scope.dart';
 import '../domain/music.dart';
 import '../ui/audio_reactive_orb.dart';
+import '../ui/first_time_tip.dart';
 import '../ui/kit.dart';
 import '../ui/motion.dart';
 import '../ui/range_dial.dart';
@@ -29,6 +30,7 @@ import 'particle_flow.dart';
 import '../../domain/lang.dart';
 import '../ui/mascot_clip.dart';
 import '../ui/mascot_catalog.dart';
+import '../ui/mascot_characters.dart';
 
 /// One sung take reduced to a single representative pitch, or a reason why
 /// no pitch is reported. Never a score.
@@ -200,7 +202,6 @@ VoicePart? suggestPart(int low, int high) {
 enum _Stage {
   intro,
   denied,
-  comfort,
   comfortListening,
   comfortFailed,
   playing,
@@ -268,7 +269,10 @@ class _RangeTestScreenState extends State<RangeTestScreen>
   void initState() {
     super.initState();
     // Decode the mascot clips' first frames now, so none appears late.
-    if (TrainerScope.read(context).store.showMascot) MascotClipView.warmUp();
+    final store = TrainerScope.read(context).store;
+    if (store.showMascot) {
+      MascotClipView.warmUp(resolveMascot(store.mascotId, store.ownedMascots));
+    }
     _flash = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 900),
@@ -317,7 +321,9 @@ class _RangeTestScreenState extends State<RangeTestScreen>
         setState(() => _trace.add(hz == null ? null : hzToMidi(hz)));
       });
     }
-    setState(() => _stage = _Stage.comfort);
+    // "Başla" starts at once (user decision 2026-11-22): no second page
+    // and second tap before the comfortable "aa" is heard.
+    await _comfort();
   }
 
   Future<RangeTake> _take() async {
@@ -443,13 +449,13 @@ class _RangeTestScreenState extends State<RangeTestScreen>
       _last = null;
       _score = null;
       _rank = _tests = null;
-      _stage = _Stage.comfort;
     });
+    unawaited(_comfort());
   }
 
   double get _progress => switch (_stage) {
     _Stage.intro || _Stage.denied => 0.05,
-    _Stage.comfort || _Stage.comfortListening || _Stage.comfortFailed => 0.15,
+    _Stage.comfortListening || _Stage.comfortFailed => 0.15,
     _Stage.result => 1,
     _ => _ladder?.direction == RangeDirection.down ? 0.66 : 0.4,
   };
@@ -512,8 +518,8 @@ class _RangeTestScreenState extends State<RangeTestScreen>
               : null,
           title: tr('Ses aralığını bul', 'Find your range'),
           body: tr(
-            'Piyano bir nota çalar, sen de aynı notayı söylersin. Mikrofon gerekir.',
-            'The piano plays a note and you sing it back. A microphone is needed.',
+            'Piyano bir nota çalar, sen de aynı notayı söylersin. Başla\'ya basınca hemen rahat bir "aa" söyle. Mikrofon gerekir.',
+            'The piano plays a note and you sing it back. After Start, sing an easy "aa" right away. A microphone is needed.',
           ),
           footer: const _RangeIntroSteps(),
           button: tr('Başla', 'Start'),
@@ -535,29 +541,6 @@ class _RangeTestScreenState extends State<RangeTestScreen>
           secondary: tr('Tekrar dene', 'Try again'),
           onSecondary: _start,
         );
-      case _Stage.comfort:
-        return _Page(
-          icon: Ic.speech,
-          title: tr('Önce rahat bir ses', 'First, a comfortable note'),
-          body: tr(
-            'Konuşur gibi, zorlamadan bir "aa" söyle. Testin başlangıç notasını bundan seçeriz; ses grubunu sormayız.',
-            'Sing an easy "aa", like speaking. We pick the starting note from it; we do not ask for your voice group.',
-          ),
-          button: tr('Söyle (3 sn)', 'Sing (3 s)'),
-          onPressed: _comfort,
-          secondary: tr(
-            '${name(neutralStartMidi)} notasından başla',
-            'Start from ${name(neutralStartMidi)}',
-          ),
-          onSecondary: () => _begin(neutralStartMidi),
-          hero: AudioReactiveOrb(
-            key: const Key('range_orb'),
-            phase: OrbPhase.idle,
-            onTap: _comfort,
-            semanticLabel: tr('Söyle (3 sn)', 'Sing (3 s)'),
-          ),
-          footer: _LevelBar(db: _level),
-        );
       case _Stage.comfortListening:
         return _Page(
           icon: Ic.audioLines,
@@ -567,7 +550,10 @@ class _RangeTestScreenState extends State<RangeTestScreen>
             levelDb: _level,
           ),
           title: tr('Dinliyorum…', 'Listening…'),
-          body: tr('Rahat bir "aa".', 'An easy "aa".'),
+          body: tr(
+            'Konuşur gibi, zorlamadan bir "aa" söyle. Başlangıç notasını bundan seçeriz.',
+            'Sing an easy "aa", like speaking. We pick the starting note from it.',
+          ),
           footer: _LevelBar(db: _level),
         );
       case _Stage.comfortFailed:
@@ -1468,37 +1454,46 @@ class _RangeIntroSteps extends StatelessWidget {
         ),
       ),
     ];
+    // The how-to steps are shown once, in a "Biliyor musunuz?" box; the
+    // privacy and scoring rules below stay on every visit.
     return Column(
       key: const Key('range_intro_steps'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final (i, (icon, title, body)) in steps.indexed)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: AppCard(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: Row(
-                children: [
-                  TintIcon(icon, tint: i, size: 40),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${i + 1}. $title',
-                          style: TT.title.copyWith(fontSize: 15),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(body, style: TT.small),
-                      ],
-                    ),
+        FirstTimeTip(
+          id: 'range',
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, (icon, title, body)) in steps.indexed)
+                Padding(
+                  padding: EdgeInsets.only(
+                    bottom: i == steps.length - 1 ? 0 : 10,
                   ),
-                ],
-              ),
-            ),
+                  child: Row(
+                    children: [
+                      TintIcon(icon, tint: i, size: 36),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${i + 1}. $title',
+                              style: TT.title.copyWith(fontSize: 15),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(body, style: TT.small),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
           ),
-        const SizedBox(height: 6),
+        ),
         for (final (icon, text) in rules)
           Padding(
             padding: const EdgeInsets.only(bottom: 6, left: 4, right: 4),

@@ -141,9 +141,11 @@ class ReviewEnd extends StatelessWidget {
                   const SizedBox(height: 6),
                   Text(
                     tr(
-                      'Hatırladığın kart daha seyrek, kaçırdığın daha sık gelir. '
+                      'Hatırladığın kart daha seyrek, yeniden bakacağın kart '
+                          'daha sık gelir. '
                           'Karışık sırayla sorulması zor gelebilir; kalıcılığı artırır.',
-                      'Cards you remember come back less often, missed ones sooner. '
+                      'Cards you remember come back less often; cards to revisit '
+                          'come back sooner. '
                           'Mixed order can feel harder; it helps the memory last.',
                     ),
                     style: TT.body,

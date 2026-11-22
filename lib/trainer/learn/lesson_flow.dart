@@ -328,7 +328,8 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
 
   Widget _quiz() => QuizView(
     key: const ValueKey('practice'),
-    title: node.isGate ? node.title : tr('Ayırt et', 'Tell apart'),
+    // DESIGN-27: the crumb says where the learner is, skill and lesson.
+    title: node.isGate ? node.title : '${kind.shortTitle} · ${node.title}',
     color: color,
     questions: _practiceQuestions,
     showCounter: true,
@@ -361,39 +362,64 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
   /// the sought sound (DESIGN-20).
   Widget _lead(QuizQuestion q) {
     final focus = node.newItems.isEmpty ? node.items : node.newItems;
+    // Find and yes/no questions offer their own reference in the body, so
+    // the lead stays Anlat/Söyle there (DESIGN-21).
+    final sounds = q.type == QuestionType.identify ? focus : const <String>[];
     return Padding(
+      key: const Key('lesson_lead'),
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-      child: Wrap(
-        key: const Key('lesson_lead'),
-        alignment: WrapAlignment.center,
-        spacing: 10,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          // Find and yes/no questions offer their own reference in the
-          // body, so the row stays Anlat/Söyle there (DESIGN-21).
-          if (q.type == QuestionType.identify)
-            for (final item in focus)
+          if (sounds.isNotEmpty) ...[
+            if (sounds.length == 1)
               LeadChip(
-                key: Key('lead_play_$item'),
+                key: Key('lead_play_${sounds.single}'),
                 icon: Ic.volume2,
-                label: _label(item, long: false),
+                label: _label(sounds.single, long: false),
                 color: color,
-                onTap: () => _play(item),
+                onTap: () => _play(sounds.single),
+              )
+            else
+              LeadSounds(
+                items: [
+                  for (final item in sounds)
+                    (
+                      key: Key('lead_play_$item'),
+                      label: _label(item, long: false),
+                      onTap: () => _play(item),
+                    ),
+                ],
+                color: color,
               ),
-          LeadChip(
-            key: const Key('lead_learn'),
-            icon: Ic.bookOpen,
-            label: tr('Anlat', 'Explain'),
-            color: color,
-            quiet: true,
-            onTap: () => _openAside(_Step.listen),
-          ),
-          LeadChip(
-            key: const Key('lead_sing'),
-            icon: Ic.mic,
-            label: tr('Söyle', 'Sing'),
-            color: color,
-            quiet: true,
-            onTap: () => _openAside(_Step.sing),
+            const SizedBox(height: 2),
+          ],
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              LeadChip(
+                key: const Key('lead_learn'),
+                icon: Ic.bookOpen,
+                label: tr('Anlat', 'Explain'),
+                color: color,
+                quiet: true,
+                onTap: () => _openAside(_Step.listen),
+              ),
+              Container(
+                width: 1,
+                height: 18,
+                margin: const EdgeInsets.symmetric(horizontal: 6),
+                color: TC.line,
+              ),
+              LeadChip(
+                key: const Key('lead_sing'),
+                icon: Ic.mic,
+                label: tr('Söyle', 'Sing'),
+                color: color,
+                quiet: true,
+                onTap: () => _openAside(_Step.sing),
+              ),
+            ],
           ),
         ],
       ),
@@ -467,15 +493,7 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
   }
 
   Widget _overview() {
-    final stage =
-        path.nodes
-            .where(
-              (n) =>
-                  n.kind == NodeKind.checkpoint &&
-                  path.indexOf(n.id) < path.indexOf(node.id),
-            )
-            .length +
-        1;
+    final stage = path.stageOf(node.id);
     final steps = [
       (
         Ic.clipboardCheck,
@@ -1366,6 +1384,118 @@ class LessonHero extends StatelessWidget {
   }
 }
 
+/// The lesson's sounds above the question as one tinted strip of equal
+/// segments (speaker over name, up to two lines), so two to four sounds
+/// always sit in a single even row instead of wrapping unevenly.
+class LeadSounds extends StatelessWidget {
+  const LeadSounds({super.key, required this.items, required this.color});
+  final List<({Key key, String label, VoidCallback onTap})> items;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(20);
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: soft(color),
+        borderRadius: radius,
+        border: Border.all(color: color.withValues(alpha: 0.35), width: 1.5),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < items.length; i++) ...[
+              if (i > 0)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: VerticalDivider(
+                    width: 4,
+                    thickness: 1,
+                    color: color.withValues(alpha: 0.25),
+                  ),
+                ),
+              Expanded(
+                child: _SoundSegment(
+                  key: items[i].key,
+                  stacked: items.length > 2,
+                  label: items[i].label,
+                  color: color,
+                  onTap: items[i].onTap,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SoundSegment extends StatelessWidget {
+  const _SoundSegment({
+    super.key,
+    required this.label,
+    required this.color,
+    required this.onTap,
+    this.stacked = false,
+  });
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  /// Speaker over the name: three or four segments are too narrow to
+  /// share a line with the icon.
+  final bool stacked;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: label,
+    excludeSemantics: true,
+    child: Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () {
+          tapHaptic();
+          onTap();
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+            child: Flex(
+              direction: stacked ? Axis.vertical : Axis.horizontal,
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Ic.volume2, size: 16, color: color),
+                SizedBox(width: stacked ? 0 : 6, height: stacked ? 2 : 0),
+                Flexible(
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TT.title.copyWith(
+                      fontSize: stacked ? 13 : 14,
+                      height: 1.15,
+                      color: TC.ink,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 /// A pill above the question: tap to hear a sound, or open a side page.
 class LeadChip extends StatelessWidget {
   const LeadChip({
@@ -1395,19 +1525,25 @@ class LeadChip extends StatelessWidget {
       },
       customBorder: const StadiumBorder(),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
+        constraints: BoxConstraints(minHeight: quiet ? 40 : 48),
         child: Center(
           widthFactor: 1,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
-            decoration: BoxDecoration(
-              color: quiet ? Colors.transparent : soft(color),
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(
-                color: quiet ? TC.line : color.withValues(alpha: 0.5),
-                width: 1.5,
-              ),
+            padding: EdgeInsets.symmetric(
+              horizontal: quiet ? 12 : 18,
+              vertical: quiet ? 6 : 9,
             ),
+            // Quiet: a borderless link, secondary to the sounds.
+            decoration: quiet
+                ? null
+                : BoxDecoration(
+                    color: soft(color),
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(
+                      color: color.withValues(alpha: 0.5),
+                      width: 1.5,
+                    ),
+                  ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [

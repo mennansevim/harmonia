@@ -7,10 +7,14 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../infrastructure/storage/json_file_store.dart';
 import '../audio/synth.dart';
+import '../domain/badges.dart' show bestStreakOf;
 import '../domain/curriculum.dart';
+import '../domain/daily_goals.dart';
 import '../domain/music.dart';
 import '../domain/pro_plan.dart';
 import '../domain/review_memory.dart';
+import '../domain/skill_level.dart';
+import '../domain/skill_axes.dart';
 import '../domain/trainers.dart';
 import '../home/daily_route.dart';
 import '../koro/range_score.dart' show rangeScoreModelVersion;
@@ -167,6 +171,11 @@ class TrainerStore extends ChangeNotifier {
   /// Said they sing in or lead a choir.
   bool get inChoir => roles.contains('singer') || roles.contains('conductor');
   int dailyMinutes = 10;
+
+  /// The learner's own daily XP goal; null follows [dailyMinutes]
+  /// (DESIGN-28).
+  int? dailyXpGoalOverride;
+  int get dailyXpGoal => dailyXpGoalOverride ?? xpGoalForMinutes(dailyMinutes);
   String? accountLabel;
   String username = '';
   bool trialAcknowledged = false;
@@ -196,6 +205,29 @@ class TrainerStore extends ChangeNotifier {
   /// removes it everywhere; saves without the key keep it on. Separate from
   /// the system's reduce-motion choice.
   bool showMascot = true;
+
+  /// The helper character picked in Settings (`mascot_characters.dart`).
+  /// Only the choice is saved; whether it may be drawn is decided from
+  /// [ownedMascots] each time, so an unowned or unknown id shows the
+  /// default bird and the choice comes back if ownership does.
+  String mascotId = 'lovebird';
+
+  ValueListenable<Set<String>>? _ownedMascots;
+
+  /// Connects the server-verified set of owned character ids; null
+  /// disconnects it. Like [attachPremium], never saved: a stored list would
+  /// be a forgeable purchase. No source exists yet (MascotShop is off).
+  void attachMascotOwnership(ValueListenable<Set<String>>? source) {
+    if (identical(source, _ownedMascots)) return;
+    _ownedMascots?.removeListener(notifyListeners);
+    _ownedMascots = source;
+    if (source == null) return;
+    source.addListener(notifyListeners);
+    notifyListeners();
+  }
+
+  /// Paid characters this learner owns, as the server verified them.
+  Set<String> get ownedMascots => _ownedMascots?.value ?? const {};
 
   // Progress.
   final Map<String, NodeProgress> nodes = {};
@@ -229,7 +261,19 @@ class TrainerStore extends ChangeNotifier {
   String? voicePart;
 
   VoicePart? get part => VoicePart.values.asNameMap()[voicePart];
+
+  /// One-time explanations already shown (e.g. `tip:range`); persisted as
+  /// `seenSheets` and cleared on reset.
   final Set<String> seenTrainerSheets = {};
+
+  /// Whether the one-time "Biliyor musunuz?" box [id] was already shown.
+  bool tipSeen(String id) => seenTrainerSheets.contains(id);
+
+  /// Records that the box [id] was shown; it does not come back.
+  void markTipSeen(String id) {
+    if (seenTrainerSheets.add(id)) save();
+  }
+
   String? lastStreakCelebrated;
   String? koroRange;
 
@@ -381,6 +425,7 @@ class TrainerStore extends ChangeNotifier {
     setupDone = false;
     answers.clear();
     dailyMinutes = 10;
+    dailyXpGoalOverride = null;
     accountLabel = null;
     username = '';
     trialAcknowledged = false;
@@ -393,6 +438,7 @@ class TrainerStore extends ChangeNotifier {
     notifications = false;
     uiSounds = true;
     showMascot = true;
+    mascotId = 'lovebird';
     nodes.clear();
     gateAttempts.clear();
     stats.clear();
@@ -419,6 +465,7 @@ class TrainerStore extends ChangeNotifier {
     darkMode = false;
     memory.clear();
     reviewDay = null;
+    quietDays.clear();
     practiceMinutes.clear();
     reminderPlan.clear();
     notifyListeners();
@@ -493,6 +540,57 @@ class TrainerStore extends ChangeNotifier {
 
   double mastery(TrainerKind trainer) =>
       completedCount(trainer) / trainerPaths[trainer]!.lessonCount;
+
+  /// DESIGN-30 path level (0–[maxPathLevel]); never drops.
+  int pathLevelOf(TrainerKind trainer) {
+    final path = trainerPaths[trainer]!;
+    final exam = path.nodes
+        .where((n) => n.kind == NodeKind.finalExam)
+        .firstOrNull;
+    return pathLevel(
+      done: completedCount(trainer),
+      total: path.lessonCount,
+      finalConfirmed:
+          exam != null && (gateEvidence(exam.id)?.consolidated ?? false),
+    );
+  }
+
+  /// ADR-047 four axes from this device's evidence; each keeps its source.
+  List<AxisSummary> get skillAxisSummary {
+    var correct = 0, answers = 0;
+    for (final k in TrainerKind.values) {
+      for (final s in itemStats(k).values) {
+        correct += s.correct;
+        answers += s.attempts;
+      }
+    }
+    final today = DateTime(now.year, now.month, now.day);
+    return skillAxes(
+      earTotal: (correct: correct, answers: answers),
+      earDays: [
+        for (var i = 13; i >= 0; i--)
+          () {
+            var c = 0, n = 0;
+            final day = days[dayKey(today.subtract(Duration(days: i)))];
+            for (final k in TrainerKind.values) {
+              final t = day?.byTrainer[k.id];
+              if (t == null) continue;
+              c += t[0];
+              n += t[1];
+            }
+            return (correct: c, answers: n);
+          }(),
+      ],
+      koroRange: koroRange,
+      clapLevel: clapLevel,
+      rhythmEchoLevel: rhythmEchoLevel,
+      melodyEchoLevel: melodyEchoLevel,
+    );
+  }
+
+  /// Review cards of [trainer] due now: the skill is fading there.
+  int dueCountOf(TrainerKind trainer) =>
+      (memory[trainer.id] ?? const {}).values.where((m) => m.isDue(now)).length;
 
   /// Stars show how clean one round was; they are a practice indicator, not
   /// proof of mastery (that is [gateEvidence]). 3 stars at 90% means at most
@@ -634,20 +732,59 @@ class TrainerStore extends ChangeNotifier {
   bool get practicedToday => (days[dayKey(now)]?.questions ?? 0) > 0;
   bool get sessionToday => (days[dayKey(now)]?.sessions ?? 0) > 0;
 
-  /// Consecutive active days ending today (or yesterday if not yet today).
+  /// Active days in the run ending today (or yesterday if not yet today).
+  /// A quiet day (DESIGN-29) bridges the run but adds nothing to it.
   int get streak {
     var cursor = DateTime(now.year, now.month, now.day);
     // Today may hold a session without questions (a voice-count round):
     // that must not hide a run that reached yesterday.
-    if (!activeOn(cursor)) {
-      cursor = cursor.subtract(const Duration(days: 1));
+    if (!activeOn(cursor) && !quietOn(cursor)) {
+      cursor = DateTime(cursor.year, cursor.month, cursor.day - 1);
     }
     var count = 0;
-    while ((days[dayKey(cursor)]?.questions ?? 0) > 0) {
-      count++;
-      cursor = cursor.subtract(const Duration(days: 1));
+    while (activeOn(cursor) || quietOn(cursor)) {
+      if (activeOn(cursor)) count++;
+      cursor = DateTime(cursor.year, cursor.month, cursor.day - 1);
     }
     return count;
+  }
+
+  // ---- Quiet days (DESIGN-29, user decision 2026-11-22) ----
+
+  /// Days the learner rested on purpose (a tired or ill voice): they keep a
+  /// streak going but are not practice days. At most one per calendar week
+  /// (Monday–Sunday), chosen by the learner for today only, never bought.
+  final Set<String> quietDays = {};
+
+  bool quietOn(DateTime d) => quietDays.contains(dayKey(d));
+  bool get quietToday => quietOn(now);
+
+  /// This week's quiet day, if one was taken.
+  DateTime? get quietDayThisWeek {
+    final monday = DateTime(now.year, now.month, now.day - (now.weekday - 1));
+    for (var i = 0; i < 7; i++) {
+      final d = DateTime(monday.year, monday.month, monday.day + i);
+      if (quietOn(d)) return d;
+    }
+    return null;
+  }
+
+  /// Today can be made quiet: nothing practised yet, a run to keep, and
+  /// this week's quiet day still free.
+  bool get canTakeQuietDay =>
+      !practicedToday && streak > 0 && quietDayThisWeek == null;
+
+  void takeQuietDay() {
+    if (!canTakeQuietDay) return;
+    quietDays.add(dayKey(now));
+    save();
+  }
+
+  /// Gives today's quiet day back (only while it is still unused).
+  void undoQuietDay() {
+    if (!quietToday || practicedToday) return;
+    quietDays.remove(dayKey(now));
+    save();
   }
 
   bool activeOn(DateTime d) => (days[dayKey(d)]?.questions ?? 0) > 0;
@@ -659,11 +796,38 @@ class TrainerStore extends ChangeNotifier {
     final monday = today.subtract(Duration(days: today.weekday - 1));
     var sum = 0;
     for (var i = 0; i < 7; i++) {
-      final d = days[dayKey(monday.add(Duration(days: i)))];
-      if (d != null) sum += d.correct * 10 + (d.questions - d.correct) * 2;
+      sum += xpOn(monday.add(Duration(days: i)));
     }
     return sum;
   }
+
+  /// XP the recorded answers of day [d] earned (DESIGN-28).
+  int xpOn(DateTime d) {
+    final a = days[dayKey(d)];
+    return a == null ? 0 : xpFor(questions: a.questions, correct: a.correct);
+  }
+
+  int get todayXp => xpOn(now);
+
+  /// Today's three quests (DESIGN-28); they grant nothing themselves.
+  List<DailyQuest> get todayQuests {
+    final today = days[dayKey(now)];
+    return dailyQuests(
+      todayXp: todayXp,
+      xpGoal: dailyXpGoal,
+      sessions: today?.sessions ?? 0,
+      correct: today?.correct ?? 0,
+    );
+  }
+
+  /// The longest run of active days ever, the badges' measure.
+  int get bestStreak => bestStreakOf(
+    [
+      for (final e in days.entries)
+        if (e.value.questions > 0) ?DateTime.tryParse(e.key),
+    ],
+    bridges: [for (final k in quietDays) ?DateTime.tryParse(k)],
+  );
 
   Map<String, ItemStat> itemStats(TrainerKind trainer) =>
       stats[trainer.id] ?? const {};
@@ -692,6 +856,7 @@ class TrainerStore extends ChangeNotifier {
     'setupDone': setupDone,
     'answers': answers,
     'dailyMinutes': dailyMinutes,
+    'dailyXpGoal': dailyXpGoalOverride,
     'accountLabel': accountLabel,
     'username': username,
     'trialAcknowledged': trialAcknowledged,
@@ -706,6 +871,7 @@ class TrainerStore extends ChangeNotifier {
       'notifications': notifications,
       'uiSounds': uiSounds,
       'showMascot': showMascot,
+      'mascotId': mascotId,
     },
     'nodes': {for (final e in nodes.entries) e.key: e.value.toJson()},
     'gateAttempts': {
@@ -755,6 +921,7 @@ class TrainerStore extends ChangeNotifier {
         t.key: {for (final i in t.value.entries) i.key: i.value.toJson()},
     },
     'reviewDay': reviewDay,
+    'quietDays': quietDays.toList()..sort(),
     'practiceMinutes': practiceMinutes,
     'reminderPlan': [
       for (final (k, t) in reminderPlan) [k, t.toUtc().millisecondsSinceEpoch],
@@ -773,6 +940,7 @@ class TrainerStore extends ChangeNotifier {
       ..clear()
       ..addAll(get<Map<String, Object?>>(doc, 'answers') ?? const {});
     dailyMinutes = get<int>(doc, 'dailyMinutes') ?? 10;
+    dailyXpGoalOverride = get<int>(doc, 'dailyXpGoal');
     accountLabel = get<String>(doc, 'accountLabel');
     username = get<String>(doc, 'username') ?? '';
     trialAcknowledged = get<bool>(doc, 'trialAcknowledged') ?? false;
@@ -790,6 +958,7 @@ class TrainerStore extends ChangeNotifier {
     notifications = get<bool>(prefs, 'notifications') ?? false;
     uiSounds = get<bool>(prefs, 'uiSounds') ?? true;
     showMascot = get<bool>(prefs, 'showMascot') ?? true;
+    mascotId = get<String>(prefs, 'mascotId') ?? 'lovebird';
     nodes.clear();
     (get<Map<String, Object?>>(doc, 'nodes') ?? const {}).forEach((k, v) {
       if (v is Map<String, Object?>) {
@@ -908,6 +1077,9 @@ class TrainerStore extends ChangeNotifier {
       });
     }
     reviewDay = get<String>(doc, 'reviewDay');
+    quietDays
+      ..clear()
+      ..addAll((get<List>(doc, 'quietDays') ?? const []).whereType<String>());
     practiceMinutes
       ..clear()
       ..addAll(

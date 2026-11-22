@@ -6,7 +6,9 @@
 enum PracticeBadge {
   streak3(3),
   streak7(7),
+  streak14(14),
   streak30(30),
+  streak100(100),
   days10(10),
   days50(50),
   lesson1(1),
@@ -63,7 +65,9 @@ List<BadgeState> practiceBadges(BadgeEvidence e) {
   int of(PracticeBadge b) => switch (b) {
     PracticeBadge.streak3 ||
     PracticeBadge.streak7 ||
-    PracticeBadge.streak30 => e.bestStreak,
+    PracticeBadge.streak14 ||
+    PracticeBadge.streak30 ||
+    PracticeBadge.streak100 => e.bestStreak,
     PracticeBadge.days10 || PracticeBadge.days50 => e.activeDays,
     PracticeBadge.lesson1 || PracticeBadge.lessons10 => e.finishedLessons,
     PracticeBadge.rangeMeasured => e.rangeMeasured ? 1 : 0,
@@ -84,16 +88,21 @@ List<BadgeState> practiceBadges(BadgeEvidence e) {
   return all;
 }
 
-/// The longest run of consecutive calendar days in [activeDays] (local
-/// dates; time of day ignored, duplicates harmless).
-int bestStreakOf(Iterable<DateTime> activeDays) {
-  final days = {
-    for (final d in activeDays) DateTime.utc(d.year, d.month, d.day),
-  }.toList()..sort();
+/// The most active days in one run of consecutive calendar days in
+/// [activeDays] (local dates; time of day ignored, duplicates harmless).
+/// [bridges] (quiet days, DESIGN-29) keep a run going but add nothing.
+int bestStreakOf(
+  Iterable<DateTime> activeDays, {
+  Iterable<DateTime> bridges = const [],
+}) {
+  DateTime day(DateTime d) => DateTime.utc(d.year, d.month, d.day);
+  final active = {for (final d in activeDays) day(d)};
+  final all = {...active, for (final d in bridges) day(d)}.toList()..sort();
   var best = 0, run = 0;
   DateTime? prev;
-  for (final d in days) {
-    run = prev != null && d.difference(prev).inDays == 1 ? run + 1 : 1;
+  for (final d in all) {
+    if (prev == null || d.difference(prev).inDays != 1) run = 0;
+    if (active.contains(d)) run++;
     if (run > best) best = run;
     prev = d;
   }

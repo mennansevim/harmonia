@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import 'mascot_characters.dart';
+
 /// The AI-made mascot clips: transparent animated WebPs under
 /// `assets/mascot/anim/`, played once. All are made with Masko from the
 /// approved character (LoveBird); nothing here redraws or alters it.
@@ -44,18 +46,19 @@ enum MascotClip {
 /// `tool/mascot_clips.sh`: about 0.3-0.6 MB of file bytes and 0.4 MB of
 /// first-frame pixels.
 abstract final class _ClipCache {
-  static final _bytes = <MascotClip, Future<Uint8List>>{};
-  static final _first = <MascotClip, ui.FrameInfo>{};
-  static final _loading = <MascotClip, Future<ui.FrameInfo?>>{};
+  // Keyed by asset path: each character has its own files.
+  static final _bytes = <String, Future<Uint8List>>{};
+  static final _first = <String, ui.FrameInfo>{};
+  static final _loading = <String, Future<ui.FrameInfo?>>{};
 
-  static Future<Uint8List> bytes(MascotClip clip) => _bytes[clip] ??= rootBundle
-      .load(clip.asset)
+  static Future<Uint8List> bytes(String clip) => _bytes[clip] ??= rootBundle
+      .load(clip)
       .then((d) => d.buffer.asUint8List());
 
   /// The first frame if it is already decoded, else null.
-  static ui.FrameInfo? firstNow(MascotClip clip) => _first[clip];
+  static ui.FrameInfo? firstNow(String clip) => _first[clip];
 
-  static Future<ui.FrameInfo?> first(MascotClip clip) =>
+  static Future<ui.FrameInfo?> first(String clip) =>
       _loading[clip] ??= () async {
         try {
           final codec = await ui.instantiateImageCodec(await bytes(clip));
@@ -76,15 +79,34 @@ abstract final class _ClipCache {
 /// plus the cached first frame. With reduced motion it shows the first frame
 /// still; if the asset fails to load it shows an empty box. Display only.
 class MascotClipView extends StatefulWidget {
-  const MascotClipView({super.key, required this.clip, this.size = 96});
+  const MascotClipView({
+    super.key,
+    required this.clip,
+    this.size = 96,
+    this.placeholder,
+    this.character = MascotCharacter.standard,
+  });
 
   final MascotClip clip;
+
+  /// Whose clip. The default bird unless given; the launch splash always
+  /// plays the brand bird. A character without this clip shows
+  /// [placeholder] (callers check [MascotCharacter.clip] first).
+  final MascotCharacter character;
   final double size;
+
+  /// Shown until the clip's first frame is decoded, so a screen that must
+  /// not blink (the launch splash) keeps a still of the same frame there.
+  final Widget? placeholder;
 
   /// Decodes every clip's first frame ahead of time. A screen that will
   /// show clips calls this when it opens, so the first clip appears at once.
-  static Future<void> warmUp() =>
-      Future.wait([for (final c in MascotClip.values) _ClipCache.first(c)]);
+  static Future<void> warmUp([
+    MascotCharacter character = MascotCharacter.standard,
+  ]) => Future.wait([
+    for (final c in MascotClip.values)
+      if (character.clip(c) case final asset?) _ClipCache.first(asset),
+  ]);
 
   @override
   State<MascotClipView> createState() => _MascotClipViewState();
@@ -101,12 +123,15 @@ class _MascotClipViewState extends State<MascotClipView>
   bool _reduce = false;
   bool _disposed = false;
 
+  String? get _asset => widget.character.clip(widget.clip);
+
   @override
   void initState() {
     super.initState();
     _ticker; // Create now so dispose() never builds it.
+    final asset = _asset;
     // Already decoded: show it in the very first build, no empty frame.
-    final cached = _ClipCache.firstNow(widget.clip);
+    final cached = asset == null ? null : _ClipCache.firstNow(asset);
     if (cached != null) {
       _image = cached.image.clone();
       _end = cached.duration;
@@ -129,9 +154,11 @@ class _MascotClipViewState extends State<MascotClipView>
   }
 
   Future<void> _load() async {
+    final asset = _asset;
+    if (asset == null) return; // This character has no such clip.
     try {
       if (_image == null) {
-        final first = await _ClipCache.first(widget.clip);
+        final first = await _ClipCache.first(asset);
         if (_disposed || first == null) return;
         setState(() {
           _image = first.image.clone();
@@ -140,7 +167,7 @@ class _MascotClipViewState extends State<MascotClipView>
       }
       if (_reduce) return;
       final codec = await ui.instantiateImageCodec(
-        await _ClipCache.bytes(widget.clip),
+        await _ClipCache.bytes(asset),
       );
       if (_disposed) {
         codec.dispose();
@@ -202,7 +229,7 @@ class _MascotClipViewState extends State<MascotClipView>
     child: SizedBox.square(
       dimension: widget.size,
       child: _image == null
-          ? null
+          ? widget.placeholder
           : RawImage(
               image: _image,
               fit: BoxFit.contain,

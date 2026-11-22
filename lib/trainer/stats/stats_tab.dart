@@ -1,3 +1,5 @@
+import '../domain/skill_axes.dart';
+import '../domain/skill_level.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -80,6 +82,8 @@ class StatsTab extends StatelessWidget {
                 _WeekChart(store: store),
                 const SizedBox(height: 24),
                 BadgeShelf(store: store),
+                const SizedBox(height: 24),
+                _AxisSummary(store: store),
                 const SizedBox(height: 24),
                 _SkillMap(store: store),
                 if (_suggestion(store) case final k?) ...[
@@ -516,6 +520,141 @@ const _skillFloor = 10;
 /// Musical skill map: first-try accuracy per listening skill, apart from
 /// how much was practised, and the draft range. A skill with too few
 /// answers stays unmeasured; nothing here is a voice or talent score.
+/// ADR-047 four-axis summary. Every axis says where its value comes from;
+/// nothing is averaged across sources and unmeasured axes stay unmeasured.
+class _AxisSummary extends StatelessWidget {
+  const _AxisSummary({required this.store});
+  final TrainerStore store;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    key: const Key('axis_summary'),
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      SectionHead(
+        eyebrow: tr('Dört eksen', 'Four axes'),
+        title: tr('Müzikal profil', 'Musical profile'),
+      ),
+      Text(
+        tr(
+          'Her eksen kendi kaynağını gösterir; eksenler tek puanda '
+              'birleştirilmez. Ölçülmeyen eksen ölçülmedi olarak kalır.',
+          'Each axis shows its own source; they are never merged into one '
+              'score. An axis that is not measured stays unmeasured.',
+        ),
+        style: TT.small,
+      ),
+      const SizedBox(height: 12),
+      RowGroup(
+        children: [
+          for (final (i, a) in store.skillAxisSummary.indexed)
+            KeyedSubtree(
+              key: Key('axis_${a.axis.name}'),
+              child: GroupRow(
+                title: a.axis.title,
+                leading: TintIcon(_axisIcon(a.axis), tint: i % TC.tints.length),
+                subtitle: axisLine(a),
+                trailing: Tag(
+                  axisStatusLabel(a),
+                  color: switch (a.status) {
+                    AxisStatus.measured => TC.primary,
+                    AxisStatus.indicator => TC.warn,
+                    _ => TC.muted,
+                  },
+                ),
+              ),
+            ),
+        ],
+      ),
+    ],
+  );
+}
+
+IconData _axisIcon(SkillAxis a) => switch (a) {
+  SkillAxis.voice => Ic.mic,
+  SkillAxis.rhythm => Ic.hand,
+  SkillAxis.ear => Ic.ear,
+  SkillAxis.memory => Ic.repeat,
+};
+
+/// Short status tag of one axis.
+@visibleForTesting
+String axisStatusLabel(AxisSummary a) => switch (a.status) {
+  AxisStatus.measured => tr('ÖLÇÜLDÜ', 'MEASURED'),
+  AxisStatus.notEnoughData => tr('AZ VERİ', 'LITTLE DATA'),
+  AxisStatus.indicator => tr('GÖSTERGE', 'INDICATOR'),
+  AxisStatus.practiceOnly => tr('ÖLÇÜLMÜYOR', 'NOT MEASURED'),
+  AxisStatus.none =>
+    a.source == AxisSource.practiceLadder
+        ? tr('ÖLÇÜLMÜYOR', 'NOT MEASURED')
+        : tr('VERİ YOK', 'NO DATA'),
+};
+
+/// One line under an axis: the value with its source, or why there is none.
+@visibleForTesting
+String axisLine(AxisSummary a) {
+  switch (a.source) {
+    case AxisSource.tap:
+      if (a.status == AxisStatus.none) {
+        return tr(
+          'Henüz cevap yok · dinleme dersleri',
+          'No answers yet · listening lessons',
+        );
+      }
+      if (a.accuracy == null) {
+        return tr(
+          'Yeterli veri yok · ${a.answers}/$axisAnswerFloor cevap',
+          'Not enough data · ${a.answers}/$axisAnswerFloor answers',
+        );
+      }
+      final base = tr(
+        '${percent(a.accuracy!)} ilk denemede · ${a.answers} cevap',
+        '${percent(a.accuracy!)} first try · ${a.answers} answers',
+      );
+      if (a.weekDelta case final d?) {
+        final signed = d > 0 ? '+$d' : '$d';
+        return tr(
+          '$base · bu hafta geçen haftaya göre $signed puan',
+          '$base · this week $signed points vs last week',
+        );
+      }
+      if (a.thisWeek case final w?) {
+        return tr(
+          '$base · bu hafta ${percent(w)}',
+          '$base · this week ${percent(w)}',
+        );
+      }
+      return base;
+    case AxisSource.microphone:
+      if (a.rangeSemitones case final n?) {
+        return tr(
+          'Son aralık testi: $n yarım ses · deneysel, cihazda doğrulanmadı',
+          'Last range test: $n semitones · experimental, not device-verified',
+        );
+      }
+      return tr(
+        'Aralık testi yapılmadı · Egzersizler sekmesinde',
+        'No range test yet · in Exercises',
+      );
+    case AxisSource.practiceLadder:
+      final reached = [
+        for (final s in a.steps)
+          if (s.level > 0)
+            tr(
+              '${s.name} basamak ${s.level + 1}',
+              '${s.name} step ${s.level + 1}',
+            ),
+      ];
+      final what = reached.isEmpty
+          ? tr('Henüz basamak açılmadı', 'No step unlocked yet')
+          : reached.join(' · ');
+      return tr(
+        '$what · pratik ilerlemesi, puan değil',
+        '$what · practice progress, not a score',
+      );
+  }
+}
+
 class _SkillMap extends StatelessWidget {
   const _SkillMap({required this.store});
   final TrainerStore store;
@@ -537,6 +676,21 @@ class _SkillMap extends StatelessWidget {
         ),
         style: TT.small,
       ),
+      const SizedBox(height: 6),
+      // DESIGN-30: what the badge on the right says, once.
+      Text(
+        tr(
+          'Sağdaki seviye ders yolundaki ilerlemendir (0–$maxPathLevel); '
+              '$maxPathLevel, final sınavının iki ayrı günde geçilmesidir. '
+              'Düşmez; tekrar zamanı gelen beceride kırmızı nokta çıkar.',
+          'The level on the right is your progress on the lesson path '
+              '(0–$maxPathLevel); $maxPathLevel means the final exam passed on '
+              'two separate days. It never drops; a red dot marks a skill '
+              'whose review is due.',
+        ),
+        key: const Key('path_level_note'),
+        style: TT.small,
+      ),
       const SizedBox(height: 16),
       RowGroup(
         children: [
@@ -546,7 +700,18 @@ class _SkillMap extends StatelessWidget {
               child: GroupRow(
                 title: k.shortTitle,
                 leading: TintIcon(trainerIcon(k), tint: i % TC.tints.length),
-                trailing: Icon(Ic.chevronRight, size: 18, color: TC.muted),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    PathLevelBadge(
+                      key: Key('path_level_${k.id}'),
+                      level: store.pathLevelOf(k),
+                      fading: store.dueCountOf(k) > 0,
+                    ),
+                    const SizedBox(width: 6),
+                    Icon(Ic.chevronRight, size: 18, color: TC.muted),
+                  ],
+                ),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => TrainerStatsScreen(trainer: k),
@@ -565,8 +730,20 @@ class _SkillMap extends StatelessWidget {
   );
 }
 
-/// "%72 ilk denemede · 34 cevap", or how many answers are still missing.
+/// "%72 ilk denemede · 34 cevap", or how many answers are still missing;
+/// due review cards are added in every case (DESIGN-30).
 String _skillLine(TrainerStore store, TrainerKind k) {
+  final line = _answerLine(store, k);
+  final due = store.dueCountOf(k);
+  return due == 0
+      ? line
+      : tr(
+          '$line · $due kart tekrar bekliyor',
+          '$line · $due cards due for review',
+        );
+}
+
+String _answerLine(TrainerStore store, TrainerKind k) {
   final n = store.itemStats(k).values.fold(0, (s, i) => s + i.attempts);
   final a = _accuracy(store, k);
   if (n < _skillFloor || a == null) {
@@ -759,6 +936,82 @@ class _Figure extends StatelessWidget {
           ),
         ),
         Text(label, style: TT.small),
+      ],
+    ),
+  );
+}
+
+/// DESIGN-30: the path level as a small tile with level pips; a coral dot
+/// when review cards of the skill are due. The level itself never drops.
+class PathLevelBadge extends StatelessWidget {
+  const PathLevelBadge({super.key, required this.level, this.fading = false});
+  final int level;
+  final bool fading;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: tr(
+      'Yol seviyesi $level / $maxPathLevel, ${pathLevelName(level)}'
+          '${fading ? ', tekrar zamanı' : ''}',
+      'Path level $level of $maxPathLevel, ${pathLevelName(level)}'
+          '${fading ? ', review due' : ''}',
+    ),
+    excludeSemantics: true,
+    child: Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          padding: const EdgeInsets.fromLTRB(8, 5, 8, 6),
+          decoration: BoxDecoration(
+            color: level >= maxPathLevel ? TC.streak : TC.primarySoft,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '$level',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  height: 1,
+                  color: level >= maxPathLevel ? TC.onStreak : TC.primary,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < maxPathLevel; i++)
+                    Container(
+                      width: 6,
+                      height: 3,
+                      margin: const EdgeInsets.symmetric(horizontal: 1),
+                      decoration: BoxDecoration(
+                        color: i < level ? TC.sunInk : TC.line,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        if (fading)
+          Positioned(
+            right: -3,
+            top: -3,
+            child: Container(
+              key: const Key('path_level_fading'),
+              width: 11,
+              height: 11,
+              decoration: BoxDecoration(
+                color: TC.coral,
+                shape: BoxShape.circle,
+                border: Border.all(color: TC.card, width: 2),
+              ),
+            ),
+          ),
       ],
     ),
   );

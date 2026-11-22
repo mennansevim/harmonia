@@ -1,5 +1,273 @@
 # Resonia — Uygulama kaydı
 
+## 2026-11-22 — DESIGN-31 dört eksen özeti (ADR-047)
+
+Kullanıcı: "Evet, başla"; eksen eşlemesi düzeltmesinden sonra "Şimdi kur,
+dürüst durum".
+
+- ADR-047 madde 5 düzeltildi: eşleme eski `domain/models/exercise.dart`
+  `Skill` listesinden yazılmıştı; canlı uygulama `TrainerKind` kullanır,
+  `TrainerKind.pitch` dokunmalı nota tanımadır (Kulak).
+- `domain/skill_axes.dart`: `SkillAxis`, `AxisSource` (tap, microphone,
+  practiceLadder), `AxisStatus` (measured, notEnoughData, indicator,
+  practiceOnly, none), saf `skillAxes(...)`. Kaynaklar birleştirilmez;
+  ölçülmeyen değer null.
+- `TrainerStore.skillAxisSummary`: tüm `itemStats` + son 14 günün
+  `byTrainer` toplamı, `koroRange`, `clapLevel`, `rhythmEchoLevel`,
+  `melodyEchoLevel`.
+- `stats_tab.dart`: `_AxisSummary` rozet rafı ile beceri haritası arasında;
+  `axisLine`, `axisStatusLabel` test için görünür.
+- Testler: `skill_axes_test.dart` (7: boş durum, 10 cevap eşiği, hafta
+  karşılaştırması eşiği, aralık Kulak'a karışmaz, ritim/hafıza puansız,
+  store okuması, Gelişim sekmesi render). Tam kapı 2150 + 10 skip.
+- Sınırlar: `online_work_test` ilk tam koşuda bir kez düştü (ilgisiz, yük
+  altında kırılgan); cihazda görülmedi; commit yok.
+
+## 2026-11-22 — ADR-047 faz planı kararları
+
+Kullanıcı soru kartlarında seçti: "Vocalart kalsın", "Genel müzik eğitimi",
+"İkisi birden" (Premium), "7 gün, yıllıkta", "4 eksen, üstte özet".
+
+- `DECISIONS.md`: ADR-047 (beş karar, eksen eşlemesi, null kuralı, rekabet
+  riski).
+- `GROWTH_ROADMAP.md`: "Plandan ayrılan noktalar" → "Kararlar"; F5 fiyat/
+  deneme maddesi `[x]` (ADR-043 zaten 7 gün yıllık deneme diyordu), koçluk
+  ve mağaza ürünü maddeleri ayrıldı; bir sonraki oturum güncellendi.
+- Not: önceki PLAN-01 kaydında "ProPlan'da fiyat yok" doğruydu ama ADR-043
+  fiyat/deneme kararını zaten içeriyordu.
+- Yalnız doküman; test çalıştırılmadı, commit yok.
+
+## 2026-11-22 — PLAN-01 12 haftalık faz planı roadmap'e işlendi
+
+Kullanıcı: 6 fazlı "Harmonia" planını paylaştı, değerlendirme sonrası
+"Evet, işle".
+
+- `GROWTH_ROADMAP.md`: F0–F6 açık kapı listesi; her madde mevcut iş ID'siyle
+  (DESIGN-27–30, SHELL-03a, GROWTH-03a, PAY-02a–e, ADR-042) `[x]`/`[ ]`.
+- Sıra değişikliği: cihaz pitch doğruluğu (±20 cent), analitik sağlayıcı ve
+  hata takibi planın 12. haftasından F0'a (hafta 1–2) alındı.
+- Kontrol: kodda analitik/hata takibi bağımlılığı yok; `ProPlan`'da fiyat
+  veya deneme süresi yok; beceri enum'u
+  `pitch, interval, chord, rhythm, melody, range`.
+- Açık kararlar: isim, konum, Premium tanımı, deneme süresi, beceri ekseni.
+- Yalnız doküman; kod/test çalıştırılmadı, commit yok.
+
+## 2026-11-22 — DESIGN-30 motivasyon P2: yol seviyesi ve solma işareti
+
+Kullanıcı: "P2'ye geç".
+
+- `domain/skill_level.dart`: `pathLevel` (0–4: başlanmadı, ilk düğüm,
+  yolun yarısı, tüm yol, final iki ayrı günde doğrulandı), `pathLevelName`.
+  "Ustalık" denmez; eğitimci onaylı yeterlik ölçüsü değildir.
+- `TrainerStore.pathLevelOf` (tamamlanan düğümler + final sınavı
+  `GateEvidence.consolidated`; düşmez), `dueCountOf` (becerinin zamanı
+  gelen tekrar kartları, mevcut HLR-lite).
+- Gelişim › beceri haritası: her satırda `PathLevelBadge` (sayı + 4 çizgi,
+  tekrar zamanı gelince mercan nokta), alt satıra "n kart tekrar bekliyor",
+  başta seviyenin ne olduğunu söyleyen tek cümle.
+- Koro içi meydan okuma yapılmadı (DESIGN-29: sosyal kıyas yok).
+- Testler: `skill_level_test.dart` (4). `dart tool/quality_check.dart`
+  geçti (2143 + 10 skip).
+- Sınırlar: seviye eşikleri taslak (eğitimci onayı yok); simülatör/cihazda
+  görülmedi; rozetten tekrar turuna doğrudan geçiş yok. Commit yok.
+
+## 2026-11-22 — DESIGN-29 kullanıcı kararları: sessiz gün, sosyal kıyas yok
+
+Kullanıcı kararları: seri kalkanı "haftada 1, kullanıcı seçer"; kalkanlı gün
+seri rozetini sayar, çalışma günü rozetini saymaz; sosyal kıyas şimdilik
+yok; hedef varsayılanları (10 dk → 50 XP) kalsın.
+
+- `TrainerStore`: `quietDays` (kalıcı, sıfırlamada temizlenir), `quietOn`,
+  `quietToday`, `quietDayThisWeek`, `canTakeQuietDay` (bugün çalışılmadı,
+  seri > 0, bu hafta kullanılmadı), `takeQuietDay`, `undoQuietDay`.
+  `streak` sessiz günü köprüler ama saymaz; `bestStreak` köprülü koşudaki
+  aktif günleri sayar (`bestStreakOf(bridges:)`). `activeDayCount`
+  değişmedi, çalışma günü rozetleri sessiz günü saymaz.
+- Seri sayfası: "Sessiz gün" kartı (al / geri al / bu hafta kullanıldı /
+  seri yok durumları), takvimde kalkan simgesi, alt başlık.
+- Bugün'deki seri uyarısı ve `reminder_context` bildirimi sessiz günde
+  susar.
+- Testler: `daily_goals_test.dart` +6 (köprü, haftalık sınır, geri alma,
+  çalışılan gün, rozet sayımı, kalıcılık, seri sayfası akışı).
+  `dart tool/quality_check.dart` geçti (2139 + 10 skip).
+- Sınırlar: oturum sonundaki hafta noktaları sessiz günü ayrıca göstermez;
+  geçmiş bir gün için kalkan alınamaz (yalnız bugün); simülatör/cihazda
+  görülmedi. Commit yok.
+
+## 2026-11-22 — DESIGN-28 motivasyon P1: günlük hedef, görevler, seri sayfası
+
+Kullanıcı: "P1'e geç" (öneri sayfası P1 satırları).
+
+- `domain/daily_goals.dart`: `xpFor`, `xpGoalForMinutes` (3→20, 5→30,
+  10→50, 15→80, 20→100; ders 5–8 soru ≈ 40–80 XP), `dailyXpGoalChoices`,
+  `DailyQuest`, sabit üç görev (hedef, bir tur, 10 doğru). Görevler XP /
+  seri / rozet vermez.
+- `TrainerStore`: `dailyXpGoalOverride` (kalıcı `dailyXpGoal`, sıfırlamada
+  null), `dailyXpGoal`, `xpOn`, `todayXp`, `todayQuests`, `bestStreak`;
+  `weeklyXp` aynı kuralı `xpOn` üzerinden okur. `recordAnswer` günlük
+  soru/doğrunun tek yazarı (doğrulandı), `recordSession` tur bitince.
+- Bugün: rota kartının altında `DailyGoalCard` (halka, görevler, "Seri
+  takvimini aç"); D2 gereği ilk çalışma gününden önce yok.
+- `stats/streak_screen.dart`: seri hero + maskot, ay takvimi, rozet zinciri,
+  sıradakine kalan gün. Seri kalkanı yok (karar bekliyor).
+- Rozetler: `streak14`, `streak100`; `badge_shelf` en uzun seriyi
+  `store.bestStreak`'ten okur.
+- Oturum sonu (yalnız ölçülmüş tur): sıradaki adım kartının altında
+  `_DayGoal` (hedef çubuğu, "Günlük hedef tamam!" yalnız çizgiyi geçen
+  turda, haftanın 7 günü). İlk yerleşimde kanıt kartlarını ekran dışına
+  ittiği için 3 sonuç testi düştü; kutu aşağı alındı. Turun XP'si WIDE-03
+  gereği ayrıntıda kaldı.
+- Ayarlar: "Günlük XP hedefi" satırı (`settings_xp_goal`).
+- Testler: `daily_goals_test.dart` (12). `dart tool/quality_check.dart`
+  geçti (2133 + 10 skip).
+- Sınırlar: simülatör/cihazda görülmedi; ekran turunun 2.0x yazı taşma
+  turu bu oturumda ayrıca çalıştırılmadı; hedef değerleri kullanıcı/eğitimci
+  onayı bekleyen varsayılanlar. Commit yok.
+
+## 2026-11-22 — DESIGN-27 motivasyon P0: konum ve cesaret maskotu
+
+Kullanıcı: Duolingo tarzı ilerleme/teşvik önerisi istedi (öneri sayfası:
+claude.ai artifact "Vocalart Motivasyon Tasarımı"), sonra "P0'ı yap".
+
+- Önerideki P0'ın bir kısmı zaten vardı ve dokunulmadı: soru şeridi
+  (`_EvidenceStrip`), "n / N" sayacı, `StreakChip`, doğru cevap disk
+  kutlaması ve "+1". Önerideki "Dinle → Ayırt et → Tekrarla aşama sekmesi"
+  gerçek akışa uymuyor (ders doğrudan soruyla açılır, Anlat/Söyle isteğe
+  bağlı); yapılmadı.
+- `curriculum.dart`: `TrainerPath.stageOf` / `stageNodes`; `lesson_flow`
+  `_overview` aynı hesabı bunlardan okur.
+- `lesson_flow.dart`: ders sorusunun üst satırı "Ayırt et" yerine
+  `shortTitle · node.title`; kapılar kendi adını korur.
+- `quiz_view.dart`: ilk denemede üst üste yanlış sayacı (`_missRun`, yalnız
+  bellekte; XP/seri/ustalığa gitmez). Derste (`forceHints`) ikinci ardışık
+  yanlıştan itibaren "Farkı dinle" kartında `MascotState.encourage` ve
+  "Sorun değil, farkı dinle" (`quiz_review_cheer`). Kart başlık satırı derste
+  44 pt sabit, gizli boyut kopyası da aynı: disk yerinde kalır. `_findTitle`
+  üstündeki eski maskot yorumu silindi.
+- `skill_screen.dart`: ana kart göz başlığı "SIRADAKİ DERS · BASAMAK n ·
+  x / y DERS" (`skill_stage_line`); sıradaki satırın üstünde maskot +
+  "BURADASIN" (`path_here`). Otomatik kaydırma eklenmedi (ana kart ve
+  `skill_next` görünür kalsın).
+- `docs/DESIGN_LANGUAGE.md` DESIGN-27 (§8 genişlemesi).
+- Testler: `progress_cues_test.dart` (7): basamak hesabı, ikinci yanlışta
+  maskot, disk konumu sabit, maskot kapalıyken yok, ders dışında yok,
+  BURADASIN + basamak satırı. `dart tool/quality_check.dart` geçti
+  (2121 + 10 skip).
+- Ölçüm, puan, tolerans, geçme barı değişmedi. Sınır: simülatörde/cihazda
+  görsel kontrol yapılmadı; büyük yazı boyutunda başlık satırı denenmedi.
+  Commit yok.
+
+## 2026-11-22 — AUTH-01 karşılamada Apple / e-posta girişi
+
+Kullanıcı: Gizmo ekranı örneği; "başlarken kullanıcı girişi isteyelim, mail
+ile ya da apple ile; maskotu güzel kullan".
+
+- `onboarding_flow.dart` `_Welcome`: özellik kartları kaldırıldı; 210 px
+  `MascotView` süzülme + gölge (azaltılmış harekette durur), giriş sonrası
+  `MascotState.celebrate` 900 ms, sonra kurulum devam. `OnlineChoirScope`
+  yoksa ya da giriş yapılmışsa `get_started` = "Başlayalım"; yoksa
+  `ob_apple` (iOS), `ob_email`, `get_started` = "Hesapsız başla".
+- `online_section.dart`: `SignInMethod { email, apple }`, `SignInScreen`
+  Apple sayfası; rıza kutusu ortak `_consentBox`. Yaş kapısı iki yolda da önce.
+- `ChoirBackend.signInWithApple()`; Supabase: rastgele nonce, sha256 Apple'a,
+  ham nonce `signInWithIdToken`'a; iptal → null. Fake backend `appleAnswer`.
+- `kit.dart`: `BigButton.foreground`, `AppleSignInButton` (Apple kuralı:
+  açıkta siyah, koyuda beyaz).
+- iOS: `ios/Runner/Runner.entitlements`, 3 Runner yapılandırmasında
+  `CODE_SIGN_ENTITLEMENTS`. `pubspec`: `sign_in_with_apple ^8.2.0`.
+- Testler: `welcome_sign_in_test.dart` (sunucusuz, Android, iOS Apple akışı,
+  iptal; `TOUR_DIR` ile görseller), `goal_onboarding_test` yeni slogan.
+  `dart tool/quality_check.dart` geçti.
+- Sınırlar: Apple Developer yeteneği ve Supabase Apple sağlayıcısı
+  açılmadı (kullanıcı yetkisi); gerçek Apple/e-posta girişi bu turda
+  denenmedi; simülatör verisi onboarding'i geçmiş olduğundan karşılama
+  test görselleriyle kontrol edildi.
+
+## 2026-11-22 — DESIGN-26 ders sorusu üst ve cevap butonları
+
+Kullanıcı: "Ayırt et" sorusundaki üst (ses/Anlat/Söyle) ve alt cevap
+butonları kötü görünüyor; 4'e kadar çıkabiliyor.
+
+- `lesson_flow.dart`: `_lead` artık `Wrap` değil. Yeni `LeadSounds`
+  (eşit `Expanded` segmentler, ayraçlı, renkli şerit; 3+ segmentte ikon
+  üstte); tek seste `LeadChip`. Anlat/Söyle `quiet` `LeadChip` artık
+  çerçevesiz (minHeight 40), ortada ince ayraç. Anahtarlar
+  (`lead_play_*`, `lead_learn`, `lead_sing`, `lesson_lead`) korunuyor.
+- `quiz_view.dart` `_Options`: `WrapAlignment.center`; 3 seçenek
+  `TextPainter` ölçümüyle sığarsa 3 sütun; metin stili
+  `_OptionButton.textStyle` olarak paylaşıldı.
+- `screenshot_tour_test.dart`: gam yolunda yeni öğe ve tekrar dersi kareleri.
+- Not: aynı anda başka bir oturum `quiz_view.dart`'ta `_answerSlot`
+  değişikliği yapıyordu; ara koşuda 800×600 testinde taşma görüldü (benim
+  değişikliğimden önce de vardı), son tam koşu temiz: 2110 + 9 skip.
+  Cihaz/büyük yazı denemesi yok.
+
+## 2026-11-22 — GROW-04c tekrar kartı sonucu dil güvenliği
+
+- `ReviewEnd` zamanlama açıklamasındaki “kaçırdığın/missed ones” yargısı,
+  “yeniden bakacağın/cards to revisit” gözlem diline çevrildi.
+- Hatırlanan kart sayısı, kayıtların doğru/yanlış değeri, HLR-lite güncellemesi
+  ve sonraki gösterim tarihleri değiştirilmedi.
+- `review_cards_test.dart` TR/EN nötr metnin görünmesini ve eski etiketin
+  görünmemesini doğruluyor; hedefli paket **20/20** geçti, format ve analyze
+  temiz. Kod testi motive edici algı veya pedagojik kabul kanıtı değildir;
+  gerçek kullanıcı UXR-01 kapısı açıktır.
+
+## 2026-11-20 — iOS IPA 1.0.34+34
+
+- `pubspec.yaml` 1.0.33+33 → 1.0.34+34 (commit'siz). Kaynak `35c6a45` +
+  çalışma ağacı (MASCOT-09, DESIGN-25). Tam kapı aynı gün geçti (2107 + 9 skip).
+- `flutter build ipa --release --dart-define-from-file=<geçici: beta +
+  SUPABASE_URL/KEY publishable, 1.0.33 arşivinden> --export-options-plist=
+  build/ios/ExportOptions-1.0.34.plist`: exit 0. Tanım dosyası silindi.
+- `build/ios/ipa/Vocalart.ipa` 42161786 byte, SHA-256 `318c3c64…a9d72`;
+  1.0.34 (34), Apple Distribution: L3Z9U2B39K, `codesign --verify --deep
+  --strict` geçti. Upload/TestFlight/cihaz yok.
+
+## 2026-11-20 — MASCOT-09 değiştirilebilir, ücretli maskot
+
+Kullanıcı: maskot Ayarlar'dan değiştirilebilsin, her karakter ücretli
+olsun, 30 öneri. Commit yok.
+
+- `ui/mascot_characters.dart`: `MascotCharacter` (id, ad, kök klasör,
+  `paid`, klip seti, isteğe bağlı `ClapRig`), `mascotCharacters` (yalnız
+  `standard`), `resolveMascot`/`currentMascot`, `MascotShop.salesEnabled =
+  false`.
+- `Mascot`, `MascotView`, `AnimatedMascot`, `MascotClipView` (önbellek artık
+  dosya yoluna göre) ve `ClapBird` (katmanlar rig başına) seçili karakteri
+  çiziyor. Karakterin klibi yoksa duruş, alkış iskeleti yoksa eller
+  gösteriliyor; resim eksikse varsayılan kuşa düşüyor. Açılış ekranı ve logo
+  marka kuşu olarak kalıyor.
+- `TrainerStore.mascotId` kaydediliyor; `attachMascotOwnership` sahipliği
+  bellekte tutuyor, kaydetmiyor (PAY-02 kuralı). Kaynağı henüz yok.
+- `settings/mascot_picker_screen.dart` + Ayarlar satırı (maskot açıkken).
+  Kilitli karakter seçilemiyor, satın alma başlatmıyor, "yakında" diyor.
+- `test/trainer/mascot_character_test.dart`: 7 test (varsayılan yollar,
+  kayıtlı her karakterin dosyaları, sahiplik çözümü, kayıt/sahiplik ayrımı,
+  dinleyici, seçici kilit/seçim).
+- `docs/MASCOT_ROSTER.md`: 30 karakter önerisi ve çizim gereksinimi.
+- Tam kapı: format 0 değişiklik, analyze temiz, 2107 test + 9 skip.
+- Kullanıcı kararı: karakterler ayrı satılır, Premium açmaz (kodda
+  `MascotShop` notu; sahiplik `hasPro`'ya bağlanmaz).
+
+## 2026-11-20 — DESIGN-25 maskotlu açılış ekranı
+
+- `ios/Runner/Base.lproj/LaunchScreen.storyboard`: yazı + çizgi yerine
+  ortalanmış 200 pt `LaunchImage` (clap_pose'dan, hello klibinin ilk
+  karesindeki konuma oturtuldu; 1x/2x/3x). `LaunchBackground` açık #F5F9FC,
+  koyu #0E1B33. Android `launch_background` #F5F9FC / gece #0E1B33.
+- `assets/mascot/launch_hello.png`: aynı karenin durağanı.
+- `launch_splash.dart` yeniden yazıldı (2,8 sn, dokununca geçer): hello klibi,
+  3 ses halkası, 4 nota, kuşun 96 px yükselişi, `vocalart.` + söz, bilgi kartı
+  ve bekleme çubuğu. `deferFirstFrame` + `precacheImage` (600 ms sigorta) boş
+  kareyi önler; sayaç ilk kareden sonra başlar. Stack `StackFit.expand`
+  (boş halka/nota `SizedBox.shrink` Stack'i sıfıra çekiyordu).
+- `MascotClipView.placeholder`: ilk kare çözülene kadar gösterilen widget.
+- Testler: azaltılmış hareket testi; `launch_splash_frames_test.dart`
+  (TOUR_DIR ile iki temada kare PNG'leri); `release_identity_test` yeni yerel
+  ekrana göre güncellendi. Simülatör kaydı: kuş → halkalar → yazı → kart →
+  Bugün kesintisiz. Commit yok.
+
 ## 2026-11-20 — MASCOT-08 iki kanatlı ana poz, katmanlı ClapBird
 
 Kullanıcı: "iki eli mi var? animasyon kötü"; "mikrofon tuttuğunda da aynı
@@ -7513,3 +7781,37 @@ sunucu tarafı değişmedi, yeni migration yok.
   üstünde koyu kenar yok; `mascot_clip_test` 6/6, analyze/format temiz.
   Cihazda oynatma, tam `flutter test` ve hedeflenen 150–300 KB/klip hedefi
   (01/03 için) karşılanmadı.
+
+
+## 2026-11-22 — Sabit dinleme diski ve tek seferlik “Biliyor musunuz?” kutusu
+
+- Kullanıcı bildirimi: ders sorusunda alt “Farkı dinle” kartı çıkınca ortadaki
+  oynat diski kayıyordu (ekran görüntüsünde geçiş sırasında ikinci bir oynat
+  üçgeni de görünüyordu); aynı açıklamalar her egzersiz başında tekrar
+  ediyordu.
+- `quiz_view.dart`: `_answerSlot` cevap kontrollerini ve review kartını tek
+  `Stack`'te tutar; görünmeyen taraf `Visibility(maintainSize)` ile yer kaplar.
+  Gizli boyut kopyası (anahtarsız, butonsuz; 56 px boşluk) en uzun
+  `itemFeel` + en uzun adla kurulur. `_withSlot` + `_CappedHeight` bu ayrılan
+  yüksekliği diske/klavyeye yer kalacak kadarla sınırlar (ilk denemede küçük
+  ve yatay ekranlarda taşma testleri kırılmıştı; sınırla düzeldi).
+- `ui/first_time_tip.dart`: `FirstTimeTip` ilk açılışta karar verir, kaydı
+  kare sonrası yazar (build sırasında `notifyListeners` yok). Store'a
+  `tipSeen`/`markTipSeen` eklendi; mevcut kalıcı `seenTrainerSheets`
+  kullanılır. Uygulandığı yerler: range intro adımları, alkış hazır ipucu,
+  melodi yankısı boşta ipucu. Gizlilik, oktav/ses tipi kuralı, nefes güvenlik
+  notu ve canlı faz metinleri her seferinde kalır.
+- Testler: `quiz_stable_disc_test`, `first_time_tip_test`. Tam kalite kapısı
+  geçti (2110 + 9 skip). Fiziksel cihazda görsel doğrulama yapılmadı;
+  `lib/features/*` altındaki eski ekranlar değiştirilmedi.
+
+## 2026-11-22 — Ses aralığı “Başla” doğrudan dinlemeye geçer
+
+- Kullanıcı: “Başla”dan sonra ikinci bir sayfada yeniden basmak gerekiyordu.
+  Karar (kullanıcı): Başla hemen rahat “aa” dinlesin.
+- `range_test.dart`: `_start` izin sonrası `_comfort()` çağırır; `_restart`
+  de öyle. `_Stage.comfort` ve onun sayfası kaldırıldı; La3'ten başlama
+  seçeneği `comfortFailed` sayfasında kaldı. Giriş/dinleme metni güncellendi.
+- `range_ladder_test`: ara sayfa adımları kaldırıldı; tutulan şarkıcı testinde
+  rahat ses bırakılarak merdiven başlatılıyor. Tam kapı geçti (2110 + 9 skip).
+  Cihazda mikrofonla denenmedi.

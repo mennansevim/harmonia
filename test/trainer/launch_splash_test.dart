@@ -34,7 +34,11 @@ void main() {
     expect(didYouKnowFacts.map((f) => f.text), contains(shown));
     await tester.pump(const Duration(seconds: 1));
     expect(done, 0);
+    // The clock starts after the first frame, so the end comes one frame
+    // later than [LaunchSplash.duration].
     await tester.pump(const Duration(seconds: 2));
+    expect(done, 0);
+    await tester.pump(const Duration(seconds: 1));
     expect(done, 1);
 
     await tester.pumpWidget(
@@ -45,5 +49,27 @@ void main() {
     await tester.tap(find.byKey(const Key('launch_splash')));
     await tester.pump(const Duration(seconds: 4));
     expect(done, 2, reason: 'a skipped splash reports once');
+  });
+
+  testWidgets('reduced motion shows the bird, wordmark and fact at rest', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: LaunchSplash(onDone: () {}),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('vocalart.', findRichText: true), findsOneWidget);
+    final fact = find.byKey(const Key('launch_fact'));
+    expect(fact, findsOneWidget);
+    final opacity = tester.widget<Opacity>(
+      find.ancestor(of: fact, matching: find.byType(Opacity)).first,
+    );
+    expect(opacity.opacity, 1);
+    await tester.pump(const Duration(seconds: 3));
   });
 }

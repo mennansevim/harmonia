@@ -244,12 +244,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Ses aralığını bul'), findsOneWidget);
+    // "Başla" listens for the comfortable "aa" at once: no second page.
     await tester.tap(find.text('Başla'));
-    // The idle orb on the comfort page breathes forever: no settle.
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Önce rahat bir ses'), findsOneWidget);
-    await tester.tap(find.text('Söyle (3 sn)'));
     for (
       var i = 0;
       i < 400 && find.byKey(const Key('range_result')).evaluate().isEmpty;
@@ -374,7 +370,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Başla'));
-    // The idle orb on the comfort page breathes forever: no settle.
+    // No comfort "aa" from this singer: the take fails and the failure
+    // page offers the neutral start.
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('La3 notasından başla'));
@@ -417,8 +414,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Başla'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text('La3 notasından başla'));
+    // "Başla" is already listening: a comfortable La3 starts the ladder.
+    expect(find.text('Dinliyorum…'), findsOneWidget);
+    singer.release();
     for (var i = 0; i < 40; i++) {
       await tester.pump(const Duration(milliseconds: 20));
     }

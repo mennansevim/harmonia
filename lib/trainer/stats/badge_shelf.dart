@@ -17,10 +17,7 @@ import '../ui/kit.dart';
 /// The learner's evidence for the badges, read from this device.
 BadgeEvidence badgeEvidenceOf(TrainerStore store, {bool partSolo = false}) =>
     BadgeEvidence(
-      bestStreak: bestStreakOf([
-        for (final e in store.days.entries)
-          if (e.value.questions > 0) ?DateTime.tryParse(e.key),
-      ]),
+      bestStreak: store.bestStreak,
       activeDays: store.activeDayCount,
       finishedLessons: store.nodes.values.where((n) => n.stars > 0).length,
       rangeMeasured: store.koroRange != null,
@@ -33,7 +30,9 @@ BadgeEvidence badgeEvidenceOf(TrainerStore store, {bool partSolo = false}) =>
 String badgeTitle(PracticeBadge b) => switch (b) {
   PracticeBadge.streak3 => tr('3 gün üst üste', '3 days in a row'),
   PracticeBadge.streak7 => tr('7 gün üst üste', '7 days in a row'),
+  PracticeBadge.streak14 => tr('14 gün üst üste', '14 days in a row'),
   PracticeBadge.streak30 => tr('30 gün üst üste', '30 days in a row'),
+  PracticeBadge.streak100 => tr('100 gün üst üste', '100 days in a row'),
   PracticeBadge.days10 => tr('10 çalışma günü', '10 practice days'),
   PracticeBadge.days50 => tr('50 çalışma günü', '50 practice days'),
   PracticeBadge.lesson1 => tr('İlk ders', 'First lesson'),
@@ -56,7 +55,9 @@ String badgeTitle(PracticeBadge b) => switch (b) {
 IconData badgeIcon(PracticeBadge b) => switch (b) {
   PracticeBadge.streak3 ||
   PracticeBadge.streak7 ||
-  PracticeBadge.streak30 => Ic.flame,
+  PracticeBadge.streak14 ||
+  PracticeBadge.streak30 ||
+  PracticeBadge.streak100 => Ic.flame,
   PracticeBadge.days10 || PracticeBadge.days50 => Ic.calendarDays,
   PracticeBadge.lesson1 || PracticeBadge.lessons10 => Ic.bookOpen,
   PracticeBadge.rangeMeasured => Ic.moveVertical,

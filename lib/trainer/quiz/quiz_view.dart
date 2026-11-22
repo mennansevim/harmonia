@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 export 'listen_disc.dart';
 
@@ -10,6 +11,7 @@ import '../domain/music.dart';
 import '../domain/trainers.dart';
 import '../ui/interval_keyboard.dart';
 import '../ui/kit.dart';
+import '../ui/mascot_catalog.dart';
 import '../ui/motion.dart';
 import '../ui/round_streak.dart';
 import '../../app/theme/resonia_theme.dart';
@@ -87,6 +89,14 @@ class _QuizViewState extends State<QuizView> {
   /// First-try right answers in a row on this screen; in memory only, like
   /// the exercise screens (DESIGN-23). Never feeds XP or the daily streak.
   final RoundStreak _streak = RoundStreak();
+
+  /// First-try misses in a row; in memory only, like [_streak].
+  int _missRun = 0;
+
+  /// DESIGN-27: from the second first-try miss in a row, a lesson's
+  /// "Farkı dinle" card carries the encouraging helper. Lessons only
+  /// ([QuizView.forceHints]); gates, placement and free practice stay bare.
+  bool get _encourage => widget.forceHints && _missRun >= 2;
 
   /// True while the current question was just answered right.
   bool get _won => _phase == _Phase.done && _strip[_index] == true;
@@ -192,6 +202,7 @@ class _QuizViewState extends State<QuizView> {
     _records.add(AnswerRecord(_q, correct, chosen: chosen));
     _strip[_index] = correct;
     _streak.record(correct);
+    _missRun = correct ? 0 : _missRun + 1;
     if (widget.record) {
       final key = _q.type == QuestionType.yesNo ? _q.target : _q.answer;
       _scope.store.recordAnswer(_q.trainer, key, correct);
@@ -453,33 +464,37 @@ class _QuizViewState extends State<QuizView> {
             icon: const Icon(Ic.circleHelp, size: 18),
             label: Text(tr('Bu adlar ne demek?', 'What do these names mean?')),
           ),
-        const Spacer(),
-        _disc(),
-        const Spacer(),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-          child: _phase == _Phase.review
-              ? _review(target: _q.answer, heard: _reviewChoice)
-              : usePiano
-              ? PianoAnswer(
-                  enabled: {for (final o in _q.options) int.parse(o)},
-                  correct: _correctPick == null
-                      ? null
-                      : int.parse(_correctPick!),
-                  wrong: {for (final w in _wrongPicks) int.parse(w)},
-                  notation: store.notation,
-                  onTap: _phase == _Phase.answering
-                      ? (pc) => _pick('$pc')
-                      : null,
-                )
-              : _Options(
-                  options: _q.options,
-                  correct: _correctPick,
-                  wrong: _wrongPicks,
-                  color: _color,
-                  label: _label,
-                  onTap: _phase == _Phase.answering ? _pick : null,
-                ),
+        _withSlot(
+          aboveRoom: _discRoom,
+          above: [const Spacer(), _disc(), const Spacer()],
+          slot: (cap) => Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+            child: _answerSlot(
+              cap: cap - 20,
+              target: _q.answer,
+              heard: _reviewChoice,
+              answer: usePiano
+                  ? PianoAnswer(
+                      enabled: {for (final o in _q.options) int.parse(o)},
+                      correct: _correctPick == null
+                          ? null
+                          : int.parse(_correctPick!),
+                      wrong: {for (final w in _wrongPicks) int.parse(w)},
+                      notation: store.notation,
+                      onTap: _phase == _Phase.answering
+                          ? (pc) => _pick('$pc')
+                          : null,
+                    )
+                  : _Options(
+                      options: _q.options,
+                      correct: _correctPick,
+                      wrong: _wrongPicks,
+                      color: _color,
+                      label: _label,
+                      onTap: _phase == _Phase.answering ? _pick : null,
+                    ),
+            ),
+          ),
         ),
       ],
     );
@@ -649,57 +664,137 @@ class _QuizViewState extends State<QuizView> {
       _statusText(),
       const SizedBox(height: 12),
       _targetChip(),
-      const Spacer(),
-      _disc(),
-      const Spacer(),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-        child: _phase == _Phase.review
-            ? _review(target: _q.target, heard: _q.answer)
-            : Row(
-                children: [
-                  Expanded(
-                    child: Semantics(
-                      label: tr('Evet', 'Yes'),
-                      button: true,
-                      excludeSemantics: true,
-                      // Neutral until answered: a green "yes" read as the
-                      // right answer even when "no" was correct.
-                      child: BigButton(
-                        label: tr('Evet, bu', 'Yes, this one'),
-                        color: _yesNoColor(true),
-                        icon: _yesNoIcon(true),
-                        onPressed: _phase == _Phase.answering
-                            ? () => _yesNo(true)
-                            : _yesNoShown
-                            ? () {} // keep the result colours lit
-                            : null,
-                      ),
+      _withSlot(
+        aboveRoom: _discRoom,
+        above: [const Spacer(), _disc(), const Spacer()],
+        slot: (cap) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+          child: _answerSlot(
+            cap: cap - 20,
+            target: _q.target,
+            heard: _q.answer,
+            answer: Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    label: tr('Evet', 'Yes'),
+                    button: true,
+                    excludeSemantics: true,
+                    // Neutral until answered: a green "yes" read as the
+                    // right answer even when "no" was correct.
+                    child: BigButton(
+                      label: tr('Evet, bu', 'Yes, this one'),
+                      color: _yesNoColor(true),
+                      icon: _yesNoIcon(true),
+                      onPressed: _phase == _Phase.answering
+                          ? () => _yesNo(true)
+                          : _yesNoShown
+                          ? () {} // keep the result colours lit
+                          : null,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Semantics(
-                      label: tr('Hayır', 'No'),
-                      button: true,
-                      excludeSemantics: true,
-                      child: BigButton(
-                        label: tr('Hayır, değil', 'No, it isn\'t'),
-                        color: _yesNoColor(false),
-                        icon: _yesNoIcon(false),
-                        onPressed: _phase == _Phase.answering
-                            ? () => _yesNo(false)
-                            : _yesNoShown
-                            ? () {} // keep the result colours lit
-                            : null,
-                      ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Semantics(
+                    label: tr('Hayır', 'No'),
+                    button: true,
+                    excludeSemantics: true,
+                    child: BigButton(
+                      label: tr('Hayır, değil', 'No, it isn\'t'),
+                      color: _yesNoColor(false),
+                      icon: _yesNoIcon(false),
+                      onPressed: _phase == _Phase.answering
+                          ? () => _yesNo(false)
+                          : _yesNoShown
+                          ? () {} // keep the result colours lit
+                          : null,
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     ],
   );
+
+  /// The disc's own height (orb, gap, caption) with a little air: the
+  /// answer slot never reserves into it.
+  static const _discRoom = 200.0;
+
+  /// The encouraging helper in the "Farkı dinle" card (DESIGN-27).
+  static const _helperSize = 44.0;
+
+  /// [above] takes what the answer slot leaves. The slot's reserved height
+  /// is capped so that [aboveRoom] stays free: on a short or landscape
+  /// screen it shrinks instead of overflowing.
+  Widget _withSlot({
+    required List<Widget> above,
+    required double aboveRoom,
+    required Widget Function(double cap) slot,
+  }) => Expanded(
+    child: LayoutBuilder(
+      builder: (context, c) => Column(
+        children: [...above, slot(math.max(0, c.maxHeight - aboveRoom))],
+      ),
+    ),
+  );
+
+  /// The answer controls and the "Farkı dinle" card share one slot that is
+  /// always as tall as the taller of them, so the disc above never moves
+  /// when the card comes in or goes (user report 2026-11-22). A hidden copy
+  /// of the card holds the height: sized with the item whose explanation is
+  /// longest and the longest other name, so questions over the same items
+  /// keep the disc on the same spot too.
+  Widget _answerSlot({
+    required Widget answer,
+    required double cap,
+    required String target,
+    String? heard,
+  }) {
+    final reviewing = _phase == _Phase.review;
+    Widget hidden(Widget child) => Visibility(
+      visible: false,
+      maintainSize: true,
+      maintainAnimation: true,
+      maintainState: true,
+      child: child,
+    );
+    final items = {..._q.options, _q.answer, _q.target}.toList();
+    final tallest = _longest(items, (id) => itemFeel(_q.trainer, id));
+    final other = _longest(
+      items.where((id) => id != tallest),
+      (id) => _label(id, long: true),
+    );
+    return Stack(
+      alignment: Alignment.bottomCenter,
+      children: [
+        reviewing ? hidden(answer) : answer,
+        // Reserves at most [cap]; what does not fit is simply not held.
+        _CappedHeight(
+          cap: math.max(0, cap),
+          child: hidden(
+            _review(
+              target: tallest,
+              heard: other.isEmpty ? null : other,
+              sizing: true,
+            ),
+          ),
+        ),
+        if (reviewing) _review(target: target, heard: heard),
+      ],
+    );
+  }
+
+  static String _longest(Iterable<String> ids, String Function(String) text) {
+    String? best;
+    for (final id in ids) {
+      if (best == null || text(id).length > text(best).length) best = id;
+    }
+    return best ?? '';
+  }
 
   /// Figma DESIGN-20 "Hangisi Do?": the target sits in the question, a
   /// reference pill plays it (lessons only, where the lead chips already
@@ -749,70 +844,75 @@ class _QuizViewState extends State<QuizView> {
             style: TT.body.copyWith(fontSize: 15),
           ),
         ),
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, c) {
-              final h = math.max(120.0, math.min(260.0, c.maxHeight - 32));
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  // DESIGN-24: a real keyboard. Lacquered case, a red felt
-                  // strip the keys hang from, white keys parted by dark
-                  // gaps and decorative black keys between them.
-                  child: _PianoCase(
-                    height: h,
-                    keys: n,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (var i = 0; i < n; i++)
-                          Expanded(
-                            child: Padding(
-                              padding: EdgeInsets.only(
-                                left: i == 0 ? 0 : _PianoCase.gap / 2,
-                                right: i == n - 1 ? 0 : _PianoCase.gap / 2,
+        _withSlot(
+          aboveRoom: 152,
+          above: [
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, c) {
+                  final h = math.max(120.0, math.min(260.0, c.maxHeight - 32));
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      // DESIGN-24: a real keyboard. Lacquered case, a red felt
+                      // strip the keys hang from, white keys parted by dark
+                      // gaps and decorative black keys between them.
+                      child: _PianoCase(
+                        height: h,
+                        keys: n,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (var i = 0; i < n; i++)
+                              Expanded(
+                                child: Padding(
+                                  padding: EdgeInsets.only(
+                                    left: i == 0 ? 0 : _PianoCase.gap / 2,
+                                    right: i == n - 1 ? 0 : _PianoCase.gap / 2,
+                                  ),
+                                  child: _SoundKey(
+                                    letter: String.fromCharCode(65 + i),
+                                    selected: _selectedSound == i,
+                                    wrong: _wrongSounds.contains(i),
+                                    correct:
+                                        _correctPick != null &&
+                                        i == _q.correctIndex &&
+                                        _phase != _Phase.answering,
+                                    onTap: _phase == _Phase.answering
+                                        ? () => _playSound(i)
+                                        : null,
+                                  ),
+                                ),
                               ),
-                              child: _SoundKey(
-                                letter: String.fromCharCode(65 + i),
-                                selected: _selectedSound == i,
-                                wrong: _wrongSounds.contains(i),
-                                correct:
-                                    _correctPick != null &&
-                                    i == _q.correctIndex &&
-                                    _phase != _Phase.answering,
-                                onTap: _phase == _Phase.answering
-                                    ? () => _playSound(i)
-                                    : null,
-                              ),
-                            ),
-                          ),
-                      ],
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              );
-            },
+                  );
+                },
+              ),
+            ),
+          ],
+          slot: (cap) => Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+            child: _answerSlot(
+              cap: cap - 20,
+              target: _q.answer,
+              heard: _reviewChoice,
+              answer: BigButton(
+                key: const Key('quiz_find_submit'),
+                label: _submitLabel,
+                onPressed: _selectedSound != null && _phase == _Phase.answering
+                    ? _submitFind
+                    : null,
+              ),
+            ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-          child: _phase == _Phase.review
-              ? _review(target: _q.answer, heard: _reviewChoice)
-              : BigButton(
-                  key: const Key('quiz_find_submit'),
-                  label: _submitLabel,
-                  onPressed:
-                      _selectedSound != null && _phase == _Phase.answering
-                      ? _submitFind
-                      : null,
-                ),
         ),
       ],
     );
   }
 
-  /// The centred question; the mascot's reaction pops up at its right
-  /// edge without pushing the words off centre.
   /// The question title, centred. No mascot beside it (user decision
   /// 2026-11-19): the answer feedback carries the reaction.
   Widget _findTitle() {
@@ -835,12 +935,18 @@ class _QuizViewState extends State<QuizView> {
   }
 
   /// Inline comparison after a first miss: play both, then move on.
-  Widget _review({required String target, String? heard}) {
+  /// [sizing]: the hidden copy that only holds the slot's height; no key
+  /// and no button, so finders and taps meet the real card alone.
+  Widget _review({required String target, String? heard, bool sizing = false}) {
     final showHeard = heard != null && heard != target;
     void play(String id) =>
         _scope.audio.play(SoundFactory(_rand).item(_q.trainer, id));
+    // In a lesson the head row is always helper-tall, so the hidden sizing
+    // copy and the real card match whether or not the helper shows.
+    final helperRoom = widget.forceHints && mascotEnabled(context);
+    final cheer = helperRoom && _encourage && !sizing;
     return Container(
-      key: const Key('quiz_review'),
+      key: sizing ? null : const Key('quiz_review'),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: TC.card,
@@ -850,17 +956,34 @@ class _QuizViewState extends State<QuizView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Icon(Ic.sparkles, size: 18, color: _color),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  tr('Farkı dinle', 'Hear the difference'),
-                  style: TT.title.copyWith(fontSize: 15),
+          SizedBox(
+            height: helperRoom ? _helperSize : null,
+            child: Row(
+              children: [
+                if (cheer)
+                  MascotView(
+                    MascotState.encourage,
+                    key: const Key('quiz_review_cheer'),
+                    size: _helperSize,
+                  )
+                else
+                  Icon(Ic.sparkles, size: 18, color: _color),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    cheer
+                        ? tr(
+                            'Sorun değil, farkı dinle',
+                            'No worries, hear the difference',
+                          )
+                        : tr('Farkı dinle', 'Hear the difference'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TT.title.copyWith(fontSize: 15),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 10),
           Row(
@@ -889,12 +1012,17 @@ class _QuizViewState extends State<QuizView> {
           const SizedBox(height: 8),
           Text(itemFeel(_q.trainer, target), style: TT.small),
           const SizedBox(height: 12),
-          BigButton(
-            label: _last
-                ? tr('Devam', 'Continue')
-                : tr('Sonraki soru', 'Next question'),
-            onPressed: _next,
-          ),
+          // BigButton is 56 high; the sizing copy holds that without a
+          // second button for taps and finders to meet.
+          if (sizing)
+            const SizedBox(height: 56)
+          else
+            BigButton(
+              label: _last
+                  ? tr('Devam', 'Continue')
+                  : tr('Sonraki soru', 'Next question'),
+              onPressed: _next,
+            ),
         ],
       ),
     );
@@ -1029,10 +1157,20 @@ class _Options extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, c) {
-      final cols = options.length > 6 ? 3 : 2;
       const gap = 10.0;
+      final n = options.length;
+      // Three options share one row when their names fit; otherwise two
+      // columns, with an odd last button centred rather than left alone.
+      final cols = n > 6
+          ? 3
+          : n == 3 && _fits(context, (c.maxWidth - gap * 2) / 3)
+          ? 3
+          : n == 1
+          ? 1
+          : 2;
       final w = (c.maxWidth - gap * (cols - 1)) / cols;
       return Wrap(
+        alignment: WrapAlignment.center,
         spacing: gap,
         runSpacing: gap,
         children: [
@@ -1056,6 +1194,22 @@ class _Options extends StatelessWidget {
       );
     },
   );
+
+  /// Whether every label fits a [width] button at full size.
+  bool _fits(BuildContext context, double width) {
+    for (final id in options) {
+      final tp = TextPainter(
+        text: TextSpan(text: label(id), style: _OptionButton.textStyle),
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      final w = tp.width;
+      tp.dispose();
+      if (w > width - 16) return false;
+    }
+    return true;
+  }
 }
 
 class _OptionButton extends StatelessWidget {
@@ -1069,6 +1223,13 @@ class _OptionButton extends StatelessWidget {
   final Color color;
   final bool? state;
   final VoidCallback? onTap;
+
+  static const textStyle = TextStyle(
+    fontFamily: 'Manrope',
+    fontSize: 19,
+    fontWeight: FontWeight.w800,
+  );
+
   @override
   Widget build(BuildContext context) {
     final fill = switch (state) {
@@ -1121,15 +1282,7 @@ class _OptionButton extends StatelessWidget {
               ),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(
-                  text,
-                  style: TextStyle(
-                    fontFamily: 'Manrope',
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                    color: fg,
-                  ),
-                ),
+                child: Text(text, style: textStyle.copyWith(color: fg)),
               ),
             ),
           ),
@@ -1618,4 +1771,56 @@ class PianoAnswer extends StatelessWidget {
       );
     },
   );
+}
+
+/// Lays its child out at full height but takes at most [cap] of it, so a
+/// hidden sizing copy holds what room there is and never overflows.
+class _CappedHeight extends SingleChildRenderObjectWidget {
+  const _CappedHeight({required this.cap, super.child});
+  final double cap;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderCappedHeight(cap);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderCappedHeight r) =>
+      r.cap = cap;
+}
+
+class _RenderCappedHeight extends RenderProxyBox {
+  _RenderCappedHeight(this._cap);
+  double _cap;
+  set cap(double v) {
+    if (v == _cap) return;
+    _cap = v;
+    markNeedsLayout();
+  }
+
+  @override
+  void performLayout() {
+    final c = child;
+    if (c == null) {
+      size = constraints.smallest;
+      return;
+    }
+    c.layout(
+      BoxConstraints(
+        minWidth: constraints.minWidth,
+        maxWidth: constraints.maxWidth,
+      ),
+      parentUsesSize: true,
+    );
+    size = constraints.constrain(
+      Size(c.size.width, math.min(c.size.height, _cap)),
+    );
+  }
+
+  // Never painted or hit: the child is the invisible sizing copy.
+  @override
+  void paint(PaintingContext context, Offset offset) {}
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      false;
 }

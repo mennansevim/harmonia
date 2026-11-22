@@ -214,7 +214,7 @@ void main() {
     await store.load();
     await tester.pumpWidget(app(store));
     await settle(tester);
-    expect(find.text('Sesini ve kulağını\nher gün geliştir'), findsOneWidget);
+    expect(find.text('Kulağını ve sesini her gün geliştir'), findsOneWidget);
     await tapKey(tester, 'get_started');
     await tapKey(tester, 'ob_continue'); // Name is optional.
     await tapKey(tester, 'ob_continue'); // Name is optional.

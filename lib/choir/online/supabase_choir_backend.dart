@@ -1,6 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
+import 'package:crypto/crypto.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../domain/choir.dart';
@@ -35,6 +39,43 @@ class SupabaseChoirBackend implements ChoirBackend {
       token: code.trim(),
     ),
   );
+
+  @override
+  Future<String?> signInWithApple() => _call(() async {
+    // Apple embeds the hash of the nonce in its token; the server gets the
+    // raw one and checks they match, so a token cannot be replayed.
+    final random = Random.secure();
+    final raw = base64Url.encode([
+      for (var i = 0; i < 32; i++) random.nextInt(256),
+    ]);
+    final AuthorizationCredentialAppleID credential;
+    try {
+      credential = await SignInWithApple.getAppleIDCredential(
+        scopes: const [
+          AppleIDAuthorizationScopes.email,
+          AppleIDAuthorizationScopes.fullName,
+        ],
+        nonce: sha256.convert(utf8.encode(raw)).toString(),
+      );
+    } on SignInWithAppleAuthorizationException catch (e) {
+      if (e.code == AuthorizationErrorCode.canceled) return null;
+      throw ChoirBackendException(BackendProblem.unknown, e.message);
+    }
+    final token = credential.identityToken;
+    if (token == null) {
+      throw const ChoirBackendException(
+        BackendProblem.unknown,
+        'Apple returned no identity token',
+      );
+    }
+    await client.auth.signInWithIdToken(
+      provider: OAuthProvider.apple,
+      idToken: token,
+      nonce: raw,
+    );
+    final name = credential.givenName?.trim();
+    return name == null || name.isEmpty ? null : name;
+  });
 
   @override
   Future<void> signOut() => _call(() => client.auth.signOut());

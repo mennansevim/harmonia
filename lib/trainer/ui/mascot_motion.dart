@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'mascot_characters.dart';
 import 'motion.dart';
 
 /// The first four mascot reactions (prototype). They animate the existing
@@ -223,7 +224,7 @@ class _AnimatedMascotState extends State<AnimatedMascot>
                       ..rotateZ(f.rot)
                       ..scaleByDouble(f.sx, f.sy, 1, 1),
                     child: Image.asset(
-                      widget.motion.pose.asset,
+                      currentMascot(context).still(widget.motion.pose),
                       width: s,
                       height: s,
                       fit: BoxFit.contain,

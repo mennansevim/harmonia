@@ -19,8 +19,10 @@ import '../../app/theme/resonia_theme.dart';
 import '../app/scope.dart';
 import '../ui/applause_burst.dart';
 import '../ui/clap_bird.dart';
+import '../ui/first_time_tip.dart';
 import '../ui/kit.dart';
 import '../ui/mascot_catalog.dart' show mascotEnabled;
+import '../ui/mascot_characters.dart' show currentMascot;
 import '../ui/motion.dart';
 import '../ui/rhythm_track.dart';
 import '../ui/round_streak.dart';
@@ -899,6 +901,7 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
                       if (_step == _Step.listening &&
                           _played.isNotEmpty &&
                           mascotEnabled(context) &&
+                          currentMascot(context).clapRig != null &&
                           !ResoniaMotion.reduced(context))
                         SizedBox(
                           key: const Key('clap_bird'),
@@ -953,11 +956,20 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
                           ),
                         ),
                         const SizedBox(height: 6),
-                        Text(
-                          _hint(result),
-                          textAlign: TextAlign.center,
-                          style: TT.small,
-                        ),
+                        // The how-to under "Dinle, sonra aynısını alkışla"
+                        // is shown once, in a "Biliyor musunuz?" box.
+                        if (_step == _Step.ready)
+                          FirstTimeTip(
+                            id: 'clap',
+                            padding: const EdgeInsets.only(top: 4),
+                            text: _hint(result),
+                          )
+                        else
+                          Text(
+                            _hint(result),
+                            textAlign: TextAlign.center,
+                            style: TT.small,
+                          ),
                       ],
                       if (_step == _Step.result && result != null) ...[
                         const SizedBox(height: 14),

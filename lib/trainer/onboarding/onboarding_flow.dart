@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -14,6 +15,8 @@ import '../ui/kit.dart';
 import '../ui/motion.dart';
 import '../../domain/lang.dart';
 import '../ui/mascot_catalog.dart';
+import '../../choir/online/online_choir_controller.dart';
+import '../../choir/online/online_section.dart';
 
 /// How the first run ends (PLACE-01).
 enum ObExit { home, range, lesson, placement }
@@ -434,9 +437,19 @@ class _Welcome extends StatefulWidget {
   State<_Welcome> createState() => _WelcomeState();
 }
 
-class _WelcomeState extends State<_Welcome> {
+class _WelcomeState extends State<_Welcome>
+    with SingleTickerProviderStateMixin {
   // The welcome is silent: the bird waves, it never whistles (user
   // decision 2026-11-20).
+
+  /// The hero bird floats over its shadow, the way an app mascot greets.
+  late final AnimationController _float = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2400),
+  );
+
+  /// Signed in just now: the bird cheers before the setup goes on.
+  bool _cheering = false;
 
   /// The seven note names in the learner's language.
   static List<String> get _notes => Lang.en
@@ -444,127 +457,233 @@ class _WelcomeState extends State<_Welcome> {
       : const ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si'];
 
   @override
-  Widget build(BuildContext context) => FitOrScroll(
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (ResoniaMotion.reduced(context)) {
+      _float.stop();
+    } else if (!_float.isAnimating) {
+      _float.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _float.dispose();
+    super.dispose();
+  }
+
+  /// Apple's sheet exists only on iPhone/iPad in this build.
+  static bool get _appleAvailable =>
+      defaultTargetPlatform == TargetPlatform.iOS;
+
+  /// Opens the account sign-in (birth year, KVKK consent, then email code or
+  /// Apple). Signed in on return: the bird cheers and setup goes on.
+  Future<void> _signIn(SignInMethod method) async {
+    final store = TrainerScope.of(context).store;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SignInScreen(
+          method: method,
+          onAppleName: (name) {
+            // Only a name Apple shares and none typed before; the name step
+            // still shows it and can change it.
+            if (store.username.trim().isEmpty) {
+              store.username = name;
+              store.save();
+            }
+          },
+        ),
+      ),
+    );
+    if (!mounted) return;
+    final online = OnlineChoirScope.maybeOf(context);
+    if (online == null || !online.signedIn) return;
+    setState(() => _cheering = true);
+    await Future<void>.delayed(const Duration(milliseconds: 900));
+    if (mounted) widget.onStart();
+  }
+
+  Widget _hero(BuildContext context) {
+    if (!mascotEnabled(context)) {
+      return FloatingNotes(labels: _notes, size: 190);
+    }
+    const size = 210.0;
+    final bird = MascotView(
+      _cheering ? MascotState.celebrate : MascotState.welcome,
+      key: const Key('ob_welcome_bird'),
+      size: size,
+      playClip: true,
+    );
+    return PopIn(
+      child: AnimatedBuilder(
+        animation: _float,
+        child: bird,
+        builder: (context, child) {
+          final t = Curves.easeInOut.transform(_float.value);
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Transform.translate(offset: Offset(0, -10 * t), child: child),
+              // The shadow sits at the feet; it shrinks and fades as the
+              // bird rises.
+              Container(
+                width: size * (0.5 - 0.08 * t),
+                height: 14,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(size),
+                  color: TC.ink.withValues(alpha: 0.10 - 0.04 * t),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  /// Sign-in choices when the build has a server and nobody is signed in.
+  List<Widget> _accountActions(OnlineChoirController online) => [
+    if (_appleAvailable) ...[
+      Entrance(
+        index: 4,
+        child: AppleSignInButton(
+          key: const Key('ob_apple'),
+          label: tr('Apple ile devam et', 'Continue with Apple'),
+          onPressed: () => _signIn(SignInMethod.apple),
+        ),
+      ),
+      const SizedBox(height: 10),
+    ],
+    Entrance(
+      index: 5,
+      child: BigButton(
+        key: const Key('ob_email'),
+        label: tr('E-postayla devam et', 'Continue with email'),
+        icon: Ic.mail,
+        color: _appleAvailable ? TC.card : null,
+        onPressed: () => _signIn(SignInMethod.email),
+      ),
+    ),
+    const SizedBox(height: 14),
+    Entrance(
+      index: 6,
+      child: Row(
         children: [
-          const Align(alignment: Alignment.centerRight, child: _LanguagePick()),
-          const Spacer(),
-          // MASCOT-07: the bird opens the app with a wave, as the one who
-          // will ask every question next. Without the helper the note orb.
-          Center(
-            child: mascotEnabled(context)
-                ? const PopIn(
-                    child: MascotView(
-                      MascotState.welcome,
-                      key: Key('ob_welcome_bird'),
-                      size: 170,
-                      badge: true,
-                      playClip: true,
-                    ),
-                  )
-                : FloatingNotes(labels: _notes, size: 190),
+          Expanded(child: Divider(color: TC.line)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(tr('veya', 'or'), style: TT.small),
           ),
-          const SizedBox(height: 18),
-          Entrance(
-            index: 2,
-            child: Text(
-              tr(
-                'Sesini ve kulağını\nher gün geliştir',
-                'Grow your voice\nand ear every day',
-              ),
-              style: TT.serifTitle.copyWith(fontSize: 32, height: 1.1),
+          Expanded(child: Divider(color: TC.line)),
+        ],
+      ),
+    ),
+    Entrance(
+      index: 7,
+      child: Center(
+        child: TextLink(
+          tr('Hesapsız başla', 'Start without an account'),
+          key: const Key('get_started'),
+          onTap: widget.onStart,
+        ),
+      ),
+    ),
+    Text(
+      tr(
+        'Pratik hesapsız da çalışır; koro ve Premium hesap ister.',
+        'Practice works without an account; choir and Premium need one.',
+      ),
+      textAlign: TextAlign.center,
+      style: TT.small,
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final online = OnlineChoirScope.maybeOf(context);
+    final signedIn = online?.signedIn ?? false;
+    return FitOrScroll(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Align(
+              alignment: Alignment.centerRight,
+              child: _LanguagePick(),
             ),
-          ),
-          const SizedBox(height: 10),
-          Entrance(
-            index: 3,
-            child: Text(
-              tr(
-                'Günde birkaç dakika, kendi hızında. Ne yapacağını her gün Bugün sekmesi söyler.',
-                'A few minutes a day, at your pace. The Today tab tells you what to do each day.',
-              ),
-              style: TT.body,
-            ),
-          ),
-          const SizedBox(height: 18),
-          // What the app offers, in the order the tabs show it.
-          for (final (i, (icon, title, body)) in [
-            (
-              Ic.ear,
-              tr('Kulak', 'Ear'),
-              tr(
-                'Nota, aralık, akor ve dizi; kısa derslerle',
-                'Notes, intervals, chords and scales in short lessons',
-              ),
-            ),
-            (
-              Ic.mic,
-              tr('Ses', 'Voice'),
-              tr(
-                'Nefes, ses aralığı, ritim ve ezgi tekrarı',
-                'Breath, vocal range, rhythm and melody echo',
-              ),
-            ),
-            (
-              Ic.users,
-              tr('Koro', 'Choir'),
-              tr(
-                'Şefin ödevleri ve eşlikle parti çalışması',
-                'Your conductor\'s assignments and part practice',
-              ),
-            ),
-          ].indexed)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Entrance(
-                index: 4 + i,
-                child: AppCard(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
-                  ),
-                  child: Row(
+            const Spacer(),
+            // MASCOT-07: the bird opens the app, as the one who will ask
+            // every question next. Without the helper the note orb.
+            Center(child: _hero(context)),
+            const SizedBox(height: 22),
+            Entrance(
+              index: 2,
+              // The same wordmark as the launch splash, a touch larger.
+              child: Semantics(
+                header: true,
+                label: 'Vocalart',
+                excludeSemantics: true,
+                child: Text.rich(
+                  TextSpan(
+                    text: 'vocalart',
                     children: [
-                      Icon(icon, color: TC.primary),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(title, style: TT.title),
-                            Text(body, style: TT.small),
-                          ],
-                        ),
+                      TextSpan(
+                        text: '.',
+                        style: TextStyle(color: TC.sky),
                       ),
                     ],
+                  ),
+                  textAlign: TextAlign.center,
+                  style: TT.h1.copyWith(
+                    fontSize: 44,
+                    height: 1.05,
+                    letterSpacing: -1.4,
                   ),
                 ),
               ),
             ),
-          const Spacer(flex: 2),
-          BigButton(
-            key: const Key('get_started'),
-            label: tr('Başlayalım', 'Get started'),
-            color: TC.sun,
-            chevron: true,
-            onPressed: widget.onStart,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            tr(
-              'Hesap gerekmez · veriler bu cihazda kalır',
-              'No account needed · data stays on this device',
+            const SizedBox(height: 10),
+            Entrance(
+              index: 3,
+              child: Text(
+                tr(
+                  'Kulağını ve sesini her gün geliştir',
+                  'Grow your ear and voice every day',
+                ),
+                textAlign: TextAlign.center,
+                style: TT.title.copyWith(color: TC.body),
+              ),
             ),
-            textAlign: TextAlign.center,
-            style: TT.small,
-          ),
-        ],
+            const Spacer(flex: 2),
+            const SizedBox(height: 20),
+            if (online != null && !signedIn)
+              ..._accountActions(online)
+            else ...[
+              BigButton(
+                key: const Key('get_started'),
+                label: tr('Başlayalım', 'Get started'),
+                color: TC.sun,
+                chevron: true,
+                onPressed: _cheering ? null : widget.onStart,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                signedIn
+                    ? tr('Hesabınla girildi', 'Signed in to your account')
+                    : tr(
+                        'Hesap gerekmez · veriler bu cihazda kalır',
+                        'No account needed · data stays on this device',
+                      ),
+                textAlign: TextAlign.center,
+                style: TT.small,
+              ),
+            ],
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Language at the very first screen: Türkçe or English. The choice is the

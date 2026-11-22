@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme/resonia_theme.dart';
 import '../app/scope.dart';
 import 'kit.dart';
+import 'mascot_characters.dart';
 import 'mascot_clip.dart';
 import 'motion.dart';
 
@@ -10,7 +11,9 @@ import 'motion.dart';
 ///
 /// A screen asks for a [MascotState] (what is happening: "listening",
 /// "your turn", "correct"), never for a file or a pose. To change the art,
-/// edit [mascotCatalog] below, nothing else:
+/// edit [mascotCatalog] below, nothing else. The pictures come from the
+/// character the learner picked in Settings ([currentMascot], see
+/// `mascot_characters.dart`); the default bird's are:
 ///
 ///  * still picture: `assets/mascot/<name>.png`, one per [MascotPose]
 ///  * optional clip: `assets/mascot/anim/<file>.webp`, one per [MascotClip]
@@ -176,10 +179,11 @@ class MascotView extends StatelessWidget {
 
   Widget _art(BuildContext context, double s) {
     final spec = mascotCatalog[state]!;
+    final character = currentMascot(context);
     final clip = spec.clip;
     final reduced = ResoniaMotion.reduced(context);
-    if (playClip && clip != null && !reduced) {
-      return MascotClipView(clip: clip, size: s);
+    if (playClip && clip != null && character.clip(clip) != null && !reduced) {
+      return MascotClipView(clip: clip, size: s, character: character);
     }
     final p = phase;
     if (p != null) {

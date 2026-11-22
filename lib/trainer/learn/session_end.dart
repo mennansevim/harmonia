@@ -7,6 +7,7 @@ import '../quiz/quiz.dart';
 import '../quiz/quiz_view.dart';
 import '../ui/celebration.dart';
 import '../../app/theme/resonia_theme.dart';
+import '../state/trainer_store.dart';
 import '../ui/kit.dart';
 import '../ui/motion.dart';
 import '../../domain/lang.dart';
@@ -454,6 +455,14 @@ class SessionEnd extends StatelessWidget {
                           action: nextStep.$3,
                         ),
                       ],
+                      // DESIGN-28: below the result and the next step.
+                      if (measured)
+                        _DayGoal(
+                          xp: store.todayXp,
+                          goal: store.dailyXpGoal,
+                          roundXp: xp,
+                          store: store,
+                        ),
                       const SizedBox(height: 4),
                       Theme(
                         data: Theme.of(
@@ -756,4 +765,132 @@ class _ScoreRing extends CustomPainter {
 
   @override
   bool shouldRepaint(_ScoreRing old) => old.value != value;
+}
+
+/// DESIGN-28: today's goal after a measured round: the bar, whether this
+/// round reached it, and this week's practice days. XP stays practice
+/// volume (WIDE-03): the round's own XP remains in the details.
+class _DayGoal extends StatelessWidget {
+  const _DayGoal({
+    required this.xp,
+    required this.goal,
+    required this.roundXp,
+    required this.store,
+  });
+  final int xp;
+  final int goal;
+  final int roundXp;
+  final TrainerStore store;
+
+  @override
+  Widget build(BuildContext context) {
+    final reached = xp >= goal;
+    // Counted once: only the round that crossed the line says so.
+    final reachedNow = reached && xp - roundXp < goal;
+    final now = store.now;
+    final monday = DateTime(now.year, now.month, now.day - (now.weekday - 1));
+    final heads = tr('PSÇPCCP', 'MTWTFSS').split('');
+    return Padding(
+      key: const Key('session_goal'),
+      padding: const EdgeInsets.only(top: 6, bottom: 4),
+      child: AppCard(
+        radius: 18,
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    reachedNow
+                        ? tr('Günlük hedef tamam!', 'Daily goal reached!')
+                        : reached
+                        ? tr(
+                            'Günlük hedef zaten tamam',
+                            'Daily goal already met',
+                          )
+                        : tr('Günlük hedef', 'Daily goal'),
+                    key: const Key('session_goal_title'),
+                    style: TT.title.copyWith(
+                      color: reachedNow ? TC.green : TC.ink,
+                    ),
+                  ),
+                ),
+                Text(
+                  '${xp.clamp(0, goal)} / $goal XP',
+                  style: TT.small.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ProgressBar(
+              value: goal <= 0 ? 1 : xp / goal,
+              color: reached ? TC.green : TC.sunInk,
+              track: TC.line,
+              height: 7,
+            ),
+            const SizedBox(height: 12),
+            Semantics(
+              label: tr(
+                'Bu hafta ${_activeThisWeek(monday)} gün çalıştın',
+                'You practised ${_activeThisWeek(monday)} days this week',
+              ),
+              excludeSemantics: true,
+              child: Row(
+                children: [
+                  for (var i = 0; i < 7; i++)
+                    Expanded(
+                      child: Column(
+                        children: [
+                          Text(heads[i], style: TT.caps),
+                          const SizedBox(height: 4),
+                          _WeekDot(
+                            active: store.activeOn(
+                              DateTime(
+                                monday.year,
+                                monday.month,
+                                monday.day + i,
+                              ),
+                            ),
+                            today: i == now.weekday - 1,
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  int _activeThisWeek(DateTime monday) => [
+    for (var i = 0; i < 7; i++)
+      if (store.activeOn(DateTime(monday.year, monday.month, monday.day + i)))
+        i,
+  ].length;
+}
+
+class _WeekDot extends StatelessWidget {
+  const _WeekDot({required this.active, required this.today});
+  final bool active;
+  final bool today;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 26,
+    height: 26,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: active ? TC.streak : TC.canvas,
+      border: Border.all(
+        color: today ? TC.onStreak : TC.line,
+        width: today ? 2 : 1,
+      ),
+    ),
+    child: active ? Icon(Ic.flame, size: 14, color: TC.onStreak) : null,
+  );
 }

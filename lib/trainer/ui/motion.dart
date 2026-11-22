@@ -9,6 +9,7 @@ import '../app/scope.dart';
 import '../audio/ui_sounds.dart';
 import 'kit.dart';
 import 'mascot_catalog.dart';
+import 'mascot_characters.dart';
 
 /// Resonia's shared motion language (UX-MOTION-01). Every screen that adopts
 /// it moves the same way: content arrives in a short stagger from below,
@@ -486,6 +487,8 @@ enum MascotPose {
   /// Climbing the growth steps: progress.
   buyume;
 
+  /// The default bird's picture; other characters use
+  /// [MascotCharacter.still].
   String get asset => 'assets/mascot/$name.png';
 }
 
@@ -523,6 +526,7 @@ class Mascot extends StatelessWidget {
     this.phase = 0,
     this.talking = false,
     this.pose,
+    this.character,
   });
 
   final double size;
@@ -530,10 +534,16 @@ class Mascot extends StatelessWidget {
   final bool talking;
   final MascotPose? pose;
 
+  /// Whose picture; the learner's pick ([currentMascot]) when null.
+  final MascotCharacter? character;
+
   @override
   Widget build(BuildContext context) {
     final s = 1 + 0.035 * math.sin(phase * 2 * math.pi);
     final shown = pose ?? (talking ? MascotPose.sarki : MascotPose.dinle);
+    final character = this.character ?? currentMascot(context);
+    Widget bird(BuildContext context, Object error, StackTrace? stack) =>
+        CustomPaint(painter: _BirdPainter(talking));
     return ExcludeSemantics(
       child: Transform.scale(
         scale: s,
@@ -541,13 +551,22 @@ class Mascot extends StatelessWidget {
         child: SizedBox.square(
           dimension: size,
           child: Image.asset(
-            shown.asset,
+            character.still(shown),
             fit: BoxFit.contain,
             alignment: Alignment.bottomCenter,
             filterQuality: FilterQuality.medium,
             gaplessPlayback: true,
-            errorBuilder: (context, error, stack) =>
-                CustomPaint(painter: _BirdPainter(talking)),
+            // A missing picture of a picked character falls back to the
+            // default bird's, then to the code-drawn bird.
+            errorBuilder: identical(character, MascotCharacter.standard)
+                ? bird
+                : (context, error, stack) => Image.asset(
+                    shown.asset,
+                    fit: BoxFit.contain,
+                    alignment: Alignment.bottomCenter,
+                    filterQuality: FilterQuality.medium,
+                    errorBuilder: bird,
+                  ),
           ),
         ),
       ),

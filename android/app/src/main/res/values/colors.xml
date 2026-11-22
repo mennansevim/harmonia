@@ -2,5 +2,5 @@
 <resources>
     <color name="ic_launcher_background">#F7E8D8</color>
     <!-- Matches the app surface so launch → first frame has no flash. -->
-    <color name="launch_background">#F8F5EF</color>
+    <color name="launch_background">#F5F9FC</color>
 </resources>

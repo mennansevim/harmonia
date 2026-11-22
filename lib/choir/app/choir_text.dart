@@ -779,6 +779,13 @@ class CT {
   String get accountDeleted =>
       _('Hesabın silindi.', 'Your account was deleted.');
   String get signInTitle => _('E-postayla giriş', 'Sign in with email');
+  String get appleTitle => _('Apple ile giriş', 'Sign in with Apple');
+  String get appleBody => _(
+    'Apple kimliğinle tek dokunuşla girersin. İstersen e-postanı Apple gizler.',
+    'Sign in with your Apple ID in one tap. Apple can hide your email if you like.',
+  );
+  String get continueWithApple =>
+      _('Apple ile devam et', 'Continue with Apple');
   String get consentText => _(
     'Gizlilik politikasını ve KVKK aydınlatma metnini okudum. Çevrimiçi koro '
         'için e-postam, adım ve gönderdiğim kayıtların yurt dışındaki '

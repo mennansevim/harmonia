@@ -1,5 +1,164 @@
 # Resonia — Current Roadmap
 
+**2026-11-22 — DESIGN-31 Gelişim'de dört eksen özeti (ADR-047):** Beceri
+haritasının üstünde "Müzikal profil": Ses, Ritim, Kulak, Hafıza; her satır
+kendi kaynağını ve durum etiketini taşır, eksenler tek puanda birleşmez.
+Kulak = beş dinleme eğitiminin ilk deneme doğruluğu (≥10 cevap) + bu hafta /
+geçen hafta farkı (her hafta ≥10 cevap). Ses = son aralık testinin yarım ses
+genişliği, "GÖSTERGE", cihazda doğrulanmadı. Ritim (alkış, ritim yankısı) ve
+Hafıza (melodi yankısı) = açılan basamak, "ÖLÇÜLMÜYOR · puan değil".
+Puan/tolerans/rubrik değişmedi. 7 yeni test; tam kapı geçti
+(**2150 + 10 skip**; ilk koşuda `online_work_test` yük altında bir kez
+düştü, tek başına 3/3 ve ikinci tam koşu geçti). **Açık:** ritim/hafıza
+ölçüm kaydı yok; eksen eşlemesi eğitimci onaysız; simülatör/cihazda
+görülmedi; aylık karşılaştırma ve AI açıklaması yok.
+
+**2026-11-22 — ADR-047 faz planı kararları:** Kullanıcı seçti: ad Vocalart
+kalır; konum genel müzik eğitimi (G0 dar niş konumun yerine, aralık testi
+edinim kancası olarak kalır); Premium = derslerin devamı + kişisel koçluk;
+deneme 7 gün yalnız yıllıkta (ADR-043 ile aynı); panoda 4 eksen özeti (Ses, Ritim,
+Kulak, Hafıza); düzeltme: yalnız Kulak ölçülmüş veriye sahip, Ses gösterge,
+Ritim/Hafıza bugün yalnız pratik basamağı. Yalnız doküman; kod değişmedi.
+**Açık:** 4 eksen modeli/pano, F0 cihaz doğruluğu ve analitik.
+
+**2026-11-22 — PLAN-01 12 haftalık faz planı açık kapı listesine işlendi:**
+Kullanıcının 6 fazlı planı (ölçüm, onboarding, günlük döngü, gelişim/AI koç,
+Premium, yayın) `GROWTH_ROADMAP.md` "12 haftalık faz planı" bölümünde mevcut
+kodla eşlendi: motivasyon katmanı, beceri haritası, yerleştirme ve satın alma
+altyapısı `[x]`; cihaz doğruluğu ve analitik F0 olarak başa alındı. Beş karar
+kullanıcıda: isim (plan "Harmonia", ADR-039 Vocalart), konum, Premium tanımı
+(ADR-042 ile çelişki), deneme süresi (7 / 3 gün), beceri ekseni. Yalnız
+doküman; kod ve test değişmedi.
+
+**2026-11-22 — DESIGN-30 motivasyon P2: yol seviyesi ve solma işareti:**
+Gelişim'deki beceri haritasında her becerinin yanında 0–4 yol seviyesi
+(4 = final sınavı iki ayrı günde doğrulandı); seviye düşmez. Tekrar kartı
+zamanı gelen becerinin rozetinde mercan nokta ve "n kart tekrar bekliyor".
+Seviye eğitimci onaylı yeterlik değil, ders yolundaki ilerlemedir. Koro içi
+meydan okuma DESIGN-29 kararıyla yapılmadı. 4 yeni test; tam kapı geçti
+(**2143 + 10 skip**). **Açık:** eşikler taslak; simülatör/cihaz kontrolü
+P0–P2 için yapılmadı; motivasyon planındaki tüm adımlar kodda, cihazda
+doğrulanmadı.
+
+**2026-11-22 — DESIGN-29 sessiz gün ve motivasyon kararları:** Seri
+sayfasında haftada bir, ücretsiz "Bugünü sessiz gün yap" (yalnız bugün,
+yalnız korunacak seri varken, o gün çalışılmadıkça geri alınabilir).
+Sessiz gün seriyi köprüler ama sayıyı artırmaz; seri rozetleri köprülü
+koşuyu sayar, çalışma günü rozetleri saymaz; o gün seri hatırlatması
+gelmez. Sosyal kıyas eklenmedi (kullanıcı kararı); hedef varsayılanları
+onaylandı. 6 yeni test; tam kapı geçti (**2139 + 10 skip**). **Açık:**
+simülatör/cihaz kontrolü; geçmiş gün için kalkan yok; P2 (beceri
+ustalığı/solma).
+
+**2026-11-22 — DESIGN-28 motivasyon P1: günlük hedef, görevler, seri
+sayfası:** Bugün'de rota kartının altında günlük XP halkası, üç sabit görev
+(hedefe ulaş, bir tur bitir, 10 doğru) ve seri takvimi bağlantısı. Hedef
+varsayılanı günlük dakikadan gelir (10 dk → 50 XP), Ayarlar'dan değişir.
+Yeni seri sayfası: seri, en uzun seri, ay takvimi, 3/7/14/30/100 rozetleri
+(14 ve 100 yeni). Ölçülmüş tur sonunda hedef çubuğu ve hafta noktaları;
+"hedef tamam" yalnız çizgiyi geçen turda. Görevler XP/seri/rozet vermez;
+puan, tolerans, geçme barı değişmedi. 12 yeni test; tam kapı geçti
+(**2133 + 10 skip**). **Açık:** seri kalkanı ve sosyal kıyas kararı
+kullanıcıda; hedef değerleri varsayılan; simülatör/cihaz ve 2.0x yazı
+taşma turu yapılmadı; P2 (beceri ustalığı/solma, koro meydan okuması).
+
+**2026-11-22 — DESIGN-27 motivasyon P0: konum ve cesaret maskotu:** Beceri
+sayfasında sıradaki dersin üstünde maskot + "BURADASIN"; ana kartın göz
+başlığı "SIRADAKİ DERS · BASAMAK n · x / y DERS". Ders sorusunun üst satırı
+"Ayırt et" yerine "Beceri · Ders adı". Derste ilk denemede üst üste ikinci
+yanlıştan itibaren "Farkı dinle" kartında kalp pozlu maskot ve "Sorun değil,
+farkı dinle"; disk kaymaz, "Maskotu göster" kapalıysa yok, ara durak /
+yerleştirme / serbest çalışmada yok. Doğru cevapta maskot yok (19 Kasım
+kararı). Soru şeridi, sayaç ve seri çipi zaten vardı; aşama sekmesi gerçek
+akışa uymadığı için yapılmadı. Ölçüm/puan/tolerans değişmedi. 7 yeni test;
+`dart tool/quality_check.dart` geçti (**2121 + 10 skip**). **Açık:**
+simülatör/cihazda görsel kontrol yok; P1 (günlük XP hedefi, görevler, seri
+sayfası) ve seri kalkanı / sosyal kıyas kararları kullanıcıda.
+
+**2026-11-22 — AUTH-01 karşılamada hesap: Apple + e-posta, maskot önde:**
+İlk ekran Gizmo düzeninde: büyük maskot (süzülür, ayak gölgesi; girişten sonra
+sevinç pozu), splash ile aynı "vocalart." yazısı, tek satır slogan. Sunuculu
+yapıda imzasızken "Apple ile devam et" (yalnız iOS), "E-postayla devam et",
+"veya" ve "Hesapsız başla". Hesap zorunlu değil (App Store 5.1.1(v), 13 yaş
+altı yalnız hesapsız pratik). İki yol da mevcut `SignInScreen`'den geçer:
+önce doğum yılı (CONSENT-01), sonra KVKK açık rıza kutusu, sonra kod/Apple.
+Apple: `sign_in_with_apple` + nonce (sha256) → `signInWithIdToken`;
+sayfa kapatılırsa sessizce kalır; Apple'ın verdiği ad boşsa isim adımına
+yazılır. `Runner.entitlements` (Sign in with Apple) eklendi. Sunucusuz
+yapıda eski tek "Başlayalım". 4 yeni test + 1 opt-in görsel; tam kapı geçti.
+**Açık:** Apple Developer'da App ID için Sign in with Apple, Supabase
+panelinde Apple sağlayıcısı (client ID `com.mennansevim.vocalart`) — ikisi de
+kullanıcı yetkisi; gerçek Apple girişi cihazda/simülatörde denenmedi. KVKK
+metni hâlâ "çevrimiçi koro" diyor, hukuki gözden geçirme gerekir. Yerel
+ilerleme hesaba senkronlanmaz.
+
+**2026-11-22 — Ses aralığı testinde “Başla” hemen başlar:** “Başla” artık
+mikrofon izninden sonra ara “Önce rahat bir ses” sayfasını açmıyor; doğrudan
+rahat “aa” dinlemesine geçiyor (başlangıç notası yine bundan seçilir).
+“Tekrar” da aynı yoldan başlar. Sabit La3 başlangıcı ölçüm alınamazsa çıkan
+sayfada duruyor. Giriş ve dinleme metni “Başla'ya basınca hemen rahat bir
+"aa" söyle” diye güncellendi. Range testleri buna göre düzenlendi; tam kalite
+kapısı geçti (**2110 + 9 skip**). Cihazda denenmedi.
+
+**2026-11-22 — Sabit dinleme diski ve tek seferlik “Biliyor musunuz?”:**
+Ders sorusunda “Farkı dinle” kartı gelince dinleme diski artık yukarı kaymıyor:
+cevap butonları ve kart aynı yuvayı paylaşıyor; yuvanın yüksekliği gizli bir
+kart kopyasıyla (en uzun açıklama + en uzun ad) tutuluyor, kısa/yatay ekranda
+diske 200 px kalacak şekilde sınırlanıyor. Tanıma, evet/hayır ve “Hangisi?”
+sorularının üçü de aynı yuvayı kullanıyor; aynı öğelerdeki sıradaki soruda disk
+yerinde kalıyor. Ses aralığı testinin 3 adımlı nasıl-yapılır kartları, alkış
+ritminin hazır ipucu ve melodi yankısının başlangıç ipucu ilk açılışta bir
+“Biliyor musunuz?” kutusunda gösteriliyor, sonra gelmiyor (`seenSheets`'e
+`tip:range|clap|echo` yazılır, sıfırlamada silinir). Gizlilik/oktav/ses tipi
+kuralları ve nefes güvenlik notu her seferinde kalıyor; beceri giriş slaytları
+zaten tek seferlik. Yeni testler: disk konumu (yanlış cevap + sonraki soru) ve
+range kutusunun ikinci açılışta gelmemesi. `dart tool/quality_check.dart`
+geçti (**2110 + 9 skip**). Cihazda görsel kontrol yapılmadı.
+
+**2026-11-22 — DESIGN-26 ders sorusu üst ve cevap butonları:** Ders
+sorusunun üstündeki dinleme çipleri artık düzensiz kaydırılan haplar değil:
+tek ses ortalı hap; 2 ses eşit segmentli tek şerit (ikon yanda); 3–4 ses aynı
+şeritte ikon üstte, ad altta (en çok 2 satır). Anlat/Söyle çerçevesiz ikincil
+bağlantılar olarak altında, ince ayraçla. Cevap ızgarasında tek kalan buton
+sola yapışmıyor: 3 seçenek sığarsa tek satırda üçlü, sığmazsa son buton ortalı.
+Ekran turuna `lesson_lead_new` ve `lesson_lead_review` kareleri eklendi
+(393×844 görünüm, iki kare incelendi). Format, analyze ve tam paket
+(**2110 + 9 skip**) geçti. Fiziksel cihaz ve büyük yazı boyutu denemesi
+yapılmadı.
+
+**2026-11-22 — GROW-04c tekrar kartı sonucu yargısız dil dilimi:** Tekrar
+özetindeki zamanlama açıklaması artık kartı “kaçırılan/missed” diye
+etiketlemiyor; hatırlanan kartın daha seyrek, yeniden bakılacak kartın daha sık
+geleceğini TR/EN nötr dille anlatıyor. Doğru sayısı, kart kayıtları ve HLR-lite
+zamanlaması değişmedi. TR/EN hedefli widget paketi **20/20** geçti; format ve
+statik analiz temiz. Bu kod kapısı gerçek öğrenci/eğitimci algısını kanıtlamaz;
+UXR-01 ve ürün genelindeki kalan sonuç yüzeyleri açıktır.
+
+**2026-11-20 — iOS IPA 1.0.34+34:** `pubspec.yaml` 1.0.33+33 → 1.0.34+34
+(1.0.33 arşivi dağıtım sertifikası olmadığı için IPA'ya dönüşmemişti).
+Kaynak `35c6a45` + commit'siz çalışma ağacı (MASCOT-09, DESIGN-25 açılış).
+Aynı gün tam kapı geçti (2107 test + 9 skip). Tanımlar beta +
+SUPABASE_URL/KEY publishable (1.0.33 arşivinden; geçici dosya silindi).
+`flutter build ipa --release --export-options-plist=build/ios/ExportOptions-1.0.34.plist`
+exit 0. `build/ios/ipa/Vocalart.ipa` 42161786 byte, SHA-256
+`318c3c64bc67c2cde8d92be625faa99c0a74d1c7e663b4fe74b032b67caa9d72`; 1.0.34 (34),
+Apple Distribution imzası (L3Z9U2B39K) doğrulandı. Upload, TestFlight ve
+fiziksel cihaz denemesi yapılmadı.
+
+**2026-11-20 — MASCOT-09 değiştirilebilir, ücretli maskot altyapısı:**
+Maskot karakteri artık Ayarlar → "Maskot karakteri"nden seçiliyor.
+Çizimler karakter klasöründen geliyor
+(`assets/mascot/characters/<id>/`, varsayılan kuşun yolu değişmedi).
+Varsayılan kuş (Vocalart) ücretsiz; her yeni karakter ücretli
+(`vocalart.mascot.<id>`). Sahiplik yalnız sunucu doğrulamalı kaynaktan,
+bellekte (`attachMascotOwnership`), kaydedilmiyor. Sahip olunmayan veya
+bilinmeyen seçimde varsayılan kuş çizilir. Kayıtta yalnız varsayılan kuş
+var; 30 karakter önerisi `docs/MASCOT_ROSTER.md`'de, hiçbirinin çizimi yok.
+Tam kapı geçti (2107 test + 9 skip); cihazda görülmedi. **Açık:**
+`MascotShop.salesEnabled` kapalı; mağaza ürünü, tek seferlik satın alma
+doğrulaması (sunucu tablosu/RPC) yok. Kullanıcı kararı: her karakter
+ayrı satılır, Premium karakterleri açmaz.
+
 **2026-11-20 — MASCOT-08 iki kanatlı kuş, kodla alkış:** Ana karakter
 resminde mikrofonu tutan parmaklı bir el + iki kanat vardı (üç uzuv);
 Masko klipleri bunu taşıyordu ve alkışta kanatlar ele dönüşüyordu. Yeni
@@ -26,6 +185,20 @@ değişiyor, seçime zıplayarak tepki veriyor. Karşılamada büyük el sallaya
 maskot, hazır ekranında büyüme pozu. Tam kapı geçti (2098 test + 7 skip);
 simülatörde görüldü, gerçek cihazda görülmedi. Maskotun adı kullanıcı
 kararıyla "Vocalart" kaldı.
+
+**2026-11-20 — DESIGN-25 maskotlu açılış (kod + test, simülatörde
+görüldü):** Kullanıcı isteği. iOS yerel açılış: temanın zemini (açık
+#F5F9FC, sistem koyu modunda #0E1B33) ve ortada 200 pt kuş (`LaunchImage`,
+hello klibinin ilk karesiyle aynı poz/konum); Android zemin rengi aynı.
+Flutter `LaunchSplash`: kuş aynı yerde el sallar (`MascotClip.hello`), ses
+halkaları ve notalar yayılır, kuş yükselir, `vocalart.` yazısı, tek satır
+söz ve "Biliyor muydunuz?" kartı (ince bekleme çubuğu) gelir; dokununca geçer,
+azaltılmış harekette durağan. İlk kare durağan görsel çözülene kadar
+bekletilir (en çok 600 ms), süre ilk kareden sonra başlar. Tam kapı: format
+0, analyze temiz, tam test geçti. **Sınır:** yerel ekran uygulamanın tema
+tercihini değil sistemin görünümünü izler; Android 12+ sistem açılış ikonu
+değişmedi; akıcılık yalnız debug simülatörde görüldü (ara kareler düşüyor),
+gerçek cihazda release ile bakılmalı.
 
 **2026-11-20 — DESIGN-22 açık tema + koyu mod (kullanıcı kararı):**
 Uygulama artık varsayılan olarak açık "gök" paletinde (taslaktaki açık mavi

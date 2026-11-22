@@ -72,6 +72,53 @@ Bu belgede **hedef** diye işaretli maddeler kodda henüz yoktur.
 > cam küre, speküler parlama); DESIGN-21'deki "düz renkli daire" kuralı
 > buna göre değişti. Maskot ıslık çalmaz (MASCOT-07 sonrası).
 
+> **DESIGN-27 (kullanıcı kararı 2026-11-22, motivasyon P0):** §8 maskot
+> kuralı genişledi: maskot (1) beceri yolunda sıradaki dersin üstünde
+> "BURADASIN" etiketinin yanında (`MascotState.lessonStart`, `path_here`) ve
+> (2) yalnız derste, ilk denemede üst üste ikinci yanlıştan itibaren "Farkı
+> dinle" kartında (`MascotState.encourage`, başlık "Sorun değil, farkı
+> dinle") durur. Doğru cevapta maskot yok (2026-11-19 kararı geçerli; doğru
+> tepkisini disk taşır). Ara durak, yerleştirme, sınav ve serbest
+> çalışmada soru ekranı maskotsuz. "Maskotu göster" kapalıysa ikisi de
+> gizlenir; derste kart başlık satırı her durumda 44 pt tutulur, disk
+> kaymaz. Beceri ana kartının göz başlığı "SIRADAKİ DERS · BASAMAK n · x / y
+> DERS"; ders sorusunun üst satırı "Beceri · Ders adı" (eskiden "Ayırt et").
+
+> **DESIGN-28 (2026-11-22, motivasyon P1):** Günlük XP hedefi
+> (`TrainerStore.dailyXpGoal`; varsayılan günlük dakikadan: 3→20, 5→30,
+> 10→50, 15→80, 20→100; Ayarlar › Günlük XP hedefi ile değişir). Bugün'de
+> rota kartının altında `DailyGoalCard`: halka (`GoalRing`, `TC.sunInk`),
+> üç sabit görev (hedefe ulaş, bir tur bitir, 10 doğru) ve "Seri takvimini
+> aç" bağlantısı; durum kartıdır, kendi dokunuşu ve limon düğmesi yoktur;
+> STRAT-04 D2 gereği ilk çalışma gününden önce görünmez. Görevler XP, seri
+> ya da rozet vermez. Oturum sonunda (yalnız ölçülmüş turda) hedef çubuğu
+> ve haftanın 7 günü; "Günlük hedef tamam!" yalnız çizgiyi geçen turda.
+> Turun XP'si WIDE-03 gereği ayrıntıda kalır. Seri sayfası
+> (`StreakScreen`): hero'da seri + en uzun seri + maskot, ay takvimi, seri
+> rozetleri (3/7/14/30/100) ve sıradakine kalan gün. Seri kalkanı
+> DESIGN-29'da.
+
+> **DESIGN-29 (kullanıcı kararları 2026-11-22):** (1) **Sessiz gün:**
+> haftada (Pazartesi–Pazar) bir, ücretsiz, yalnız bugün için ve yalnız
+> korunacak bir seri varken kullanıcı seçer (seri sayfasında `SoftButton`
+> "Bugünü sessiz gün yap", o gün çalışılmadıkça "Geri al"). Seriyi köprüler
+> ama sayıyı artırmaz; takvimde `TC.primarySoft` kalkan simgesi. Seri
+> rozetleri köprülü koşuyu sayar (yine yalnız aktif günleri), "çalışma
+> günü" rozetleri saymaz. O gün seri hatırlatması ve bildirim gelmez.
+> (2) **Sosyal kıyas yok:** yalnız kişisel rekorlar; lig/sıralama sonraya.
+> (3) **Hedef varsayılanları onaylandı** (10 dk → 50 XP). (4) Maskotun yol
+> ve cesaret kartında görünmesi (DESIGN-27) P0 onayıyla kabul edildi.
+
+> **DESIGN-30 (2026-11-22, motivasyon P2):** Gelişim › beceri haritasında
+> her becerinin sağında `PathLevelBadge`: **yol seviyesi** 0–4 (0 başlanmadı,
+> 1 ilk düğüm, 2 yolun yarısı, 3 final sınavı dahil tüm yol, 4 final
+> sınavı iki ayrı günde doğrulandı = `GateEvidence.consolidated`). Seviye
+> düşmez; "ustalık" ya da not diye adlandırılmaz (eğitimci onaylı yeterlik
+> ölçüsü değildir). Solma ayrı gösterilir: becerinin tekrar kartları
+> zamanı geldiyse rozette mercan nokta ve alt satırda "n kart tekrar
+> bekliyor" (`dueCountOf`, mevcut HLR-lite modeli). Koro içi meydan okuma
+> DESIGN-29 kararıyla (sosyal kıyas yok) yapılmadı.
+
 ## 1. Tek metafor: her ses bir kart
 
 Ses, uygulamanın her yerinde bir karttır. Ders bir deste, tur kart çekmek,

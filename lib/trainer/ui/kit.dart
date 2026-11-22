@@ -757,10 +757,14 @@ class BigButton extends StatefulWidget {
     this.icon,
     this.chevron = false,
     this.busy = false,
+    this.foreground,
   });
 
   final String label;
   final VoidCallback? onPressed;
+
+  /// Text and icon colour when lit; null picks it from the fill.
+  final Color? foreground;
 
   /// Null: yellow on a purple [HeroCard] ("Derse başla"), the purple
   /// primary everywhere else ("İleri", "Başlat").
@@ -793,9 +797,7 @@ class _BigButtonState extends State<BigButton> {
     final light = base.computeLuminance() > 0.35;
     final fg = !lit
         ? TC.muted
-        : light
-        ? TC.onSun
-        : Colors.white;
+        : widget.foreground ?? (light ? TC.onSun : Colors.white);
     void activate() {
       tapHaptic();
       widget.onPressed!();
@@ -874,6 +876,33 @@ class _BigButtonState extends State<BigButton> {
       ),
     );
   }
+}
+
+/// Sign in with Apple, drawn the way Apple's guidelines ask: black with
+/// white text on the light palette, white with black text on the dark one.
+/// The only place pure black/white is written by hand (brand rule, not a
+/// palette colour).
+class AppleSignInButton extends StatelessWidget {
+  const AppleSignInButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.busy = false,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) => BigButton(
+    label: label,
+    onPressed: onPressed,
+    busy: busy,
+    icon: Icons.apple,
+    color: TC.isDark ? Colors.white : Colors.black,
+    foreground: TC.isDark ? Colors.black : Colors.white,
+  );
 }
 
 class _Dots extends StatefulWidget {

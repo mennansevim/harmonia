@@ -79,6 +79,10 @@ varsayımdır, ilk ölçümlerle güncellenir.
         ayrımı olarak anlatılır; kısa tekrar eylemi “yanlışlar/misses” yerine
         “karışanlar/mix-ups” der. Puan/eşik değişmez; ürün geneli tarama ve
         gerçek öğrenci/eğitimci kabulü açık.
+  - [x] Tekrar kartı sonucu dilimi: zamanlama açıklaması kartı
+        “kaçırılan/missed” diye etiketlemez; “yeniden bakılacak/revisit” der.
+        Doğru sayısı ve HLR-lite zamanlaması değişmez; ürün geneli tarama ve
+        gerçek öğrenci/eğitimci kabulü açık.
 
 ## Faz G2 — Elde tutma (4–6 hafta)
 
@@ -139,8 +143,107 @@ varsayımdır, ilk ölçümlerle güncellenir.
 - **Rakipler:** Yousician, Vanido, Singing Carrots vb. "ders" konumunda;
   fark "skor + kimlik" konumlanması (bkz. [`COMPETITOR_RESEARCH.md`](./COMPETITOR_RESEARCH.md)).
 
+## 12 haftalık faz planı — açık kapı listesi (2026-11-22)
+
+Kullanıcının paylaştığı 6 fazlı plan ("Duolingo kadar sürükleyici, EarMaster
+kadar profesyonel, AI ile kişisel") mevcut kodla eşlendi. Fazların çoğu
+sıfırdan özellik değil, **açık kapı kapatma** işidir. Sıra büyüme
+kapılarına göre düzeltildi: doğruluk ve analitik başa alındı. `[x]` = kodda
+var (cihaz/insan kabulü ayrıca açık olabilir), `[ ]` = açık.
+
+**Kararlar (ADR-047, 2026-11-22):**
+
+- **İsim:** Vocalart kalır; "Harmonia / Harmonia Pro" kullanılmaz.
+- **Konum:** genel müzik eğitimi (kulak, ritim, hafıza, ses eşit). G0'daki
+  dar niş konum ana vaat değil; aralık testi + kart edinim kancası olarak
+  kalır.
+- **Premium:** derslerin devamı (ADR-042) + kişisel koçluk (pano,
+  karşılaştırma, AI açıklama, haftalık program).
+- **Deneme:** 7 gün, yalnız yıllıkta (ADR-043 ile aynı; G1'deki 3 gün /
+  $4.99 varsayımı geçersiz).
+- **Beceri ekseni:** panoda 4 eksen özeti. Kulak = beş dokunmalı eğitim
+  (ölçülmüş doğruluk); Ses = aralık testi göstergesi (mikrofon, cihazda
+  doğrulanmadı); Ritim/Hafıza = bugün yalnız pratik basamağı, "henüz
+  ölçülmüyor". Kaynaklar tek sayıda birleştirilmez.
+
+### F0 — Doğruluk ve ölçüm temeli (hafta 1–2, planda 12. haftadaydı)
+
+- [ ] Fiziksel cihazda (iPhone + en az 2 Android) pitch hatası ±20 cent
+      (G1 doğruluk kapısı; geçmezse yayın yok).
+- [ ] Analitik sağlayıcı (PostHog/Mixpanel) ve funnel: install → onboarding
+      → aralık testi → kart → paylaşım → deneme → ödeme. Şu an yalnız opt-in
+      yerel olay çekirdeği var, sağlayıcı/delivery yok.
+- [ ] Hata takibi (Sentry/Crashlytics) — şu an yok.
+
+### F1 — Eğitim ve ölçüm altyapısı (plan Faz 01)
+
+- [x] Beceri haritası + 0–4 yol seviyesi (DESIGN-30; eşikler taslak).
+- [x] Sonuç/gelişim geçmişi yerel kaydı (history store, DATA-03).
+- [ ] "Standart 0–100" yalnız ölçülmüş, geçerli denemeden; ölçülmeyen beceri
+      null/"bilinmiyor", mock/sentetik/diagnostic başarıya çevrilmez
+      (AGENTS kuralı). Tek sayı kaynağı/durumu silmemeli.
+- [ ] Tüm egzersizlerin (alkış ritmi, melodi yankısı, aralık) aynı sonuç
+      sözleşmesine bağlandığının denetimi.
+
+### F2 — Onboarding ve seviye belirleme (plan Faz 02)
+
+- [x] Hedef seçimi, onboarding akışı, 3 dokunmalı yerleştirme turu
+      (SHELL-03a).
+- [x] Hazır ekranından aralık testine birincil yol (GROWTH-03a).
+- [ ] Aralık testi onboarding'in ilk "aha" anı (G1; 60 sn kapısı açık).
+- [ ] Eğitimci onaylı seviye tanımı (SHELL-03b).
+- [ ] İlk 7 günlük kişisel plan (günlük plan var; 7 günlük görünüm yok).
+
+### F3 — Günlük eğitim döngüsü (plan Faz 03)
+
+- [x] Günlük XP hedefi, üç görev, seri sayfası, sessiz gün, rozetler
+      (DESIGN-28/29).
+- [x] Tekrar kartları HLR-lite, solma işareti (DESIGN-30).
+- [x] Maskot konumu/cesaret pozları, alkış rig'i (DESIGN-27, MASCOT-08).
+- [ ] 3 / 8 / 15 dakikalık seans seçimi (şu an günlük dakika hedefi var).
+- [ ] Zayıf beceriye göre otomatik egzersiz seçiminin denetimi ve testi.
+- [ ] Bütün katmanın simülatör/cihaz ve 2.0x yazı turu.
+
+### F4 — Gelişim takibi ve AI koç (plan Faz 04)
+
+- [x] Dört eksen özeti Gelişim'de; Kulak için bu hafta / geçen hafta farkı
+      (DESIGN-31). Ritim/Hafıza ölçüm kaydı yok, Ses gösterge.
+- [ ] Aylık karşılaştırma ve "30 günde +n yarım ton" grafiği (G2).
+- [ ] Ritim/hafıza turlarının doğru oranını mikrofon kaynağı olarak kaydetme
+      ("yalnız pratik" kuralını değiştirir; kullanıcı kararı).
+- [ ] Güçlü/zayıf yön **deterministik** hesaplanır; `gpt-4o-mini` yalnız
+      açıklama yazar, backend üzerinden (mobilde anahtar yok). Ücretli API
+      kullanıcı yetkisi ister.
+- [ ] Haftalık yeniden test "Sesin değişti mi?" (G2).
+
+### F5 — Premium ve gelir (plan Faz 05, G1 paywall ile birleşir)
+
+- [x] Satın alma altyapısı: `in_app_purchase`, `verify-subscription`,
+      `my_entitlement()`, Play void tombstone, ortam ayrımı (PAY-02a–e).
+- [x] Premium ders kilidi kodu (ADR-042), `gateEnabled`/`salesEnabled`
+      kapalı.
+- [x] Fiyat ve deneme kararı: aylık ₺99, yıllık ₺599,99, 7 gün deneme
+      yalnız yıllıkta (ADR-043, ADR-047). Global/USD fiyatı açık.
+- [ ] Mağaza ürünlerinin App Store Connect / Play Console'da açılması.
+- [ ] Kişisel koçluk katmanının Premium'a bağlanması (ADR-047).
+- [ ] Migration + pgTAP gerçek PostgreSQL'de, StoreKit/Play sandbox, deploy
+      (kullanıcı yetkisi).
+- [ ] Paywall'ın kart arkasına yerleşimi ve restore akışı cihazda.
+
+### F6 — Kalite ve yayın (plan Faz 06)
+
+- [ ] Paywall A/B altyapısı (F0 analitiği gerektirir).
+- [ ] Onboarding/ders tamamlama funnel ölçümü (F0'a bağlı).
+- [ ] Kademeli yayın (TestFlight → TR → global), mağaza görselleri ve ASO.
+- [ ] Paylaşım kartına doğrulanmış link + QR (domain, AASA/assetlinks).
+
+**Sonraki sürüm (2.0):** Konservatuvar akademisi, koro çalışma alanı 2.0,
+AI vokal koç 2.0, eğitmen/kurum platformu — G4 ve R4 kapıları geçilmeden
+başlamaz.
+
 ## Bir sonraki oturum
 
-1. G0 isim ve konumlandırma kararı → `DECISIONS.md`.
-2. Aralık testini onboarding'in ilk ekranına taşı.
-3. Paylaşım kartı (`RangeDial` tabanlı) prototipi.
+1. Simülatör/cihazda Gelişim panosu kontrolü; ritim/hafıza ölçüm kararı.
+2. F0: cihaz doğruluk ölçümü ve analitik sağlayıcı seçimi.
+3. Aralık testini onboarding'in ilk ekranına taşı.
+4. Paylaşım kartına doğrulanmış link + QR.

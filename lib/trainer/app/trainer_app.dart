@@ -390,10 +390,10 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
                   return Scaffold(
                     backgroundColor: TC.canvas,
                     body: Center(
-                      child: TrainerBadge(
-                        color: TC.primary,
-                        icon: Ic.music2,
-                        size: 84,
+                      child: Image.asset(
+                        LaunchSplash.stillAsset,
+                        width: LaunchSplash.birdSize,
+                        height: LaunchSplash.birdSize,
                       ),
                     ),
                   );

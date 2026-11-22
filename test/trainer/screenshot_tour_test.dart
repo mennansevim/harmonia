@@ -370,6 +370,19 @@ void main() {
     nav.popUntil((r) => r.isFirst);
     await tester.pump(const Duration(seconds: 1));
 
+    // Lesson lead above an identify question: the sound strip, the quiet
+    // Anlat/Söyle links and the answer grid (a new item, then a review).
+    final scaleNodes = trainerPaths[TrainerKind.scale]!.nodes;
+    for (final node in [
+      scaleNodes.firstWhere((n) => n.newItems.contains('harmonic_minor')),
+      scaleNodes.firstWhere((n) => n.newItems.isEmpty && n.items.length > 2),
+    ]) {
+      nav.push(MaterialPageRoute<void>(builder: (_) => LessonFlow(node: node)));
+      await shot('lesson_lead_${node.newItems.isEmpty ? 'review' : 'new'}');
+      nav.popUntil((r) => r.isFirst);
+      await tester.pump(const Duration(milliseconds: 600));
+    }
+
     // DESIGN-23: clap rhythm ready, count-in and a passed round.
     final ear = _TourEar();
     final rhythm = clapLadder.first;

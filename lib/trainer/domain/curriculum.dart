@@ -44,6 +44,21 @@ class TrainerPath {
   int get lessonCount => nodes.length;
   LessonNode byId(String id) => nodes.firstWhere((n) => n.id == id);
   int indexOf(String id) => nodes.indexWhere((n) => n.id == id);
+
+  /// 1-based stage ("Basamak") of node [id]: the checkpoints before it,
+  /// plus one. A checkpoint belongs to the stage it closes.
+  int stageOf(String id) =>
+      nodes
+          .take(indexOf(id))
+          .where((n) => n.kind == NodeKind.checkpoint)
+          .length +
+      1;
+
+  /// The nodes of [stage], its closing checkpoint included.
+  List<LessonNode> stageNodes(int stage) => [
+    for (final n in nodes)
+      if (stageOf(n.id) == stage) n,
+  ];
 }
 
 class IntroSlide {

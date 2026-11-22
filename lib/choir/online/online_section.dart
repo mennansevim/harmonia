@@ -314,10 +314,23 @@ class _CreateOnlineSheetState extends State<_CreateOnlineSheet> {
   }
 }
 
-/// Email → 6-digit code → signed in. Apple and Google sign-in join once the
-/// store/cloud accounts exist (ADR-041 Faz 0).
+/// How [SignInScreen] signs in.
+enum SignInMethod { email, apple }
+
+/// Email → 6-digit code → signed in, or the Apple ID sheet on iOS. Both
+/// pass the same birth-year gate and KVKK consent first (CONSENT-01).
+/// Google sign-in is not wired yet.
 class SignInScreen extends StatefulWidget {
-  const SignInScreen({super.key});
+  const SignInScreen({
+    super.key,
+    this.method = SignInMethod.email,
+    this.onAppleName,
+  });
+
+  final SignInMethod method;
+
+  /// Receives the given name Apple shares on the first sign-in.
+  final void Function(String name)? onAppleName;
   @override
   State<SignInScreen> createState() => _SignInScreenState();
 }
@@ -352,6 +365,56 @@ class _SignInScreenState extends State<SignInScreen> {
   /// Signed in: the birth year chosen before is declared, then a minor
   /// goes on to the parent step and an older account without a year to
   /// the year step (CONSENT-01). Everyone else returns where they were.
+  Future<void> _signInWithApple(OnlineChoirController online) async {
+    String? name;
+    await _go(() async => name = await online.backend.signInWithApple(), () {
+      // Closing Apple's sheet leaves the person here, signed out.
+      if (online.backend.userId == null) return;
+      final given = name;
+      if (given != null) widget.onAppleName?.call(given);
+      _afterSignIn();
+    });
+  }
+
+  Widget _consentBox(OnlineChoirController online, CT text) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Checkbox(
+            key: const Key('sign_in_consent'),
+            value: _consent,
+            onChanged: (v) => setState(() => _consent = v ?? false),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(text.consentText, style: TT.small),
+            ),
+          ),
+        ],
+      ),
+      TextLink(
+        text.privacyLink,
+        onTap: () => online.openUrl(Uri.parse(text.privacyUrl)),
+      ),
+    ],
+  );
+
+  Widget _apple(OnlineChoirController online, CT text) => ChoirPage(
+    title: text.appleTitle,
+    crumb: text.tabLabel,
+    subtitle: text.appleBody,
+    bottom: AppleSignInButton(
+      key: const Key('sign_in_apple'),
+      label: text.continueWithApple,
+      busy: _busy,
+      onPressed: _consent && !_busy ? () => _signInWithApple(online) : null,
+    ),
+    children: [_consentBox(online, text)],
+  );
+
   Future<void> _afterSignIn() async {
     final nav = Navigator.of(context);
     final consent = AccountConsentScope.read(context);
@@ -390,6 +453,7 @@ class _SignInScreenState extends State<SignInScreen> {
       }
     }
     final text = CT.of(context);
+    if (widget.method == SignInMethod.apple) return _apple(online, text);
     final email = _email.text.trim();
     final send = _emailShape.hasMatch(email) && _consent && !_busy
         ? () => _go(
@@ -437,26 +501,7 @@ class _SignInScreenState extends State<SignInScreen> {
             decoration: choirField(text.emailField),
           ),
           const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Checkbox(
-                key: const Key('sign_in_consent'),
-                value: _consent,
-                onChanged: (v) => setState(() => _consent = v ?? false),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text(text.consentText, style: TT.small),
-                ),
-              ),
-            ],
-          ),
-          TextLink(
-            text.privacyLink,
-            onTap: () => online.openUrl(Uri.parse(text.privacyUrl)),
-          ),
+          _consentBox(online, text),
         ] else ...[
           TextField(
             key: const Key('sign_in_code'),

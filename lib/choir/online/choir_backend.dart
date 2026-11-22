@@ -21,6 +21,12 @@ abstract interface class ChoirBackend {
   /// Signs in with the code from the mail.
   Future<void> verifyEmailCode(String email, String code);
 
+  /// Signs in with the Apple ID on this iPhone (native sheet, then the
+  /// server checks Apple's token). Returns the given name Apple shares on
+  /// the very first sign-in, or null. Closing the sheet signs no one in and
+  /// is not an error: [userId] simply stays null.
+  Future<String?> signInWithApple();
+
   Future<void> signOut();
 
   /// Deletes the account for good: the person's own recordings leave the

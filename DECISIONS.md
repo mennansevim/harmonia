@@ -540,3 +540,49 @@ sözleşme ve payload minimizasyonunu doğrular. Domain sahipliği, hosted dosya
 iOS entitlement, Android intent filter, mağaza kimliği, fiziksel tarama ve
 uygulama açılışı ayrı kabul kapılarıdır; bunlar olmadan GROWTH G1 link maddesi
 tamamlanmış sayılmaz.
+
+## ADR-047 — 12 haftalık faz planı kararları: Vocalart, genel müzik eğitimi, 4 eksen özeti
+
+**Tarih:** 2026-11-22 · **Durum:** kabul (kullanıcı soru kartında seçti);
+yalnız ürün yönü, kod değişmedi.
+
+**Kararlar:**
+
+1. **İsim:** Vocalart kalır (ADR-039). Paylaşılan plandaki "Harmonia /
+   Harmonia Pro" adları kullanılmaz; ücretli katman Premium adıyla kalır.
+2. **Konum:** genel müzik eğitimi — "Duolingo kadar sürükleyici, EarMaster
+   kadar profesyonel". Kulak, ritim, hafıza ve ses eşit ağırlıktadır.
+   GROWTH_ROADMAP G0'daki dar niş konum ("Find your voice type & expand your
+   range") ana vaat değildir; aralık testi ve paylaşım kartı edinim kancası
+   olarak kalır.
+3. **Premium:** iki değer birlikte — derslerin devamı (ADR-042 aynen) +
+   kişisel koçluk (gelişim panosu, haftalık/aylık karşılaştırma, AI
+   açıklamaları, haftalık kişisel program). Maskot karakterleri ayrı satılır
+   (MASCOT-09), Premium açmaz.
+4. **Deneme:** 7 gün, yalnız yıllıkta — ADR-043 ile aynı; GROWTH G1'deki
+   "3 gün / haftalık $4.99" varsayımı geçersiz.
+5. **Beceri ekseni:** kullanıcıya gelişim panosunda 4 eksen özeti
+   gösterilir; kayıt ve müfredat yapısı değişmez. **Düzeltme (aynı gün):**
+   ilk metin eşlemeyi eski `domain/models/exercise.dart` `Skill` listesinden
+   yazmıştı; canlı uygulama `TrainerKind { pitch, interval, chord, scale,
+   progression }` kullanır ve `TrainerKind.pitch` dokunmalı nota tanımadır
+   (kulak), şarkı söyleme değildir. Gerçek veri durumu:
+   - **Kulak:** beş eğitim (nota, aralık, akor, dizi, yürüyüş) — ölçülmüş
+     doğruluk (`itemStats`, `days[*].byTrainer`).
+   - **Ses:** yalnız aralık testi puanı (`rangeScores`, mikrofon) — ADR-045
+     gereği gösterge, F0 cihaz doğruluğu kapısı açık.
+   - **Ritim / Hafıza:** alkış, ritim yankısı, melodi yankısı yalnız
+     basamak tutar (`clapLevel`, `rhythmEchoLevel`, `melodyEchoLevel`);
+     tasarım gereği "pratik ilerlemesi", ölçüm değildir ve `passPercent`
+     kullanıcıya göre değişir. Bu eksenler ölçüm kaydı eklenene kadar
+     "henüz ölçülmüyor" gösterir.
+   Kaynaklar (dokunma, mikrofon, pratik basamağı) tek sayıda birleştirilmez.
+
+**Sınırlar ve riskler:** Genel konum Yousician, EarMaster, Simply Sing gibi
+oturmuş rakiplerle doğrudan yarışır; GROWTH riskler bölümündeki "skor +
+kimlik" farkı zayıflar, fark kişisel koçluk ve Türkçe/koro bağlamından
+gelmelidir. 4 eksen özeti yalnız ölçülmüş, geçerli denemelerden hesaplanır;
+bir eksenin alt becerisi ölçülmemişse eksen "bilinmiyor" kalır, iki alt
+becerinin ortalaması tek başına doğrulanmış başarı sayılmaz. Eksen eşlemesi
+eğitimci onayı almadı. AI açıklamaları backend üzerinden, ücretli API
+kullanıcı yetkisiyle açılır.

@@ -106,30 +106,32 @@ void main() {
     );
   });
 
-  test('iOS launch screen uses the Vocalart brand instead of Flutter art', () {
+  test('iOS launch screen shows the Vocalart guide bird, not Flutter art', () {
     final launch = read('ios/Runner/Base.lproj/LaunchScreen.storyboard');
     final background = read(
       'ios/Runner/Assets.xcassets/LaunchBackground.colorset/Contents.json',
     );
-    final brand = read(
-      'ios/Runner/Assets.xcassets/LaunchBrand.colorset/Contents.json',
-    );
-    final accent = read(
-      'ios/Runner/Assets.xcassets/LaunchAccent.colorset/Contents.json',
-    );
 
-    expect(launch, contains('text="Vocalart"'));
-    expect(launch, isNot(contains('image="LaunchImage"')));
+    // DESIGN-25: the bird the Flutter splash starts from, on the canvas of
+    // the light palette (dark appearance: the dark palette's canvas).
+    expect(launch, contains('image="LaunchImage"'));
     expect(launch, contains('name="LaunchBackground"'));
-    expect(launch, contains('name="LaunchBrand"'));
-    expect(launch, contains('name="LaunchAccent"'));
-    expect(background, contains('"red" : "0xF8"'));
-    expect(background, contains('"green" : "0xF5"'));
-    expect(background, contains('"blue" : "0xEF"'));
-    expect(brand, contains('"red" : "0x43"'));
-    expect(brand, contains('"red" : "0xF8"'));
-    expect(accent, contains('"red" : "0xD9"'));
-    expect(RegExp('"appearance" : "luminosity"').allMatches(brand).length, 1);
+    expect(launch, contains('constant="200"'));
+    for (final scale in ['', '@2x', '@3x']) {
+      final image = File(
+        'ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage$scale.png',
+      );
+      // Flutter's template image is a 68-byte blank.
+      expect(image.lengthSync(), greaterThan(10000));
+    }
+    expect(background, contains('"red" : "0xF5"'));
+    expect(background, contains('"green" : "0xF9"'));
+    expect(background, contains('"blue" : "0xFC"'));
+    expect(background, contains('"red" : "0x0E"'));
+    expect(
+      RegExp('"appearance" : "luminosity"').allMatches(background).length,
+      1,
+    );
   });
 
   test('Android launch surfaces use the explicit Vocalart brand icon', () {
@@ -141,7 +143,7 @@ void main() {
       'android/app/src/main/res/drawable-v21/launch_background.xml',
     );
 
-    expect(colors, contains('<color name="launch_background">#F8F5EF</color>'));
+    expect(colors, contains('<color name="launch_background">#F5F9FC</color>'));
     for (final launch in [legacy, legacyV21]) {
       expect(launch, contains('@color/launch_background'));
       expect(launch, contains('@mipmap/ic_launcher_foreground'));

@@ -7,6 +7,7 @@ import '../practice/practice_setup.dart';
 import '../state/trainer_store.dart';
 import '../stats/stats_tab.dart';
 import '../ui/kit.dart';
+import '../ui/mascot_catalog.dart';
 import '../ui/motion.dart';
 import 'lesson_flow.dart';
 import '../../domain/lang.dart';
@@ -27,6 +28,19 @@ class SkillScreen extends StatefulWidget {
 
 class _SkillScreenState extends State<SkillScreen> {
   TrainerKind get kind => widget.trainer;
+
+  /// DESIGN-27: "BASAMAK 2 · 3 / 8 DERS", the stage of [next] and how many
+  /// of its stops are done (its checkpoint included).
+  String _stageLine(TrainerStore store, LessonNode next) {
+    final path = trainerPaths[kind]!;
+    final stage = path.stageOf(next.id);
+    final nodes = path.stageNodes(stage);
+    final done = nodes.where((n) => store.progressOf(n.id) != null).length;
+    return tr(
+      'BASAMAK $stage · $done / ${nodes.length} DERS',
+      'STAGE $stage · $done / ${nodes.length} LESSONS',
+    );
+  }
 
   Future<void> _open(LessonNode node) async {
     await Navigator.of(
@@ -131,6 +145,7 @@ class _SkillScreenState extends State<SkillScreen> {
                   const SizedBox(height: 26),
                   _Summary(
                     kind: kind,
+                    stageLine: next == null ? null : _stageLine(store, next),
                     mastery: store.mastery(kind),
                     done: done,
                     total: path.lessonCount,
@@ -172,6 +187,7 @@ class _SkillScreenState extends State<SkillScreen> {
 class _Summary extends StatelessWidget {
   const _Summary({
     required this.kind,
+    required this.stageLine,
     required this.mastery,
     required this.done,
     required this.total,
@@ -179,6 +195,9 @@ class _Summary extends StatelessWidget {
     required this.onNext,
   });
   final TrainerKind kind;
+
+  /// Where the next lesson sits; null once every lesson is done.
+  final String? stageLine;
   final double mastery;
   final int done;
   final int total;
@@ -192,7 +211,10 @@ class _Summary extends StatelessWidget {
         Text(
           next == null
               ? tr('TÜM DERSLER TAMAM', 'ALL LESSONS DONE')
-              : tr('SIRADAKİ DERS', 'NEXT LESSON'),
+              : stageLine == null
+              ? tr('SIRADAKİ DERS', 'NEXT LESSON')
+              : tr('SIRADAKİ DERS · $stageLine', 'NEXT LESSON · $stageLine'),
+          key: const Key('skill_stage_line'),
           style: TT.heroCaps,
         ),
         const SizedBox(height: 14),
@@ -359,7 +381,7 @@ class _PathNode extends StatelessWidget {
         ? tr('Açık', 'Open')
         // Locked by order: say what the lesson brings, not the rule again.
         : node.subtitle;
-    return Padding(
+    final row = Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Semantics(
         button: open || proLocked,
@@ -432,6 +454,45 @@ class _PathNode extends StatelessWidget {
           ),
         ),
       ),
+    );
+    if (!current) return row;
+    // DESIGN-27: the learner's place on the list, with the helper beside
+    // it (the row's own label already says "sıradaki ders" to readers).
+    final helper = mascotEnabled(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 4),
+          child: Row(
+            children: [
+              if (helper) ...[
+                const MascotView(MascotState.lessonStart, size: 40),
+                const SizedBox(width: 6),
+              ],
+              ExcludeSemantics(
+                child: Container(
+                  key: const Key('path_here'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: TC.primarySoft,
+                    border: Border.all(color: TC.primary),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    tr('BURADASIN', 'YOU ARE HERE'),
+                    style: TT.caps.copyWith(color: TC.primary),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        row,
+      ],
     );
   }
 }

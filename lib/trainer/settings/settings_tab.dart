@@ -1,3 +1,4 @@
+import '../domain/daily_goals.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -19,7 +20,9 @@ import '../stats/stats_tab.dart';
 import '../ui/kit.dart';
 import '../ui/round_streak.dart';
 import '../prepare/mic_check_screen.dart';
+import 'mascot_picker_screen.dart';
 import 'membership_screen.dart';
+import '../ui/mascot_characters.dart';
 import '../../domain/audio/mic_check.dart';
 import '../../domain/lang.dart';
 
@@ -370,6 +373,22 @@ class SettingsTab extends StatelessWidget {
                     ),
                   ),
                   _Item(
+                    key: const Key('settings_xp_goal'),
+                    icon: Ic.target,
+                    title: tr('Günlük XP hedefi', 'Daily XP goal'),
+                    value: '${store.dailyXpGoal} XP',
+                    onTap: () => _pick<int>(
+                      context,
+                      tr('Günlük XP hedefi', 'Daily XP goal'),
+                      dailyXpGoalChoices,
+                      store.dailyXpGoal,
+                      (g) => '$g XP',
+                      (g) => store
+                        ..dailyXpGoalOverride = g
+                        ..save(),
+                    ),
+                  ),
+                  _Item(
                     key: const Key('settings_pass_percent'),
                     icon: Ic.percent,
                     title: tr('Başarı ölçüsü', 'Success bar'),
@@ -510,6 +529,24 @@ class SettingsTab extends StatelessWidget {
                       ..showMascot = v
                       ..save(),
                   ),
+                  if (store.showMascot)
+                    _Item(
+                      key: const Key('settings_mascot_pick'),
+                      icon: Ic.smile,
+                      title: tr('Maskot karakteri', 'Mascot character'),
+                      value: () {
+                        final c = resolveMascot(
+                          store.mascotId,
+                          store.ownedMascots,
+                        );
+                        return tr(c.nameTr, c.nameEn);
+                      }(),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const MascotPickerScreen(),
+                        ),
+                      ),
+                    ),
                   _Toggle(
                     icon: Ic.keyboard,
                     title: tr('Klavye', 'Keyboard'),

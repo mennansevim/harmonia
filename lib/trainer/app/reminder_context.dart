@@ -23,7 +23,8 @@ ReminderContext reminderContextFor(
     chosenMinute: chosenMinute,
     dueCards: store.dueReview.length,
     streak: store.streak,
-    practicedToday: store.practicedToday,
+    // A quiet day (DESIGN-29) is rest on purpose: no reminder today.
+    practicedToday: store.practicedToday || store.quietToday,
     lastPractice: store.lastPracticeDay,
     choirDue: due?.$2.dueAt?.toLocal(),
     choirTitle: due?.$2.title,

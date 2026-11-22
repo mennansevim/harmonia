@@ -1,3 +1,4 @@
+import 'daily_goal.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -94,7 +95,8 @@ class _HomeShellState extends State<HomeShell> {
       );
     }
     final streak = store.streak;
-    if (streak > 0 && !store.practicedToday) {
+    // A quiet day is rest on purpose: no nudge (DESIGN-29).
+    if (streak > 0 && !store.practicedToday && !store.quietToday) {
       return GuideNotice(
         'streak-$day',
         tr(
@@ -799,6 +801,11 @@ class _PlayTabState extends State<PlayTab> {
               ],
               const SizedBox(height: 16),
               _DailyRoute(store: store, onBegin: _beginToday),
+              // DESIGN-28: goal ring and quests, with the chips (D2).
+              if (store.activeDayCount > 0) ...[
+                const SizedBox(height: 14),
+                DailyGoalCard(store: store),
+              ],
               if (reminderNudgeDue(store)) const _ReminderNudge(),
               const SizedBox(height: 18),
               _SectionHeading(

@@ -85,6 +85,23 @@ class FakeChoirBackend implements ChoirBackend {
     _changes.add(_user);
   }
 
+  /// What the next Apple sheet does: a given name signs in, null closes
+  /// the sheet without signing in.
+  String? appleAnswer = 'Ada';
+  int appleCalls = 0;
+
+  @override
+  Future<String?> signInWithApple() async {
+    appleCalls++;
+    if (offline) throw const ChoirBackendException(BackendProblem.offline);
+    final name = appleAnswer;
+    if (name == null) return null;
+    _user = 'apple:${name.toLowerCase()}';
+    _email = '${name.toLowerCase()}@privaterelay.appleid.com';
+    _changes.add(_user);
+    return name;
+  }
+
   @override
   Future<void> signOut() async {
     _user = null;

@@ -17,6 +17,7 @@ import '../app/scope.dart';
 import '../audio/trainer_audio.dart';
 import '../domain/music.dart';
 import '../domain/trainers.dart';
+import '../ui/first_time_tip.dart';
 import '../ui/kit.dart';
 import '../ui/motion.dart';
 import '../ui/round_streak.dart';
@@ -447,11 +448,26 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
                             ),
                           ),
                           const SizedBox(height: 6),
-                          Text(
-                            _subtitle(phase, outcome, calibrationFailed),
-                            textAlign: TextAlign.center,
-                            style: TT.small,
-                          ),
+                          // The idle how-to is shown once, in a "Biliyor
+                          // musunuz?" box; live phase lines stay as text.
+                          if (phase == SingleToneSessionPhase.idle &&
+                              outcome == null &&
+                              !calibrationFailed)
+                            FirstTimeTip(
+                              id: 'echo',
+                              padding: const EdgeInsets.only(top: 4),
+                              text: _subtitle(
+                                phase,
+                                outcome,
+                                calibrationFailed,
+                              ),
+                            )
+                          else
+                            Text(
+                              _subtitle(phase, outcome, calibrationFailed),
+                              textAlign: TextAlign.center,
+                              style: TT.small,
+                            ),
                         ],
                         if (outcome != null) ..._comparison(outcome),
                       ],

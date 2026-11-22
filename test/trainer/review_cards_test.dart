@@ -285,7 +285,42 @@ void main() {
     );
     await settle(tester);
     expect(find.text('1 kartın 1 tanesini hatırladın'), findsOneWidget);
+    expect(
+      find.textContaining('yeniden bakacağın kart daha sık gelir'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('kaçırdığın'), findsNothing);
     expect(find.text('Sonraki: bugün'), findsNothing);
     expect(find.textContaining('Sonraki:'), findsOneWidget);
+  });
+
+  testWidgets('the English result uses revisit language, not missed', (
+    tester,
+  ) async {
+    final store = TrainerStore(
+      MemoryTrainerPersistence({
+        'onboardingDone': true,
+        'setupDone': true,
+        'language': 'en',
+      }),
+      clock: () => t0,
+    );
+    await store.load();
+    store.recordAnswer(TrainerKind.interval, 'M3', true);
+    final q = reviewQuestions(store, const [ReviewCard('interval', 'M3', 0.3)]);
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+    Navigator.of(tester.element(find.byType(Scaffold).first)).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            ReviewEnd(summary: QuizSummary([AnswerRecord(q.single, true)])),
+      ),
+    );
+    await settle(tester);
+    expect(
+      find.textContaining('cards to revisit come back sooner'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('missed ones'), findsNothing);
   });
 }
