@@ -1,0 +1,49 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-11-22T17:10:00Z"},
+  "title": "Vocalart Eğitim Ekranları Önerisi",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 880, "h": 844, "title": "0 · Ortak egzersiz iskeleti"},
+    "RitimTekrari_SiraSende.dc.html": {"x": 960, "y": 0, "w": 390, "h": 844, "title": "1a · Ritim tekrarı — sıra sende"},
+    "RitimTekrari_Sonuc.dc.html": {"x": 1430, "y": 0, "w": 390, "h": 844, "title": "1b · Ritim tekrarı — sonuç"},
+    "Alkis_Say.dc.html": {"x": 1900, "y": 0, "w": 390, "h": 844, "title": "2a · Alkışla ritim — say"},
+    "Alkis_Sonuc.dc.html": {"x": 2370, "y": 0, "w": 390, "h": 844, "title": "2b · Alkışla ritim — sonuç"},
+    "RitimDiktesi.dc.html": {"x": 0, "y": 1290, "w": 390, "h": 844, "title": "3 · Ritim diktesi"},
+    "EzgiDiktesi.dc.html": {"x": 470, "y": 1290, "w": 390, "h": 844, "title": "4 · Ezgi diktesi"},
+    "YonA_RitimSeridi.dc.html": {"x": 0, "y": 2640, "w": 390, "h": 844, "title": "Yön A · Ritim şeridi"},
+    "YonB_Koc.dc.html": {"x": 470, "y": 2640, "w": 390, "h": 844, "title": "Yön B · Koç ve alışkanlık"},
+    "YonC_NotaHece.dc.html": {"x": 940, "y": 2640, "w": 390, "h": 844, "title": "Yön C · Nota ve hece"},
+    "Karma_1_Hecele.dc.html": {"x": 0, "y": 3990, "w": 390, "h": 844, "title": "C+A · 1 Hecele", "is_interactive": true},
+    "Karma_2_Alkisla.dc.html": {"x": 470, "y": 3990, "w": 390, "h": 844, "title": "C+A · 2 Alkışla", "is_interactive": true},
+    "Karma_3_Sonuc.dc.html": {"x": 940, "y": 3990, "w": 390, "h": 844, "title": "C+A · 3 Sonuç", "is_interactive": true}
+  },
+  "order": [
+    "Main.dc.html",
+    "RitimTekrari_SiraSende.dc.html",
+    "RitimTekrari_Sonuc.dc.html",
+    "Alkis_Say.dc.html",
+    "Alkis_Sonuc.dc.html",
+    "RitimDiktesi.dc.html",
+    "EzgiDiktesi.dc.html",
+    "YonA_RitimSeridi.dc.html",
+    "YonB_Koc.dc.html",
+    "YonC_NotaHece.dc.html",
+    "Karma_1_Hecele.dc.html",
+    "Karma_2_Alkisla.dc.html",
+    "Karma_3_Sonuc.dc.html"
+  ],
+  "notes": {
+    "t1": {"x": 0, "y": -300, "text": "Ritim · alkış · tempo", "kind": "title1", "maxW": 2760},
+    "t3": {"x": 0, "y": 2380, "text": "3 alternatif yön (2026 UX skill kurallarıyla)", "kind": "title1", "maxW": 1840},
+    "n_skill": {"x": 1420, "y": 2640, "w": 420, "size": "m", "fill": "teal", "text": "Uygulanan skill kuralları\n\nfrontend-design (Anthropic): cesaret tek yerde, gerisi sessiz; tek düzenlenmiş hareket anı; büyük harf etiket ve ‘·’ ile dizilmiş meta yok; özdeş kart yığını yok.\n\nemil-design-eng: basışta scale(.97) / 160 ms ease-out; yalnız transform+opacity; 300 ms altı; reduced-motion’da hareket kalkar, renk kalır; değişen sayılar tabular-nums.\n\nImpeccable: kart içinde kart yok; renkli zemin üstünde gri metin yok; her başlığın üstünde ikon karesi yok.\n\nUI/UX Pro Max kontrol listesi: emoji ikon yok, 4.5:1 kontrast, durum yalnız renkle değil şekille de anlatılır, 375 px’te taşma yok."},
+    "t4": {"x": 0, "y": 3730, "text": "Seçilen yön: C + A akışı", "kind": "title1", "maxW": 1840},
+    "n_karma": {"x": 1420, "y": 3990, "w": 420, "size": "m", "fill": "green", "text": "C + A akışı\n\n1 Hecele: nota + ‘ta ta ti-ti ta’, metronomla birlikte sesli.\n2 Alkışla: aynı notalar şeritte aşağı akar; nota başları şerit notası olur, heceler yanında yazar. Tek cesur alan şerit.\n3 Sonuç: notanın altında her vuruşun durumu (şekil + renk) ve ölçümden üretilen tek şablon ipucu (B’den).\n\nSınırlar: tolerans/eşik mevcut kodla aynı; ipucu metni deterministik şablon, AI değil; ms değerleri örnek veri. Tempo seçimi (60/80) yeni özellik, ürün kararı ister.\n\nPlay ile 3 ekran birbirine bağlı."},
+    "t2": {"x": 0, "y": 1010, "text": "Dikte + diğer eğitim ekranları", "kind": "title1", "maxW": 2760},
+    "n_genel": {"x": 960, "y": 1290, "w": 400, "size": "m", "fill": "blue", "text": "GENEL SORUNLAR (mevcut ekranlar)\n\n• 3 farklı başlık kalıbı: geri+küçük etiket, X+‘Puansız’ (mor eski tema), büyük başlık.\n• Üstteki ilerleme çubuğu bazen seviye, bazen tur, bazen hiçbir şey anlatmıyor.\n• Taslak/tıbbi uyarı metinleri ekranın en görünür metni; asıl yönerge kayboluyor.\n• Dikte ekranlarında ‘Dinle’ bir buton değil, düz metin.\n• Alt yarı boş (ritim tekrarı, dikteler); birincil eylem bazen sabit değil.\n• ‘Biliyor musunuz?’ kartı bilgi değil yönerge taşıyor."},
+    "n_diger1": {"x": 1440, "y": 1290, "w": 400, "size": "m", "fill": "orange", "text": "NEFES · ISINMA · DİNLE-SÖYLE\n\n• Nefes: iyi. ‘Nefesi atla’ ikincil buton limon tonunda, birincil gibi duruyor → düz metin bağlantı. Uyarı → ‘i’ sayfası.\n• Ses ısınması: 3 eşit kart + 3 aynı buton; sıra/ilerleme yok. → Adım adım akış (1/3), her adımda mini piyano-rulo önizleme, ‘Taslak’ başlıkta tek rozet.\n• Dinle ve söyle: eski mor tema + X ile kapanış; iki eşit CTA sırayı anlatmıyor. → Ortak iskelete taşı; ‘Ortamı ölç’ otomatik ilk adım olsun, tek birincil buton."},
+    "n_diger2": {"x": 1920, "y": 1290, "w": 400, "size": "m", "fill": "orange", "text": "EZGİ TEKRARI · KAÇ SES · ARALIK · KONSERVATUVAR\n\n• Ezgi tekrarı: piyano-rulo iyi. ‘Re ♭ 4’ boşluklu yazım → ‘Re♭4’. Söylerken canlı perde izi aynı rulo üstüne bindirilsin.\n• Kaç ses: güçlü. Dinleme sayacı + cevap sonrası çal-karşılaştır eklenebilir. Akor kayıtları gelene kadar kapalı kalır.\n• Ses aralığı: iyi; 2 güven notu tek satır + ‘i’.\n• Konservatuvar: ‘Denemeyi bitir’ 4. kartın üstüne biniyor; birincil buton ‘Başla: Tek ses’ olmalı. 2–4 ‘KAYIT BEKLENİYOR’ olarak kalır."}
+  },
+  "designSystems": []
+}

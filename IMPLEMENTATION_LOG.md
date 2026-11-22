@@ -8014,3 +8014,42 @@ sunucu tarafı değişmedi, yeni migration yok.
 - `range_ladder_test`: ara sayfa adımları kaldırıldı; tutulan şarkıcı testinde
   rahat ses bırakılarak merdiven başlatılıyor. Tam kapı geçti (2110 + 9 skip).
   Cihazda mikrofonla denenmedi.
+
+## 2026-11-22 — DESIGN-19a Ritim tekrarı: ortak egzersiz iskeleti
+
+- Kaynak: `design-exports/egitim-oneri-2026-11-22/` tuvali; kullanıcı yalnız
+  “0 · Ortak iskelet”, “1a · Ritim tekrarı — sıra sende”, “1b · sonuç”
+  tasarımlarını onayladı. Diğer öneriler (alkış, dikte, C+A akışı) uygulanmadı.
+- `lib/trainer/ui/exercise_header.dart` (yeni): `ExerciseHeader`,
+  `ExerciseChip` (warn/warnSoft ve primaryDeep/primarySoft; ilk denemede
+  amber `Tag` 3.28:1 ile a11y testini kırdı), `showExerciseInfoSheet`.
+  `TopBar` değiştirilmedi; iskelet şimdilik yalnız `RhythmImitationScreen`'de.
+- Taslak uyarısı: proje kuralı gereği görünür kaldı (“Taslak, eğitimci onayı
+  bekliyor” çipi, `rhythm_draft_label`); desen açıklaması sahne kartında
+  ayrı satır. Bilgi sayfası ek açıklamaları taşır, zorunlu durumu gizlemez.
+- `RhythmTrack.beatMs` (isteğe bağlı): referans 0 ms'de vuruş 0 iken
+  vuruş çizgileri ve dönüşümlü gölge; ≤4 vuruşta 1–4 numarası. Hedefli
+  segmentte (yeniden tabanlı) çizilmez. Yargılamaya katılmaz; alkış ekranı
+  parametresiz kullanmaya devam eder.
+- Dokunma alanı: beyaz, aktifken limon çerçeve, yükseklik ekranın %17'si
+  (132–176; simülatörde %22 canlı sapma çipini kesti, düşürüldü). `Listener.onPointerDown` → `registerTap(timeStamp)`, opaque
+  hit test, anahtar ve Semantics ipucu aynen. Canlı sayaç alana taşındı;
+  dokunurken başlık “Sıra sende”.
+- Sonuç: sayaçlarda daire/elmas/halka şekli; `_BeatList` (“Vuruş vuruş”)
+  analizcinin verdict'lerinden erken/geç/eksik/fazla satırları ve zamanında
+  vuruşların tek satırı. Eşikler, özet metni, birincil eylem önceliği
+  (sonraki seviye → sonraki adım → tekrar) değişmedi.
+- Bilinçli olarak eklenmeyenler: Yavaş/Normal tempo (ms toleransının anlamını
+  değiştirir), “4/4” ölçü etiketi (desende ölçü alanı yok), tur çubuğu
+  (denetleyicide tur kavramı yok), ilk açılışta kendiliğinden açılan sayfa.
+- Testler: `rhythm_imitation_screen_test` seviye metni “SEVİYE” → “Seviye”
+  (yalnız kopya). Tam kalite kapısı geçti (2215 + 10 skip); yükseklik
+  düzeltmesinden sonra format/analiz temiz, hedefli 9 test geçti.
+- Simülatör (iPhone 17, iOS 27, debug): başlık, taslak çipi, numaralı
+  ızgara, dinleme sırasında yanan vuruşlar, dokunma durumu (canlı sapma),
+  sonuç (şekilli sayaçlar, “Vuruş vuruş”) ve bilgi sayfası görüldü. Araç
+  dokunuşları gerçek ritim değildi; fiziksel cihaz, ses gecikmesi ve insan
+  zamanlaması denenmedi.
+- Disk dolu (ENOSPC) olduğu için `build/` silindi; 1.0.35+35
+  `build/ios/ipa/Vocalart.ipa` taşınamadan silindi (yüklenmemişti, SHA-256
+  yukarıdaki IPA kaydında). Gerekirse yeniden derlenmeli.

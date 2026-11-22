@@ -1,5 +1,18 @@
 # Resonia — Current Roadmap
 
+**2026-11-22 — DESIGN-19a Ritim tekrarı yeni iskelet (onaylı tasarım 0+1a+1b):**
+`ExerciseHeader` (geri, kategori + ad, “i” bilgi sayfası, seviye çubuğu,
+kontrastı geçen durum çipleri); taslak uyarısı görünür çipte kaldı, uzun
+açıklama sayfada. Sahne kartı + `RhythmTrack.beatMs` ile vuruş ızgarası
+(≤4 vuruşta numaralı; yalnız görüntü). Büyük dokunma alanı (ölçüm yolu
+değişmedi), sonuçta şekilli sayaçlar ve “Vuruş vuruş” listesi. Tolerans,
+birincil eylem sırası, dinleme sayacı değişmedi. Tam kapı **2215 + 10 skip**;
+simülatörde (iPhone 17, iOS 27) dinle/dokun/sonuç/bilgi sayfası görüldü.
+Not: disk doluluğu yüzünden 1.0.35 IPA dosyası silindi (yüklenmemişti).
+**Açık:** fiziksel cihaz ve gerçek ritim zamanlaması; iskeletin diğer egzersizlere taşınması;
+tasarımdaki tempo (Yavaş/Normal), ölçü etiketi ve tur çubuğu bilinçli olarak
+eklenmedi (ürün/rubrik kararı gerekir).
+
 **2026-11-22 — Uygulama içi paket (A–D) + ThinkingOrbs:** tek ses kartında
 cent'li geri bildirim; melodi yankısında "Kaydını dinle"; Nota Eğitimi serbest
 çalışmasında kadanslı derece modu; ADR-049 kodu (alkış → Ritim, melodi →

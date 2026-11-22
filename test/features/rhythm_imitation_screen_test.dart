@@ -264,7 +264,7 @@ void main() {
         ),
       ),
     );
-    expect(find.textContaining('SEVİYE 1/20'), findsOneWidget);
+    expect(find.textContaining('Seviye 1/20'), findsOneWidget);
     expect(find.byKey(const Key('rhythm_track')), findsOneWidget);
     await tester.tap(find.byKey(const Key('rhythm_listen')));
     await tester.pump();
@@ -286,7 +286,7 @@ void main() {
     player.end = Completer();
     await tester.tap(find.byKey(const Key('rhythm_next_level')));
     await tester.pump();
-    expect(find.textContaining('SEVİYE 2/20'), findsOneWidget);
+    expect(find.textContaining('Seviye 2/20'), findsOneWidget);
     expect(find.text('Dinle… (dokunuşlar değerlendirilmez)'), findsOneWidget);
     player.end.complete();
     await tester.pump();
@@ -301,7 +301,7 @@ void main() {
         ),
       ),
     );
-    expect(find.textContaining('SEVİYE 20/20'), findsOneWidget);
+    expect(find.textContaining('Seviye 20/20'), findsOneWidget);
     expect(find.byKey(const Key('rhythm_blind')), findsOneWidget);
     expect(find.byKey(const Key('rhythm_track')), findsNothing);
   });

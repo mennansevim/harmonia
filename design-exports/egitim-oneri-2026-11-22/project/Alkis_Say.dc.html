@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Alkışla ritim — say</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Manrope:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2A5FAE}a:hover{color:#1C467F}
+@keyframes beat{0%{transform:scale(1)}12%{transform:scale(1.06)}40%{transform:scale(1)}}
+@keyframes halo{0%{transform:scale(.85);opacity:.5}100%{transform:scale(1.25);opacity:0}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F4F7FB; font-family: Inter, sans-serif; color: #14213D; padding: 24px 20px 20px; display: flex; flex-direction: column; gap: 14px">
+
+  <div style="display: flex; align-items: center; gap: 10px">
+    <button aria-label="Geri" style="width: 40px; height: 40px; border-radius: 20px; border: 1px solid #E2E9F1; background: #fff; display: flex; align-items: center; justify-content: center; padding: 0">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#14213D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+    </button>
+    <div style="flex-grow: 1; display: flex; flex-direction: column">
+      <span style="font-size: 11px; font-weight: 700; letter-spacing: 1px; color: #55667C">KULAK · RİTİM</span>
+      <span style="font-family: Manrope, sans-serif; font-weight: 800; font-size: 18px">Alkışla ritim</span>
+    </div>
+    <button aria-label="Alkış görünümü" style="width: 40px; height: 40px; border-radius: 20px; border: 1px solid #E2E9F1; background: #fff; display: flex; align-items: center; justify-content: center; padding: 0">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2A5FAE" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9l-4.7 1.8L12 15.5l-1.8-4.7L5.5 9l4.7-1.3z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>
+    </button>
+    <button aria-label="Bilgi ve uyarılar" style="width: 40px; height: 40px; border-radius: 20px; border: 1px solid #E2E9F1; background: #fff; display: flex; align-items: center; justify-content: center; padding: 0">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2A5FAE" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>
+    </button>
+  </div>
+
+  <div style="display: flex; gap: 6px; align-items: center">
+    <span style="font-size: 12px; font-weight: 700; color: #1C467F; background: #E4F0FC; padding: 4px 10px; border-radius: 999px">Seviye 1/12 · Batı müziği</span>
+    <span style="font-size: 12px; font-weight: 600; color: #8A6400; background: #FFF1D6; padding: 4px 10px; border-radius: 999px">Taslak</span>
+  </div>
+
+  <div style="display: flex; align-items: center; gap: 6px">
+    <div style="flex: 1; display: flex; flex-direction: column; gap: 6px">
+      <div style="height: 6px; border-radius: 3px; background: #1E7A4F"></div>
+      <span style="font-size: 12px; font-weight: 700; color: #1E7A4F; display: flex; align-items: center; gap: 4px">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#1E7A4F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Dinle</span>
+    </div>
+    <div style="flex: 1; display: flex; flex-direction: column; gap: 6px">
+      <div style="height: 6px; border-radius: 3px; background: linear-gradient(90deg,#2A5FAE 50%,#C9DAEE 50%)"></div>
+      <span style="font-size: 12px; font-weight: 800; color: #2A5FAE">Say</span>
+    </div>
+    <div style="flex: 1; display: flex; flex-direction: column; gap: 6px">
+      <div style="height: 6px; border-radius: 3px; background: #C9DAEE"></div>
+      <span style="font-size: 12px; font-weight: 600; color: #55667C">Alkışla</span>
+    </div>
+  </div>
+
+  <div style="text-align: center; margin-top: 4px">
+    <div style="font-family: Manrope, sans-serif; font-weight: 800; font-size: 24px">Dört dörtlük</div>
+    <div style="font-size: 13px; color: #55667C; margin-top: 2px">4 alkış · 80 BPM</div>
+  </div>
+
+  <div style="flex-grow: 1; display: flex; align-items: center; justify-content: center; position: relative">
+    <span style="position: absolute; width: 250px; height: 250px; border-radius: 125px; border: 3px solid #2A5FAE; animation: halo .75s ease-out infinite" aria-hidden="true"></span>
+    <div style="position: relative; width: 260px; height: 260px; animation: beat .75s ease-out infinite">
+      <svg width="260" height="260" viewBox="0 0 260 260" role="img" aria-label="Dört vuruşluk halka, ikinci vuruş yanıyor" style="position: absolute; inset: 0; transform: rotate(-90deg)">
+        <circle cx="130" cy="130" r="112" fill="none" stroke="#2A5FAE" stroke-width="18" stroke-linecap="round" stroke-dasharray="156 548" stroke-dashoffset="-8"/>
+        <circle cx="130" cy="130" r="112" fill="none" stroke="#2A5FAE" stroke-width="18" stroke-linecap="round" stroke-dasharray="156 548" stroke-dashoffset="-184"/>
+        <circle cx="130" cy="130" r="112" fill="none" stroke="#DCE6F2" stroke-width="18" stroke-linecap="round" stroke-dasharray="156 548" stroke-dashoffset="-360"/>
+        <circle cx="130" cy="130" r="112" fill="none" stroke="#DCE6F2" stroke-width="18" stroke-linecap="round" stroke-dasharray="156 548" stroke-dashoffset="-536"/>
+      </svg>
+      <div style="position: absolute; inset: 40px; border-radius: 999px; background: #fff; box-shadow: 0 10px 30px rgba(42,95,174,.15); display: flex; flex-direction: column; align-items: center; justify-content: center">
+        <span style="font-family: Manrope, sans-serif; font-weight: 800; font-size: 84px; line-height: 1; color: #2A5FAE">2</span>
+        <span style="font-size: 14px; font-weight: 600; color: #55667C; margin-top: 6px">Tempoyu tut…</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="background: #fff; border: 1px solid #E2E9F1; border-radius: 18px; padding: 12px 14px; display: flex; align-items: center; gap: 10px">
+    <div style="width: 36px; height: 36px; border-radius: 18px; background: #EEF8D9; display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3F7A1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+    </div>
+    <div style="flex-grow: 1">
+      <div style="font-size: 14px; font-weight: 700">4’ten sonra sıra sende</div>
+      <div style="font-size: 12px; color: #55667C">Mikrofon “4”te açılır; sayarken alkışlama.</div>
+    </div>
+    <div style="display: flex; gap: 3px; align-items: flex-end; height: 22px" aria-hidden="true">
+      <span style="width: 4px; height: 6px; border-radius: 2px; background: #C9DAEE"></span>
+      <span style="width: 4px; height: 6px; border-radius: 2px; background: #C9DAEE"></span>
+      <span style="width: 4px; height: 6px; border-radius: 2px; background: #C9DAEE"></span>
+      <span style="width: 4px; height: 6px; border-radius: 2px; background: #C9DAEE"></span>
+    </div>
+  </div>
+
+  <button style="height: 44px; border: none; background: transparent; font: 600 14px Inter, sans-serif; color: #2A5FAE">Duraklat</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -38,6 +38,7 @@ class RhythmTrack extends StatelessWidget {
     this.goodMs = 50,
     this.windowMs = 160,
     this.youLabel,
+    this.beatMs,
   });
 
   final List<int> reference;
@@ -46,6 +47,11 @@ class RhythmTrack extends StatelessWidget {
   final int? lit;
   final int goodMs, windowMs;
   final String? youLabel;
+
+  /// Length of one beat when [reference] starts on beat 0 at 0 ms. Draws a
+  /// faint beat grid behind both lanes (numbered when it spans ≤ 4 beats).
+  /// Null keeps the plain track. Display only; never used for judging.
+  final double? beatMs;
 
   static RhythmTone toneOf(int? offsetMs, {int good = 50, int window = 160}) {
     if (offsetMs == null) return RhythmTone.anchor;
@@ -104,6 +110,7 @@ class RhythmTrack extends StatelessWidget {
               goodMs: goodMs,
               windowMs: windowMs,
               youLabel: youLabel ?? tr('SEN', 'YOU'),
+              beatMs: beatMs,
             ),
           ),
         ),
@@ -122,6 +129,7 @@ class _TrackPainter extends CustomPainter {
     required this.goodMs,
     required this.windowMs,
     required this.youLabel,
+    this.beatMs,
   });
 
   final TextStyle base;
@@ -130,6 +138,7 @@ class _TrackPainter extends CustomPainter {
   final int? lit;
   final int goodMs, windowMs;
   final String youLabel;
+  final double? beatMs;
 
   void _text(Canvas c, String s, Offset at, Color colour, {bool bold = false}) {
     final p = TextPainter(
@@ -175,6 +184,35 @@ class _TrackPainter extends CustomPainter {
     final w = size.width - left * 2;
     double x(int ms) => left + w * ms / end;
     const yRef = 34.0, yYou = 112.0;
+
+    // Beat grid: alternate shaded beats and a line on every beat.
+    final beat = beatMs;
+    if (beat != null && beat.isFinite && beat > 0) {
+      final beats = (reference.last / beat).floor() + 1;
+      if (beats <= 64) {
+        final shade = Paint()..color = TC.primary.withValues(alpha: 0.04);
+        final line = Paint()
+          ..color = TC.primary.withValues(alpha: 0.16)
+          ..strokeWidth = 1.5;
+        for (var k = 0; k <= beats; k++) {
+          final x0 = x((k * beat).round());
+          if (x0 > left + w + 0.5) break;
+          if (k.isEven && k < beats) {
+            final x1 = math.min(x(((k + 1) * beat).round()), left + w);
+            canvas.drawRect(Rect.fromLTRB(x0, yRef - 16, x1, yYou + 14), shade);
+          }
+          canvas.drawLine(Offset(x0, yRef - 16), Offset(x0, yYou + 14), line);
+          if (beats <= 4 && k < beats) {
+            _text(
+              canvas,
+              '${k + 1}',
+              Offset(x0 + 9, (yRef + yYou) / 2),
+              TC.muted,
+            );
+          }
+        }
+      }
+    }
 
     _text(
       canvas,

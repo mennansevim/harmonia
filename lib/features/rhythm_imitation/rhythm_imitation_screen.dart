@@ -20,6 +20,7 @@ import '../learning/micro_lesson_screen.dart';
 import 'transient_alignment.dart';
 import '../../domain/lang.dart';
 import '../../domain/learning/rhythm_next_step.dart';
+import '../../trainer/ui/exercise_header.dart';
 import '../../trainer/ui/kit.dart';
 import '../../trainer/ui/rhythm_track.dart';
 
@@ -157,45 +158,68 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
           body: SafeArea(
             child: Column(
               children: [
-                TopBar(
+                ExerciseHeader(
                   title: widget.title ?? tr('Ritim tekrarı', 'Rhythm echo'),
+                  category: tr('Kulak eğitimi, ritim', 'Ear training, rhythm'),
                   progress: (index + 1) / patterns.length,
                   progressColor: TC.koro,
+                  onInfo: () => showExerciseInfoSheet(
+                    context,
+                    title: tr('Bu egzersiz hakkında', 'About this exercise'),
+                    paragraphs: [
+                      if (c.pattern.review !=
+                          ContentReviewStatus.educatorApproved)
+                        tr(
+                          'Taslak içerik: desenler ve geçme ölçütü eğitimci onayı bekliyor.',
+                          'Draft content: the patterns and the pass criterion await educator approval.',
+                        ),
+                      tr(
+                        'Zamanlama, ekrana bastığın an ölçülür. Tık sesi ve titreşim yalnız geri bildirimdir, ölçümü geciktirmez.',
+                        'Timing is taken the moment you press the screen. The click and vibration are only feedback and never delay it.',
+                      ),
+                      tr(
+                        'Referans çalarken yapılan dokunuşlar değerlendirilmez. Sonuç yalnız bu cihazdaki geçmişe kaydedilir.',
+                        'Taps made while the reference plays are not assessed. Results are saved only to the history on this device.',
+                      ),
+                    ],
+                  ),
+                  chips: [
+                    ExerciseChip(
+                      tr(
+                        'Seviye ${index + 1}/${patterns.length}',
+                        'Level ${index + 1}/${patterns.length}',
+                      ),
+                    ),
+                    if (c.pattern.review !=
+                        ContentReviewStatus.educatorApproved)
+                      ExerciseChip(
+                        tr(
+                          'Taslak, eğitimci onayı bekliyor',
+                          'Draft, awaiting educator approval',
+                        ),
+                        key: const Key('rhythm_draft_label'),
+                        warn: true,
+                      ),
+                    if (c.retentionCheck)
+                      ExerciseChip(
+                        tr('Tek dinleme', 'Single listen'),
+                        key: const Key('rhythm_retention_label'),
+                        warn: true,
+                      ),
+                    if (c.isGuided)
+                      ExerciseChip(
+                        tr('Hedefli tekrar', 'Targeted repeat'),
+                        key: const Key('rhythm_guided_label'),
+                        warn: true,
+                      ),
+                  ],
                 ),
                 Expanded(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+                    padding: const EdgeInsets.fromLTRB(20, 2, 20, 16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 8,
-                          runSpacing: 6,
-                          children: [
-                            Tag(
-                              tr(
-                                'SEVİYE ${index + 1}/${patterns.length}',
-                                'LEVEL ${index + 1}/${patterns.length}',
-                              ),
-                              color: TC.koro,
-                            ),
-                            if (c.retentionCheck)
-                              Tag(
-                                tr('Tek dinleme', 'Single listen'),
-                                key: const Key('rhythm_retention_label'),
-                                color: TC.amber,
-                              ),
-                            if (c.isGuided)
-                              Tag(
-                                tr('Hedefli tekrar', 'Targeted repeat'),
-                                key: const Key('rhythm_guided_label'),
-                                color: TC.amber,
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
                         Center(
                           child: LevelPicker(
                             keyPrefix: 'rhythm',
@@ -217,34 +241,50 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
                                 : null,
                           ),
                         ),
-                        Text(
-                          tr(
-                            '${c.expectedTaps} vuruş · ${protocol.tempoBpm.round()} BPM',
-                            '${c.expectedTaps} beats · ${protocol.tempoBpm.round()} BPM',
+                        const SizedBox(height: 12),
+                        // The stage: tempo line, then the two-lane track.
+                        AppCard(
+                          key: const Key('rhythm_stage'),
+                          radius: 24,
+                          padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(Ic.music, size: 18, color: TC.koro),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      tr(
+                                        '${c.expectedTaps} vuruş, ${protocol.tempoBpm.round()} BPM',
+                                        '${c.expectedTaps} beats, ${protocol.tempoBpm.round()} BPM',
+                                      ),
+                                      style: TT.title.copyWith(
+                                        fontSize: 13.5,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (c.pattern.description.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text(
+                                    c.pattern.description,
+                                    key: const Key('rhythm_description'),
+                                    style: TT.small,
+                                  ),
+                                ),
+                              const SizedBox(height: 8),
+                              _track(c),
+                            ],
                           ),
-                          textAlign: TextAlign.center,
-                          style: TT.small,
                         ),
-                        if (c.pattern.review !=
-                            ContentReviewStatus.educatorApproved)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text(
-                              tr(
-                                'Taslak içerik — eğitimci onayı bekliyor. ${c.pattern.description}',
-                                'Draft content — awaiting educator approval. ${c.pattern.description}',
-                              ),
-                              key: const Key('rhythm_draft_label'),
-                              textAlign: TextAlign.center,
-                              style: TT.small.copyWith(
-                                fontSize: 11.5,
-                                color: TC.muted,
-                              ),
-                            ),
-                          ),
                         const SizedBox(height: 14),
-                        _track(c),
-                        const SizedBox(height: 10),
                         Text(
                           _headline(c),
                           key: const Key('rhythm_headline'),
@@ -382,6 +422,11 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
 
   Widget _track(RhythmImitationController c) {
     final o = c.outcome;
+    // Guided segments are re-based slices; only the full pattern sits on
+    // the beat grid (onsets are beat × beatMs from 0).
+    final beatMs = c.isGuided
+        ? null
+        : 60000 / c.pattern.exercise.protocol.tempoBpm;
     if (o != null &&
         c.phase == RhythmImitationPhase.finished &&
         o.isMeasured &&
@@ -391,6 +436,7 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
         taps: o.userOnsetsMs,
         goodMs: o.onTimeToleranceUsedMs,
         windowMs: o.matchToleranceUsedMs,
+        beatMs: o.guided ? null : beatMs,
         links: [
           for (final e in o.timeline)
             if (e.referenceIndex != null && e.userIndex != null)
@@ -425,6 +471,7 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
       lit: _lit,
       goodMs: RhythmImitationOutcome.onTimeToleranceMs,
       windowMs: RhythmImitationOutcome.matchToleranceMs,
+      beatMs: beatMs,
     );
   }
 
@@ -544,7 +591,8 @@ String _headline(RhythmImitationController c) {
     case RhythmImitationPhase.awaitingTaps:
       return tr('Sıra sende', 'Your turn');
     case RhythmImitationPhase.tapping:
-      return '${c.tapCount} / ${c.expectedTaps}';
+      // The live count now sits on the tap pad itself.
+      return tr('Sıra sende', 'Your turn');
     case RhythmImitationPhase.evaluating:
       return tr('Karşılaştırılıyor…', 'Comparing…');
     case RhythmImitationPhase.finished:
@@ -735,22 +783,30 @@ class _TapPadState extends State<_TapPad> with SingleTickerProviderStateMixin {
           builder: (context, child) {
             final t = Curves.easeOutCubic.transform(_pulse.value);
             final pressed = _pulse.isAnimating && _pulse.value < 0.25;
+            // Taller on roomy phones, never below the old 132. At 22% the
+            // pinned pad squeezed the scroll on an 874 pt phone and clipped
+            // the live-offset chip (simulator check, 2026-11-22).
+            final height = (MediaQuery.sizeOf(context).height * 0.17).clamp(
+              132.0,
+              176.0,
+            );
             return Container(
-              height: 132,
+              height: height,
               width: double.infinity,
               margin: EdgeInsets.only(top: pressed ? 4 : 0),
+              clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
-                color: active ? TC.sun : TC.card,
+                color: TC.card,
                 borderRadius: BorderRadius.circular(28),
                 border: Border.all(
-                  color: active ? TC.ink : TC.line,
-                  width: active ? 2 : 1.5,
+                  color: active ? TC.sun : TC.line,
+                  width: active ? 3 : 1.5,
                 ),
                 boxShadow: [
                   if (!pressed)
                     BoxShadow(
-                      color: active ? TC.limeShadow : TC.cardShadow,
-                      offset: const Offset(0, 5),
+                      color: active ? TC.limeSoft : TC.cardShadow,
+                      offset: const Offset(0, 6),
                     ),
                 ],
               ),
@@ -759,13 +815,13 @@ class _TapPadState extends State<_TapPad> with SingleTickerProviderStateMixin {
                 children: [
                   if (_pulse.isAnimating)
                     Opacity(
-                      opacity: (1 - t) * 0.6,
+                      opacity: (1 - t) * 0.9,
                       child: Container(
-                        width: 70 + 170 * t,
-                        height: 70 + 170 * t,
+                        width: 90 + 200 * t,
+                        height: 90 + 200 * t,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          border: Border.all(color: TC.ink, width: 3),
+                          color: TC.limeSoft,
                         ),
                       ),
                     ),
@@ -779,18 +835,32 @@ class _TapPadState extends State<_TapPad> with SingleTickerProviderStateMixin {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Ic.pointer, size: 30, color: active ? TC.onSun : TC.faint),
+                Icon(
+                  Ic.pointer,
+                  size: 36,
+                  color: active ? TC.limeDeep : TC.faint,
+                ),
                 const SizedBox(height: 6),
                 Text(
                   active
-                      ? tr('Buraya dokun', 'Tap here')
+                      ? tr('Dokun', 'Tap')
                       : tr(
                           'Dinledikten sonra açılır',
                           'Opens after you listen',
                         ),
                   textAlign: TextAlign.center,
-                  style: TT.h3.copyWith(color: active ? TC.onSun : TC.faint),
+                  style: TT.h2.copyWith(color: active ? TC.ink : TC.faint),
                 ),
+                if (c.phase == RhythmImitationPhase.tapping)
+                  Text(
+                    tr(
+                      '${c.tapCount} / ${c.expectedTaps} vuruş',
+                      '${c.tapCount} / ${c.expectedTaps} beats',
+                    ),
+                    style: TT.small.copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
               ],
             ),
           ),
@@ -862,24 +932,30 @@ class _Result extends StatelessWidget {
         children: [
           Row(
             children: [
-              for (final (n, label, colour) in [
-                (onTime, tr('zamanında', 'on time'), TC.teal),
+              for (final (n, label, colour, mark) in [
+                (onTime, tr('zamanında', 'on time'), TC.teal, _Mark.dot),
                 (
                   a.earlyCount + a.lateCount,
                   tr('kaymış', 'off a bit'),
                   TC.amber,
+                  _Mark.diamond,
                 ),
                 (
                   a.missedCount + a.extraCount,
                   tr('eksik/fazla', 'missed/extra'),
                   TC.coral,
+                  _Mark.ring,
                 ),
               ])
                 Expanded(
-                  child: _Count(n: n, label: label, colour: colour),
+                  child: _Count(n: n, label: label, colour: colour, mark: mark),
                 ),
             ],
           ),
+          if (_BeatList.hasRows(outcome)) ...[
+            const SizedBox(height: 12),
+            _BeatList(outcome: outcome),
+          ],
           if (passPercent != null) ...[
             const SizedBox(height: 10),
             Text(
@@ -921,23 +997,175 @@ class _Result extends StatelessWidget {
   }
 }
 
+/// Shape next to a count, so the three groups differ by more than colour.
+enum _Mark { dot, diamond, ring }
+
+class _MarkIcon extends StatelessWidget {
+  const _MarkIcon({required this.mark, required this.colour});
+  final _Mark mark;
+  final Color colour;
+  @override
+  Widget build(BuildContext context) => switch (mark) {
+    _Mark.dot => Container(
+      width: 11,
+      height: 11,
+      decoration: BoxDecoration(color: colour, shape: BoxShape.circle),
+    ),
+    _Mark.diamond => Transform.rotate(
+      angle: 0.785398,
+      child: Container(
+        width: 9,
+        height: 9,
+        decoration: BoxDecoration(
+          color: colour,
+          borderRadius: BorderRadius.circular(2),
+        ),
+      ),
+    ),
+    _Mark.ring => Container(
+      width: 11,
+      height: 11,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: colour, width: 2.4),
+      ),
+    ),
+  };
+}
+
+/// "Beat by beat": the beats that were not on time, one row each, with
+/// the verdict the analyser already gave. On-time beats collapse into one
+/// line. Display only — thresholds come from the outcome.
+class _BeatList extends StatelessWidget {
+  const _BeatList({required this.outcome});
+  final RhythmImitationOutcome outcome;
+
+  static bool _off(BeatTimelineEntry e) =>
+      e.verdict != BeatVerdict.onTime && e.verdict != BeatVerdict.anchor;
+
+  static bool hasRows(RhythmImitationOutcome o) => o.timeline.any(_off);
+
+  @override
+  Widget build(BuildContext context) {
+    final off = outcome.timeline.where(_off).toList();
+    final onTime = [
+      for (final e in outcome.timeline)
+        if (e.verdict == BeatVerdict.onTime && e.referenceIndex != null)
+          e.referenceIndex! + 1,
+    ];
+    return Container(
+      key: const Key('rhythm_beat_list'),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: TC.canvas,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            tr('Vuruş vuruş', 'Beat by beat'),
+            style: TT.small.copyWith(
+              fontWeight: FontWeight.w700,
+              color: TC.muted,
+            ),
+          ),
+          for (final e in off)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                children: [
+                  _MarkIcon(
+                    mark: switch (e.verdict) {
+                      BeatVerdict.early || BeatVerdict.late => _Mark.diamond,
+                      _ => _Mark.ring,
+                    },
+                    colour: switch (e.verdict) {
+                      BeatVerdict.early || BeatVerdict.late => TC.amber,
+                      _ => TC.coral,
+                    },
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      e.referenceIndex == null
+                          ? tr('Fazladan vuruş', 'Extra tap')
+                          : tr(
+                              '${e.referenceIndex! + 1}. vuruş',
+                              'Beat ${e.referenceIndex! + 1}',
+                            ),
+                      style: TT.body.copyWith(color: TC.ink),
+                    ),
+                  ),
+                  Text(
+                    switch (e.verdict) {
+                      BeatVerdict.early => tr(
+                        '${e.offsetMs!.abs()} ms erken',
+                        '${e.offsetMs!.abs()} ms early',
+                      ),
+                      BeatVerdict.late => tr(
+                        '${e.offsetMs} ms geç',
+                        '${e.offsetMs} ms late',
+                      ),
+                      BeatVerdict.missed => tr('eksik', 'missed'),
+                      _ => tr('fazla', 'extra'),
+                    },
+                    style: TT.title.copyWith(
+                      fontSize: 14,
+                      color: switch (e.verdict) {
+                        BeatVerdict.early || BeatVerdict.late => TC.warn,
+                        _ => TC.coralDeep,
+                      },
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (onTime.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                children: [
+                  _MarkIcon(mark: _Mark.dot, colour: TC.teal),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      tr(
+                        '${onTime.join(', ')}. vuruş zamanında',
+                        'Beat ${onTime.join(', ')} on time',
+                      ),
+                      style: TT.small,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _Count extends StatelessWidget {
-  const _Count({required this.n, required this.label, required this.colour});
+  const _Count({
+    required this.n,
+    required this.label,
+    required this.colour,
+    required this.mark,
+  });
   final int n;
   final String label;
   final Color colour;
+  final _Mark mark;
   @override
   Widget build(BuildContext context) => Column(
     children: [
       Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(color: colour, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 5),
+          _MarkIcon(mark: mark, colour: colour),
+          const SizedBox(width: 6),
           Text('$n', style: TT.h2),
         ],
       ),

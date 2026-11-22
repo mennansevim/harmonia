@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Ortak egzersiz iskeleti</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Manrope:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2A5FAE}a:hover{color:#1C467F}
+</style>
+</helmet>
+<div style="width: 880px; height: 844px; box-sizing: border-box; background: #EAF1F8; font-family: Inter, sans-serif; color: #14213D; display: flex; gap: 40px; padding: 32px 40px; align-items: flex-start">
+
+  <div style="width: 330px; height: 780px; flex-shrink: 0; background: #F4F7FB; border-radius: 36px; border: 1px solid #D5DFEA; box-sizing: border-box; padding: 20px 18px; display: flex; flex-direction: column; gap: 14px; position: relative; overflow: hidden">
+
+    <div style="display: flex; align-items: center; gap: 10px; outline: 2px dashed #2A5FAE; outline-offset: 4px; border-radius: 12px">
+      <button aria-label="Geri" style="width: 40px; height: 40px; border-radius: 20px; border: 1px solid #E2E9F1; background: #fff; display: flex; align-items: center; justify-content: center; padding: 0">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#14213D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      </button>
+      <div style="flex-grow: 1; display: flex; flex-direction: column">
+        <span style="font-size: 11px; font-weight: 700; letter-spacing: 1px; color: #55667C">KULAK · RİTİM</span>
+        <span style="font-family: Manrope, sans-serif; font-weight: 800; font-size: 18px">Egzersiz adı</span>
+      </div>
+      <button aria-label="Bilgi ve uyarılar" style="width: 40px; height: 40px; border-radius: 20px; border: 1px solid #E2E9F1; background: #fff; display: flex; align-items: center; justify-content: center; padding: 0">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2A5FAE" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>
+      </button>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 8px; outline: 2px dashed #2A5FAE; outline-offset: 4px; border-radius: 10px">
+      <div style="display: flex; gap: 4px">
+        <div style="flex: 1; height: 6px; border-radius: 3px; background: #2A5FAE"></div>
+        <div style="flex: 1; height: 6px; border-radius: 3px; background: #2A5FAE"></div>
+        <div style="flex: 1; height: 6px; border-radius: 3px; background: #C9DAEE"></div>
+      </div>
+      <div style="display: flex; gap: 6px; align-items: center">
+        <span style="font-size: 12px; font-weight: 700; color: #1C467F; background: #E4F0FC; padding: 4px 10px; border-radius: 999px">Seviye 2/20</span>
+        <span style="font-size: 12px; font-weight: 600; color: #8A6400; background: #FFF1D6; padding: 4px 10px; border-radius: 999px">Taslak</span>
+        <span style="font-size: 12px; font-weight: 600; color: #55667C; margin-left: auto">Tur 2/3</span>
+      </div>
+    </div>
+
+    <div style="flex-grow: 1; background: #fff; border: 1px solid #E2E9F1; border-radius: 24px; display: flex; align-items: center; justify-content: center; outline: 2px dashed #2A5FAE; outline-offset: 4px">
+      <span style="font-size: 14px; color: #55667C; text-align: center">Sahne<br>(zaman çizgisi, piyano, halka…)</span>
+    </div>
+
+    <div style="text-align: center; outline: 2px dashed #2A5FAE; outline-offset: 4px; border-radius: 10px; padding: 4px 0">
+      <div style="font-family: Manrope, sans-serif; font-weight: 800; font-size: 20px">Tek cümlelik yönerge</div>
+      <div style="font-size: 13px; color: #55667C; margin-top: 4px">Durum satırı: “Önce ritmi dinle.”</div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 8px; outline: 2px dashed #2A5FAE; outline-offset: 4px; border-radius: 16px">
+      <button style="height: 56px; border-radius: 18px; border: none; background: #D4F36A; box-shadow: 0 4px 0 #A9C94A; font-family: Manrope, sans-serif; font-weight: 800; font-size: 17px; color: #14213D">Tek birincil eylem</button>
+      <button style="height: 36px; border: none; background: transparent; font-weight: 600; font-size: 14px; color: #2A5FAE">İkincil eylem (metin)</button>
+    </div>
+  </div>
+
+  <div style="flex-grow: 1; display: flex; flex-direction: column; gap: 18px; padding-top: 8px">
+    <div>
+      <div style="font-size: 12px; font-weight: 700; letter-spacing: 1.2px; color: #2A5FAE">ÖNERİ 0</div>
+      <h1 style="margin: 6px 0 0; font-family: Manrope, sans-serif; font-size: 30px; font-weight: 800; line-height: 1.15">Tüm egzersizler tek iskelette</h1>
+      <p style="margin: 10px 0 0; font-size: 15px; line-height: 1.5; color: #3E4F66">Bugün 3 ayrı başlık, 2 tema ve farklı CTA yerleşimleri var. Aynı 5 bölge her egzersizde aynı yerde olursa öğrenci yalnızca sahneyi öğrenir.</p>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; gap: 12px; align-items: flex-start">
+        <span style="width: 28px; height: 28px; border-radius: 14px; background: #2A5FAE; color: #fff; font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0">1</span>
+        <div><b style="font-size: 15px">Başlık</b><div style="font-size: 14px; color: #55667C; line-height: 1.45">Geri · kategori + ad · ‘i’ düğmesi. X ve mor tema kalkar.</div></div>
+      </div>
+      <div style="display: flex; gap: 12px; align-items: flex-start">
+        <span style="width: 28px; height: 28px; border-radius: 14px; background: #2A5FAE; color: #fff; font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0">2</span>
+        <div><b style="font-size: 15px">Durum şeridi</b><div style="font-size: 14px; color: #55667C; line-height: 1.45">Parçalı çubuk = bu oturumun turları. Seviye ve ‘Taslak’ / ‘Puansız’ rozetleri görünür kalır ama tek satır.</div></div>
+      </div>
+      <div style="display: flex; gap: 12px; align-items: flex-start">
+        <span style="width: 28px; height: 28px; border-radius: 14px; background: #2A5FAE; color: #fff; font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0">3</span>
+        <div><b style="font-size: 15px">Sahne</b><div style="font-size: 14px; color: #55667C; line-height: 1.45">Ekranın büyük kısmı. Boş alt yarı kalmaz.</div></div>
+      </div>
+      <div style="display: flex; gap: 12px; align-items: flex-start">
+        <span style="width: 28px; height: 28px; border-radius: 14px; background: #2A5FAE; color: #fff; font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0">4</span>
+        <div><b style="font-size: 15px">Yönerge + durum</b><div style="font-size: 14px; color: #55667C; line-height: 1.45">‘Biliyor musunuz?’ kartı yönerge için kullanılmaz; o kart gerçek ipuçlarına kalsın.</div></div>
+      </div>
+      <div style="display: flex; gap: 12px; align-items: flex-start">
+        <span style="width: 28px; height: 28px; border-radius: 14px; background: #2A5FAE; color: #fff; font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0">5</span>
+        <div><b style="font-size: 15px">Sabit CTA</b><div style="font-size: 14px; color: #55667C; line-height: 1.45">Her an tek limon buton. Dinlenmemişse o buton ‘Dinle’dir; dikte ekranlarında da.</div></div>
+      </div>
+    </div>
+
+    <div style="background: #fff; border: 1px solid #E2E9F1; border-radius: 20px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; align-items: center; gap: 8px">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2A5FAE" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>
+        <b style="font-size: 15px">‘i’ sayfası (alt sayfa)</b>
+      </div>
+      <div style="font-size: 13px; color: #3E4F66; line-height: 1.5">“Taslak içerik — eğitimci onayı bekliyor”, “Ölçüm ya da tıbbi değerlendirme değildir”, “Kayıtlar cihazdan çıkmaz” gibi metinler buraya taşınır. Silinmez; rozet görünür kalır, ilk açılışta sayfa bir kez kendiliğinden açılır.</div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":880,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
