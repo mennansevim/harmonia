@@ -348,14 +348,21 @@ class ClapStagePainter extends CustomPainter {
   /// Index fingertip pad, local: the palmas striking point.
   static const _tipPad = Offset(16, -97);
 
+  /// The scene is drawn on this box and scaled to fit the stage, standing
+  /// on its bottom edge.
+  static const _design = Size(240, 170);
+
   @override
-  void paint(Canvas canvas, Size size) {
+  void paint(Canvas canvas, Size box) {
+    final k = math.min(box.width / _design.width, box.height / _design.height);
+    final size = Size(box.width / k, box.height / k);
     final cx = size.width / 2;
     final wrist = size.height - 16;
     final p = pose;
     final impact = p.impact;
     final shake = reduced ? 0.0 : impact * 1.6 * math.sin(p.since * 95);
     canvas.save();
+    canvas.scale(k);
     canvas.translate(0, shake);
 
     final mid = Offset(cx, wrist - 62);

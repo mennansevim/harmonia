@@ -514,17 +514,17 @@ class ChoirRow extends StatelessWidget {
 }
 
 InputDecoration choirField(String label) => InputDecoration(
-  hintText: label.isEmpty ? null : label,
-  hintStyle: TextStyle(color: TC.muted, fontSize: 14, height: 1.5),
+  labelText: label.isEmpty ? null : label,
+  hintStyle: TextStyle(color: TC.muted, fontSize: 15, height: 1.5),
   contentPadding: const EdgeInsets.all(16),
   filled: true,
   fillColor: TC.card,
   border: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(12),
+    borderRadius: BorderRadius.circular(16),
     borderSide: BorderSide(color: TC.line),
   ),
   enabledBorder: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(12),
+    borderRadius: BorderRadius.circular(16),
     borderSide: BorderSide(color: TC.line),
   ),
 );

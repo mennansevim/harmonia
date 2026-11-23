@@ -11,19 +11,11 @@ import 'motion.dart';
 /// The design's line icons, at the thin stroke its Figma frames use.
 typedef Ic = LucideIcons300;
 
-/// Vocalart visual system, "card deck" (DESIGN-16, user decision
-/// 2026-11-16): warm cream canvas, white cards, vivid purple heroes, sunny
-/// yellow calls to action, orange progress, and heavy rounded Manrope
-/// headings. Every sound is a card: a card you can press stands on a hard
-/// sand shadow and sinks when pressed ([DeckCard]).
-///
-/// Each colour has one job; the rules and the screens that still break them
-/// are in docs/DESIGN_LANGUAGE.md. Read it before adding a colour.
-///
-/// Some names predate the palette: `lime*` is now the sunny yellow and
-/// [TT.serifTitle] is Manrope. They are kept to avoid a wide rename.
-/// Light or dark: which [TrainerPalette] the [TC] tokens read
-/// (DESIGN-22, user decision 2026-11-20). Light is the default.
+/// Vocalart's sky-blue visual system: cool white surfaces, navy typography,
+/// blue actions and pale-blue selections. Existing tactile cards, glass,
+/// piano materials and motion keep their own rendering and interactions.
+/// Token names are retained for compatibility; `sun` is the primary action.
+/// See docs/DESIGN_LANGUAGE.md for the current design decision.
 enum TrainerBrightness {
   light,
   dark;
@@ -36,9 +28,9 @@ enum TrainerBrightness {
 /// Every colour token of the trainer, for one brightness. [TC] reads the
 /// active one; screens never pick a palette themselves.
 ///
-/// [dark] is the DESIGN-18/19 "Okyanus" palette, unchanged. [light] is the
-/// DESIGN-22 sky palette: pale blue canvas and heroes, white cards, navy
-/// ink, a lime call to action that carries dark ink.
+/// DESIGN-30 combines both approved visual references: a pale sky canvas,
+/// white cards, navy ink and blue actions. Dark mode keeps ocean surfaces
+/// with the same blue action and a lighter blue for text and thin strokes.
 final class TrainerPalette {
   const TrainerPalette({
     required this.brightness,
@@ -110,8 +102,7 @@ final class TrainerPalette {
   final Color sun;
   final Color onSun;
 
-  /// [sun] as a glyph, text or thin stroke on a card, canvas or hero: lime
-  /// on dark; deep lime green on light, where lime would not read.
+  /// Blue as a glyph, text or thin stroke: light on dark, deep on light.
   final Color sunInk;
   final Color limeShadow;
   final Color limeSoft;
@@ -165,20 +156,19 @@ final class TrainerPalette {
   final Color onIvory;
   final Color pillLine;
 
-  /// DESIGN-18/19 "Okyanus": the values the app shipped with before
-  /// DESIGN-22, kept exactly.
+  /// Ocean surfaces with blue actions and readable pale-blue accents.
   static const dark = TrainerPalette(
     brightness: Brightness.dark,
-    primary: Color(0xFFD4F36A),
+    primary: Color(0xFF9CC2FF),
     primaryFill: Color(0xFF3F7FE8),
-    primaryDeep: Color(0xFFE6F8A8),
+    primaryDeep: Color(0xFFBBD5FF),
     primarySoft: Color(0xFF1D3E73),
-    sun: Color(0xFFD4F36A),
-    onSun: Color(0xFF1E2A0A),
-    sunInk: Color(0xFFD4F36A),
-    limeShadow: Color(0xFFA9C94A),
-    limeSoft: Color(0xFF3D4660),
-    limeDeep: Color(0xFFDDF58C),
+    sun: Color(0xFF2458BB),
+    onSun: Color(0xFFFFFFFF),
+    sunInk: Color(0xFF9CC2FF),
+    limeShadow: Color(0xFF153D86),
+    limeSoft: Color(0xFF1D3E73),
+    limeDeep: Color(0xFFBBD5FF),
     coral: Color(0xFFE5455F),
     coralDeep: Color(0xFFFF8FA3),
     coralSoft: Color(0xFF4A2A45),
@@ -234,20 +224,19 @@ final class TrainerPalette {
     pillLine: Color(0xFF6F9FDB),
   );
 
-  /// DESIGN-22 sky palette. Text tokens keep 4.5:1 on the canvas, white
-  /// cards and the pale hero; lime fills carry [onSun], never white.
+  /// Sky palette. Blue actions carry white, pale-blue selections carry navy.
   static const light = TrainerPalette(
     brightness: Brightness.light,
-    primary: Color(0xFF2A5FAE),
-    primaryFill: Color(0xFF2F6DB5),
-    primaryDeep: Color(0xFF1C467F),
-    primarySoft: Color(0xFFE4F0FC),
-    sun: Color(0xFFD4F36A),
-    onSun: Color(0xFF1E2A0A),
-    sunInk: Color(0xFF3F7A1E),
-    limeShadow: Color(0xFFA9C94A),
-    limeSoft: Color(0xFFEEF8D9),
-    limeDeep: Color(0xFF3F7A1E),
+    primary: Color(0xFF2458BB),
+    primaryFill: Color(0xFF2458BB),
+    primaryDeep: Color(0xFF17449B),
+    primarySoft: Color(0xFFDCE9FF),
+    sun: Color(0xFF2458BB),
+    onSun: Color(0xFFFFFFFF),
+    sunInk: Color(0xFF2458BB),
+    limeShadow: Color(0xFF17449B),
+    limeSoft: Color(0xFFE8F0FF),
+    limeDeep: Color(0xFF2458BB),
     coral: Color(0xFFD83A55),
     coralDeep: Color(0xFFB0233F),
     coralSoft: Color(0xFFFDE5EA),
@@ -264,43 +253,43 @@ final class TrainerPalette {
     green: Color(0xFF1E7A4F),
     greenSoft: Color(0xFFE1F4E8),
     red: Color(0xFFC0392B),
-    ink: Color(0xFF14213D),
-    hero: Color(0xFFD9EBFA),
+    ink: Color(0xFF121F3D),
+    hero: Color(0xFFE8F0FC),
     heroTrack: Color(0xFFFFFFFF),
-    heroTile: Color(0xFFC9E3F8),
-    body: Color(0xFF2E3B55),
-    muted: Color(0xFF55667C),
-    faint: Color(0xFF8494A8),
-    line: Color(0xFFE2E9F1),
-    canvas: Color(0xFFF5F9FC),
+    heroTile: Color(0xFFC5DAFA),
+    body: Color(0xFF344363),
+    muted: Color(0xFF526382),
+    faint: Color(0xFF73839F),
+    line: Color(0xFFD5E0F0),
+    canvas: Color(0xFFF3F7FC),
     card: Color(0xFFFFFFFF),
-    cardShadow: Color(0xFFDCE5EE),
-    heroShadow: Color(0xFFB9D3EC),
-    heroMuted: Color(0xFF3E4F66),
-    onHero: Color(0xFF14213D),
+    cardShadow: Color(0xFFDCE6F5),
+    heroShadow: Color(0xFFCCDDF6),
+    heroMuted: Color(0xFF526382),
+    onHero: Color(0xFF121F3D),
     heroGlass: Color(0x8CFFFFFF),
     navBar: Color(0xFFFFFFFF),
-    navPill: Color(0xFFEEF8D9),
-    eyebrow: Color(0xFF2A5FAE),
-    heroFrom: Color(0xFFDDEDFB),
-    heroTo: Color(0xFFD2E7F9),
-    heroLine: Color(0xFFC3DBF1),
-    glow: Color(0x80CFE5F8),
+    navPill: Color(0xFFDCE9FF),
+    eyebrow: Color(0xFF2458BB),
+    heroFrom: Color(0xFFF0F5FF),
+    heroTo: Color(0xFFE1ECFE),
+    heroLine: Color(0xFFCCDDF6),
+    glow: Color(0x50CFE0FF),
     mascotGlow: Color(0x80FFFFFF),
-    bar: Color(0xFFC9E3F8),
+    bar: Color(0xFFC5DAFA),
     tints: [
       Color(0xFF1E7A4F),
-      Color(0xFF2A5FAE),
+      Color(0xFF2458BB),
       Color(0xFFB0233F),
       Color(0xFF8A6400),
     ],
     orange: Color(0xFFE0702A),
     orangeDeep: Color(0xFFA8480F),
-    orangeTrack: Color(0xFFE2E9F1),
+    orangeTrack: Color(0xFFD5E0F0),
     ivory: Color(0xFFFFFDF7),
     ivoryEdge: Color(0xFFD9D2C2),
     onIvory: Color(0xFF1E2A44),
-    pillLine: Color(0xFF9DBBE0),
+    pillLine: Color(0xFFA9C1E8),
   );
 }
 
@@ -319,18 +308,20 @@ abstract final class TC {
       ? TrainerPalette.dark
       : TrainerPalette.light;
 
-  /// Brand accent for text, icons and outlines: lime on the dark canvas,
-  /// deep sky blue on the light one.
+  /// Brand accent for text, icons and outlines; adapts to each surface.
   static Color get primary => _p.primary;
   static Color get primaryFill => _p.primaryFill;
   static Color get primaryDeep => _p.primaryDeep;
   static Color get primarySoft => _p.primarySoft;
   static Color get koro => _p.primary;
 
-  /// The primary call to action and the highlight on a hero: lime on both
-  /// palettes. Always carries [onSun], never white.
+  /// Blue primary action fill. Always carries [onSun].
   static Color get sun => _p.sun;
   static Color get onSun => _p.onSun;
+
+  /// Foreground for an arbitrary opaque material, including ivory and glass.
+  static Color contrastOn(Color fill) =>
+      fill.computeLuminance() > 0.35 ? const Color(0xFF121F3D) : Colors.white;
 
   /// [sun] where it is a glyph, text or stroke rather than a fill.
   static Color get sunInk => _p.sunInk;
@@ -512,7 +503,7 @@ ThemeData trainerTheme() {
       seedColor: TC.primary,
       brightness: TC.palette.brightness,
       primary: TC.primary,
-      onPrimary: TC.onSun,
+      onPrimary: TC.contrastOn(TC.primary),
       secondaryContainer: TC.navPill,
       surface: TC.card,
       onSurface: TC.ink,
@@ -522,6 +513,25 @@ ThemeData trainerTheme() {
   );
   return base.copyWith(
     pageTransitionsTheme: resoniaPageTransitions,
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: TC.card,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+      hintStyle: TextStyle(color: TC.muted, fontSize: 15),
+      labelStyle: TextStyle(color: TC.muted, fontSize: 15),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: TC.line),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: TC.line),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: TC.primary, width: 1.5),
+      ),
+    ),
     textTheme: base.textTheme.apply(bodyColor: TC.ink, displayColor: TC.ink),
     appBarTheme: AppBarTheme(
       backgroundColor: TC.canvas,
@@ -758,16 +768,19 @@ class BigButton extends StatefulWidget {
     this.chevron = false,
     this.busy = false,
     this.foreground,
+    this.leading,
   });
 
   final String label;
   final VoidCallback? onPressed;
 
+  /// A brand mark drawn before the label when there is no [icon].
+  final Widget? leading;
+
   /// Text and icon colour when lit; null picks it from the fill.
   final Color? foreground;
 
-  /// Null: yellow on a purple [HeroCard] ("Derse başla"), the purple
-  /// primary everywhere else ("İleri", "Başlat").
+  /// Null uses the blue action fill, including on a [HeroCard].
   final Color? color;
   final IconData? icon;
   final bool chevron;
@@ -791,13 +804,10 @@ class _BigButtonState extends State<BigButton> {
     final base = widget.color ?? TC.sun;
     final fill = lit ? base : TC.line;
     final plain = base == Colors.white || base == TC.card;
-    // Yellow and white buttons are flat; the purple primary carries a soft
-    // purple drop shadow.
-    final soft = lit && base == TC.primary;
-    final light = base.computeLuminance() > 0.35;
-    final fg = !lit
-        ? TC.muted
-        : widget.foreground ?? (light ? TC.onSun : Colors.white);
+    // Brand actions carry a subtle gradient and blue shadow; neutral
+    // secondary buttons keep their outlined surface.
+    final soft = lit && (base == TC.sun || base == TC.primary);
+    final fg = !lit ? TC.muted : widget.foreground ?? TC.contrastOn(base);
     void activate() {
       tapHaptic();
       widget.onPressed!();
@@ -820,20 +830,31 @@ class _BigButtonState extends State<BigButton> {
         onTap: enabled ? activate : null,
         child: AnimatedScale(
           scale: enabled && _down ? 0.97 : 1,
-          duration: const Duration(milliseconds: 90),
+          duration: ResoniaMotion.reduced(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 90),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 90),
+            duration: ResoniaMotion.reduced(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 90),
             height: 56,
             decoration: BoxDecoration(
-              color: fill,
+              color: soft ? null : fill,
+              gradient: soft
+                  ? LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [base, _shade(base, -0.035)],
+                    )
+                  : null,
               borderRadius: BorderRadius.circular(soft ? 19 : 18),
               border: plain ? Border.all(color: TC.line) : null,
               boxShadow: soft
-                  ? const [
+                  ? [
                       BoxShadow(
-                        color: Color(0x2E5C33B0),
-                        offset: Offset(0, 4),
-                        blurRadius: 6,
+                        color: base.withValues(alpha: 0.16),
+                        offset: const Offset(0, 4),
+                        blurRadius: 10,
                       ),
                     ]
                   : null,
@@ -849,6 +870,9 @@ class _BigButtonState extends State<BigButton> {
                         if (widget.icon != null) ...[
                           Icon(widget.icon, color: fg, size: 18),
                           const SizedBox(width: 10),
+                        ] else if (widget.leading != null) ...[
+                          widget.leading!,
+                          const SizedBox(width: 10),
                         ],
                         Flexible(
                           child: FittedBox(
@@ -858,8 +882,8 @@ class _BigButtonState extends State<BigButton> {
                               maxLines: 1,
                               style: TextStyle(
                                 color: fg,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
@@ -902,6 +926,40 @@ class AppleSignInButton extends StatelessWidget {
     icon: Icons.apple,
     color: TC.isDark ? Colors.white : Colors.black,
     foreground: TC.isDark ? Colors.black : Colors.white,
+  );
+}
+
+/// Continue with Google: a neutral outlined button with a blue "G" mark.
+/// A placeholder mark until the official asset is added with the backend.
+class GoogleSignInButton extends StatelessWidget {
+  const GoogleSignInButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.busy = false,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) => BigButton(
+    label: label,
+    onPressed: onPressed,
+    busy: busy,
+    color: TC.card,
+    foreground: TC.ink,
+    leading: const Text(
+      'G',
+      style: TextStyle(
+        fontFamily: 'Manrope',
+        fontSize: 19,
+        fontWeight: FontWeight.w800,
+        color: Color(0xFF4285F4),
+        height: 1,
+      ),
+    ),
   );
 }
 
@@ -1258,6 +1316,25 @@ class ProgressBar extends StatelessWidget {
   );
 }
 
+/// Compact brand signature used above the two application modes.
+class VocalartWordmark extends StatelessWidget {
+  const VocalartWordmark({super.key});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Vocalart',
+    excludeSemantics: true,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Ic.audioLines, color: TC.primary, size: 26),
+        const SizedBox(width: 8),
+        Text('vocalart', style: TT.h2.copyWith(letterSpacing: -0.8)),
+      ],
+    ),
+  );
+}
+
 /// Header of a focused pushed screen: back arrow, where you are in violet
 /// capitals, optional progress.
 class TopBar extends StatelessWidget {
@@ -1339,7 +1416,7 @@ class AppCard extends StatelessWidget {
     this.onTap,
     this._color,
     this.border,
-    this.radius = 22,
+    this.radius = 18,
     this.ledge,
     this.lift = true,
   });
@@ -1424,7 +1501,7 @@ class DeckCard extends StatefulWidget {
     this._color,
     this.border,
     this.padding = const EdgeInsets.all(16),
-    this.radius = 22,
+    this.radius = 18,
     this.semanticLabel,
   });
 
@@ -1560,10 +1637,10 @@ class OptionChip extends StatelessWidget {
     child: Material(
       // Figma 89/95: purple when chosen, white otherwise, rounded square.
       // The hairline keeps an unchosen chip visible on a white sheet.
-      color: selected ? TC.sun : TC.card,
+      color: selected ? TC.primarySoft : TC.card,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: selected ? TC.sun : TC.line),
+        side: BorderSide(color: selected ? TC.primary : TC.line),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -1577,14 +1654,14 @@ class OptionChip extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (selected) ...[
-                Icon(Ic.check, color: TC.onSun, size: 12),
+                Icon(Ic.check, color: TC.primary, size: 12),
                 const SizedBox(width: 5),
               ],
               Flexible(
                 child: Text(
                   label,
                   style: TextStyle(
-                    color: selected ? TC.onSun : TC.body,
+                    color: selected ? TC.primary : TC.body,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1721,7 +1798,9 @@ class _Indicator extends StatelessWidget {
       borderRadius: multi ? BorderRadius.circular(6) : null,
       border: Border.all(color: selected ? color : TC.faint, width: 1.6),
     ),
-    child: selected ? Icon(Ic.check, size: 16, color: TC.onSun) : null,
+    child: selected
+        ? Icon(Ic.check, size: 16, color: TC.contrastOn(color))
+        : null,
   );
 }
 
@@ -1764,7 +1843,9 @@ class Segmented<T> extends StatelessWidget {
                   height: 48,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: v == selected ? color : TC.card,
+                    color: v == selected
+                        ? (_color == null ? TC.primarySoft : color)
+                        : TC.card,
                     borderRadius: BorderRadius.circular(joined ? 10 : 14),
                   ),
                   child: Text(
@@ -1772,7 +1853,9 @@ class Segmented<T> extends StatelessWidget {
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
                       fontSize: 14,
-                      color: v == selected ? TC.onSun : TC.ink,
+                      color: v == selected
+                          ? (_color == null ? TC.ink : TC.contrastOn(color))
+                          : TC.ink,
                     ),
                   ),
                 ),
@@ -2201,6 +2284,7 @@ class GroupRow extends StatelessWidget {
     super.key,
     required this.title,
     this.subtitle,
+    this.subtitleMaxLines = 2,
     this.leading,
     this.trailing,
     this.onTap,
@@ -2208,6 +2292,9 @@ class GroupRow extends StatelessWidget {
   });
   final String title;
   final String? subtitle;
+
+  /// Null keeps explanatory text fully readable, including large text sizes.
+  final int? subtitleMaxLines;
   final Widget? leading;
   final Widget? trailing;
   final VoidCallback? onTap;
@@ -2251,8 +2338,10 @@ class GroupRow extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         subtitle!,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                        maxLines: subtitleMaxLines,
+                        overflow: subtitleMaxLines == null
+                            ? TextOverflow.visible
+                            : TextOverflow.ellipsis,
                         style: TT.small,
                       ),
                     ],

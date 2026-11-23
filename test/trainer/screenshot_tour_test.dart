@@ -173,6 +173,8 @@ void main() {
       ),
     );
     await shot('welcome');
+    await tap(key('ob_lets_go'));
+    await shot('welcome_login');
     await tap(key('get_started'));
     await shot('ob_name');
     await tester.enterText(key('ob_name'), 'Ayşe');
@@ -363,6 +365,8 @@ void main() {
       ),
     );
     await shot('pitch_find');
+    await tap(key('quiz_find_reference'));
+    await shot('pitch_find_choices');
     final wrongKey = findQ.correctIndex == 1 ? 'A' : 'B';
     await tap(find.bySemanticsLabel('Ses $wrongKey'), ms: 300);
     await shot('pitch_find_chosen');

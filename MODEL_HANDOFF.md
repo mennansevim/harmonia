@@ -1,5 +1,14 @@
 # Resonia — Model devir ve genel işleyiş notu
 
+**2026-11-22 DESIGN-30:** Kullanıcı iki açık mavi görseli harmanlayıp tüm
+uygulamayı giydirmeyi istedi. Güncel görünüm açık gök/beyaz/lacivert/mavi;
+limon CTA kararı bu istekle değişti. `sun`/`lime*` token adları uyumluluk
+adlarıdır; rol için `docs/DESIGN_LANGUAGE.md` DESIGN-30'a bak. Cam disk,
+piyano, maskot, ThinkingOrbs ve basılma/spring efektleri korunur.
+87 bireysel + 45 koro kare `design-exports/blue-harmony-2026-11-22/` altında;
+örnek veri, fiziksel cihaz doğrulaması değil. Tam kalite: **2218 + 10 skip**, 627/0 format ve analiz temiz. Ayrıntı
+IMPLEMENTATION_LOG DESIGN-30 kaydındadır.
+
 **2026-11-22 APP-PACK + ORBS:** ADR-049 kodu var: `TrainerStore.recordMicRound`
 yalnız uygun mikrofon turunu `DayActivity.byRound` altına yazar; Ritim/Hafıza
 eksenleri tur varken GÖSTERGE. Yeni: derece modu (`QuizConfig.tonal`), ezgi/

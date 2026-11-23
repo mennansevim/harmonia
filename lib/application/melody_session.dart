@@ -95,7 +95,8 @@ class MelodySessionController extends ChangeNotifier {
          backend: _SerializedMelodyBackend(backend),
          worker: worker,
          // Only an internal unused representative diagnostic, never a melody
-         // target match. Segmentation itself is entirely target-independent.
+         // target match. Segmentation itself is entirely target-independent;
+         // the trainer screen owns any shared-history adaptation afterward.
          targetHz: backend.reference.frequenciesHz.first,
          responseDelay: responseDelay,
          responseWindow: responseWindow,

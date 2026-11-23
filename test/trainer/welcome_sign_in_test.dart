@@ -23,7 +23,8 @@ import 'package:resonia/trainer/state/trainer_store.dart';
 import '../choir/support/fake_choir_backend.dart';
 import '../choir/support/fake_consent_backend.dart';
 import '../support/tour_fonts.dart';
-import 'trainer_app_test.dart' show memoryStore, settle, tapKey;
+import 'trainer_app_test.dart'
+    show memoryStore, passWelcomeWords, settle, tapKey;
 
 /// Opt-in pictures of the welcome: `--dart-define=TOUR_DIR=<absolute dir>`.
 const _dir = String.fromEnvironment('TOUR_DIR');
@@ -86,16 +87,42 @@ void main() {
     }
     await tester.pumpWidget(appWith(store, online: online, consent: consent));
     await settle(tester);
+    await passWelcomeWords(tester);
     return (store, backend);
   }
 
-  testWidgets('a build without a server only offers to start', (tester) async {
-    await open(tester, server: false);
-    expect(find.byKey(const Key('ob_welcome_bird')), findsOneWidget);
-    expect(find.bySemanticsLabel('Vocalart'), findsOneWidget);
-    expect(find.text('Başlayalım'), findsOneWidget);
-    expect(find.byKey(const Key('ob_email')), findsNothing);
-    expect(find.byKey(const Key('ob_apple')), findsNothing);
+  // LOGIN-01: the welcome is the sign-in page even without a server; the
+  // sign-ins say "soon" until the backend is wired, starting still works.
+  testWidgets('without a server the login page shows, sign-ins say soon', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    try {
+      final (store, _) = await open(tester, server: false);
+      expect(find.byKey(const Key('ob_welcome_hero')), findsOneWidget);
+      expect(find.bySemanticsLabel('Vocalart'), findsOneWidget);
+      expect(find.byKey(const Key('ob_apple')), findsOneWidget);
+      expect(find.byKey(const Key('ob_google')), findsOneWidget);
+      expect(find.byKey(const Key('ob_email')), findsOneWidget);
+      expect(find.text('Hesapsız başla'), findsOneWidget);
+
+      await tapKey(tester, 'ob_email');
+      expect(find.textContaining('Hesapla giriş yakında'), findsOneWidget);
+      expect(find.byKey(const Key('sign_in_consent')), findsNothing);
+
+      await tapKey(tester, 'get_started');
+      expect(find.byKey(const Key('ob_name')), findsOneWidget);
+      expect(store.answers['obStep'], 'name');
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('Google is shown but not wired yet', (tester) async {
+    await open(tester);
+    await tapKey(tester, 'ob_google');
+    expect(find.textContaining('Hesapla giriş yakında'), findsOneWidget);
+    expect(find.byKey(const Key('ob_welcome_hero')), findsOneWidget);
   });
 
   testWidgets('Android: email sign-in, no Apple, skipping still works', (
@@ -137,7 +164,7 @@ void main() {
       expect(backend.userId, isNotNull);
       // The name Apple shared fills the name step; the bird cheers first.
       expect(store.username, 'Ada');
-      expect(find.byKey(const Key('ob_welcome_bird')), findsOneWidget);
+      expect(find.byKey(const Key('ob_welcome_hero')), findsOneWidget);
       await settle(tester, 1500);
       expect(find.byKey(const Key('ob_name')), findsOneWidget);
     } finally {

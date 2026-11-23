@@ -1,11 +1,14 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:resonia/application/result_history.dart';
 import 'package:resonia/domain/audio/audio_capture.dart';
 import 'package:resonia/domain/audio/event_rhythm_analyzer.dart';
 import 'package:resonia/domain/audio/rhythm_analyzer.dart';
 import 'package:resonia/domain/lang.dart';
+import 'package:resonia/domain/models/exercise.dart';
 import 'package:resonia/domain/models/measurement_provenance.dart';
 import 'package:resonia/trainer/home/home_shell.dart';
 import 'package:resonia/trainer/koro/clap_rhythm.dart';
@@ -44,6 +47,13 @@ class _Player implements ReferenceClipPlayer {
   Future<void> stop() async {}
   @override
   Future<void> close() async {}
+}
+
+class _DelayedPermissionEar extends _Ear {
+  final permission = Completer<bool>();
+
+  @override
+  Future<bool> requestPermission() => permission.future;
 }
 
 void main() {
@@ -251,8 +261,9 @@ void main() {
     tester,
   ) async {
     final store = memoryStore({'onboardingDone': true, 'setupDone': true});
+    final history = InMemoryResultHistory();
     await store.load();
-    await tester.pumpWidget(app(store));
+    await tester.pumpWidget(app(store, history: history));
     await settle(tester);
     final player = _Player();
     final ear = _Ear();
@@ -320,6 +331,19 @@ void main() {
     expect(ear.stopped, isTrue);
     expect(rounds, 1, reason: 'a round with claps reports once');
     expect(store.clapLevel, 1);
+    final entries = await history.load();
+    expect(entries, hasLength(1));
+    expect(entries.single.result.skill, Skill.rhythm);
+    expect(entries.single.result.scores.overall.isMeasured, isFalse);
+    expect(entries.single.result.scores.timing.isMeasured, isTrue);
+    expect(
+      entries.single.result.provenance.source,
+      MeasurementSource.microphone,
+    );
+    expect(
+      entries.single.result.measurements['deviceAccuracyVerified'],
+      isFalse,
+    );
     expect(find.byKey(const Key('clap_next')), findsOneWidget);
     // The rhythm-echo metrics now live on the clap result.
     expect(find.byKey(const Key('clap_metrics')), findsOneWidget);
@@ -341,6 +365,35 @@ void main() {
       tester.widget<Text>(find.byKey(const Key('clap_plays'))).data,
       'Referans dinleme: 1',
     );
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('microphone permission resolves before reference and count-in', (
+    tester,
+  ) async {
+    final store = memoryStore({'onboardingDone': true, 'setupDone': true});
+    await store.load();
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+    final player = _Player();
+    final ear = _DelayedPermissionEar();
+    Navigator.of(tester.element(find.byType(HomeShell))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ClapRhythmScreen(player: player, listener: ear),
+      ),
+    );
+    await settle(tester);
+
+    await tester.tap(find.byKey(const Key('clap_start')));
+    await tester.pump();
+    expect(player.played, isEmpty);
+    expect(find.byKey(const Key('clap_count_pips')), findsNothing);
+
+    ear.permission.complete(true);
+    await tester.pump();
+    await tester.pump();
+    expect(player.played, hasLength(1));
+    expect(find.byKey(const Key('clap_count_pips')), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 

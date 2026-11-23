@@ -851,7 +851,7 @@ class NoteTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = noteTileColors[index % noteTileColors.length];
     final tilt = (index.isEven ? -1 : 1) * 0.06;
-    final ink = color.computeLuminance() > 0.4 ? TC.onSun : Colors.white;
+    final ink = TC.contrastOn(color);
     return Transform.rotate(
       angle: tilt,
       child: Container(

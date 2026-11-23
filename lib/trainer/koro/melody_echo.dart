@@ -7,6 +7,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../application/koro_round_history.dart';
 import '../../application/melody_session.dart';
 import '../../application/single_tone_session.dart';
 import '../../domain/audio/audio_capture.dart';
@@ -14,6 +15,8 @@ import '../../domain/audio/live_pitch_tracker.dart';
 import '../../domain/audio/pitch_sequence_alignment.dart';
 import '../../domain/audio/recording_pitch_analyzer.dart';
 import '../../domain/lang.dart';
+import '../../domain/models/exercise.dart';
+import '../../domain/models/koro_round_result.dart';
 import '../../infrastructure/audio/isolate_recording_pitch_worker.dart';
 import '../../infrastructure/audio/synthetic_melody_backend.dart';
 import '../app/scope.dart';
@@ -32,7 +35,8 @@ import 'your_turn.dart';
 /// Melody echo: the reference plays first (notes light up), then the
 /// microphone listens, then both shapes are compared note by note. A whole
 /// melody matched by the existing exact sequence check moves to the next
-/// level. Practice progress only; nothing reaches XP, mastery or history.
+/// level. It never reaches XP or mastery; eligible microphone rounds enter
+/// shared history as device-unverified indicators with no overall score.
 class MelodyEchoScreen extends StatefulWidget {
   const MelodyEchoScreen({
     super.key,
@@ -269,6 +273,27 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
       if (outcome.isProgressEligible) {
         _streak.record(_passed(outcome));
         widget.onRoundFinished?.call();
+        final id = newKoroRoundId();
+        unawaited(
+          recordKoroRound(
+            TrainerScope.read(context).history,
+            KoroRoundResult.melody(
+              sessionId: id,
+              exerciseId: 'melody-echo-${_melody!.id}',
+              contentVersion: outcome.reference.contentVersion,
+              difficulty: _level + 1,
+              referenceNotes: outcome.reference.frequenciesHz.length,
+              referencePlays: outcome.referencePlays,
+              alignment: outcome.alignment!,
+              provenance: outcome.segments!.provenance,
+              createdAt: DateTime.now().toUtc(),
+              mode: widget.examMode
+                  ? ExerciseMode.recallExam
+                  : ExerciseMode.choirPractice,
+            ),
+            attemptId: id,
+          ),
+        );
         // ADR-049: the learner's own microphone round feeds the Hafıza axis.
         if (_ratio(outcome) case final ratio?) {
           TrainerScope.read(

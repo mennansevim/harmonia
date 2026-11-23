@@ -141,6 +141,39 @@ void main() {
     expect(store.sessionToday, isFalse);
   });
 
+  testWidgets('the breathing info sheet pauses and then resumes the guide', (
+    tester,
+  ) async {
+    final store = memoryStore(_home());
+    await store.load();
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+    await tapKey(tester, 'today_begin');
+    await settle(tester, 3000);
+
+    await tester.tap(find.byKey(const Key('exercise_info')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('exercise_info_sheet')), findsOneWidget);
+    final pausedClock = tester
+        .widget<Text>(find.byKey(const Key('breath_clock')))
+        .data;
+    await tester.pump(const Duration(seconds: 5));
+    expect(
+      tester.widget<Text>(find.byKey(const Key('breath_clock'))).data,
+      pausedClock,
+    );
+
+    Navigator.of(
+      tester.element(find.byKey(const Key('exercise_info_sheet'))),
+    ).pop();
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+      tester.widget<Text>(find.byKey(const Key('breath_clock'))).data,
+      isNot(pausedClock),
+    );
+  });
+
   testWidgets('results separate measured from unmeasured and the retry is '
       'not recorded', (tester) async {
     final store = memoryStore(_home());

@@ -13,6 +13,7 @@ import '../state/trainer_store.dart';
 import '../ui/celebration.dart';
 import '../ui/kit.dart';
 import '../ui/motion.dart';
+import '../ui/particle_intro.dart';
 import '../../domain/lang.dart';
 import '../ui/mascot_catalog.dart';
 import '../../choir/online/online_choir_controller.dart';
@@ -298,9 +299,9 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                     labelStyle: TextStyle(
                       fontWeight: FontWeight.w800,
                       fontSize: 16,
-                      color: store.dailyMinutes == m ? TC.onSun : TC.ink,
+                      color: store.dailyMinutes == m ? TC.primary : TC.ink,
                     ),
-                    selectedColor: TC.sun,
+                    selectedColor: TC.primarySoft,
                     backgroundColor: TC.card,
                     side: BorderSide(color: TC.line),
                     padding: const EdgeInsets.symmetric(
@@ -437,40 +438,15 @@ class _Welcome extends StatefulWidget {
   State<_Welcome> createState() => _WelcomeState();
 }
 
-class _WelcomeState extends State<_Welcome>
-    with SingleTickerProviderStateMixin {
-  // The welcome is silent: the bird waves, it never whistles (user
-  // decision 2026-11-20).
+class _WelcomeState extends State<_Welcome> {
+  // The welcome is silent (user decision 2026-11-20).
 
-  /// The hero bird floats over its shadow, the way an app mascot greets.
-  late final AnimationController _float = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 2400),
-  );
+  /// INTRO-02: words → (Let's start) the dots fly into the logo → the
+  /// sign-in choices rise under it.
+  _WelcomeStage _stage = _WelcomeStage.words;
 
-  /// Signed in just now: the bird cheers before the setup goes on.
+  /// Signed in just now: the icon cheers before the setup goes on.
   bool _cheering = false;
-
-  /// The seven note names in the learner's language.
-  static List<String> get _notes => Lang.en
-      ? const ['C', 'D', 'E', 'F', 'G', 'A', 'B']
-      : const ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si'];
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (ResoniaMotion.reduced(context)) {
-      _float.stop();
-    } else if (!_float.isAnimating) {
-      _float.repeat(reverse: true);
-    }
-  }
-
-  @override
-  void dispose() {
-    _float.dispose();
-    super.dispose();
-  }
 
   /// Apple's sheet exists only on iPhone/iPad in this build.
   static bool get _appleAvailable =>
@@ -503,65 +479,106 @@ class _WelcomeState extends State<_Welcome>
     if (mounted) widget.onStart();
   }
 
-  Widget _hero(BuildContext context) {
-    if (!mascotEnabled(context)) {
-      return FloatingNotes(labels: _notes, size: 190);
-    }
-    const size = 210.0;
-    final bird = MascotView(
-      _cheering ? MascotState.celebrate : MascotState.welcome,
-      key: const Key('ob_welcome_bird'),
-      size: size,
-      playClip: true,
-    );
-    return PopIn(
-      child: AnimatedBuilder(
-        animation: _float,
-        child: bird,
-        builder: (context, child) {
-          final t = Curves.easeInOut.transform(_float.value);
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Transform.translate(offset: Offset(0, -10 * t), child: child),
-              // The shadow sits at the feet; it shrinks and fades as the
-              // bird rises.
-              Container(
-                width: size * (0.5 - 0.08 * t),
-                height: 14,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(size),
-                  color: TC.ink.withValues(alpha: 0.10 - 0.04 * t),
-                ),
-              ),
-            ],
-          );
-        },
-      ),
-    );
+  /// INTRO-02: one cloud of dots spells the words below in turn; after
+  /// "Let's start" it flies into the app icon above the wordmark. No mascot.
+  Widget _hero() => Semantics(
+    header: true,
+    label: 'Vocalart',
+    excludeSemantics: true,
+    child: ParticleIntro(
+      key: const Key('ob_welcome_hero'),
+      words: _words,
+      toLogo: _stage != _WelcomeStage.words,
+      cheering: _cheering,
+      onRevealed: (_) {
+        if (mounted && _stage == _WelcomeStage.logo) {
+          setState(() => _stage = _WelcomeStage.login);
+        }
+      },
+    ),
+  );
+
+  static List<String> get _words => Lang.en
+      ? const [
+          'Listen',
+          'Feel',
+          'Discover',
+          'Hum',
+          'Breathe',
+          'Harmony',
+          'Rhythm',
+          'Melody',
+          'Timbre',
+          'Echo',
+        ]
+      : const [
+          'Dinle',
+          'Hisset',
+          'Keşfet',
+          'Mırıldan',
+          'Nefes',
+          'Armoni',
+          'Ritim',
+          'Melodi',
+          'Tını',
+          'Yankı',
+        ];
+
+  void _letsGo() {
+    if (_stage != _WelcomeStage.words) return;
+    uiFeedback(context, UiCue.select);
+    setState(() => _stage = _WelcomeStage.logo);
   }
 
-  /// Sign-in choices when the build has a server and nobody is signed in.
-  List<Widget> _accountActions(OnlineChoirController online) => [
+  /// LOGIN-01: no account backend in this build (or Google, not wired yet):
+  /// say so instead of opening a sign-in that cannot finish.
+  void _soon() {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            tr(
+              'Hesapla giriş yakında. Şimdilik hesapsız başlayabilirsin.',
+              'Sign-in is coming soon. You can start without an account.',
+            ),
+          ),
+        ),
+      );
+  }
+
+  /// LOGIN-01: the welcome is the sign-in page. Apple (iOS), Google and
+  /// email, then starting without an account. Without a server every
+  /// sign-in says "soon"; Google always does until it is wired.
+  List<Widget> _loginActions(OnlineChoirController? online) => [
     if (_appleAvailable) ...[
       Entrance(
-        index: 4,
+        index: 3,
         child: AppleSignInButton(
           key: const Key('ob_apple'),
           label: tr('Apple ile devam et', 'Continue with Apple'),
-          onPressed: () => _signIn(SignInMethod.apple),
+          onPressed: online == null ? _soon : () => _signIn(SignInMethod.apple),
         ),
       ),
       const SizedBox(height: 10),
     ],
+    Entrance(
+      index: 4,
+      child: GoogleSignInButton(
+        key: const Key('ob_google'),
+        label: tr('Google ile devam et', 'Continue with Google'),
+        onPressed: _soon,
+      ),
+    ),
+    const SizedBox(height: 10),
     Entrance(
       index: 5,
       child: BigButton(
         key: const Key('ob_email'),
         label: tr('E-postayla devam et', 'Continue with email'),
         icon: Ic.mail,
-        color: _appleAvailable ? TC.card : null,
-        onPressed: () => _signIn(SignInMethod.email),
+        color: TC.card,
+        onPressed: online == null ? _soon : () => _signIn(SignInMethod.email),
       ),
     ),
     const SizedBox(height: 14),
@@ -612,79 +629,88 @@ class _WelcomeState extends State<_Welcome>
               alignment: Alignment.centerRight,
               child: _LanguagePick(),
             ),
-            const Spacer(),
-            // MASCOT-07: the bird opens the app, as the one who will ask
-            // every question next. Without the helper the note orb.
-            Center(child: _hero(context)),
-            const SizedBox(height: 22),
-            Entrance(
-              index: 2,
-              // The same wordmark as the launch splash, a touch larger.
-              child: Semantics(
-                header: true,
-                label: 'Vocalart',
-                excludeSemantics: true,
-                child: Text.rich(
-                  TextSpan(
-                    text: 'vocalart',
-                    children: [
-                      TextSpan(
-                        text: '.',
-                        style: TextStyle(color: TC.sky),
-                      ),
-                    ],
-                  ),
-                  textAlign: TextAlign.center,
-                  style: TT.h1.copyWith(
-                    fontSize: 44,
-                    height: 1.05,
-                    letterSpacing: -1.4,
-                  ),
-                ),
-              ),
+            // The words fill the screen; once the logo is up the sign-in
+            // choices grow under it and the logo glides up with them.
+            Expanded(child: _hero()),
+            const SizedBox(height: 12),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 420),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.bottomCenter,
+              child: _panel(online, signedIn),
             ),
-            const SizedBox(height: 10),
-            Entrance(
-              index: 3,
-              child: Text(
-                tr(
-                  'Kulağını ve sesini her gün geliştir',
-                  'Grow your ear and voice every day',
-                ),
-                textAlign: TextAlign.center,
-                style: TT.title.copyWith(color: TC.body),
-              ),
-            ),
-            const Spacer(flex: 2),
-            const SizedBox(height: 20),
-            if (online != null && !signedIn)
-              ..._accountActions(online)
-            else ...[
-              BigButton(
-                key: const Key('get_started'),
-                label: tr('Başlayalım', 'Get started'),
-                color: TC.sun,
-                chevron: true,
-                onPressed: _cheering ? null : widget.onStart,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                signedIn
-                    ? tr('Hesabınla girildi', 'Signed in to your account')
-                    : tr(
-                        'Hesap gerekmez · veriler bu cihazda kalır',
-                        'No account needed · data stays on this device',
-                      ),
-                textAlign: TextAlign.center,
-                style: TT.small,
-              ),
-            ],
           ],
         ),
       ),
     );
   }
+
+  Widget _panel(OnlineChoirController? online, bool signedIn) {
+    if (_stage != _WelcomeStage.login) {
+      // While the dots fly the button stays in place (faded), so the hero
+      // keeps its size until the logo is up.
+      return AnimatedOpacity(
+        opacity: _stage == _WelcomeStage.words ? 1 : 0,
+        duration: const Duration(milliseconds: 220),
+        child: IgnorePointer(
+          ignoring: _stage != _WelcomeStage.words,
+          child: Entrance(
+            index: 2,
+            child: BigButton(
+              key: const Key('ob_lets_go'),
+              label: tr('Hadi başlayalım', "Let's get started"),
+              color: TC.sun,
+              chevron: true,
+              onPressed: _letsGo,
+            ),
+          ),
+        ),
+      );
+    }
+    return Column(
+      key: const Key('ob_login_panel'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Entrance(
+          index: 2,
+          child: Text(
+            tr(
+              'Kulağını ve sesini her gün geliştir',
+              'Grow your ear and voice every day',
+            ),
+            textAlign: TextAlign.center,
+            style: TT.title.copyWith(color: TC.body),
+          ),
+        ),
+        const SizedBox(height: 20),
+        ..._actions(online, signedIn),
+      ],
+    );
+  }
+
+  List<Widget> _actions(OnlineChoirController? online, bool signedIn) => [
+    if (!signedIn)
+      ..._loginActions(online)
+    else ...[
+      BigButton(
+        key: const Key('get_started'),
+        label: tr('Devam', 'Continue'),
+        color: TC.sun,
+        chevron: true,
+        onPressed: _cheering ? null : widget.onStart,
+      ),
+      const SizedBox(height: 8),
+      Text(
+        tr('Hesabınla girildi', 'Signed in to your account'),
+        textAlign: TextAlign.center,
+        style: TT.small,
+      ),
+    ],
+  ];
 }
+
+enum _WelcomeStage { words, logo, login }
 
 /// Language at the very first screen: Türkçe or English. The choice is the
 /// same setting as in Settings (null there means the device's language),
@@ -715,9 +741,9 @@ class _LanguagePick extends StatelessWidget {
                 showCheckmark: false,
                 labelStyle: TextStyle(
                   fontWeight: FontWeight.w700,
-                  color: current == code ? TC.onSun : TC.ink,
+                  color: current == code ? TC.primary : TC.ink,
                 ),
-                selectedColor: TC.sun,
+                selectedColor: TC.primarySoft,
                 backgroundColor: TC.card,
                 side: BorderSide(color: TC.line),
                 onSelected: (_) {

@@ -104,6 +104,10 @@ class _Rig {
   }) async {
     await store.load();
     await tester.pumpWidget(app(reduced: reduced));
+    if (find.byKey(const Key('lead_sing')).evaluate().isEmpty) {
+      await tester.tap(find.bySemanticsLabel('Dinle'));
+      await tester.pumpAndSettle();
+    }
     await tester.tap(find.byKey(const Key('lead_sing')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('sing_optional_hint')), findsOneWidget);

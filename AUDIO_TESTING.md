@@ -2,6 +2,35 @@
 
 **Güncelleme:** 2026-10-11. Bu dosya uygulanmış altyapıyı ve henüz uygulanmamış cihaz işlerini ayırır.
 
+**2026-11-24 — DESIGN-32a:** Alkış egzersizi mikrofon iznini artık referans
+ve dört vuruşluk saymadan önce çözer; bekleyen/ret izin durumunda player,
+count-in ve kayıt başlamaz. Nefes bilgi sayfası da mikrofonsuz rehberi
+duraklatır. 25 hedefli test ve 2234 + 10 skip tam kapı geçti. Bu fiziksel
+cihaz izin diyaloğu, route veya gerçek alkış algılama kanıtı değildir.
+
+**2026-11-23 — F1-RESULT-06:** Tek ses, perde karşılaştırma, tonik/derece ve
+ritim taklidi sonuç üreticileri de gerçek codec'leriyle ortak geçerlilik,
+0–100 ve provenance regresyon kapısına alındı. Tek ses tanı skoru
+`mock`/`synthetic`/`unverified` kaynakta görünür kalabilir ama başarı/gelişim
+üretemez; geçersiz dokunma denemeleri puansızdır. 44 hedefli test ve tam kapı
+2232 + 10 skip ile geçti. Bu fiziksel cihaz veya gerçek mikrofon doğruluğu
+kanıtı değildir.
+
+**2026-11-23 — F1-RESULT-05:** Uygun aralık koşusu da ortak
+`ExerciseResult` v2 ve yerel history'ye bağlandı. Analyzer sürümü
+take/attempt/result boyunca korunur; karışık cohort elenir. Yalnız `accuracy`
+eşleme göstergesi ölçülür; `overall` ölçülmez ve
+`deviceAccuracyVerified: false` kalır. Hedefli 81 test ile format/analiz
+geçti; DESIGN-31a sonrasında tam kapı da 2224 + 10 skip ile geçti. Bu fiziksel
+cihaz, gerçek mikrofon doğruluğu veya eğitimci kabulü değildir.
+
+**2026-11-22 — F1-RESULT-04:** Öğrenene ait melodi ve alkış mikrofon turları
+ortak `ExerciseResult` v2 ve yerel history'ye bağlandı. Yalnız melodi
+`memory` / alkış `timing` göstergesi ölçülür; `overall` ölçülmez ve
+`deviceAccuracyVerified` false kalır. Mock/sentetik/unverified sonuç
+history'ye giremez. Bu fiziksel cihaz doğruluğu kanıtı değildir; aralık
+common-result adaptörü hâlâ açıktır.
+
 **2026-11-22 — F1-RESULT-03:** Melodi yankısı ve alkış ritminde tanı sonucu
 gösterilebilir; yalnız öğrenene ait kaynak seviye, seri, tur ve deneme sınavı
 tamamlanması üretebilir. Fake'te `microphone` etiketi sözleşme testidir;

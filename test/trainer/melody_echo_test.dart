@@ -3,7 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/application/melody_session.dart';
+import 'package:resonia/application/result_history.dart';
 import 'package:resonia/domain/audio/audio_capture.dart';
+import 'package:resonia/domain/models/exercise.dart';
 import 'package:resonia/infrastructure/audio/synthetic_melody_backend.dart';
 import 'package:resonia/domain/models/measurement_provenance.dart';
 import 'package:resonia/trainer/app/scope.dart';
@@ -126,8 +128,9 @@ void main() {
     tester,
   ) async {
     final store = memoryStore({'onboardingDone': true, 'setupDone': true});
+    final history = InMemoryResultHistory();
     await store.load();
-    await tester.pumpWidget(app(store));
+    await tester.pumpWidget(app(store, history: history));
     await settle(tester);
     late _Backend backend;
     var rounds = 0;
@@ -185,6 +188,19 @@ void main() {
     }
     expect(store.melodyEchoLevel, 1);
     expect(rounds, 1, reason: 'one finished round reports once');
+    final entries = await history.load();
+    expect(entries, hasLength(1));
+    expect(entries.single.result.skill, Skill.melody);
+    expect(entries.single.result.scores.overall.isMeasured, isFalse);
+    expect(entries.single.result.scores.memory.isMeasured, isTrue);
+    expect(
+      entries.single.result.provenance.source,
+      MeasurementSource.microphone,
+    );
+    expect(
+      entries.single.result.measurements['deviceAccuracyVerified'],
+      isFalse,
+    );
     expect(find.byKey(const Key('echo_next')), findsOneWidget);
     await tester.tap(find.byKey(const Key('echo_listen_back')));
     await tester.pump();

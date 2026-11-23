@@ -20,6 +20,7 @@ final _cheer = find.byKey(const Key('quiz_review_cheer'));
 Future<NavigatorState> _boot(
   WidgetTester tester, {
   bool showMascot = true,
+  bool started = false,
 }) async {
   final view = tester.view;
   view.physicalSize = const Size(1170, 2532);
@@ -28,6 +29,9 @@ Future<NavigatorState> _boot(
   final store = memoryStore({'onboardingDone': true, 'setupDone': true});
   await store.load();
   store.showMascot = showMascot;
+  if (started) {
+    store.completeNode(trainerPaths[TrainerKind.pitch]!.nodes.first, 1);
+  }
   await tester.pumpWidget(app(store));
   await settle(tester);
   return tester.state<NavigatorState>(find.byType(Navigator).first);
@@ -139,20 +143,34 @@ void main() {
     }
   });
 
-  testWidgets('the path marks the next lesson and names its stage', (
-    tester,
-  ) async {
-    final nav = await _boot(tester);
-    nav.push(
-      MaterialPageRoute<void>(
-        builder: (_) => const SkillScreen(trainer: TrainerKind.pitch),
-      ),
-    );
-    await settle(tester, 1200);
-    expect(find.byKey(const Key('path_here')), findsOneWidget);
-    expect(find.text('BURADASIN'), findsOneWidget);
-    final line = tester.widget<Text>(find.byKey(const Key('skill_stage_line')));
-    final stageSize = trainerPaths[TrainerKind.pitch]!.stageNodes(1).length;
-    expect(line.data, 'SIRADAKİ DERS · BASAMAK 1 · 0 / $stageSize DERS');
-  });
+  for (final started in [false, true]) {
+    testWidgets('the path marks ${started ? 'continued' : 'new'} learning', (
+      tester,
+    ) async {
+      final nav = await _boot(tester, started: started);
+      nav.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const SkillScreen(trainer: TrainerKind.pitch),
+        ),
+      );
+      await settle(tester, 1200);
+      expect(find.byKey(const Key('path_here')), findsOneWidget);
+      expect(
+        find.text(started ? 'BURADASIN' : 'HADİ BAŞLAYALIM'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(started ? 'HADİ BAŞLAYALIM' : 'BURADASIN'),
+        findsNothing,
+      );
+      final line = tester.widget<Text>(
+        find.byKey(const Key('skill_stage_line')),
+      );
+      final stageSize = trainerPaths[TrainerKind.pitch]!.stageNodes(1).length;
+      expect(
+        line.data,
+        'SIRADAKİ DERS · BASAMAK 1 · ${started ? 1 : 0} / $stageSize DERS',
+      );
+    });
+  }
 }

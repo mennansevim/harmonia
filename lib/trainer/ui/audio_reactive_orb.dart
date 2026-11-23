@@ -228,7 +228,11 @@ class _CoreGlyph extends StatelessWidget {
     animation: model,
     builder: (context, child) =>
         Transform.scale(scale: model.coreScale, child: child),
-    child: Icon(icon, size: size * 0.42, color: dark ? TC.onSun : Colors.white),
+    child: Icon(
+      icon,
+      size: size * 0.42,
+      color: dark ? TC.onIvory : Colors.white,
+    ),
   );
 }
 

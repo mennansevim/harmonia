@@ -23,6 +23,8 @@ class ListenDisc extends StatefulWidget {
     this.timeFraction,
     this.secondsLeft,
     this.celebrate = false,
+    this.label,
+    this.discSize,
   });
   final Color color;
   final ValueNotifier<bool> playing;
@@ -35,6 +37,13 @@ class ListenDisc extends StatefulWidget {
 
   /// True once the question was answered right.
   final bool celebrate;
+
+  /// Optional first-listen or named-reference caption and accessibility label.
+  final String? label;
+
+  /// Drawn size of the disc alone; the caption under it keeps its own
+  /// size. Null draws it at its natural size.
+  final double? discSize;
 
   @override
   State<ListenDisc> createState() => _ListenDiscState();
@@ -112,12 +121,13 @@ class _ListenDiscState extends State<ListenDisc> with TickerProviderStateMixin {
     excludeSemantics: true,
     label: widget.celebrate
         ? tr('Doğru', 'Right')
-        : widget.secondsLeft != null
-        ? tr(
-            'Tekrar dinle, ${widget.secondsLeft} sn',
-            'Listen again, ${widget.secondsLeft} s',
-          )
-        : tr('Tekrar dinle', 'Listen again'),
+        : widget.label ??
+              (widget.secondsLeft != null
+                  ? tr(
+                      'Tekrar dinle, ${widget.secondsLeft} sn',
+                      'Listen again, ${widget.secondsLeft} s',
+                    )
+                  : tr('Tekrar dinle', 'Listen again')),
     child: GestureDetector(
       onTap: widget.onTap,
       child: ValueListenableBuilder<bool>(
@@ -127,7 +137,16 @@ class _ListenDiscState extends State<ListenDisc> with TickerProviderStateMixin {
           children: [
             AnimatedBuilder(
               animation: Listenable.merge([_fill, _win]),
-              builder: (context, _) => _disc(isPlaying),
+              builder: (context, _) {
+                final size = widget.discSize;
+                final disc = _disc(isPlaying);
+                return size == null
+                    ? disc
+                    : SizedBox.square(
+                        dimension: size,
+                        child: FittedBox(child: disc),
+                      );
+              },
             ),
             const SizedBox(height: 12),
             // After a right answer "listen again" no longer applies; the
@@ -238,14 +257,15 @@ class _ListenDiscState extends State<ListenDisc> with TickerProviderStateMixin {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (secondsLeft == null) ...[
+        if (secondsLeft == null && widget.label == null) ...[
           Icon(Ic.rotateCcw, size: 15, color: TC.body),
           const SizedBox(width: 6),
         ],
         Text(
-          secondsLeft != null
-              ? tr('$secondsLeft sn', '$secondsLeft s')
-              : tr('Tekrar dinle', 'Listen again'),
+          widget.label ??
+              (secondsLeft != null
+                  ? tr('$secondsLeft sn', '$secondsLeft s')
+                  : tr('Tekrar dinle', 'Listen again')),
           style: TT.small.copyWith(fontWeight: FontWeight.w700),
         ),
       ],
@@ -305,7 +325,7 @@ class _GlassOrb extends StatelessWidget {
           Icon(
             icon,
             size: 42,
-            color: light ? TC.onSun : Colors.white,
+            color: TC.contrastOn(tint),
             shadows: light
                 ? null
                 : [

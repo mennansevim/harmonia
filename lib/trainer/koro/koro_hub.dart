@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../domain/pro_plan.dart';
 import '../settings/premium_sheet.dart';
 import '../../app/theme/resonia_theme.dart';
-import '../../features/chord_exercise/chord_placeholder_screen.dart';
 import '../../features/rhythm_imitation/rhythm_imitation_screen.dart';
 import '../../features/single_tone_session/single_tone_session_screen.dart';
 import '../app/scope.dart';
@@ -48,30 +47,35 @@ class KoroHub extends StatefulWidget {
 /// its own app mode and is not listed here.
 /// Ear first (STRAT-04 design 2): the lesson paths and the "pick up" card
 /// open the tab; chips and blocks follow this order.
-enum _Category { all, ear, voice, exam }
+enum _Category { all, ear, rhythm, voice, exam }
 
 extension on _Category {
   String get label => switch (this) {
     _Category.all => tr('Tümü', 'All'),
-    _Category.ear => tr('Kulak ve Solfej', 'Ear & Solfège'),
-    _Category.voice => tr('Ses Akademisi', 'Voice Academy'),
-    _Category.exam => tr('Sınav Hazırlık', 'Exam Prep'),
+    _Category.ear => tr('Kulak', 'Ear'),
+    _Category.rhythm => tr('Ritim', 'Rhythm'),
+    _Category.voice => tr('Ses', 'Voice'),
+    _Category.exam => tr('Sınav', 'Exam'),
   };
 
   /// What the area holds, under its heading.
   String get about => switch (this) {
     _Category.all => '',
     _Category.ear => tr(
-      'Nota, aralık, akor, ezgi ve ritim',
-      'Notes, intervals, chords, melody and rhythm',
+      'Kulak ve solfej: nota, aralık, akor ve ezgi',
+      'Ear and solfège: notes, intervals, chords and melody',
+    ),
+    _Category.rhythm => tr(
+      'Dinle, dokun ya da alkışla; ritmi tekrar et ve yaz',
+      'Listen, tap or clap; echo a rhythm and write it down',
     ),
     _Category.voice => tr(
-      'Nefes, ses aralığı ve doğru perde',
-      'Breath, vocal range and singing in tune',
+      'Ses akademisi: nefes, ses aralığı ve doğru perde',
+      'Voice academy: breath, vocal range and singing in tune',
     ),
     _Category.exam => tr(
-      'Konservatuvar sınavına hazırlık',
-      'Getting ready for the conservatory exam',
+      'Sınav hazırlık: konservatuvar sınavına hazırlık',
+      'Exam prep: getting ready for the conservatory exam',
     ),
   };
 }
@@ -86,8 +90,6 @@ class _Exercise {
     required this.onTap,
     this.tag,
     this.progress,
-    this.muted = false,
-    this.lab = false,
     this.skill,
   });
   final Key? key;
@@ -102,11 +104,6 @@ class _Exercise {
 
   /// Lesson-path completion; only ear-training paths have one.
   final double? progress;
-  final bool muted;
-
-  /// Not finished yet (experimental, draft or coming soon): listed under
-  /// the Laboratuvar heading, after the ready exercises.
-  final bool lab;
 
   /// A lesson path: drawn as a coloured tile in the skill grid.
   final TrainerKind? skill;
@@ -165,7 +162,6 @@ class _KoroHubState extends State<KoroHub> {
           '3 short patterns · in your range, no microphone',
         ),
         tag: draft,
-        lab: true,
         onTap: () => _push(const WarmUpScreen()),
       ),
       for (final kind in TrainerKind.values)
@@ -187,6 +183,7 @@ class _KoroHubState extends State<KoroHub> {
           onTap: () => openSkill(context, kind),
         ),
       _Exercise(
+        key: const Key('koro_single_tone'),
         category: _Category.voice,
         icon: Ic.speech,
         title: tr('Dinle ve söyle', 'Listen and sing'),
@@ -195,10 +192,10 @@ class _KoroHubState extends State<KoroHub> {
           'Hear a single note, sing the same pitch',
         ),
         tag: experimental,
-        lab: true,
         onTap: () => _push(const SingleToneSessionScreen(), legacy: true),
       ),
       _Exercise(
+        key: const Key('koro_melody_echo'),
         category: _Category.ear,
         icon: Ic.music2,
         title: tr('Ezgi tekrarı', 'Melody echo'),
@@ -207,11 +204,11 @@ class _KoroHubState extends State<KoroHub> {
           'Listen, sing, compare; easy to hard',
         ),
         tag: experimental,
-        lab: true,
         onTap: () => _push(const MelodyEchoScreen(), deviceOnly: true),
       ),
       _Exercise(
-        category: _Category.ear,
+        key: const Key('koro_rhythm_echo'),
+        category: _Category.rhythm,
         icon: Ic.pointer,
         title: tr('Ritim tekrarı', 'Rhythm echo'),
         subtitle: tr(
@@ -219,7 +216,6 @@ class _KoroHubState extends State<KoroHub> {
           'Tap back the rhythm you hear',
         ),
         tag: draft,
-        lab: true,
         onTap: () => _push(
           RhythmImitationScreen(
             history: scope.history,
@@ -245,7 +241,7 @@ class _KoroHubState extends State<KoroHub> {
       ),
       _Exercise(
         key: const Key('koro_clap'),
-        category: _Category.ear,
+        category: _Category.rhythm,
         icon: Ic.hand,
         title: tr('Alkışla ritim', 'Clap the rhythm'),
         subtitle: tr(
@@ -253,7 +249,6 @@ class _KoroHubState extends State<KoroHub> {
           'Listen, then clap it back; odd metres 5/8–10/8 included',
         ),
         tag: draft,
-        lab: true,
         onTap: () => _push(const ClapRhythmScreen()),
       ),
       _Exercise(
@@ -270,8 +265,8 @@ class _KoroHubState extends State<KoroHub> {
       ),
       _Exercise(
         key: const Key('koro_rhythm_dictation'),
-        category: _Category.ear,
-        icon: Ic.pointer,
+        category: _Category.rhythm,
+        icon: Ic.penLine,
         title: tr('Ritim diktesi', 'Rhythmic dictation'),
         subtitle: tr(
           'Ritmi dinle, üç çizimden doğrusunu seç',
@@ -291,19 +286,6 @@ class _KoroHubState extends State<KoroHub> {
         ),
         tag: tr('DİNLEME', 'LISTENING'),
         onTap: () => _push(const VoiceCountScreen()),
-      ),
-      _Exercise(
-        category: _Category.exam,
-        icon: Ic.piano,
-        title: tr('2 / 3 / 4 sesli tekrar', '2 / 3 / 4-part echo'),
-        subtitle: tr(
-          'Piyano kaydındaki sesleri tek tek söyle',
-          'Sing each part of a piano recording in turn',
-        ),
-        tag: tr('YAKINDA', 'COMING SOON'),
-        muted: true,
-        lab: true,
-        onTap: () => _push(const ChordPlaceholderScreen(), legacy: true),
       ),
     ];
   }
@@ -329,17 +311,10 @@ class _KoroHubState extends State<KoroHub> {
           if (e.category == c && (_category == _Category.all || _category == c))
             e,
     ];
-    final ready = [
-      for (final e in shown)
-        if (!e.lab) e,
-    ];
-    final lab = [
-      for (final e in shown)
-        if (e.lab) e,
-    ];
     // The range test and the mock exam are cards, not grid items.
     bool cardOf(_Category c) =>
         (c == _Category.voice || c == _Category.exam || c == _Category.all);
+    final anyUnfinished = shown.any((e) => e.tag != null && e.skill == null);
     return Scaffold(
       backgroundColor: TC.canvas,
       body: SafeArea(
@@ -348,10 +323,13 @@ class _KoroHubState extends State<KoroHub> {
           children: [
             if (widget.asTab)
               tabHeader(
-                tr('Ses laboratuvarı', 'Voice lab'),
+                tr('Çalışma alanın', 'Your practice space'),
                 tr('Egzersizler', 'Exercises'),
                 store.part == null
-                    ? ''
+                    ? tr(
+                        'Bir alan seç, kendi hızında çalış.',
+                        'Choose an area and practise at your pace.',
+                      )
                     : tr(
                         '${store.part!.title} aralığında çalışma',
                         'Practice in the ${store.part!.title.toLowerCase()} range',
@@ -360,21 +338,23 @@ class _KoroHubState extends State<KoroHub> {
               )
             else
               TopBar(title: tr('Egzersizler', 'Exercises')),
-            SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
-              key: const Key('lib_categories'),
-              scrollDirection: Axis.horizontal,
-              child: Row(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+              child: Wrap(
+                key: const Key('lib_categories'),
+                spacing: 8,
+                runSpacing: 4,
                 children: [
-                  for (final c in _Category.values) ...[
-                    if (c != _Category.all) const SizedBox(width: 8),
-                    _CategoryChip(
-                      key: Key('cat_${c.name}'),
-                      label: c.label,
-                      selected: c == _category,
-                      onTap: () => setState(() => _category = c),
-                    ),
-                  ],
+                  // The exam area has one ready card, so it gets no chip of its
+                  // own: it lives in "Tümü".
+                  for (final c in _Category.values)
+                    if (c != _Category.exam)
+                      _CategoryChip(
+                        key: Key('cat_${c.name}'),
+                        label: c.label,
+                        selected: c == _category,
+                        onTap: () => setState(() => _category = c),
+                      ),
                 ],
               ),
             ),
@@ -387,17 +367,19 @@ class _KoroHubState extends State<KoroHub> {
                     const _Empty(),
                   ],
                   // One block per main area: its heading, its card (range
-                  // test, mock exam) and its ready exercises.
+                  // test, mock exam) and every exercise in one tile grid,
+                  // finished or not. Unfinished work keeps its status tag on
+                  // the tile (DENEYSEL, TASLAK) instead of a hidden lab.
                   for (final area in _Category.values.skip(1))
                     if ((_category == _Category.all || _category == area) &&
                         (cardOf(area) ||
-                            ready.any((e) => e.category == area))) ...[
+                            shown.any((e) => e.category == area))) ...[
                       _Section(
                         area.label,
                         _category == _Category.all
                             ? ''
                             : _countLabel(
-                                ready.where((e) => e.category == area).length,
+                                shown.where((e) => e.category == area).length,
                               ),
                         key: Key('area_${area.name}'),
                       ),
@@ -417,6 +399,9 @@ class _KoroHubState extends State<KoroHub> {
                               : _push(const MockExamScreen()),
                         ),
                         const SizedBox(height: 10),
+                        // Waits for the recorded piano chords (AGENTS.md):
+                        // named, never opened.
+                        const _SoonRow(),
                       ],
                       if (area == _Category.voice) ...[
                         _RangeCard(
@@ -428,51 +413,47 @@ class _KoroHubState extends State<KoroHub> {
                       if (area == _Category.ear) ...[
                         _ContinueHero(onChanged: () => setState(() {})),
                         const SizedBox(height: 12),
-                        _SkillGrid(
-                          skills: [
-                            for (final e in ready)
-                              if (e.skill != null) e,
-                          ],
-                          onChanged: () => setState(() {}),
-                        ),
-                        const SizedBox(height: 10),
                       ],
-                      _Grid([
-                        for (final e in ready)
-                          if (e.category == area && e.skill == null) e,
-                      ]),
+                      _TileGrid(
+                        tiles: [
+                          for (final e in shown)
+                            if (e.category == area)
+                              e.skill != null
+                                  ? _SkillTile(e)
+                                  : _PracticeTile(e, tone: shown.indexOf(e)),
+                          if (area == _Category.ear &&
+                              store.dueReview.isNotEmpty)
+                            _ReviewTile(
+                              due: store.dueReview.length,
+                              onTap: () async {
+                                await Navigator.of(context).push<void>(
+                                  MaterialPageRoute(
+                                    builder: (_) => const ReviewSession(),
+                                  ),
+                                );
+                                setState(() {});
+                              },
+                            ),
+                        ],
+                      ),
                     ],
-                  if (lab.isNotEmpty) ...[
-                    _Section(
-                      tr('Laboratuvar', 'Lab'),
-                      _countLabel(lab.length),
-                      key: const Key('lib_lab'),
-                    ),
+                  if (anyUnfinished)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
+                      key: const Key('lib_draft_note'),
+                      padding: const EdgeInsets.only(top: 18),
                       child: Text(
                         tr(
-                          'Henüz bitmemiş çalışmalar. Deneyebilirsin; '
-                              'sonuçları taslaktır.',
-                          'Work that is not finished yet. You can try it; '
-                              'results are drafts.',
+                          'DENEYSEL ve TASLAK etiketli çalışmalar henüz '
+                              'bitmedi: mikrofon ölçümleri deneyseldir, '
+                              'sonuçları puan ya da sınav notu değildir.',
+                          'Work tagged EXPERIMENTAL or DRAFT is not finished '
+                              'yet: microphone measurements are experimental, '
+                              'their results are not scores or exam marks.',
                         ),
                         style: TT.small,
                       ),
                     ),
-                    _Grid(lab),
-                  ],
                   const SizedBox(height: 16),
-                  Text(
-                    tr(
-                      'Mikrofon ölçümleri deneyseldir; cihaz ve insan sesi doğrulaması tamamlanmadı. '
-                          'Sonuçlar puan ya da sınav notu değildir.',
-                      'Microphone measurements are experimental; device and human voice validation is not complete. '
-                          'Results are not scores or exam marks.',
-                    ),
-                    style: TT.small,
-                    textAlign: TextAlign.center,
-                  ),
                 ],
               ),
             ),
@@ -558,13 +539,13 @@ class _CategoryChip extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
             decoration: BoxDecoration(
-              color: selected ? TC.sun : TC.card,
+              color: selected ? TC.primarySoft : TC.card,
               borderRadius: BorderRadius.circular(16),
             ),
             child: Text(
               label,
               style: TextStyle(
-                color: selected ? TC.onSun : TC.body,
+                color: selected ? TC.primary : TC.body,
                 fontSize: 13,
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
               ),
@@ -596,7 +577,7 @@ class _MockExamCard extends StatelessWidget {
                 trCaps(tr('Deneme sınavı · puansız', 'Mock exam · unscored')),
                 style: TT.caps.copyWith(
                   color: TC.primary,
-                  fontSize: 9,
+                  fontSize: 11,
                   letterSpacing: 1.2,
                 ),
               ),
@@ -652,7 +633,7 @@ class _RangeCard extends StatelessWidget {
                 ),
                 style: TT.caps.copyWith(
                   color: TC.primary,
-                  fontSize: 9,
+                  fontSize: 11,
                   letterSpacing: 1.2,
                 ),
               ),
@@ -686,65 +667,133 @@ class _RangeCard extends StatelessWidget {
   );
 }
 
-/// Figma 35-37: one full-width pastel row per exercise, its icon in a white
-/// tile on the right.
-class _Grid extends StatelessWidget {
-  const _Grid(this.items);
-  final List<_Exercise> items;
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      for (var i = 0; i < items.length; i++)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: _ExerciseCard(items[i], tone: i),
-        ),
-    ],
-  );
-}
-
-class _ExerciseCard extends StatelessWidget {
-  const _ExerciseCard(this.e, {required this.tone});
-  final _Exercise e;
-  final int tone;
+/// "Coming soon" line for work that waits on recordings: muted, not a
+/// button, so the placeholder stays closed.
+class _SoonRow extends StatelessWidget {
+  const _SoonRow();
   @override
   Widget build(BuildContext context) => Opacity(
-    opacity: e.muted ? 0.7 : 1,
-    child: AppCard(
-      key: e.key,
-      color: TC.deckFills[tone % TC.deckFills.length],
-      padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
-      onTap: e.onTap,
+    key: const Key('lib_soon_chords'),
+    opacity: 0.7,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       child: Row(
         children: [
+          Icon(Ic.piano, size: 18, color: TC.muted),
+          const SizedBox(width: 8),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(e.title, style: TT.title.copyWith(height: 1.3)),
-                const SizedBox(height: 2),
-                Text(e.subtitle, style: TT.small),
-                if (e.tag != null && e.progress == null) ...[
-                  const SizedBox(height: 8),
-                  Tag(e.tag!, color: e.muted ? TC.muted : TC.koro),
-                ],
-              ],
+            child: Text(
+              tr('2 / 3 / 4 sesli tekrar', '2 / 3 / 4-part echo'),
+              style: TT.small.copyWith(color: TC.body),
             ),
           ),
           const SizedBox(width: 8),
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(e.icon, color: TC.onSun, size: 24),
-          ),
+          Tag(tr('YAKINDA', 'COMING SOON'), color: TC.muted),
         ],
       ),
     ),
   );
+}
+
+/// Lessons and practice side by side in one two-column grid of tiles; each
+/// row is as tall as its taller tile. Large text or a narrow screen falls
+/// back to one column so nothing is squeezed.
+class _TileGrid extends StatelessWidget {
+  const _TileGrid({required this.tiles});
+  final List<Widget> tiles;
+
+  @override
+  Widget build(BuildContext context) {
+    if (tiles.isEmpty) return const SizedBox.shrink();
+    return LayoutBuilder(
+      builder: (context, box) {
+        const gap = 10.0;
+        final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+        final columns = box.maxWidth < 330 || scale > 1.4 ? 1 : 2;
+        if (columns == 1) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final t in tiles)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: gap),
+                  child: t,
+                ),
+            ],
+          );
+        }
+        return Column(
+          children: [
+            for (var i = 0; i < tiles.length; i += 2)
+              Padding(
+                padding: const EdgeInsets.only(bottom: gap),
+                child: i + 1 < tiles.length
+                    ? IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(child: tiles[i]),
+                            const SizedBox(width: gap),
+                            Expanded(child: tiles[i + 1]),
+                          ],
+                        ),
+                      )
+                    // An odd last tile takes the whole row.
+                    : SizedBox(width: double.infinity, child: tiles[i]),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// A practice exercise in the lesson tiles' shape: icon chip, title, one
+/// line on what it is and its honest status tag at the foot.
+class _PracticeTile extends StatelessWidget {
+  const _PracticeTile(this.e, {required this.tone});
+  final _Exercise e;
+
+  /// Position among the practice tiles: cycles the three tints.
+  final int tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final (fill, accent) = toneAt(tone);
+    return AppCard(
+      key: e.key,
+      color: fill,
+      padding: const EdgeInsets.all(14),
+      onTap: e.onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: accent,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(e.icon, color: TC.canvas, size: 22),
+          ),
+          const SizedBox(height: 12),
+          Text(e.title, style: TT.title.copyWith(height: 1.25)),
+          const SizedBox(height: 2),
+          Text(
+            e.subtitle,
+            style: TT.small,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          if (e.tag != null) ...[
+            const SizedBox(height: 10),
+            Tag(e.tag!, color: TC.koro),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 /// STRAT-04 design 2: the lesson to go on with, as one hero card on top of
@@ -846,54 +895,6 @@ class _ContinueHero extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// STRAT-04 design 2: lesson paths as a two-column grid of coloured tiles,
-/// each with its own icon chip, count and progress; due review cards join
-/// the grid as a gold-edged tile.
-class _SkillGrid extends StatelessWidget {
-  const _SkillGrid({required this.skills, required this.onChanged});
-  final List<_Exercise> skills;
-  final VoidCallback onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final store = TrainerScope.of(context).store;
-    final due = store.dueReview.length;
-    final tiles = <Widget>[
-      for (final e in skills) _SkillTile(e),
-      if (due > 0)
-        _ReviewTile(
-          due: due,
-          onTap: () async {
-            await Navigator.of(context).push<void>(
-              MaterialPageRoute(builder: (_) => const ReviewSession()),
-            );
-            onChanged();
-          },
-        ),
-    ];
-    return LayoutBuilder(
-      builder: (context, box) {
-        const gap = 10.0;
-        final w = (box.maxWidth - gap) / 2;
-        // An odd last tile takes the whole row instead of leaving a hole.
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [
-            for (var i = 0; i < tiles.length; i++)
-              SizedBox(
-                width: tiles.length.isOdd && i == tiles.length - 1
-                    ? box.maxWidth
-                    : w,
-                child: tiles[i],
-              ),
-          ],
-        );
-      },
     );
   }
 }

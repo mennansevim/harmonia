@@ -114,6 +114,8 @@ void main() {
         );
         try {
           await audit('karsilama');
+          await tap('ob_lets_go');
+          await audit('karsilama_giris');
           await tap('get_started');
           await audit('isim');
           await tap('ob_continue');
@@ -136,6 +138,7 @@ void main() {
           for (final (key, label) in [
             ('tab_1', 'ses'),
             ('tab_2', 'ilerleme'),
+            ('tab_0', 'bugun-geri'),
             ('mode_choir', 'koro'),
             ('mode_voice', 'ses-modu'),
             ('open_settings', 'ayarlar'),

@@ -124,6 +124,7 @@ class RangeAttempt {
     required this.judgement,
     this.hz,
     this.source = MeasurementSource.unverified,
+    this.analyzerVersion = 'unknown',
   });
   final int targetMidi;
   final RangeDirection direction;
@@ -131,6 +132,7 @@ class RangeAttempt {
   final RangeJudgement judgement;
   final double? hz;
   final MeasurementSource source;
+  final String analyzerVersion;
 }
 
 /// Immutable state of one ladder run.
@@ -193,6 +195,7 @@ class RangeLadder {
   RangeLadder record(
     double? hz, {
     MeasurementSource source = MeasurementSource.unverified,
+    String analyzerVersion = 'unknown',
   }) {
     if (done) return this;
     final judgement = judgeRangeTake(hz, currentMidi);
@@ -205,6 +208,7 @@ class RangeLadder {
         judgement: judgement,
         hz: judgement.match == RangeMatch.unmeasured ? null : hz,
         source: source,
+        analyzerVersion: analyzerVersion,
       ),
     ];
     if (judgement.match == RangeMatch.matched) {

@@ -1,5 +1,11 @@
 # Vocalart tasarım dili: "Kart destesi"
 
+> **DESIGN-35 (kullanıcı kararı 2026-11-23): Normatif sistem kökteki
+> `DESIGN.md`.** Güncel belirteçler, kurallar ve bileşenler orada ("The Sound
+> Deck", hassas/profesyonel his); bu belge Türkçe karar geçmişi (DESIGN-xx)
+> olarak kalır. Çelişkide kod (`kit.dart`) ve `DESIGN.md` günceldir; yeni
+> görsel karar önce `DESIGN.md`'ye işlenir.
+
 Durum: DESIGN-16 (kullanıcı kararı 2026-11-16) ve DESIGN-17 (bu belge, kit
 eklemeleri). Kod karşılığı `lib/trainer/ui/kit.dart`; görsel örnek
 `test/trainer/design_language_sheet_test.dart` (`--dart-define=TOUR_DIR=…`
@@ -7,6 +13,39 @@ ile iki PNG üretir). Kurallar bu belgede, **bugün kurala uymayan yerler**
 ayrı listede (§9). Liste, kural uygulanmış gibi okunmasın diye tutulur.
 
 Bu belgede **hedef** diye işaretli maddeler kodda henüz yoktur.
+
+> **DESIGN-31 (kullanıcı kararı 2026-11-23): Önce dinle.** Dersin
+> “Hangisi?” ekranı ortada ortak liquid-glass Dinle düğmesiyle açılır.
+> Dokunuşta disk küçülerek üste taşınır, soru ve ayrı Ses A/B/C kartları
+> görünür. Bu seçenekler piyano değildir; DESIGN-20/24'ün bu soruya özgü
+> klavye kararı değişti. Nota adı klavyesi ve eğitim diyagramları korunur.
+> Önce bir ses kartı dinlenip seçilir, sonra altta sabit onay görünür.
+> Her soru başında dinleme aşaması sıfırlanır. Reduced motion anında
+> eşdeğer düzen; dar/büyük yazıda kaydırma. Ders dışına referans eklenmez.
+
+> **DESIGN-30a (kullanıcı kararı 2026-11-23):** Beceri yolunda henüz ders
+> tamamlanmadıysa maskotun yanındaki etiket “HADİ BAŞLAYALIM”; o beceride
+> ilerleme varsa “BURADASIN”. İngilizce: “LET’S GET STARTED” / “YOU ARE HERE”.
+> Maskot görünürlüğü, çizimi ve hareketi değişmez.
+
+> **DESIGN-30 (kullanıcı kararı 2026-11-22): İki açık mavi referansın birleşimi.**
+> Karşılama/hedef/plan/Bugün referansı ile Gelişim/Koro/Üyelik referansı
+> uygulamanın ortak görünümüdür. Önceki limon CTA kararı yerini maviye bırakır:
+> açık kanvas #F3F7FC, kart beyaz, mürekkep #121F3D, marka ve ana eylem
+> #2458BB, ana eylem üstü beyaz, seçim yüzeyi #DCE9FF. Lacivert koyu mod
+> korunur; metin/ince çizgi vurgusu açık mavi, CTA yine koyu mavidir.
+> `sun`/`lime*` adları uyumluluk için kalır; yeni rollerini paletten okur.
+> Seçimler (mod, süre, OptionChip ve varsayılan Segmented) açık mavi ve
+> okunur koyu yazıdır. Bireysel/koro geçişinin üstünde küçük Vocalart imzası
+> bulunur. Günlük süre seçimi maskottan ayrı tam genişlikte yer alır.
+> Ana düğmeler hafif mavi gradyan/gölge; ortak kart köşesi 18 pt;
+> koro form alanları 16 pt ve kalıcı etikettir.
+> **Efektler:** DeckCard basılma/çökme derinliği, spring/geçiş/haptik,
+> maskot animasyonu, sıvı cam/specular dinleme diski, lake piyano/keçe,
+> ThinkingOrbs, dalga/partikül/kutlama çizimi korunur. Bu karar ölçüm,
+> tolerans, müfredat veya başarı renklerinin anlamını değiştirmez.
+> Ana düğme reduced motion tercihinde ölçek geçişini anında uygular.
+> Aşağıdaki eski renk açıklamalarında çelişki varsa bu karar günceldir.
 
 > **DESIGN-18 (kullanıcı kararı 2026-11-18): Okyanus teması.** Aşağıdaki
 > renk adları ve hex değerleri DESIGN-16/17 içindir ve **eskidir**. `TC`
@@ -262,3 +301,25 @@ Manrope'u tutar. Geniş bir yeniden adlandırma yerine açıklamaları düzeltil
 
 - Nota renklerinin derse (soru dışı nota kartı, klavye açıklaması)
   uygulanması: kullanıcı ve eğitimci kararı.
+
+
+## DESIGN-31 · Üç ana sekmenin içerik hiyerarşisi (2026-11-23)
+
+Kullanıcı isteği: Bugün, Egzersizler ve Gelişim anlaşılır, ulaşılır ve genel
+uygulamayla bütün olmalı. DESIGN-30 paleti ve mevcut kart/hareket dili sürer.
+
+- **Bugün:** günlük plan → kaldığın yer → hızlı egzersizler → çalışma düzeni.
+  Seri, haftalık hedef ve günlük görevler ana başlama eyleminin önüne geçmez.
+- **Egzersizler:** tek cümle yönlendirme; Tümü / Kulak / Ses / Sınav filtreleri.
+  Filtreler dar ekranda satıra geçer; yatay kaydırmayla keşif gerektirmez.
+  Seçim açık mavi, ana eylem koyu mavi; egzersiz ikonları tema belirteçlerinden
+  okunur. Mevcut kategori içerikleri ve deneysel/taslak etiketleri korunur.
+- **Gelişim:** beceri sonuçları ve açıklama → çalışma düzeni → beceri ayrıntıları
+  → seviye ve rozetler. XP beceri ölçümünün önüne geçmez. Ölçüm kaynağı ve
+  durumu açıklamaları kesilmeden gösterilir; eksik veri sayısal başarı olmaz.
+
+Sonraki tasarım önerileri (henüz uygulanmadı): Gelişim'deki uzun beceri
+ayrıntılarını ayrı bir detay sayfasında toplamak; Bugün'deki hızlı egzersizleri
+kullanıcının seçtiği favorilerle sınırlamak. Bunlar öğrenciyle bulunabilirlik
+kontrolünden sonra değerlendirilmeli. Fiziksel cihaz ve ekran okuyucu kabulü
+bu düzenleme ile tamamlanmış sayılmaz.

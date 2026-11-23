@@ -14,7 +14,8 @@ import 'package:resonia/trainer/settings/membership_screen.dart';
 import 'package:resonia/trainer/stats/stats_tab.dart';
 import 'package:resonia/trainer/ui/kit.dart';
 
-import 'trainer_app_test.dart' show app, memoryStore, settle, tapKey;
+import 'trainer_app_test.dart'
+    show app, memoryStore, passWelcomeWords, settle, tapKey;
 
 /// Letters only Turkish uses, and Turkish words written without them.
 final _turkishLetters = RegExp('[çğıöşüÇĞİÖŞÜ]');
@@ -122,7 +123,10 @@ void main() {
       await tapKey(tester, tab);
       expectEnglish(await wordingWithScroll(tester), tab);
     }
-    // The choir mode (STRAT-03): its own page, in English too.
+    // The choir mode (STRAT-03): its own page, in English too. The mode
+    // switch sits on each mode's first tab only.
+    expect(find.byKey(const Key('mode_choir')), findsNothing);
+    await tapKey(tester, 'tab_0');
     await tapKey(tester, 'mode_choir');
     expectEnglish(await wordingWithScroll(tester), 'choir mode');
     expect(find.text('Choir'), findsWidgets);
@@ -160,7 +164,8 @@ void main() {
     await visit('range test', const RangeTestScreen());
     await visit('voice count', const VoiceCountScreen());
 
-    // A lesson walked past its overview: listen, then sing.
+    // A lesson follows the listen-first question, then opens its optional
+    // Explain and Sing pages.
     nav.push(
       MaterialPageRoute<void>(
         builder: (_) =>
@@ -168,12 +173,20 @@ void main() {
       ),
     );
     await settle(tester);
-    for (var page = 0; page < 4; page++) {
-      final next = find.byType(BigButton).last;
-      await tester.ensureVisible(next);
-      await tester.tap(next);
+    await tester.tap(find.bySemanticsLabel('Listen'));
+    await settle(tester);
+    expectEnglish(await wordingWithScroll(tester), 'revealed lesson question');
+    for (final step in const [
+      (key: 'lead_learn', page: 'lesson explanation'),
+      (key: 'lead_sing', page: 'lesson sing-back'),
+    ]) {
+      await tester.tap(find.byKey(Key(step.key)));
       await settle(tester);
-      expectEnglish(await wordingWithScroll(tester), 'lesson page $page');
+      expectEnglish(await wordingWithScroll(tester), step.page);
+      final back = find.byType(BigButton).last;
+      await tester.ensureVisible(back);
+      await tester.tap(back);
+      await settle(tester);
     }
     nav.pop();
     await settle(tester, 1500);
@@ -185,8 +198,9 @@ void main() {
     await store.load();
     await tester.pumpWidget(app(store));
     await settle(tester);
+    await passWelcomeWords(tester);
     expect(Lang.en, isFalse);
-    expect(find.text('Başlayalım'), findsOneWidget);
+    expect(find.text('Hesapsız başla'), findsOneWidget);
   });
 
   test('wording follows the language, numbers and capitals included', () {

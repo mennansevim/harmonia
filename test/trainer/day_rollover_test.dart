@@ -34,6 +34,15 @@ Finder streakChip(String days) => find.descendant(
   matching: find.text(days),
 );
 
+Future<void> revealRoutine(WidgetTester tester) async {
+  await tester.scrollUntilVisible(
+    find.byKey(const Key('streak_badge')),
+    300,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pump();
+}
+
 void main() {
   setUp(() {
     final binding = TestWidgetsFlutterBinding.ensureInitialized();
@@ -66,6 +75,7 @@ void main() {
     await settle(tester);
     expect(notified, 0);
     expect(store.streak, 1);
+    await revealRoutine(tester);
     expect(streakChip('1'), findsOneWidget);
 
     // Two days later the run is over; the chip must say so on return.
@@ -75,6 +85,7 @@ void main() {
     await settle(tester);
     expect(notified, 1);
     expect(store.streak, 0);
+    await revealRoutine(tester);
     expect(streakChip('0'), findsOneWidget);
   });
 
@@ -93,6 +104,7 @@ void main() {
 
     store.recordAnswer(TrainerKind.pitch, '0', true);
     await settle(tester);
+    await revealRoutine(tester);
     expect(streakChip('1'), findsOneWidget);
     expect(find.byKey(const Key('week_chip')), findsOneWidget);
   });

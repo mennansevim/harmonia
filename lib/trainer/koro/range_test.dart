@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../application/koro_round_history.dart';
 import '../../application/microphone_permission_recovery.dart';
 import '../../domain/audio/audio_capture.dart';
 import '../../domain/audio/live_pitch_tracker.dart';
@@ -39,14 +40,17 @@ class RangeTake {
   const RangeTake.pitch(
     double this.hz, {
     this.source = MeasurementSource.unverified,
+    this.analyzerVersion = 'unknown',
   }) : failure = null;
   const RangeTake.failed(
     String this.failure, {
     this.source = MeasurementSource.unverified,
+    this.analyzerVersion = 'unknown',
   }) : hz = null;
   final double? hz;
   final String? failure;
   final MeasurementSource source;
+  final String analyzerVersion;
 }
 
 abstract interface class RangeProbe {
@@ -75,9 +79,14 @@ const minVoicedSeconds = 0.7;
 const minVoicedContinuity = 0.35;
 
 RangeTake evaluateRangeEvidence(RecordingPitchEvidence evidence) {
+  RangeTake failed(String message) => RangeTake.failed(
+    message,
+    source: evidence.provenance.source,
+    analyzerVersion: evidence.provenance.analyzerVersion,
+  );
   if (evidence.status == RecordingPitchStatus.invalidInput ||
       evidence.status == RecordingPitchStatus.insufficientData) {
-    return RangeTake.failed(
+    return failed(
       tr(
         'Kayıt çok kısa ya da okunamadı.',
         'The recording was too short or could not be read.',
@@ -86,7 +95,7 @@ RangeTake evaluateRangeEvidence(RecordingPitchEvidence evidence) {
   }
   if (evidence.status != RecordingPitchStatus.periodicSignalObserved ||
       evidence.representativeFrequencyHz == null) {
-    return RangeTake.failed(
+    return failed(
       tr(
         'Net bir ses duyulamadı. Biraz daha yüksek sesle, sabit tut.',
         'No clear voice was heard. A little louder, and hold it steady.',
@@ -111,7 +120,7 @@ RangeTake evaluateRangeEvidence(RecordingPitchEvidence evidence) {
             evidence.sampleRateHz;
   final continuity = first < 0 ? 0.0 : pitched / (last - first + 1);
   if (voicedSeconds < minVoicedSeconds) {
-    return RangeTake.failed(
+    return failed(
       tr(
         'Ses çok kısa duyuldu. Notayı en az bir saniye tut.',
         'Your voice was too short. Hold the note for at least a second.',
@@ -119,7 +128,7 @@ RangeTake evaluateRangeEvidence(RecordingPitchEvidence evidence) {
     );
   }
   if (continuity < minVoicedContinuity) {
-    return RangeTake.failed(
+    return failed(
       tr(
         'Ses sık sık kesildi. Notayı tek nefeste, kesmeden tut.',
         'Your voice kept dropping out. Hold the note in one breath.',
@@ -128,7 +137,7 @@ RangeTake evaluateRangeEvidence(RecordingPitchEvidence evidence) {
   }
   final spread = evidence.pitchDispersionCents;
   if (spread == null || spread > 80) {
-    return RangeTake.failed(
+    return failed(
       tr(
         'Ses fazla dalgalandı. Tek bir notada sabit kal.',
         'The pitch wavered too much. Stay steady on one note.',
@@ -138,6 +147,7 @@ RangeTake evaluateRangeEvidence(RecordingPitchEvidence evidence) {
   return RangeTake.pitch(
     evidence.representativeFrequencyHz!,
     source: evidence.provenance.source,
+    analyzerVersion: evidence.provenance.analyzerVersion,
   );
 }
 
@@ -403,7 +413,11 @@ class _RangeTestScreenState extends State<RangeTestScreen>
       }
       final before = _ladder!.direction;
       setState(() {
-        _ladder = _ladder!.record(take.hz, source: take.source);
+        _ladder = _ladder!.record(
+          take.hz,
+          source: take.source,
+          analyzerVersion: take.analyzerVersion,
+        );
         _last = _ladder!.log.last;
         _failure = take.failure;
         _stage = _Stage.feedback;
@@ -450,6 +464,18 @@ class _RangeTestScreenState extends State<RangeTestScreen>
         store.addRangeScore(score.points);
         _rank = personalRank(score.points, store.rangeScores);
         _tests = store.rangeScores.length;
+        final id = newKoroRoundId();
+        unawaited(
+          recordKoroRound(
+            TrainerScope.read(context).history,
+            score.toResult(
+              ladder: _ladder!,
+              sessionId: id,
+              createdAt: _finishedAt!,
+            ),
+            attemptId: id,
+          ),
+        );
       }
       if (progressEligible) store.save();
     }

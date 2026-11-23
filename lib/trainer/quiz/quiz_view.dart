@@ -82,6 +82,27 @@ class _QuizViewState extends State<QuizView> {
   String? _reviewChoice;
   bool? _yesChoice;
   int? _selectedSound;
+  bool _findRevealed = false;
+  final _findReferencePlaying = ValueNotifier<bool>(false);
+  ValueNotifier<bool>? _referenceSource;
+
+  void _syncFindReference() {
+    if (!_disposed && _referenceSource?.value == false) {
+      _findReferencePlaying.value = false;
+    }
+  }
+
+  void _playFindReference() {
+    final source = _scope.audio.playing;
+    if (_referenceSource != source) {
+      _referenceSource?.removeListener(_syncFindReference);
+      _referenceSource = source..addListener(_syncFindReference);
+    }
+    _findReferencePlaying.value = true;
+    _scope.audio.play(SoundFactory(_rand).item(_q.trainer, _q.target));
+    if (!_findRevealed) setState(() => _findRevealed = true);
+  }
+
   Timer? _countdown;
   int? _secondsLeft;
   bool _disposed = false;
@@ -113,10 +134,33 @@ class _QuizViewState extends State<QuizView> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _startQuestion());
   }
 
+  /// The compare question's scroll: after a miss it brings the review
+  /// card and its "next" button into view instead of leaving them below
+  /// the fold.
+  final _findScroll = ScrollController();
+
+  void _revealReview() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_disposed || !_findScroll.hasClients) return;
+      final end = _findScroll.position.maxScrollExtent;
+      if (end <= _findScroll.offset) return;
+      ResoniaMotion.reduced(context)
+          ? _findScroll.jumpTo(end)
+          : _findScroll.animateTo(
+              end,
+              duration: const Duration(milliseconds: 320),
+              curve: Curves.easeOutCubic,
+            );
+    });
+  }
+
   @override
   void dispose() {
     _disposed = true;
     _countdown?.cancel();
+    _referenceSource?.removeListener(_syncFindReference);
+    _findReferencePlaying.dispose();
+    _findScroll.dispose();
     super.dispose();
   }
 
@@ -131,6 +175,8 @@ class _QuizViewState extends State<QuizView> {
       _reviewChoice = null;
       _yesChoice = null;
       _selectedSound = null;
+      _findRevealed = false;
+      _findReferencePlaying.value = false;
       _status = _defaultPrompt;
     });
     if (_q.type != QuestionType.find) _scope.audio.play(_q.sound);
@@ -157,7 +203,7 @@ class _QuizViewState extends State<QuizView> {
   /// "B'yi seç" once a key is chosen, a nudge before.
   String get _submitLabel {
     final i = _selectedSound;
-    if (i == null) return tr('Bir tuş seç', 'Pick a key');
+    if (i == null) return tr('Bir ses seç', 'Pick a sound');
     final letter = String.fromCharCode(65 + i);
     return tr('${turkishAccusative(letter)} seç', 'Choose $letter');
   }
@@ -223,6 +269,7 @@ class _QuizViewState extends State<QuizView> {
         _correctPick = _q.type == QuestionType.find ? _q.answer : null;
         _status = tr('Karşılaştır', 'Compare');
       });
+      if (_q.type == QuestionType.find) _revealReview();
       return;
     }
     if (widget.allowRetry && wasFirst && _q.type == QuestionType.identify) {
@@ -280,6 +327,7 @@ class _QuizViewState extends State<QuizView> {
   }
 
   void _playSound(int i) {
+    _findReferencePlaying.value = false;
     setState(() => _selectedSound = _wrongSounds.contains(i) ? null : i);
     _scope.audio.play(_q.sounds[i]);
   }
@@ -351,7 +399,11 @@ class _QuizViewState extends State<QuizView> {
               Column(
                 children: [
                   _header(),
-                  ?widget.lead?.call(_q),
+                  if (_q.type != QuestionType.find ||
+                      !widget.forceHints ||
+                      _findRevealed) ...[
+                    ?widget.lead?.call(_q),
+                  ],
                   Expanded(
                     child: AnimatedSwitcher(
                       duration: const Duration(milliseconds: 200),
@@ -798,131 +850,157 @@ class _QuizViewState extends State<QuizView> {
     return best ?? '';
   }
 
-  /// Figma DESIGN-20 "Hangisi Do?": the target sits in the question, a
-  /// reference pill plays it (lessons only, where the lead chips already
-  /// did), and the sounds are ivory piano keys A, B, C in one panel.
+  /// First hear the reference, then compare independent sound cards.
+  /// Assessment/free practice never gains the lesson's reference playback.
   Widget _findBody() {
-    final n = _q.sounds.length;
-    return Column(
-      children: [
-        const SizedBox(height: 14),
-        _findTitle(),
-        const SizedBox(height: 14),
-        Wrap(
-          alignment: WrapAlignment.center,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 4,
-          children: [
-            if (widget.forceHints)
-              _ReferencePill(
-                key: const Key('quiz_find_reference'),
-                label: _referenceLabel,
-                onTap: () => _scope.audio.play(
-                  SoundFactory(_rand).item(_q.trainer, _q.target),
+    final revealed = !widget.forceHints || _findRevealed;
+    final reduced = ResoniaMotion.reduced(context);
+    final duration = reduced
+        ? Duration.zero
+        : const Duration(milliseconds: 420);
+    final body = LayoutBuilder(
+      builder: (context, constraints) => TweenAnimationBuilder<double>(
+        tween: Tween(end: revealed ? 1 : 0),
+        duration: duration,
+        curve: Curves.easeInOutCubic,
+        builder: (context, t, _) => SingleChildScrollView(
+          key: const Key('quiz_find_scroll'),
+          controller: _findScroll,
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight - 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  height:
+                      12 +
+                      (1 - t) * math.max(0, (constraints.maxHeight - 280) / 2),
                 ),
-              ),
-            if (_explainable)
-              IconButton(
-                key: const Key('quiz_what_is'),
-                tooltip: tr('Bu ne demek?', 'What does this mean?'),
-                color: TC.sunInk,
-                icon: const Icon(Ic.circleHelp),
-                onPressed: () => _explain([_q.target]),
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Text(
-            _phase == _Phase.answering
-                ? tr(
-                    'Tuşlara dokun, sesleri karşılaştır.',
-                    'Tap the keys and compare the sounds.',
-                  )
-                : '',
-            key: const Key('quiz_find_hint'),
-            textAlign: TextAlign.center,
-            style: TT.body.copyWith(fontSize: 15),
-          ),
-        ),
-        _withSlot(
-          aboveRoom: 152,
-          above: [
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, c) {
-                  final h = math.max(120.0, math.min(260.0, c.maxHeight - 32));
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      // DESIGN-24: a real keyboard. Lacquered case, a red felt
-                      // strip the keys hang from, white keys parted by dark
-                      // gaps and decorative black keys between them.
-                      child: _PianoCase(
-                        height: h,
-                        keys: n,
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (var i = 0; i < n; i++)
-                              Expanded(
-                                child: Padding(
-                                  padding: EdgeInsets.only(
-                                    left: i == 0 ? 0 : _PianoCase.gap / 2,
-                                    right: i == n - 1 ? 0 : _PianoCase.gap / 2,
-                                  ),
-                                  child: _SoundKey(
-                                    letter: String.fromCharCode(65 + i),
-                                    selected: _selectedSound == i,
-                                    wrong: _wrongSounds.contains(i),
-                                    correct:
-                                        _correctPick != null &&
-                                        i == _q.correctIndex &&
-                                        _phase != _Phase.answering,
-                                    onTap: _phase == _Phase.answering
-                                        ? () => _playSound(i)
-                                        : null,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
+                if (widget.forceHints)
+                  Center(
+                    child: KeyedSubtree(
+                      key: const Key('quiz_find_reference'),
+                      // Only the disc shrinks once the options show; its
+                      // caption keeps a readable size.
+                      child: ListenDisc(
+                        discSize: 188 - 80 * t,
+                        color: _color,
+                        playing: _findReferencePlaying,
+                        playLength: () => _scope.audio.playLength,
+                        label: revealed
+                            ? _referenceLabel
+                            : tr('Dinle', 'Listen'),
+                        celebrate: _won,
+                        onTap: _phase == _Phase.answering
+                            ? () {
+                                tapHaptic();
+                                _playFindReference();
+                              }
+                            : null,
                       ),
                     ),
-                  );
-                },
-              ),
-            ),
-          ],
-          slot: (cap) => Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-            child: _answerSlot(
-              cap: cap - 20,
-              target: _q.answer,
-              heard: _reviewChoice,
-              answer: BigButton(
-                key: const Key('quiz_find_submit'),
-                label: _submitLabel,
-                onPressed: _selectedSound != null && _phase == _Phase.answering
-                    ? _submitFind
-                    : null,
-              ),
+                  ),
+                if (!revealed) ...[
+                  const SizedBox(height: 24),
+                  Text(
+                    tr('Önce sesi dinle', 'Listen to the sound first'),
+                    textAlign: TextAlign.center,
+                    style: TT.h2,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    tr(
+                      'Sonra seçenekleri dinleyip eşini bul.',
+                      'Then compare the options and find its match.',
+                    ),
+                    textAlign: TextAlign.center,
+                    style: TT.body,
+                  ),
+                ],
+                if (revealed)
+                  Opacity(
+                    opacity: t,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SizedBox(height: 16),
+                        _findTitle(horizontalPadding: 0),
+                        const SizedBox(height: 8),
+                        if (_phase == _Phase.answering)
+                          Text(
+                            tr(
+                              'Sesleri dinle ve karşılaştır.',
+                              'Listen to the sounds and compare.',
+                            ),
+                            key: const Key('quiz_find_hint'),
+                            textAlign: TextAlign.center,
+                            style: TT.body,
+                          ),
+                        if (_explainable)
+                          Center(
+                            child: TextButton.icon(
+                              key: const Key('quiz_what_is'),
+                              onPressed: () => _explain([_q.target]),
+                              icon: const Icon(Ic.circleHelp, size: 18),
+                              label: Text(
+                                tr('Bu ne demek?', 'What does this mean?'),
+                              ),
+                            ),
+                          ),
+                        const SizedBox(height: 16),
+                        for (var i = 0; i < _q.sounds.length; i++) ...[
+                          if (i > 0) const SizedBox(height: 10),
+                          _SoundChoice(
+                            letter: String.fromCharCode(65 + i),
+                            selected: _selectedSound == i,
+                            wrong: _wrongSounds.contains(i),
+                            correct:
+                                _correctPick != null &&
+                                i == _q.correctIndex &&
+                                _phase != _Phase.answering,
+                            onTap: _phase == _Phase.answering
+                                ? () => _playSound(i)
+                                : null,
+                          ),
+                        ],
+                        const SizedBox(height: 20),
+                        if (_phase == _Phase.review)
+                          _review(target: _q.answer, heard: _reviewChoice),
+                      ],
+                    ),
+                  ),
+              ],
             ),
           ),
         ),
+      ),
+    );
+    return Column(
+      children: [
+        Expanded(child: body),
+        if (revealed && _selectedSound != null && _phase == _Phase.answering)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+            child: BigButton(
+              key: const Key('quiz_find_submit'),
+              label: _submitLabel,
+              icon: Ic.check,
+              onPressed: _submitFind,
+            ),
+          ),
       ],
     );
   }
 
   /// The question title, centred. No mascot beside it (user decision
   /// 2026-11-19): the answer feedback carries the reaction.
-  Widget _findTitle() {
+  Widget _findTitle({double horizontalPadding = 24}) {
     final good = _phase == _Phase.done && _strip[_index] == true;
     return Semantics(
       liveRegion: true,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24),
+        padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
         child: Text(
           _status,
           key: const Key('quiz_status'),
@@ -1294,128 +1372,9 @@ class _OptionButton extends StatelessWidget {
   }
 }
 
-/// The keyboard around the sound keys (DESIGN-24): a lacquered case, the
-/// red felt strip the keys hang from, and decorative black keys over each
-/// gap. The black keys take no taps: a touch on one reaches the white key
-/// under it. Its colours are a drawing (a real piano), the same in both
-/// palettes.
-class _PianoCase extends StatelessWidget {
-  const _PianoCase({
-    required this.height,
-    required this.keys,
-    required this.child,
-  });
-  final double height;
-  final int keys;
-  final Widget child;
-
-  /// Dark gap between two white keys.
-  static const gap = 3.0;
-  static const _felt = 7.0;
-  static const _caseTop = Color(0xFF2A2630);
-  static const _caseBottom = Color(0xFF16141A);
-  static const _feltColor = Color(0xFF9B1C2C);
-  static const _ebony = Color(0xFF15131A);
-  static const _ebonyTop = Color(0xFF3A3640);
-
-  @override
-  Widget build(BuildContext context) => Container(
-    height: height,
-    padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(22),
-      gradient: const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [_caseTop, _caseBottom],
-      ),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x33000000),
-          offset: Offset(0, 10),
-          blurRadius: 24,
-          spreadRadius: -6,
-        ),
-      ],
-    ),
-    child: ClipRRect(
-      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(8)),
-      child: Stack(
-        children: [
-          Positioned.fill(top: _felt - 2, child: child),
-          // Black keys over the gaps, about 60 % of the white key's length.
-          Positioned.fill(
-            child: IgnorePointer(
-              child: LayoutBuilder(
-                builder: (context, c) {
-                  final w = c.maxWidth / keys;
-                  final bw = w * 0.42;
-                  final bh = (c.maxHeight - _felt) * 0.56;
-                  return Stack(
-                    children: [
-                      for (var i = 1; i < keys; i++)
-                        Positioned(
-                          left: w * i - bw / 2,
-                          top: _felt - 2,
-                          width: bw,
-                          height: bh,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              borderRadius: const BorderRadius.vertical(
-                                bottom: Radius.circular(5),
-                              ),
-                              gradient: const LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                stops: [0, 0.82, 0.9, 1],
-                                colors: [_ebony, _ebony, _ebonyTop, _ebony],
-                              ),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Color(0x55000000),
-                                  offset: Offset(2, 3),
-                                  blurRadius: 4,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
-            ),
-          ),
-          // The felt strip the keys disappear under.
-          Positioned(
-            left: 0,
-            right: 0,
-            top: 0,
-            height: _felt,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: _feltColor,
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x66000000),
-                    offset: Offset(0, 2),
-                    blurRadius: 3,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-/// One sound of a "which one" question as an ivory piano key: tap to hear
-/// it and choose it. Chosen, it sinks onto its ledge with a gold line
-/// underneath; after the answer it turns green or coral.
-class _SoundKey extends StatelessWidget {
-  const _SoundKey({
+/// An independent audition card; position and colour never encode pitch.
+class _SoundChoice extends StatelessWidget {
+  const _SoundChoice({
     required this.letter,
     required this.selected,
     required this.wrong,
@@ -1423,213 +1382,94 @@ class _SoundKey extends StatelessWidget {
     required this.onTap,
   });
   final String letter;
-  final bool selected;
-  final bool wrong;
-  final bool correct;
+  final bool selected, wrong, correct;
   final VoidCallback? onTap;
-
-  static const _ledge = 6.0;
 
   @override
   Widget build(BuildContext context) {
-    final fill = correct
+    final accent = correct
         ? TC.green
         : wrong
-        ? Color.lerp(TC.ivory, TC.coral, 0.45)!
-        : TC.ivory;
-    final edge = correct
+        ? TC.coralDeep
+        : TC.primary;
+    final fill = correct
         ? TC.greenSoft
         : wrong
-        ? TC.coralShadow
-        : TC.ivoryEdge;
-    final down = selected || correct;
-    // Letters keep 4.5:1 on every state: dark on ivory and light fills,
-    // white on a deep green.
-    final ink = fill.computeLuminance() > 0.4 ? TC.onIvory : Colors.white;
+        ? TC.coralSoft
+        : selected
+        ? TC.primarySoft
+        : TC.card;
     return Semantics(
       button: true,
-      label: tr('Ses $letter', 'Sound $letter'),
       selected: selected,
       enabled: onTap != null,
+      label: tr('Ses $letter', 'Sound $letter'),
       excludeSemantics: true,
       child: Shake(
         trigger: wrong ? letter : null,
         child: Bump(
           trigger: correct ? letter : null,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onTap == null
-                ? null
-                : () {
-                    tapHaptic();
-                    onTap!();
-                  },
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: Stack(
-                    children: [
-                      // The key's front lip, seen under it.
-                      Positioned.fill(
-                        top: _ledge,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: edge,
-                            borderRadius: const BorderRadius.vertical(
-                              bottom: Radius.circular(7),
-                            ),
-                          ),
-                        ),
-                      ),
-                      AnimatedPositioned(
-                        duration: const Duration(milliseconds: 120),
-                        curve: Curves.easeOut,
-                        left: 0,
-                        right: 0,
-                        top: down ? _ledge - 2 : 0,
-                        bottom: down ? 0 : _ledge,
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 150),
-                          alignment: Alignment.bottomCenter,
-                          padding: const EdgeInsets.only(bottom: 18),
-                          // Ivory under the fallboard's shadow at the top,
-                          // brightest towards the player, a cool shade
-                          // down the right edge like a real key.
-                          decoration: BoxDecoration(
-                            borderRadius: const BorderRadius.vertical(
-                              bottom: Radius.circular(7),
-                            ),
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              stops: const [0, 0.14, 0.85, 1],
-                              colors: [
-                                Color.lerp(
-                                  fill,
-                                  Colors.black,
-                                  down ? 0.22 : 0.16,
-                                )!,
-                                Color.lerp(
-                                  fill,
-                                  Colors.black,
-                                  down ? 0.06 : 0.02,
-                                )!,
-                                fill,
-                                Color.lerp(
-                                  fill,
-                                  Colors.white,
-                                  correct || wrong ? 0.06 : 0.35,
-                                )!,
-                              ],
-                            ),
-                            border: Border(
-                              right: BorderSide(
-                                color: Color.lerp(fill, Colors.black, 0.12)!,
-                                width: 1.5,
-                              ),
-                            ),
-                          ),
-                          // Large system text must not burst a short key.
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.bottomCenter,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                AnimatedOpacity(
-                                  duration: const Duration(milliseconds: 150),
-                                  opacity: selected || correct || wrong ? 1 : 0,
-                                  child: Icon(
-                                    correct
-                                        ? Ic.check
-                                        : wrong
-                                        ? Ic.x
-                                        : Ic.volume2,
-                                    size: 20,
-                                    color: ink,
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                Text(
-                                  letter,
-                                  style: TextStyle(
-                                    fontFamily: 'Manrope',
-                                    fontSize: 28,
-                                    fontWeight: FontWeight.w600,
-                                    color: ink,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+          child: Material(
+            color: fill,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: BorderSide(
+                color: selected || correct || wrong ? accent : TC.line,
+              ),
+            ),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: onTap == null
+                  ? null
+                  : () {
+                      tapHaptic();
+                      onTap!();
+                    },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 16,
                 ),
-                const SizedBox(height: 4),
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  height: 4,
-                  margin: const EdgeInsets.symmetric(horizontal: 6),
-                  decoration: BoxDecoration(
-                    color: selected ? TC.sun : Colors.transparent,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: soft(accent),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(
+                        correct
+                            ? Ic.check
+                            : wrong
+                            ? Ic.x
+                            : Ic.volume2,
+                        color: accent,
+                        size: 22,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        tr('Ses $letter', 'Sound $letter'),
+                        style: TT.h3,
+                      ),
+                    ),
+                    Icon(
+                      selected ? Ic.circleCheck : Ic.play,
+                      color: accent,
+                      size: 22,
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
       ),
     );
   }
-}
-
-/// The outlined "Do'yu dinle" pill: plays the sought sound for reference.
-class _ReferencePill extends StatelessWidget {
-  const _ReferencePill({super.key, required this.label, required this.onTap});
-  final String label;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: label,
-    excludeSemantics: true,
-    child: Material(
-      color: Colors.transparent,
-      shape: StadiumBorder(side: BorderSide(color: TC.pillLine, width: 1.5)),
-      child: InkWell(
-        customBorder: const StadiumBorder(),
-        onTap: () {
-          tapHaptic();
-          onTap();
-        },
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Ic.volume2, size: 20, color: TC.sunInk),
-                const SizedBox(width: 10),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TT.title.copyWith(fontSize: 17),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
 }
 
 class _PlayPill extends StatelessWidget {

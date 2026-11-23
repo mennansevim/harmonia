@@ -1,4 +1,4 @@
-// DESIGN-20: the "Hangisi Do?" question with ivory keys A/B/C.
+// DESIGN-31: explicit reference listening, then independent sound cards.
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -7,6 +7,8 @@ import 'package:resonia/domain/lang.dart';
 import 'package:resonia/trainer/domain/trainers.dart';
 import 'package:resonia/trainer/quiz/quiz.dart';
 import 'package:resonia/trainer/quiz/quiz_view.dart';
+import 'package:resonia/trainer/app/scope.dart';
+import 'package:resonia/trainer/ui/kit.dart' show BigButton;
 
 import 'trainer_app_test.dart' show app, memoryStore, settle;
 
@@ -15,6 +17,8 @@ Future<QuizQuestion> _open(
   required bool lesson,
   Size size = const Size(1170, 2532),
   double ratio = 3,
+  bool reveal = true,
+  int questions = 1,
 }) async {
   final view = tester.view;
   view.physicalSize = size;
@@ -35,19 +39,64 @@ Future<QuizQuestion> _open(
         MaterialPageRoute<void>(
           builder: (_) => QuizView(
             title: 't',
-            questions: [q],
+            questions: List.filled(questions, q),
             forceHints: lesson,
             onFinished: (_) {},
           ),
         ),
       );
   await settle(tester);
+  if (lesson && reveal) {
+    await tester.tap(find.byKey(const Key('quiz_find_reference')));
+    await settle(tester, 700);
+  }
   return q;
 }
 
 void main() {
   final lang = Lang.en;
   tearDown(() => Lang.en = lang);
+
+  testWidgets('first listen is explicit and answer controls appear after it', (
+    tester,
+  ) async {
+    Lang.en = false;
+    await _open(tester, lesson: true, reveal: false);
+    expect(find.bySemanticsLabel('Dinle'), findsOneWidget);
+    expect(find.bySemanticsLabel('Ses A'), findsNothing);
+    expect(find.byKey(const Key('quiz_find_submit')), findsNothing);
+    final context = tester.element(find.byType(QuizView));
+    final scope = TrainerScope.of(context);
+    expect(scope.audio.playing.value, isFalse);
+    final before = tester.getCenter(
+      find.byKey(const Key('quiz_find_reference')),
+    );
+    await tester.tap(find.bySemanticsLabel('Dinle'));
+    await settle(tester, 700);
+    expect(
+      tester.getCenter(find.byKey(const Key('quiz_find_reference'))).dy,
+      lessThan(before.dy),
+    );
+    expect(find.bySemanticsLabel('Ses A'), findsOneWidget);
+    expect(find.byKey(const Key('quiz_find_submit')), findsNothing);
+    expect(scope.store.totalQuestions, 0);
+  });
+
+  testWidgets('each new question starts with listening again', (tester) async {
+    Lang.en = false;
+    final q = await _open(tester, lesson: true, questions: 2);
+    await tester.tap(
+      find.bySemanticsLabel('Ses ${String.fromCharCode(65 + q.correctIndex)}'),
+    );
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const Key('quiz_find_submit')));
+    await tester.tap(find.byKey(const Key('quiz_find_submit')));
+    await settle(tester, 1500);
+    expect(find.text('2 / 2'), findsOneWidget);
+    expect(find.bySemanticsLabel('Dinle'), findsOneWidget);
+    expect(find.bySemanticsLabel('Ses A'), findsNothing);
+    expect(find.byKey(const Key('quiz_find_submit')), findsNothing);
+  });
 
   testWidgets('the target is in the question and a lesson can play it', (
     tester,
@@ -56,11 +105,58 @@ void main() {
     await _open(tester, lesson: true);
     expect(find.text('Hangisi Do?'), findsOneWidget);
     expect(find.text("Do'yu dinle"), findsOneWidget);
-    expect(find.text('Tuşlara dokun, sesleri karşılaştır.'), findsOneWidget);
+    expect(find.text('Sesleri dinle ve karşılaştır.'), findsOneWidget);
     for (final l in ['A', 'B', 'C']) {
       expect(find.bySemanticsLabel('Ses $l'), findsOneWidget);
     }
   });
+
+  testWidgets(
+    'reduced motion reveals reachable sound cards without a transition',
+    (tester) async {
+      Lang.en = false;
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await _open(
+        tester,
+        lesson: true,
+        reveal: false,
+        size: const Size(640, 1136),
+        ratio: 2,
+      );
+      await tester.tap(find.bySemanticsLabel('Dinle'));
+      await tester.pump();
+      expect(find.bySemanticsLabel('Ses A'), findsOneWidget);
+      await tester.ensureVisible(find.bySemanticsLabel('Ses C'));
+      await tester.tap(find.bySemanticsLabel('Ses C'));
+      await tester.pump();
+      expect(
+        find.byKey(const Key('quiz_find_submit')).hitTestable(),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'auditioning an option does not animate the reference as that sound',
+    (tester) async {
+      Lang.en = false;
+      await _open(tester, lesson: true);
+      await tester.tap(find.bySemanticsLabel('Ses B'));
+      await tester.pump();
+      expect(
+        tester.widget<ListenDisc>(find.byType(ListenDisc)).playing.value,
+        isFalse,
+      );
+      final scope = TrainerScope.of(tester.element(find.byType(QuizView)));
+      expect(scope.audio.playing.value, isTrue);
+      expect(scope.store.totalQuestions, 0);
+    },
+  );
 
   testWidgets('outside a lesson there is no reference to give it away', (
     tester,
@@ -75,13 +171,14 @@ void main() {
   ) async {
     Lang.en = false;
     final q = await _open(tester, lesson: true);
-    expect(find.text('Bir tuş seç'), findsOneWidget);
+    expect(find.byKey(const Key('quiz_find_submit')), findsNothing);
     await tester.tap(find.bySemanticsLabel('Ses B'));
     await tester.pump();
     expect(find.text("B'yi seç"), findsOneWidget);
     final right = String.fromCharCode(65 + q.correctIndex);
     await tester.tap(find.bySemanticsLabel('Ses $right'));
     await tester.pump();
+    await tester.ensureVisible(find.byKey(const Key('quiz_find_submit')));
     await tester.tap(find.byKey(const Key('quiz_find_submit')));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Tam isabet!'), findsOneWidget);
@@ -103,9 +200,22 @@ void main() {
       final wrong = String.fromCharCode(65 + (q.correctIndex == 0 ? 1 : 0));
       await tester.tap(find.bySemanticsLabel('Ses $wrong'));
       await tester.pump();
+      await tester.ensureVisible(find.byKey(const Key('quiz_find_submit')));
       await tester.tap(find.byKey(const Key('quiz_find_submit')));
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byKey(const Key('quiz_review')), findsOneWidget);
+      // The review card and its "next" button scroll into view on their
+      // own instead of waiting below the fold.
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+      final next = find.descendant(
+        of: find.byKey(const Key('quiz_review')),
+        matching: find.byType(BigButton),
+      );
+      expect(next, findsOneWidget);
+      expect(tester.getRect(next).bottom, lessThanOrEqualTo(screen.height));
       expect(tester.takeException(), isNull);
     },
   );

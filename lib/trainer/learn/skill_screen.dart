@@ -98,6 +98,7 @@ class _SkillScreenState extends State<SkillScreen> {
                 : pathX(i + 1),
             walked: store.progressOf(node.id) != null,
             current: node.id == next?.id,
+            starting: done == 0,
             progress: store.progressOf(node.id),
             unlocked: store.isUnlocked(node),
             proLocked: store.isProLocked(node),
@@ -312,6 +313,7 @@ class _PathNode extends StatelessWidget {
     required this.nextX,
     required this.walked,
     required this.current,
+    required this.starting,
     required this.progress,
     required this.unlocked,
     this.proLocked = false,
@@ -324,6 +326,7 @@ class _PathNode extends StatelessWidget {
   final double? prevX, nextX;
   final bool walked;
   final bool current;
+  final bool starting;
   final NodeProgress? progress;
   final bool unlocked;
 
@@ -483,7 +486,9 @@ class _PathNode extends StatelessWidget {
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
-                    tr('BURADASIN', 'YOU ARE HERE'),
+                    starting
+                        ? tr('HADİ BAŞLAYALIM', 'LET’S GET STARTED')
+                        : tr('BURADASIN', 'YOU ARE HERE'),
                     style: TT.caps.copyWith(color: TC.primary),
                   ),
                 ),

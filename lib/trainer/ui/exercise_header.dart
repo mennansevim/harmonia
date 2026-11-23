@@ -18,6 +18,7 @@ class ExerciseHeader extends StatelessWidget {
     this.progressColor,
     this.chips = const [],
     this.trailingChip,
+    this.trailing,
     this.onInfo,
     this.onBack,
   });
@@ -32,6 +33,10 @@ class ExerciseHeader extends StatelessWidget {
 
   /// Right-aligned item in the chip row (e.g. the pattern picker).
   final Widget? trailingChip;
+
+  /// Small item at the end of the title row, before the info button (e.g.
+  /// a countdown).
+  final Widget? trailing;
   final VoidCallback? onInfo;
   final VoidCallback? onBack;
 
@@ -71,6 +76,7 @@ class ExerciseHeader extends StatelessWidget {
                 ],
               ),
             ),
+            ?trailing,
             if (onInfo != null) _InfoButton(onTap: onInfo!),
           ],
         ),

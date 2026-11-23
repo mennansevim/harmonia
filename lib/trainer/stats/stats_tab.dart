@@ -23,22 +23,34 @@ import '../ui/mascot_catalog.dart';
 /// Progress tab: a choir-themed level from local XP, then the learner's own
 /// evidence (no unlock gate, no leaderboard: there is no account server).
 class StatsTab extends StatelessWidget {
-  const StatsTab({super.key});
+  const StatsTab({super.key, this.onStart});
+
+  /// Empty state button: sends the learner to the Exercises tab.
+  final VoidCallback? onStart;
+
+  /// Nothing practised or measured yet: one invitation instead of a screen
+  /// of grey "not measured" rows.
+  static bool _isEmpty(TrainerStore store) =>
+      store.totalQuestions == 0 &&
+      store.activeDayCount == 0 &&
+      store.koroRange == null &&
+      TrainerKind.values.every((k) => store.completedCount(k) == 0);
 
   @override
   Widget build(BuildContext context) {
     final store = TrainerScope.of(context).store;
+    final empty = _isEmpty(store);
     return SafeArea(
       bottom: false,
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
           _Header(
-            tr('İlerleme', 'Progress'),
+            tr('Çalışmaların', 'Your practice'),
             tr('Gelişim', 'Progress'),
             tr(
-              'Bu cihazdaki kendi çalışmaların',
-              'Only your own evidence, on this device',
+              'Becerilerini ve çalışma düzenini takip et.',
+              'Follow your skills and practice routine.',
             ),
             const ProfileButton(),
           ),
@@ -47,59 +59,83 @@ class StatsTab extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // UX notes 2026-11-18: one level card, three figures, the
-                // week, badges in short, then skills apart from practice.
+                if (empty) ...[
+                  _EmptyProgress(onStart: onStart),
+                  const SizedBox(height: 24),
+                ] else ...[
+                  // 1. What to do next.
+                  if (_suggestion(store) case final k?) ...[
+                    Text(
+                      tr('Sana önerilen', 'Suggested for you'),
+                      style: TT.section,
+                    ),
+                    const SizedBox(height: 8),
+                    _SuggestionCard(store: store, kind: k),
+                    const SizedBox(height: 24),
+                  ],
+                  // 2. This week.
+                  SectionHead(
+                    eyebrow: tr('Alışkanlık', 'Routine'),
+                    title: tr('Bu hafta', 'This week'),
+                  ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: StatTile(
+                          value: '${store.totalQuestions}',
+                          label: tr('soru', 'questions'),
+                          icon: Ic.circleCheck,
+                          tint: 1,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: StatTile(
+                          value: '${store.streak}',
+                          label: tr('gün seri', 'day streak'),
+                          icon: Ic.flame,
+                          tint: 2,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: StatTile(
+                          value: '${store.activeDayCount}',
+                          label: tr('aktif gün', 'active days'),
+                          icon: Ic.calendarDays,
+                          tint: 0,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  _WeekChart(store: store),
+                  const SizedBox(height: 24),
+                  // 3. Skills: the four axes and, under them, the lesson
+                  // paths; one section instead of two separate lists.
+                  _AxisSummary(store: store),
+                  const SizedBox(height: 16),
+                  _SkillMap(store: store),
+                  const SizedBox(height: 16),
+                  ProgressCoachCard(store: store),
+                  const SizedBox(height: 24),
+                ],
+                // 4. Effort: level and badges.
+                SectionHead(
+                  eyebrow: tr('Emeklerin', 'Your effort'),
+                  title: tr('Seviye ve rozetler', 'Level and badges'),
+                ),
                 _LevelCard(store: store),
                 const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: StatTile(
-                        value: '${store.totalQuestions}',
-                        label: tr('soru', 'questions'),
-                        icon: Ic.circleCheck,
-                        tint: 1,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: StatTile(
-                        value: '${store.streak}',
-                        label: tr('gün seri', 'day streak'),
-                        icon: Ic.flame,
-                        tint: 2,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: StatTile(
-                        value: '${store.activeDayCount}',
-                        label: tr('aktif gün', 'active days'),
-                        icon: Ic.calendarDays,
-                        tint: 0,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                _WeekChart(store: store),
-                const SizedBox(height: 24),
                 BadgeShelf(store: store),
-                const SizedBox(height: 24),
-                _AxisSummary(store: store),
                 const SizedBox(height: 16),
-                ProgressCoachCard(store: store),
-                const SizedBox(height: 24),
-                _SkillMap(store: store),
-                if (_suggestion(store) case final k?) ...[
-                  const SizedBox(height: 24),
-                  Text(
-                    tr('Sana önerilen', 'Suggested for you'),
-                    style: TT.section,
+                Text(
+                  tr(
+                    'Çalışmaların bu cihazda saklanır.',
+                    'Your practice is saved on this device.',
                   ),
-                  const SizedBox(height: 8),
-                  _SuggestionCard(store: store, kind: k),
-                ],
+                  style: TT.small,
+                ),
               ],
             ),
           ),
@@ -107,6 +143,89 @@ class StatsTab extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A "how is this worked out?" line that opens its explanation on tap.
+class _InfoNote extends StatefulWidget {
+  const _InfoNote({
+    required this.toggleKey,
+    required this.noteKey,
+    required this.label,
+    required this.text,
+  });
+  final Key toggleKey;
+  final Key noteKey;
+  final String label;
+  final String text;
+  @override
+  State<_InfoNote> createState() => _InfoNoteState();
+}
+
+class _InfoNoteState extends State<_InfoNote> {
+  var _open = false;
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Semantics(
+        button: true,
+        expanded: _open,
+        child: TextButton(
+          key: widget.toggleKey,
+          onPressed: () => setState(() => _open = !_open),
+          style: TextButton.styleFrom(
+            minimumSize: const Size(48, 48),
+            padding: EdgeInsets.zero,
+          ),
+          child: Text(widget.label),
+        ),
+      ),
+      if (_open) Text(widget.text, key: widget.noteKey, style: TT.small),
+    ],
+  );
+}
+
+class _EmptyProgress extends StatelessWidget {
+  const _EmptyProgress({this.onStart});
+  final VoidCallback? onStart;
+  @override
+  Widget build(BuildContext context) => AppCard(
+    key: const Key('stats_empty'),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            tr(
+              'İlk dersini bitir, profilin burada görünür',
+              'Finish your first lesson and your profile appears here',
+            ),
+            style: TT.title,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          tr(
+            'Dinleme, ritim ve ses becerilerin ayrı ayrı burada izlenir. '
+                'Ölçülmeyen bir şey puan gibi gösterilmez.',
+            'Your listening, rhythm and voice skills are tracked here '
+                'separately. Anything not measured is never shown as a score.',
+          ),
+          style: TT.small,
+        ),
+        if (onStart != null) ...[
+          const SizedBox(height: 12),
+          FilledButton(
+            key: const Key('stats_empty_start'),
+            onPressed: onStart,
+            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+            child: Text(tr('Egzersizlere git', 'Go to exercises')),
+          ),
+        ],
+      ],
+    ),
+  );
 }
 
 /// Practice ladder derived from total XP (10 per correct answer, 2 per
@@ -537,15 +656,15 @@ class _AxisSummary extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       SectionHead(
-        eyebrow: tr('Dört eksen', 'Four axes'),
+        eyebrow: tr('Beceriler', 'Skills'),
         title: tr('Müzikal profil', 'Musical profile'),
       ),
       Text(
         tr(
-          'Her eksen kendi kaynağını gösterir; eksenler tek puanda '
-              'birleştirilmez. Ölçülmeyen eksen ölçülmedi olarak kalır.',
-          'Each axis shows its own source; they are never merged into one '
-              'score. An axis that is not measured stays unmeasured.',
+          'Her beceri ayrı değerlendirilir. Çalışma yaptıkça burada '
+              'sonuçlarını ve ölçüm durumunu görebilirsin.',
+          'Each skill is shown separately. As you practise, '
+              'your results and measurement status appear here.',
         ),
         style: TT.small,
       ),
@@ -559,19 +678,27 @@ class _AxisSummary extends StatelessWidget {
                 title: a.axis.title,
                 leading: TintIcon(_axisIcon(a.axis), tint: i % TC.tints.length),
                 subtitle: axisLine(a),
-                onTap: a.axis == SkillAxis.ear
-                    ? () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const EarTrendScreen(),
-                        ),
-                      )
-                    : null,
+                subtitleMaxLines: null,
+                onTap: switch (a.axis) {
+                  SkillAxis.ear => () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const EarTrendScreen(),
+                    ),
+                  ),
+                  // No range yet: the row opens the test itself.
+                  SkillAxis.voice => () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const RangeTestScreen(),
+                    ),
+                  ),
+                  _ => null,
+                },
                 trailing: Tag(
                   axisStatusLabel(a),
                   color: switch (a.status) {
                     AxisStatus.measured => TC.primary,
                     AxisStatus.indicator => TC.warn,
-                    _ => TC.muted,
+                    _ => TC.body,
                   },
                 ),
               ),
@@ -924,33 +1051,36 @@ class _SkillMap extends StatelessWidget {
     key: const Key('skill_map'),
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      SectionHead(
-        eyebrow: tr('Beceri', 'Skills'),
-        title: tr('Müzikal beceri haritası', 'Musical skill map'),
+      Semantics(
+        header: true,
+        child: Text(tr('Ders yolları', 'Lesson paths'), style: TT.section),
       ),
+      const SizedBox(height: 4),
       Text(
         tr(
-          'Çalışma miktarından bağımsız: dinleme derslerinde ilk denemede '
-              'doğru cevap oranı. En az $_skillFloor cevaptan sonra görünür.',
-          'Apart from how much you practise: the share of first-try right '
-              'answers in listening lessons. Shown after $_skillFloor answers.',
+          'Dinleme derslerinde ilk denemede doğru cevap oranı.',
+          'Share of first-try right answers in listening lessons.',
         ),
         style: TT.small,
       ),
-      const SizedBox(height: 6),
-      // DESIGN-30: what the badge on the right says, once.
-      Text(
-        tr(
-          'Sağdaki seviye ders yolundaki ilerlemendir (0–$maxPathLevel); '
-              '$maxPathLevel, final sınavının iki ayrı günde geçilmesidir. '
-              'Düşmez; tekrar zamanı gelen beceride kırmızı nokta çıkar.',
-          'The level on the right is your progress on the lesson path '
-              '(0–$maxPathLevel); $maxPathLevel means the final exam passed on '
-              'two separate days. It never drops; a red dot marks a skill '
-              'whose review is due.',
+      // DESIGN-30: what the badge on the right says, once; folded away so
+      // the list stays readable.
+      _InfoNote(
+        toggleKey: const Key('path_level_info'),
+        noteKey: const Key('path_level_note'),
+        label: tr('Bu nasıl hesaplanır?', 'How is this worked out?'),
+        text: tr(
+          'Oran, en az $_skillFloor cevaptan sonra görünür ve çalışma '
+              'miktarından bağımsızdır. Sağdaki seviye ders yolundaki '
+              'ilerlemendir (0–$maxPathLevel); $maxPathLevel, final '
+              'sınavının iki ayrı günde geçilmesidir. Düşmez; tekrar zamanı '
+              'gelen beceride kırmızı nokta çıkar.',
+          'The share appears after $_skillFloor answers and does not depend '
+              'on how much you practise. The level on the right is your '
+              'progress on the lesson path (0–$maxPathLevel); $maxPathLevel '
+              'means the final exam passed on two separate days. It never '
+              'drops; a red dot marks a skill whose review is due.',
         ),
-        key: const Key('path_level_note'),
-        style: TT.small,
       ),
       const SizedBox(height: 16),
       RowGroup(

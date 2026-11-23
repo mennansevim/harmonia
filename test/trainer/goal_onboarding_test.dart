@@ -9,7 +9,8 @@ import 'package:resonia/trainer/onboarding/onboarding_flow.dart';
 import 'package:resonia/trainer/state/trainer_store.dart';
 import 'package:resonia/trainer/ui/kit.dart';
 
-import 'trainer_app_test.dart' show app, memoryStore, settle, tapKey;
+import 'trainer_app_test.dart'
+    show app, memoryStore, passWelcomeWords, settle, tapKey;
 
 /// Texts of the steps that moved out of onboarding.
 const _movedOut = [
@@ -214,6 +215,7 @@ void main() {
     await store.load();
     await tester.pumpWidget(app(store));
     await settle(tester);
+    await passWelcomeWords(tester);
     expect(find.text('Kulağını ve sesini her gün geliştir'), findsOneWidget);
     await tapKey(tester, 'get_started');
     await tapKey(tester, 'ob_continue'); // Name is optional.

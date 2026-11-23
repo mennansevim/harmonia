@@ -134,12 +134,26 @@ Future<void> settle(WidgetTester tester, [int ms = 600]) async {
   }
 }
 
+/// INTRO-02: the welcome first shows only the words and "Let's get
+/// started"; the sign-in choices (and `get_started`) come after it. Taps it
+/// when [until] is not on screen yet and the button is.
+Future<void> passWelcomeWords(WidgetTester tester, {Finder? until}) async {
+  final letsGo = find.byKey(const Key('ob_lets_go'));
+  if (until != null && until.evaluate().isNotEmpty) return;
+  if (letsGo.evaluate().isEmpty) return;
+  await tester.ensureVisible(letsGo);
+  await tester.pump();
+  await tester.tap(letsGo);
+  await settle(tester);
+}
+
 Future<void> tapKey(
   WidgetTester tester,
   String key, {
   int settleMs = 600,
 }) async {
   final finder = find.byKey(Key(key));
+  await passWelcomeWords(tester, until: finder);
   if (finder.evaluate().isEmpty) {
     await tester.scrollUntilVisible(
       finder,
@@ -317,7 +331,12 @@ void main() {
       await tapKey(tester, 'lesson_next');
     }
     expect(store.isComplete(intro.id), isTrue);
-    // Today's session continues straight into lesson 1's first question.
+    // Today's session continues into lesson 1's explicit first-listen stage;
+    // question helpers appear only after the reference is heard.
+    expect(find.byKey(const Key('quiz_find_reference')), findsOneWidget);
+    expect(find.byKey(const Key('lesson_lead')), findsNothing);
+    await tester.tap(find.bySemanticsLabel('Dinle'));
+    await settle(tester);
     expect(find.byKey(const Key('lesson_lead')), findsOneWidget);
     expect(find.byKey(const Key('lesson_next')), findsNothing);
     expect(find.text('1 / 8'), findsOneWidget);
@@ -347,13 +366,15 @@ void main() {
       scrollable: list,
     );
     expect(find.text('Ses aralığını ölç'), findsOneWidget);
+    // Unfinished work sits in its area; the chord placeholder waits as a
+    // muted "coming soon" line.
     await tester.scrollUntilVisible(
       find.text('YAKINDA'),
       200,
       scrollable: list,
     );
     expect(find.text('YAKINDA'), findsOneWidget);
-    // Ready work sits in its area, above the lab.
+    // Ready work sits in its area.
     await tester.scrollUntilVisible(
       find.byKey(const Key('koro_voices')),
       -200,
@@ -372,7 +393,9 @@ void main() {
     await settle(tester);
     await tapKey(tester, 'tab_1');
     await tapKey(tester, 'cat_ear');
-    expect(find.text('Kulak ve Solfej'), findsNWidgets(2));
+    // Chip and heading share one name; the line under it says what it holds.
+    expect(find.text('Kulak'), findsNWidgets(2));
+    expect(find.textContaining('Kulak ve solfej:'), findsOneWidget);
     expect(find.byKey(const Key('skill_pitch')), findsOneWidget);
     expect(
       find.text(
@@ -387,11 +410,8 @@ void main() {
     expect(find.byKey(const Key('koro_range')), findsOneWidget);
     expect(find.byKey(const Key('lib_breath')), findsOneWidget);
     expect(find.byKey(const Key('skill_pitch')), findsNothing);
-    await tapKey(tester, 'cat_exam');
-    expect(find.byKey(const Key('lib_mock_exam')), findsOneWidget);
-    expect(find.byKey(const Key('koro_range')), findsNothing);
-    expect(find.byKey(const Key('skill_pitch')), findsNothing);
-    expect(find.text('YAKINDA'), findsOneWidget);
+    // The exam area has one ready card, so no chip of its own.
+    expect(find.byKey(const Key('cat_exam')), findsNothing);
     await tapKey(tester, 'cat_all');
     await tester.scrollUntilVisible(
       find.byKey(const Key('lib_breath')),
@@ -460,7 +480,13 @@ void main() {
     await tester.pumpWidget(app(store));
     await settle(tester);
     await tapKey(tester, 'tab_2');
-    expect(find.text('Çırak için 500 XP · bu hafta 0 XP'), findsOneWidget);
+    // A learner with no practice yet sees one invitation instead.
+    expect(find.byKey(const Key('stats_empty')), findsOneWidget);
+    expect(find.text('Pt'), findsNothing);
+    store.recordAnswer(TrainerKind.chord, 'maj', true);
+    await tapKey(tester, 'tab_0');
+    await tapKey(tester, 'tab_2');
+    expect(find.textContaining('Çırak için 490 XP'), findsOneWidget);
     // Two-letter day names, as on the Bugün week bar.
     for (final day in ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz']) {
       expect(find.text(day), findsOneWidget);
@@ -499,7 +525,7 @@ void main() {
     await tapKey(tester, 'delete_data');
     await tester.tap(find.text('Sil'));
     await settle(tester, 1200);
-    expect(find.byKey(const Key('get_started')), findsOneWidget);
+    expect(find.byKey(const Key('ob_lets_go')), findsOneWidget);
   });
 
   testWidgets('delete my data also clears results and reminders', (
@@ -530,7 +556,7 @@ void main() {
     await tapKey(tester, 'delete_data');
     await tester.tap(find.text('Sil'));
     await settle(tester, 1200);
-    expect(find.byKey(const Key('get_started')), findsOneWidget);
+    expect(find.byKey(const Key('ob_lets_go')), findsOneWidget);
     expect(history.clears, 1);
     expect(choir.clears, 1);
     expect(platform.cancels, 1);
@@ -556,7 +582,7 @@ void main() {
     await tapKey(tester, 'delete_data');
     await tester.tap(find.text('Sil'));
     await settle(tester, 1200);
-    expect(find.byKey(const Key('get_started')), findsOneWidget);
+    expect(find.byKey(const Key('ob_lets_go')), findsOneWidget);
   });
 
   testWidgets('a failed delete stays in settings and can be retried', (
@@ -572,7 +598,7 @@ void main() {
     await tapKey(tester, 'delete_data');
     await tester.tap(find.text('Sil'));
     await settle(tester, 1200);
-    expect(find.byKey(const Key('get_started')), findsNothing);
+    expect(find.byKey(const Key('ob_lets_go')), findsNothing);
     expect(find.byKey(const Key('delete_data')), findsOneWidget);
     expect(find.textContaining('Veriler silinemedi'), findsOneWidget);
     expect(store.onboardingDone, isTrue);
@@ -581,7 +607,7 @@ void main() {
     await tapKey(tester, 'delete_data');
     await tester.tap(find.text('Sil'));
     await settle(tester, 1200);
-    expect(find.byKey(const Key('get_started')), findsOneWidget);
+    expect(find.byKey(const Key('ob_lets_go')), findsOneWidget);
     expect(history.clears, 2);
     expect(choir.clears, 1);
   });

@@ -13,7 +13,8 @@ import 'package:resonia/trainer/quiz/quiz_view.dart';
 import 'package:resonia/trainer/state/trainer_store.dart';
 import 'package:resonia/trainer/ui/kit.dart';
 
-import 'trainer_app_test.dart' show app, memoryStore, settle, tapKey;
+import 'trainer_app_test.dart'
+    show app, memoryStore, passWelcomeWords, settle, tapKey;
 
 const _solfegeWord =
     r'(?<![A-Za-zÇĞİÖŞÜçğıöşü])(Do|Re|Mi|Fa|Sol|La|Si)(?![A-Za-zÇĞİÖŞÜçğıöşü])';
@@ -103,13 +104,14 @@ void main() {
       await store.load();
       await tester.pumpWidget(app(store));
       await settle(tester);
-      expect(find.text('Başlayalım'), findsOneWidget);
+      await passWelcomeWords(tester);
+      expect(find.text('Hesapsız başla'), findsOneWidget);
       await tapKey(tester, 'lang_en');
       expect(store.language, 'en');
-      expect(find.text('Get started'), findsOneWidget);
+      expect(find.text('Start without an account'), findsOneWidget);
       // MASCOT-07: the waving bird replaced the note orb on the welcome;
       // the letter naming is checked on the store below.
-      expect(find.byKey(const Key('ob_welcome_bird')), findsOneWidget);
+      expect(find.byKey(const Key('ob_welcome_hero')), findsOneWidget);
       await tapKey(tester, 'get_started');
       expect(store.notation, NoteNotation.letter);
 
@@ -117,7 +119,8 @@ void main() {
       await tester.tap(find.byTooltip('Back').first);
       await settle(tester);
       await tapKey(tester, 'lang_tr');
-      expect(find.text('Başlayalım'), findsOneWidget);
+      await passWelcomeWords(tester);
+      expect(find.text('Hesapsız başla'), findsOneWidget);
       await tapKey(tester, 'get_started');
       expect(store.notation, NoteNotation.solfege);
     });

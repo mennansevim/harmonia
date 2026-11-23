@@ -184,15 +184,28 @@ var (cihaz/insan kabulü ayrıca açık olabilir), `[ ]` = açık.
       (AGENTS kuralı). Tek sayı kaynağı/durumu silmemeli.
   - [x] F1-RESULT-01 ortak model kapısı: yalnız `microphone`/`touch` öğrenen
         kanıtı başarı ve gelişim üretebilir; `mock`/`synthetic`/`unverified`
-        tanı amaçlı kalır. Tüm sonuç üreticilerinin denetimi açık.
+        tanı amaçlı kalır. Tüm sonuç üreticilerinin denetimi F1-RESULT-06 ile
+        kapandı.
   - [x] F1-RESULT-02 aralık dilimi: provenance kayıt analyzer'ından geçmiş
         yazımına kadar korunur; yalnız öğrenen kanıtı aralık puanı/register/
         tamamlanma durumunu kalıcılaştırır.
   - [x] F1-RESULT-03 melodi/alkış dilimi: tanı sonucu gösterilebilir; yalnız
         öğrenen kaynağı seviye, seri, tur ve deneme sınavı ilerlemesi üretir.
         Ortak `ExerciseResult` dönüşümü ve tüm üretici denetimi açık.
-- [ ] Tüm egzersizlerin (alkış ritmi, melodi yankısı, aralık) aynı sonuç
-      sözleşmesine bağlandığının denetimi.
+  - [x] F1-RESULT-04 melodi/alkış ortak geçmişi: uygun mikrofon turları
+        `ExerciseResult` v2 ile yerel history'ye yazılır; yalnız ilgili
+        `memory`/`timing` ölçülür, `overall` ve cihaz doğruluğu ölçülmez.
+  - [x] F1-RESULT-05 aralık ortak geçmişi: uygun mikrofon koşusu aynı
+        `ExerciseResult` v2/history yoluna yazılır; eşleme yalnız `accuracy`
+        göstergesidir, `overall` ve cihaz doğruluğu ölçülmez. Karışık
+        kaynak/analyzer sürümü fail-closed.
+  - [x] F1-RESULT-06 geniş üretici denetimi: tek ses, perde karşılaştırma,
+        tonik/derece ve ritim taklidi gerçek codec'leri ortak 0–100,
+        geçerlilik ve provenance kapısında regresyon testleriyle kilitlendi.
+- [x] Alkış ritmi, melodi yankısı ve aralık üreticilerinin aynı sonuç
+      sözleşmesine bağlandığının dar kapsamlı denetimi.
+- [x] Uygulamadaki diğer sonuç üreticilerinin ortak sözleşme ve provenance
+      bakımından geniş denetimi.
 
 ### F2 — Onboarding ve seviye belirleme (plan Faz 02)
 

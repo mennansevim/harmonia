@@ -248,6 +248,7 @@ void main() {
         );
         expect(take.hz, closeTo(220, 2));
         expect(take.source, MeasurementSource.unverified);
+        expect(take.analyzerVersion, RecordingPitchAnalyzer.version);
         final microphoneTake = evaluateRangeEvidence(
           RecordingPitchAnalyzer().analyze(
             samples: tone.samples,
@@ -256,6 +257,7 @@ void main() {
           ),
         );
         expect(microphoneTake.source, MeasurementSource.microphone);
+        expect(microphoneTake.analyzerVersion, RecordingPitchAnalyzer.version);
         final silent = evaluateRangeEvidence(
           RecordingPitchAnalyzer().analyze(
             samples: List.filled(16000, 0.0),

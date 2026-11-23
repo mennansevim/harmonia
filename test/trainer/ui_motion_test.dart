@@ -12,7 +12,8 @@ import 'package:resonia/trainer/ui/kit.dart';
 import 'package:resonia/trainer/ui/mascot_catalog.dart';
 import 'package:resonia/trainer/ui/motion.dart';
 
-import 'trainer_app_test.dart' show app, memoryStore, settle, tapKey;
+import 'trainer_app_test.dart'
+    show app, memoryStore, passWelcomeWords, settle, tapKey;
 
 List<String> _cues(WidgetTester tester) =>
     TrainerScope.read(tester.element(find.byType(OnboardingFlow))).audio.ui.log;
@@ -197,6 +198,7 @@ void main() {
     await store.load();
     await tester.pumpWidget(app(store));
     await settle(tester);
+    await passWelcomeWords(tester);
     await tester.ensureVisible(find.byKey(const Key('get_started')));
     await tester.tap(find.byKey(const Key('get_started')));
     await tester.pump();

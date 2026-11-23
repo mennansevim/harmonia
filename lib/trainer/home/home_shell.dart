@@ -129,7 +129,7 @@ class _HomeShellState extends State<HomeShell> {
       'tab_2',
       Ic.chartNoAxesColumn,
       tr('Gelişim', 'Progress'),
-      StatsTab(),
+      StatsTab(onStart: () => setState(() => _tab = 'tab_1')),
     ),
   ];
 
@@ -168,33 +168,43 @@ class _HomeShellState extends State<HomeShell> {
                     KeyedSubtree(key: ValueKey('page_${d.key}'), child: d.body),
                 ],
               );
+        // The voice/choir switch belongs to each mode's first tab only; the
+        // other tabs keep their own header and skip the repeated bar.
+        // The Column stays in place either way so the tabs keep their state.
+        // In the choir mode the other tabs keep a compact row: the choir's
+        // name with its picker and the profile button, without the switch.
+        final firstTab = items.isEmpty || selected == 0;
+        final showModeBar = firstTab || choirMode;
         if (_choirBuilt) {
           body = Column(
             children: [
-              SafeArea(
-                bottom: false,
-                child: _ModeBar(
-                  choirMode: choirMode,
-                  onMode: (m) => _setMode(store, m),
-                  choir: choir,
-                  onPickChoir: choir == null
-                      ? null
-                      : () => showChoirPicker(
-                          context,
-                          selected: choir.id,
-                          onPick: (id) => _pickChoir(store, id),
-                          onManage: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const ChoirTab(asTab: false),
+              if (showModeBar)
+                SafeArea(
+                  bottom: false,
+                  child: _ModeBar(
+                    compact: !firstTab,
+                    choirMode: choirMode,
+                    onMode: (m) => _setMode(store, m),
+                    choir: choir,
+                    onPickChoir: choir == null
+                        ? null
+                        : () => showChoirPicker(
+                            context,
+                            selected: choir.id,
+                            onPick: (id) => _pickChoir(store, id),
+                            onManage: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const ChoirTab(asTab: false),
+                              ),
                             ),
                           ),
-                        ),
+                  ),
                 ),
-              ),
               Expanded(
+                key: const ValueKey('shell_body'),
                 child: MediaQuery.removePadding(
                   context: context,
-                  removeTop: true,
+                  removeTop: showModeBar,
                   child: body,
                 ),
               ),
@@ -239,6 +249,7 @@ bool choirIsPressing(ChoirStore choir) {
 /// choir picker, with Settings beside it.
 class _ModeBar extends StatelessWidget {
   const _ModeBar({
+    this.compact = false,
     required this.choirMode,
     required this.onMode,
     required this.choir,
@@ -249,8 +260,52 @@ class _ModeBar extends StatelessWidget {
   final Choir? choir;
   final VoidCallback? onPickChoir;
 
+  /// A choir tab other than the first: the choir picker and the profile
+  /// button only, no voice/choir switch.
+  final bool compact;
+
+  Widget _picker() => InkWell(
+    key: const Key('choir_picker'),
+    borderRadius: BorderRadius.circular(16),
+    onTap: onPickChoir,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              choir!.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TT.title,
+            ),
+          ),
+          Icon(Ic.chevronDown, size: 18, color: TC.muted),
+        ],
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
+    if (compact && choir != null) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: _picker(),
+              ),
+            ),
+            const SizedBox(width: 8),
+            const ProfileButton(),
+          ],
+        ),
+      );
+    }
     final text = CT.of(context);
     Widget segment(String mode, String label, IconData icon) {
       final on = (mode == 'choir') == choirMode;
@@ -275,7 +330,7 @@ class _ModeBar extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(icon, size: 16, color: on ? TC.onSun : TC.muted),
+                  Icon(icon, size: 16, color: on ? TC.ink : TC.muted),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
@@ -283,9 +338,9 @@ class _ModeBar extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: on ? TC.onSun : TC.muted,
+                        color: on ? TC.ink : TC.muted,
                       ),
                     ),
                   ),
@@ -299,95 +354,77 @@ class _ModeBar extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            flex: 3,
-            child: Semantics(
-              container: true,
-              label: text.modeSwitchLabel,
-              // One iOS-style segmented toggle: a track with a sliding thumb.
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: TC.card,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: TC.line),
-                ),
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: AnimatedAlign(
-                        duration: MediaQuery.disableAnimationsOf(context)
-                            ? Duration.zero
-                            : const Duration(milliseconds: 220),
-                        curve: Curves.easeOutCubic,
-                        alignment: choirMode
-                            ? AlignmentDirectional.centerEnd
-                            : AlignmentDirectional.centerStart,
-                        child: FractionallySizedBox(
-                          widthFactor: 0.5,
-                          heightFactor: 1,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: TC.sun,
-                              borderRadius: BorderRadius.circular(14),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(4, 4, 4, 18),
+            child: VocalartWordmark(),
+          ),
+          Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: Semantics(
+                  container: true,
+                  label: text.modeSwitchLabel,
+                  // One iOS-style segmented toggle: a track with a sliding thumb.
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: TC.card,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: TC.line),
+                    ),
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: AnimatedAlign(
+                            duration: MediaQuery.disableAnimationsOf(context)
+                                ? Duration.zero
+                                : const Duration(milliseconds: 220),
+                            curve: Curves.easeOutCubic,
+                            alignment: choirMode
+                                ? AlignmentDirectional.centerEnd
+                                : AlignmentDirectional.centerStart,
+                            child: FractionallySizedBox(
+                              widthFactor: 0.5,
+                              heightFactor: 1,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: TC.primarySoft,
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        // Beside the choir name there is room for the short
-                        // label only.
-                        segment(
-                          'voice',
-                          choirMode && choir != null
-                              ? text.modeVoiceShort
-                              : text.modeVoice,
-                          Ic.mic,
+                        Row(
+                          children: [
+                            // Beside the choir name there is room for the short
+                            // label only.
+                            segment(
+                              'voice',
+                              choirMode && choir != null
+                                  ? text.modeVoiceShort
+                                  : text.modeVoice,
+                              Ic.mic,
+                            ),
+                            segment('choir', text.modeChoir, Ic.users),
+                          ],
                         ),
-                        segment('choir', text.modeChoir, Ic.users),
                       ],
                     ),
-                  ],
+                  ),
                 ),
               ),
-            ),
+              if (choirMode && choir != null) ...[
+                const SizedBox(width: 8),
+                Flexible(flex: 2, child: _picker()),
+                const ProfileButton(),
+              ],
+            ],
           ),
-          if (choirMode && choir != null) ...[
-            const SizedBox(width: 8),
-            Flexible(
-              flex: 2,
-              child: InkWell(
-                key: const Key('choir_picker'),
-                borderRadius: BorderRadius.circular(16),
-                onTap: onPickChoir,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 10,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          choir!.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TT.title,
-                        ),
-                      ),
-                      Icon(Ic.chevronDown, size: 18, color: TC.muted),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const ProfileButton(),
-          ],
         ],
       ),
     );
@@ -398,7 +435,7 @@ class _ModeBar extends StatelessWidget {
 /// (STRAT-03). Settings sits behind the profile button (DESIGN-09).
 /// The selected tab's glyph and label: lime on the dark bar, ink on the
 /// light one, where lime would not read on white (DESIGN-22).
-Color get _navOn => TC.isDark ? TC.sun : TC.ink;
+Color get _navOn => TC.primary;
 
 class _NavBar extends StatelessWidget {
   const _NavBar({
@@ -809,26 +846,15 @@ class _PlayTabState extends State<PlayTab> {
                   const ProfileButton(),
                 ],
               ),
-              // STRAT-04 D2: a learner who has never practised is not
-              // greeted with two zeros; the chips arrive with the first day.
-              if (store.activeDayCount > 0) ...[
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(child: _StreakChip(days: store.streak)),
-                    const SizedBox(width: 10),
-                    Expanded(child: _WeekChip(store: store)),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
               _DailyRoute(store: store, onBegin: _beginToday),
-              // DESIGN-28: goal ring and quests, with the chips (D2).
-              if (store.activeDayCount > 0) ...[
-                const SizedBox(height: 14),
-                DailyGoalCard(store: store),
+              if (resume != null) ...[
+                const SizedBox(height: 18),
+                _SectionHeading(
+                  tr('Kaldığın yerden', 'Pick up where you left'),
+                ),
+                _ResumeCard(kind: resume, store: store),
               ],
-              if (reminderNudgeDue(store)) const _ReminderNudge(),
               const SizedBox(height: 18),
               _SectionHeading(
                 tr('Hızlı egzersizler', 'Quick exercises'),
@@ -854,13 +880,20 @@ class _PlayTabState extends State<PlayTab> {
                   ),
                 ),
               ),
-              if (resume != null) ...[
-                const SizedBox(height: 18),
-                _SectionHeading(
-                  tr('Kaldığın yerden', 'Pick up where you left'),
+              if (store.activeDayCount > 0) ...[
+                const SizedBox(height: 24),
+                _SectionHeading(tr('Çalışma düzenin', 'Your routine')),
+                Row(
+                  children: [
+                    Expanded(child: _StreakChip(days: store.streak)),
+                    const SizedBox(width: 10),
+                    Expanded(child: _WeekChip(store: store)),
+                  ],
                 ),
-                _ResumeCard(kind: resume, store: store),
+                const SizedBox(height: 14),
+                DailyGoalCard(store: store),
               ],
+              if (reminderNudgeDue(store)) const _ReminderNudge(),
               const _ChoirDue(),
               const _ChoirEvent(),
             ],
@@ -1409,16 +1442,23 @@ class SessionPicker extends StatelessWidget {
         for (final m in sessionChoices)
           ChoiceChip(
             key: Key('session_$m'),
-            label: Text(tr('${label(m)} · $m dk', '${label(m)} · $m min')),
+            label: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(label(m)),
+                const SizedBox(height: 2),
+                Text(tr('$m dk', '$m min'), style: TT.small),
+              ],
+            ),
             selected: store.sessionChoice == m,
             showCheckmark: false,
             materialTapTargetSize: MaterialTapTargetSize.padded,
             labelStyle: TextStyle(
               fontWeight: FontWeight.w700,
               fontSize: 13,
-              color: store.sessionChoice == m ? TC.onSun : TC.ink,
+              color: store.sessionChoice == m ? TC.primary : TC.ink,
             ),
-            selectedColor: TC.sun,
+            selectedColor: TC.primarySoft,
             backgroundColor: TC.card,
             side: BorderSide(color: TC.line),
             onSelected: (_) => store.pickSession(m),
@@ -1489,6 +1529,8 @@ class _DailyRoute extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              SessionPicker(store: store),
+              const SizedBox(height: 12),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
@@ -1503,8 +1545,6 @@ class _DailyRoute extends StatelessWidget {
                           ),
                           style: TT.heroCaps,
                         ),
-                        const SizedBox(height: 8),
-                        SessionPicker(store: store),
                         const SizedBox(height: 8),
                         Text(
                           allDone

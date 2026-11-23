@@ -10,7 +10,9 @@ import 'package:resonia/application/practice_reminder.dart';
 import 'package:resonia/application/research_log.dart';
 import 'package:resonia/application/result_history.dart';
 import 'package:resonia/choir/data/choir_store.dart';
+import 'package:resonia/domain/models/exercise.dart';
 import 'package:resonia/domain/models/measurement_provenance.dart';
+import 'package:resonia/domain/models/score_metric.dart';
 import 'package:resonia/infrastructure/audio/orphan_audio_cleaner.dart';
 import 'package:resonia/trainer/app/trainer_app.dart';
 import 'package:resonia/trainer/audio/piano_notes.dart';
@@ -25,10 +27,16 @@ import 'package:resonia/trainer/state/trainer_store.dart';
 /// Sings whatever the voice can reach: [low]..[high] in tune, everything
 /// else an octave off (the classic wrong-octave answer).
 class _Singer implements RangeProbe {
-  _Singer(this.low, this.high, {this.source = MeasurementSource.unverified});
+  _Singer(
+    this.low,
+    this.high, {
+    this.source = MeasurementSource.unverified,
+    this.analyzerVersion = 'unknown',
+  });
   final int low;
   final int high;
   final MeasurementSource source;
+  final String analyzerVersion;
   int? playing;
   int? comfortMidi = 57;
   final played = <int>[];
@@ -42,14 +50,26 @@ class _Singer implements RangeProbe {
     final comfort = comfortMidi;
     if (comfort != null) {
       comfortMidi = null;
-      return RangeTake.pitch(midiToHz(comfort), source: source);
+      return RangeTake.pitch(
+        midiToHz(comfort),
+        source: source,
+        analyzerVersion: analyzerVersion,
+      );
     }
     final target = playing!;
     if (target >= low && target <= high) {
-      return RangeTake.pitch(midiToHz(target) * 1.01, source: source);
+      return RangeTake.pitch(
+        midiToHz(target) * 1.01,
+        source: source,
+        analyzerVersion: analyzerVersion,
+      );
     }
     final octave = target > high ? -12 : 12;
-    return RangeTake.pitch(midiToHz(target + octave), source: source);
+    return RangeTake.pitch(
+      midiToHz(target + octave),
+      source: source,
+      analyzerVersion: analyzerVersion,
+    );
   }
 
   @override
@@ -78,6 +98,7 @@ class _Bundle extends CachingAssetBundle {
 Future<TrainerStore> _pumpHome(
   WidgetTester tester, {
   ResearchLog? research,
+  ResultHistoryRepository? history,
 }) async {
   final store = TrainerStore(
     MemoryTrainerPersistence(null),
@@ -95,7 +116,7 @@ Future<TrainerStore> _pumpHome(
         preferences: InMemoryPracticePreferences(),
         platform: const UnavailablePracticeReminderPlatform(),
       ),
-      history: InMemoryResultHistory(),
+      history: history ?? InMemoryResultHistory(),
       choir: ChoirStore(
         persistence: MemoryChoirPersistence(),
         mediaRoot: () async => Directory.systemTemp,
@@ -233,11 +254,17 @@ void main() {
     final research = ResearchLog(MemoryResearchPersistence());
     await research.load();
     await research.setConsent(true);
-    final store = await _pumpHome(tester, research: research);
+    final history = InMemoryResultHistory();
+    final store = await _pumpHome(tester, research: research, history: history);
     // Fake transport, explicit learner-source contract. This is not device
     // accuracy evidence; it only verifies that microphone-tagged takes may
     // enter local progress.
-    final singer = _Singer(53, 69, source: MeasurementSource.microphone);
+    final singer = _Singer(
+      53,
+      69,
+      source: MeasurementSource.microphone,
+      analyzerVersion: 'fake-range-1',
+    );
     Navigator.of(tester.element(find.byType(HomeShell))).push(
       MaterialPageRoute<void>(
         builder: (_) => RangeTestScreen(
@@ -270,6 +297,19 @@ void main() {
     // (83−60)/40·100 = 57.5, all on the first try:
     // 0.625·57.5 + 0.375·100 = 73. The 16-semitone width is not scored.
     expect(store.rangeScores, [73]);
+    await tester.runAsync(() async {
+      await Future<void>.delayed(Duration.zero);
+    });
+    final shared = await history.load();
+    expect(shared, hasLength(1));
+    final sharedResult = shared.single.result;
+    expect(sharedResult.skill, Skill.range);
+    expect(sharedResult.scores.overall.status, ScoreMetricStatus.notMeasured);
+    expect(sharedResult.scores.accuracy.value, closeTo(73.08, 0.01));
+    expect(sharedResult.provenance.source, MeasurementSource.microphone);
+    expect(sharedResult.provenance.analyzerVersion, 'fake-range-1');
+    expect(sharedResult.measurements['deviceAccuracyVerified'], isFalse);
+    expect(sharedResult.isSuccess, isFalse);
     // A scripted probe is not the microphone, and this learner is in no
     // choir: nothing to share (STRAT-03 Faz 3.3).
     expect(find.byKey(const Key('range_share_card')), findsNothing);
