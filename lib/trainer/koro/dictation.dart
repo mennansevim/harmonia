@@ -9,6 +9,7 @@ import '../../infrastructure/audio/just_audio_clip_player.dart';
 import '../app/scope.dart';
 import '../domain/music.dart';
 import '../domain/trainers.dart';
+import '../quiz/listen_disc.dart';
 import '../quiz/quiz_view.dart' show PianoAnswer;
 import '../ui/kit.dart';
 import 'clap_rhythm.dart';
@@ -385,6 +386,11 @@ class _RhythmDictationState extends State<RhythmDictationScreen> {
   late RhythmDictationQuestion _question;
   bool _ready = false;
 
+  /// True while the rhythm sounds; drives the listen disc's ring.
+  final ValueNotifier<bool> _playing = ValueNotifier(false);
+  Duration _playLength = Duration.zero;
+  int _playRun = 0;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -403,6 +409,7 @@ class _RhythmDictationState extends State<RhythmDictationScreen> {
   @override
   void dispose() {
     _player?.close();
+    _playing.dispose();
     super.dispose();
   }
 
@@ -411,13 +418,22 @@ class _RhythmDictationState extends State<RhythmDictationScreen> {
     if (!scope.liveAudio && widget.player == null) return;
     try {
       _player ??= widget.player ?? JustAudioClipPlayer();
-      await _player!.playWav(
-        renderClapTrack([
-          for (final o in _question.played.onsetsMs) o + clapLeadInMs,
-        ]).encode(),
+      final wav = renderClapTrack([
+        for (final o in _question.played.onsetsMs) o + clapLeadInMs,
+      ]);
+      final run = ++_playRun;
+      _playLength = Duration(
+        microseconds: wav.samples.length * 1000000 ~/ wav.sampleRateHz,
       );
+      _playing.value = false;
+      final handle = await _player!.playWav(wav.encode());
+      if (!mounted || run != _playRun) return;
+      _playing.value = true;
+      await handle.completed;
+      if (mounted && run == _playRun) _playing.value = false;
     } catch (_) {
       // The drawn options still work without sound.
+      if (mounted) _playing.value = false;
     }
   }
 
@@ -477,7 +493,23 @@ class _RhythmDictationState extends State<RhythmDictationScreen> {
                         ),
                         style: TT.body,
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 16),
+                      // The listen disc shows there is a sound to hear and
+                      // fills its ring while the rhythm plays.
+                      Center(
+                        child: ListenDisc(
+                          key: const Key('rhythm_dictation_play'),
+                          color: TC.koro,
+                          playing: _playing,
+                          playLength: () => _playLength,
+                          onTap: () => unawaited(_play()),
+                          celebrate:
+                              chosen != null && chosen == _question.answer,
+                          label: tr('Ritmi dinle', 'Play the rhythm'),
+                          discSize: 112,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
                       for (final (i, r) in _question.options.indexed) ...[
                         AppCard(
                           key: Key('rhythm_option_$i'),
@@ -530,11 +562,7 @@ class _RhythmDictationState extends State<RhythmDictationScreen> {
                           icon: Ic.arrowRight,
                           onPressed: _next,
                         ),
-                      TextLink(
-                        tr('Ritmi dinle', 'Play the rhythm'),
-                        key: const Key('rhythm_dictation_play'),
-                        onTap: () => unawaited(_play()),
-                      ),
+                      const SizedBox(height: 8),
                       Text(
                         tr(
                           'Dokunmalı pratik · puan değil',

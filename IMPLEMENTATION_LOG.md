@@ -1,5 +1,17 @@
 # Resonia — Uygulama kaydı
 
+## 2026-11-24 — DICT-LISTEN Ritim diktesinde dinleme diski
+
+- `dictation.dart`: ritim diktesi ekranına açıklamanın altına `ListenDisc`
+  (`rhythm_dictation_play`, 112 pt, koro rengi) eklendi; alttaki “Ritmi
+  dinle” metin bağlantısı kaldırıldı. Ritim çalarken halka WAV uzunluğu
+  boyunca dolar (`PlaybackHandle.completed` ile kapanır), doğru cevapta yeşil
+  tik. Ses yoksa disk sessizce durur.
+- Kalite: `dictation_test` + `practice_screens_layout_test` geçti; analyze
+  bu dosyada temiz. Tam takımda 2 hata `range_insight_test` ve
+  `range_ladder_test`'te (süren aralık değişiklikleri, bu işle ilgisiz);
+  format 5 range dosyasında başarısız. Cihazda gözle görülmedi.
+
 ## 2026-11-24 — PREP-BREATH-DOTS Nefeste erken bitir ve nokta bulutu
 
 - `breath_screen.dart`: Duraklat'ın soluna `SoftButton` “Erken bitir”
