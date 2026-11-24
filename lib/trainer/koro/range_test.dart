@@ -24,6 +24,7 @@ import '../ui/kit.dart';
 import '../ui/motion.dart';
 import '../ui/range_dial.dart';
 import 'range_ladder.dart';
+import 'range_leaderboard_view.dart';
 import 'range_result_share.dart';
 import 'range_score.dart';
 import 'range_visuals.dart';
@@ -461,7 +462,11 @@ class _RangeTestScreenState extends State<RangeTestScreen>
         if (part != null) store.voicePart = part.name;
       }
       if (score != null && progressEligible) {
-        store.addRangeScore(score.points);
+        store.addRangeScore(
+          score.points,
+          lowMidi: bounds.lowMidi,
+          highMidi: bounds.highMidi,
+        );
         _rank = personalRank(score.points, store.rangeScores);
         _tests = store.rangeScores.length;
         final id = newKoroRoundId();
@@ -774,6 +779,7 @@ class _RangeTestScreenState extends State<RangeTestScreen>
                   ],
                   if (_score case final score?) ...[
                     _ScoreCard(score: score, rank: _rank, tests: _tests),
+                    RangeLeaderboardCard(savedThisRun: _tests != null),
                     const SizedBox(height: 10),
                     if (ChoirScope.maybeOf(context) != null &&
                         (widget.measuredByMicrophone ??

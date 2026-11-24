@@ -25,6 +25,8 @@ BadgeEvidence badgeEvidenceOf(TrainerStore store, {bool partSolo = false}) =>
       echoLevel: store.melodyEchoLevel,
       clapLevel: store.clapLevel,
       partSolo: partSolo,
+      rangePodium: store.rangeBestPlace != null,
+      rangeNoteMedal: store.rangeNoteMedal,
     );
 
 String badgeTitle(PracticeBadge b) => switch (b) {
@@ -51,6 +53,14 @@ String badgeTitle(PracticeBadge b) => switch (b) {
     'Partini tek başına çalıştın',
     'Practised your part alone',
   ),
+  PracticeBadge.rangePodium => tr(
+    'Koro aralık tablosunda ilk 3',
+    'Top 3 on the choir range board',
+  ),
+  PracticeBadge.rangeNoteMedal => tr(
+    'Korunun en tiz ya da en pes sesi',
+    'Choir\'s highest or lowest note',
+  ),
 };
 
 IconData badgeIcon(PracticeBadge b) => switch (b) {
@@ -67,6 +77,8 @@ IconData badgeIcon(PracticeBadge b) => switch (b) {
   PracticeBadge.echo3 => Ic.music2,
   PracticeBadge.clap3 => Ic.handMetal,
   PracticeBadge.partSolo => Ic.users,
+  PracticeBadge.rangePodium => Ic.trophy,
+  PracticeBadge.rangeNoteMedal => Ic.medal,
 };
 
 /// The text that goes with a shared badge: what was done, no personal data.

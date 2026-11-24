@@ -1,5 +1,38 @@
 # Resonia — Current Roadmap
 
+**2026-11-24 — RANGE-LEADER-PODIUM:** Liderlikte ilk 3 artık podyum:
+koyu mavi kartta gümüş · altın · bronz basamaklar (büyük rakam, metal kenar,
+yükselme animasyonu; azaltılmış harekette yok), üstte avatar baş harfi, isim
+ve puan hapı; altında taç; "SEN" rozeti ve turuncu "#N … sıradasın" şeridi
+(yalnız görünen tabloda sıra, yüzdelik yok). Koro tablosunda gerçek
+isimlerle (eşleşme sırası, tüm partiler); paylaşılmış koro yoksa liderlik
+ekranında "ÖRNEK" etiketli 3 dummy (Elif 92, Deniz 85, Mert 78) — kullanıcı
+kararı: kullanıcı bunlarla sıralanmaz, saklanmaz, gönderilmez. Referans:
+kullanıcının paylaştığı leaderboard görseli (yüzdelik ifadesi alınmadı).
+Hedefli 26 test geçti; iPhone 17 Pro simülatöründe örnek ve gerçek isimli
+podyum görüldü. Son podyum değişikliğinden sonra tam QC koşusu kullanıcı
+isteğiyle yarıda kesildi (önceki tam koşu 2256 + 8 skip geçmişti).
+
+**2026-11-24 — RANGE-LEADER ses aralığı liderlik tablosu ve madalyalar:**
+Kullanıcı isteği: aralık testinde liderlik ekranı, en tiz ve en pes sese
+madalya, ilk 3'e derece ödülü. Veri yeri kullanıcı kararı: **koro + cihaz**
+(yeni yükleme/migration yok). Sıra yalnız RANGE-04 eşleşme puanı (K4);
+genişlik ve nota sırası derece vermez, en tiz/en pes ayrı madalya. Girdiler
+yalnız aynı oktavda tutturulan notalar (`ladder.bounds`) ve progress-eligible
+mikrofon sonuçları; yanlış oktav/kaçan/ölçülmeyen deneme ve scripted/
+doğrulanmamış koşu tabloya girmez. Podyum (altın/gümüş/bronz) en az 3 kayıt,
+madalya en az 2 kayıt ister; eşitlikte herkes alır. Sonuç ekranında "Liderlik
+· kendi testlerin" kartı + tam ekran tablo; koro tablosunda (paylaşılan
+sonuçlar, karşılıklılık kuralı aynen) podyum madalyaları ve koro geneli en
+tiz/en pes madalyası; paylaşım kartı yerimi ve madalyamı gösterir. Koro
+podyumu ve koro nota madalyası iki yeni rozet (cihaz tablosu rozet vermez).
+Kalite kapısı: `dart tool/quality_check.dart` geçti — format/analiz temiz,
+**2256 test geçti + 8 skip** (ilk koşudaki 2 kırmızı `melody_session_test`
+yük altında zamanlamaydı; tekrar koşuda ve tek başına geçti). Hedefli: liderlik 13, koro tablosu 13 (+3), rozet/skor/merdiven
+testleri geçti. Simülatörde (iPhone 17 Pro) tohumlanmış veriyle görüldü: sonuç kartı,
+paylaşım sonrası gümüş derece, koro tablosunda podyum ve koro madalyaları,
+tam liderlik ekranı. Açık: gerçek mikrofonla koşu, koro ekranında gerçek çok kişili veri, kullanıcı kabulü.
+
 **2026-11-24 — PREP-BREATH-DOTS:** Nefes ekranına “Erken bitir” düğmesi
 eklendi (adımı tamamlanmış sayar, derse geçişi açar). Nefes halkası giriş
 ekranındaki gibi parlak noktalardan oluşan bir buluta çevrildi; ölçüm yok,

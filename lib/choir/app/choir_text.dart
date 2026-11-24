@@ -1158,6 +1158,7 @@ class CT {
   String rangeSemitones(int n) => _('$n yarım ses', '$n semitones');
   String rangeScoreLabel(int score) => _('Eşleşme $score', 'Match $score');
   String get rangeBadges => _('Rozetler', 'Badges');
+  String get rangeMedals => _('Koro madalyaları', 'Choir medals');
   String rangeBadgeName(RangeBadge b, ChoirPart part) => switch (b) {
     RangeBadge.cleanest => _(
       'En temiz eşleşme · ${partName(part)}',

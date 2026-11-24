@@ -21,7 +21,15 @@ enum PracticeBadge {
   clap3(2),
 
   /// A choir singer practised the last part step ("part missing").
-  partSolo(1);
+  partSolo(1),
+
+  /// Top three by match score on a shared choir range board of three or
+  /// more singers (RANGE-LEADER "derece ödülü"). Never from the device
+  /// board: a learner's first test is always first among their own.
+  rangePodium(1),
+
+  /// Highest top note or lowest bottom note on a shared choir range board.
+  rangeNoteMedal(1);
 
   const PracticeBadge(this.goal);
 
@@ -40,6 +48,8 @@ class BadgeEvidence {
     required this.echoLevel,
     required this.clapLevel,
     this.partSolo = false,
+    this.rangePodium = false,
+    this.rangeNoteMedal = false,
   });
   final int bestStreak;
   final int activeDays;
@@ -50,6 +60,8 @@ class BadgeEvidence {
   final int echoLevel;
   final int clapLevel;
   final bool partSolo;
+  final bool rangePodium;
+  final bool rangeNoteMedal;
 }
 
 class BadgeState {
@@ -77,6 +89,8 @@ List<BadgeState> practiceBadges(BadgeEvidence e) {
     PracticeBadge.echo3 => e.echoLevel,
     PracticeBadge.clap3 => e.clapLevel,
     PracticeBadge.partSolo => e.partSolo ? 1 : 0,
+    PracticeBadge.rangePodium => e.rangePodium ? 1 : 0,
+    PracticeBadge.rangeNoteMedal => e.rangeNoteMedal ? 1 : 0,
   };
   final all = [
     for (final b in PracticeBadge.values) BadgeState(b, of(b).clamp(0, b.goal)),

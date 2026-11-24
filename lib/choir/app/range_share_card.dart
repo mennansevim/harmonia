@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../../trainer/ui/kit.dart';
 import '../online/online_section.dart' show runOnline;
 import 'choir_scope.dart';
+import '../../trainer/koro/range_leaderboard_view.dart';
 import 'choir_text.dart';
+import 'range_awards.dart';
 import 'range_board_screen.dart';
 
 /// Under a finished microphone range test: share it with one of my choirs,
@@ -48,6 +50,13 @@ class _RangeShareCardState extends State<RangeShareCard> {
       ),
     );
     if (!mounted) return;
+    if (ok) {
+      recordChoirRangeAwards(
+        context,
+        choirId,
+        modelVersion: widget.modelVersion,
+      );
+    }
     setState(() {
       _busy = null;
       if (ok) _shared.add(choirId);
@@ -90,6 +99,29 @@ class _RangeShareCardState extends State<RangeShareCard> {
                   onPressed: _busy == null ? () => _share(c.id) : null,
                   child: Text(text.rangeShareTitle),
                 ),
+              if (_shared.contains(c.id))
+                if (myChoirRangeAwards(
+                      context,
+                      c.id,
+                      modelVersion: widget.modelVersion,
+                    )
+                    case final a? when a.place != null || a.medals.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Wrap(
+                      key: Key('range_awards_${c.id}'),
+                      spacing: 6,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (a.place case final p?) ...[
+                          RangeRankMedal(rank: p.index + 1, place: p, size: 26),
+                          Text(rangePlaceName(p), style: TT.title),
+                        ],
+                        for (final m in a.medals) RangeMedalChip(m),
+                      ],
+                    ),
+                  ),
               if (_shared.contains(c.id))
                 if (_standing(c.id) case final line?)
                   Padding(

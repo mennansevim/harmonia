@@ -297,6 +297,12 @@ void main() {
     // (83−60)/40·100 = 57.5, all on the first try:
     // 0.625·57.5 + 0.375·100 = 73. The 16-semitone width is not scored.
     expect(store.rangeScores, [73]);
+    // RANGE-LEADER: the device board keeps the reached notes only; the
+    // octave-off takes above A4 never become the top note or a medal.
+    expect(store.rangeTests, hasLength(1));
+    expect(store.rangeTests.single.lowMidi, 53);
+    expect(store.rangeTests.single.highMidi, 69);
+    expect(store.rangeTests.single.points, 73);
     await tester.runAsync(() async {
       await Future<void>.delayed(Duration.zero);
     });
@@ -396,7 +402,7 @@ void main() {
   });
 
   testWidgets('the skip ends going up and the run can finish', (tester) async {
-    await _pumpHome(tester);
+    final store = await _pumpHome(tester);
     final singer = _Singer(40, 90)..comfortMidi = null;
     // Holds a reference note so the skip lands while it is playing.
     Completer<void>? hold;
@@ -440,6 +446,10 @@ void main() {
     await release();
     expect(find.byKey(const Key('range_result')), findsOneWidget);
     expect(find.text('Sol3 – La3'), findsOneWidget);
+    // An unverified (scripted) run is not learner evidence: it never enters
+    // the leaderboard or wins a place (RANGE-LEADER).
+    expect(store.rangeTests, isEmpty);
+    expect(find.byKey(const Key('range_leaderboard_card')), findsNothing);
   });
 
   testWidgets('the singer gets a clear cue, a timer and the chain after', (

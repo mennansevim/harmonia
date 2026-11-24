@@ -303,12 +303,57 @@ class TrainerStore extends ChangeNotifier {
   static const rangeRetestDays = 7;
   bool get rangeRetestDue => (daysSinceRangeTest ?? -1) >= rangeRetestDays;
 
-  void addRangeScore(int points) {
+  /// Saves one progress-eligible range test. With its reached [lowMidi] and
+  /// [highMidi] (the ladder's same-octave bounds) it also enters
+  /// [rangeTests], the device leaderboard (RANGE-LEADER).
+  void addRangeScore(int points, {int? lowMidi, int? highMidi}) {
     lastRangeDay = dayKey(now);
     rangeScores.add(points.clamp(0, 100));
     if (rangeScores.length > maxRangeScores) {
       rangeScores.removeRange(0, rangeScores.length - maxRangeScores);
     }
+    if (lowMidi != null && highMidi != null && highMidi > lowMidi) {
+      rangeTests.add(
+        RangeTestRecord(
+          lowMidi: lowMidi,
+          highMidi: highMidi,
+          points: points.clamp(0, 100),
+          day: dayKey(now),
+        ),
+      );
+      if (rangeTests.length > maxRangeScores) {
+        rangeTests.removeRange(0, rangeTests.length - maxRangeScores);
+      }
+    }
+  }
+
+  /// The learner's own saved range tests with their notes, oldest first,
+  /// last [maxRangeScores]. Tests saved before RANGE-LEADER have no notes and
+  /// are not here (they stay in [rangeScores] only).
+  final List<RangeTestRecord> rangeTests = [];
+
+  /// Best podium place (1–3) ever held on a shared choir range board of at
+  /// least three singers; null before. Earns [PracticeBadge.rangePodium].
+  int? rangeBestPlace;
+
+  /// Ever held a choir board's highest- or lowest-note medal.
+  bool rangeNoteMedal = false;
+
+  /// Keeps the best award; true when something changed (the caller saves).
+  bool recordRangeAward({int? place, bool noteMedal = false}) {
+    var changed = false;
+    if (place != null &&
+        place >= 1 &&
+        place <= 3 &&
+        (rangeBestPlace == null || place < rangeBestPlace!)) {
+      rangeBestPlace = place;
+      changed = true;
+    }
+    if (noteMedal && !rangeNoteMedal) {
+      rangeNoteMedal = true;
+      changed = true;
+    }
+    return changed;
   }
 
   /// Melody echo level reached (0-based). Practice progress only: it never
@@ -505,6 +550,9 @@ class TrainerStore extends ChangeNotifier {
     lastStreakCelebrated = null;
     koroRange = null;
     rangeScores.clear();
+    rangeTests.clear();
+    rangeBestPlace = null;
+    rangeNoteMedal = false;
     melodyEchoLevel = 0;
     rhythmEchoLevel = 0;
     clapLevel = 0;
@@ -1022,6 +1070,9 @@ class TrainerStore extends ChangeNotifier {
     'lastStreakCelebrated': lastStreakCelebrated,
     'koroRange': koroRange,
     'rangeScores': rangeScores,
+    'rangeTests': [for (final t in rangeTests) t.toJson()],
+    'rangeBestPlace': rangeBestPlace,
+    'rangeNoteMedal': rangeNoteMedal,
     'rangeScoreModel': rangeScoreModelVersion,
     'melodyEchoLevel': melodyEchoLevel,
     'rhythmEchoLevel': rhythmEchoLevel,
@@ -1181,6 +1232,21 @@ class TrainerStore extends ChangeNotifier {
             .where((p) => p >= 0 && p <= 100)
             .take(maxRangeScores),
       );
+    // Same rule as the scores: another formula's tests are dropped.
+    rangeTests
+      ..clear()
+      ..addAll(
+        [
+          for (final t
+              in get<String>(doc, 'rangeScoreModel') != rangeScoreModelVersion
+                  ? const <Object?>[]
+                  : get<List<Object?>>(doc, 'rangeTests') ?? const [])
+            if (t is Map<String, Object?>) RangeTestRecord.tryParse(t),
+        ].whereType<RangeTestRecord>().take(maxRangeScores),
+      );
+    final place = get<int>(doc, 'rangeBestPlace');
+    rangeBestPlace = place != null && place >= 1 && place <= 3 ? place : null;
+    rangeNoteMedal = get<bool>(doc, 'rangeNoteMedal') ?? false;
     melodyEchoLevel = (get<int>(doc, 'melodyEchoLevel') ?? 0).clamp(0, 99);
     rhythmEchoLevel = (get<int>(doc, 'rhythmEchoLevel') ?? 0).clamp(0, 99);
     clapLevel = (get<int>(doc, 'clapLevel') ?? 0).clamp(0, 99);
@@ -1238,5 +1304,47 @@ class TrainerStore extends ChangeNotifier {
     final lang = get<String>(doc, 'language');
     language = lang != null && Lang.supported.contains(lang) ? lang : null;
     darkMode = get<bool>(doc, 'darkMode') ?? false;
+  }
+}
+
+/// One saved range test on this device (RANGE-LEADER): the reached notes
+/// (same-octave matches only) and the RANGE-04 match score.
+class RangeTestRecord {
+  const RangeTestRecord({
+    required this.lowMidi,
+    required this.highMidi,
+    required this.points,
+    required this.day,
+  });
+  final int lowMidi;
+  final int highMidi;
+  final int points;
+
+  /// Local day key (yyyy-mm-dd).
+  final String day;
+
+  Map<String, Object?> toJson() => {
+    'low': lowMidi,
+    'high': highMidi,
+    'points': points,
+    'day': day,
+  };
+
+  /// Null for anything malformed: a bad row is dropped, never guessed.
+  static RangeTestRecord? tryParse(Map<String, Object?> json) {
+    final low = json['low'], high = json['high'], points = json['points'];
+    final day = json['day'];
+    if (low is! int || high is! int || points is! int || day is! String) {
+      return null;
+    }
+    if (low < 24 || high > 96 || high <= low || points < 0 || points > 100) {
+      return null;
+    }
+    return RangeTestRecord(
+      lowMidi: low,
+      highMidi: high,
+      points: points,
+      day: day,
+    );
   }
 }
