@@ -2,6 +2,21 @@
 
 **Güncelleme:** 2026-10-11. Bu dosya uygulanmış altyapıyı ve henüz uygulanmamış cihaz işlerini ayırır.
 
+**2026-11-24 — DESIGN-32d:** Deneysel tek ses oturumunun uzun açıklaması
+kaydırılabilir bilgi sayfasına taşındı. Bilgi aktif referans, kalibrasyon veya
+açık mikrofon sırasında açılırsa controller iptali bekleniyor; capture ve ses
+modal arkasında sürmüyor. Boşta bilgi açmak backend çağrısı yapmıyor. Hedefli
+14 test ve tam kapı 2261 + 8 skip geçti. Bu fiziksel cihazda izin diyaloğu,
+route, mikrofon kapanma gecikmesi, gerçek ses doğruluğu veya insan benchmark'ı
+değildir; oturum hâlâ puansız ve deneysel kalır.
+
+**2026-11-24 — DESIGN-32c:** Mikrofonsuz ses ısınması ortak egzersiz
+başlığına taşındı. Bilgi sayfası açılınca çalan rehber tonu durur; sayfa kısa
+ekran ve büyük yazıda kaydırılabilir. Kalıp sesleri, kişisel aralığa yerleşim,
+tekrar sayısı ve mikrofonsuz/puansız sözleşme değişmedi. 23 hedefli test ve
+tam kapı 2256 + 8 skip geçti. Bu fiziksel cihaz hoparlör/route, duyulabilirlik,
+ses sağlığı güvenliği veya eğitimci içerik kabulü değildir.
+
 **2026-11-24 — DESIGN-32b:** Ezgi tekrarı ortak egzersiz başlığı ve tek
 sahne kartına taşındı. Bilgi sayfası mikrofonun yalnız cevap sırasında
 açıldığını, sıra karşılaştırmasının cihaz-doğrulanmamış gösterge olduğunu ve

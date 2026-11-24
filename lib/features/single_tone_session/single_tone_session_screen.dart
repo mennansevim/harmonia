@@ -51,6 +51,61 @@ class _SingleToneSessionScreenState extends State<SingleToneSessionScreen>
     widget.onRoundFinished?.call();
   }
 
+  Future<void> _showInfo() async {
+    // Instructions must never sit over reference playback or an open mic.
+    if (!session.canStart) await session.cancel();
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          child: Padding(
+            key: const Key('session_info_sheet'),
+            padding: const EdgeInsets.fromLTRB(
+              ResoniaSpacing.lg,
+              0,
+              ResoniaSpacing.lg,
+              ResoniaSpacing.lg,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr('Bu çalışma hakkında', 'About this practice'),
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: ResoniaSpacing.sm),
+                Text(
+                  tr(
+                    'Önce 2 saniye sessiz kalıp ortamı ölç. Referans bitince kısa bir bekleme olur, sonra mikrofon açılır. En fazla 4 saniye söyle.',
+                    'First stay quiet for 2 seconds to measure the room. After the reference there is a short pause, then the microphone opens. Sing for up to 4 seconds.',
+                  ),
+                ),
+                const SizedBox(height: ResoniaSpacing.sm),
+                Text(
+                  tr(
+                    'Kayıt yerel analiz için okununca silinir; cihazdan gönderilmez.',
+                    'The recording is deleted once read for local analysis; it never leaves the device.',
+                  ),
+                ),
+                const SizedBox(height: ResoniaSpacing.sm),
+                Text(
+                  tr(
+                    'Bu deneysel çalışma puan, doğru/yanlış kararı, XP veya ustalık üretmez. Gerçek ses ve fiziksel cihaz doğrulaması bekleniyor.',
+                    'This experimental practice creates no score, right/wrong verdict, XP, or mastery. Real-voice and physical-device validation is pending.',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -91,9 +146,17 @@ class _SingleToneSessionScreenState extends State<SingleToneSessionScreen>
             'Close single-note practice',
           ),
           top: [
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: StatusPill(tr('Deneysel', 'Experimental')),
+            Row(
+              children: [
+                StatusPill(tr('Deneysel', 'Experimental')),
+                const Spacer(),
+                IconButton(
+                  key: const Key('session_info'),
+                  tooltip: tr('Bilgi ve notlar', 'Info and notes'),
+                  onPressed: _showInfo,
+                  icon: const Icon(Icons.info_outline_rounded),
+                ),
+              ],
             ),
             const SizedBox(height: ResoniaSpacing.md),
             Text(
@@ -118,19 +181,6 @@ class _SingleToneSessionScreenState extends State<SingleToneSessionScreen>
               ),
             ),
             Text(_calibrationText(session.calibration)),
-            ExpansionTile(
-              key: const Key('session_help'),
-              tilePadding: EdgeInsets.zero,
-              title: Text(tr('Nasıl çalışır?', 'How does it work?')),
-              children: [
-                Text(
-                  tr(
-                    'Önce 2 saniye sessiz kalıp ortamı ölç. Referans bitince kısa bir bekleme olur, sonra mikrofon açılır. En fazla 4 saniye söyle. Kayıt yerel analiz için okununca silinir; cihazdan gönderilmez. Gerçek ses ve cihaz doğrulaması bekleniyor.',
-                    'First stay quiet for 2 seconds to measure the room. After the reference there is a short pause, then the microphone opens. Sing for up to 4 seconds. The recording is deleted once read for local analysis; it never leaves the device. Real voice and device validation is pending.',
-                  ),
-                ),
-              ],
-            ),
             if ((session.phase == SingleToneSessionPhase.responding ||
                     session.phase == SingleToneSessionPhase.calibrating) &&
                 session.backend is InputLevelSource)

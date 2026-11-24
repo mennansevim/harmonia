@@ -58,7 +58,10 @@ void main() {
       _host(const AudioReactiveOrb(phase: OrbPhase.completed)),
     );
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byIcon(Icons.check), findsNothing); // Lucide tick, not Material
+    expect(
+      find.byIcon(Icons.check),
+      findsNothing,
+    ); // line-set tick, not Material
 
     await tester.pumpWidget(const SizedBox());
     expect(tester.takeException(), isNull);

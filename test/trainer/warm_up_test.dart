@@ -76,13 +76,29 @@ void main() {
     );
     await tester.tap(find.text('go'));
     await tester.pumpAndSettle();
-    expect(find.text('TASLAK'), findsOneWidget);
+    expect(find.byKey(const Key('exercise_header_title')), findsOneWidget);
+    expect(find.byKey(const Key('warmup_draft_label')), findsOneWidget);
+    expect(find.text('Mikrofon kapalı'), findsOneWidget);
     expect(find.byKey(const Key('warmup_disclaimer')), findsOneWidget);
     final id = warmUpPatterns.first.id;
     await tester.tap(find.byKey(Key('warmup_play_$id')));
     await tester.pump();
     expect(audio.playing.value, isTrue);
     expect(find.byKey(Key('warmup_stop_$id')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('exercise_info')));
+    await tester.pumpAndSettle();
+    expect(audio.playing.value, isFalse);
+    expect(find.byKey(const Key('exercise_info_sheet')), findsOneWidget);
+    expect(find.textContaining('kayıt, ölçüm, puan'), findsOneWidget);
+    Navigator.of(
+      tester.element(find.byKey(const Key('exercise_info_sheet'))),
+    ).pop();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(Key('warmup_play_$id')));
+    await tester.pump();
+    expect(audio.playing.value, isTrue);
     Navigator.of(tester.element(find.byType(WarmUpScreen))).pop();
     await tester.pumpAndSettle();
     expect(audio.playing.value, isFalse);

@@ -16,6 +16,7 @@ import '../settings/premium_sheet.dart';
 import '../settings/settings_tab.dart';
 import '../ui/kit.dart';
 import 'badge_shelf.dart';
+import 'skill_radar.dart';
 import '../ui/range_dial.dart';
 import '../../domain/lang.dart';
 import '../ui/mascot_catalog.dart';
@@ -63,6 +64,24 @@ class StatsTab extends StatelessWidget {
                   _EmptyProgress(onStart: onStart),
                   const SizedBox(height: 24),
                 ] else ...[
+                  // 0. PROGRESS-RADAR: the vocal muscles, weakest named.
+                  SkillRadarCard(
+                    axes: store.skillAxisSummary,
+                    onAxisTap: (axis) => switch (axis) {
+                      SkillAxis.ear => () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const EarTrendScreen(),
+                        ),
+                      ),
+                      SkillAxis.voice => () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const RangeTestScreen(),
+                        ),
+                      ),
+                      _ => null,
+                    },
+                  ),
+                  const SizedBox(height: 18),
                   // 1. What to do next.
                   if (_suggestion(store) case final k?) ...[
                     Text(

@@ -1,5 +1,48 @@
 # Resonia — Current Roadmap
 
+**2026-11-24 — PROGRESS-RADAR-2 Ses kasları yeniden tasarımı:** Radar
+kartı köşeli elmastan dairesel ses halkaları üzerinde ayrı **kas liflerine**
+geçti. Her lif kendi değeri kadar uzar; eksenleri birleştiren şekil yok,
+merkezde sayı yok. En düşük lifin ucundan dış halkaya kesikli "büyüme payı"
+ve halkada kısa mavi yay. Mercan (yalnız yanlış/mikrofon anlamı) kaldırıldı,
+odak action blue. Açıklama kutucukları yerine başlık altında tek cümle;
+gösterge notu yalnız gösterge varken. Tek ölçülen eksende "en çok" yerine
+"Şimdilik yalnız … ölçüldü". Açık/koyu ve boş/tek/karma durumlar gerçek
+fontla görüntülendi. Kapı: **format/analiz temiz, 2261 test geçti + 8
+skip**. Gerçek cihaz ve tasarım kabulü açık.
+
+**2026-11-24 — DESIGN-32d Tek ses bilgi ve kaynak güvenliği:** Deneysel tek
+ses oturumunun uzun "Nasıl çalışır?" açılır alanı, egzersizlerin ortak bilgi
+sayfası düzenine taşındı. Deneysel ve puansız durumları ana ekranda görünür;
+yerel kayıt/silme, sentetik referans, puan/XP/ustalık üretmeme ve gerçek cihaz
+kapıları bilgi sayfasında açıklanır. Bilgi düğmesi referans, bekleme,
+kalibrasyon veya açık mikrofon sırasında kullanılırsa oturumu önce iptal edip
+ses/kaydı kapatır; boşta bilgi açmak mikrofon veya sesi başlatmaz. Dar ekran ve
+1,8× yazı regresyonu dahil hedefli 14 test geçti; tam kapı **641 dosya / 0
+format değişikliği, analiz temiz, 2261 test geçti + 8 skip**. Fiziksel cihaz
+izin/route/mikrofon, gerçek insan sesi benchmark'ı ve kullanıcı kabulü açık.
+
+**2026-11-24 — PROGRESS-RADAR Ses kasları radarı:** Gelişim sekmesinin en
+üstünde yeni kart (`lib/trainer/stats/skill_radar.dart`). ADR-047'nin dört
+ekseni (Ses, Ritim, Kulak, Hafıza) bir elmas üzerinde; her düğümün merkeze
+uzaklığı o eksenin kendi 0–1 değeri, merkezde ortalama değil en düşük
+eksenin kendi değeri ve adı ("Odak: Ritim"). Kaynaklar karışmıyor: ölçülen
+dolu, mikrofon göstergesi sarı halka, değeri olmayan eksen dış halkada gri
+halka ("—"), sıfıra çekilmiyor. Ses yarım ses aralığı 0–1'e çevrilmedi
+(ölçek kullanıcı kararı); düğümü dış halkada, kenarları kesikli. Giriş
+animasyonu + 8 turluk sonlu süzülme; azaltılmış harekette durağan.
+Kapı: format/analiz temiz, 2259 test (tek oynak hata
+`synthetic_melody_backend_test`, tek başına 11/11 geçti). Gerçek cihaz,
+koyu tema ekran görüntüsü ve tasarım kabulü açık.
+
+**2026-11-24 — ICONS-TABLER:** Uygulamanın çizgi ikonları Lucide yerine
+Tabler Icons (MIT, `flutter_tabler_icons` 1.43.0). Tüm ekranlar ortak `Ic`
+adlarını kullandığı için yalnız `lib/trainer/ui/app_icons.dart` eşlemesi
+değişti; Lucide paketi kaldırıldı. Çizgi kalınlığı Lucide 300'den biraz
+daha kalın. Eski `features/` ekranlarındaki Material ikonları kapsam dışı.
+Kapı: **format/analiz temiz, 2260 test geçti + 8 skip** (tek hata başka
+çalışmanın silinen geçici test dosyası). Gerçek cihaz ve tasarım kabulü açık.
+
 **2026-11-24 — DESIGN-38 Liderlik tablosu yeniden tasarımı:** Podyum
 mor gradyan + somon şerit yerine uygulamanın kendi malzemesine geçti: açık
 hero kartında beş portre çizgisi, basamaklar metal kapaklı fildişi piyano
@@ -14,6 +57,18 @@ analiz temiz, 2256 test geçti + 8 skip**; açık/koyu ekran görüntüsü yaln�
 widget render'ı (gerçek fontlar). Gerçek cihaz, büyük yazı/ekran okuyucu ve
 kullanıcı kabulü açık.
 
+**2026-11-24 — DESIGN-32c Ses ısınması ortak egzersiz düzeninde:** Ses
+ısınması `ExerciseHeader` iskeletine geçti. Görünür üst çipler TASLAK/ölçüm
+yok, mikrofon kapalı ve 3 kalıp sınırını taşır; üç kişiselleştirilmiş kalıp
+tek kart düzeninde kalır. Uzun açıklamalar bilgi sayfasına taşındı; sayfa
+açılırken rehber tonları durur ve modal arkasında çalmaz. Bilgi sayfası artık
+kısa ekran/büyük yazıda kaydırılabilir. Kalıp sesleri, aralık yerleşimi ve
+tekrar sayısı değişmedi. 23 ısınma testi ve ilgili egzersiz regresyonları
+geçti; tam kapı: **638 dosya / 0 format değişikliği, analiz temiz, 2256 test
+geçti + 8 skip**. Bu tam koşu RANGE-LEADER-PODIUM'un yarıda kalan kalite
+kapısını da güncel kaynakta kapattı. Fiziksel cihazda ses/route, büyük yazı ve
+ekran okuyucu turu, kullanıcı ve eğitimci kabulü açık.
+
 **2026-11-24 — RANGE-LEADER-PODIUM:** Liderlikte ilk 3 artık podyum:
 koyu mavi kartta gümüş · altın · bronz basamaklar (büyük rakam, metal kenar,
 yükselme animasyonu; azaltılmış harekette yok), üstte avatar baş harfi, isim
@@ -24,8 +79,8 @@ ekranında "ÖRNEK" etiketli 3 dummy (Elif 92, Deniz 85, Mert 78) — kullanıc�
 kararı: kullanıcı bunlarla sıralanmaz, saklanmaz, gönderilmez. Referans:
 kullanıcının paylaştığı leaderboard görseli (yüzdelik ifadesi alınmadı).
 Hedefli 26 test geçti; iPhone 17 Pro simülatöründe örnek ve gerçek isimli
-podyum görüldü. Son podyum değişikliğinden sonra tam QC koşusu kullanıcı
-isteğiyle yarıda kesildi (önceki tam koşu 2256 + 8 skip geçmişti).
+podyum görüldü. DESIGN-32c sonrasındaki güncel tam QC koşusu da **2256 + 8
+skip** ile geçti.
 
 **2026-11-24 — RANGE-LEADER ses aralığı liderlik tablosu ve madalyalar:**
 Kullanıcı isteği: aralık testinde liderlik ekranı, en tiz ve en pes sese
@@ -216,8 +271,8 @@ sayfası, bitiş) ve alkış (hazır, dinle, sıra sende, sonuç) görüldü; �
 sende” yönergesi düğmenin altında kesiliyordu, sahne o aşamada alçaltıldı.
 Kareler `…/simulator/`. **DESIGN-32a ile kapandı:** mikrofon izninin saymayı
 bölmesi ve bilgi sayfası açıkken nefes sayacının sürmesi. **Açık:** fiziksel
-cihaz, kullanıcı kabulü, diğer
-egzersizlere (tek ses, ısınma) taşıma. Ezgi tekrarı DESIGN-32b ile taşındı.
+cihaz ve kullanıcı kabulü. Ezgi tekrarı DESIGN-32b, ses ısınması DESIGN-32c,
+deneysel tek ses bilgi/iptal düzeni DESIGN-32d ile taşındı.
 
 **2026-11-23 — F1-RESULT-06 sonuç üreticileri geniş sözleşme denetimi:**
 Ortak sonuç üreten kalan tek ses, perde karşılaştırma, tonik/derece ve ritim

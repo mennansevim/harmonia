@@ -7,6 +7,7 @@ import '../app/scope.dart';
 import '../audio/trainer_audio.dart';
 import '../domain/trainers.dart';
 import '../koro/melody_echo_levels.dart' show echoRange;
+import '../ui/exercise_header.dart';
 import '../ui/kit.dart';
 import '../ui/thinking_orb.dart';
 
@@ -172,92 +173,124 @@ class _WarmUpScreenState extends State<WarmUpScreen>
     });
   }
 
+  void _showInfo() {
+    // A modal must never leave guide tones playing behind instructions.
+    _stop();
+    unawaited(
+      showExerciseInfoSheet(
+        context,
+        title: tr('Bu egzersiz hakkında', 'About this exercise'),
+        paragraphs: [
+          tr(
+            'Taslak içerik: kalıplar ve söyleme yönergeleri eğitimci onayı bekliyor.',
+            'Draft content: the patterns and singing instructions await educator approval.',
+          ),
+          tr(
+            'Notalar senin çalışma aralığında çalınır. Birlikte söyle; her tekrar yarım ses yukarıdan başlar.',
+            'The notes play in your practice range. Sing along; each repeat starts a semitone higher.',
+          ),
+          tr(
+            'Mikrofon kapalıdır; kayıt, ölçüm, puan, XP veya ustalık üretmez.',
+            'The microphone is off; this creates no recording, measurement, score, XP, or mastery.',
+          ),
+          tr(
+            'Zorlanma, ağrı ya da kısıklık hissedersen dur. Bu bir tıbbi değerlendirme değildir.',
+            'Stop if you feel strain, pain, or hoarseness. This is not a medical assessment.',
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _leave() {
+    _stop();
+    Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: TC.canvas,
     body: SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
+      child: Column(
         children: [
-          Row(
-            children: [
-              BackSquare(onTap: () => Navigator.of(context).pop()),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(tr('HAZIRLA', 'PREPARE'), style: TT.caps),
-                    const SizedBox(height: 2),
-                    Text(tr('Ses ısınması', 'Vocal warm-up'), style: TT.h2),
-                  ],
+          ExerciseHeader(
+            category: tr('Hazırla · Ses', 'Prepare · Voice'),
+            title: tr('Ses ısınması', 'Vocal warm-up'),
+            onBack: _leave,
+            onInfo: _showInfo,
+            chips: [
+              ExerciseChip(
+                tr('Taslak, ölçüm yok', 'Draft, not measured'),
+                key: const Key('warmup_draft_label'),
+                warn: true,
+              ),
+              ExerciseChip(tr('Mikrofon kapalı', 'Microphone off')),
+              ExerciseChip(
+                tr(
+                  '${warmUpPatterns.length} kalıp',
+                  '${warmUpPatterns.length} patterns',
                 ),
               ),
-              Tag(tr('TASLAK', 'DRAFT'), color: TC.muted),
             ],
           ),
-          const SizedBox(height: 12),
-          Text(
-            tr(
-              'Notalar senin aralığında çalınır; birlikte söyle. Her tekrar '
-                  'yarım ses yukarıdan başlar. Mikrofon kapalı, puan yok.',
-              'The notes play in your range; sing along. Each repeat starts '
-                  'a semitone higher. Microphone off, no score.',
-            ),
-            style: TT.small.copyWith(color: TC.body),
-          ),
-          const SizedBox(height: 12),
-          for (final p in warmUpPatterns) ...[
-            AppCard(
-              key: Key('warmup_${p.id}'),
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(p.title, style: TT.title),
-                  const SizedBox(height: 4),
-                  Text(p.how, style: TT.small),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(18, 4, 18, 18),
+              children: [
+                for (final p in warmUpPatterns) ...[
+                  AppCard(
+                    key: Key('warmup_${p.id}'),
+                    radius: 24,
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(p.title, style: TT.title),
+                        const SizedBox(height: 4),
+                        Text(p.how, style: TT.small),
+                        const SizedBox(height: 12),
+                        _playing == p.id
+                            ? Row(
+                                children: [
+                                  OutlinedButton.icon(
+                                    key: Key('warmup_stop_${p.id}'),
+                                    onPressed: _stop,
+                                    icon: const Icon(Ic.circleStop),
+                                    label: Text(tr('Durdur', 'Stop')),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  ThinkingOrb(
+                                    key: const Key('warmup_orb'),
+                                    design: OrbDesign.breathing,
+                                    size: 36,
+                                    color: TC.primary,
+                                  ),
+                                ],
+                              )
+                            : OutlinedButton.icon(
+                                key: Key('warmup_play_${p.id}'),
+                                onPressed: () => _play(p),
+                                icon: const Icon(Ic.play),
+                                label: Text(
+                                  tr('Çal ve söyle', 'Play and sing'),
+                                ),
+                              ),
+                      ],
+                    ),
+                  ),
                   const SizedBox(height: 10),
-                  _playing == p.id
-                      ? Row(
-                          children: [
-                            OutlinedButton.icon(
-                              key: Key('warmup_stop_${p.id}'),
-                              onPressed: _stop,
-                              icon: const Icon(Ic.circleStop),
-                              label: Text(tr('Durdur', 'Stop')),
-                            ),
-                            const SizedBox(width: 12),
-                            ThinkingOrb(
-                              key: const Key('warmup_orb'),
-                              design: OrbDesign.breathing,
-                              size: 36,
-                              color: TC.primary,
-                            ),
-                          ],
-                        )
-                      : OutlinedButton.icon(
-                          key: Key('warmup_play_${p.id}'),
-                          onPressed: () => _play(p),
-                          icon: const Icon(Ic.play),
-                          label: Text(tr('Çal ve söyle', 'Play and sing')),
-                        ),
                 ],
-              ),
+                Text(
+                  tr(
+                    'Rahat söyle; zorlanma, ağrı ya da kısıklık hissedersen dur.',
+                    'Sing easily; stop if you feel strain, pain, or hoarseness.',
+                  ),
+                  key: const Key('warmup_disclaimer'),
+                  textAlign: TextAlign.center,
+                  style: TT.small,
+                ),
+              ],
             ),
-            const SizedBox(height: 10),
-          ],
-          Text(
-            tr(
-              'Taslak içerik; eğitimci onayı bekliyor. Zorlanma, ağrı ya da '
-                  'kısıklık hissedersen dur. Ölçüm ya da tıbbi değerlendirme '
-                  'değildir.',
-              'Draft content; educator review pending. Stop if you feel '
-                  'strain, pain or hoarseness. This is not a measurement or a '
-                  'medical assessment.',
-            ),
-            key: const Key('warmup_disclaimer'),
-            style: TT.small,
           ),
         ],
       ),

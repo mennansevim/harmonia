@@ -1,5 +1,101 @@
 # Resonia — Uygulama kaydı
 
+## 2026-11-24 — PROGRESS-RADAR-2 Ses kasları kartı yeniden tasarımı
+
+Kullanıcı: "frontend-design skill'ini kullanarak bu ekranı yeniden tasarla".
+- Eleştiri (önce): genel radar görünümü, merkez %50 odak satırını tekrarlıyor,
+  odakta mercan (One Meaning Rule ihlali), lejant ve büyük harf etiket
+  kalabalığı, iki değerli eksende uçurtma şekli.
+- `skill_radar.dart`: dairesel çeyrek halkalar; her eksen merkezden çıkan
+  mercek biçimli lif (cubic path), uzunluk = kendi 0–1 değeri (en az %6
+  görsel). Ölçülen dolu mavi, gösterge kesikli amber, değersiz kesikli
+  soluk "hayalet" lif dış halkaya (sıfır değil). Odak lifinin ucundan dış
+  halkaya kesikli çizgi + 0,3 rad yay (büyüme payı). Boncuklar 28 pt çizim,
+  44 pt dokunma alanı. Başlık `TT.display` "Ses kasların", altında tek
+  cümle (`radar_focus`); lejant kaldırıldı, gösterge notu koşullu.
+- Hareket: 1400 ms tek giriş (lifler easeOutBack, ardından büyüme payı
+  çizilir), sonra tüm liflerin birlikte 6 × 4 s nefesi; azaltılmış
+  harekette durağan. Yalnız `TC`/`TT` tokenları.
+- `skill_radar_test.dart` yeni metinlere göre güncellendi (bileşik %65 yok,
+  değersiz eksen "ölçülmedi", tek eksende karşılaştırma yok).
+- Görsel kontrol: `loadTourFonts` ile gerçek font, açık/koyu × karma/tek/boş
+  PNG (scratchpad). `dart tool/quality_check.dart`: **format/analiz temiz,
+  2261 test geçti + 8 skip**. Gerçek cihaz yok.
+
+## 2026-11-24 — DESIGN-32d Tek ses bilgi sayfası ve aktif oturum iptali
+
+- `SingleToneSessionScreen` içindeki uzun açılır yardım alanı kaldırıldı;
+  açıklamalar kaydırılabilir bilgi sayfasına taşındı. Ana ekranda `Deneysel`
+  rozeti ve `Puansız` sayacı görünür kalıyor.
+- Bilgi sayfası; 2 sn ortam ölçümü, referans sonrası mikrofon sırası, 4 sn
+  cevap sınırı, yerel kayıt silme ve puan/doğru-yanlış/XP/ustalık üretmeme
+  sınırlarını açıkça yazıyor.
+- Bilgi düğmesi aktif referans, bekleme, kalibrasyon veya cevap sırasında
+  önce `session.cancel()` bekliyor; ses, mikrofon ve geç callback yeni modalın
+  arkasında sürmüyor. Boşta bilgi açmak backend'e çağrı yapmıyor.
+- Widget regresyonu açık mikrofon sırasında bilgi açılınca capture'ın kapandığını,
+  canlı göstergenin temizlendiğini ve bilgi sayfasının geldiğini doğruluyor.
+  Dar 320 px / 1,8× yazı, koyu tema, izin reddi ve mevcut tam akış korundu.
+- Doğrulama: hedefli **14 test**, ardından `dart tool/quality_check.dart`:
+  **641 dosya / 0 format değişikliği, analiz temiz, 2261 test geçti + 8
+  koşullu skip**. Fiziksel cihaz/route/mikrofon, gerçek insan benchmark'ı ve
+  kullanıcı kabulü yapılmadı; Agora kaynakları, commit/push/deploy yok.
+
+## 2026-11-24 — PROGRESS-RADAR Ses kasları radarı (Gelişim en üst)
+
+Kullanıcı: 60fps.design'daki uyku radarı efekti; "gelişim ekranı en üstte,
+geliştirmesi gereken kasları temsil etsin puan".
+- Yeni `lib/trainer/stats/skill_radar.dart`: `SkillRadarCard` (HeroCard),
+  `SkillRadar` (CustomPainter halka/kol/değer şekli + Positioned düğümler),
+  `radarValue` ve `radarFocus`. `StatsTab` boş değilse kart ilk sırada,
+  "Sana önerilen"in üstünde. Kulak düğümü `EarTrendScreen`, Ses düğümü
+  `RangeTestScreen` açar (mevcut satır yönleriyle aynı).
+- Değer: Kulak yalnız `measured` doğruluk; Ritim/Hafıza yalnız tur tabanı
+  geçen mikrofon eşleşmesi (gösterge). Ses `rangeSemitones` 0–1'e
+  çevrilmedi; yeni rubrik yok. Değersiz eksen dış halkada boş düğüm; şekil
+  ona kesikli kenarla gider, iç dolgu taban halkasına iner.
+- Merkez: bileşik puan yok; en düşük kendi değerinin yüzdesi ve ekseni.
+  Odak satırı kaynağı yazar (dokunmalı / mikrofon göstergesi, cihazda
+  doğrulanmadı).
+- Hareket: 1100 ms easeOutBack giriş, ardından 8 × 3,2 s sonlu süzülme
+  (tam periyotta durur, `pumpAndSettle` takılmaz); `disableAnimations`
+  açıksa durağan.
+- `test/trainer/skill_radar_test.dart`: değer/odak kuralları, karma durum
+  kartı (bileşik %65 yok), sekmede ilk sıra ve yerleşme.
+- `dart tool/quality_check.dart`: format/analiz temiz; 2259 testten tek hata
+  `synthetic_melody_backend_test` (yük altında; tek başına 11/11 geçti,
+  bu değişiklikle ilgisiz). Test ortamı PNG'siyle (Ahem font) yerleşim
+  kontrol edildi; gerçek cihaz, koyu tema ve tasarım kabulü yok. Commit yok.
+
+## 2026-11-24 — ICONS-TABLER Lucide → Tabler Icons
+
+- `flutter_tabler_icons` 1.43.0 (MIT) eklendi; `lucide_icons_flutter`
+  kaldırıldı (artık kullanılmıyor).
+- Yeni `lib/trainer/ui/app_icons.dart`: `abstract final class Ic`, eski
+  Lucide adlarıyla 117 sabit → TablerIcons karşılığı. `kit.dart` eski
+  `typedef Ic = LucideIcons300` yerine bunu import/export ediyor; 58
+  dosyadaki 476 `Ic.*` çağrısı değişmedi. `applause_burst.dart` doğrudan
+  `LucideIcons.partyPopper` yerine `Ic.partyPopper`.
+- Görsel fark: Lucide 300 ince çizgiydi, Tabler fontu sabit 2 px çizgi;
+  ikonlar biraz daha kalın. Eski `features/` ekranlarındaki Material
+  `Icons.*` (30 dosya) değişmedi.
+- `test/support/tour_fonts.dart` Tabler fontunu yüklüyor; screenshot tour
+  (TOUR_DIR) render'ı temiz.
+- `dart tool/quality_check.dart`: **format/analiz temiz, 2260 test geçti +
+  8 skip**; tek hata koşu sırasında başka bir çalışmanın silinen geçici
+  dosyası `test/zz_tmp_radar_shot_test.dart` (yükleme hatası, bu
+  değişiklikle ilgisiz). Cihaz/kullanıcı kabulü yok; commit yok.
+
+## 2026-11-24 — iOS IPA 1.0.36+36
+
+Kullanıcı: "ipa". Sürüm 1.0.35+35 → 1.0.36+36. Kaynak `uygulama-paketi-orbs`
+(d2b0a03 DESIGN-38) + commit'lenmemiş DESIGN-32c ses ısınması değişiklikleri.
+Tanımlar geçici JSON'da (kanal beta, SUPABASE_URL + publishable key; Sentry
+DSN yok), derlemeden sonra silindi. `build/ios/ipa/Vocalart.ipa` 44834594
+byte, SHA-256 f5d6629b…fb7e, Apple Distribution imzalı (L3Z9U2B39K),
+1.0.36 (36). Son tam kapı aynı kaynakta 2256 test geçti. Upload, TestFlight
+ve fiziksel cihaz denemesi yok.
+
 ## 2026-11-24 — DESIGN-38 Liderlik tablosu yeniden tasarımı
 
 - `range_podium.dart`: `RangePodium` heroFrom→heroTo açık kart + 5 portre
@@ -18,6 +114,26 @@
   2256 test geçti + 8 skip**. Görsel kontrol widget render'ı (temp/shots);
   cihaz/kullanıcı kabulü yok; commit yok.
 
+## 2026-11-24 — DESIGN-32c Ses ısınması ortak egzersiz düzeni
+
+- `WarmUpScreen`, ortak `ExerciseHeader` yapısına geçti: kategori ve başlıkla
+  birlikte görünür “Taslak, ölçüm yok”, “Mikrofon kapalı” ve “3 kalıp”
+  çipleri var. Kalıpların içerik kartları ve tek tek çal/durdur kontrolleri
+  korunuyor; gövde yalnız kısa güvenlik satırı taşıyor.
+- Uzun içerik/ölçüm/sağlık sınırları bilgi sayfasına taşındı. Bilgi düğmesi
+  önce rehber sesini durduruyor; ses modal arkasında sürmüyor. Geri çıkış da
+  stop isteği veriyor. Ortak bilgi sayfası `SingleChildScrollView` ile kısa
+  ekran ve büyük yazıda taşmıyor.
+- `warm_up_test` başlık/çip/sınır metni, bilgi sayfasının sesi durdurması ve
+  ekrandan çıkış cleanup'ını mevcut gerçek akışta doğruluyor. Kalıp aralık ve
+  yarım ses tekrar testleri değişmeden geçti. İlgili nefes/alkış/ezgi bilgi
+  sayfası regresyonları da geçti.
+- `dart tool/quality_check.dart`: **638 dosya / 0 format değişikliği, analiz
+  temiz, 2256 test geçti + 8 koşullu skip**. Bu koşu önceki
+  RANGE-LEADER-PODIUM değişikliğinin yarıda kalan tam kalite kontrolünü de
+  güncel kaynakta tamamladı. Fiziksel cihaz ses/route, büyük yazı/ekran
+  okuyucu, kullanıcı ve eğitimci kabulü yapılmadı; commit/push/deploy yok.
+
 ## 2026-11-24 — RANGE-LEADER-PODIUM İlk 3 podyum ve örnek isimler
 
 - `lib/trainer/koro/range_podium.dart` (yeni): `RangePodium` (gümüş sol,
@@ -30,8 +146,8 @@
 - Testler: örnek podyum (etiket, isimler, sıra, şerit yok), koro podyumu
   (gerçek isimler, 4. dışarıda, `#2`, yüzdelik yok). Simülatör: iPhone 17
   Pro, geçici önizleme girişiyle (silindi). İlk sürümde 2./3. basamakta
-  rakam gölgesi hayalet bıraktı; gölge kaldırıldı. Tam QC son değişiklikten
-  sonra koşmadı (kullanıcı kesti).
+  rakam gölgesi hayalet bıraktı; gölge kaldırıldı. DESIGN-32c sonrasındaki
+  güncel tam QC 2256 + 8 skip ile geçti.
 
 ## 2026-11-24 — RANGE-LEADER Ses aralığı liderlik tablosu, madalya ve derece ödülü
 

@@ -1,15 +1,14 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../app/theme/resonia_theme.dart';
 import '../../domain/lang.dart';
 import '../domain/trainers.dart';
+import 'app_icons.dart';
 import 'motion.dart';
 
-/// The design's line icons, at the thin stroke its Figma frames use.
-typedef Ic = LucideIcons300;
+export 'app_icons.dart';
 
 /// Vocalart's sky-blue visual system: cool white surfaces, navy typography,
 /// blue actions and pale-blue selections. Existing tactile cards, glass,

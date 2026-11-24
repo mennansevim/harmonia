@@ -184,19 +184,21 @@ Future<void> showExerciseInfoSheet(
     borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
   ),
   builder: (context) => SafeArea(
-    child: Padding(
-      key: const Key('exercise_info_sheet'),
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: TT.h3),
-          for (final p in paragraphs) ...[
-            const SizedBox(height: 10),
-            Text(p, style: TT.body.copyWith(color: TC.ink)),
+    child: SingleChildScrollView(
+      child: Padding(
+        key: const Key('exercise_info_sheet'),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: TT.h3),
+            for (final p in paragraphs) ...[
+              const SizedBox(height: 10),
+              Text(p, style: TT.body.copyWith(color: TC.ink)),
+            ],
           ],
-        ],
+        ),
       ),
     ),
   ),

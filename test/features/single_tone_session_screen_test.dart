@@ -49,12 +49,15 @@ void main() {
       expect(find.byType(LessonScaffold), findsOneWidget);
       expect(find.byType(LessonProgressBar), findsNothing);
       expect(find.text('Puansız'), findsOneWidget);
+      expect(find.text('Deneysel'), findsOneWidget);
       expect(find.textContaining('Referans sentetik'), findsOneWidget);
       expect(find.textContaining('cihazdan gönderilmez'), findsNothing);
-      await _tap(tester, 'session_help');
+      await tester.tap(find.byKey(const Key('session_info')));
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('session_info_sheet')), findsOneWidget);
       expect(find.textContaining('4 saniye'), findsOneWidget);
       expect(find.textContaining('cihazdan gönderilmez'), findsOneWidget);
+      expect(find.textContaining('XP veya ustalık üretmez'), findsOneWidget);
       expect(backend.calls, isEmpty);
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
@@ -152,7 +155,11 @@ void main() {
           ),
         ),
       );
-      await _tap(tester, 'session_help');
+      await tester.tap(find.byKey(const Key('session_info')));
+      await tester.pumpAndSettle();
+      Navigator.of(
+        tester.element(find.byKey(const Key('session_info_sheet'))),
+      ).pop();
       await tester.pumpAndSettle();
       await _tap(tester, 'session_calibrate');
       await tester.pumpAndSettle();
@@ -167,6 +174,39 @@ void main() {
       await tester.pumpAndSettle();
     },
   );
+
+  testWidgets('opening info during response stops capture before the sheet', (
+    tester,
+  ) async {
+    final backend = FakeRoutedAudioLabBackend()..nextClip(_noise(2));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SingleToneSessionScreen(
+          backend: backend,
+          worker: FakeRecordingPitchWorker(),
+        ),
+      ),
+    );
+    await _tap(tester, 'session_calibrate');
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    backend.nextClip(_answer());
+    await _tap(tester, 'session_start');
+    backend.playbackEnd.complete();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(backend.capturing, isTrue);
+
+    await tester.tap(find.byKey(const Key('session_info')));
+    await tester.pumpAndSettle();
+
+    expect(backend.capturing, isFalse);
+    expect(find.byKey(const Key('session_info_sheet')), findsOneWidget);
+    expect(find.byKey(const Key('live_visual_feedback_field')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+  });
 
   testWidgets(
     'lesson close during pending permission cannot start late capture',

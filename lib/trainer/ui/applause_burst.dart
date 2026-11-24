@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app/theme/resonia_theme.dart';
 import 'kit.dart';
@@ -185,7 +184,7 @@ class _Badge extends StatelessWidget {
       shape: BoxShape.circle,
       boxShadow: [BoxShadow(color: TC.limeShadow, offset: Offset(0, 5))],
     ),
-    child: Icon(LucideIcons.partyPopper, size: 40, color: TC.onSun),
+    child: Icon(Ic.partyPopper, size: 40, color: TC.onSun),
   );
 }
 
