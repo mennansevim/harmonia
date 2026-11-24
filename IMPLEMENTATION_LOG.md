@@ -1,5 +1,21 @@
 # Resonia — Uygulama kaydı
 
+## 2026-11-24 — PREP-BREATH-DOTS Nefeste erken bitir ve nokta bulutu
+
+- `breath_screen.dart`: Duraklat'ın soluna `SoftButton` “Erken bitir”
+  (`breath_finish_early`); saati sona çeker, günün nefes adımını işaretler
+  (`markBreathDone`) ve “Tamamlandı / Derse geç” durumunu gösterir. “Nefesi
+  atla” bağlantısı duruyor (adımı işaretlemeden çıkar).
+- `breath_flow.dart`: yeni `ParticleBreathFlow` — giriş ekranındaki yumuşak
+  parlak nokta sprite'ıyla 520 noktalı halka bulutu; nefes alırken açılıp
+  dış kenarda parlak halkaya toplanır, tutarken hafif titrer, verirken gevşeyip
+  içe çekilir; renk yeşilden maviye. Azaltılmış harekette sürüklenme/parıltı
+  yok. Sprite `toImageSync` ile; olmazsa düz daire. Ekran artık
+  `OrbBreathFlow` yerine bunu kullanıyor (eski sınıf silinmedi).
+- Test: `trainer_route_test` — erken bitir adımı işaretler, devam düğmesi
+  çıkar, saat 00:00.
+- Kalite: analiz temiz; tam test 2251 geçti + 8 skip, 3 hata yalnız eşzamanlı değişen ses aralığı dosyalarında (`range_insight` RangeBand çakışması, `range_ladder`, `range_result_share`); bu işle ilgisiz. `dart format` bu işin dosyalarında temiz, 5 ilgisiz dosya (range_* vb.) formatsız. Simülatörde/cihazda gözle görülmedi. Commit yok.
+
 ## 2026-11-24 — DESIGN-37 Egzersizler menüsü, mod çubuğu, karşılaştırma taşmaları
 
 - `home_shell.dart`: `_ModeBar` yalnız seçili sekme her modun ilk sekmesiyse

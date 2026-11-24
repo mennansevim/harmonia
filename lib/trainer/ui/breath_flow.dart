@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -474,4 +475,306 @@ class OrbBreathFlow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The breath guide as a cloud of glowing dots, in the look of the welcome
+/// intro's star dust: soft round dots that twinkle and drift. Breathing in,
+/// the cloud opens outward and gathers into a brighter ring; holding, it
+/// hangs there with a faint shimmer; breathing out, it loosens and sinks
+/// back toward the clear middle. The ink moves from green (empty) to blue
+/// (full). Same inputs as [BreathFlow]; [child] (the count) sits in the
+/// clear middle.
+///
+/// A guide only: it follows the clock in [elapsedMs], never a microphone,
+/// and measures nothing. With reduced motion the dots stop drifting and
+/// twinkling and only open and close with the breath; paused or done, the
+/// drift glides to a stop.
+class ParticleBreathFlow extends StatefulWidget {
+  const ParticleBreathFlow({
+    super.key,
+    required this.steps,
+    required this.elapsedMs,
+    required this.running,
+    required this.done,
+    required this.size,
+    this.child,
+  });
+
+  final List<BreathStep> steps;
+  final int elapsedMs;
+  final bool running;
+  final bool done;
+  final double size;
+  final Widget? child;
+
+  /// Dot count of the cloud.
+  static const count = 520;
+
+  @override
+  State<ParticleBreathFlow> createState() => _ParticleBreathFlowState();
+}
+
+class _ParticleBreathFlowState extends State<ParticleBreathFlow>
+    with SingleTickerProviderStateMixin {
+  late final Ticker _ticker = createTicker(_tick);
+  final _model = _DustModel();
+  Duration? _last;
+  double _clock = 0;
+
+  static const _restFullness = 0.5;
+
+  @override
+  void initState() {
+    super.initState();
+    _clock = widget.elapsedMs / 1000;
+    _model
+      ..fullness = widget.done
+          ? _restFullness
+          : breathAt(widget.steps, _clock).fullness
+      ..motion = widget.running && !widget.done ? 1 : 0;
+    _ticker.start();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _model.reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+  }
+
+  @override
+  void didUpdateWidget(ParticleBreathFlow old) {
+    super.didUpdateWidget(old);
+    if (!_ticker.isActive) {
+      _last = null;
+      _ticker.start();
+    }
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _model.dispose();
+    super.dispose();
+  }
+
+  void _tick(Duration now) {
+    final dt = _last == null
+        ? 1 / 60
+        : ((now - _last!).inMicroseconds / 1e6).clamp(0.0, 0.1);
+    _last = now;
+    final m = _model;
+    final live = widget.running && !widget.done;
+    final target = widget.elapsedMs / 1000;
+    if (live) {
+      // Run a little ahead of the screen's coarse ticks, never far from it.
+      _clock += dt;
+      _clock = (_clock - target).abs() > 0.3
+          ? target
+          : _clock.clamp(target, target + 0.12);
+    } else {
+      _clock = target;
+    }
+    final at = widget.done ? null : breathAt(widget.steps, _clock);
+    final full = at?.fullness ?? _restFullness;
+    m.fullness = emaStep(m.fullness, full, dt, attack: 0.08, release: 0.08);
+    final holding =
+        live && at != null && widget.steps[at.index].kind == BreathKind.hold;
+    m.holding = emaStep(m.holding, holding ? 1 : 0, dt, attack: 0.3);
+    m.motion = emaStep(m.motion, live ? 1 : 0, dt, attack: 0.3, release: 0.5);
+    if (!m.reduced) m.t += dt * (0.25 + 0.75 * m.motion);
+    m.notify();
+    final settled =
+        m.motion < 0.01 &&
+        m.holding < 0.01 &&
+        (m.fullness - full).abs() < 0.002;
+    if (!live && settled) _ticker.stop();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    key: const Key('breath_flow'),
+    dimension: widget.size,
+    child: Stack(
+      alignment: Alignment.center,
+      children: [
+        Positioned.fill(
+          child: RepaintBoundary(
+            child: CustomPaint(painter: _DustPainter(_model)),
+          ),
+        ),
+        ?widget.child,
+      ],
+    ),
+  );
+}
+
+class _DustModel extends ChangeNotifier {
+  bool reduced = false;
+  double t = 0, fullness = 0, holding = 0, motion = 0;
+
+  static const _n = ParticleBreathFlow.count;
+  static final _rnd = math.Random(11);
+
+  /// Per-dot traits, fixed for the life of the app.
+  static final angle = List.generate(
+    _n,
+    (_) => _rnd.nextDouble() * math.pi * 2,
+  );
+  static final depth = List.generate(_n, (_) {
+    // Denser toward the ring's middle, a few strays inside and out.
+    final a = _rnd.nextDouble(), b = _rnd.nextDouble();
+    return (a + b) / 2;
+  });
+  static final phase = List.generate(
+    _n,
+    (_) => _rnd.nextDouble() * math.pi * 2,
+  );
+  static final twinkle = List.generate(
+    _n,
+    (_) => 1.0 + _rnd.nextDouble() * 2.0,
+  );
+  static final size = List.generate(_n, (_) => 0.8 + _rnd.nextDouble() * 1.0);
+  static final spin = List.generate(_n, (_) => (_rnd.nextDouble() - 0.5) * 0.3);
+  static final tint = List.generate(_n, (_) => _rnd.nextInt(5));
+
+  void notify() => notifyListeners();
+}
+
+class _DustPainter extends CustomPainter {
+  _DustPainter(this.m) : super(repaint: m);
+  final _DustModel m;
+
+  static const _n = ParticleBreathFlow.count;
+  static ui.Image? _sprite;
+  static bool _spriteFailed = false;
+  static final _dot = Paint();
+
+  /// A soft round dot: bright core, faint halo (the intro's dot).
+  static ui.Image? get sprite {
+    if (_sprite != null || _spriteFailed) return _sprite;
+    try {
+      const d = 24.0;
+      final rec = ui.PictureRecorder();
+      Canvas(rec).drawCircle(
+        const Offset(d / 2, d / 2),
+        d / 2,
+        Paint()
+          ..shader = ui.Gradient.radial(
+            const Offset(d / 2, d / 2),
+            d / 2,
+            const [
+              Color(0xFFFFFFFF),
+              Color(0xEEFFFFFF),
+              Color(0x24FFFFFF),
+              Color(0x00FFFFFF),
+            ],
+            const [0, 0.2, 0.42, 1],
+          ),
+      );
+      final pic = rec.endRecording();
+      _sprite = pic.toImageSync(d.toInt(), d.toInt());
+      pic.dispose();
+    } catch (_) {
+      _spriteFailed = true;
+    }
+    return _sprite;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final half = size.shortestSide / 2;
+    final c = size.center(Offset.zero);
+    final f = m.fullness.clamp(0.0, 1.0);
+    final ink = Color.lerp(TC.green, TC.primary, f)!;
+    final s = half / 110;
+
+    // A faint glow that swells with the breath.
+    final glowR = half * (0.66 + 0.3 * f);
+    canvas.drawCircle(
+      c,
+      glowR,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          c,
+          glowR,
+          [
+            ink.withValues(alpha: 0),
+            ink.withValues(alpha: 0.05 + 0.07 * f),
+            ink.withValues(alpha: 0),
+          ],
+          [0.45, 0.8, 1],
+        ),
+    );
+
+    // Empty: a loose, wide band near the middle. Full: a brighter, tighter
+    // ring out at the edge.
+    final inner = half * 0.44;
+    final outer = half * (0.62 + 0.34 * f);
+    final spread = 0.95 - 0.35 * f;
+    final mid = (inner + outer) / 2;
+    final band = (outer - inner) / 2;
+    final tremor = m.reduced
+        ? 0.0
+        : m.holding * 0.8 * s * math.sin(m.t * 2 * math.pi * 3.2);
+    final palette = [
+      ink.toARGB32(),
+      ink.toARGB32(),
+      TC.sky.toARGB32(),
+      TC.primary.toARGB32(),
+      TC.ink.toARGB32(),
+    ];
+    final img = sprite;
+    final rst = img == null ? null : Float32List(_n * 4);
+    final rects = img == null ? null : Float32List(_n * 4);
+    final colors = img == null ? null : Int32List(_n);
+    final sw = img?.width.toDouble() ?? 24;
+    for (var i = 0; i < _n; i++) {
+      final ph = _DustModel.phase[i];
+      final th = _DustModel.angle[i] + m.t * _DustModel.spin[i];
+      final wob = m.reduced ? 0.0 : math.sin(m.t * 0.9 + ph) * 0.12;
+      final d = ((_DustModel.depth[i] - 0.5) * 2 + wob) * spread;
+      final r = mid + band * d + tremor;
+      final x = c.dx + r * math.cos(th);
+      final y = c.dy + r * math.sin(th);
+      final tw = m.reduced
+          ? 0.8
+          : 0.7 + 0.3 * math.sin(m.t * _DustModel.twinkle[i] + ph);
+      // Dots at the band's edges are fainter, so the cloud has no hard rim.
+      final edge = 1 - d.abs().clamp(0.0, 1.0) * 0.6;
+      final op = (tw * edge * (0.55 + 0.45 * f)).clamp(0.0, 1.0);
+      final base = palette[_DustModel.tint[i]];
+      final radius = _DustModel.size[i] * s * (1.2 + 0.4 * f);
+      if (img == null) {
+        _dot.color = Color(base).withValues(alpha: op);
+        canvas.drawCircle(Offset(x, y), radius, _dot);
+        continue;
+      }
+      colors![i] = ((op * 255).round() << 24) | (base & 0x00FFFFFF);
+      // Sprite radius = halo radius (2.4 × the core).
+      final scale = radius * 2.4 * 2 / sw;
+      final j = i * 4;
+      rst![j] = scale;
+      rst[j + 1] = 0;
+      rst[j + 2] = x - sw / 2 * scale;
+      rst[j + 3] = y - sw / 2 * scale;
+      rects![j] = 0;
+      rects[j + 1] = 0;
+      rects[j + 2] = sw;
+      rects[j + 3] = sw;
+    }
+    if (img != null) {
+      canvas.drawRawAtlas(
+        img,
+        rst!,
+        rects!,
+        colors,
+        BlendMode.modulate,
+        null,
+        Paint()..filterQuality = FilterQuality.low,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DustPainter old) => old.m != m;
 }

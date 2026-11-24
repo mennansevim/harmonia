@@ -110,6 +110,23 @@ void main() {
     expect(find.text(path.introSlides.first.title), findsOneWidget);
   });
 
+  testWidgets('finishing early ticks the step and offers the lesson', (
+    tester,
+  ) async {
+    final store = memoryStore(_home());
+    await store.load();
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+    await tapKey(tester, 'today_begin');
+    await settle(tester, 3000);
+    expect(store.breathedToday, isFalse);
+    await tapKey(tester, 'breath_finish_early');
+    expect(find.byKey(const Key('breath_continue')), findsOneWidget);
+    expect(find.byKey(const Key('breath_finish_early')), findsNothing);
+    expect(find.text('00:00'), findsOneWidget);
+    expect(store.breathedToday, isTrue);
+  });
+
   testWidgets('pausing stops the clock and back leaves the route', (
     tester,
   ) async {

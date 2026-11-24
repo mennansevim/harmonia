@@ -1,5 +1,11 @@
 # Resonia — Current Roadmap
 
+**2026-11-24 — PREP-BREATH-DOTS:** Nefes ekranına “Erken bitir” düğmesi
+eklendi (adımı tamamlanmış sayar, derse geçişi açar). Nefes halkası giriş
+ekranındaki gibi parlak noktalardan oluşan bir buluta çevrildi; ölçüm yok,
+yalnız saate göre açılıp kapanır. Analiz temiz; 2251 test geçti + 8 skip, 3 hata ayrı süren ses aralığı işinde. Simülatör/cihazda
+görülmedi; kullanıcı kabulü açık.
+
 **2026-11-24 — DESIGN-37 Egzersizler menüsü, mod çubuğu, karşılaştırma taşmaları:**
 Ses eğitimi/Koro anahtarı artık yalnız her modun ilk sekmesinde (Bugün /
 koro ana sekmesi); diğer sekmelerde tekrar etmiyor, sekme durumu korunuyor.

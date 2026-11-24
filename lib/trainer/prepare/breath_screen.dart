@@ -116,11 +116,21 @@ class _BreathScreenState extends State<BreathScreen>
       _lastPhase = phase;
       HapticFeedback.lightImpact();
     }
-    if (_done) {
-      _timer?.cancel();
-      TrainerScope.read(context).store.markBreathDone();
-      HapticFeedback.mediumImpact();
-    }
+    if (_done) _finish();
+  }
+
+  void _finish() {
+    _timer?.cancel();
+    TrainerScope.read(context).store.markBreathDone();
+    HapticFeedback.mediumImpact();
+  }
+
+  /// Ends the guide now: the clock jumps to the end, today's step is ticked
+  /// and the finished state (with its continue button) shows.
+  void _finishEarly() {
+    if (_done) return;
+    setState(() => _elapsedMs = _totalMs);
+    _finish();
   }
 
   /// (phase index, ms into that phase) at [ms] from the start.
@@ -261,7 +271,7 @@ class _BreathScreenState extends State<BreathScreen>
                                 '${phase.verb}, $left seconds',
                               ),
                         excludeSemantics: true,
-                        child: OrbBreathFlow(
+                        child: ParticleBreathFlow(
                           steps: _flowSteps,
                           elapsedMs: _elapsedMs,
                           running: !_paused && !_done,
@@ -330,13 +340,33 @@ class _BreathScreenState extends State<BreathScreen>
                     )
                   : Column(
                       children: [
-                        BigButton(
-                          key: const Key('breath_pause'),
-                          label: _paused
-                              ? tr('Devam et', 'Resume')
-                              : tr('Duraklat', 'Pause'),
-                          icon: _paused ? Ic.play : Ic.pause,
-                          onPressed: () => setState(() => _paused = !_paused),
+                        Row(
+                          children: [
+                            Expanded(
+                              flex: 2,
+                              child: SizedBox(
+                                height: 56,
+                                child: SoftButton(
+                                  key: const Key('breath_finish_early'),
+                                  label: tr('Erken bitir', 'Finish early'),
+                                  onPressed: _finishEarly,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              flex: 3,
+                              child: BigButton(
+                                key: const Key('breath_pause'),
+                                label: _paused
+                                    ? tr('Devam et', 'Resume')
+                                    : tr('Duraklat', 'Pause'),
+                                icon: _paused ? Ic.play : Ic.pause,
+                                onPressed: () =>
+                                    setState(() => _paused = !_paused),
+                              ),
+                            ),
+                          ],
                         ),
                         TextLink(
                           widget.lessonNext
