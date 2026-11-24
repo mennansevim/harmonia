@@ -91,20 +91,21 @@ class RangeMedalChip extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
     decoration: BoxDecoration(
-      color: TC.coralSoft,
+      color: TC.card,
       borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: TC.pillLine),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(rangeMedalIcon(medal), size: 14, color: TC.coralDeep),
+        Icon(rangeMedalIcon(medal), size: 14, color: TC.primary),
         const SizedBox(width: 4),
         Text(
           detail == null
               ? rangeMedalName(medal)
               : '${rangeMedalName(medal)} · $detail',
           style: TextStyle(
-            color: TC.coralDeep,
+            color: TC.ink,
             fontSize: 12,
             fontWeight: FontWeight.w700,
           ),
@@ -149,9 +150,14 @@ class _TestRow extends StatelessWidget {
     required this.medals,
     required this.notation,
     required this.current,
+    required this.axis,
     this.currentLabel,
   });
   final RangeLeaderRow<int> row;
+
+  /// Lowest and highest MIDI note across the shown tests, so every bar sits
+  /// on the same pitch line and ranges compare at a glance.
+  final (int, int) axis;
   final RangeTestRecord test;
   final List<RangeMedal> medals;
   final NoteNotation notation;
@@ -166,13 +172,14 @@ class _TestRow extends StatelessWidget {
     return Container(
       key: Key('range_leader_row_${row.entry.id}'),
       margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),
+      padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
       decoration: BoxDecoration(
         color: current ? TC.primarySoft : TC.card,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: current ? TC.primary : TC.line),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           RangeRankMedal(rank: row.rank, place: row.place),
           const SizedBox(width: 10),
@@ -191,6 +198,14 @@ class _TestRow extends StatelessWidget {
                   '${tr('${test.highMidi - test.lowMidi} yarım ses', '${test.highMidi - test.lowMidi} semitones')}',
                   style: TT.small.copyWith(fontSize: 12),
                 ),
+                const SizedBox(height: 6),
+                _RangeBar(
+                  low: test.lowMidi,
+                  high: test.highMidi,
+                  axis: axis,
+                  lowRecord: medals.contains(RangeMedal.lowestNote),
+                  highRecord: medals.contains(RangeMedal.highestNote),
+                ),
                 if (medals.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Wrap(
@@ -208,7 +223,7 @@ class _TestRow extends StatelessWidget {
             children: [
               Text(
                 '${test.points}',
-                style: TT.display.copyWith(fontSize: 22, height: 1.1),
+                style: TT.display.copyWith(fontSize: 24, height: 1.1),
               ),
               Text(
                 tr('Eşleşme', 'Match'),
@@ -220,6 +235,84 @@ class _TestRow extends StatelessWidget {
       ),
     );
   }
+}
+
+(int, int) _axisOf(Iterable<RangeTestRecord> tests) {
+  var lo = 127, hi = 0;
+  for (final t in tests) {
+    if (t.lowMidi < lo) lo = t.lowMidi;
+    if (t.highMidi > hi) hi = t.highMidi;
+  }
+  // A little air at both ends so the record dots never touch the edge.
+  return (lo - 1, hi + 1);
+}
+
+/// One test's range on the shared pitch line: low note left, high right.
+/// A record end gets a gold dot.
+class _RangeBar extends StatelessWidget {
+  const _RangeBar({
+    required this.low,
+    required this.high,
+    required this.axis,
+    required this.lowRecord,
+    required this.highRecord,
+  });
+  final int low, high;
+  final (int, int) axis;
+  final bool lowRecord, highRecord;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: SizedBox(
+      height: 10,
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final (lo, hi) = axis;
+          final span = (hi - lo).clamp(1, 127);
+          double x(int m) => (m - lo) / span * c.maxWidth;
+          final gold = rangePlaceColor(RangePlace.gold);
+          Widget dot(double left, bool record) => Positioned(
+            left: left - 5,
+            top: 0,
+            child: Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: record ? gold : TC.primary,
+                border: Border.all(color: TC.card, width: 2),
+              ),
+            ),
+          );
+          return Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 4,
+                child: Container(height: 2, color: TC.line),
+              ),
+              Positioned(
+                left: x(low),
+                width: x(high) - x(low),
+                top: 3,
+                child: Container(
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: TC.primary,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              dot(x(low), lowRecord),
+              dot(x(high), highRecord),
+            ],
+          );
+        },
+      ),
+    ),
+  );
 }
 
 /// Under a finished, saved range test: where this test stands among the
@@ -281,6 +374,7 @@ class RangeLeaderboardCard extends StatelessWidget {
                 medals: board.medalsOf(r.entry.id),
                 notation: store.notation,
                 current: r.entry.id == me,
+                axis: _axisOf([for (final r in shown) tests[r.entry.id]]),
                 currentLabel: tr('Bu test', 'This test'),
               ),
             const SizedBox(height: 4),
@@ -341,6 +435,7 @@ class RangeLeaderboardScreen extends StatelessWidget {
     final tests = store.rangeTests;
     final board = deviceRangeBoard(tests);
     final latest = tests.length - 1;
+    final axis = _axisOf(tests);
     String name(int m) => PitchClass.midiName(m, store.notation);
     final choir = ChoirScope.maybeOf(context)?.store;
     final shared = [
@@ -348,19 +443,20 @@ class RangeLeaderboardScreen extends StatelessWidget {
         for (final c in choir.rangeChoirs())
           if (choir.myRange(c.id) != null) c,
     ];
+    Widget heading(String text, {Widget? trailing}) => Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        children: [
+          Expanded(child: Text(text, style: TT.section)),
+          ?trailing,
+        ],
+      ),
+    );
     return Scaffold(
       appBar: AppBar(title: Text(tr('Liderlik tablosu', 'Leaderboard'))),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(18, 8, 18, 32),
+        padding: const EdgeInsets.fromLTRB(18, 4, 18, 32),
         children: [
-          Text(
-            tr(
-              'Sıra eşleşme puanına göre: ulaştığın notaları ne kadar temiz tuttun. Aralık genişliği sırayı değiştirmez; en tiz ve en pes ses ayrı madalya alır. Yalnız aynı oktavda tutturulan notalar sayılır. Taslak ölçüm; ses tipi ya da yetenek belgesi değildir.',
-              'Ranked by match score: how cleanly you held the notes you reached. Range width does not change the order; the highest and lowest notes earn their own medals. Only notes matched in the same octave count. Draft measurement; not a voice type or a skill grade.',
-            ),
-            style: TT.small,
-          ),
-          const SizedBox(height: 14),
           // The podium: real names from a shared choir board, else three
           // labelled samples that never rank the learner.
           ...() {
@@ -368,11 +464,7 @@ class RangeLeaderboardScreen extends StatelessWidget {
               final slots = choirPodiumSlots(choir!, c.id);
               if (slots.isNotEmpty) {
                 return [
-                  Text(
-                    tr('PODYUM · ${c.name}', 'PODIUM · ${c.name}'),
-                    style: TT.caps,
-                  ),
-                  const SizedBox(height: 8),
+                  heading(tr('${c.name} podyumu', '${c.name} podium')),
                   RangePodium(
                     slots: slots,
                     banner: choirPodiumBanner(choir, c.id),
@@ -381,30 +473,32 @@ class RangeLeaderboardScreen extends StatelessWidget {
               }
             }
             return [
-              Text(tr('PODYUM', 'PODIUM'), style: TT.caps),
-              const SizedBox(height: 8),
+              heading(tr('Koro podyumu', 'Choir podium')),
               const RangePodium(slots: rangePodiumSamples, sample: true),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               Text(
                 tr(
-                  'Bu isimler örnektir. Sonucunu koronla paylaşınca ilk 3 gerçek isimlerle burada görünür.',
-                  'These names are samples. Share your result with your choir to see its real top 3 here.',
+                  'Sonucunu koronla paylaşınca ilk 3 gerçek isimlerle burada görünür.',
+                  'Share your result with your choir to see its real top 3 here.',
                 ),
                 key: const Key('range_podium_sample_note'),
                 style: TT.small,
               ),
             ];
           }(),
-          const SizedBox(height: 18),
+          const SizedBox(height: 26),
           if (shared.isNotEmpty) ...[
-            Text(tr('KORO TABLOLARI', 'CHOIR BOARDS'), style: TT.caps),
-            const SizedBox(height: 6),
+            heading(
+              shared.length == 1
+                  ? tr('Koro tablon', 'Your choir board')
+                  : tr('Koro tabloların', 'Your choir boards'),
+            ),
             for (final c in shared)
               Padding(
-                padding: const EdgeInsets.only(bottom: 6),
+                padding: const EdgeInsets.only(bottom: 8),
                 child: AppCard(
                   key: Key('range_leader_choir_${c.id}'),
-                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                  padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => RangeBoardScreen(choirId: c.id),
@@ -412,18 +506,47 @@ class RangeLeaderboardScreen extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      Icon(Ic.users, size: 18, color: TC.primary),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text(c.name, style: TT.title)),
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: TC.primarySoft,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(Ic.users, size: 18, color: TC.primary),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(c.name, style: TT.title),
+                            Text(
+                              tr(
+                                'Tüm koronun sıralaması',
+                                'The whole choir, ranked',
+                              ),
+                              style: TT.small,
+                            ),
+                          ],
+                        ),
+                      ),
                       Icon(Ic.chevronRight, size: 18, color: TC.muted),
                     ],
                   ),
                 ),
               ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 18),
           ],
-          Text(tr('KENDİ TESTLERİN', 'YOUR TESTS'), style: TT.caps),
-          const SizedBox(height: 6),
+          heading(
+            tr('Kendi testlerin', 'Your tests'),
+            trailing: tests.isEmpty
+                ? null
+                : Text(
+                    tr('${tests.length} test', '${tests.length} tests'),
+                    style: TT.small,
+                  ),
+          ),
           if (tests.isEmpty)
             Text(
               tr(
@@ -431,7 +554,7 @@ class RangeLeaderboardScreen extends StatelessWidget {
                 'No saved test yet. Finish a microphone range test to see it ranked here.',
               ),
               key: const Key('range_leader_empty'),
-              style: TT.small,
+              style: TT.body,
             )
           else ...[
             if (board.medals.isNotEmpty)
@@ -462,6 +585,7 @@ class RangeLeaderboardScreen extends StatelessWidget {
                 medals: board.medalsOf(r.entry.id),
                 notation: store.notation,
                 current: r.entry.id == latest,
+                axis: axis,
                 currentLabel: tr('Son test', 'Latest test'),
               ),
             if (tests.length < rangePodiumMinimum)
@@ -476,6 +600,82 @@ class RangeLeaderboardScreen extends StatelessWidget {
                 ),
               ),
           ],
+          const SizedBox(height: 18),
+          const _HowRanked(),
+        ],
+      ),
+    );
+  }
+}
+
+/// How the order is made, folded away: the board leads, the rules wait.
+class _HowRanked extends StatefulWidget {
+  const _HowRanked();
+
+  @override
+  State<_HowRanked> createState() => _HowRankedState();
+}
+
+class _HowRankedState extends State<_HowRanked> {
+  var _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    return Container(
+      key: const Key('range_leader_how'),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: TC.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            button: true,
+            expanded: _open,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => setState(() => _open = !_open),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+                child: Row(
+                  children: [
+                    Icon(Ic.info, size: 18, color: TC.primary),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        tr('Sıralama nasıl belirlenir?', 'How is it ranked?'),
+                        style: TT.title,
+                      ),
+                    ),
+                    AnimatedRotation(
+                      turns: _open ? .5 : 0,
+                      duration: Duration(milliseconds: reduce ? 0 : 200),
+                      child: Icon(Ic.chevronDown, size: 18, color: TC.muted),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: Duration(milliseconds: reduce ? 0 : 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: !_open
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(42, 0, 14, 14),
+                    child: Text(
+                      tr(
+                        'Sıra eşleşme puanına göre: ulaştığın notaları ne kadar temiz tuttun. Aralık genişliği sırayı değiştirmez; en tiz ve en pes ses ayrı madalya alır. Yalnız aynı oktavda tutturulan notalar sayılır. Taslak ölçüm; ses tipi ya da yetenek belgesi değildir.',
+                        'Ranked by match score: how cleanly you held the notes you reached. Range width does not change the order; the highest and lowest notes earn their own medals. Only notes matched in the same octave count. Draft measurement; not a voice type or a skill grade.',
+                      ),
+                      style: TT.small.copyWith(color: TC.body, fontSize: 13),
+                    ),
+                  ),
+          ),
         ],
       ),
     );

@@ -1,5 +1,19 @@
 # Resonia — Current Roadmap
 
+**2026-11-24 — DESIGN-38 Liderlik tablosu yeniden tasarımı:** Podyum
+mor gradyan + somon şerit yerine uygulamanın kendi malzemesine geçti: açık
+hero kartında beş portre çizgisi, basamaklar metal kapaklı fildişi piyano
+tuşları; `#N` sıra şeridi beyaz kartta turuncu rakam + tek cümle; `SEN`
+rozeti mürekkep rengi. Koyu temada TC token'larıyla çalışır. Ekranda büyük
+harfli etiketler yerine cümle düzeninde başlıklar; uzun sıralama açıklaması
+alttaki açılır "Sıralama nasıl belirlenir?" bölümüne taşındı (metin aynen).
+Test satırlarına ortak perde ekseninde aralık çubuğu eklendi (rekor ucu altın
+nokta); madalya çipi mercan yerine nötr (kart + çizgi). Sıralama, puan,
+madalya mantığı ve test anahtarları değişmedi. Tam kapı: **format temiz,
+analiz temiz, 2256 test geçti + 8 skip**; açık/koyu ekran görüntüsü yalnız
+widget render'ı (gerçek fontlar). Gerçek cihaz, büyük yazı/ekran okuyucu ve
+kullanıcı kabulü açık.
+
 **2026-11-24 — RANGE-LEADER-PODIUM:** Liderlikte ilk 3 artık podyum:
 koyu mavi kartta gümüş · altın · bronz basamaklar (büyük rakam, metal kenar,
 yükselme animasyonu; azaltılmış harekette yok), üstte avatar baş harfi, isim

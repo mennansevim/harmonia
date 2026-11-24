@@ -1,5 +1,23 @@
 # Resonia — Uygulama kaydı
 
+## 2026-11-24 — DESIGN-38 Liderlik tablosu yeniden tasarımı
+
+- `range_podium.dart`: `RangePodium` heroFrom→heroTo açık kart + 5 portre
+  çizgisi (`_StaffPainter`); basamaklar `_Key` fildişi tuş (ivory→ivoryEdge,
+  5 pt metal kapak, Manrope rakam); yükseklik 96/128/72; avatar metal-fildişi
+  karışımı, ben turuncu; puan hap yerine düz metin (ben `orangeDeep`).
+  `#N` şeridi kart rengi `_Banner`. Örnek etiketi "Örnek isimler". Tek
+  yükselme animasyonu korunuyor, azaltılmış harekette kapalı.
+- `range_leaderboard_view.dart`: ekran başlıkları `TT.section` cümle düzeni
+  ("… podyumu", "Koro tablon", "Kendi testlerin" + test sayısı); koro satırı
+  ikon kutusu + "Tüm koronun sıralaması"; açıklama `_HowRanked` açılır
+  bölümünde (metin değişmedi). `_TestRow` yeni `_RangeBar` (ortak eksen,
+  rekor ucu altın); `RangeMedalChip` nötr kart + `pillLine`.
+- Anahtarlar ve sıralama/madalya mantığı aynı; mevcut range testleri
+  değişmeden geçti. `dart tool/quality_check.dart`: **format/analiz temiz,
+  2256 test geçti + 8 skip**. Görsel kontrol widget render'ı (temp/shots);
+  cihaz/kullanıcı kabulü yok; commit yok.
+
 ## 2026-11-24 — RANGE-LEADER-PODIUM İlk 3 podyum ve örnek isimler
 
 - `lib/trainer/koro/range_podium.dart` (yeni): `RangePodium` (gümüş sol,

@@ -77,6 +77,8 @@ List<PodiumSlot> choirPodiumSlots(ChoirStore store, String choirId) {
   );
 }
 
+/// The podium as three piano keys standing on a light staff: the app's own
+/// ivory key material (DESIGN.md piano-ivory) with a metal cap per place.
 class RangePodium extends StatelessWidget {
   const RangePodium({
     super.key,
@@ -96,14 +98,10 @@ class RangePodium extends StatelessWidget {
   final (int, String)? banner;
 
   static const _heights = {
-    RangePlace.gold: 132.0,
-    RangePlace.silver: 98.0,
-    RangePlace.bronze: 74.0,
+    RangePlace.gold: 128.0,
+    RangePlace.silver: 96.0,
+    RangePlace.bronze: 72.0,
   };
-
-  /// Deep brand surface; white text stays above 4.5:1 on both stops.
-  static const _top = Color(0xFF2B3A8C);
-  static const _bottom = Color(0xFF4F5BD5);
 
   @override
   Widget build(BuildContext context) {
@@ -119,105 +117,78 @@ class RangePodium extends StatelessWidget {
       key: Key(sample ? 'range_podium_sample' : 'range_podium'),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [_top, _bottom],
+        borderRadius: BorderRadius.circular(22),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [TC.heroFrom, TC.heroTo],
         ),
-        boxShadow: [
-          BoxShadow(
-            color: _top.withValues(alpha: .28),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
-          ),
-        ],
+        border: Border.all(color: TC.heroLine),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Stack(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: Row(
-              children: [
-                if (sample)
-                  _Pill(
-                    key: const Key('range_podium_sample_tag'),
-                    text: tr('ÖRNEK', 'SAMPLE'),
-                    fill: Colors.white.withValues(alpha: .18),
-                    bold: true,
-                  ),
-                const Spacer(),
-                const Icon(Ic.trophy, size: 18, color: Colors.white70),
-              ],
-            ),
+          // Five staff lines behind the singers: they stand on the music.
+          Positioned.fill(
+            child: CustomPaint(painter: _StaffPainter(TC.heroLine)),
           ),
-          if (banner case (final rank, final text)) ...[
-            const SizedBox(height: 12),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Container(
-                key: const Key('range_podium_banner'),
-                padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFA36C),
-                  borderRadius: BorderRadius.circular(16),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (sample || banner != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
+                  child: Row(
+                    children: [
+                      if (banner case (final rank, final text))
+                        Expanded(
+                          child: _Banner(rank: rank, text: text),
+                        )
+                      else ...[
+                        Container(
+                          key: const Key('range_podium_sample_tag'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: TC.card,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: TC.heroLine),
+                          ),
+                          child: Text(
+                            tr('Örnek isimler', 'Sample names'),
+                            style: TT.small.copyWith(
+                              color: TC.body,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const Spacer(),
+                      ],
+                    ],
+                  ),
                 ),
+              const SizedBox(height: 18),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 6,
+                    for (final s in ordered)
+                      Expanded(
+                        flex: s?.place == RangePlace.gold ? 6 : 5,
+                        child: s == null
+                            ? const SizedBox.shrink()
+                            : _Column(
+                                slot: s,
+                                height: _heights[s.place]!,
+                                animate: !reduce,
+                              ),
                       ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFF8B47),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        '#$rank',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w900,
-                          fontSize: 16,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        text,
-                        style: const TextStyle(
-                          color: Color(0xFF3A1A06),
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13.5,
-                        ),
-                      ),
-                    ),
                   ],
                 ),
               ),
-            ),
-          ],
-          const SizedBox(height: 10),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                for (final s in ordered)
-                  Expanded(
-                    flex: s?.place == RangePlace.gold ? 6 : 5,
-                    child: s == null
-                        ? const SizedBox.shrink()
-                        : _Column(
-                            slot: s,
-                            height: _heights[s.place]!,
-                            animate: !reduce,
-                          ),
-                  ),
-              ],
-            ),
+            ],
           ),
         ],
       ),
@@ -225,38 +196,63 @@ class RangePodium extends StatelessWidget {
   }
 }
 
-class _Pill extends StatelessWidget {
-  const _Pill({
-    super.key,
-    required this.text,
-    required this.fill,
-    this.bold = false,
-  });
+/// My own place: a big rank figure and one plain sentence.
+class _Banner extends StatelessWidget {
+  const _Banner({required this.rank, required this.text});
+  final int rank;
   final String text;
-  final Color fill;
-  final bool bold;
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    key: const Key('range_podium_banner'),
+    padding: const EdgeInsets.fromLTRB(12, 8, 14, 8),
     decoration: BoxDecoration(
-      color: key == const Key('range_podium_me')
-          ? const Color(0xFFFF8B47)
-          : fill,
-      borderRadius: BorderRadius.circular(20),
+      color: TC.card,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: TC.heroLine),
     ),
-    child: Text(
-      text,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        color: Colors.white,
-        fontSize: bold ? 10.5 : 12,
-        letterSpacing: bold ? 1.2 : 0,
-        fontWeight: bold ? FontWeight.w800 : FontWeight.w700,
-      ),
+    child: Row(
+      children: [
+        Text(
+          '#$rank',
+          style: TT.h2.copyWith(color: TC.orangeDeep, letterSpacing: -0.5),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            text,
+            style: TT.small.copyWith(
+              color: TC.ink,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
     ),
   );
+}
+
+class _StaffPainter extends CustomPainter {
+  const _StaffPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1;
+    // The staff runs through the singers, just above the tallest key.
+    const gap = 11.0;
+    final bottom = size.height - 128 - 74;
+    for (var i = 0; i < 5; i++) {
+      final y = bottom - i * gap;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_StaffPainter old) => old.color != color;
 }
 
 class _Column extends StatelessWidget {
@@ -276,10 +272,11 @@ class _Column extends StatelessWidget {
         ? '?'
         : slot.name.trim().characters.first.toUpperCase();
     final gold = slot.place == RangePlace.gold;
-    final size = gold ? 64.0 : 52.0;
+    final size = gold ? 60.0 : 50.0;
+    final face = slot.me ? TC.orange : Color.lerp(metal, TC.ivory, .45)!;
     return Padding(
       key: Key('range_podium_${slot.place.name}'),
-      padding: const EdgeInsets.symmetric(horizontal: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 2),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -296,31 +293,23 @@ class _Column extends StatelessWidget {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: slot.me
-                          ? const [Color(0xFFFFC27A), Color(0xFFFF8B47)]
-                          : [
-                              Color.lerp(metal, Colors.white, .55)!,
-                              Color.lerp(metal, Colors.white, .2)!,
-                            ],
-                    ),
-                    border: Border.all(color: Colors.white, width: 3),
+                    color: face,
+                    border: Border.all(color: TC.card, width: 3),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: .22),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
+                        color: TC.heroShadow,
+                        blurRadius: 8,
+                        offset: const Offset(0, 3),
                       ),
                     ],
                   ),
                   child: Text(
                     initial,
                     style: TextStyle(
-                      fontSize: gold ? 26 : 21,
+                      fontFamily: 'Manrope',
+                      fontSize: gold ? 24 : 20,
                       fontWeight: FontWeight.w800,
-                      color: const Color(0xFF1B2250),
+                      color: TC.contrastOn(face),
                     ),
                   ),
                 ),
@@ -334,30 +323,30 @@ class _Column extends StatelessWidget {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFF8B47),
+                        color: TC.ink,
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: Colors.white, width: 1.5),
+                        border: Border.all(color: TC.card, width: 1.5),
                       ),
                       child: Text(
                         tr('SEN', 'YOU'),
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: TC.canvas,
                           fontSize: 9.5,
-                          letterSpacing: .8,
-                          fontWeight: FontWeight.w900,
+                          letterSpacing: .6,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ),
                   ),
                 if (gold)
                   Positioned(
-                    top: -6,
+                    top: -4,
                     child: Container(
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
                         color: metal,
                         shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 2),
+                        border: Border.all(color: TC.card, width: 2),
                       ),
                       child: const Icon(
                         Ic.crown,
@@ -369,75 +358,37 @@ class _Column extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Text(
             slot.name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
+            style: TT.title.copyWith(fontWeight: FontWeight.w700, height: 1.3),
+          ),
+          Text(
+            tr('${slot.score} puan', '${slot.score} pts'),
+            key: slot.me ? const Key('range_podium_me') : null,
+            maxLines: 1,
+            style: TT.small.copyWith(
+              color: slot.me ? TC.orangeDeep : TC.body,
+              fontWeight: slot.me ? FontWeight.w800 : FontWeight.w600,
             ),
           ),
-          const SizedBox(height: 5),
-          _Pill(
-            key: slot.me ? const Key('range_podium_me') : null,
-            text: tr('${slot.score} puan', '${slot.score} pts'),
-            fill: Colors.white.withValues(alpha: .16),
-          ),
           const SizedBox(height: 10),
+          // One orchestrated moment: the keys rise once on open.
           TweenAnimationBuilder<double>(
             tween: Tween(begin: animate ? 0 : 1, end: 1),
-            duration: const Duration(milliseconds: 750),
+            duration: const Duration(milliseconds: 700),
             curve: Curves.easeOutCubic,
             builder: (context, t, _) => SizedBox(
-              height: (height + 10) * t,
-              child: Column(
-                children: [
-                  // The lit top face of the block.
-                  Container(
-                    height: 10 * t,
-                    margin: const EdgeInsets.symmetric(horizontal: 6),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: .42),
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(8),
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Container(
-                      clipBehavior: Clip.hardEdge,
-                      width: double.infinity,
-                      alignment: Alignment.topCenter,
-                      padding: const EdgeInsets.only(top: 12),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.white.withValues(alpha: .30),
-                            Colors.white.withValues(alpha: .12),
-                          ],
-                        ),
-                        border: Border(top: BorderSide(color: metal, width: 3)),
-                      ),
-                      child: t < .5
-                          ? null
-                          : Text(
-                              '${slot.place.index + 1}',
-                              style: TextStyle(
-                                fontSize: gold ? 54 : 44,
-                                height: 1,
-                                fontWeight: FontWeight.w900,
-                                color: Colors.white,
-                              ),
-                            ),
-                    ),
-                  ),
-                ],
+              height: height * t,
+              width: double.infinity,
+              child: _Key(
+                metal: metal,
+                place: slot.place.index + 1,
+                gold: gold,
+                showNumber: t > .5,
               ),
             ),
           ),
@@ -445,4 +396,58 @@ class _Column extends StatelessWidget {
       ),
     );
   }
+}
+
+/// An ivory piano key with a metal cap and the place engraved near its foot.
+class _Key extends StatelessWidget {
+  const _Key({
+    required this.metal,
+    required this.place,
+    required this.gold,
+    required this.showNumber,
+  });
+  final Color metal;
+  final int place;
+  final bool gold;
+  final bool showNumber;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    clipBehavior: Clip.hardEdge,
+    decoration: BoxDecoration(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [TC.ivory, Color.lerp(TC.ivory, TC.ivoryEdge, .45)!],
+      ),
+      border: Border(
+        left: BorderSide(color: TC.ivoryEdge),
+        right: BorderSide(color: TC.ivoryEdge),
+      ),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(height: 5, color: metal),
+        Expanded(
+          child: Align(
+            alignment: const Alignment(0, .55),
+            child: showNumber
+                ? Text(
+                    '$place',
+                    style: TextStyle(
+                      fontFamily: 'Manrope',
+                      fontSize: gold ? 46 : 36,
+                      height: 1,
+                      fontWeight: FontWeight.w800,
+                      color: TC.onIvory.withValues(alpha: .82),
+                    ),
+                  )
+                : null,
+          ),
+        ),
+      ],
+    ),
+  );
 }
