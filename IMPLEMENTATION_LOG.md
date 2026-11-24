@@ -1,5 +1,16 @@
 # Resonia — Uygulama kaydı
 
+## 2026-11-24 — iOS IPA 1.0.37+37
+
+Kullanıcı: "ipa al". Sürüm 1.0.36+36 → 1.0.37+37. Kaynak: commit `549730a`
+(PROGRESS-RADAR-2 + ICONS-TABLER) ile aynı çalışma ağacı. Tanımlar önceki
+derlemenin `Generated.xcconfig` kaydından geçici JSON'a (kanal beta,
+SUPABASE_URL + publishable key; Sentry DSN yok), derlemeden sonra silindi.
+`build/ios/ipa/Vocalart.ipa` 43713751 byte, SHA-256 75c54f0f…9d41, Apple
+Distribution imzalı (L3Z9U2B39K), `codesign --verify --deep --strict` geçti,
+1.0.37 (37). Tam kapı aynı kaynakta 2261 test geçti + 8 skip. Upload,
+TestFlight ve fiziksel cihaz denemesi yok.
+
 ## 2026-11-24 — PROGRESS-RADAR-2 Ses kasları kartı yeniden tasarımı
 
 Kullanıcı: "frontend-design skill'ini kullanarak bu ekranı yeniden tasarla".
