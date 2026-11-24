@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -5,11 +7,13 @@ import 'package:flutter/services.dart';
 import '../../app/theme/resonia_theme.dart';
 import '../app/scope.dart';
 import '../audio/ui_sounds.dart';
+import '../domain/daily_goals.dart';
 import '../domain/music.dart';
 import '../domain/placement.dart';
 import '../domain/trainers.dart';
 import '../home/daily_route.dart';
 import '../state/trainer_store.dart';
+import '../ui/arc_picker.dart';
 import '../ui/celebration.dart';
 import '../ui/kit.dart';
 import '../ui/motion.dart';
@@ -244,6 +248,15 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     );
   }
 
+  /// A quick warm-up up to a full session, one icon per daily length.
+  static IconData _minutesIcon(int m) => switch (m) {
+    <= 3 => Ic.zap,
+    <= 5 => Ic.coffee,
+    <= 10 => Ic.timer,
+    <= 15 => Ic.flame,
+    _ => Ic.trophy,
+  };
+
   Widget _page() {
     final store = TrainerScope.of(context).store;
     return switch (_step) {
@@ -282,43 +295,39 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
           'How many minutes a day can you spare?',
         ),
         // No subtitle: the bird already says why a little daily is better.
-        child: Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            for (final (i, m) in dailyMinuteChoices.indexed)
-              Entrance(
-                index: i,
-                child: Bump(
-                  trigger: store.dailyMinutes == m,
-                  child: ChoiceChip(
+        // ONBOARD-ARC-01: a wheel on an arc; the middle row is the choice.
+        // ONBOARD-ARC-02: what the chosen length means sits left of it.
+        // Large text has no room beside the wheel: the detail goes under it.
+        child: Entrance(
+          index: 1,
+          child: _MinutesLayout(
+            detail: _MinutesDetail(minutes: store.dailyMinutes),
+            picker: ArcPicker(
+              key: const Key('ob_minutes_arc'),
+              itemExtent: 72,
+              items: [
+                for (final m in dailyMinuteChoices)
+                  (
                     key: Key('minutes_$m'),
-                    label: Text(tr('$m dk', '$m min')),
-                    selected: store.dailyMinutes == m,
-                    showCheckmark: false,
-                    labelStyle: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 16,
-                      color: store.dailyMinutes == m ? TC.primary : TC.ink,
-                    ),
-                    selectedColor: TC.primarySoft,
-                    backgroundColor: TC.card,
-                    side: BorderSide(color: TC.line),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    onSelected: (_) {
-                      // More minutes, higher note.
-                      uiFeedback(context, UiCue.note(2 + i * 2));
-                      store.dailyMinutes = m;
-                      store.save();
-                      setState(() {});
-                    },
+                    label: tr('$m dk', '$m min'),
+                    icon: _minutesIcon(m),
                   ),
-                ),
+              ],
+              selected: math.max(
+                0,
+                dailyMinuteChoices.indexOf(store.dailyMinutes),
               ),
-          ],
+              onChanged: (i) {
+                final m = dailyMinuteChoices[i];
+                if (store.dailyMinutes == m) return;
+                // More minutes, higher note.
+                uiFeedback(context, UiCue.note(2 + i * 2));
+                store.dailyMinutes = m;
+                store.save();
+                setState(() {});
+              },
+            ),
+          ),
         ),
       ),
       Ob.ready => _Ready(
@@ -381,6 +390,119 @@ class _ObHeader extends StatelessWidget {
 
 /// Shared page of a question step: the question the bird asks, the body
 /// that arrives in a stagger, and the continue button.
+/// The minutes wheel with its detail on the left; with large text (or a
+/// narrow screen) the wheel takes the full width and the detail sits below.
+class _MinutesLayout extends StatelessWidget {
+  const _MinutesLayout({required this.detail, required this.picker});
+  final Widget detail;
+  final Widget picker;
+
+  /// Width the wheel needs for its widest row at normal text size.
+  static const _wheel = 204.0;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final big = MediaQuery.textScalerOf(context).scale(1) > 1.15;
+      if (big || box.maxWidth < _wheel + 130) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [picker, const SizedBox(height: 16), detail],
+        );
+      }
+      return Row(
+        children: [
+          Expanded(child: detail),
+          const SizedBox(width: 8),
+          SizedBox(width: _wheel, child: picker),
+        ],
+      );
+    },
+  );
+}
+
+/// Left of the minutes wheel: a name for the chosen length and what it
+/// sets, from the real rules (the XP goal, the week's total and, from
+/// [deepSessionMinutes], the weak-skill step).
+class _MinutesDetail extends StatelessWidget {
+  const _MinutesDetail({required this.minutes});
+  final int minutes;
+
+  String get _name => switch (minutes) {
+    <= 3 => tr('Hızlı ısınma', 'Quick warm-up'),
+    <= 5 => tr('Kısa mola', 'Short break'),
+    <= 10 => tr('Düzenli pratik', 'Steady practice'),
+    <= 15 => tr('Derin çalışma', 'Deep session'),
+    _ => tr('Tam antrenman', 'Full workout'),
+  };
+
+  /// One fact: the value in bold, what it is in small text under it.
+  Widget _fact(IconData icon, String value, String label) => Padding(
+    padding: const EdgeInsets.only(top: 14),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(icon, size: 18, color: TC.primary),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                value,
+                style: TT.display.copyWith(fontSize: 16, height: 1.2),
+              ),
+              Text(label, style: TT.body.copyWith(fontSize: 13, height: 1.25)),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: ResoniaMotion.reduced(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 220),
+    layoutBuilder: (current, previous) => Stack(
+      alignment: Alignment.centerLeft,
+      children: [...previous, ?current],
+    ),
+    child: Column(
+      key: ValueKey(minutes),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          _name,
+          key: const Key('ob_minutes_name'),
+          style: TT.display.copyWith(fontSize: 20, height: 1.15),
+        ),
+        _fact(
+          Ic.target,
+          '${xpGoalForMinutes(minutes)} XP',
+          tr('günlük hedef', 'daily goal'),
+        ),
+        _fact(
+          Ic.calendar,
+          tr('${minutes * 7} dk', '${minutes * 7} min'),
+          tr('haftada toplam', 'a week in all'),
+        ),
+        if (minutes >= deepSessionMinutes)
+          _fact(
+            Ic.sparkles,
+            tr('Ek pratik', 'Extra practice'),
+            tr('en zayıf becerine', 'on your weakest skill'),
+          ),
+      ],
+    ),
+  );
+}
+
 class _Frame extends StatelessWidget {
   const _Frame({
     required this.title,

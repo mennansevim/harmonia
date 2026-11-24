@@ -1,5 +1,66 @@
 # Resonia — Uygulama kaydı
 
+## 2026-11-24 — RANGE-LEADER-PODIUM İlk 3 podyum ve örnek isimler
+
+- `lib/trainer/koro/range_podium.dart` (yeni): `RangePodium` (gümüş sol,
+  altın orta, bronz sağ; yükseklik 98/132/74; baş harf avatarı, isim, puan
+  hapı, taç, `SEN` rozeti, isteğe bağlı `#N` şeridi), `choirPodiumSlots`,
+  `choirPodiumBanner`, `rangePodiumSamples` (3 dummy, yalnız `ÖRNEK`
+  etiketiyle ve gerçek veri yokken).
+- `RangeBoardScreen`: eşleşme sırası + tüm partilerde listenin üstünde
+  podyum. `RangeLeaderboardScreen`: paylaşılan koro podyumu, yoksa örnek.
+- Testler: örnek podyum (etiket, isimler, sıra, şerit yok), koro podyumu
+  (gerçek isimler, 4. dışarıda, `#2`, yüzdelik yok). Simülatör: iPhone 17
+  Pro, geçici önizleme girişiyle (silindi). İlk sürümde 2./3. basamakta
+  rakam gölgesi hayalet bıraktı; gölge kaldırıldı. Tam QC son değişiklikten
+  sonra koşmadı (kullanıcı kesti).
+
+## 2026-11-24 — RANGE-LEADER Ses aralığı liderlik tablosu, madalya ve derece ödülü
+
+- Karar (kullanıcı, bu oturum): liderlik verisi **koro + cihaz**. Koroda
+  mevcut `range_results` (yalnız kullanıcı "Koronla paylaş"a dokununca);
+  koroda değilken yalnız cihazdaki kendi testleri. Herkese açık tablo,
+  yeni migration, upload veya deploy yok.
+- `lib/trainer/domain/range_leaderboard.dart` (yeni, saf): `RangeLeaderboard`
+  eşleşme puanına göre sıralar (eşitlik 1,1,3), `RangePlace` altın/gümüş/
+  bronz yalnız ≥3 kayıtta, `RangeMedal` en tiz/en pes ≥2 kayıtta, eşitlikte
+  tüm sahipler. Genişlik/nota sırası podyum vermez (K4).
+- `TrainerStore`: `addRangeScore(points, {lowMidi, highMidi})` aynı çağrıda
+  `rangeTests` (low/high/points/day, son 50) yazar — yalnız `_finish`'in
+  mevcut progress-eligible kapısının arkasında. Formül sürümü farklıysa
+  düşürülür; bozuk satır tahmin edilmez, atılır; sıfırlamada temizlenir.
+  `rangeBestPlace` (1–3) ve `rangeNoteMedal` rozet kanıtı; `recordRangeAward`
+  en iyiyi tutar, geri gitmez.
+- Rozetler: `PracticeBadge.rangePodium` ("Koro aralık tablosunda ilk 3") ve
+  `rangeNoteMedal` ("Korunun en tiz ya da en pes sesi"). Yalnız koro
+  tablosundan; cihaz tablosu rozet vermez (ilk test hep birinci olurdu).
+- Koro: `rangeLeaderboardOf` (range_result.dart), `range_awards.dart`
+  (yerim/madalyam; kayıt build içinde değil, paylaşım başarılı olunca ve
+  tablo açılınca). `RangeBoardScreen`: eşleşme sırası + tüm partilerde
+  podyum madalyası, "Koro madalyaları" bölümü (parti rozetleri aynen).
+  `RangeShareCard`: paylaşımdan sonra derece ve madalya. Koro yeri yalnız
+  paylaşılan sonuçtan; paylaşılmamış yerel puandan hesaplanmaz.
+- `range_leaderboard_view.dart` (yeni): sonuç ekranı kartı ("Bu test",
+  başlık cümlesi, ilk 3 + gerekiyorsa benim satırım), tam ekran
+  `RangeLeaderboardScreen` (tüm testler, madalyalar, paylaşılan koro
+  tablolarına bağlantı). `range_test.dart`'ta yalnız import, `addRangeScore`
+  çağrısı ve `_ScoreCard` altına tek kart satırı değişti; ölçüm mantığı yok.
+- Testler: `test/trainer/range_leaderboard_test.dart` (13: sıralama/eşitlik,
+  podyum ve madalya alt sınırları, kayıt/yeniden yükleme/formül/bozuk satır,
+  ödül en iyiyi tutar, rozetler, kart ve ekran); `range_board_test` (+3:
+  koro podyumu/madalya, ekranda madalyalar ve rozet kaydı, paylaşım kartında
+  altın + madalya); `range_ladder_test` uçtan uca: yanlış oktav notası üst
+  sınır olmaz (53–69), doğrulanmamış koşu tabloya girmez.
+- Kalite: `dart tool/quality_check.dart` geçti: format/analiz temiz,
+  2256 test geçti + 8 skip. (İlk koşuda 2 kırmızı `melody_session_test`
+  vardı; tek başına 10/10 ve ikinci tam koşuda geçti — yük altında zamanlama.) Simülatör: iPhone 17 Pro'da
+  geçici `temp/range_leader_preview.dart` (tohumlanmış veri, mikrofonsuz;
+  görüldükten sonra silindi) ile sonuç kartı, paylaşım sonrası "Gümüş · 2.",
+  koro tablosunda altın/gümüş/bronz + "Koro madalyaları" (En tiz Do6 / En
+  pes Mi2) ve tam liderlik ekranı görüldü. Önizlemede dil ayarı olmadığından
+  koro metinleri İngilizce çıktı (uygulamada Türkçe). Gerçek mikrofon/cihaz
+  kapısı geçmiş sayılmaz. Commit yok.
+
 ## 2026-11-24 — DICT-LISTEN Ritim diktesinde dinleme diski
 
 - `dictation.dart`: ritim diktesi ekranına açıklamanın altına `ListenDisc`
@@ -11,6 +72,25 @@
   bu dosyada temiz. Tam takımda 2 hata `range_insight_test` ve
   `range_ladder_test`'te (süren aralık değişiklikleri, bu işle ilgisiz);
   format 5 range dosyasında başarısız. Cihazda gözle görülmedi.
+
+## 2026-11-24 — RANGE-INSIGHT Aralık sonucunda referans + gelişim tahmini
+
+- Kullanıcı isteği: TR/dünya yüzdeliği, övgü, oktav, egzersizle artış.
+  Kullanıcı kararı (soru kartı): uydurma/şişirilmiş yüzdelik yerine dürüst
+  referans + her zaman olumlu dil; sayısal yüzdelik ve ülke iddiası yok.
+- `lib/trainer/koro/range_insight.dart`: `RangeInsight` (headline, octaveLine,
+  comparison, growthLine, disclaimer) ve `estimatedGrowth` (dar 4–7, tipik 3–5,
+  geniş 2–4, şarkıcı 1–3 yarım ses). Bantlar `range_score.dart`
+  `rangeBandOf` (JSHR 1972, Berkowska 2013 ort. ~18,5) — yeni eşik yok.
+- `range_test.dart`: `_InsightCard` yalnız `_score != null &&
+  RangeScore.isProgressEligible` iken; paylaşım kartı/koro panosu taşımaz.
+- Testler: `range_insight_test.dart` (bant sınırları 11/12, 18/19, 22/23;
+  %/Türkiye/“altında” yok; tahmin etiketi) + akış testinde mikrofon sonucu
+  kartı gösterir, unverified göstermez. 320 px/1,8× taşma kontrolü geçti.
+- `dart tool/quality_check.dart`: format/analyze temiz, 2255 geçti + 8 skip,
+  1 hata `melody_session_test` (ilgisiz; tek başına 10/10 geçti).
+- Sınırlar: gelişim aralığı ürün sezgisi, doğrulanmadı; gerçek cihaz,
+  kullanıcı algısı, mağaza metin incelemesi yapılmadı.
 
 ## 2026-11-24 — PREP-BREATH-DOTS Nefeste erken bitir ve nokta bulutu
 
@@ -27,6 +107,130 @@
 - Test: `trainer_route_test` — erken bitir adımı işaretler, devam düğmesi
   çıkar, saat 00:00.
 - Kalite: analiz temiz; tam test 2251 geçti + 8 skip, 3 hata yalnız eşzamanlı değişen ses aralığı dosyalarında (`range_insight` RangeBand çakışması, `range_ladder`, `range_result_share`); bu işle ilgisiz. `dart format` bu işin dosyalarında temiz, 5 ilgisiz dosya (range_* vb.) formatsız. Simülatörde/cihazda gözle görülmedi. Commit yok.
+
+## 2026-11-24 — PITCH-MPM-01 Ses aralığı Agora web pitch çekirdeğiyle
+
+- Neden: eski kapı tüm periyodik karelerin ham cent std'sini 80 ile
+  kesiyordu; tek oktav kaymış kare ~250 cent'e çıkarıp tutulan tiz notayı
+  "dalgalandı" diye reddediyordu. YIN ilk-çukur seçimi ve sabit
+  4096/50–2000 Hz pencere pes notada oktav hatasına açıktı. Mikrofonda
+  yankı/gürültü bastırma kapalıydı (web'de açık).
+- `lib/domain/audio/mpm_pitch_detector.dart`: pitchy 4.1.0 `findPitch`
+  satır satır port (FFT otokorelasyon, NSDF, key maxima, k=0.9, parabol;
+  `minVolumeDecibels` pitchy'deki `10**(db/10)` eşlemesiyle).
+- `lib/domain/audio/target_pitch_analyzer.dart`: `analyzeBuffer` portu
+  (hedefe göre 2048–16384 pencere, yarı hop, ±2 oktav bant, clarity ≥ 0.85,
+  ≥3 kare, medyan, dağılım rapor). Geçersiz örnek → pitch yok.
+- `range_test.dart`: `RangeProbe.record(duration, {targetHz})`; merdiven
+  turunda hedef nota verilir, rahat "aa" hedefsiz. `evaluateRangeEvidence`
+  yerine `evaluateRangeTake`; analiz `Isolate.run`'da.
+- `plugin_audio_lab_backend.dart`: `voiceProcessing` bayrağı (echoCancel +
+  noiseSuppress açık, autoGain kapalı); yalnız `MicRangeProbe` açar.
+- Testler: `trainer_domain_test` range grubu yeniden yazıldı (82–1046 Hz
+  harmonikli ton, kısa oktav kayması, NaN, kısa kayıt, pitchy saf ton);
+  sahte probe imzaları güncellendi. Analiz temiz; range/domain/layout
+  testleri 45/45. Tam paket: tek kırmızı `range_ladder_test` "73" iki kez —
+  paralel liderlik oturumunun `RangeLeaderboardCard`'ı, bu işle ilgisiz.
+  `quality_check` format adımı aynı oturumun `range_leaderboard.dart`
+  dosyasında durdu. iOS simülatör derlemesi geçti.
+- Açık: gerçek cihazda gerçek sesle pes/tiz doğrulaması, iOS ses işleme
+  modunun hoparlör/piyano seviyesine etkisi, Android, kullanıcı kabulü.
+  Commit yok.
+
+## 2026-11-24 — RANGE-MASCOT-OFF Ölçüm sırasında maskot yok
+
+- `range_test.dart`: playing/listening/feedback/turn aşamalarındaki
+  `MascotView` katmanı ve `_mascotState` kaldırıldı; giriş ve sonuç kaldı.
+- Kalite: `dart tool/quality_check.dart` → 2234 geçti + 8 skip. Simülatör
+  ve gerçek cihazda gözle görülmedi. Commit yok.
+
+## 2026-11-24 — ONBOARD-ARC-02 Dakika çarkının soluna detay paneli
+
+- `onboarding_flow.dart`: `_MinutesLayout` (çark 204 pt sağda, detay solda;
+  yazı ölçeği >1.15 veya genişlik <334 ise çark tam genişlik, detay altında)
+  ve `_MinutesDetail` (ad + `xpGoalForMinutes` XP + haftalık dk + ≥15 dk'da
+  zayıf beceri ek pratiği; `AnimatedSwitcher`, azaltılmış harekette anında).
+- `arc_picker.dart`: etiket `FittedBox(scaleDown)` ile dar alanda küçülür;
+  eğilme payı (`_leanRoom`, ≤40 pt) çarkın içinde tutulur, kenar satırlar
+  kesilmez. `itemExtent` dakika adımında 72.
+- Test: `goal_onboarding_test` — 10 dk → 15 dk detay değişimi. İlk denemede
+  1.6x/2x yazı ve test fontunda taşma yakalandı, düzen bunun için uyarlandı.
+- Kalite: `dart tool/quality_check.dart` → analiz temiz, 2234 geçti + 8 skip.
+- Simülatör (iPhone 17 Pro, TR): 10 ve 20 dk görüldü. Açık: gerçek cihaz,
+  koyu tema, İngilizce ekranın gözle kontrolü, kullanıcı kabulü. Commit yok.
+
+## 2026-11-24 — INTRO-03 Maskotlu açılış ekranı kaldırıldı
+
+- Kullanıcı isteği: ilk açılıştaki maskot sayfası kalksın, uygulama doğrudan
+  yazı efektiyle başlasın.
+- Silindi: `lib/trainer/app/launch_splash.dart` (DESIGN-25 kuş + “Biliyor
+  muydun?”), `test/trainer/launch_splash_test.dart`,
+  `test/trainer/launch_splash_frames_test.dart`. `TrainerApp.launchSplash`
+  ve `_splash` kalktı; `!_store.loaded` beklemesi düz `TC.canvas` Scaffold.
+- iOS `LaunchScreen.storyboard`: kuş `imageView` ve kısıtları kaldırıldı,
+  yalnız `LaunchBackground` zemini. `LaunchImage.imageset` dosyaları duruyor
+  (referans yok). Android değişmedi (uygulama ikonu, maskot değil).
+- `release_identity_test`: iOS açılış ekranının `imageView`/`LaunchImage`
+  içermediği ve zemin renklerinin korunduğu doğrulanıyor.
+- `did_you_know.dart` ve `assets/mascot/launch_hello.png` artık kullanılmıyor;
+  silinmedi.
+- iPhone 17 Pro simülatöründe uygulama kaldırılıp yeniden kurularak soğuk
+  açılış görüldü: düz zemin → kelime döngüsü. Kalite kapısı: **629 dosya / 0 format değişikliği, analiz temiz, 2233 test geçti + 8 skip** (silinen splash testleri dahil düşüş).
+
+## 2026-11-24 — INTRO-02 Karşılama: kelime döngüsü → logo → giriş
+
+- Kullanıcı isteği: INTRO-01 tasarımı kalsın, ilk ekran tamamen animasyonlu
+  kelimeler olsun (10 kelime), altta tek “Hadi başlayalım” butonu; basınca
+  yazı logoya dönüşsün, sonra giriş seçenekleri gelsin.
+- `particle_intro.dart` yeniden yazıldı: sabit 12 sn zaman çizelgesi yerine
+  `Ticker` + segment modeli. Kelimeler `toLogo` true olana dek döngüde
+  (morph 1.0 sn + bekleme 1.4 sn). `toLogo` gelince noktaların anlık
+  konumları snapshot alınıp final şekle (altın nota + wordmark) 1.3 sn'de
+  uçuyor, 0.7 sn'de gerçek ikon/wordmark beliriyor, `onRevealed` tetikleniyor.
+  Eski şeklin dolgusu yeni morph'un ilk %30'unda sönüyor. Sahne ilk kelime +
+  final ile başlıyor, diğer kelimeler arka planda çiziliyor; hazır olmayan
+  kelimede mevcut kelime biraz daha bekliyor. Dil/boyut değişince sahne
+  yeniden çiziliyor; uçuş sırasında boyut değişirse son hâle atlanıyor.
+  Dokunarak atlama kaldırıldı. Reduced motion / çizim hatası: kelimeler düz
+  metin cross-fade (`intro_word`), `toLogo` anında son hâl. ♪/♫ ara şekilleri
+  kaldırıldı (yalnız finaldeki ikon notası kaldı). `_MinIntrinsicHeight`
+  ile intro `FitOrScroll` içinde güvenle ölçülüyor. Nokta sayısı 1700.
+- Welcome (`onboarding_flow.dart`): `_WelcomeStage` words → logo → login.
+  Hero `Expanded`; panel `AnimatedSize` ile buton → giriş grubuna büyüyor,
+  uçuş sırasında buton solup yerini koruyor (hero boyutu sabit). Slogan giriş
+  grubunun başında. Hesapla girilmişse ikinci buton “Devam” (`get_started`).
+  Kullanılmayan, sürekli dönen `_float` denetleyicisi kaldırıldı.
+- Testler: `particle_intro_test` (reduced cross-fade + anında logo, çizim
+  hazır değilken anında logo, gerçek çizimle döngü + uçuş); ortak
+  `passWelcomeWords` yardımcısı `trainer_app_test`'te, `tapKey` hedef yoksa
+  önce `ob_lets_go`'ya basıyor. Doğrudan bakan testler (sign-in, note names,
+  ui motion, goal, english, accessibility audit + `karsilama_giris`,
+  screenshot tour + `welcome_login`) güncellendi. Tam
+  `dart tool/quality_check.dart`: **630 dosya / 0 format değişikliği, analiz
+  temiz, 2234 test geçti + 10 skip**.
+- iPhone 17 Pro simülatöründe (iOS 26.5, debug, açık tema) EN döngü, Türkçe'ye
+  geçişte yeniden çizim, morph dalgası, buton → logo → giriş paneli görüldü.
+  Gerçek cihaz performansı, koyu tema ve kullanıcı kabulü yapılmadı.
+  Commit/push/deploy yok.
+
+## 2026-11-24 — ONBOARD-ARC-01 Günlük dakika yay seçicisi
+
+- Yeni `lib/trainer/ui/arc_picker.dart`: `ListWheelScrollView` (neredeyse düz,
+  `FixedExtentScrollPhysics`) üzerinde her satır kaydırma konumuna göre
+  boyut/kalınlık/renk alıyor ve yarıçapı 4.2 satır olan bir yay boyunca sağa
+  kayıyor; `_ArcPainter` noktalı yayı ve ortadaki hapı çiziyor. Dokunma
+  `animateToItem` (azaltılmış harekette `jumpToItem`). Satırlar
+  `Semantics(button, selected, inMutuallyExclusiveGroup)`.
+- `onboarding_flow.dart`: `Ob.minutes` adımı `Wrap`+`ChoiceChip` yerine
+  `ArcPicker`; anahtarlar (`minutes_N`) korundu, ikonlar zap/coffee/timer/
+  flame/trophy. Mağaza değeri değişince nota sesi + kayıt.
+- İlk denemede erişilebilirlik denetimi soluk satır metinlerinde kontrast
+  hatası verdi (1.47–2.23); metin rengi `TC.body`→`TC.ink` aralığına çekildi,
+  opaklık yalnız ikon kutusunda.
+- Yeni `test/trainer/arc_picker_test.dart` (sürükleme bir satır, dokunma seçer).
+  `dart tool/quality_check.dart`: analiz temiz, 2233 test geçti + 8 skip.
+  Ekran turu PNG'si (test fontlarıyla) incelendi; simülatör/cihazda
+  denenmedi. Commit/push yok.
 
 ## 2026-11-24 — DESIGN-37 Egzersizler menüsü, mod çubuğu, karşılaştırma taşmaları
 
@@ -8451,3 +8655,22 @@ değişikliklerle ilgili görünüyor; temiz tabanla karşılaştırılmadı. Ba
 simülatör/cihaz, büyük yazı, ekran okuyucu, İngilizce düzen, kontrast ölçümü.
 Yapılmadı: Ritim egzersizlerini ayrı alana taşıma (ders yolu "Ritim" ile
 birlikte karar ister).
+
+
+## 2026-11-24 — DESIGN-32b Ezgi tekrarı ortak egzersiz düzeni
+
+`MelodyEchoScreen`, nefes ve alkışla başlayan ortak egzersiz düzenine
+taşındı. `ExerciseHeader` artık kategori, 14 seviyelik ilerleme, seviye adı,
+TASLAK etiketi ve varsa seri bilgisini taşır. Ezgi adı, referans/cevap grafiği,
+canlı aşama ve cevap süresi tek `AppCard` sahnesinde tutuldu. Açılıştaki
+tek-seferlik `FirstTimeTip` kaldırıldı; bilgi sayfası eğitimci onayı, açık
+dinle→söyle sırası, mikrofon zamanı ve cihaz-doğrulanmamış sonucun genel
+puan/XP/ustalık olmadığı sınırlarını kalıcı olarak erişilebilir kılar.
+
+Ölçüm algoritması, kayıt/playback, hizalama, tolerans, seviye/seri ve ortak
+history yazımı değiştirilmedi. `melody_echo_test` başlık, sahne, taslak etiketi
+ve dürüst bilgi sayfasını mevcut uçtan uca tur içinde doğruluyor; 11 hedefli
+test geçti. `dart tool/quality_check.dart`: **629 dosya / 0 format
+değişikliği, analiz temiz, 2233 test geçti + 8 koşullu skip**. Gerçek cihaz,
+insan sesi/mikrofon doğruluğu, büyük yazı/ekran okuyucu turu, kullanıcı ve
+eğitimci kabulü yapılmadı.

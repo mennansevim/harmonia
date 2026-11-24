@@ -145,8 +145,20 @@ void main() {
       ),
     );
     await settle(tester);
+    expect(find.byKey(const Key('exercise_header_title')), findsOneWidget);
+    expect(find.byKey(const Key('echo_stage')), findsOneWidget);
+    expect(find.byKey(const Key('echo_draft_label')), findsOneWidget);
     expect(find.textContaining('SEVİYE 1/14'), findsOneWidget);
     expect(find.byKey(const Key('echo_start')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('exercise_info')));
+    await settle(tester);
+    expect(find.byKey(const Key('exercise_info_sheet')), findsOneWidget);
+    expect(find.textContaining('genel puan, XP veya ustalık'), findsOneWidget);
+    Navigator.of(
+      tester.element(find.byKey(const Key('exercise_info_sheet'))),
+    ).pop();
+    await settle(tester);
 
     await tester.tap(find.byKey(const Key('echo_start')));
     await tester.pump();

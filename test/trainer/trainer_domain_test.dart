@@ -1,7 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:resonia/domain/audio/recording_pitch_analyzer.dart';
+import 'package:resonia/domain/audio/mpm_pitch_detector.dart';
+import 'package:resonia/domain/audio/target_pitch_analyzer.dart';
 import 'package:resonia/domain/models/measurement_provenance.dart';
 import 'package:resonia/infrastructure/audio/pcm16_wav.dart';
 import 'package:resonia/trainer/audio/synth.dart';
@@ -232,45 +233,8 @@ void main() {
       }
     });
 
-    test(
-      'range evidence: a steady tone yields its pitch, silence is unmeasured',
-      () {
-        final tone = Pcm16Wav.tone(
-          frequencyHz: 220,
-          sampleRateHz: 16000,
-          durationSeconds: 1.5,
-        );
-        final take = evaluateRangeEvidence(
-          RecordingPitchAnalyzer().analyze(
-            samples: tone.samples,
-            sampleRateHz: 16000,
-          ),
-        );
-        expect(take.hz, closeTo(220, 2));
-        expect(take.source, MeasurementSource.unverified);
-        expect(take.analyzerVersion, RecordingPitchAnalyzer.version);
-        final microphoneTake = evaluateRangeEvidence(
-          RecordingPitchAnalyzer().analyze(
-            samples: tone.samples,
-            sampleRateHz: 16000,
-            source: MeasurementSource.microphone,
-          ),
-        );
-        expect(microphoneTake.source, MeasurementSource.microphone);
-        expect(microphoneTake.analyzerVersion, RecordingPitchAnalyzer.version);
-        final silent = evaluateRangeEvidence(
-          RecordingPitchAnalyzer().analyze(
-            samples: List.filled(16000, 0.0),
-            sampleRateHz: 16000,
-          ),
-        );
-        expect(silent.hz, isNull);
-        expect(silent.failure, isNotNull);
-      },
-    );
-
-    group('range evidence trims silence around the voice', () {
-      const rate = 16000;
+    group('range takes follow the Agora web core (PITCH-MPM-01)', () {
+      const rate = 48000;
       List<double> silence(double seconds) =>
           List.filled((seconds * rate).round(), 0.0);
       List<double> tone(double seconds, {double hz = 220}) => Pcm16Wav.tone(
@@ -278,42 +242,94 @@ void main() {
         sampleRateHz: rate,
         durationSeconds: seconds,
       ).samples;
-      RangeTake take(List<double> samples) => evaluateRangeEvidence(
-        RecordingPitchAnalyzer().analyze(samples: samples, sampleRateHz: rate),
-      );
+      // A voice-like tone: a strong second harmonic is what tempts a
+      // detector one octave up on low notes.
+      List<double> voice(double seconds, double hz) => [
+        for (var i = 0; i < (seconds * rate).round(); i++)
+          0.25 * math.sin(2 * math.pi * hz * i / rate) +
+              0.3 * math.sin(2 * math.pi * 2 * hz * i / rate) +
+              0.1 * math.sin(2 * math.pi * 3 * hz * i / rate),
+      ];
+      RangeTake take(List<double> samples, {double? target}) =>
+          evaluateRangeTake(
+            TargetPitchAnalyzer().analyze(
+              samples: samples,
+              sampleRateHz: rate,
+              targetHz: target,
+            ),
+          );
+
+      test('a steady tone yields its pitch, silence is unmeasured', () {
+        final t = take(tone(1.5), target: 220);
+        expect(t.hz, closeTo(220, 1));
+        expect(t.source, MeasurementSource.unverified);
+        expect(t.analyzerVersion, TargetPitchAnalyzer.version);
+        final mic = evaluateRangeTake(
+          TargetPitchAnalyzer().analyze(
+            samples: tone(1.5),
+            sampleRateHz: rate,
+            source: MeasurementSource.microphone,
+          ),
+        );
+        expect(mic.source, MeasurementSource.microphone);
+        final silent = take(silence(1.5), target: 220);
+        expect(silent.hz, isNull);
+        expect(silent.failure, isNotNull);
+      });
 
       test('a late start in a 3 s take still counts', () {
-        // Under the old whole-take ratio a 1.6 s reaction left too little
-        // of the take periodic; only the sung part is judged now.
-        final late = take([...silence(1.6), ...tone(1.4)]);
-        expect(late.hz, closeTo(220, 2));
-        final tail = take([...silence(0.4), ...tone(1.2), ...silence(1.4)]);
-        expect(tail.hz, closeTo(220, 2));
+        expect(
+          take([...silence(1.6), ...tone(1.4)], target: 220).hz,
+          closeTo(220, 1),
+        );
       });
 
-      test('a blip shorter than the minimum voice is unmeasured', () {
-        final blip = take([...silence(1.3), ...tone(0.4), ...silence(1.3)]);
-        expect(blip.hz, isNull);
-        expect(blip.failure, contains('kısa'));
+      test('low and high voice notes are found in their own octave', () {
+        for (final hz in [82.41, 98.0, 110.0, 659.26, 880.0, 1046.5]) {
+          final t = take(voice(2.0, hz), target: hz);
+          expect(t.hz, closeTo(hz, hz * 0.01), reason: '$hz Hz');
+        }
       });
 
-      test('a voice that keeps dropping out is unmeasured', () {
-        final choppy = take([
-          for (var i = 0; i < 4; i++) ...[...tone(0.12), ...silence(0.6)],
-          ...tone(0.12),
-        ]);
-        expect(choppy.hz, isNull);
-        expect(choppy.failure, isNotNull);
+      test('a held note with a short slip is not rejected as wavering', () {
+        // The old gate failed this whole take on spread alone.
+        final t = take([
+          ...voice(1.2, 880),
+          ...voice(0.15, 440),
+          ...voice(1.2, 880),
+        ], target: 880);
+        expect(t.hz, closeTo(880, 9));
       });
 
-      test('trimming does not forgive an octave jump', () {
-        final jump = take([
-          ...silence(0.8),
-          ...tone(1.0),
-          ...tone(1.0, hz: 110),
-        ]);
-        expect(jump.hz, isNull);
+      test('invalid samples never produce a pitch', () {
+        final bad = [...tone(1.0), double.nan, ...tone(1.0)];
+        expect(take(bad, target: 220).hz, isNull);
       });
+
+      test('a recording shorter than one window is unmeasured', () {
+        final t = take(tone(0.02), target: 220);
+        expect(t.hz, isNull);
+        expect(t.failure, contains('kısa'));
+      });
+    });
+
+    test('the MPM port matches pitchy on a pure tone', () {
+      final detector = MpmPitchDetector(2048)..minVolumeDecibels = -50;
+      final (hz, clarity) = detector.findPitch(
+        Pcm16Wav.tone(
+          frequencyHz: 440,
+          sampleRateHz: 48000,
+          durationSeconds: 0.05,
+        ).samples.sublist(0, 2048),
+        48000,
+      );
+      expect(hz, closeTo(440, 1));
+      expect(clarity, greaterThan(0.95));
+      final (zeroHz, zeroClarity) = detector.findPitch(
+        List.filled(2048, 0.0),
+        48000,
+      );
+      expect((zeroHz, zeroClarity), (0.0, 0.0));
     });
 
     test('lower choir parts hear lessons one octave down', () {

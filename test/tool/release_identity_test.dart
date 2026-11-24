@@ -106,24 +106,18 @@ void main() {
     );
   });
 
-  test('iOS launch screen shows the Vocalart guide bird, not Flutter art', () {
+  test('iOS launch screen is the plain canvas, no mascot or Flutter art', () {
     final launch = read('ios/Runner/Base.lproj/LaunchScreen.storyboard');
     final background = read(
       'ios/Runner/Assets.xcassets/LaunchBackground.colorset/Contents.json',
     );
 
-    // DESIGN-25: the bird the Flutter splash starts from, on the canvas of
-    // the light palette (dark appearance: the dark palette's canvas).
-    expect(launch, contains('image="LaunchImage"'));
+    // INTRO-03: the app opens straight on the welcome's word intro, so the
+    // native launch screen is only the canvas colour of the light palette
+    // (dark appearance: the dark palette's canvas). No bird, no template art.
     expect(launch, contains('name="LaunchBackground"'));
-    expect(launch, contains('constant="200"'));
-    for (final scale in ['', '@2x', '@3x']) {
-      final image = File(
-        'ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage$scale.png',
-      );
-      // Flutter's template image is a 68-byte blank.
-      expect(image.lengthSync(), greaterThan(10000));
-    }
+    expect(launch, isNot(contains('<imageView')));
+    expect(launch, isNot(contains('LaunchImage')));
     expect(background, contains('"red" : "0xF5"'));
     expect(background, contains('"green" : "0xF9"'));
     expect(background, contains('"blue" : "0xFC"'));

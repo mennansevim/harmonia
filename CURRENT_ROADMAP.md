@@ -33,11 +33,107 @@ testleri geçti. Simülatörde (iPhone 17 Pro) tohumlanmış veriyle görüldü:
 paylaşım sonrası gümüş derece, koro tablosunda podyum ve koro madalyaları,
 tam liderlik ekranı. Açık: gerçek mikrofonla koşu, koro ekranında gerçek çok kişili veri, kullanıcı kabulü.
 
+**2026-11-24 — RANGE-INSIGHT ses aralığı sonucunda cesaretlendirici referans:**
+Geçerli, öğrenci-mikrofon kaynaklı aralık sonucunda (mock/unverified'da yok)
+yeni kart: olumlu başlık, “Yaklaşık X oktavlık bir sesin var”, mevcut kaynaklı
+`rangeBandOf` bantlarına göre karşılaştırma (dar → tutturulan nota ile övgü;
+12–18 eğitimsiz yetişkinlerin çoğuyla aynı seviye; 19–22 ortalamanın üzerinde;
+≥23 şarkıcı ortalamasına ulaşıyor) ve “tahminen +N–M yarım ses / 8–12 hafta”
+gelişim tahmini. Kullanıcı kararı: Türkiye/dünya yüzdeliği gösterilmez (gerçek
+dağılım verisi yok); “altında” dili yok. Kısmen GROW-04a'yı geri açar (ana
+kartta referans dili). Skor, tolerans, kayıt, paylaşım kartı değişmedi. Hedefli
+17/17; tam kapı 2255 geçti + 8 skip, 1 ilgisiz yük-zamanlama hatası
+(`melody_session_test`, tek başına 10/10 geçti). Gelişim aralıkları ürün
+sezgisi, benchmark değil; gerçek cihaz/kullanıcı algısı görülmedi.
+
 **2026-11-24 — PREP-BREATH-DOTS:** Nefes ekranına “Erken bitir” düğmesi
 eklendi (adımı tamamlanmış sayar, derse geçişi açar). Nefes halkası giriş
 ekranındaki gibi parlak noktalardan oluşan bir buluta çevrildi; ölçüm yok,
 yalnız saate göre açılıp kapanır. Analiz temiz; 2251 test geçti + 8 skip, 3 hata ayrı süren ses aralığı işinde. Simülatör/cihazda
 görülmedi; kullanıcı kabulü açık.
+
+**2026-11-24 — DESIGN-32b Ezgi tekrarı ortak egzersiz düzeninde:** Ezgi
+tekrarı da `ExerciseHeader` iskeletine geçti: seviye ilerlemesi ve görünür
+TASLAK durumu üstte, ezgi/grafik/canlı aşama tek sahne kartında. Tek seferlik
+“Biliyor muydun?” kutusu kaldırıldı; bilgi sayfası dinle→söyle sırasını,
+mikrofonun yalnız cevapta açıldığını, eğitimci onayı bekleyen içeriği ve
+sonucun genel puan/XP/ustalık üretmeyen cihaz-doğrulanmamış gösterge olduğunu
+açıklar. Ses motoru, sıra hizalaması, tolerans, seviye ve sonuç yazımı
+değişmedi. 11 ezgi hedefli testi ve tam kalite kapısı geçti: **629 dosya / 0
+format değişikliği, analiz temiz, 2233 test geçti + 8 skip**. Fiziksel cihaz,
+gerçek mikrofon doğruluğu, büyük yazı/ekran okuyucu turu, kullanıcı ve
+eğitimci kabulü açık.
+
+**2026-11-24 — PITCH-MPM-01 ses aralığı Agora web çekirdeğine taşındı:**
+Kullanıcı tiz notada çizgi üstündeyken "fazla dalgalandı" reddi ve pes
+notaların tutmaması bildirdi. Aralık testi artık Agora Voice web
+(`agoravoiceweb/src/PitchTest/lib/pitchDetector.ts`) ile aynı yolu izliyor:
+pitchy 4.1.0 McLeod (MPM) Dart portu (`mpm_pitch_detector.dart`, MIT atıf),
+hedefe göre pencere (4 periyot) ve ±2 oktav bant, clarity ≥ 0.85, en az 3
+net kare, medyan; dağılım yalnız rapor, red sebebi değil. Aralık testi
+mikrofonunda yankı engelleme + gürültü bastırma açık, otomatik kazanç
+kapalı (yalnız bu test; diğer ölçümler değişmedi). Karar toleransı
+(100 cent / 60 puan) zaten web ile aynıydı, değişmedi. Web'den bilerek
+alınmayan: yanlış oktav başarı sayılmaz (Resonia kuralı). Canlı çizgi hâlâ
+YIN izleyicisi (yalnız gösterim). Kod: analiz temiz; 45 hedefli test geçti
+(82–1046 Hz sentetik ses tonları, kısa oktav kayması kabul). Tam pakette tek
+kırmızı test paralel liderlik oturumunun sonuç kartından (bu işle ilgisiz).
+Açık: gerçek cihaz/mikrofon ve gerçek ses (pes/tiz) doğrulaması, iOS ses
+işleme modunun piyano çalımına etkisi, kullanıcı kabulü.
+
+**2026-11-24 — RANGE-MASCOT-OFF:** Ses aralığı ölçümü sırasında (piyano,
+"Şimdi sen söyle", geri bildirim) sağ üstteki maskot kaldırıldı; nota
+şeridinden dikkati dağıtıyordu. Giriş ve sonuç ekranındaki maskot duruyor.
+Kalite kapısı: analiz temiz, 2234 test + 8 skip. Simülatörde görülmedi.
+
+**2026-11-24 — ONBOARD-ARC-02 dakika seçiminde sol detay:** Kurulumun
+dakika adımında çarkın solu boştu; artık seçilen süreye göre bir ad (Hızlı
+ısınma … Tam antrenman), gerçek kurallardan günlük XP hedefi
+(`xpGoalForMinutes`), haftalık toplam dakika ve 15 dk'dan itibaren zayıf
+beceri ek pratiği (`deepSessionMinutes`) gösteriliyor. Büyük yazıda (>1.15x)
+veya dar ekranda detay çarkın altına geçiyor; çark etiketi dar alanda
+taşmak yerine küçülüyor, eğilen satırların kutuları artık kenarda
+kesilmiyor. Kalite kapısı: **analiz temiz, 2234 test geçti + 8 skip**.
+iPhone 17 Pro simülatöründe 10 ve 20 dk görüldü. Gerçek cihaz, koyu tema
+ve kullanıcı kabulü açık.
+
+**2026-11-24 — INTRO-03 maskotlu açılış kaldırıldı:** Uygulama artık
+doğrudan karşılamanın kelime efektiyle açılıyor. Flutter `LaunchSplash`
+(el sallayan kuş + “Biliyor muydun?”) ve testleri silindi; `TrainerApp`'in
+`launchSplash` parametresi kalktı; store yüklenirken kuş yerine düz zemin
+çiziliyor. iOS `LaunchScreen.storyboard` yalnız `LaunchBackground` rengi
+(kuş görseli kaldırıldı; `LaunchImage` asset'i kullanılmıyor ama duruyor).
+Android açılışı zaten uygulama ikonuydu, değişmedi. `did_you_know.dart`
+içeriği artık hiçbir ekranda gösterilmiyor. `release_identity_test` maskotsuz
+açılışı doğruluyor. Bu değişiklik dönen kullanıcılar için de geçerli (Ana
+sayfa da splash'sız açılır). iPhone 17 Pro simülatöründe temiz kurulumla
+soğuk açılış görüldü: düz zemin → kelime döngüsü. Kalite kapısı: **629 dosya / 0 format değişikliği, analiz temiz, 2233 test geçti + 8 skip** (silinen splash testleri dahil düşüş).
+
+**2026-11-24 — INTRO-02 karşılama: kelime döngüsü → logo → giriş:** İlk
+ekranın tamamı parçacık yazıları: Dinle · Hisset · Keşfet · Mırıldan · Nefes ·
+Armoni · Ritim · Melodi · Tını · Yankı (EN: Listen · Feel · Discover · Hum ·
+Breathe · Harmony · Rhythm · Melody · Timbre · Echo) buton basılana dek
+döngüde. Altta tek buton “Hadi başlayalım” (`ob_lets_go`); basınca noktalar
+bulundukları yerden altın nota + `vocalart.`'a uçar, gerçek ikon ve wordmark
+yerine oturur, sonra slogan + Apple/Google/e-posta/“Hesapsız başla” alttan
+büyür ve logo yukarı kayar. İyileştirmeler: eski dolgu bir sonraki morph'ta
+sönerek kaybolur (pop yok), ilk kelime + final hazır olunca oynar, kalan
+kelimeler arka planda çizilir, dil değişince yeni kelimeler yeniden çizilir.
+Reduced motion veya çizim hatasında kelimeler düz metin olarak cross-fade olur,
+buton logoyu anında gösterir. Kalite kapısı: **630 dosya / 0 format değişikliği,
+analiz temiz, 2234 test geçti + 10 skip**. iPhone 17 Pro simülatöründe (açık
+tema, debug) EN/TR döngü, dil değişimi, buton → logo → giriş görüldü. **Açık:**
+gerçek cihaz kare hızı ve 12 şeklin çizim süresi, koyu tema turu, kullanıcı
+kabulü.
+
+**2026-11-24 — ONBOARD-ARC-01 Günlük dakika yay seçicisi:** Kurulumun 4/4
+adımındaki 3/5/10/15/20 dk çipleri, Letterly örneğindeki gibi yay üzerinde
+dikey bir tekerleğe dönüştü (`ArcPicker`): ortadaki satır seçim (büyük, koyu,
+mavi ikon kutusu), diğerleri küçülüp sağdaki noktalı yaya doğru kayıyor; yayın
+ortasında hap işaretçi. Sürükleme satıra oturuyor, dokunma satırı seçiyor, her
+adımda nota sesi. Soluk satırlarda metin WCAG 4.5:1 kontrastta kalıyor, yalnız
+ikon kutusu soluyor. Kalite kapısı: **analiz temiz, 2233 test geçti + 8 skip**.
+**Açık:** simülatör/gerçek cihazda sürükleme hissi ve kullanıcı kabulü.
 
 **2026-11-24 — DESIGN-37 Egzersizler menüsü, mod çubuğu, karşılaştırma taşmaları:**
 Ses eğitimi/Koro anahtarı artık yalnız her modun ilk sekmesinde (Bugün /
@@ -107,7 +203,7 @@ sende” yönergesi düğmenin altında kesiliyordu, sahne o aşamada alçaltıl
 Kareler `…/simulator/`. **DESIGN-32a ile kapandı:** mikrofon izninin saymayı
 bölmesi ve bilgi sayfası açıkken nefes sayacının sürmesi. **Açık:** fiziksel
 cihaz, kullanıcı kabulü, diğer
-egzersizlere (ezgi tekrarı, tek ses, ısınma) taşıma.
+egzersizlere (tek ses, ısınma) taşıma. Ezgi tekrarı DESIGN-32b ile taşındı.
 
 **2026-11-23 — F1-RESULT-06 sonuç üreticileri geniş sözleşme denetimi:**
 Ortak sonuç üreten kalan tek ses, perde karşılaştırma, tonik/derece ve ritim

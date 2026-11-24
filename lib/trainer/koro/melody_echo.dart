@@ -23,7 +23,7 @@ import '../app/scope.dart';
 import '../audio/trainer_audio.dart';
 import '../domain/music.dart';
 import '../domain/trainers.dart';
-import '../ui/first_time_tip.dart';
+import '../ui/exercise_header.dart';
 import '../ui/kit.dart';
 import '../ui/motion.dart';
 import '../ui/round_streak.dart';
@@ -423,7 +423,53 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
       body: SafeArea(
         child: Column(
           children: [
-            TopBar(title: tr('Ezgi tekrarı', 'Melody echo')),
+            ExerciseHeader(
+              title: tr('Ezgi tekrarı', 'Melody echo'),
+              category: tr('Koro · Ezgi', 'Choir · Melody'),
+              progress: (_level + 1) / echoLevels.length,
+              progressColor: TC.koro,
+              onInfo: () => showExerciseInfoSheet(
+                context,
+                title: tr('Bu egzersiz hakkında', 'About this exercise'),
+                paragraphs: [
+                  tr(
+                    'Taslak içerik: ezgiler ve geçme ölçütü eğitimci onayı bekliyor.',
+                    'Draft content: the melodies and pass criterion await educator approval.',
+                  ),
+                  tr(
+                    'Önce ezgiyi dinle, sonra notaları aynı sırayla söyle. Mikrofon yalnız sıra sende iken açılır.',
+                    'Listen to the melody first, then sing the notes in the same order. The microphone opens only on your turn.',
+                  ),
+                  tr(
+                    'Sonuç, notaların sırasını karşılaştıran cihaz-doğrulanmamış bir göstergedir; genel puan, XP veya ustalık üretmez.',
+                    'The result is a device-unverified indicator that compares note order; it produces no overall score, XP, or mastery.',
+                  ),
+                ],
+              ),
+              chips: [
+                ExerciseChip(
+                  tr(
+                    'SEVİYE ${_level + 1}/${echoLevels.length} · ${echoLevels[_level].title.toUpperCase()}',
+                    'LEVEL ${_level + 1}/${echoLevels.length} · ${echoLevels[_level].title.toUpperCase()}',
+                  ),
+                  key: const Key('echo_level_chip'),
+                ),
+                ExerciseChip(
+                  tr('Taslak', 'Draft'),
+                  key: const Key('echo_draft_label'),
+                  warn: true,
+                ),
+                if (outcome != null && _streak.active && _passed(outcome))
+                  PopIn(
+                    key: ValueKey('echo_streak_${_streak.count}'),
+                    child: StreakChip(
+                      key: const Key('echo_streak'),
+                      count: _streak.count,
+                      percent: ratioPercent(_ratio(outcome)!),
+                    ),
+                  ),
+              ],
+            ),
             Expanded(
               child: FitOrScroll(
                 child: Padding(
@@ -432,111 +478,83 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
                     animation: _tick,
                     builder: (context, _) => Column(
                       children: [
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 8,
-                          runSpacing: 6,
-                          children: [
-                            Tag(
-                              tr(
-                                'SEVİYE ${_level + 1}/${echoLevels.length} · ${echoLevels[_level].title.toUpperCase()}',
-                                'LEVEL ${_level + 1}/${echoLevels.length} · ${echoLevels[_level].title.toUpperCase()}',
+                        AppCard(
+                          key: const Key('echo_stage'),
+                          radius: 24,
+                          padding: const EdgeInsets.fromLTRB(14, 16, 14, 18),
+                          child: Column(
+                            children: [
+                              Text(
+                                _melody!.name,
+                                key: const Key('echo_melody'),
+                                style: TT.h2,
                               ),
-                              color: TC.koro,
-                            ),
-                            // DESIGN-23b: the compact streak pill, as in
-                            // the quiz and clap rhythm.
-                            if (outcome != null &&
-                                _streak.active &&
-                                _passed(outcome))
-                              PopIn(
-                                key: ValueKey('echo_streak_${_streak.count}'),
-                                child: StreakChip(
-                                  key: const Key('echo_streak'),
-                                  count: _streak.count,
-                                  percent: ratioPercent(_ratio(outcome)!),
+                              const SizedBox(height: 22),
+                              _EchoGraph(
+                                notes: _notes,
+                                notation: notation,
+                                active:
+                                    phase ==
+                                        SingleToneSessionPhase.referencePlaying
+                                    ? _activeNote()
+                                    : null,
+                                revealed: switch (phase) {
+                                  SingleToneSessionPhase.referencePlaying =>
+                                    math.min(
+                                      _notes.length,
+                                      _phaseClock.elapsedMilliseconds ~/
+                                              _slotMs +
+                                          1,
+                                    ),
+                                  SingleToneSessionPhase.preparing => 0,
+                                  _ => _notes.length,
+                                },
+                                trace: _trace,
+                                verdicts: outcome == null
+                                    ? null
+                                    : _verdicts(outcome),
+                              ),
+                              const SizedBox(height: 22),
+                              if (phase ==
+                                  SingleToneSessionPhase.responding) ...[
+                                YourTurnCue(
+                                  action: tr('Söyle!', 'Sing!'),
+                                  detail: tr(
+                                    'Aynı sırayla · susunca kendiliğinden biter',
+                                    'Same order · ends when you stop',
+                                  ),
                                 ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          _melody!.name,
-                          key: const Key('echo_melody'),
-                          style: TT.h2,
-                        ),
-                        const SizedBox(height: 22),
-                        _EchoGraph(
-                          notes: _notes,
-                          notation: notation,
-                          active:
-                              phase == SingleToneSessionPhase.referencePlaying
-                              ? _activeNote()
-                              : null,
-                          revealed: switch (phase) {
-                            SingleToneSessionPhase.referencePlaying => math.min(
-                              _notes.length,
-                              _phaseClock.elapsedMilliseconds ~/ _slotMs + 1,
-                            ),
-                            SingleToneSessionPhase.preparing => 0,
-                            _ => _notes.length,
-                          },
-                          trace: _trace,
-                          verdicts: outcome == null ? null : _verdicts(outcome),
-                        ),
-                        const SizedBox(height: 22),
-                        if (phase == SingleToneSessionPhase.responding) ...[
-                          YourTurnCue(
-                            action: tr('Söyle!', 'Sing!'),
-                            detail: tr(
-                              'Aynı sırayla · susunca kendiliğinden biter',
-                              'Same order · ends when you stop',
-                            ),
+                                const SizedBox(height: 14),
+                                ProgressBar(
+                                  value:
+                                      (_phaseClock.elapsedMilliseconds /
+                                              _windowFor(
+                                                _notes.length,
+                                              ).inMilliseconds)
+                                          .clamp(0.0, 1.0),
+                                  color: TC.koro,
+                                  height: 10,
+                                ),
+                              ] else ...[
+                                Semantics(
+                                  liveRegion: true,
+                                  child: Text(
+                                    _title(phase, outcome, calibrationFailed),
+                                    key: const Key('echo_status'),
+                                    textAlign: TextAlign.center,
+                                    style: TT.h3,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  _subtitle(phase, outcome, calibrationFailed),
+                                  textAlign: TextAlign.center,
+                                  style: TT.small,
+                                ),
+                              ],
+                            ],
                           ),
-                          const SizedBox(height: 14),
-                          ProgressBar(
-                            value:
-                                (_phaseClock.elapsedMilliseconds /
-                                        _windowFor(
-                                          _notes.length,
-                                        ).inMilliseconds)
-                                    .clamp(0.0, 1.0),
-                            color: TC.koro,
-                            height: 10,
-                          ),
-                        ] else ...[
-                          Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              _title(phase, outcome, calibrationFailed),
-                              key: const Key('echo_status'),
-                              textAlign: TextAlign.center,
-                              style: TT.h3,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          // The idle how-to is shown once, in a "Biliyor
-                          // musunuz?" box; live phase lines stay as text.
-                          if (phase == SingleToneSessionPhase.idle &&
-                              outcome == null &&
-                              !calibrationFailed)
-                            FirstTimeTip(
-                              id: 'echo',
-                              padding: const EdgeInsets.only(top: 4),
-                              text: _subtitle(
-                                phase,
-                                outcome,
-                                calibrationFailed,
-                              ),
-                            )
-                          else
-                            Text(
-                              _subtitle(phase, outcome, calibrationFailed),
-                              textAlign: TextAlign.center,
-                              style: TT.small,
-                            ),
-                        ],
+                        ),
                         if (outcome != null) ..._comparison(outcome),
                       ],
                     ),

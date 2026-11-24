@@ -499,6 +499,15 @@ class _QuizViewState extends State<QuizView> {
     celebrate: _won,
   );
 
+  /// The disc centred in the room the answer slot leaves; on a short
+  /// screen it scales down instead of pushing the review card off the
+  /// bottom (overflow report 2026-11-24).
+  Widget _fittedDisc() => Expanded(
+    child: Center(
+      child: FittedBox(fit: BoxFit.scaleDown, child: _disc()),
+    ),
+  );
+
   Widget _identify() {
     final store = _scope.store;
     final usePiano =
@@ -520,7 +529,7 @@ class _QuizViewState extends State<QuizView> {
           ),
         _withSlot(
           aboveRoom: _discRoom,
-          above: [const Spacer(), _disc(), const Spacer()],
+          above: [_fittedDisc()],
           slot: (cap) => Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
             child: _answerSlot(
@@ -720,7 +729,7 @@ class _QuizViewState extends State<QuizView> {
       _targetChip(),
       _withSlot(
         aboveRoom: _discRoom,
-        above: [const Spacer(), _disc(), const Spacer()],
+        above: [_fittedDisc()],
         slot: (cap) => Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
           child: _answerSlot(

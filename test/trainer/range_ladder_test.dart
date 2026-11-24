@@ -46,7 +46,7 @@ class _Singer implements RangeProbe {
   @override
   Stream<double> get levelDb => const Stream.empty();
   @override
-  Future<RangeTake> record(Duration duration) async {
+  Future<RangeTake> record(Duration duration, {double? targetHz}) async {
     final comfort = comfortMidi;
     if (comfort != null) {
       comfortMidi = null;
@@ -325,8 +325,27 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('73'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('range_score_points'))).data,
+      '73',
+    );
     expect(find.text('İlk ölçümün'), findsOneWidget);
+    // RANGE-INSIGHT: a learner-microphone result gets the reference words
+    // (16 semitones: the typical untrained adult band) and a labelled growth estimate,
+    // between the dial and the score.
+    expect(
+      find.byKey(const Key('range_insight'), skipOffstage: false),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Yaklaşık 1.3 oktavlık bir sesin var.', skipOffstage: false),
+      findsOneWidget,
+    );
+    expect(find.text('Harika bir sonuç!', skipOffstage: false), findsOneWidget);
+    expect(
+      find.byKey(const Key('range_insight_growth'), skipOffstage: false),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('range_score_note')), findsOneWidget);
     expect(find.text('Genişlik'), findsNothing);
     expect(
@@ -391,6 +410,8 @@ void main() {
       120,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(find.byKey(const Key('range_score_info')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('range_score_info')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('range_score_explain')), findsOneWidget);
@@ -450,6 +471,13 @@ void main() {
     // the leaderboard or wins a place (RANGE-LEADER).
     expect(store.rangeTests, isEmpty);
     expect(find.byKey(const Key('range_leaderboard_card')), findsNothing);
+    // Nor does it get the reference comparison (no mock/unverified praise).
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -1200));
+    await tester.pump();
+    expect(
+      find.byKey(const Key('range_insight'), skipOffstage: false),
+      findsNothing,
+    );
   });
 
   testWidgets('the singer gets a clear cue, a timer and the chain after', (
@@ -504,7 +532,7 @@ class _HeldSinger implements RangeProbe {
   @override
   Stream<double> get levelDb => const Stream.empty();
   @override
-  Future<RangeTake> record(Duration duration) async {
+  Future<RangeTake> record(Duration duration, {double? targetHz}) async {
     await _hold.future;
     return RangeTake.pitch(midiToHz(57));
   }

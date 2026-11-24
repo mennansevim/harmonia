@@ -283,6 +283,34 @@ void main() {
     expect(find.byKey(const Key('route_voice')), findsOneWidget);
   });
 
+  testWidgets('the minutes detail follows the pick from the real rules', (
+    tester,
+  ) async {
+    // ONBOARD-ARC-02: left of the wheel, what the length sets.
+    final store = memoryStore();
+    await store.load();
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+    await tapKey(tester, 'get_started');
+    await tapKey(tester, 'ob_continue'); // Name is optional.
+    await tapKey(tester, 'goal_ear');
+    await tapKey(tester, 'ob_continue');
+    await tapKey(tester, 'level_beginner');
+    await tapKey(tester, 'ob_continue');
+    expect(find.text('Düzenli pratik'), findsOneWidget);
+    expect(find.text('50 XP'), findsOneWidget);
+    expect(find.text('70 dk'), findsOneWidget);
+    expect(find.text('Ek pratik'), findsNothing);
+
+    await tapKey(tester, 'minutes_15');
+    await settle(tester);
+    expect(store.dailyMinutes, 15);
+    expect(find.text('Derin çalışma'), findsOneWidget);
+    expect(find.text('80 XP'), findsOneWidget);
+    expect(find.text('105 dk'), findsOneWidget);
+    expect(find.text('Ek pratik'), findsOneWidget, reason: 'deep session');
+  });
+
   testWidgets('back from minutes keeps the picked goal', (tester) async {
     final store = memoryStore();
     await store.load();

@@ -35,7 +35,7 @@ class _DeniedProbe implements RangeProbe {
   @override
   Stream<double> get levelDb => const Stream.empty();
   @override
-  Future<RangeTake> record(Duration duration) async =>
+  Future<RangeTake> record(Duration duration, {double? targetHz}) async =>
       const RangeTake.failed('');
   @override
   Future<void> close() async {}

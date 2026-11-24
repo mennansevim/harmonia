@@ -2,6 +2,14 @@
 
 **Güncelleme:** 2026-10-11. Bu dosya uygulanmış altyapıyı ve henüz uygulanmamış cihaz işlerini ayırır.
 
+**2026-11-24 — DESIGN-32b:** Ezgi tekrarı ortak egzersiz başlığı ve tek
+sahne kartına taşındı. Bilgi sayfası mikrofonun yalnız cevap sırasında
+açıldığını, sıra karşılaştırmasının cihaz-doğrulanmamış gösterge olduğunu ve
+genel puan/XP/ustalık üretmediğini açıkça söyler. Ses motoru, kayıt,
+segment/alignment, tolerans ve provenance değişmedi. 11 hedefli test ile tam
+kapı 2233 + 8 skip geçti. Bu fiziksel cihaz, gerçek insan sesi, mikrofon
+doğruluğu veya eğitimci içerik kabulü değildir.
+
 **2026-11-24 — DESIGN-32a:** Alkış egzersizi mikrofon iznini artık referans
 ve dört vuruşluk saymadan önce çözer; bekleyen/ret izin durumunda player,
 count-in ve kayıt başlamaz. Nefes bilgi sayfası da mikrofonsuz rehberi

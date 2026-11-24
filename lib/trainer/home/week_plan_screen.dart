@@ -5,6 +5,7 @@ import '../app/scope.dart';
 import '../domain/trainers.dart';
 import '../ui/kit.dart';
 import 'daily_route.dart';
+import 'home_shell.dart' show todaySteps;
 
 /// F2: the next 7 days as the route plans them today. A draft projection:
 /// finishing lessons, picking a session length or changing goals moves it.
@@ -42,7 +43,13 @@ class WeekPlanScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final store = TrainerScope.of(context).store;
+    final scope = TrainerScope.of(context);
+    final store = scope.store;
+    // Today is the only day with progress: its row lists the same steps as
+    // the home card, each ticked once done there.
+    final today = todaySteps(store, liveAudio: scope.liveAudio);
+    final todayDone = [for (final s in today) s.isDone()];
+    final todayComplete = today.isNotEmpty && !todayDone.contains(false);
     final days = weekPlan(
       store.answers,
       store.dailyMinutes,
@@ -80,12 +87,29 @@ class WeekPlanScreen extends StatelessWidget {
                         : _weekday(d.date),
                     subtitle: [
                       if (d.goal != null) d.goal!.title,
-                      stepNames(d).join(' · '),
+                      if (i == 0 && today.isNotEmpty)
+                        [
+                          for (final (j, step) in today.indexed)
+                            todayDone[j] ? '✓ ${step.short}' : step.short,
+                        ].join(' · ')
+                      else
+                        stepNames(d).join(' · '),
                     ].join('\n'),
+                    subtitleMaxLines: null,
                     leading: TintIcon(
                       d.lesson == null ? Ic.wind : trainerIcon(d.lesson!),
                       tint: i % TC.tints.length,
                     ),
+                    trailing: i == 0 && todayComplete
+                        ? Semantics(
+                            label: tr('Tamamlandı', 'Completed'),
+                            child: Icon(
+                              Ic.circleCheck,
+                              key: const Key('week_day_done'),
+                              color: TC.green,
+                            ),
+                          )
+                        : null,
                   ),
                 ),
             ],
