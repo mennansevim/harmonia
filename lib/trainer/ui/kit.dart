@@ -1418,9 +1418,14 @@ class AppCard extends StatelessWidget {
     this.radius = 18,
     this.ledge,
     this.lift = true,
+    this.hairline = true,
   });
   final Widget child;
   final EdgeInsets padding;
+
+  /// False drops a plain card's hairline: the borderless white surfaces of
+  /// the Exercises and Today tabs (DESIGN-EX10).
+  final bool hairline;
 
   /// With a tap the card is pressable and is drawn as a [DeckCard] (hard
   /// shadow, sinks when pressed): docs/DESIGN_LANGUAGE.md §3.
@@ -1461,7 +1466,7 @@ class AppCard extends StatelessWidget {
           // Plain cards keep a hairline; tinted ones stand on their ledge.
           border: border != null
               ? Border.all(color: border!, width: 1.5)
-              : plain
+              : plain && hairline
               ? Border.all(color: TC.line)
               : null,
           // A resting card is flat; only a tinted card given a [ledge]

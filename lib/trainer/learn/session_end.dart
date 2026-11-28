@@ -281,7 +281,6 @@ class SessionEnd extends StatelessWidget {
                             : null,
                         verdict: verdict,
                         subtitle: (title ?? node?.title ?? kind.title),
-                        subtitleColor: color,
                         note: note,
                         summary: measured ? s : null,
                         kindTitle: kind.shortTitle,
@@ -297,7 +296,7 @@ class SessionEnd extends StatelessWidget {
                               )
                             : null,
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 12),
                       if (store.practicedToday && store.streak > 0)
                         Padding(
                           key: const Key('session_streak'),
@@ -326,7 +325,8 @@ class SessionEnd extends StatelessWidget {
                         ),
                       const SizedBox(height: 8),
                       AppCard(
-                        radius: 18,
+                        radius: 20,
+                        hairline: false,
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -339,7 +339,7 @@ class SessionEnd extends StatelessWidget {
                         ),
                       ),
                       if (nextStep != null) ...[
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 7),
                         _NextStep(
                           title: nextStep.$1,
                           body: nextStep.$2,
@@ -594,17 +594,25 @@ class _NextStep extends StatelessWidget {
         ],
       ),
     );
-    return Material(
+    // A tappable card stands on the hard ledge, an informing one is flat
+    // (docs/DESIGN_LANGUAGE.md §3).
+    return KeyedSubtree(
       key: const Key('session_next'),
-      color: TC.primarySoft,
-      borderRadius: BorderRadius.circular(16),
-      clipBehavior: Clip.antiAlias,
       child: action == null
-          ? row
-          : InkWell(
+          ? AppCard(
+              color: TC.primarySoft,
+              radius: 20,
+              padding: EdgeInsets.zero,
+              child: row,
+            )
+          : DeckCard(
               key: const Key('retry_missed'),
+              color: TC.primarySoft,
+              radius: 20,
+              padding: EdgeInsets.zero,
+              semanticLabel: action!.$1,
               onTap: action!.$2,
-              child: Semantics(button: true, label: action!.$1, child: row),
+              child: row,
             ),
     );
   }
@@ -700,7 +708,8 @@ class _DayGoal extends StatelessWidget {
       key: const Key('session_goal'),
       padding: const EdgeInsets.only(top: 6, bottom: 4),
       child: AppCard(
-        radius: 18,
+        radius: 20,
+        hairline: false,
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -810,7 +819,6 @@ class _ResultCard extends StatelessWidget {
     required this.mascot,
     required this.verdict,
     required this.subtitle,
-    required this.subtitleColor,
     required this.note,
     required this.summary,
     required this.kindTitle,
@@ -819,7 +827,6 @@ class _ResultCard extends StatelessWidget {
   final Widget? mascot;
   final String verdict;
   final String subtitle;
-  final Color subtitleColor;
   final String note;
   final QuizSummary? summary;
   final String kindTitle;
@@ -861,13 +868,6 @@ class _ResultCard extends StatelessWidget {
               decoration: BoxDecoration(
                 color: TC.card,
                 borderRadius: BorderRadius.circular(22),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.18),
-                    blurRadius: 24,
-                    offset: const Offset(0, 10),
-                  ),
-                ],
               ),
               child: Column(
                 children: [
@@ -887,8 +887,8 @@ class _ResultCard extends StatelessWidget {
                     subtitle,
                     textAlign: TextAlign.center,
                     style: TT.small.copyWith(
-                      color: subtitleColor,
-                      fontWeight: FontWeight.w700,
+                      color: TC.muted,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -939,8 +939,8 @@ class _ResultCard extends StatelessWidget {
                                 countKey: const Key('session_missed'),
                                 count: s.missed,
                                 label: tr('yanlış', 'wrong'),
-                                ink: TC.red,
-                                fill: TC.red.withValues(alpha: 0.10),
+                                ink: TC.coralDeep,
+                                fill: TC.coralSoft,
                               ),
                             ),
                           ],

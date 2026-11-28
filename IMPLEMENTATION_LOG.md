@@ -20,6 +20,15 @@
 - Görsel: ekran turu PNG'si (`screenshot_tour_test`) incelendi. Simülatör,
   fiziksel cihaz ve koyu tema görsel kontrolü yapılmadı.
 - Kalite: `dart tool/quality_check.dart` geçti (2337 test + 9 skip).
+- Tasarım dili uyum turu (`docs/DESIGN_LANGUAGE.md` §2–3): sonuç kartının
+  bulanık gölgesi kalktı (durum kartı gölgesiz); "yanlış" kutusu kırmızı
+  yerine mercan (`coralDeep`/`coralSoft`, yanlışın rengi); alt başlık
+  referanstaki gibi `muted`. Dokunulabilen "Sonraki adım" artık `DeckCard`
+  (sert kenar), bilgi veren hali düz `AppCard`; anahtarlar (`session_next`,
+  `retry_missed`) korundu. Kanıt ve günlük hedef kartları Bugün ile aynı
+  (radius 20, çizgisiz); bloklar arası boşluk eşitlendi. Ekran turu PNG'leri
+  yeniden incelendi; kalite kontrolü yine geçti (2337 test + 9 skip).
+  Simülatör, cihaz ve koyu tema görsel kontrolü yok.
 
 ## 2026-11-24 — iOS IPA 1.0.37+37
 
