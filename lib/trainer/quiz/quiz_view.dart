@@ -286,7 +286,20 @@ class _QuizViewState extends State<QuizView> {
   }
 
   void _right(String? chosen) {
+    final wasFirst = _firstAttempt;
     _record(true, chosen);
+    if (!wasFirst && _records.isNotEmpty && !_records.last.correct) {
+      // A later try found it: shown on the result card, never scored.
+      final last = _records.removeLast();
+      _records.add(
+        AnswerRecord(
+          last.question,
+          false,
+          chosen: last.chosen,
+          recovered: true,
+        ),
+      );
+    }
     _countdown?.cancel();
     setState(() {
       _correctPick = chosen ?? _q.answer;

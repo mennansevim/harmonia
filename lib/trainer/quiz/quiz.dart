@@ -238,10 +238,20 @@ class QuizGenerator {
 
 /// Outcome of one question (first attempt counts).
 class AnswerRecord {
-  const AnswerRecord(this.question, this.correct, {this.chosen});
+  const AnswerRecord(
+    this.question,
+    this.correct, {
+    this.chosen,
+    this.recovered = false,
+  });
   final QuizQuestion question;
   final bool correct;
   final String? chosen;
+
+  /// A missed first try that a later try on the same question got right.
+  /// Display only: [correct] stays false, so scores, statistics and
+  /// progress still count the first attempt alone.
+  final bool recovered;
 }
 
 class QuizSummary {
@@ -250,6 +260,12 @@ class QuizSummary {
   int get correct => records.where((r) => r.correct).length;
   int get total => records.length;
   double get accuracy => total == 0 ? 0 : correct / total;
+
+  /// Missed first, found on a later try of the same question (unscored).
+  int get recovered => records.where((r) => !r.correct && r.recovered).length;
+
+  /// Missed and never found within the question.
+  int get missed => total - correct - recovered;
 
   /// item -> (correct, total), keyed by what was actually played.
   Map<String, (int, int)> byItem() {

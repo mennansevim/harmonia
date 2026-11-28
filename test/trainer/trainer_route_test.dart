@@ -225,7 +225,7 @@ void main() {
 
     expect(find.byKey(const Key('session_score')), findsOneWidget);
     expect(find.text('3'), findsWidgets);
-    expect(find.text('/ 4 ilk deneme'), findsOneWidget);
+    expect(find.text('%75 ilk denemede doğru'), findsOneWidget);
     expect(find.text('BU TURDA'), findsOneWidget);
     expect(find.text('1 soruda karıştı'), findsOneWidget);
     await tester.scrollUntilVisible(

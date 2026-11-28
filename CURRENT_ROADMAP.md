@@ -1,5 +1,11 @@
 # Resonia — Current Roadmap
 
+**2026-11-28 — DESIGN-46 Ders sonu kartı:** Lacivert çerçevede beyaz sonuç
+kartı; maskot, hüküm, "doğru / 2. denemede / yanlış" kutuları ve "Hatalara
+bak". "2. denemede" yalnız görüntü (`AnswerRecord.recovered`); puan ilk
+denemede kalır. "Yakın" kategorisi rubrik kararı bekler. Simülatör/cihaz ve
+koyu tema görsel kontrolü yok.
+
 **2026-11-24 — PROGRESS-RADAR-2 Ses kasları yeniden tasarımı:** Radar
 kartı köşeli elmastan dairesel ses halkaları üzerinde ayrı **kas liflerine**
 geçti. Her lif kendi değeri kadar uzar; eksenleri birleştiren şekil yok,

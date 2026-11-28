@@ -1,5 +1,26 @@
 # Resonia — Uygulama kaydı
 
+## 2026-11-28 — DESIGN-46 Ders sonu kartı
+
+- İstek: kullanıcının referans görseli (lacivert çerçevede beyaz kart, kupalı
+  maskot, "doğru / yakın / yanlış" kutuları, Devam, "Hatalara bak").
+- `session_end.dart`: üstteki başlık + skor halkası yerine `_ResultCard`:
+  lacivert çerçeve (koyu paletin `heroFrom/heroTo`, iki temada da), beyaz kart,
+  maskot (132), hüküm, ders adı, not, üç sayı kutusu, "%X ilk denemede doğru"
+  satırı ve "Hatalara bak" (`session_mistakes`, ilk denemede kaçan sesleri alt
+  sayfada listeler). `_ScoreRing` kaldırıldı. Kanıt kartı, sonraki adım,
+  günlük hedef, ayrıntılar ve alt butonlar aynı kaldı.
+- "Yakın" eklenmedi: dinleme soruları ikili (ilk deneme doğru/yanlış) ve
+  rubrik kullanıcı kararı olmadan değişmez. Ortadaki kutu **"2. denemede"**:
+  `AnswerRecord.recovered` (yalnız görüntü), `QuizView._right` ilk denemesi
+  kaçan soruda sonradan doğru bulunca işaretler. `correct` false kalır; puan,
+  istatistik, XP ve ilerleme yine yalnız ilk denemeyi sayar.
+- Testler: `result_language_test` (üç sayı, Hatalara bak sayfası, 2. denemede
+  ilk deneme oranını yükseltmez), `trainer_route_test` güncellendi.
+- Görsel: ekran turu PNG'si (`screenshot_tour_test`) incelendi. Simülatör,
+  fiziksel cihaz ve koyu tema görsel kontrolü yapılmadı.
+- Kalite: `dart tool/quality_check.dart` geçti (2337 test + 9 skip).
+
 ## 2026-11-24 — iOS IPA 1.0.37+37
 
 Kullanıcı: "ipa al". Sürüm 1.0.36+36 → 1.0.37+37. Kaynak: commit `549730a`
