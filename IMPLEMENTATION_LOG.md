@@ -1,5 +1,14 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-02 — iOS IPA 1.0.44+44
+
+Kaynak `3323c05`. Tam kapı 2424 + 10 skip geçti. `flutter build ipa
+--release` exit 0; 43866921 byte, SHA-256
+8381ff46ae93e017f91bd2180a4a8f742577cf5a4e171486c44d7d6fb93451e8; 1.0.44 (44),
+L3Z9U2B39K, codesign doğrulandı. `verify_ios_ipa.py`: failed (uygulama
+gizlilik manifestindeki Sentry çökme/performans beyanı betiğin beklediği
+listede yok; orbs `cf39ff8`'den). Betik ve beyan değiştirilmedi. Upload yok.
+
 ## 2026-12-02 — Orbs birleşmesi ve mod anahtarının taşınması
 
 Kullanıcı: "birleştir"; mod anahtarı için "ekranın en tepesinde kalmasın".

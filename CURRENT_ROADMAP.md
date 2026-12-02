@@ -1,5 +1,17 @@
 # Resonia — Current Roadmap
 
+**2026-12-02 — iOS IPA 1.0.44+44 (orbs + paket birleşik):** Kaynak `3323c05`
+(orbs işleri + Müziğe Başlangıç + mod anahtarı Ayarlar'da). Derleme öncesi
+tam kapı 2424 + 10 skip, 0 düşen. Tanımlar 1.0.42 `Generated.xcconfig`'inden
+(beta, SUPABASE_URL + publishable key); geçici JSON silindi.
+`build/ios/ipa/Vocalart.ipa` 43866921 byte, SHA-256 `8381ff46…51e8`; 1.0.44
+(44), ekip L3Z9U2B39K, `codesign --verify --deep --strict` geçti.
+**`verify_ios_ipa.py` başarısız:** "privacy manifest veri toplama beyanını
+ihlal ediyor" — orbs `cf39ff8` uygulama `PrivacyInfo.xcprivacy`'ye Sentry için
+çökme/performans verisi beyanı ekledi, betiğin `EXPECTED_COLLECTED_DATA` listesi
+güncellenmedi. Beyan/betik uyumu kullanıcı kararı; değiştirilmedi. Upload,
+TestFlight ve cihaz denemesi yok.
+
 **2026-12-02 — Orbs + paket birleşmesi, mod anahtarı Ayarlar'da (1.0.44+44):**
 Kullanıcı "birleştir" dedi. `uygulama-paketi-orbs` dalındaki commit'siz iş
 (`e664d84`, kaynak/test/doküman; tasarım dışa aktarımları ve geçici klasörler
