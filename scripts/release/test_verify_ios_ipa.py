@@ -88,6 +88,7 @@ class VerifyIosIpaTest(unittest.TestCase):
         encryption=False,
         privacy_manifest="default",
         embedded_privacy_manifest=None,
+        embedded_path="Example.bundle/PrivacyInfo.xcprivacy",
         info_overrides=None,
         include_localizations=True,
     ):
@@ -126,7 +127,7 @@ class VerifyIosIpaTest(unittest.TestCase):
                 )
             if embedded_privacy_manifest is not None:
                 archive.writestr(
-                    f"{root}/Example.bundle/PrivacyInfo.xcprivacy",
+                    f"{root}/{embedded_path}",
                     plistlib.dumps(embedded_privacy_manifest),
                 )
             if include_localizations:
@@ -263,6 +264,74 @@ class VerifyIosIpaTest(unittest.TestCase):
                 provision_decoder=lambda _: self._profile(),
                 signature_verifier=lambda *_: self._signature(),
             )
+
+    def _verify(self):
+        return MODULE.verify_ipa(
+            self.ipa,
+            expected_app_id="com.mennansevim.vocalart",
+            expected_name="Vocalart",
+            expected_version="1.0.0",
+            expected_build="2",
+            expected_team_id="L3Z9U2B39K",
+            provision_decoder=lambda _: self._profile(),
+            signature_verifier=lambda *_: self._signature(),
+        )
+
+    def test_accepts_only_sentrys_exact_unlinked_diagnostics(self):
+        # Sentry's real manifest leaves out the tracking keys.
+        sentry = {
+            "NSPrivacyCollectedDataTypes": MODULE.EXPECTED_SENTRY_COLLECTED_DATA,
+            "NSPrivacyAccessedAPITypes": [],
+        }
+        self._write_ipa(
+            embedded_privacy_manifest=sentry, embedded_path=MODULE.SENTRY_MANIFEST
+        )
+        self._verify()
+
+        # The same leniency is not given to any other bundle.
+        self._write_ipa(embedded_privacy_manifest=sentry)
+        with self.assertRaisesRegex(MODULE.VerificationError, "tracking iceriyor"):
+            self._verify()
+
+        # Sentry still may not track or link data to the user.
+        for change in (
+            {"NSPrivacyTracking": True},
+            {"NSPrivacyTrackingDomains": ["o1.ingest.sentry.io"]},
+            {
+                "NSPrivacyCollectedDataTypes": [
+                    MODULE._collected("CrashData")
+                ]
+            },
+        ):
+            self._write_ipa(
+                embedded_privacy_manifest=sentry | change,
+                embedded_path=MODULE.SENTRY_MANIFEST,
+            )
+            with self.assertRaises(MODULE.VerificationError):
+                self._verify()
+
+    def test_accepts_google_sign_in_manifest_only_verbatim(self):
+        google = self._privacy_manifest() | {
+            "NSPrivacyCollectedDataTypes": MODULE.EXPECTED_GOOGLE_SIGN_IN_COLLECTED_DATA
+        }
+        self._write_ipa(
+            embedded_privacy_manifest=google,
+            embedded_path=MODULE.GOOGLE_SIGN_IN_MANIFEST,
+        )
+        self._verify()
+
+        # Anything Google adds later, or the same list in another bundle, fails.
+        extra = google | {
+            "NSPrivacyCollectedDataTypes": MODULE.EXPECTED_GOOGLE_SIGN_IN_COLLECTED_DATA
+            + [MODULE._collected("PreciseLocation")]
+        }
+        for manifest, path in (
+            (extra, MODULE.GOOGLE_SIGN_IN_MANIFEST),
+            (google, "Example.bundle/PrivacyInfo.xcprivacy"),
+        ):
+            self._write_ipa(embedded_privacy_manifest=manifest, embedded_path=path)
+            with self.assertRaisesRegex(MODULE.VerificationError, "veri topluyor"):
+                self._verify()
 
     def test_rejects_missing_or_simulator_architecture_evidence(self):
         self._write_ipa()

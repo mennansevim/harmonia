@@ -1,17 +1,35 @@
 # Resonia — Uygulama kaydı
 
-## 2026-12-02 — iOS IPA 1.0.44+44 (arşiv hazır, dışa aktarma bekliyor)
+## 2026-12-02 — iOS IPA 1.0.44+44 (imzalı; doğrulayıcı minimum OS'ta duruyor)
 
 - Kullanıcı: "et ipa", ardından "versiyonu arttır". İlk derleme 1.0.43+43:
   Xcode `manageAppVersionAndBuildNumber` ile numarayı 44 yaptı; kapatılıp
-  yeniden derlendi (44.463.043 byte, imza geçti). Kullanıcı isteğiyle sürüm
-  1.0.44+44'e çıkarıldı; arşiv `build/ios/archive/Runner.xcarchive` (44)
-  üretildi ama dışa aktarma “No Accounts / iOS Distribution yok” ile durdu:
-  Xcode'da Apple hesabı yok. Hesap eklenince aynı arşivden export yapılacak.
-- `verify_ios_ipa.py` gizlilik beyanı kontrolü 2026-11-22'den beri eskiydi
-  (Sentry CrashData, bağlantısız, beyanda var ama beklenende yoktu). Beklenen
-  liste gerçek beyana göre güncellendi; 16 araç testi geçti. Google giriş
-  paketi kendi gizlilik beyanıyla bu kontrolü bozmuyor.
+  yeniden derlendi. Kullanıcı isteğiyle sürüm 1.0.44+44'e çıkarıldı; arşiv
+  `build/ios/archive/Runner.xcarchive` (44). İlk dışa aktarma “No Accounts”
+  ile durdu; kullanıcı Xcode'a Apple hesabını ekledi, aynı arşivden
+  `-allowProvisioningUpdates` ile dışa aktarıldı.
+- `build/ios/ipa/Vocalart.ipa` 44463032 byte, SHA-256
+  defade82b6ad3790b02f6032757ab6b4032dee039dda850875578371aa20a359.
+- `verify_ios_ipa.py` en son 2026-11-22 öncesi IPA'larda koşmuştu; üç eski
+  beklenti düzeltildi, her biri yalnız ilgili paket için ve birebir:
+  - kök beyan: Sentry CrashData (bağlantısız) başa eklendi;
+  - `Sentry.framework` beyanı: tracking anahtarlarını içermiyor (Apple'da
+    “yok” = takip yok), CrashData/PerformanceData/OtherDiagnosticData,
+    bağlantısız, yalnız uygulama işlevi;
+  - `GoogleSignIn` beyanı (LOGIN-03 SDK'sı): ad, e-posta, telefon, diğer
+    veri, yaklaşık konum, kullanıcı kimliği, cihaz kimliği, kullanım verisi;
+    bağlantılı, takip yok, bir kısmı “Analytics” amaçlı. Kullanıcı
+    2026-12-02'de kabul etti. App Store Connect gizlilik etiketlerinin buna
+    göre gözden geçirilmesi gerekir (yapılmadı).
+  19 araç testi geçti (başka pakette aynı izinlerin reddi dahil).
+- Açık kalan: doğrulayıcı “embedded Mach-O uygulamadan daha yeni OS istiyor”
+  ile duruyor. Gömülü `Sentry.framework` 49 KB'lık bir taslak; Info.plist ve
+  LC_BUILD_VERSION minimum OS `100.0`. Kaynak: Sentry 9.35.0'ın statik
+  xcframework'ü (Info.plist 100.0, nesneler 15.0); Runner bu çerçeveye
+  bağlanmıyor (Sentry statik bağlı), simülatörde uygulama çalışıyor. Aynı
+  durum 1.0.42 IPA'sında da var. App Store'un bunu reddedip etmediği
+  bilinmiyor; doğrulayıcı kuralı gevşetilmedi. Xcode Organizer “Validate
+  App” ya da TestFlight yüklemesi kullanıcı kararı.
 - Tanımlar: kanal beta, SUPABASE_URL + publishable key (scratchpad, git dışı).
   Upload/TestFlight/cihaz denemesi yok.
 

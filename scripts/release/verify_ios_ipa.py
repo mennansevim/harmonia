@@ -125,6 +125,40 @@ def verify_app_privacy_manifest(archive: zipfile.ZipFile, app_root: str) -> None
         raise VerificationError("privacy manifest FileTimestamp/C617.1 sozlesmesi bozuk")
 
 
+# Sentry (added 2026-11-22) ships its own manifest: crash, performance and
+# diagnostic data, unlinked, no tracking, app functionality only.
+SENTRY_MANIFEST = "Frameworks/Sentry.framework/PrivacyInfo.xcprivacy"
+EXPECTED_SENTRY_COLLECTED_DATA = [
+    {**_collected(kind), "NSPrivacyCollectedDataTypeLinked": False}
+    for kind in ("CrashData", "PerformanceData", "OtherDiagnosticData")
+]
+
+
+# GoogleSignIn (in-app Google sign-in, LOGIN-03) ships this manifest. Accepted
+# verbatim by user decision on 2026-12-02; App Store Connect labels follow it.
+GOOGLE_SIGN_IN_MANIFEST = "GoogleSignIn_GoogleSignIn.bundle/PrivacyInfo.xcprivacy"
+
+
+def _google(kind: str, *purposes: str) -> dict:
+    return _collected(kind) | {
+        "NSPrivacyCollectedDataTypePurposes": [
+            f"NSPrivacyCollectedDataTypePurpose{purpose}" for purpose in purposes
+        ]
+    }
+
+
+EXPECTED_GOOGLE_SIGN_IN_COLLECTED_DATA = [
+    _google("Name", "AppFunctionality"),
+    _google("EmailAddress", "AppFunctionality"),
+    _google("PhoneNumber", "AppFunctionality"),
+    _google("OtherDataTypes", "AppFunctionality", "Analytics"),
+    _google("CoarseLocation", "AppFunctionality"),
+    _google("UserID", "AppFunctionality", "Analytics"),
+    _google("DeviceID", "Analytics"),
+    _google("OtherUsageData", "Analytics"),
+]
+
+
 def verify_all_privacy_manifests(
     archive: zipfile.ZipFile, app_root: str
 ) -> int:
@@ -147,11 +181,23 @@ def verify_all_privacy_manifests(
             raise VerificationError("paketlenmis privacy manifest okunamadi") from error
         if not isinstance(manifest, dict):
             raise VerificationError("paketlenmis privacy manifest sozluk degil")
-        if manifest.get("NSPrivacyTracking") is not False:
+        is_sentry = path == f"{app_root}/{SENTRY_MANIFEST}"
+        # Sentry's own manifest leaves the tracking keys out; Apple reads a
+        # missing key as "no tracking". Only Sentry gets that reading.
+        tracking = manifest.get("NSPrivacyTracking", False if is_sentry else None)
+        if tracking is not False:
             raise VerificationError("paketlenmis privacy manifest tracking iceriyor")
-        if manifest.get("NSPrivacyTrackingDomains") != []:
+        domains = manifest.get("NSPrivacyTrackingDomains", [] if is_sentry else None)
+        if domains != []:
             raise VerificationError("paketlenmis privacy manifest tracking domain iceriyor")
-        expected = EXPECTED_COLLECTED_DATA if path == root_path else []
+        if path == root_path:
+            expected = EXPECTED_COLLECTED_DATA
+        elif is_sentry:
+            expected = EXPECTED_SENTRY_COLLECTED_DATA
+        elif path == f"{app_root}/{GOOGLE_SIGN_IN_MANIFEST}":
+            expected = EXPECTED_GOOGLE_SIGN_IN_COLLECTED_DATA
+        else:
+            expected = []
         if manifest.get("NSPrivacyCollectedDataTypes") != expected:
             raise VerificationError("paketlenmis privacy manifest veri topluyor")
         accessed = manifest.get("NSPrivacyAccessedAPITypes", [])
