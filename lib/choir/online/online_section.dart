@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -315,11 +317,12 @@ class _CreateOnlineSheetState extends State<_CreateOnlineSheet> {
 }
 
 /// How [SignInScreen] signs in.
-enum SignInMethod { email, apple }
+enum SignInMethod { email, apple, google }
 
-/// Email → 6-digit code → signed in, or the Apple ID sheet on iOS. Both
+/// Email → 6-digit code → signed in, the Apple ID sheet on iOS, or Google:
+/// its own sheet inside the app on iOS, else its page in the browser,
+/// finished when the return link reopens the app. All
 /// pass the same birth-year gate and KVKK consent first (CONSENT-01).
-/// Google sign-in is not wired yet.
 class SignInScreen extends StatefulWidget {
   const SignInScreen({
     super.key,
@@ -341,6 +344,11 @@ class _SignInScreenState extends State<SignInScreen> {
   var _sent = false;
   var _busy = false;
 
+  /// Google's page is open in the browser; the session comes back on the
+  /// backend's user stream when the return link reopens the app.
+  var _googleOpen = false;
+  StreamSubscription<String?>? _googleReturn;
+
   /// Explicit consent to the privacy notice and the transfer abroad (KVKK
   /// m.9): the servers are outside Türkiye. No code is sent without it.
   var _consent = false;
@@ -349,6 +357,7 @@ class _SignInScreenState extends State<SignInScreen> {
 
   @override
   void dispose() {
+    _googleReturn?.cancel();
     _email.dispose();
     _code.dispose();
     super.dispose();
@@ -375,6 +384,46 @@ class _SignInScreenState extends State<SignInScreen> {
       _afterSignIn();
     });
   }
+
+  /// Opens Google (in-app sheet or browser) and waits for the session on the
+  /// user stream. Closing the sheet or leaving the browser leaves the button
+  /// ready to try again.
+  Future<void> _signInWithGoogle(OnlineChoirController online) async {
+    _googleReturn ??= online.backend.userChanges.listen((id) {
+      if (id == null || !mounted) return;
+      _googleReturn?.cancel();
+      _googleReturn = null;
+      _afterSignIn();
+    });
+    var outcome = GoogleSignInOutcome.canceled;
+    await _go(
+      () async => outcome = await online.backend.signInWithGoogle(),
+      () {
+        // signedIn finishes through the user stream above; canceled stays.
+        setState(() => _googleOpen = outcome == GoogleSignInOutcome.browser);
+        if (outcome == GoogleSignInOutcome.notOpened) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(content: Text(CT.of(context).googleNotOpened)),
+            );
+        }
+      },
+    );
+  }
+
+  Widget _google(OnlineChoirController online, CT text) => ChoirPage(
+    title: text.googleTitle,
+    crumb: text.tabLabel,
+    subtitle: _googleOpen ? text.googleWaiting : text.googleBody,
+    bottom: GoogleSignInButton(
+      key: const Key('sign_in_google'),
+      label: text.continueWithGoogle,
+      busy: _busy,
+      onPressed: _consent && !_busy ? () => _signInWithGoogle(online) : null,
+    ),
+    children: [_consentBox(online, text)],
+  );
 
   Widget _consentBox(OnlineChoirController online, CT text) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -454,6 +503,7 @@ class _SignInScreenState extends State<SignInScreen> {
     }
     final text = CT.of(context);
     if (widget.method == SignInMethod.apple) return _apple(online, text);
+    if (widget.method == SignInMethod.google) return _google(online, text);
     final email = _email.text.trim();
     final send = _emailShape.hasMatch(email) && _consent && !_busy
         ? () => _go(

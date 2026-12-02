@@ -751,6 +751,24 @@ class CT {
   );
   String get continueWithApple =>
       _('Apple ile devam et', 'Continue with Apple');
+  String get googleTitle => _('Google ile giriş', 'Sign in with Google');
+  String get googleBody => _(
+    'Google hesabını seçip girersin. E-postanı ve adını yalnız hesap için '
+        'kullanırız.',
+    'Choose your Google account to sign in. We use your email and name only '
+        'for your account.',
+  );
+  String get googleWaiting => _(
+    'Girişi tarayıcıda tamamla. Uygulama açılınca buradan devam edersin.',
+    'Finish signing in in your browser. You continue here when the app '
+        'opens again.',
+  );
+  String get googleNotOpened => _(
+    'Google girişi açılamadı. Tekrar dene ya da e-postayla gir.',
+    'Google sign-in did not open. Try again or sign in with email.',
+  );
+  String get continueWithGoogle =>
+      _('Google ile devam et', 'Continue with Google');
   String get consentText => _(
     'Gizlilik politikasını ve KVKK aydınlatma metnini okudum. Çevrimiçi koro '
         'için e-postam, adım ve gönderdiğim kayıtların yurt dışındaki '

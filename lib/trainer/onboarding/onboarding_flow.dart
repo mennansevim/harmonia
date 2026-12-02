@@ -569,8 +569,8 @@ class _WelcomeState extends State<_Welcome> {
   static bool get _appleAvailable =>
       defaultTargetPlatform == TargetPlatform.iOS;
 
-  /// Opens the account sign-in (birth year, KVKK consent, then email code or
-  /// Apple). Signed in on return: the bird cheers and setup goes on.
+  /// Opens the account sign-in (birth year, KVKK consent, then email code,
+  /// Apple or Google in the browser). Signed in on return: the bird cheers and setup goes on.
   Future<void> _signIn(SignInMethod method) async {
     final store = TrainerScope.of(context).store;
     await Navigator.of(context).push(
@@ -647,8 +647,7 @@ class _WelcomeState extends State<_Welcome> {
     setState(() => _stage = _WelcomeStage.logo);
   }
 
-  /// LOGIN-01: no account backend in this build (or Google, not wired yet):
-  /// say so instead of opening a sign-in that cannot finish.
+  /// LOGIN-01: no account backend in this build: say so instead of opening a sign-in that cannot finish.
   void _soon() {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -666,7 +665,7 @@ class _WelcomeState extends State<_Welcome> {
 
   /// LOGIN-01: the welcome is the sign-in page. Apple (iOS), Google and
   /// email, then starting without an account. Without a server every
-  /// sign-in says "soon"; Google always does until it is wired.
+  /// sign-in says "soon".
   List<Widget> _loginActions(OnlineChoirController? online) => [
     if (_appleAvailable) ...[
       Entrance(
@@ -684,7 +683,7 @@ class _WelcomeState extends State<_Welcome> {
       child: GoogleSignInButton(
         key: const Key('ob_google'),
         label: tr('Google ile devam et', 'Continue with Google'),
-        onPressed: _soon,
+        onPressed: online == null ? _soon : () => _signIn(SignInMethod.google),
       ),
     ),
     const SizedBox(height: 10),

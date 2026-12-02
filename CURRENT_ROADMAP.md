@@ -1,5 +1,79 @@
 # Resonia — Current Roadmap
 
+**2026-12-02 — LOGIN-05 Google girişi koro hesabından ayrıldı:** Kullanıcı
+kararı: Vocalart'ın Google girişi koro hesabıyla ilişkili olmamalı, geliştirici
+hesabına (mennansevim@gmail.com) bağlı olmalı. Bu hesapta yeni Google Cloud
+projesi `vocalart` açıldı; giriş ekranı “Vocalart”, ana sayfa vocalart.app,
+gizlilik vocalart.app/privacy.html, yetkili alan vocalart.app, üretimde.
+İstemciler: web `225197160538-4i2r…` (Supabase dönüşü), iOS `…-2bn8…`,
+Android debug `…-om17…` (debug SHA-1). Supabase Google: Client IDs = yeni
+web + iOS, yeni web sırrını kullanıcı girdi; `authorize?provider=google` yeni
+istemciye yönleniyor. Kod (`GoogleClients`) ve Info.plist şeması yeni iOS
+istemcisinde. Simülatörde uçtan uca geçti (“Vocalart uygulamasında oturum
+açın”, son giriş 16:33). Kalite kapısı geçti. Koro Drive bağlantısı koro
+hesabının `Vocalart Supabase` istemcisinde kaldı (dokunulmadı). Koro projesindeki artık kullanılmayan `Vocalart iOS`
+istemcisi kullanıcı onayıyla silindi (30 gün geri alınabilir); orada yalnız
+Drive'ın `Vocalart Supabase` istemcisi kaldı. Yeni web istemcisindeki görülmemiş ilk sır
+(`****X6b_`) kapatılıp silindi; yalnız Supabase'deki `****y3qW` kaldı.
+Tarayıcı yedeği yeni sırla simülatörde geçti (iOS istemcisi boş derleme →
+Safari → hesap seçimi → uygulamaya dönüş → kurulum). **Açık:** Android
+emülatör denemesi; yayın ve Play
+SHA-1'leri için Android istemcileri.
+
+**2026-12-02 — LOGIN-04 Android uygulama içi Google (kod, denenmedi):**
+Android de artık önce Google'ın uygulama içi penceresini (Credential Manager,
+`serverClientId` = web istemcisi) dener; başlatamazsa tarayıcı yedeğine düşer.
+Bunun çalışması için koro hesabının Google projesinde paket
+`com.mennansevim.vocalart` + imza SHA-1'iyle Android istemcisi gerekir. Şu an
+yalnız bu Mac'in debug anahtarı var (SHA-1 `27:A9:54:2D:DA:75:99:DD:12:3C:C9:E0:
+B1:19:01:33:AF:77:2D:94`); `android/key.properties` yok, Play imzası yok.
+Android istemcisi henüz açılmadı (tarayıcı panelinde Google oturumu kapanmıştı)
+ve kullanıcı isteğiyle emülatör denemesi sonraya kaldı. Kalite kapısı geçti.
+**Açık:** debug + yükleme + Play SHA-1'leri için Android istemcileri,
+istemcisiz durumda tarayıcı yedeğinin gerçekten devreye girdiğinin cihazda
+doğrulanması, emülatör/cihaz denemesi.
+
+**2026-12-02 — LOGIN-03 uygulama içi Google girişi (iOS):** Rotori deseni:
+`google_sign_in` 7.2 ile Google'ın kendi penceresi uygulamanın içinde açılır,
+ID token ham nonce ile `signInWithIdToken`'a gider (Google'a SHA-256 özeti).
+Pencere açılamazsa tarayıcı + dönüş bağlantısı yedek; kapatmak sessizdir.
+Koro hesabının Google Cloud projesinde `Vocalart iOS` istemcisi
+(`com.mennansevim.vocalart`, ekip L3Z9U2B39K) açıldı, Supabase Google
+Client IDs'e eklendi, Info.plist'e ters istemci şeması girdi. Simülatörde
+uçtan uca geçti: pencere “to continue to Vocalart” diyor, giriş sonrası
+kurulum ad adımı; sunucuda son giriş 15:44. **Açık:** Android (imza anahtarı
+SHA-1'leriyle Android istemcisi gerekir; o zamana kadar tarayıcı), gerçek
+iPhone denemesi, Apple girişinin Apple hesabı olan cihazda denenmesi.
+
+**2026-12-02 — LOGIN-02 Google girişi (kod):** Welcome'daki Google düğmesi
+sunucusu olan derlemede artık “yakında” demiyor; Apple/e-postayla aynı
+`SignInScreen` kapısından geçer: önce doğum yılı (CONSENT-01), sonra KVKK açık
+rızası, ardından Google sayfası sistem tarayıcısında açılır (PKCE,
+`prompt=select_account`). Dönüş bağlantısı
+`com.mennansevim.vocalart://login-callback` uygulamayı açar, supabase_flutter
+oturumu tamamlar, ekran yaş/veli adımına ya da kuruluma devam eder. iOS
+`CFBundleURLTypes`, Android `VIEW/BROWSABLE` intent-filter eklendi, Flutter'ın
+kendi deep link işleyicisi kapatıldı (app_links ile çakışmasın). Kalite kapısı:
+format 0 değişiklik, analiz temiz, tüm testler geçti. Uzak yapılandırma
+(kullanıcı onayıyla, 2026-12-02): Supabase Redirect URLs'e dönüş bağlantısı,
+Google sağlayıcısı açık (koro hesabının `Vocalart Supabase` Web istemcisi;
+sırrı kullanıcı girdi), Google istemcisine `…supabase.co/auth/v1/callback`
+yönlendirmesi eklendi. `auth/v1/authorize?provider=google` artık 302 ile
+accounts.google.com'a gidiyor. **Açık:** gerçek cihaz/simülatörde uçtan uca
+giriş denenmedi; Google onay ekranı Drive uygulamasıyla aynı (“Vocalart”);
+resmi Google “G” asset'i. Uzak Supabase'de kapalı bulunan Apple sağlayıcısı
+da açıldı (Client IDs: `com.mennansevim.vocalart`; yalnız native ID token,
+web OAuth sırrı yok — `authorize?provider=apple` bu yüzden “missing OAuth
+secret” der, beklenen). Simülatörde Google uçtan uca geçti (tarayıcı → dönüş
+bağlantısı → kurulum; sunucuda “email, google”). Apple: pencere açılıyor ama
+simülatörde Apple hesabı olmadığı için tamamlanamadı; kapatınca genel hata
+mesajı çıkıyor.
+
+**2026-12-02 — BENCH-01 WAV'sız ön inceleme:** Pilot aracı
+`--preflight` ile bildirilen holdout sınıf sayılarını, katılımcı grubu
+sayısını ve eksik etiketleri WAV açmadan listeler. Bu envanter, kayıt
+bütünlüğü veya pilot kabulü değildir.
+
 **2026-12-02 — BENCH-01 etiket uyumu:** Cohen κ ayrı ayrı insan
 holdout ve geliştirme kayıtları için raporlanıyor. Birincil ikilisi
 belirtilmeyen üç veya daha çok etiketli kayıtlar uyum hesabına alınmıyor;

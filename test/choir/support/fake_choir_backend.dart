@@ -102,6 +102,29 @@ class FakeChoirBackend implements ChoirBackend {
     return name;
   }
 
+  /// What the next Google call does; [googleCalls] counts them. With
+  /// [GoogleSignInOutcome.signedIn] it signs in as [googleEmail] (the
+  /// in-app sheet); [finishGoogle] plays the browser's return link.
+  GoogleSignInOutcome googleAnswer = GoogleSignInOutcome.browser;
+  String googleEmail = 'ada@gmail.com';
+  int googleCalls = 0;
+
+  @override
+  Future<GoogleSignInOutcome> signInWithGoogle() async {
+    googleCalls++;
+    if (offline) throw const ChoirBackendException(BackendProblem.offline);
+    if (googleAnswer == GoogleSignInOutcome.signedIn) {
+      finishGoogle(googleEmail);
+    }
+    return googleAnswer;
+  }
+
+  void finishGoogle(String email) {
+    _user = 'google:$email';
+    _email = email;
+    _changes.add(_user);
+  }
+
   @override
   Future<void> signOut() async {
     _user = null;

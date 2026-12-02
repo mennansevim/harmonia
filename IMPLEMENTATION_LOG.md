@@ -1,5 +1,109 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-02 — LOGIN-05 Google girişi geliştirici hesabının projesine taşındı
+
+- Google Cloud (mennansevim@gmail.com, proje `vocalart`): Auth Platform
+  kuruldu (External, üretimde, vocalart.app alanı ve gizlilik bağlantısı).
+  İstemciler: `Vocalart Web (Supabase)`, `Vocalart iOS`
+  (com.mennansevim.vocalart, L3Z9U2B39K), `Vocalart Android (debug)`.
+- Supabase Google sağlayıcısı: Client IDs = yeni web, yeni iOS; sır yeni web
+  istemcisinin (kullanıcı yapıştırdı). İlk Client IDs düzenlemesi panelde
+  karıştı, `form_input` ile düzeltildi; sunucu yeni web istemcisine yönleniyor.
+- `GoogleClients` varsayılanları ve Info.plist ters şeması yeni istemcilerde.
+- Simülatör: uygulama içi pencere → hesap seçimi → izin (kullanıcı onayladı)
+  → kurulum ad adımı; Supabase son giriş 2026-12-02 16:33.
+- `dart tool/quality_check.dart` geçti.
+- Koro projesindeki eski `Vocalart iOS` istemcisi kullanıcı onayıyla silindi
+  (Google 30 gün geri yüklemeye izin veriyor).
+- `****X6b_` kapatıldı ve silindi (yalnız `****y3qW` kaldı). Tarayıcı yedeği
+  `--dart-define=GOOGLE_IOS_CLIENT_ID=` derlemesiyle simülatörde denendi:
+  Safari → hesap seçimi → “Vocalart'ta aç” → kurulum ad adımı; sunucu kodu
+  yeni sırla takas etti. Tarayıcı akışında Google hâlâ Supabase alan adını
+  gösteriyor (uygulama içi akışta “Vocalart”). Simülatöre normal derleme geri
+  kuruldu.
+- Açık: Android denemesi ve yayın/Play istemcileri.
+
+## 2026-12-02 — LOGIN-04 Android uygulama içi Google (kod)
+
+- `_nativeGoogle`: iOS → `GoogleClients.ios`, Android → `GoogleClients.web`
+  dolu ise. Android'de `initialize(clientId: null, serverClientId: web)`.
+  Pencere başlatılamazsa (iptal/kesinti dışı hata) tarayıcı yedeği.
+- Android istemcisi Google Cloud'da açılmadı: tarayıcı panelindeki Google
+  hesapları oturumu kapanmıştı. Debug SHA-1 hazır (bkz. roadmap); yayın
+  anahtarı ve Play imzası yok.
+- Yerel `vocalart_test` AVD'si (android-35 Play Store görüntüsü, indirmesiz)
+  oluşturuldu; deneme kullanıcı isteğiyle ertelendi.
+- `dart tool/quality_check.dart` geçti. Cihaz kanıtı yok.
+
+## 2026-12-02 — LOGIN-03 uygulama içi Google girişi (iOS, Rotori deseni)
+
+- `google_sign_in: ^7.2.0`. `SupabaseChoirBackend.signInWithGoogle()` artık
+  `GoogleSignInOutcome` döner: iOS'ta `GoogleSignIn.authenticate` →
+  `signInWithIdToken(google, nonce: ham)`; Google'a nonce'un SHA-256'sı
+  (`initialize` süreç başına bir kez). Access token bilerek gönderilmez
+  (at_hash). İptal → `canceled` (tarayıcı açılmaz); başlatılamazsa tarayıcı
+  (`browser`/`notOpened`). Çıkışta `GoogleSignIn.signOut` (hesap seçimi
+  yeniden gelsin).
+- `GoogleClients` (choir_backend.dart): iOS ve web istemci kimlikleri
+  varsayılan; `GOOGLE_IOS_CLIENT_ID`/`GOOGLE_SERVER_CLIENT_ID` ile ezilebilir.
+  Android bilerek tarayıcıda.
+- Google Cloud (koro hesabı, kullanıcı onayıyla): `Vocalart iOS` istemcisi
+  oluşturuldu; Supabase Google Client IDs = web,iOS. Info.plist'e
+  `com.googleusercontent.apps.440396180639-nvpnael…` şeması.
+- Testler: uygulama içi giriş kuruluma geçirir; pencereyi kapatmak sessiz
+  kalır; açılamazsa uyarı. Simülatör: uygulama içi Google penceresi →
+  giriş → ad adımı; Supabase son giriş 2026-12-02 15:44, “email, google”.
+- `dart tool/quality_check.dart`: ilk koşuda `range_ladder_test` “play-and-
+  listen run saves the range…” tam takım yükü altında bir kez kaldı (tek başına
+  3/3 geçti, ikinci tam koşu geçti) — zamanlamaya bağlı kararsız test, ayrıca
+  bakılmalı. İkinci koşu: format, analiz, tüm testler geçti.
+- Açık: Android istemcisi (SHA-1), gerçek cihaz, Apple'ın Apple hesabıyla
+  denenmesi, Apple penceresi kapatılınca çıkan genel hata mesajı.
+
+## 2026-12-02 — LOGIN-02 Google girişi tarayıcı + dönüş bağlantısı
+
+- `ChoirBackend.signInWithGoogle()`: Supabase `signInWithOAuth(google)`,
+  `redirectTo: googleReturnLink`, sistem tarayıcısı (`externalApplication`).
+  Tarayıcı açılmazsa false; oturum `userChanges` üzerinden gelir.
+- `SignInMethod.google`: doğum yılı → KVKK onayı → “Google ile devam et”.
+  Tarayıcı açıkken metin “Girişi tarayıcıda tamamla” olur; dönüşte
+  `_afterSignIn` (veli/yaş adımı veya kapanış). Welcome'daki `ob_google`
+  sunucusuz derlemede hâlâ “yakında” der.
+- iOS Info.plist URL şeması + `FlutterDeepLinkingEnabled=false`; Android
+  manifest intent-filter + `flutter_deeplinking_enabled=false`; yerel
+  `supabase/config.toml` yönlendirme listesine dönüş adresi eklendi.
+- Testler: yaş/onay olmadan tarayıcı açılmaz, dönüş bağlantısı kuruluma
+  geçirir, tarayıcı açılmazsa uyarı. `dart tool/quality_check.dart` geçti.
+- Uzak yapılandırma (kullanıcı onayıyla): Supabase Redirect URLs'e
+  `com.mennansevim.vocalart://login-callback`; Google sağlayıcısı açık, istemci
+  `Vocalart Supabase` (koro hesabı, `coral-environs-514320-a8`), sırrı kullanıcı
+  girdi; Google istemcisine `https://wyzbfossrdvnocgsnfuw.supabase.co/auth/v1/callback`
+  eklendi. Duman: `/auth/v1/authorize?provider=google` → 302 accounts.google.com.
+- Uzak Apple sağlayıcısı kapalı bulundu, kullanıcı onayıyla açıldı: Client
+  IDs `com.mennansevim.vocalart` (native ID token); web OAuth sırrı yok.
+  Kontrol: `authorize?provider=apple` artık “not enabled” değil “missing OAuth
+  secret” diyor (native yol için beklenen).
+- Simülatör (iPhone 17 Pro, debug, uzak sunucu): Google uçtan uca geçti —
+  doğum yılı → KVKK → Safari'de Google → dönüş bağlantısı uygulamayı açtı →
+  kurulumun ad adımı. Sunucuda kullanıcı “email, google” (aynı Gmail'li eski
+  e-posta hesabına bağlandı). Google sayfası uygulama adı yerine
+  `wyzbfossrdvnocgsnfuw.supabase.co` gösteriyor.
+- Apple: yerel pencere açıldı ama simülatörde Apple hesabı yok; uçtan uca
+  denenemedi. Pencere kapatılınca “Bir şey ters gitti” çıkıyor (iptal gibi
+  sessiz kalmalı ya da Apple hesabı yok demeli).
+- Açık: Apple'ın Apple hesabı olan cihazda denenmesi, Google'ın uygulama
+  içinde (Rotori gibi) açılması, resmi Google işareti.
+
+## 2026-12-02 — BENCH-01 metaveri ön inceleme komutu
+
+- `pilot_analysis.dart --root <klasör> --preflight`, tam analizle
+  aynı manifest ve etiket doğrulamasını kullanır. Holdout etiket
+  sınıflarını (boş olanlar dahil), grup ve eksik inceleme sayılarını
+  stdout'a verir; WAV, ölçüt veya DSP çalıştırmaz.
+- Sentetik şema testi bozuk WAV'ın ön incelemeyi engellemediğini ama
+  tam analizin reddettiğini doğrular. İzinli ses ve eğitimci kaydı gelmedi.
+- 33 hedefli test geçti; format, statik analiz ve Git diff kontrolü temiz.
+
 ## 2026-12-02 — BENCH-01 etiket uyumu ayrımı
 
 - İnsan geliştirme ve karar kümelerinin etiket uyumu artık karışmıyor.

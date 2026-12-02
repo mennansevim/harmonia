@@ -1,5 +1,5 @@
-// AUTH-01: the first screen asks for an account (Apple on iOS, email
-// code everywhere) with the mascot as hero, and still lets practice start
+// AUTH-01: the first screen asks for an account (Apple on iOS, Google in
+// the browser and email code everywhere) with the mascot as hero, and still lets practice start
 // without one. Sign-in reuses the CONSENT-01 age gate and KVKK consent.
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -13,6 +13,7 @@ import 'package:resonia/application/practice_preferences.dart';
 import 'package:resonia/application/practice_reminder.dart';
 import 'package:resonia/application/result_history.dart';
 import 'package:resonia/choir/data/choir_store.dart';
+import 'package:resonia/choir/online/choir_backend.dart';
 import 'package:resonia/choir/online/online_choir_controller.dart';
 import 'package:resonia/domain/lang.dart';
 import 'package:resonia/infrastructure/audio/orphan_audio_cleaner.dart';
@@ -118,11 +119,79 @@ void main() {
     }
   });
 
-  testWidgets('Google is shown but not wired yet', (tester) async {
-    await open(tester);
+  testWidgets('Google opens the browser after the age step and consent, '
+      'the return link signs in and setup goes on', (tester) async {
+    final (store, backend) = await open(tester);
     await tapKey(tester, 'ob_google');
-    expect(find.textContaining('Hesapla giriş yakında'), findsOneWidget);
+    // CONSENT-01: the age comes before any account is opened.
+    expect(find.byKey(const Key('sign_in_google')), findsNothing);
+    await tapKey(tester, 'birth_year_${year - 30}');
+    await tapKey(tester, 'birth_year_continue');
+
+    // No browser without the KVKK consent.
+    await tapKey(tester, 'sign_in_google');
+    expect(backend.googleCalls, 0);
+    await tapKey(tester, 'sign_in_consent');
+    await tapKey(tester, 'sign_in_google');
+    expect(backend.googleCalls, 1);
+    // The browser is open: still signed out, the page says to finish there.
+    expect(backend.userId, isNull);
+    expect(find.textContaining('Girişi tarayıcıda tamamla'), findsOneWidget);
+
+    // The return link reopens the app with a session.
+    backend.finishGoogle('ada@gmail.com');
+    await settle(tester, 400);
+    expect(backend.userId, 'google:ada@gmail.com');
     expect(find.byKey(const Key('ob_welcome_hero')), findsOneWidget);
+    await settle(tester, 1500);
+    expect(find.byKey(const Key('sign_in_google')), findsNothing);
+    expect(find.byKey(const Key('ob_name')), findsOneWidget);
+    expect(store.username, isEmpty);
+  });
+
+  testWidgets('Google in-app sheet signs in and setup goes on', (tester) async {
+    final (_, backend) = await open(tester);
+    backend.googleAnswer = GoogleSignInOutcome.signedIn;
+    await tapKey(tester, 'ob_google');
+    await tapKey(tester, 'birth_year_${year - 30}');
+    await tapKey(tester, 'birth_year_continue');
+    await tapKey(tester, 'sign_in_consent');
+    await tapKey(tester, 'sign_in_google', settleMs: 400);
+    expect(backend.googleCalls, 1);
+    expect(backend.userId, 'google:ada@gmail.com');
+    await settle(tester, 1500);
+    expect(find.byKey(const Key('ob_name')), findsOneWidget);
+  });
+
+  testWidgets('closing the Google sheet signs no one in and stays put', (
+    tester,
+  ) async {
+    final (_, backend) = await open(tester);
+    backend.googleAnswer = GoogleSignInOutcome.canceled;
+    await tapKey(tester, 'ob_google');
+    await tapKey(tester, 'birth_year_${year - 30}');
+    await tapKey(tester, 'birth_year_continue');
+    await tapKey(tester, 'sign_in_consent');
+    await tapKey(tester, 'sign_in_google');
+    expect(backend.googleCalls, 1);
+    expect(backend.userId, isNull);
+    expect(find.byKey(const Key('sign_in_google')), findsOneWidget);
+    expect(find.textContaining('Girişi tarayıcıda tamamla'), findsNothing);
+    expect(find.textContaining('açılamadı'), findsNothing);
+  });
+
+  testWidgets('Google: no browser says so and stays put', (tester) async {
+    final (_, backend) = await open(tester);
+    backend.googleAnswer = GoogleSignInOutcome.notOpened;
+    await tapKey(tester, 'ob_google');
+    await tapKey(tester, 'birth_year_${year - 30}');
+    await tapKey(tester, 'birth_year_continue');
+    await tapKey(tester, 'sign_in_consent');
+    await tapKey(tester, 'sign_in_google');
+    expect(backend.googleCalls, 1);
+    expect(find.textContaining('Google girişi açılamadı'), findsOneWidget);
+    expect(find.byKey(const Key('sign_in_google')), findsOneWidget);
+    expect(backend.userId, isNull);
   });
 
   testWidgets('Android: email sign-in, no Apple, skipping still works', (

@@ -5,6 +5,43 @@ import '../domain/festival.dart';
 /// join requests and the roster. Every call is checked again on the server;
 /// nothing here grants access by itself. Supabase in the app
 /// ([SupabaseChoirBackend]), an in-memory copy in tests.
+/// Where Google's sign-in page returns to: the app's own URL scheme, opened
+/// by the system and finished in the app (iOS Info.plist, Android manifest
+/// and the server's redirect allow-list all list it).
+const googleReturnLink = 'com.mennansevim.vocalart://login-callback';
+
+/// Vocalart's Google OAuth clients (developer account's `vocalart` Google
+/// Cloud project, LOGIN-05; not the choir account). Client
+/// IDs are public; the web one is also the server's audience. A build can
+/// override them; an empty one keeps that platform's Google in the browser.
+class GoogleClients {
+  static const ios = String.fromEnvironment(
+    'GOOGLE_IOS_CLIENT_ID',
+    defaultValue:
+        '225197160538-2bn8e2mu8bvf2boshcdijiq3rulf0kqe.apps.googleusercontent.com',
+  );
+  static const web = String.fromEnvironment(
+    'GOOGLE_SERVER_CLIENT_ID',
+    defaultValue:
+        '225197160538-4i2rah17f9jte0g8ncj2p0io4l2juv3q.apps.googleusercontent.com',
+  );
+}
+
+/// How a Google sign-in attempt ended on this side.
+enum GoogleSignInOutcome {
+  /// The in-app sheet signed the person in.
+  signedIn,
+
+  /// The person closed the in-app sheet: nobody is signed in, no error.
+  canceled,
+
+  /// Google's page is open in the browser; the session comes back later.
+  browser,
+
+  /// Neither the sheet nor a browser could open.
+  notOpened,
+}
+
 abstract interface class ChoirBackend {
   /// The signed-in user id, or null.
   String? get userId;
@@ -26,6 +63,14 @@ abstract interface class ChoirBackend {
   /// the very first sign-in, or null. Closing the sheet signs no one in and
   /// is not an error: [userId] simply stays null.
   Future<String?> signInWithApple();
+
+  /// Signs in with Google. Where the app has a native Google client (iOS),
+  /// Google's own sheet opens inside the app and the server checks its ID
+  /// token ([GoogleSignInOutcome.signedIn] or [GoogleSignInOutcome.canceled]).
+  /// Otherwise, or when that sheet cannot start, Google's page opens in the
+  /// browser and the session arrives later on [userChanges] through the
+  /// return link ([googleReturnLink]).
+  Future<GoogleSignInOutcome> signInWithGoogle();
 
   Future<void> signOut();
 

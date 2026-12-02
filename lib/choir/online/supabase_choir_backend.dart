@@ -4,6 +4,8 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -78,7 +80,117 @@ class SupabaseChoirBackend implements ChoirBackend {
   });
 
   @override
-  Future<void> signOut() => _call(() => client.auth.signOut());
+  Future<GoogleSignInOutcome> signInWithGoogle() => _call(() async {
+    if (_nativeGoogle) {
+      final outcome = await _signInWithGoogleNatively();
+      if (outcome != null) return outcome;
+    }
+    final opened = await client.auth.signInWithOAuth(
+      OAuthProvider.google,
+      redirectTo: googleReturnLink,
+      // The system browser, not an in-app view: Google refuses embedded
+      // views, and the return link reopens the app (PKCE, so the code in
+      // the link is useless without this device's verifier).
+      authScreenLaunchMode: LaunchMode.externalApplication,
+      queryParams: const {'prompt': 'select_account'},
+    );
+    return opened ? GoogleSignInOutcome.browser : GoogleSignInOutcome.notOpened;
+  });
+
+  /// Google's sheet inside the app: iOS names its own client
+  /// ([GoogleClients.ios]); Android's Credential Manager asks for the web
+  /// (server) client and finds the Android client by package name and
+  /// signing-key SHA-1 in the same Google project. A key without its
+  /// Android client fails to start the sheet and falls back to the browser.
+  static bool get _nativeGoogle {
+    if (kIsWeb) return false;
+    return switch (defaultTargetPlatform) {
+      TargetPlatform.iOS => GoogleClients.ios.isNotEmpty,
+      TargetPlatform.android => GoogleClients.web.isNotEmpty,
+      _ => false,
+    };
+  }
+
+  /// `GoogleSignIn.initialize` runs once per process. Google writes the
+  /// value it is given into the ID token as is; the server compares the
+  /// SHA-256 of the raw nonce sent with the token against it. So Google
+  /// gets the hash and the server the raw value (as with Apple).
+  static Future<void>? _googleInit;
+  static String? _googleRawNonce;
+
+  static Future<void> _ensureGoogle() async {
+    final pending = _googleInit;
+    if (pending != null) return pending;
+    final random = Random.secure();
+    final raw = base64Url.encode([
+      for (var i = 0; i < 32; i++) random.nextInt(256),
+    ]);
+    final started = GoogleSignIn.instance.initialize(
+      // Android takes no client ID here, only the server one.
+      clientId: defaultTargetPlatform == TargetPlatform.iOS
+          ? GoogleClients.ios
+          : null,
+      serverClientId: GoogleClients.web,
+      nonce: sha256.convert(utf8.encode(raw)).toString(),
+    );
+    _googleInit = started;
+    try {
+      await started;
+      _googleRawNonce = raw;
+    } on Object {
+      _googleInit = null;
+      _googleRawNonce = null;
+      rethrow;
+    }
+  }
+
+  /// The in-app sheet. Null when it could not start at all, so the caller
+  /// falls back to the browser; closing it counts as done (no browser
+  /// opens right after the person said no).
+  Future<GoogleSignInOutcome?> _signInWithGoogleNatively() async {
+    final GoogleSignInAccount account;
+    try {
+      await _ensureGoogle();
+      if (!GoogleSignIn.instance.supportsAuthenticate()) return null;
+      account = await GoogleSignIn.instance.authenticate(
+        scopeHint: const ['email', 'profile'],
+      );
+    } on GoogleSignInException catch (e) {
+      return switch (e.code) {
+        GoogleSignInExceptionCode.canceled ||
+        GoogleSignInExceptionCode.interrupted => GoogleSignInOutcome.canceled,
+        _ => null,
+      };
+    }
+    final idToken = account.authentication.idToken;
+    if (idToken == null) {
+      throw const ChoirBackendException(
+        BackendProblem.unknown,
+        'Google returned no identity token',
+      );
+    }
+    // No access token on purpose (as in Rotori): the server would check it
+    // against the token's at_hash, and one fetched separately may not match.
+    await client.auth.signInWithIdToken(
+      provider: OAuthProvider.google,
+      idToken: idToken,
+      nonce: _googleRawNonce,
+    );
+    return GoogleSignInOutcome.signedIn;
+  }
+
+  @override
+  Future<void> signOut() => _call(() async {
+    if (_nativeGoogle && _googleInit != null) {
+      try {
+        // The next Google sign-in shows the account choice again.
+        await GoogleSignIn.instance.signOut();
+      } on Object {
+        // The server sign-out below still has to happen.
+      }
+    }
+    await client.auth.signOut();
+  });
 
   @override
   Future<void> deleteAccount() => _call(() async {
