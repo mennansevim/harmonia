@@ -1,5 +1,20 @@
 # Resonia — Current Roadmap
 
+**2026-12-02 — Orbs + paket birleşmesi, mod anahtarı Ayarlar'da (1.0.44+44):**
+Kullanıcı "birleştir" dedi. `uygulama-paketi-orbs` dalındaki commit'siz iş
+(`e664d84`, kaynak/test/doküman; tasarım dışa aktarımları ve geçici klasörler
+hariç) commit'lendi ve paket dalına birleştirildi (`214439f`). Orbs tasarımı
+esas alındı (Bugün panosu, Egzersizler alanları/arama, ritim sahnesi, yeni
+açılış, plan ekranında tek ana düğme); paket parçaları üstüne eklendi (Bugün
+"Başla" + teklif kartı, Egzersizler paket kartı / serbest pratik / başlatma
+kartı, ritimde tek desen + tempo sözcüğü). Ses eğitimi/Koro anahtarı ses
+modunda üstte görünmez; Ayarlar → "Uygulama modu"nda (kullanıcı isteği). Koro
+modunda üst çubuk kalır (koro seçici ve dönüş). Plan ekranında ders nefesten
+önce yazılır. Tam kapı **2424 + 10 skip, 0 düşen** (birleşme sonrası).
+Simülatörde kurulum → Bugün → Ayarlar → Koro geçişi görüldü. **Açık:**
+eski açılış kartı düzeltmesi orbs'un yeni açılışıyla düştü (yeni açılış büyük
+yazıda kontrol edilmedi); cihaz/sessiz mod/VoiceOver kontrolü yok.
+
 **2026-12-02 — iOS IPA 1.0.43+43 (paket dalı):** Kullanıcı "ipa" dedi ve
 kaynak olarak bu dalı seçti. `pubspec.yaml` 1.0.34+34 → 1.0.43+43 (ana
 checkout'taki `uygulama-paketi-orbs` 1.0.42+42'de). Kaynak `54d00b8` +

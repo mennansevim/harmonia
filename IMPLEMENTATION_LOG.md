@@ -1,5 +1,27 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-02 — Orbs birleşmesi ve mod anahtarının taşınması
+
+Kullanıcı: "birleştir"; mod anahtarı için "ekranın en tepesinde kalmasın".
+
+- Ana checkout `uygulama-paketi-orbs`: 132 değişmiş + 36 yeni kaynak/test
+  dosyası `e664d84` ile commit'lendi (design-exports, temp, build, node_modules,
+  .mcp.json, .agents/.claude/.github, png/pdf/svg hariç).
+- Paket dalına `git merge uygulama-paketi-orbs`: çakışmalar — belgeler (iki
+  taraf), pubspec (1.0.44+44), ritim ekranı (orbs sahnesi + tek desen/tempo),
+  onboarding (orbs tek ana düğme + paket öğrencisine ilk çalışma), home_shell
+  (orbs `_TodayBoard` + paket adımı, "Başla", `_PackageOffer`), koro_hub
+  (orbs dosyası + `freePractice`, `_PackageHome`, `PackageStartCard`),
+  `launch_splash.dart` orbs'ta silindiği için silindi. `Ic`'ye trendingDown,
+  arrowDownRight, circleX; `tapHaptic(context)`.
+- `home_shell.dart`: `showModeBar = choirMode`. `settings_tab.dart`:
+  `_ModeSwitch` ("Uygulama modu", `mode_voice`/`mode_choir`, seçince Ayarlar
+  kapanır). Testler (choir_screens, english_ui, accessibility_audit,
+  goal_onboarding) anahtarı Ayarlar'dan açacak şekilde güncellendi.
+- `onboarding_flow.dart`: dinleme hedeflerinde/paket gününde ders satırı önce,
+  nefes "Sonra".
+- Tam kapı 2424 + 10 skip, 0 düşen. Simülatör kontrolü yapıldı.
+
 ## 2026-12-02 — iOS IPA 1.0.43+43 (music-intro-package dalı)
 
 Kullanıcı: "ipa"; kaynak sorusunda "Bu daldan 1.0.43" seçti.

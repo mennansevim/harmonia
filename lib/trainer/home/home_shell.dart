@@ -204,7 +204,11 @@ class _HomeShellState extends State<HomeShell> {
         // In the choir mode the other tabs keep a compact row: the choir's
         // name with its picker and the profile button, without the switch.
         final firstTab = items.isEmpty || selected == 0;
-        final showModeBar = firstTab || choirMode;
+        // The voice mode shows no switch on top (user decision 2026-12-02):
+        // Today opens with the learner's day, and the switch lives in
+        // Settings ("Uygulama modu"). The choir mode keeps its bar, which
+        // also carries the choir picker and the way back.
+        final showModeBar = choirMode;
         if (_choirBuilt) {
           body = Column(
             children: [

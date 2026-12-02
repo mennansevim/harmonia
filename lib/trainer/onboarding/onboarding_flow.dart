@@ -1269,6 +1269,22 @@ class _ReadyState extends State<_Ready> {
     final level = ExperienceLevelInfo.fromId(store.answers['level']);
     // PKG-01: a package day's lesson is the package's first step.
     final pkg = store.packageInToday ? store.activePackage : null;
+    // Same order as today's route (todaySteps): listening goals and
+    // package days start with the lesson.
+    final lessonFirst =
+        route.lesson &&
+        route.breath &&
+        (goal == PracticeGoal.beginner ||
+            goal == PracticeGoal.ear ||
+            store.packageInToday);
+    final breathRow = (
+      Ic.wind,
+      lessonFirst ? tr('Sonra', 'Then') : tr('İlk adım', 'First step'),
+      tr(
+        'Nefes rehberi · ${route.breathSeconds ~/ 60} dk, mikrofonsuz',
+        'Breath guide · ${route.breathSeconds ~/ 60} min, no microphone',
+      ),
+    );
     final placementLeads =
         pkg == null && trainer != null && level == ExperienceLevel.experienced;
     final rows = [
@@ -1281,15 +1297,7 @@ class _ReadyState extends State<_Ready> {
           [for (final g in route.goals) g.title].join(' · '),
         ),
       if (level != null) (Ic.signal, tr('Seviye', 'Level'), level.title),
-      if (route.breath)
-        (
-          Ic.wind,
-          tr('İlk adım', 'First step'),
-          tr(
-            'Nefes rehberi · ${route.breathSeconds ~/ 60} dk, mikrofonsuz',
-            'Breath guide · ${route.breathSeconds ~/ 60} min, no microphone',
-          ),
-        ),
+      if (route.breath && !lessonFirst) breathRow,
       // PKG-01: a package day's lesson is the package, not a skill path.
       if (pkg != null)
         (
@@ -1299,6 +1307,9 @@ class _ReadyState extends State<_Ready> {
         )
       else if (trainer != null)
         (trainerIcon(trainer), tr('Ders', 'Lesson'), trainer.title),
+      // The lesson opens the day for listening goals (todaySteps): the
+      // breathing guide follows it.
+      if (route.breath && lessonFirst) breathRow,
       if (route.echoStep != null)
         (
           Ic.repeat,

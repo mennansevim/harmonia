@@ -277,7 +277,8 @@ void main() {
     // Nothing measured during onboarding.
     expect(store.koroRange, isNull);
     expect(store.part, isNull);
-    expect(find.text('Koro'), findsOneWidget);
+    // The voice/choir switch moved to Settings: Today opens without it.
+    expect(find.byKey(const Key('mode_choir')), findsNothing);
     expect(find.byKey(const Key('route_breath')), findsOneWidget);
     expect(find.byKey(const Key('route_lesson')), findsOneWidget);
     expect(find.byKey(const Key('route_voice')), findsOneWidget);
@@ -511,7 +512,8 @@ void main() {
     expect(find.byKey(const Key('route_pending')), findsNothing);
     // Active before, but they answered the old reminder step.
     expect(find.byKey(const Key('reminder_nudge')), findsNothing);
-    expect(find.text('Koro'), findsOneWidget);
+    // The voice/choir switch moved to Settings: Today opens without it.
+    expect(find.byKey(const Key('mode_choir')), findsNothing);
   });
 
   testWidgets('a run saved on the old focus step resumes at the goal and '

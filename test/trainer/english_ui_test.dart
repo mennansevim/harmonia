@@ -127,6 +127,16 @@ void main() {
     // switch sits on each mode's first tab only.
     expect(find.byKey(const Key('mode_choir')), findsNothing);
     await tapKey(tester, 'tab_0');
+    // The switch lives in Settings (behind the profile button, at the top).
+    tester
+        .state<ScrollableState>(find.byType(Scrollable).last)
+        .position
+        .jumpTo(0);
+    await tester.pump();
+    await tester.tap(
+      find.byKey(const Key('open_settings')).hitTestable().first,
+    );
+    await settle(tester);
     await tapKey(tester, 'mode_choir');
     expectEnglish(await wordingWithScroll(tester), 'choir mode');
     expect(find.text('Choir'), findsWidgets);
