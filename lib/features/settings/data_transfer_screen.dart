@@ -7,6 +7,7 @@ import '../../application/practice_preferences.dart';
 import '../../application/result_history.dart';
 import '../../domain/models/learner_profile.dart';
 import '../common/ui/resonia_ui.dart';
+import '../../trainer/ui/app_icons.dart';
 
 /// DATA-03 local part: copy an audio-free export to the clipboard, or add
 /// results from a pasted export. Nothing is sent anywhere by the app.
@@ -222,7 +223,7 @@ class _DataTransferScreenState extends State<DataTransferScreen> {
         ChunkyButton(
           key: const Key('export_copy'),
           onPressed: _busy ? null : _export,
-          icon: Icons.copy,
+          icon: Ic.copy,
           label: 'Panoya kopyala',
         ),
         if (_exportStatus != null)

@@ -150,6 +150,16 @@ Detector hedef frekans almaz; oktav adayını hedefe yaklaştırıp başarı yar
 
 Kayıt bütçesi 8–48 kHz/10 sn/512 frame; target bağımsız detector defaults sabit, version config dahil. Regular half-hop + gerekirse tek end-anchor (tail sıfır doldurulmaz/atlanmaz); counts duration weighted değil. Native worker bounded snapshot/tek active iş; UI'da DSP fallback yok. [Dart Isolate.run resmi sözleşmesi](https://api.dart.dev/dart-isolate/Isolate/run.html) incelendi. Browser desteklenmez; worker hard cancel yok. Session owner eski sonuçları epoch ile reddetmeden capture/UI'ya bağlanmaz. Mevcut öğrenci başarı rubriği/toleransları değiştirilmedi.
 
+**2026-11-25 ek notu:** Native worker artık tek işlik duraklatılmış isolate
+başlatır ve isteğe bağlı hard cancel sunar. Yerel kayıt laboratuvarı bunu
+silme, kesinti ve kapanışta kullanır; epoch koruması devam eder. Bu değişiklik
+diğer oturumların yaşam döngüsü veya fiziksel cihaz performansı için kabul
+kanıtı değildir.
+
+**2026-11-26 ek notu:** Deneysel tek ses oturumu da sahip olduğu worker'ı
+iptal, ses kesintisi ve kapanışta durdurur. Bu, puansız tanı sözleşmesini
+ve kayıt silme sırasını değiştirmez.
+
 ## ADR-021 — Kalibrasyon ve kayıt kalite kapısı skordan önce
 
 **Durum:** Kod/fake/widget testli (CAL-01); cihaz eşik doğrulaması (CAL-02) bekliyor  
@@ -586,3 +596,49 @@ bir eksenin alt becerisi ölçülmemişse eksen "bilinmiyor" kalır, iki alt
 becerinin ortalaması tek başına doğrulanmış başarı sayılmaz. Eksen eşlemesi
 eğitimci onayı almadı. AI açıklamaları backend üzerinden, ücretli API
 kullanıcı yetkisiyle açılır.
+
+## ADR-048 — Hata takibi Sentry; paywall menüde ve kilitli içerikte (Rotori düzeni)
+
+**Tarih:** 2026-11-22 · **Durum:** kabul (kullanıcı: "sentry olsun, paywall
+menüde olabilir ya da kilitli sesleri açmayı denerken", "karar verirken rotori
+uygulamasının dinamiklerinden örnek al"). Kod tamam; DSN ve satış kapalı.
+
+**Sentry:** Rotori `rotori-mobile` gibi: `SENTRY_DSN` verilmezse tamamen
+no-op; verilirse `sendDefaultPii=false`, ekran görüntüsü, UI ağacı ve dokunma
+breadcrumb'ları kapalı, `tracesSampleRate` build'den (varsayılan 0).
+Rotori'den farkı: kullanıcı kimliği bağlanmaz (13 yaş altı hesapsız
+kullanır), ağ breadcrumb'ları ve olaydaki `user`/`request` atılır. Ayar
+anahtarı yok (Rotori'de de yok); gizlilik sayfaları ve iOS
+`PrivacyInfo.xcprivacy` (CrashData, bağlı değil, izleme yok) güncellendi.
+
+**Paywall:** Rotori'nin premium sheet'i gibi: kilitli özelliğe dokununca alt
+sayfa; tek üyeliğin açtığı tüm avantajlar, dokunulan özellik en üstte;
+"Planları gör" üyelik ekranına gider (satın alma, geri yükleme, "henüz
+satışta değil" orada). Huni olayı `paywallViewed {feature, source}` (yerel,
+opt-in araştırma günlüğü). Menü girişi Ayarlar → Premium ve Plus. Tetikler:
+ders kilidi (`ProLockScreen`), koç kartı, melodi yankısında ücretsiz son
+seviyeden sonrası, ritim yankısı başlangıç seviyesi, deneme sınavı. "Kilitli
+sesler" bu kilitli içerik olarak yorumlandı.
+
+**Sınırlar:** `ProPlan.gateEnabled` ve `salesEnabled` kapalı: bugün kimse
+kilit veya paywall görmez. Ritim yankısı ekranı (eski `features/`) içinde
+seviye seçimi ayrıca kilitlenmedi; yalnız açılış seviyesi sınırlı. Sentry
+projesi/DSN kullanıcıda; gerçek olay gönderimi doğrulanmadı.
+
+## ADR-049 — Ritim ve Hafıza turları ölçüm olarak kaydedilir
+
+**Tarih:** 2026-11-22 · **Durum:** kabul (kullanıcı: "3 ok kaydedilsin").
+Kod henüz yok; egzersiz ekranları refactor'u ile birlikte yapılacak.
+
+Alkış ritmi, ritim yankısı (Ritim ekseni) ve melodi yankısı (Hafıza ekseni)
+turları "yalnız pratik" olmaktan çıkar; tur sonucu ortak `ExerciseResult`
+sözleşmesiyle, kaynağı `microphone` olarak kaydedilir ve Gelişim'deki 4 eksen
+özetine girer. ADR-047'deki "Ritim/Hafıza henüz ölçülmüyor" durumu bu kod
+gelince kalkar.
+
+**Sınırlar:** Yalnız geçerli, öğrenene ait mikrofon kanıtı (F1-RESULT-01
+kapısı) kayda girer; geçersiz/sessiz tur puan üretmez, null/status kalır.
+Tolerans ve rubrik yeni değer uydurmaz: bugünkü tur doğru/eşleşme oranı
+kullanılır, eşik değişikliği ayrı karar ister. Mikrofon onset/pitch doğruluğu
+cihazda doğrulanana kadar eksen etiketi "GÖSTERGE · cihazda doğrulanmadı"
+taşır; eksenler tek sayıda birleşmez.

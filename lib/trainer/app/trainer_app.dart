@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../app/app_services.dart';
 import '../../application/account_consent_controller.dart';
+import '../../application/coach_service.dart';
 import '../../application/practice_reminder.dart';
 import '../../application/premium_entitlement.dart';
 import '../../application/research_log.dart';
@@ -22,6 +23,7 @@ import '../../choir/online/supabase_choir_backend.dart';
 import '../../choir/online/supabase_choir_remote.dart';
 import '../../infrastructure/account/supabase_consent_backend.dart';
 import '../../infrastructure/audio/orphan_audio_cleaner.dart';
+import '../../infrastructure/coach/http_coach_gateway.dart';
 import '../../infrastructure/notifications/flutter_practice_reminder_platform.dart';
 import '../../infrastructure/purchases/purchase_service.dart'
     show storePlatformSupported;
@@ -30,10 +32,8 @@ import '../../infrastructure/storage/file_result_history.dart';
 import '../audio/trainer_audio.dart';
 import '../../domain/lang.dart';
 import '../home/home_shell.dart';
-import '../koro/range_test.dart';
 import '../onboarding/onboarding_flow.dart';
 import '../state/trainer_store.dart';
-import 'launch_splash.dart';
 import 'reminder_context.dart';
 import '../ui/kit.dart';
 import 'scope.dart';
@@ -58,12 +58,8 @@ class TrainerApp extends StatefulWidget {
     this.premium,
     this.consent,
     this.research,
-    this.launchSplash,
+    this.coach,
   });
-
-  /// The "Did you know?" launch screen. Defaults to on in the real app and
-  /// off when a test injects its own store.
-  final bool? launchSplash;
 
   final TrainerStore? store;
   final TrainerAudio? audio;
@@ -87,6 +83,9 @@ class TrainerApp extends StatefulWidget {
 
   /// Account age and parental consent (CONSENT-01); built with [online].
   final AccountConsentController? consent;
+
+  /// AI progress explanation (F4); built with [online]. Tests inject one.
+  final CoachService? coach;
 
   @override
   State<TrainerApp> createState() => _TrainerAppState();
@@ -139,6 +138,23 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
       widget.premium ??
       (widget.store == null && OnlineConfig.enabled && storePlatformSupported
           ? PremiumEntitlement.supabase(Supabase.instance.client)
+          : null);
+  late final CoachService? _coach =
+      widget.coach ??
+      (widget.store == null && OnlineConfig.enabled
+          ? CoachService(
+              gateway: GatedCoachGateway(
+                HttpCoachGateway(
+                  functionsUrl: Uri.parse('${OnlineConfig.url}/functions/v1'),
+                  apiKey: OnlineConfig.key,
+                  accessToken: () async =>
+                      Supabase.instance.client.auth.currentSession?.accessToken,
+                ),
+                // Only a settled adult account or a minor with a parent's
+                // confirmation; signed out never asks.
+                allowed: () => _consent?.gate == ConsentGate.allowed,
+              ),
+            )
           : null);
   late final ResearchLog _research =
       widget.research ??
@@ -211,7 +227,6 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
 
   String? _language;
   VoidCallback? _unwatch;
-  late bool _splash = widget.launchSplash ?? widget.store == null;
 
   /// Local day the screens were last built for.
   late String _day;
@@ -326,11 +341,7 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final nav = _navigator.currentState;
       if (nav == null) return;
-      if (exit == ObExit.range) {
-        nav.push<void>(
-          MaterialPageRoute<void>(builder: (_) => const RangeTestScreen()),
-        );
-      } else if (exit == ObExit.placement) {
+      if (exit == ObExit.placement) {
         beginPlacement(_store, nav);
       } else {
         beginTodayRoute(_store, nav);
@@ -348,6 +359,7 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
     purgeTempAudio:
         widget.purgeTempAudio ??
         OrphanAudioCleaner(getTemporaryDirectory).purge,
+    coach: _coach,
     liveAudio: widget.liveAudio,
     child: AppServices(
       history: _history,
@@ -385,24 +397,10 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
             home: ListenableBuilder(
               listenable: _store,
               builder: (context, _) {
-                if (_splash) {
-                  return LaunchSplash(
-                    onDone: () => setState(() => _splash = false),
-                  );
-                }
                 if (!_store.loaded) {
-                  // Same cream as the native launch screen: no white flash
-                  // between the two.
-                  return Scaffold(
-                    backgroundColor: TC.canvas,
-                    body: Center(
-                      child: Image.asset(
-                        LaunchSplash.stillAsset,
-                        width: LaunchSplash.birdSize,
-                        height: LaunchSplash.birdSize,
-                      ),
-                    ),
-                  );
+                  // Same plain canvas as the native launch screen (no mascot):
+                  // the welcome's word intro is the first thing drawn.
+                  return Scaffold(backgroundColor: TC.canvas);
                 }
                 if (_store.loadFailed) {
                   return StoreRecoveryScreen(

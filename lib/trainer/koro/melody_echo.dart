@@ -1,9 +1,13 @@
 import 'dart:async';
+import '../domain/skill_axes.dart';
+import '../domain/pro_plan.dart';
+import '../settings/premium_sheet.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../application/koro_round_history.dart';
 import '../../application/melody_session.dart';
 import '../../application/single_tone_session.dart';
 import '../../domain/audio/audio_capture.dart';
@@ -11,13 +15,15 @@ import '../../domain/audio/live_pitch_tracker.dart';
 import '../../domain/audio/pitch_sequence_alignment.dart';
 import '../../domain/audio/recording_pitch_analyzer.dart';
 import '../../domain/lang.dart';
+import '../../domain/models/exercise.dart';
+import '../../domain/models/koro_round_result.dart';
 import '../../infrastructure/audio/isolate_recording_pitch_worker.dart';
 import '../../infrastructure/audio/synthetic_melody_backend.dart';
 import '../app/scope.dart';
 import '../audio/trainer_audio.dart';
 import '../domain/music.dart';
 import '../domain/trainers.dart';
-import '../ui/first_time_tip.dart';
+import '../ui/exercise_header.dart';
 import '../ui/kit.dart';
 import '../ui/motion.dart';
 import '../ui/round_streak.dart';
@@ -29,7 +35,8 @@ import 'your_turn.dart';
 /// Melody echo: the reference plays first (notes light up), then the
 /// microphone listens, then both shapes are compared note by note. A whole
 /// melody matched by the existing exact sequence check moves to the next
-/// level. Practice progress only; nothing reaches XP, mastery or history.
+/// level. It never reaches XP or mastery; eligible microphone rounds enter
+/// shared history as device-unverified indicators with no overall score.
 class MelodyEchoScreen extends StatefulWidget {
   const MelodyEchoScreen({
     super.key,
@@ -85,11 +92,18 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
   );
   final Stopwatch _phaseClock = Stopwatch();
   MelodySessionController? _session;
+
+  /// The open backend's kept take, for "listen to your take" (practice
+  /// listening only; never analysed again or stored).
+  ReplayableTakeSource? _takes;
   Future<void>? _closing;
   SingleToneSessionPhase? _seenPhase;
   EchoMelody? _melody;
   List<int> _notes = const [];
   int _level = 0;
+
+  /// The Premium sheet already shown in this visit.
+  bool _sheetShown = false;
   bool _started = false;
   bool _counted = false;
   final RoundStreak _streak = RoundStreak();
@@ -136,7 +150,7 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
     super.didChangeDependencies();
     if (_melody == null) {
       final store = TrainerScope.read(context).store;
-      _level = store.melodyEchoLevel.clamp(0, echoLevels.length - 1);
+      _level = store.melodyEchoLevel.clamp(0, store.playableMelodyLevel);
       _pick();
     }
   }
@@ -166,6 +180,7 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
     WidgetsBinding.instance.removeObserver(this);
     _tick.dispose();
     _live?.cancel();
+    unawaited(_tracker.close());
     final s = _session;
     s?.removeListener(_changed);
     s?.dispose();
@@ -193,6 +208,7 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
   void _retire() {
     final old = _session;
     _session = null;
+    _takes = null;
     _live?.cancel();
     _live = null;
     if (old == null) return;
@@ -210,6 +226,9 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
     final backend =
         widget.backendFactory?.call(reference) ??
         SyntheticMelodyBackend.mobile(reference);
+    _takes = backend is ReplayableTakeSource
+        ? backend as ReplayableTakeSource
+        : null;
     if (backend case final LiveSampleSource live) {
       _live = live.liveSamples.listen(
         (chunk) => _tracker.add(chunk, live.liveSampleRateHz),
@@ -252,10 +271,42 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
         !outcome.needsRetry &&
         outcome.alignment != null) {
       _reported = true;
-      _streak.record(_passed(outcome));
-      widget.onRoundFinished?.call();
+      if (outcome.isProgressEligible) {
+        _streak.record(_passed(outcome));
+        widget.onRoundFinished?.call();
+        final id = newKoroRoundId();
+        unawaited(
+          recordKoroRound(
+            TrainerScope.read(context).history,
+            KoroRoundResult.melody(
+              sessionId: id,
+              exerciseId: 'melody-echo-${_melody!.id}',
+              contentVersion: outcome.reference.contentVersion,
+              difficulty: _level + 1,
+              referenceNotes: outcome.reference.frequenciesHz.length,
+              referencePlays: outcome.referencePlays,
+              alignment: outcome.alignment!,
+              provenance: outcome.segments!.provenance,
+              createdAt: DateTime.now().toUtc(),
+              mode: widget.examMode
+                  ? ExerciseMode.recallExam
+                  : ExerciseMode.choirPractice,
+            ),
+            attemptId: id,
+          ),
+        );
+        // ADR-049: the learner's own microphone round feeds the Hafıza axis.
+        if (_ratio(outcome) case final ratio?) {
+          TrainerScope.read(
+            context,
+          ).store.recordMicRound(SkillAxis.memory, ratio);
+        }
+      }
     }
-    if (outcome != null && !_counted && _passed(outcome)) {
+    if (outcome != null &&
+        !_counted &&
+        outcome.isProgressEligible &&
+        _passed(outcome)) {
       _counted = true;
       final store = TrainerScope.read(context).store;
       if (_level + 1 > store.melodyEchoLevel &&
@@ -278,9 +329,11 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
   Future<void> _go() async {
     // A study playback must never be heard by the microphone.
     await TrainerScope.read(context).audio.stop();
+    await _takes?.stopTake();
     if (!mounted) return;
     final s = _session ?? await _open();
     if (!mounted || !s.canStart) return;
+    _takes?.forgetTake();
     setState(() {
       _started = true;
       _counted = false;
@@ -292,6 +345,8 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
         s.outcome?.retryReason == SessionRetryReason.calibrationRequired;
     if (stale) {
       await s.calibrate();
+      // The calibration read is room noise, not a take.
+      _takes?.forgetTake();
       if (!mounted || _session != s || s.calibration?.isUsable != true) {
         return;
       }
@@ -331,8 +386,22 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
   void _another() {
     _retire();
     final store = TrainerScope.read(context).store;
+    // A reached level past the free ones stays saved; without Premium the
+    // learner keeps playing the last free level and sees the sheet once.
+    if (store.melodyEchoLevel > store.playableMelodyLevel &&
+        _level == store.playableMelodyLevel &&
+        !_sheetShown) {
+      _sheetShown = true;
+      unawaited(
+        showPremiumSheet(
+          context,
+          lead: ProFeature.melodyEcho,
+          source: 'melody_echo',
+        ),
+      );
+    }
     setState(() {
-      _level = store.melodyEchoLevel.clamp(0, echoLevels.length - 1);
+      _level = store.melodyEchoLevel.clamp(0, store.playableMelodyLevel);
       _pick();
     });
     unawaited(_go());
@@ -355,7 +424,53 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
       body: SafeArea(
         child: Column(
           children: [
-            TopBar(title: tr('Ezgi tekrarı', 'Melody echo')),
+            ExerciseHeader(
+              title: tr('Ezgi tekrarı', 'Melody echo'),
+              category: tr('Koro · Ezgi', 'Choir · Melody'),
+              progress: (_level + 1) / echoLevels.length,
+              progressColor: TC.koro,
+              onInfo: () => showExerciseInfoSheet(
+                context,
+                title: tr('Bu egzersiz hakkında', 'About this exercise'),
+                paragraphs: [
+                  tr(
+                    'Taslak içerik: ezgiler ve geçme ölçütü eğitimci onayı bekliyor.',
+                    'Draft content: the melodies and pass criterion await educator approval.',
+                  ),
+                  tr(
+                    'Önce ezgiyi dinle, sonra notaları aynı sırayla söyle. Mikrofon yalnız sıra sende iken açılır.',
+                    'Listen to the melody first, then sing the notes in the same order. The microphone opens only on your turn.',
+                  ),
+                  tr(
+                    'Sonuç, notaların sırasını karşılaştıran cihaz-doğrulanmamış bir göstergedir; genel puan, XP veya ustalık üretmez.',
+                    'The result is a device-unverified indicator that compares note order; it produces no overall score, XP, or mastery.',
+                  ),
+                ],
+              ),
+              chips: [
+                ExerciseChip(
+                  tr(
+                    'SEVİYE ${_level + 1}/${echoLevels.length} · ${echoLevels[_level].title.toUpperCase()}',
+                    'LEVEL ${_level + 1}/${echoLevels.length} · ${echoLevels[_level].title.toUpperCase()}',
+                  ),
+                  key: const Key('echo_level_chip'),
+                ),
+                ExerciseChip(
+                  tr('Taslak', 'Draft'),
+                  key: const Key('echo_draft_label'),
+                  warn: true,
+                ),
+                if (outcome != null && _streak.active && _passed(outcome))
+                  PopIn(
+                    key: ValueKey('echo_streak_${_streak.count}'),
+                    child: StreakChip(
+                      key: const Key('echo_streak'),
+                      count: _streak.count,
+                      percent: ratioPercent(_ratio(outcome)!),
+                    ),
+                  ),
+              ],
+            ),
             Expanded(
               child: FitOrScroll(
                 child: Padding(
@@ -364,111 +479,83 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
                     animation: _tick,
                     builder: (context, _) => Column(
                       children: [
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 8,
-                          runSpacing: 6,
-                          children: [
-                            Tag(
-                              tr(
-                                'SEVİYE ${_level + 1}/${echoLevels.length} · ${echoLevels[_level].title.toUpperCase()}',
-                                'LEVEL ${_level + 1}/${echoLevels.length} · ${echoLevels[_level].title.toUpperCase()}',
+                        AppCard(
+                          key: const Key('echo_stage'),
+                          radius: 24,
+                          padding: const EdgeInsets.fromLTRB(14, 16, 14, 18),
+                          child: Column(
+                            children: [
+                              Text(
+                                _melody!.name,
+                                key: const Key('echo_melody'),
+                                style: TT.h2,
                               ),
-                              color: TC.koro,
-                            ),
-                            // DESIGN-23b: the compact streak pill, as in
-                            // the quiz and clap rhythm.
-                            if (outcome != null &&
-                                _streak.active &&
-                                _passed(outcome))
-                              PopIn(
-                                key: ValueKey('echo_streak_${_streak.count}'),
-                                child: StreakChip(
-                                  key: const Key('echo_streak'),
-                                  count: _streak.count,
-                                  percent: ratioPercent(_ratio(outcome)!),
+                              const SizedBox(height: 22),
+                              _EchoGraph(
+                                notes: _notes,
+                                notation: notation,
+                                active:
+                                    phase ==
+                                        SingleToneSessionPhase.referencePlaying
+                                    ? _activeNote()
+                                    : null,
+                                revealed: switch (phase) {
+                                  SingleToneSessionPhase.referencePlaying =>
+                                    math.min(
+                                      _notes.length,
+                                      _phaseClock.elapsedMilliseconds ~/
+                                              _slotMs +
+                                          1,
+                                    ),
+                                  SingleToneSessionPhase.preparing => 0,
+                                  _ => _notes.length,
+                                },
+                                trace: _trace,
+                                verdicts: outcome == null
+                                    ? null
+                                    : _verdicts(outcome),
+                              ),
+                              const SizedBox(height: 22),
+                              if (phase ==
+                                  SingleToneSessionPhase.responding) ...[
+                                YourTurnCue(
+                                  action: tr('Söyle!', 'Sing!'),
+                                  detail: tr(
+                                    'Aynı sırayla · susunca kendiliğinden biter',
+                                    'Same order · ends when you stop',
+                                  ),
                                 ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          _melody!.name,
-                          key: const Key('echo_melody'),
-                          style: TT.h2,
-                        ),
-                        const SizedBox(height: 22),
-                        _EchoGraph(
-                          notes: _notes,
-                          notation: notation,
-                          active:
-                              phase == SingleToneSessionPhase.referencePlaying
-                              ? _activeNote()
-                              : null,
-                          revealed: switch (phase) {
-                            SingleToneSessionPhase.referencePlaying => math.min(
-                              _notes.length,
-                              _phaseClock.elapsedMilliseconds ~/ _slotMs + 1,
-                            ),
-                            SingleToneSessionPhase.preparing => 0,
-                            _ => _notes.length,
-                          },
-                          trace: _trace,
-                          verdicts: outcome == null ? null : _verdicts(outcome),
-                        ),
-                        const SizedBox(height: 22),
-                        if (phase == SingleToneSessionPhase.responding) ...[
-                          YourTurnCue(
-                            action: tr('Söyle!', 'Sing!'),
-                            detail: tr(
-                              'Aynı sırayla · susunca kendiliğinden biter',
-                              'Same order · ends when you stop',
-                            ),
+                                const SizedBox(height: 14),
+                                ProgressBar(
+                                  value:
+                                      (_phaseClock.elapsedMilliseconds /
+                                              _windowFor(
+                                                _notes.length,
+                                              ).inMilliseconds)
+                                          .clamp(0.0, 1.0),
+                                  color: TC.koro,
+                                  height: 10,
+                                ),
+                              ] else ...[
+                                Semantics(
+                                  liveRegion: true,
+                                  child: Text(
+                                    _title(phase, outcome, calibrationFailed),
+                                    key: const Key('echo_status'),
+                                    textAlign: TextAlign.center,
+                                    style: TT.h3,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  _subtitle(phase, outcome, calibrationFailed),
+                                  textAlign: TextAlign.center,
+                                  style: TT.small,
+                                ),
+                              ],
+                            ],
                           ),
-                          const SizedBox(height: 14),
-                          ProgressBar(
-                            value:
-                                (_phaseClock.elapsedMilliseconds /
-                                        _windowFor(
-                                          _notes.length,
-                                        ).inMilliseconds)
-                                    .clamp(0.0, 1.0),
-                            color: TC.koro,
-                            height: 10,
-                          ),
-                        ] else ...[
-                          Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              _title(phase, outcome, calibrationFailed),
-                              key: const Key('echo_status'),
-                              textAlign: TextAlign.center,
-                              style: TT.h3,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          // The idle how-to is shown once, in a "Biliyor
-                          // musunuz?" box; live phase lines stay as text.
-                          if (phase == SingleToneSessionPhase.idle &&
-                              outcome == null &&
-                              !calibrationFailed)
-                            FirstTimeTip(
-                              id: 'echo',
-                              padding: const EdgeInsets.only(top: 4),
-                              text: _subtitle(
-                                phase,
-                                outcome,
-                                calibrationFailed,
-                              ),
-                            )
-                          else
-                            Text(
-                              _subtitle(phase, outcome, calibrationFailed),
-                              textAlign: TextAlign.center,
-                              style: TT.small,
-                            ),
-                        ],
+                        ),
                         if (outcome != null) ..._comparison(outcome),
                       ],
                     ),
@@ -564,6 +651,13 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
       }
       if (_passed(outcome)) {
         final store = TrainerScope.of(context).store;
+        if (store.melodyEchoLevel > store.playableMelodyLevel &&
+            _level == store.playableMelodyLevel) {
+          return tr(
+            'Sonraki seviye Premium’da; bu seviyede yeni ezgilerle devam edebilirsin.',
+            'The next level is in Premium; you can keep going here with new melodies.',
+          );
+        }
         return store.melodyEchoLevel > _level
             ? tr(
                 'Seviye ${store.melodyEchoLevel + 1} açıldı.',
@@ -667,8 +761,25 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
     }
     final ready = s == null || s.canStart;
     if (!ready) return const [];
-    return [..._roundButtons(s, outcome), ..._slowLink()];
+    return [
+      ..._roundButtons(s, outcome),
+      ..._listenBackLink(outcome),
+      ..._slowLink(),
+    ];
   }
+
+  /// After a finished round with a kept take: hear yourself back. Practice
+  /// listening only, hidden on the exam route.
+  List<Widget> _listenBackLink(MelodySessionOutcome? outcome) =>
+      widget.examMode || outcome == null || _takes?.lastTake == null
+      ? const []
+      : [
+          TextLink(
+            tr('Kaydını dinle', 'Listen to your take'),
+            key: const Key('echo_listen_back'),
+            onTap: () => unawaited(_takes?.playTake()),
+          ),
+        ];
 
   /// Study aid only off the exam route; a measured round never uses it.
   List<Widget> _slowLink() => widget.examMode || _notes.isEmpty

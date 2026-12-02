@@ -1,3 +1,4 @@
+import '../../app/theme/resonia_theme.dart';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -143,7 +144,7 @@ class _MascotClipViewState extends State<MascotClipView>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    _reduce = ResoniaMotion.reduced(context);
     // Load only now: [_reduce] must be known before deciding to animate
     // (with a cached first frame, _load() used to run before it was set and
     // the clip played under Reduce Motion).

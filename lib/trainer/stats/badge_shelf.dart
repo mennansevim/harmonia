@@ -25,6 +25,8 @@ BadgeEvidence badgeEvidenceOf(TrainerStore store, {bool partSolo = false}) =>
       echoLevel: store.melodyEchoLevel,
       clapLevel: store.clapLevel,
       partSolo: partSolo,
+      rangePodium: store.rangeBestPlace != null,
+      rangeNoteMedal: store.rangeNoteMedal,
     );
 
 String badgeTitle(PracticeBadge b) => switch (b) {
@@ -35,6 +37,7 @@ String badgeTitle(PracticeBadge b) => switch (b) {
   PracticeBadge.streak100 => tr('100 gün üst üste', '100 days in a row'),
   PracticeBadge.days10 => tr('10 çalışma günü', '10 practice days'),
   PracticeBadge.days50 => tr('50 çalışma günü', '50 practice days'),
+  PracticeBadge.days100 => tr('100 çalışma günü', '100 practice days'),
   PracticeBadge.lesson1 => tr('İlk ders', 'First lesson'),
   PracticeBadge.lessons10 => tr('10 ders', '10 lessons'),
   PracticeBadge.rangeMeasured => tr('Aralığını ölçtün', 'Range measured'),
@@ -50,6 +53,14 @@ String badgeTitle(PracticeBadge b) => switch (b) {
     'Partini tek başına çalıştın',
     'Practised your part alone',
   ),
+  PracticeBadge.rangePodium => tr(
+    'Koro aralık tablosunda ilk 3',
+    'Top 3 on the choir range board',
+  ),
+  PracticeBadge.rangeNoteMedal => tr(
+    'Korunun en tiz ya da en pes sesi',
+    'Choir\'s highest or lowest note',
+  ),
 };
 
 IconData badgeIcon(PracticeBadge b) => switch (b) {
@@ -58,12 +69,16 @@ IconData badgeIcon(PracticeBadge b) => switch (b) {
   PracticeBadge.streak14 ||
   PracticeBadge.streak30 ||
   PracticeBadge.streak100 => Ic.flame,
-  PracticeBadge.days10 || PracticeBadge.days50 => Ic.calendarDays,
+  PracticeBadge.days10 ||
+  PracticeBadge.days50 ||
+  PracticeBadge.days100 => Ic.calendarDays,
   PracticeBadge.lesson1 || PracticeBadge.lessons10 => Ic.bookOpen,
   PracticeBadge.rangeMeasured => Ic.moveVertical,
   PracticeBadge.echo3 => Ic.music2,
   PracticeBadge.clap3 => Ic.handMetal,
   PracticeBadge.partSolo => Ic.users,
+  PracticeBadge.rangePodium => Ic.trophy,
+  PracticeBadge.rangeNoteMedal => Ic.medal,
 };
 
 /// The text that goes with a shared badge: what was done, no personal data.
@@ -178,14 +193,6 @@ class BadgeShelf extends StatelessWidget {
                 caption: tr('Sıradaki hedef', 'Next goal'),
               ),
           ],
-        ),
-        const SizedBox(height: 8),
-        Text(
-          tr(
-            'Rozetler çalışma düzenini kutlar.',
-            'Badges celebrate steady practice.',
-          ),
-          style: TT.small,
         ),
       ],
     );

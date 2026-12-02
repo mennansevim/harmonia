@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../app/theme/resonia_theme.dart';
 import '../../application/single_tone_session.dart';
 import '../../domain/audio/pitch_deviation.dart';
 import '../../domain/models/measurement_provenance.dart';
@@ -471,7 +472,7 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
             ),
             Expanded(
               child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 220),
+                duration: ResoniaMotion.quick,
                 child: KeyedSubtree(
                   key: ValueKey('$_step-$_page'),
                   child: body,
@@ -557,103 +558,112 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
     final steps = s.notes != null;
     const stepIcons = [Ic.headphones, Ic.mic, Ic.target];
     const pointIcons = [Ic.lightbulb, Ic.ear, Ic.sparkles, Ic.route];
+    // DESIGN-40: an open page, not a stack of cards. Dots say where the
+    // learner is, the helper and a large title lead, the points follow as
+    // one grouped list (numbered only when they are steps in order).
+    final bird = mascotEnabled(context);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+      padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
       children: [
         PageDots(count: _pageCount, index: _page),
-        const SizedBox(height: 14),
-        LessonHero(
-          eyebrow: tr(
-            'BAŞLARKEN · ${_page + 1} / $_pageCount',
-            'GETTING STARTED · ${_page + 1} / $_pageCount',
-          ),
-          title: s.title,
-          body: s.body,
-          mascot: _page == 0 ? MascotState.reading : MascotState.listening,
+        const SizedBox(height: 22),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(child: Text(s.title, style: TT.serifTitle)),
+            if (bird) ...[
+              const SizedBox(width: 12),
+              MascotView(
+                _page == 0 ? MascotState.reading : MascotState.listening,
+                size: 80,
+              ),
+            ],
+          ],
         ),
-        const SizedBox(height: 18),
-        Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 10),
-          child: Text(
-            steps
-                ? tr('ÜÇ ADIMDA ÇALIŞIRSIN', 'YOU WORK IN THREE STEPS')
-                : tr('BİLMEN GEREKENLER', 'GOOD TO KNOW'),
-            style: TT.caps,
-          ),
+        const SizedBox(height: 12),
+        Text(
+          s.body,
+          style: TT.body.copyWith(color: TC.body, fontSize: 16, height: 1.5),
         ),
-        for (final (i, text) in s.bullets.indexed)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: AppCard(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-              child: Row(
-                children: [
-                  Stack(
-                    clipBehavior: Clip.none,
+        const SizedBox(height: 24),
+        AppCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: Column(
+            children: [
+              for (final (i, text) in s.bullets.indexed) ...[
+                if (i > 0) Divider(height: 1, thickness: 1, color: TC.line),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      TintIcon(
-                        steps
-                            ? stepIcons[i % stepIcons.length]
-                            : pointIcons[i % pointIcons.length],
-                        tint: i,
-                        size: 44,
-                      ),
                       if (steps)
-                        Positioned(
-                          right: -5,
-                          top: -5,
-                          child: ExcludeSemantics(
-                            child: Container(
-                              width: 20,
-                              height: 20,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: TC.sun,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Text(
-                                '${i + 1}',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  color: TC.onSun,
-                                ),
+                        ExcludeSemantics(
+                          child: Container(
+                            width: 28,
+                            height: 28,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: color,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Text(
+                              '${i + 1}',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                color: TC.canvas,
                               ),
                             ),
                           ),
+                        )
+                      else
+                        Icon(
+                          pointIcons[i % pointIcons.length],
+                          size: 22,
+                          color: color,
                         ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            highlighted(
+                              text,
+                              s.highlight,
+                              color,
+                              style: steps
+                                  ? TT.title.copyWith(fontSize: 16)
+                                  : TextStyle(
+                                      fontSize: 15,
+                                      color: TC.ink,
+                                      height: 1.45,
+                                    ),
+                            ),
+                            if (steps && i < s.notes!.length) ...[
+                              const SizedBox(height: 3),
+                              Text(s.notes![i], style: TT.small),
+                            ],
+                          ],
+                        ),
+                      ),
+                      if (steps) ...[
+                        const SizedBox(width: 8),
+                        Icon(
+                          stepIcons[i % stepIcons.length],
+                          size: 18,
+                          color: TC.faint,
+                        ),
+                      ],
                     ],
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        highlighted(
-                          text,
-                          s.highlight,
-                          color,
-                          style: steps
-                              ? TT.title.copyWith(fontSize: 16)
-                              : TextStyle(
-                                  fontSize: 15,
-                                  color: TC.ink,
-                                  height: 1.4,
-                                ),
-                        ),
-                        if (steps && i < s.notes!.length) ...[
-                          const SizedBox(height: 3),
-                          Text(s.notes![i], style: TT.small),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
+                ),
+              ],
+            ],
           ),
+        ),
         if (steps) ...[
-          const SizedBox(height: 6),
+          const SizedBox(height: 14),
           TipRow(
             tr(
               'Bildiğin notaları ara duraklarda atlayabilirsin.',
@@ -844,162 +854,15 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
     ],
   );
 
-  String _singPhaseLabel(TrainerPitchSingSession session) =>
-      switch (session.phase) {
-        SingleToneSessionPhase.idle =>
-          session.calibration?.isUsable == true
-              ? tr(
-                  'Hazır · referansı dinleyip söyleyebilirsin',
-                  'Ready · listen to the reference, then sing',
-                )
-              : tr(
-                  'Önce birkaç saniye sessiz kalıp ortamı ölç',
-                  'First stay quiet for a few seconds to measure the room',
-                ),
-        SingleToneSessionPhase.calibrating => tr(
-          'Ortam sesi ölçülüyor…',
-          'Measuring the room…',
-        ),
-        SingleToneSessionPhase.preparing => tr(
-          'Mikrofon hazırlanıyor…',
-          'Preparing the microphone…',
-        ),
-        SingleToneSessionPhase.referencePlaying => tr(
-          'Dinle · henüz söyleme',
-          'Listen · do not sing yet',
-        ),
-        SingleToneSessionPhase.waiting => tr('Hazırlan…', 'Get ready…'),
-        SingleToneSessionPhase.responding => tr('Şimdi söyle', 'Sing now'),
-        SingleToneSessionPhase.assessing => tr(
-          'Kayıt kalitesi kontrol ediliyor…',
-          'Checking the recording quality…',
-        ),
-        SingleToneSessionPhase.analyzing => tr(
-          'Ses adayı inceleniyor…',
-          'Examining the pitch candidate…',
-        ),
-        SingleToneSessionPhase.finished => _singOutcomeLabel(session),
-        SingleToneSessionPhase.closed => tr('Oturum kapandı', 'Session closed'),
-      };
-
-  String _singOutcomeLabel(TrainerPitchSingSession session) {
-    final outcome = session.diagnosticOutcome;
-    if (outcome == null) {
-      return tr('Yeni bir deneme yapabilirsin', 'You can try again');
-    }
-    if (outcome.needsRetry) {
-      return switch (outcome.retryReason!) {
-        SessionRetryReason.calibrationRequired => tr(
-          'Ortam ölçümünü yenile',
-          'Measure the room again',
-        ),
-        SessionRetryReason.permissionDenied => tr(
-          'Mikrofon izni verilmedi · istersen bu adımı geç',
-          'Microphone permission not given · skip this step if you like',
-        ),
-        SessionRetryReason.routeUnsupported => tr(
-          'Bu ses yolu ölçüm için uygun değil · kulaklıkla tekrar dene',
-          'This audio route cannot be measured · try again with headphones',
-        ),
-        SessionRetryReason.interrupted => tr(
-          'Deneme kesildi · sonuç sayılmadı',
-          'The attempt was interrupted · not counted',
-        ),
-        SessionRetryReason.captureFailed => tr(
-          'Kayıt alınamadı · sonuç sayılmadı',
-          'Nothing was recorded · not counted',
-        ),
-        SessionRetryReason.quality => tr(
-          'Ses yeterince ayrışmadı · sonuç sayılmadı',
-          'The voice was not clear enough · not counted',
-        ),
-        SessionRetryReason.analysisFailed => tr(
-          'Ses analizi tamamlanamadı · sonuç sayılmadı',
-          'The analysis could not finish · not counted',
-        ),
-      };
-    }
-    final deviation = outcome.deviation;
-    if (deviation == null) {
-      return tr(
-        'Kararlı bir ses adayı bulunamadı',
-        'No steady pitch candidate was found',
-      );
-    }
-    final cents = deviation.absoluteCents.round();
-    final sign = cents > 0 ? '+' : '';
-    // A wrong octave is never shown as near the target.
-    if (deviation.octaveOffset != 0) {
-      final up = deviation.octaveOffset > 0;
-      return tr(
-        'Tanısal fark: $sign$cents sent · ${up ? 'oktav tiz' : 'oktav pes'}, '
-            'hedef perde değil · puan değil',
-        'Diagnostic difference: $sign$cents cents · ${up ? 'octave high' : 'octave low'}, '
-            'not the target pitch · not a score',
-      );
-    }
-    return tr(
-      'Tanısal fark: $sign$cents sent · puan değil',
-      'Diagnostic difference: $sign$cents cents · not a score',
-    );
-  }
-
-  String _sourceLabel(MeasurementSource source) => switch (source) {
-    MeasurementSource.microphone => tr(
-      'Mikrofon kaydı',
-      'Microphone recording',
-    ),
-    MeasurementSource.mock => tr('Test kaynağı', 'Test source'),
-    MeasurementSource.synthetic => tr('Sentetik kaynak', 'Synthetic source'),
-    MeasurementSource.touch => tr('Dokunma', 'Touch'),
-    MeasurementSource.unverified => tr(
-      'Doğrulanmamış kaynak',
-      'Unverified source',
-    ),
-  };
-
-  bool _singActive(TrainerPitchSingSession session) => const {
-    SingleToneSessionPhase.calibrating,
-    SingleToneSessionPhase.preparing,
-    SingleToneSessionPhase.referencePlaying,
-    SingleToneSessionPhase.waiting,
-    SingleToneSessionPhase.responding,
-    SingleToneSessionPhase.assessing,
-    SingleToneSessionPhase.analyzing,
-  }.contains(session.phase);
-
-  /// Deviation scale plus, when there are enough pitched frames, the pitch
-  /// trace against the target line. Display only; nothing is stored.
-  Widget _singResult(
-    SingleToneSessionOutcome outcome,
-    double targetHz,
-    Color color,
-  ) {
-    final evidence = outcome.evidence;
-    final points = evidence == null
-        ? const <SingTracePoint>[]
-        : singTracePoints(evidence, targetHz);
-    final scale = SingDeviationScale(deviation: outcome.deviation!);
-    if (points.length < 2) return scale;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        scale,
-        const SizedBox(height: 10),
-        SingTraceChart(points: points, color: color),
-      ],
-    );
-  }
-
   Widget _pitchDiagnostic(String item) {
     final session = _singItem == item ? _singSession : null;
-    final active = session != null && _singActive(session);
+    final active = session != null && singAttemptActive(session);
     final calibrated = session?.calibration?.isUsable == true;
     final outcome = session?.diagnosticOutcome;
     final String status;
     final String statusSemantics;
     if (session != null) {
-      status = statusSemantics = _singPhaseLabel(session);
+      status = statusSemantics = singPhaseLabel(session);
     } else if (_singUnavailable) {
       status = tr(
         'Ses kontrolü bu cihazda başlatılamadı · istersen adımı geç',
@@ -1032,13 +895,13 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
       result: outcome != null && !active
           ? outcome.needsRetry || outcome.deviation == null
                 ? const SingNotCounted()
-                : _singResult(outcome, session!.target.frequencyHz, color)
+                : singResultView(outcome, session!.target.frequencyHz, color)
           : null,
       source: outcome?.evidence == null
           ? null
           : tr(
-              'Kaynak: ${_sourceLabel(outcome!.evidence!.provenance.source)}',
-              'Source: ${_sourceLabel(outcome.evidence!.provenance.source)}',
+              'Kaynak: ${singSourceLabel(outcome!.evidence!.provenance.source)}',
+              'Source: ${singSourceLabel(outcome.evidence!.provenance.source)}',
             ),
       action: active
           ? OutlinedButton.icon(
@@ -1212,6 +1075,151 @@ class ScaleLadder extends StatelessWidget {
   );
 }
 
+/// Shared by the lesson "Söyle" step and the mock exam single-note station.
+String singPhaseLabel(TrainerPitchSingSession session) =>
+    switch (session.phase) {
+      SingleToneSessionPhase.idle =>
+        session.calibration?.isUsable == true
+            ? tr(
+                'Hazır · referansı dinleyip söyleyebilirsin',
+                'Ready · listen to the reference, then sing',
+              )
+            : tr(
+                'Önce birkaç saniye sessiz kalıp ortamı ölç',
+                'First stay quiet for a few seconds to measure the room',
+              ),
+      SingleToneSessionPhase.calibrating => tr(
+        'Ortam sesi ölçülüyor…',
+        'Measuring the room…',
+      ),
+      SingleToneSessionPhase.preparing => tr(
+        'Mikrofon hazırlanıyor…',
+        'Preparing the microphone…',
+      ),
+      SingleToneSessionPhase.referencePlaying => tr(
+        'Dinle · henüz söyleme',
+        'Listen · do not sing yet',
+      ),
+      SingleToneSessionPhase.waiting => tr('Hazırlan…', 'Get ready…'),
+      SingleToneSessionPhase.responding => tr('Şimdi söyle', 'Sing now'),
+      SingleToneSessionPhase.assessing => tr(
+        'Kayıt kalitesi kontrol ediliyor…',
+        'Checking the recording quality…',
+      ),
+      SingleToneSessionPhase.analyzing => tr(
+        'Ses adayı inceleniyor…',
+        'Examining the pitch candidate…',
+      ),
+      SingleToneSessionPhase.finished => singOutcomeLabel(session),
+      SingleToneSessionPhase.closed => tr('Oturum kapandı', 'Session closed'),
+    };
+
+String singOutcomeLabel(TrainerPitchSingSession session) {
+  final outcome = session.diagnosticOutcome;
+  if (outcome == null) {
+    return tr('Yeni bir deneme yapabilirsin', 'You can try again');
+  }
+  if (outcome.needsRetry) {
+    return switch (outcome.retryReason!) {
+      SessionRetryReason.calibrationRequired => tr(
+        'Ortam ölçümünü yenile',
+        'Measure the room again',
+      ),
+      SessionRetryReason.permissionDenied => tr(
+        'Mikrofon izni verilmedi · istersen bu adımı geç',
+        'Microphone permission not given · skip this step if you like',
+      ),
+      SessionRetryReason.routeUnsupported => tr(
+        'Bu ses yolu ölçüm için uygun değil · kulaklıkla tekrar dene',
+        'This audio route cannot be measured · try again with headphones',
+      ),
+      SessionRetryReason.interrupted => tr(
+        'Deneme kesildi · sonuç sayılmadı',
+        'The attempt was interrupted · not counted',
+      ),
+      SessionRetryReason.captureFailed => tr(
+        'Kayıt alınamadı · sonuç sayılmadı',
+        'Nothing was recorded · not counted',
+      ),
+      SessionRetryReason.quality => tr(
+        'Ses yeterince ayrışmadı · sonuç sayılmadı',
+        'The voice was not clear enough · not counted',
+      ),
+      SessionRetryReason.analysisFailed => tr(
+        'Ses analizi tamamlanamadı · sonuç sayılmadı',
+        'The analysis could not finish · not counted',
+      ),
+    };
+  }
+  final deviation = outcome.deviation;
+  if (deviation == null) {
+    return tr(
+      'Kararlı bir ses adayı bulunamadı',
+      'No steady pitch candidate was found',
+    );
+  }
+  final cents = deviation.absoluteCents.round();
+  final sign = cents > 0 ? '+' : '';
+  // A wrong octave is never shown as near the target.
+  if (deviation.octaveOffset != 0) {
+    final up = deviation.octaveOffset > 0;
+    return tr(
+      'Tanısal fark: $sign$cents sent · ${up ? 'oktav tiz' : 'oktav pes'}, '
+          'hedef perde değil · puan değil',
+      'Diagnostic difference: $sign$cents cents · ${up ? 'octave high' : 'octave low'}, '
+          'not the target pitch · not a score',
+    );
+  }
+  return tr(
+    'Tanısal fark: $sign$cents sent · puan değil',
+    'Diagnostic difference: $sign$cents cents · not a score',
+  );
+}
+
+String singSourceLabel(MeasurementSource source) => switch (source) {
+  MeasurementSource.microphone => tr('Mikrofon kaydı', 'Microphone recording'),
+  MeasurementSource.mock => tr('Test kaynağı', 'Test source'),
+  MeasurementSource.synthetic => tr('Sentetik kaynak', 'Synthetic source'),
+  MeasurementSource.touch => tr('Dokunma', 'Touch'),
+  MeasurementSource.unverified => tr(
+    'Doğrulanmamış kaynak',
+    'Unverified source',
+  ),
+};
+
+bool singAttemptActive(TrainerPitchSingSession session) => const {
+  SingleToneSessionPhase.calibrating,
+  SingleToneSessionPhase.preparing,
+  SingleToneSessionPhase.referencePlaying,
+  SingleToneSessionPhase.waiting,
+  SingleToneSessionPhase.responding,
+  SingleToneSessionPhase.assessing,
+  SingleToneSessionPhase.analyzing,
+}.contains(session.phase);
+
+/// Deviation scale plus, when there are enough pitched frames, the pitch
+/// trace against the target line. Display only; nothing is stored.
+Widget singResultView(
+  SingleToneSessionOutcome outcome,
+  double targetHz,
+  Color color,
+) {
+  final evidence = outcome.evidence;
+  final points = evidence == null
+      ? const <SingTracePoint>[]
+      : singTracePoints(evidence, targetHz);
+  final scale = SingDeviationScale(deviation: outcome.deviation!);
+  if (points.length < 2) return scale;
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      scale,
+      const SizedBox(height: 10),
+      SingTraceChart(points: points, color: color),
+    ],
+  );
+}
+
 /// Neutral state for an attempt that produced no usable pitch: no colour,
 /// no marker, nothing that reads as a result.
 class SingNotCounted extends StatelessWidget {
@@ -1353,31 +1361,39 @@ class LessonHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final show = mascotEnabled(context);
-    return HeroCard(
-      padding: EdgeInsets.fromLTRB(20, 20, show ? 14 : 20, 20),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    // DESIGN-40: open type on the page, as the intro slides; the card
+    // frame around the lesson's name read as one more box among boxes.
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(eyebrow, style: TT.caps.copyWith(color: TC.eyebrow)),
-                const SizedBox(height: 8),
-                Text(title, style: TT.serifTitle.copyWith(fontSize: 26)),
-                const SizedBox(height: 10),
-                Text(
-                  body,
-                  style: TT.body.copyWith(color: TC.heroMuted, fontSize: 15),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(eyebrow, style: TT.caps.copyWith(color: TC.eyebrow)),
+                    const SizedBox(height: 8),
+                    Text(title, style: TT.serifTitle),
+                  ],
                 ),
+              ),
+              // The gap goes with the bird: switched off, the text gets the
+              // width.
+              if (show) ...[
+                const SizedBox(width: 12),
+                MascotView(mascot, size: 80),
               ],
-            ),
+            ],
           ),
-          // The gap goes with the bird: switched off, the text gets the width.
-          if (show) ...[
-            const SizedBox(width: 8),
-            MascotView(mascot, size: 84, badge: true),
-          ],
+          const SizedBox(height: 12),
+          Text(
+            body,
+            style: TT.body.copyWith(color: TC.body, fontSize: 16, height: 1.5),
+          ),
         ],
       ),
     );
@@ -1460,7 +1476,7 @@ class _SoundSegment extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () {
-          tapHaptic();
+          tapHaptic(context);
           onTap();
         },
         child: ConstrainedBox(
@@ -1520,7 +1536,7 @@ class LeadChip extends StatelessWidget {
     excludeSemantics: true,
     child: InkWell(
       onTap: () {
-        tapHaptic();
+        tapHaptic(context);
         onTap();
       },
       customBorder: const StadiumBorder(),

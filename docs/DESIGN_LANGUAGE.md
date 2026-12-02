@@ -1,5 +1,19 @@
 # Vocalart tasarım dili: "Kart destesi"
 
+> **2026-11-30 — MOBILE-IA-01:** Bugün ve Egzersizler için ortak kompakt
+> mavi başlık. Bugün'de sıradaki çalışma ve başlat düğmesi adımlardan önce;
+> zaman sekmeleri, seans seçimi, hızlı yollar ve rutin ayrı “Plan ve çalışma
+> düzeni” ekranında. Egzersizler'de yinelenen selamlama/takvim kaldırıldı.
+> Küçük maskot avatarı tercihe bağlı; üç alt sekme korunur. Büyük yazıda
+> zaman seçenekleri ve ikincil bağlantılar sarılır. Envanter ve kanıt sınırı:
+> `docs/product/MOBILE_HIERARCHY_2026-11-30.md`.
+
+> **DESIGN-35 (kullanıcı kararı 2026-11-23): Normatif sistem kökteki
+> `DESIGN.md`.** Güncel belirteçler, kurallar ve bileşenler orada ("The Sound
+> Deck", hassas/profesyonel his); bu belge Türkçe karar geçmişi (DESIGN-xx)
+> olarak kalır. Çelişkide kod (`kit.dart`) ve `DESIGN.md` günceldir; yeni
+> görsel karar önce `DESIGN.md`'ye işlenir.
+
 Durum: DESIGN-16 (kullanıcı kararı 2026-11-16) ve DESIGN-17 (bu belge, kit
 eklemeleri). Kod karşılığı `lib/trainer/ui/kit.dart`; görsel örnek
 `test/trainer/design_language_sheet_test.dart` (`--dart-define=TOUR_DIR=…`
@@ -7,6 +21,126 @@ ile iki PNG üretir). Kurallar bu belgede, **bugün kurala uymayan yerler**
 ayrı listede (§9). Liste, kural uygulanmış gibi okunmasın diye tutulur.
 
 Bu belgede **hedef** diye işaretli maddeler kodda henüz yoktur.
+
+> **DESIGN-47 (deneme, kullanıcı isteği 2026-12-01): Yumuşak cam.**
+> Mor bir AI asistanı referansından yalnız kalıplar: iki tonlu büyük başlık
+> (tek kelime mavi), açık cam gradyanlı Sıradaki kartı (beyaz zaman hapı,
+> adım noktaları, mavi Başlat + beyaz "Planı gör"), yay göstergeli kutucuk
+> (ölçülmeyen = boş halka), hap + yuvarlak düğmeli alt menü ve yanında cam
+> orb (ses modu). Mor palet, arama çubuğu ve AI sohbeti alınmadı. Köşe ışığı
+> (`SoftHaze`) metin arkasında kontrast denetimini bozabilir; Egzersizler'de
+> yok. Onay gelene kadar `DESIGN.md`'ye normatif olarak işlenmedi.
+
+> **DESIGN-45 (kullanıcı isteği 2026-11-28): Saat ekranı kalıpları.**
+> X'teki iki paylaşımdan (24 saat ekranı seti ve görev uygulaması) yalnız
+> kalıplar alındı; turuncu vurgu, grenli fotoğraf zeminleri ve oyun
+> sahneleri alınmadı. Mavi palet ve Tek Anlam kuralı korunur.
+> - Dinleme: `AudioReactiveOrb` için `OrbStyle.dots` (nokta halkaları, düz
+>   çekirdek, merkezden dışa ilerleyen seviye dalgası). Şarkı kartı ve ses
+>   aralığı testi bunu kullanır; faz renkleri aynı.
+> - Seri: hero'da tek büyük sayı + küçük birim ("7 gün") ve son 28 günün
+>   4 × 7 nokta matrisi (`StreakMatrix`); koyuluk günlük XP hedefinin payı,
+>   sessiz gün açık mavi, boş gün halka, bugün mürekkep halka.
+> - Bugün planı: adım tamamlanınca satır noktalara dağılır
+>   (`DissolveOnDone`), bir kez, rota öndeyken; Reduce Motion'da yok.
+> - Kapsam dışı (öneri olarak kaldı): sesli okuma ilerlemesi (okunan/şimdiki/
+>   gelecek tonları), `StatTile` genel büyük sayı düzeni.
+
+> **DESIGN-44 (kullanıcı kararı 2026-11-28): Zaman sekmeli plan (U1).**
+> Bugün ekranında plan kartının üstünde Bugün · n / Yarın · n / Bu hafta
+> sekmesi (`Segmented`). Bugün: mevcut kart aynen. Yarın: `weekPlan`
+> taslağından yarının adımları ve hedefi, "taslak" etiketiyle. Bu hafta:
+> 7 günlük planın aynı listesi (`WeekPlanList`). Sekme seçimi kalıcı
+> değildir; ekran açılınca Bugün.
+
+> **DESIGN-43 (kullanıcı kararı 2026-11-28): Alkışta maskot efekti yok.**
+> Alkışla ekranında referansı artık kuş değil eller alkışlar (dinleme
+> adımında da `ClapStage`). `ClapBird` yalnız geliştirici önizlemesinde
+> kalır. Hazır ipucu: "Eller alkışlar, sonra sıra sende."
+
+> **DESIGN-42 (kullanıcı kararı 2026-11-28): Ritim ve alkış ekranları
+> DESIGN-41 sentezine göre.** Tuvaldeki "Ritim & Alkış" sayfası (R01–R11)
+> onaylandı; mantık ve ölçüm değişmez, yalnız düzen:
+> - Adım şeridi sahnenin üstünde eşit hap'lar: şimdiki dolu mavi, biten açık
+>   mavi + tik, gelecek beyaz.
+> - Sahne pastel gök yüzeyde (`TC.deckTints[0]`, 28 radius); eller boyut
+>   değiştirmez (DESIGN-40), sayım noktaları sahnenin altındaki beyaz ray
+>   kartında.
+> - Ray kartı: ritim adı, alkış sayısı/BPM, vuruşlar ya da karşılaştırma.
+> - Sonuç sayıları beyaz kutucuklarda; teal/amber/mercan yalnız nokta.
+> - Hazır adımında mikrofon satırı (bilgi sayfasındaki cümle).
+> - Ritim pratiği kutucukları pastel deste tonlarında; ritim tekrarında
+>   vuruş alanı yuvarlak pastel disk.
+> - "Farkı dinle" kartı ve yeni ipucu metinleri bu adımda yok.
+> - Ortak `ExerciseHeader` korunur.
+
+> **DESIGN-41 (kullanıcı kararı 2026-11-28): Karma sentez.** Beş UI
+> kitinden (müzik eğitimi, müzik çalar, İngilizce öğrenme, Geniuses, Click
+> Learning) çıkarılan 10 tasarımlık karma tuvalden "ortak sentez" seçildi:
+> mavi Vocalart paleti korunur, kitlerden yalnız bileşen dili alınır.
+> - Hızlı egzersiz kartları ve "Çalışma düzenin" kutuları pastel deste
+>   tonlarında (`TC.deckTints`: gök, lila, su, kum); ikon beyaz diskte.
+>   Nane/şeftali/gül bilerek yok (Tek Anlam kuralı).
+> - Alt menü yüzen beyaz hap; içerik altına girmez.
+> - Maskot Bugün selamının yanında 44 pt yuvarlak avatar; Bugün hero'sundaki
+>   ikinci kuş kalktı (ekranda tek kuş).
+> - Son 7 gün grafiği: soluk tam boy ray üstünde yuvarlak çubuk, bugün mavi
+>   ve sayısı hap içinde. Ölçülmeyen süre/dakika gösterilmez.
+> - Çalar düzeni (04) ölçüm ekranına taşınmadı; ayrı karar.
+
+> **DESIGN-40 (kullanıcı isteği 2026-11-27): Profesyonel öğrenim ve
+> alkış hareketi.**
+> - Alkış efektleri ve kutlama sahnede kırpılı kalır.
+> - Eller adımlar boyunca aynı boyutta kalır; başarıyı rozet değil
+>   ellerin alkışı gösterir.
+> - Eşleşme çizgileri sırayla çizilir.
+> - Beceri yolu tek bir ray ve durak işaretleridir; yalnız sıradaki ders
+>   karttır.
+> - Giriş ve tanıtım sayfaları kartsız: büyük başlık, kısa metin ve
+>   gruplu liste.
+
+> **DESIGN-39 (kullanıcı kararı 2026-11-27): Az yazı.** "Çok fazla yazı var"
+> isteğiyle sayfa başlığı altındaki tekrar cümleleri (Egzersizler, Gelişim,
+> Ayarlar, Bugün selamlaması), Egzersizler alan açıklamaları, kilitli ders
+> satırı alt yazısı, beceri yolu dipnotu, Müzikal profil/Ders yolları/rozet
+> açıklamaları ve açıklama taşıyan Ayarlar alt satırları kaldırıldı;
+> açılış hedef/seviye ve ses aralığı girişi kısaldı; Koro boş durum "Nasıl
+> çalışır?", Kaynaklar paragrafı, ödev/kayıt yönlendirme satırları kalktı.
+> Ölçüm durumu çipleri, "puan değil" ayrımı, gizlilik/mikrofon/oktav, AI ve
+> üyelik açıklamaları korunur. Kural `DESIGN.md` Do listesinde.
+
+> **DESIGN-31 (kullanıcı kararı 2026-11-23): Önce dinle.** Dersin
+> “Hangisi?” ekranı ortada ortak liquid-glass Dinle düğmesiyle açılır.
+> Dokunuşta disk küçülerek üste taşınır, soru ve ayrı Ses A/B/C kartları
+> görünür. Bu seçenekler piyano değildir; DESIGN-20/24'ün bu soruya özgü
+> klavye kararı değişti. Nota adı klavyesi ve eğitim diyagramları korunur.
+> Önce bir ses kartı dinlenip seçilir, sonra altta sabit onay görünür.
+> Her soru başında dinleme aşaması sıfırlanır. Reduced motion anında
+> eşdeğer düzen; dar/büyük yazıda kaydırma. Ders dışına referans eklenmez.
+
+> **DESIGN-30a (kullanıcı kararı 2026-11-23):** Beceri yolunda henüz ders
+> tamamlanmadıysa maskotun yanındaki etiket “HADİ BAŞLAYALIM”; o beceride
+> ilerleme varsa “BURADASIN”. İngilizce: “LET’S GET STARTED” / “YOU ARE HERE”.
+> Maskot görünürlüğü, çizimi ve hareketi değişmez.
+
+> **DESIGN-30 (kullanıcı kararı 2026-11-22): İki açık mavi referansın birleşimi.**
+> Karşılama/hedef/plan/Bugün referansı ile Gelişim/Koro/Üyelik referansı
+> uygulamanın ortak görünümüdür. Önceki limon CTA kararı yerini maviye bırakır:
+> açık kanvas #F3F7FC, kart beyaz, mürekkep #121F3D, marka ve ana eylem
+> #2458BB, ana eylem üstü beyaz, seçim yüzeyi #DCE9FF. Lacivert koyu mod
+> korunur; metin/ince çizgi vurgusu açık mavi, CTA yine koyu mavidir.
+> `sun`/`lime*` adları uyumluluk için kalır; yeni rollerini paletten okur.
+> Seçimler (mod, süre, OptionChip ve varsayılan Segmented) açık mavi ve
+> okunur koyu yazıdır. Bireysel/koro geçişinin üstünde küçük Vocalart imzası
+> bulunur. Günlük süre seçimi maskottan ayrı tam genişlikte yer alır.
+> Ana düğmeler hafif mavi gradyan/gölge; ortak kart köşesi 18 pt;
+> koro form alanları 16 pt ve kalıcı etikettir.
+> **Efektler:** DeckCard basılma/çökme derinliği, spring/geçiş/haptik,
+> maskot animasyonu, sıvı cam/specular dinleme diski, lake piyano/keçe,
+> ThinkingOrbs, dalga/partikül/kutlama çizimi korunur. Bu karar ölçüm,
+> tolerans, müfredat veya başarı renklerinin anlamını değiştirmez.
+> Ana düğme reduced motion tercihinde ölçek geçişini anında uygular.
+> Aşağıdaki eski renk açıklamalarında çelişki varsa bu karar günceldir.
 
 > **DESIGN-18 (kullanıcı kararı 2026-11-18): Okyanus teması.** Aşağıdaki
 > renk adları ve hex değerleri DESIGN-16/17 içindir ve **eskidir**. `TC`
@@ -262,3 +396,25 @@ Manrope'u tutar. Geniş bir yeniden adlandırma yerine açıklamaları düzeltil
 
 - Nota renklerinin derse (soru dışı nota kartı, klavye açıklaması)
   uygulanması: kullanıcı ve eğitimci kararı.
+
+
+## DESIGN-31 · Üç ana sekmenin içerik hiyerarşisi (2026-11-23)
+
+Kullanıcı isteği: Bugün, Egzersizler ve Gelişim anlaşılır, ulaşılır ve genel
+uygulamayla bütün olmalı. DESIGN-30 paleti ve mevcut kart/hareket dili sürer.
+
+- **Bugün:** günlük plan → kaldığın yer → hızlı egzersizler → çalışma düzeni.
+  Seri, haftalık hedef ve günlük görevler ana başlama eyleminin önüne geçmez.
+- **Egzersizler:** tek cümle yönlendirme; Tümü / Kulak / Ses / Sınav filtreleri.
+  Filtreler dar ekranda satıra geçer; yatay kaydırmayla keşif gerektirmez.
+  Seçim açık mavi, ana eylem koyu mavi; egzersiz ikonları tema belirteçlerinden
+  okunur. Mevcut kategori içerikleri ve deneysel/taslak etiketleri korunur.
+- **Gelişim:** beceri sonuçları ve açıklama → çalışma düzeni → beceri ayrıntıları
+  → seviye ve rozetler. XP beceri ölçümünün önüne geçmez. Ölçüm kaynağı ve
+  durumu açıklamaları kesilmeden gösterilir; eksik veri sayısal başarı olmaz.
+
+Sonraki tasarım önerileri (henüz uygulanmadı): Gelişim'deki uzun beceri
+ayrıntılarını ayrı bir detay sayfasında toplamak; Bugün'deki hızlı egzersizleri
+kullanıcının seçtiği favorilerle sınırlamak. Bunlar öğrenciyle bulunabilirlik
+kontrolünden sonra değerlendirilmeli. Fiziksel cihaz ve ekran okuyucu kabulü
+bu düzenleme ile tamamlanmış sayılmaz.

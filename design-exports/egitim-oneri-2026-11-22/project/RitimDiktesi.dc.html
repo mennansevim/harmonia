@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Ritim diktesi</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Manrope:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2A5FAE}a:hover{color:#1C467F}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F4F7FB; font-family: Inter, sans-serif; color: #14213D; padding: 24px 20px 20px; display: flex; flex-direction: column; gap: 14px">
+
+  <div style="display: flex; align-items: center; gap: 10px">
+    <button aria-label="Geri" style="width: 40px; height: 40px; border-radius: 20px; border: 1px solid #E2E9F1; background: #fff; display: flex; align-items: center; justify-content: center; padding: 0">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#14213D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+    </button>
+    <div style="flex-grow: 1; display: flex; flex-direction: column">
+      <span style="font-size: 11px; font-weight: 700; letter-spacing: 1px; color: #55667C">KULAK · DİKTE</span>
+      <span style="font-family: Manrope, sans-serif; font-weight: 800; font-size: 18px">Ritim diktesi</span>
+    </div>
+    <button aria-label="Bilgi ve uyarılar" style="width: 40px; height: 40px; border-radius: 20px; border: 1px solid #E2E9F1; background: #fff; display: flex; align-items: center; justify-content: center; padding: 0">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2A5FAE" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>
+    </button>
+  </div>
+
+  <div style="display: flex; gap: 6px; align-items: center">
+    <span style="font-size: 12px; font-weight: 700; color: #1C467F; background: #E4F0FC; padding: 4px 10px; border-radius: 999px">Seviye 1/4</span>
+    <span style="font-size: 12px; font-weight: 600; color: #55667C; background: #EEF3F8; padding: 4px 10px; border-radius: 999px">Puansız pratik</span>
+    <span style="font-size: 12px; font-weight: 600; color: #55667C; margin-left: auto">Seri 0</span>
+  </div>
+
+  <div style="background: #2A5FAE; border-radius: 24px; padding: 16px; display: flex; align-items: center; gap: 14px; color: #fff">
+    <button aria-label="Ritmi çal" style="width: 64px; height: 64px; border-radius: 32px; border: none; background: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; padding: 0; box-shadow: 0 4px 0 #1C467F">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="#2A5FAE" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.8l-10-6.5A1 1 0 0 0 8 5.5z"/></svg>
+    </button>
+    <div style="flex-grow: 1">
+      <div style="font-family: Manrope, sans-serif; font-weight: 800; font-size: 18px">Ritmi dinle</div>
+      <div style="font-size: 13px; color: #D9EBFA; margin-top: 2px">4/4 · 80 BPM · 1 kez dinlendi</div>
+    </div>
+    <button style="border: 1px solid rgba(255,255,255,.4); background: transparent; border-radius: 999px; padding: 6px 10px; font: 600 12px Inter, sans-serif; color: #fff">Yavaş</button>
+  </div>
+
+  <div style="font-size: 15px; font-weight: 600">Hangisini duydun?</div>
+
+  <button style="text-align: left; background: #fff; border: 1px solid #E2E9F1; border-radius: 20px; padding: 14px; display: flex; gap: 12px; align-items: center; font-family: Inter, sans-serif">
+    <span style="width: 32px; height: 32px; border-radius: 16px; background: #EEF3F8; font: 800 15px Manrope, sans-serif; color: #14213D; display: flex; align-items: center; justify-content: center; flex-shrink: 0">A</span>
+    <span style="flex-grow: 1; position: relative; height: 40px; display: block">
+      <span style="position: absolute; inset: 0; display: flex">
+        <span style="flex: 1; border-left: 2px solid #DCE6F2"></span><span style="flex: 1; border-left: 2px solid #DCE6F2"></span><span style="flex: 1; border-left: 2px solid #DCE6F2"></span><span style="flex: 1; border-left: 2px solid #DCE6F2; border-right: 2px solid #DCE6F2"></span>
+      </span>
+      <span style="position: absolute; left: 0; right: 0; top: 19px; height: 2px; background: #EEF3F8"></span>
+      <span style="position: absolute; top: 13px; left: calc(0% + 4px); width: 14px; height: 14px; border-radius: 7px; background: #2A5FAE"></span>
+      <span style="position: absolute; top: 13px; left: calc(25% + 4px); width: 14px; height: 14px; border-radius: 7px; background: #2A5FAE"></span>
+      <span style="position: absolute; top: 13px; left: calc(37.5% + 4px); width: 14px; height: 14px; border-radius: 7px; background: #2A5FAE"></span>
+      <span style="position: absolute; top: 13px; left: calc(50% + 4px); width: 14px; height: 14px; border-radius: 7px; background: #2A5FAE"></span>
+      <span style="position: absolute; top: 13px; left: calc(75% + 4px); width: 14px; height: 14px; border-radius: 7px; background: #2A5FAE"></span>
+    </span>
+  </button>
+
+  <button aria-pressed="true" style="text-align: left; background: #E4F0FC; border: 2px solid #2A5FAE; border-radius: 20px; padding: 13px; display: flex; gap: 12px; align-items: center; font-family: Inter, sans-serif; box-shadow: 0 4px 0 #B9D3EC">
+    <span style="width: 32px; height: 32px; border-radius: 16px; background: #2A5FAE; font: 800 15px Manrope, sans-serif; color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0">B</span>
+    <span style="flex-grow: 1; position: relative; height: 40px; display: block">
+      <span style="position: absolute; inset: 0; display: flex">
+        <span style="flex: 1; border-left: 2px solid #B9D3EC"></span><span style="flex: 1; border-left: 2px solid #B9D3EC"></span><span style="flex: 1; border-left: 2px solid #B9D3EC"></span><span style="flex: 1; border-left: 2px solid #B9D3EC; border-right: 2px solid #B9D3EC"></span>
+      </span>
+      <span style="position: absolute; left: 0; right: 0; top: 19px; height: 2px; background: #fff"></span>
+      <span style="position: absolute; top: 13px; left: calc(0% + 4px); width: 14px; height: 14px; border-radius: 7px; background: #1C467F"></span>
+      <span style="position: absolute; top: 13px; left: calc(12.5% + 4px); width: 14px; height: 14px; border-radius: 7px; background: #1C467F"></span>
+      <span style="position: absolute; top: 13px; left: calc(25% + 4px); width: 14px; height: 14px; border-radius: 7px; background: #1C467F"></span>
+      <span style="position: absolute; top: 13px; left: calc(50% + 4px); width: 14px; height: 14px; border-radius: 7px; background: #1C467F"></span>
+      <span style="position: absolute; top: 13px; left: calc(62.5% + 4px); width: 14px; height: 14px; border-radius: 7px; background: #1C467F"></span>
+      <span style="position: absolute; top: 13px; left: calc(75% + 4px); width: 14px; height: 14px; border-radius: 7px; background: #1C467F"></span>
+    </span>
+  </button>
+
+  <button style="text-align: left; background: #fff; border: 1px solid #E2E9F1; border-radius: 20px; padding: 14px; display: flex; gap: 12px; align-items: center; font-family: Inter, sans-serif">
+    <span style="width: 32px; height: 32px; border-radius: 16px; background: #EEF3F8; font: 800 15px Manrope, sans-serif; color: #14213D; display: flex; align-items: center; justify-content: center; flex-shrink: 0">C</span>
+    <span style="flex-grow: 1; position: relative; height: 40px; display: block">
+      <span style="position: absolute; inset: 0; display: flex">
+        <span style="flex: 1; border-left: 2px solid #DCE6F2"></span><span style="flex: 1; border-left: 2px solid #DCE6F2"></span><span style="flex: 1; border-left: 2px solid #DCE6F2"></span><span style="flex: 1; border-left: 2px solid #DCE6F2; border-right: 2px solid #DCE6F2"></span>
+      </span>
+      <span style="position: absolute; left: 0; right: 0; top: 19px; height: 2px; background: #EEF3F8"></span>
+      <span style="position: absolute; top: 13px; left: calc(0% + 4px); width: 14px; height: 14px; border-radius: 7px; background: #2A5FAE"></span>
+      <span style="position: absolute; top: 13px; left: calc(25% + 4px); width: 14px; height: 14px; border-radius: 7px; background: #2A5FAE"></span>
+      <span style="position: absolute; top: 13px; left: calc(50% + 4px); width: 14px; height: 14px; border-radius: 7px; background: #2A5FAE"></span>
+      <span style="position: absolute; top: 13px; left: calc(75% + 4px); width: 14px; height: 14px; border-radius: 7px; background: #2A5FAE"></span>
+    </span>
+  </button>
+
+  <div style="display: flex; justify-content: space-between; padding: 0 14px 0 58px; font-size: 11px; font-weight: 700; color: #55667C">
+    <span>1</span><span>2</span><span>3</span><span>4</span><span></span>
+  </div>
+
+  <div style="flex-grow: 1"></div>
+
+  <button style="height: 56px; border-radius: 18px; border: none; background: #D4F36A; box-shadow: 0 4px 0 #A9C94A; font: 800 17px Manrope, sans-serif; color: #14213D">Kontrol et</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

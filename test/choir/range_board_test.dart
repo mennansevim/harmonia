@@ -12,6 +12,11 @@ import 'package:resonia/choir/domain/choir.dart';
 import 'package:resonia/choir/domain/choir_access.dart';
 import 'package:resonia/choir/domain/range_result.dart';
 import 'package:resonia/choir/online/choir_backend.dart';
+import 'package:resonia/trainer/app/scope.dart';
+import 'package:resonia/trainer/audio/trainer_audio.dart';
+import 'package:resonia/trainer/domain/range_leaderboard.dart';
+import 'package:resonia/trainer/koro/range_leaderboard_view.dart';
+import 'package:resonia/trainer/state/trainer_store.dart';
 import 'package:resonia/trainer/ui/kit.dart';
 
 import 'support/fake_choir_backend.dart';
@@ -123,6 +128,27 @@ void main() {
       expect(soprano[RangeBadge.widest]!.single.userId, 'ayse');
       expect(soprano[RangeBadge.highest]!.single.userId, 'ayse');
       expect(soprano.containsKey(RangeBadge.lowest), isFalse);
+    });
+
+    test('RANGE-LEADER: podium by match score, choir-wide note medals', () {
+      final leaders = rangeLeaderboardOf(
+        rangeBoard(results: results, members: members, modelVersion: _model),
+      );
+      RangePlace? place(String id) => leaders.rowOf(id)?.place;
+      expect(place('ece'), RangePlace.gold);
+      // A tie shares the better place: two silvers, then rank 4 off the
+      // podium (no bronze).
+      expect(place('aylin'), RangePlace.silver);
+      expect(place('ayse'), RangePlace.silver);
+      expect(leaders.rowOf('bora')!.rank, 4);
+      expect(place('bora'), isNull);
+      // The conductor's 99 and the old formula never rank or win a medal.
+      expect(leaders.rowOf('sef'), isNull);
+      expect(leaders.medals[RangeMedal.highestNote], ['ayse']);
+      expect(leaders.medals[RangeMedal.lowestNote], ['bora']);
+      // Width and notes never hand out the podium: bora has the widest and
+      // lowest range but the lowest match score.
+      expect(leaders.medalsOf('bora'), [RangeMedal.lowestNote]);
     });
 
     test('a result outside the sung range or with a bad score is refused', () {
@@ -312,6 +338,131 @@ void main() {
       expect(find.text('Partinde 1. / 1 · koroda 1. / 1'), findsOneWidget);
     });
 
+    testWidgets('RANGE-LEADER: sharing shows my place and keeps the award', (
+      tester,
+    ) async {
+      store.members.addAll([
+        _singer('ayse', ChoirPart.soprano),
+        _singer('bora', ChoirPart.bass),
+      ]);
+      store.ranges.addAll([
+        _range('ece', 62, 79, 60),
+        _range('ayse', 60, 81, 50),
+        _range('bora', 45, 64, 40),
+      ]);
+      final trainer = TrainerStore(MemoryTrainerPersistence());
+      await trainer.load();
+      await tester.pumpWidget(
+        TrainerScope(
+          store: trainer,
+          audio: TrainerAudio.silent(),
+          liveAudio: false,
+          child: app(
+            ListView(
+              children: [
+                RangeShareCard(
+                  lowMidi: 40,
+                  highMidi: 74,
+                  matchScore: 70,
+                  modelVersion: _model,
+                  measuredAt: _t0,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      // Nothing is kept before the share.
+      expect(trainer.rangeBestPlace, isNull);
+      await tester.tap(find.byKey(const Key('range_share_c1')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('range_awards_c1')), findsOneWidget);
+      expect(find.text('Altın · 1.'), findsOneWidget);
+      expect(find.byType(RangeMedalChip), findsOneWidget);
+      expect(trainer.rangeBestPlace, 1);
+      expect(trainer.rangeNoteMedal, isTrue);
+    });
+
+    testWidgets('RANGE-LEADER: podium medals, choir medals and the badge', (
+      tester,
+    ) async {
+      store.members.addAll([
+        _singer('ayse', ChoirPart.soprano),
+        _singer('bora', ChoirPart.bass),
+      ]);
+      store.ranges.addAll([
+        _range('ece', 62, 79, 88),
+        _range('ayse', 60, 84, 61),
+        _range('bora', 40, 64, 55),
+        _range(store.myId, 53, 74, 70),
+      ]);
+      final trainer = TrainerStore(MemoryTrainerPersistence());
+      await trainer.load();
+      // Tall enough for the whole board, medals included.
+      tester.view
+        ..physicalSize = const Size(800, 3000)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        TrainerScope(
+          store: trainer,
+          audio: TrainerAudio.silent(),
+          liveAudio: false,
+          child: app(const RangeBoardScreen(choirId: 'c1')),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      // ece 88 gold, me 70 silver, ayse 61 bronze, bora 55 off the podium.
+      RangePlace? place(String id) => tester
+          .widgetList<RangeRankMedal>(
+            find.descendant(
+              of: find.byKey(Key('range_row_$id')),
+              matching: find.byType(RangeRankMedal),
+            ),
+          )
+          .firstOrNull
+          ?.place;
+      expect(place('ece'), RangePlace.gold);
+      expect(place(store.myId), RangePlace.silver);
+      expect(place('ayse'), RangePlace.bronze);
+      expect(place('bora'), isNull);
+      // The podium bars carry the real names (never the sample).
+      expect(find.byKey(const Key('range_podium')), findsOneWidget);
+      expect(find.byKey(const Key('range_podium_sample')), findsNothing);
+      Finder onPodium(String text) => find.descendant(
+        of: find.byKey(const Key('range_podium')),
+        matching: find.text(text),
+      );
+      expect(onPodium('ece'), findsOneWidget);
+      expect(onPodium(store.myId), findsOneWidget);
+      expect(onPodium('SEN'), findsOneWidget);
+      expect(onPodium('ayse'), findsOneWidget);
+      expect(onPodium('bora'), findsNothing);
+      // My place on the banner: a rank on the visible board, no percentile.
+      expect(onPodium('#2'), findsOneWidget);
+      expect(
+        find.textContaining('4 kişi arasında 2. sıradasın'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('%'), findsNothing);
+      expect(find.byKey(const Key('range_medal_highestNote')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('range_medal_lowestNote')),
+          matching: find.text('bora'),
+        ),
+        findsOneWidget,
+      );
+      // Opening the board kept my silver as badge evidence.
+      expect(trainer.rangeBestPlace, 2);
+      expect(trainer.rangeNoteMedal, isFalse);
+      // Another order never shows podium medals.
+      await tester.tap(find.byKey(const Key('range_sort_width')));
+      await tester.pump();
+      expect(find.byType(RangeRankMedal), findsNothing);
+    });
+
     testWidgets('the board asks a singer to share first, then lists', (
       tester,
     ) async {
@@ -333,7 +484,16 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('ece'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('range_row_ece')),
+          matching: find.text('ece'),
+        ),
+        findsOneWidget,
+      );
+      // Two singers: note medals yes, podium places not yet (RANGE-LEADER).
+      expect(find.byKey(const Key('range_medal_highestNote')), findsOneWidget);
+      expect(find.byKey(const Key('range_place_ece')), findsNothing);
       String value(String id) =>
           tester.widget<Text>(find.byKey(Key('range_value_$id'))).data!;
       // The right side shows the value the board is sorted by.

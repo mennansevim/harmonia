@@ -6,6 +6,7 @@ import '../../domain/learning/daily_plan.dart';
 import '../../domain/models/learner_profile.dart';
 import '../common/ui/resonia_ui.dart';
 import 'goal_selection_screen.dart';
+import '../../trainer/ui/app_icons.dart';
 
 /// Local goal → budget choice. The two stores are not one transaction:
 /// successful budget writes survive a profile failure; skip preserves them.
@@ -96,7 +97,7 @@ class _GuestOnboardingScreenState extends State<GuestOnboardingScreen> {
           leading: IconButton(
             key: const Key('onboarding_back'),
             tooltip: 'Hedef seçimine dön',
-            icon: const Icon(Icons.arrow_back),
+            icon: const Icon(Ic.arrowLeft),
             onPressed: _busy ? null : _back,
           ),
           title: const Text('Günlük süre'),

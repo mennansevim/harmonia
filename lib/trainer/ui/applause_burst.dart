@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app/theme/resonia_theme.dart';
 import 'kit.dart';
@@ -24,6 +23,9 @@ class ApplauseBurst extends StatefulWidget {
     required this.child,
     this.haptics = true,
     this.seed = 7,
+    this.showBadge = true,
+    this.scale = 1,
+    this.onClap,
   });
 
   final int shot;
@@ -34,6 +36,18 @@ class ApplauseBurst extends StatefulWidget {
 
   /// Confetti layout; fixed so goldens and tests are repeatable.
   final int seed;
+
+  /// False leaves the child itself as the celebration (the clap stage's
+  /// hands applaud through [onClap]); rings and confetti still play.
+  final bool showBadge;
+
+  /// Shrinks the rings and the confetti throw to fit a small stage; the
+  /// caller clips to its own bounds.
+  final double scale;
+
+  /// Called with the clap index (0, 1, 2) as each clap lands; with reduced
+  /// motion only the first.
+  final ValueChanged<int>? onClap;
 
   /// Whole celebration, badge fade-out included.
   static const duration = Duration(milliseconds: 1600);
@@ -106,6 +120,7 @@ class _ApplauseBurstState extends State<ApplauseBurst>
             ? HapticFeedback.mediumImpact()
             : HapticFeedback.lightImpact();
       }
+      widget.onClap?.call(_clapsFelt);
       _clapsFelt++;
     }
   }
@@ -131,12 +146,12 @@ class _ApplauseBurstState extends State<ApplauseBurst>
               child: RepaintBoundary(
                 child: CustomPaint(
                   key: const Key('applause_particles'),
-                  painter: _ApplausePainter(_burst, _pieces),
+                  painter: _ApplausePainter(_burst, _pieces, widget.scale),
                 ),
               ),
             ),
           ),
-        if (_playing)
+        if (_playing && widget.showBadge)
           IgnorePointer(
             child: ExcludeSemantics(
               child: AnimatedBuilder(
@@ -185,7 +200,7 @@ class _Badge extends StatelessWidget {
       shape: BoxShape.circle,
       boxShadow: [BoxShadow(color: TC.limeShadow, offset: Offset(0, 5))],
     ),
-    child: Icon(LucideIcons.partyPopper, size: 40, color: TC.onSun),
+    child: Icon(Ic.partyPopper, size: 40, color: TC.onSun),
   );
 }
 
@@ -257,10 +272,11 @@ class ApplausePiece {
 }
 
 class _ApplausePainter extends CustomPainter {
-  _ApplausePainter(this.burst, this.pieces) : super(repaint: burst);
+  _ApplausePainter(this.burst, this.pieces, this.scale) : super(repaint: burst);
 
   final Animation<double> burst;
   final List<ApplausePiece> pieces;
+  final double scale;
   final Paint _fill = Paint();
   final Paint _ring = Paint()..style = PaintingStyle.stroke;
 
@@ -275,13 +291,13 @@ class _ApplausePainter extends CustomPainter {
       _ring
         ..color = TC.sunInk.withValues(alpha: 1 - k)
         ..strokeWidth = 3 - 2 * e;
-      canvas.drawCircle(c, 48 + 90 * e, _ring);
+      canvas.drawCircle(c, (48 + 90 * e) * scale, _ring);
     }
     for (final p in pieces) {
       final age = s - ApplauseBurst.claps[p.wave];
       final a = ApplausePiece.opacity(age);
       if (a <= 0) continue;
-      final o = c + p.at(age);
+      final o = c + p.at(age) * scale;
       _fill.color = p.color.withValues(alpha: a);
       canvas.save();
       canvas.translate(o.dx, o.dy);
@@ -305,5 +321,5 @@ class _ApplausePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ApplausePainter old) =>
-      old.burst != burst || old.pieces != pieces;
+      old.burst != burst || old.pieces != pieces || old.scale != scale;
 }

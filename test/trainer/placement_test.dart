@@ -216,9 +216,12 @@ void main() {
       await settle(tester, 1600);
     });
 
-    testWidgets('some: placement is an optional link', (tester) async {
+    testWidgets('some: one primary action, placement stays on home', (
+      tester,
+    ) async {
       await toReady(tester, 'some');
-      expect(find.byKey(const Key('ob_placement')), findsOneWidget);
+      expect(find.byKey(const Key('ob_placement')), findsNothing);
+      expect(find.byKey(const Key('ob_range')), findsNothing);
       expect(find.text('İlk çalışmaya başla'), findsOneWidget);
       await settle(tester, 1600);
     });
@@ -228,6 +231,7 @@ void main() {
     ) async {
       final store = await toReady(tester, 'experienced');
       expect(find.text('Seviyemi bul'), findsOneWidget);
+      expect(find.byKey(const Key('today_session_begin')), findsNothing);
       await settle(tester, 1600);
       await tester.ensureVisible(find.byKey(const Key('ob_placement')));
       await tapKey(tester, 'ob_placement');

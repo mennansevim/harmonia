@@ -348,32 +348,48 @@ class ClapStagePainter extends CustomPainter {
   /// Index fingertip pad, local: the palmas striking point.
   static const _tipPad = Offset(16, -97);
 
+  /// The scene is drawn on this box and scaled to fit the stage, standing
+  /// on its bottom edge.
+  static const _design = Size(240, 170);
+
   @override
-  void paint(Canvas canvas, Size size) {
+  void paint(Canvas canvas, Size box) {
+    final k = math.min(box.width / _design.width, box.height / _design.height);
+    final size = Size(box.width / k, box.height / k);
     final cx = size.width / 2;
     final wrist = size.height - 16;
     final p = pose;
     final impact = p.impact;
     final shake = reduced ? 0.0 : impact * 1.6 * math.sin(p.since * 95);
     canvas.save();
+    // Effects stay on the stage: they never spill over the text around it.
+    canvas.clipRect(Offset.zero & box);
+    canvas.scale(k);
     canvas.translate(0, shake);
 
     final mid = Offset(cx, wrist - 62);
     final top = Offset(cx, wrist - 118);
-    // A faint ring behind the hands that flares on each clap (DESIGN-23);
-    // the old solid disc read as an empty placeholder at rest.
-    canvas.drawCircle(
-      Offset(cx, wrist - 64),
-      60 * (1 + 0.05 * impact),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2 + 2 * impact
-        ..color = Color.lerp(
-          TC.line,
-          TC.sun,
-          impact.clamp(0.0, 1.0),
-        )!.withValues(alpha: 0.7 + 0.3 * impact.clamp(0.0, 1.0)),
+    // A soft floor under the hands grounds them at rest (DESIGN-40); the
+    // old empty ring between them read as a missing picture.
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(cx, wrist + 6),
+        width: 150 - 40 * (1 - p.gap),
+        height: 12,
+      ),
+      Paint()..color = TC.primary.withValues(alpha: 0.07),
     );
+    // Behind the hands: a flare of light on each impact only.
+    final flare = impact.clamp(0.0, 1.0);
+    if (flare > 0.02) {
+      canvas.drawCircle(
+        mid,
+        44 + 8 * flare,
+        Paint()..color = TC.sun.withValues(alpha: 0.18 * flare),
+      );
+    }
+    // Sound rings spread behind the hands, so they never cross the palms.
+    if (!reduced && style == ClapStyle.rings) _rings(canvas, mid, p);
 
     if (!reduced && style == ClapStyle.glow) _glow(canvas, mid, p);
     if (!reduced && style == ClapStyle.waveform) {
@@ -404,7 +420,7 @@ class ClapStagePainter extends CustomPainter {
         case ClapStyle.classic:
           _lines(canvas, top, p);
         case ClapStyle.rings:
-          _rings(canvas, mid, p);
+          break;
         case ClapStyle.spark:
           _spark(canvas, top.translate(0, -4), p);
         case ClapStyle.trail:
@@ -444,7 +460,7 @@ class ClapStagePainter extends CustomPainter {
     for (final left in [false, true]) {
       final s = left ? -1.0 : 1.0;
       c.save();
-      final edge = cupped ? -6 + 48 * gap : -4 + 50 * gap;
+      final edge = cupped ? -6 + 40 * gap : -4 + 40 * gap;
       c.translate(cx + s * edge, wrist + 3 * gap);
       c.rotate(s * (cupped ? 0.3 * gap - 0.08 : 0.24 * gap));
       if (!left) c.scale(-1, 1);
@@ -612,16 +628,16 @@ class ClapStagePainter extends CustomPainter {
   void _rings(Canvas c, Offset at, ClapPose p) {
     final colors = [TC.primary, TC.limeDeep, TC.primary];
     for (var i = 0; i < 3; i++) {
-      final k = (p.since - i * 0.08) / 0.6;
+      final k = (p.since - i * 0.09) / 0.55;
       if (k < 0 || k >= 1) continue;
       final e = _easeOut(k);
       c.drawCircle(
         at,
-        28 + 98 * e,
+        34 + 46 * e,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 4 * (1 - k) + 0.6
-          ..color = colors[i].withValues(alpha: 0.85 * (1 - k)),
+          ..strokeWidth = 3 * (1 - k) + 0.5
+          ..color = colors[i].withValues(alpha: 0.7 * (1 - k)),
       );
     }
   }

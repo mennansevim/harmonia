@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/trainer/domain/trainers.dart';
 import 'package:resonia/trainer/state/trainer_store.dart';
 
-import 'trainer_app_test.dart' show app, settle;
+import 'trainer_app_test.dart' show app, settle, tapKey;
 
 /// The platform's order of states on the way out and back.
 void background(WidgetTester tester) {
@@ -33,6 +33,18 @@ Finder streakChip(String days) => find.descendant(
   of: find.byKey(const Key('streak_badge')),
   matching: find.text(days),
 );
+
+Future<void> revealRoutine(WidgetTester tester) async {
+  if (find.byKey(const Key('today_details')).evaluate().isNotEmpty) {
+    await tapKey(tester, 'today_details');
+  }
+  await tester.scrollUntilVisible(
+    find.byKey(const Key('streak_badge')),
+    300,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pump();
+}
 
 void main() {
   setUp(() {
@@ -66,6 +78,7 @@ void main() {
     await settle(tester);
     expect(notified, 0);
     expect(store.streak, 1);
+    await revealRoutine(tester);
     expect(streakChip('1'), findsOneWidget);
 
     // Two days later the run is over; the chip must say so on return.
@@ -75,6 +88,7 @@ void main() {
     await settle(tester);
     expect(notified, 1);
     expect(store.streak, 0);
+    await revealRoutine(tester);
     expect(streakChip('0'), findsOneWidget);
   });
 
@@ -93,6 +107,7 @@ void main() {
 
     store.recordAnswer(TrainerKind.pitch, '0', true);
     await settle(tester);
+    await revealRoutine(tester);
     expect(streakChip('1'), findsOneWidget);
     expect(find.byKey(const Key('week_chip')), findsOneWidget);
   });

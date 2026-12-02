@@ -136,6 +136,13 @@ class FlutterLocalNotificationDriver
         ),
       ),
     );
+    // On iOS the plugin answers `initialize` with the result of its own
+    // permission request; asked for no permission (we only ask after an
+    // explicit tap) it always returns false. That is "set up, nothing
+    // granted yet", not a broken adapter — treating it as failure made every
+    // iOS reminder end in "Hatırlatıcı şu an ayarlanamadı". Permission is
+    // read separately; only a thrown error means the adapter is unusable.
+    if (defaultTargetPlatform == TargetPlatform.iOS) return true;
     return initialized == true;
   }
 

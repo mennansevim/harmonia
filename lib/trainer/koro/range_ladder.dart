@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import '../../domain/models/measurement_provenance.dart';
+
 /// Play-and-listen vocal range ladder, ported from the author's Agora range
 /// test (`agoravoiceweb/src/PitchTest/lib/rangeMachine.ts` and
 /// `pitchDetector.ts#matchToTarget`). The app plays one piano note, the
@@ -121,12 +123,16 @@ class RangeAttempt {
     required this.attempt,
     required this.judgement,
     this.hz,
+    this.source = MeasurementSource.unverified,
+    this.analyzerVersion = 'unknown',
   });
   final int targetMidi;
   final RangeDirection direction;
   final int attempt;
   final RangeJudgement judgement;
   final double? hz;
+  final MeasurementSource source;
+  final String analyzerVersion;
 }
 
 /// Immutable state of one ladder run.
@@ -186,7 +192,11 @@ class RangeLadder {
   );
 
   /// Records one take on [currentMidi] and moves the ladder on.
-  RangeLadder record(double? hz) {
+  RangeLadder record(
+    double? hz, {
+    MeasurementSource source = MeasurementSource.unverified,
+    String analyzerVersion = 'unknown',
+  }) {
     if (done) return this;
     final judgement = judgeRangeTake(hz, currentMidi);
     final log = [
@@ -197,6 +207,8 @@ class RangeLadder {
         attempt: attempt,
         judgement: judgement,
         hz: judgement.match == RangeMatch.unmeasured ? null : hz,
+        source: source,
+        analyzerVersion: analyzerVersion,
       ),
     ];
     if (judgement.match == RangeMatch.matched) {

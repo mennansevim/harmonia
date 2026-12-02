@@ -11,9 +11,13 @@ import '../../domain/lang.dart';
 ///   shown only after [axisAnswerFloor] answers.
 /// - **Ses:** the range test's last semitone span. An indicator only
 ///   (ADR-045); physical-device accuracy is not verified.
-/// - **Ritim / Hafıza:** the clap, rhythm echo and melody echo exercises
-///   store only the ladder step reached ("practice progress only"), never a
-///   score, so these axes say "not measured yet" and show the step.
+/// - **Ritim / Hafıza (ADR-049):** each eligible microphone round of the
+///   clap rhythm (Ritim) and melody echo (Hafıza) keeps its match rate per
+///   day. With rounds the axis is an indicator (device accuracy not
+///   verified): the mean match rate over [earSummaryDays] days, with week
+///   and month changes. The tap-based rhythm echo stays a ladder step, never
+///   mixed into the microphone number. Without rounds the axis falls back to
+///   the ladder steps ("practice progress only").
 enum SkillAxis { voice, rhythm, ear, memory }
 
 enum AxisSource { tap, microphone, practiceLadder }
@@ -38,6 +42,20 @@ enum AxisStatus {
 /// Same floor as the skill map: fewer answers say nothing about a skill.
 const axisAnswerFloor = 10;
 
+/// Fewest microphone rounds in a window before its match rate is shown.
+/// A display floor only; it is not a pass mark or rubric.
+const axisRoundFloor = 3;
+
+/// One day of microphone rounds: the sum of round match rates in whole
+/// percent and the number of rounds.
+typedef RoundDay = ({int percentSum, int rounds});
+
+/// Weeks on the ear trend chart.
+const earTrendWeeks = 8;
+
+/// Days of daily ear evidence the summary reads (two 30-day months).
+const earSummaryDays = 60;
+
 /// One practice ladder under an axis: its name and the step reached
 /// (0-based, as stored; 0 = nothing unlocked yet).
 typedef PracticeStep = ({String name, int level});
@@ -51,8 +69,12 @@ class AxisSummary {
     this.answers = 0,
     this.thisWeek,
     this.lastWeek,
+    this.thisMonth,
+    this.lastMonth,
+    this.weeks = const [],
     this.rangeSemitones,
     this.steps = const [],
+    this.rounds = 0,
   });
 
   final SkillAxis axis;
@@ -68,22 +90,38 @@ class AxisSummary {
   final double? thisWeek;
   final double? lastWeek;
 
+  /// Same over the last 30 days and the 30 before.
+  final double? thisMonth;
+  final double? lastMonth;
+
+  /// Weekly first-try accuracy, oldest first (null = under the floor).
+  final List<double?> weeks;
+
   /// Last range test span; non-null only for an indicator.
   final int? rangeSemitones;
 
   final List<PracticeStep> steps;
 
+  /// Microphone rounds behind [accuracy] for the Ritim/Hafıza indicators.
+  final int rounds;
+
   /// Week-over-week change in percentage points, when both weeks count.
   int? get weekDelta => thisWeek == null || lastWeek == null
       ? null
       : ((thisWeek! - lastWeek!) * 100).round();
+
+  /// Month-over-month change in percentage points, when both months count.
+  int? get monthDelta => thisMonth == null || lastMonth == null
+      ? null
+      : ((thisMonth! - lastMonth!) * 100).round();
 }
 
 /// Builds the four axes in display order (Ses, Ritim, Kulak, Hafıza).
 ///
 /// [earDays] holds one `(correct, answers)` pair per day for the five
 /// listening trainers together, newest last; the last 7 are this week and
-/// the 7 before last week. [earTotal] is the all-time pair.
+/// the 7 before last week, the last 30 this month and the 30 before last
+/// month. [earTotal] is the all-time pair.
 List<AxisSummary> skillAxes({
   required ({int correct, int answers}) earTotal,
   required List<({int correct, int answers})> earDays,
@@ -91,17 +129,53 @@ List<AxisSummary> skillAxes({
   required int clapLevel,
   required int rhythmEchoLevel,
   required int melodyEchoLevel,
+  List<RoundDay> clapDays = const [],
+  List<RoundDay> melodyDays = const [],
 }) => [
   _voice(koroRange),
-  _practice(SkillAxis.rhythm, [
+  _rounds(SkillAxis.rhythm, clapDays, [
     (name: tr('Alkış ritmi', 'Clap-back rhythm'), level: clapLevel),
     (name: tr('Ritim yankısı', 'Rhythm echo'), level: rhythmEchoLevel),
   ]),
   _ear(earTotal, earDays),
-  _practice(SkillAxis.memory, [
+  _rounds(SkillAxis.memory, melodyDays, [
     (name: tr('Melodi yankısı', 'Melody echo'), level: melodyEchoLevel),
   ]),
 ];
+
+/// ADR-049: microphone rounds make the axis an indicator; without any it
+/// keeps the ladder steps.
+AxisSummary _rounds(
+  SkillAxis axis,
+  List<RoundDay> days,
+  List<PracticeStep> steps,
+) {
+  final total = days.fold(0, (s, d) => s + d.rounds);
+  if (total == 0) return _practice(axis, steps);
+  double? window(Iterable<RoundDay> d) {
+    final n = d.fold(0, (s, e) => s + e.rounds);
+    if (n < axisRoundFloor) return null;
+    return d.fold(0, (s, e) => s + e.percentSum) / n / 100;
+  }
+
+  final len = days.length;
+  List<RoundDay> span(int from, int to) => days.sublist(
+    len - to < 0 ? 0 : len - to,
+    len - from < 0 ? 0 : len - from,
+  );
+  return AxisSummary(
+    axis: axis,
+    source: AxisSource.microphone,
+    status: AxisStatus.indicator,
+    accuracy: window(days),
+    thisWeek: window(span(0, 7)),
+    lastWeek: len <= 7 ? null : window(span(7, 14)),
+    thisMonth: window(span(0, 30)),
+    lastMonth: len <= 30 ? null : window(span(30, 60)),
+    rounds: total,
+    steps: steps,
+  );
+}
 
 AxisSummary _ear(
   ({int correct, int answers}) total,
@@ -114,10 +188,18 @@ AxisSummary _ear(
   }
 
   final len = days.length;
-  final thisWeek = window(len <= 7 ? days : days.sublist(len - 7));
-  final lastWeek = len <= 7
-      ? null
-      : window(days.sublist(len < 14 ? 0 : len - 14, len - 7));
+  List<({int correct, int answers})> span(int from, int to) => days.sublist(
+    len - to < 0 ? 0 : len - to,
+    len - from < 0 ? 0 : len - from,
+  );
+  final thisWeek = window(span(0, 7));
+  final lastWeek = len <= 7 ? null : window(span(7, 14));
+  final thisMonth = window(span(0, 30));
+  final lastMonth = len <= 30 ? null : window(span(30, 60));
+  final weeks = [
+    for (var w = earTrendWeeks - 1; w >= 0; w--)
+      len <= w * 7 ? null : window(span(w * 7, w * 7 + 7)),
+  ];
   final n = total.answers;
   return AxisSummary(
     axis: SkillAxis.ear,
@@ -131,6 +213,9 @@ AxisSummary _ear(
     answers: n,
     thisWeek: thisWeek,
     lastWeek: lastWeek,
+    thisMonth: thisMonth,
+    lastMonth: lastMonth,
+    weeks: weeks,
   );
 }
 
@@ -168,4 +253,37 @@ extension SkillAxisInfo on SkillAxis {
     SkillAxis.ear => tr('Kulak', 'Ear'),
     SkillAxis.memory => tr('Hafıza', 'Memory'),
   };
+}
+
+/// Deterministic "this week" lines for the Progress tab, one per axis with
+/// data this week. Each line names its own source; nothing is merged into
+/// one number, and an axis without a value this week is left out rather
+/// than shown as zero. Empty when nothing was measured this week.
+List<String> weeklyReport(List<AxisSummary> axes) {
+  String signed(int d) => d > 0 ? '+$d' : '$d';
+  String pct(double v) => '%${(v * 100).round()}';
+  String pctEn(double v) => '${(v * 100).round()}%';
+  final out = <String>[];
+  for (final a in axes) {
+    final w = a.thisWeek;
+    if (w == null) continue;
+    final change = a.weekDelta;
+    final vs = change == null
+        ? ''
+        : tr(
+            ' (geçen haftaya göre ${signed(change)} puan)',
+            ' (${signed(change)} pts on last week)',
+          );
+    out.add(switch (a.source) {
+      AxisSource.tap => tr(
+        '${a.axis.title}: ilk denemede ${pct(w)}$vs · dokunmalı cevaplar',
+        '${a.axis.title}: ${pctEn(w)} first try$vs · tapped answers',
+      ),
+      _ => tr(
+        '${a.axis.title}: eşleşme ${pct(w)}$vs · mikrofon, gösterge',
+        '${a.axis.title}: match ${pctEn(w)}$vs · microphone, indicator',
+      ),
+    });
+  }
+  return out;
 }

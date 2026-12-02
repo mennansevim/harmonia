@@ -8,6 +8,7 @@ import '../../domain/models/measurement_provenance.dart';
 import '../common/content_status_panel.dart';
 import '../common/foreground_refresh_state.dart';
 import '../common/ui/resonia_ui.dart';
+import '../../trainer/ui/app_icons.dart';
 
 /// Local attempt history. Comparisons only inside one cohort (exercise,
 /// skill, difficulty, mode, content, scoring and analyzer version); fewer than
@@ -97,7 +98,7 @@ class _HistoryScreenState extends ForegroundRefreshState<HistoryScreen> {
         IconButton(
           key: const Key('clear_history'),
           tooltip: 'Tüm geçmişi sil',
-          icon: const Icon(Icons.delete_sweep_outlined),
+          icon: const Icon(Ic.trashX),
           onPressed: _clear,
         ),
       ],
@@ -318,10 +319,10 @@ class _EntryTile extends StatelessWidget {
               children: [
                 Icon(
                   r.skill == Skill.rhythm
-                      ? Icons.touch_app_outlined
+                      ? Ic.handClick
                       : r.measurements['dimension'] == 'perception'
-                      ? Icons.hearing
-                      : Icons.music_note,
+                      ? Ic.ear
+                      : Ic.music,
                   color: r.isValid ? null : colors.notMeasured,
                 ),
                 const SizedBox(width: ResoniaSpacing.sm),
@@ -334,7 +335,7 @@ class _EntryTile extends StatelessWidget {
                 IconButton(
                   key: Key('delete_${entry.attemptId}'),
                   tooltip: 'Bu kaydı sil',
-                  icon: const Icon(Icons.delete_outline),
+                  icon: const Icon(Ic.trash2),
                   onPressed: onDelete,
                 ),
               ],

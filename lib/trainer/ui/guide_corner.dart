@@ -4,7 +4,6 @@ import '../../app/theme/resonia_theme.dart';
 import '../../domain/lang.dart';
 import 'kit.dart';
 import 'mascot_catalog.dart';
-import 'motion.dart';
 
 /// One thing the guide bird wants to tell the learner. [id] is stable for
 /// the fact it reports (e.g. "review-2026-11-12"), so the same fact is
@@ -41,7 +40,7 @@ class _GuideCornerState extends State<GuideCorner>
 
   late final AnimationController _out = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 380),
+    duration: ResoniaMotion.step,
   )..addStatusListener(_outChanged);
   // A controller, not a Timer: it stops with the widget and never leaves
   // a pending timer behind.
@@ -120,7 +119,7 @@ class _GuideCornerState extends State<GuideCorner>
     final shown = _shown;
     // Nothing to say: nothing on screen, and nothing in the way of a tap.
     if (shown == null) return const SizedBox.shrink();
-    final rise = CurvedAnimation(parent: _out, curve: Motion.spring);
+    final rise = CurvedAnimation(parent: _out, curve: ResoniaMotion.spring);
     // Without the helper only the line remains; the bubble itself dismisses.
     final bird = mascotEnabled(context);
     return Padding(

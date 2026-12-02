@@ -59,6 +59,7 @@ void main() {
     await tester.pumpWidget(app(store));
     await settle(tester);
     await tapKey(tester, 'tab_1');
+    await tapKey(tester, 'cat_exam');
     await tapKey(tester, 'lib_mock_exam');
     // The list builds lazily; the model test pins all three closed stations.
     expect(find.text('KAYIT BEKLENİYOR'), findsWidgets);

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../app/theme/resonia_theme.dart';
 import '../../domain/lang.dart';
 import 'kit.dart';
 
@@ -28,7 +29,7 @@ enum RhythmTone { anchor, good, near, off }
 ///
 /// [lit] lights the first n beats while the reference plays; null shows
 /// them all.
-class RhythmTrack extends StatelessWidget {
+class RhythmTrack extends StatefulWidget {
   const RhythmTrack({
     super.key,
     required this.reference,
@@ -38,6 +39,7 @@ class RhythmTrack extends StatelessWidget {
     this.goodMs = 50,
     this.windowMs = 160,
     this.youLabel,
+    this.beatMs,
   });
 
   final List<int> reference;
@@ -46,6 +48,11 @@ class RhythmTrack extends StatelessWidget {
   final int? lit;
   final int goodMs, windowMs;
   final String? youLabel;
+
+  /// Length of one beat when [reference] starts on beat 0 at 0 ms. Draws a
+  /// faint beat grid behind both lanes (numbered when it spans ≤ 4 beats).
+  /// Null keeps the plain track. Display only; never used for judging.
+  final double? beatMs;
 
   static RhythmTone toneOf(int? offsetMs, {int good = 50, int window = 160}) {
     if (offsetMs == null) return RhythmTone.anchor;
@@ -76,7 +83,47 @@ class RhythmTrack extends StatelessWidget {
   ];
 
   @override
+  State<RhythmTrack> createState() => _RhythmTrackState();
+}
+
+/// Judged pairs draw in left to right over [_revealMs] (DESIGN-40), so the
+/// matching is seen happening; reduced motion shows them at once.
+class _RhythmTrackState extends State<RhythmTrack>
+    with SingleTickerProviderStateMixin {
+  static const _revealMs = 650;
+  late final AnimationController _reveal = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: _revealMs),
+    value: 1,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (ResoniaMotion.reduced(context)) _reveal.value = 1;
+  }
+
+  @override
+  void didUpdateWidget(RhythmTrack old) {
+    super.didUpdateWidget(old);
+    if (old.links == null &&
+        widget.links != null &&
+        !ResoniaMotion.reduced(context)) {
+      _reveal.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _reveal.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final reference = widget.reference;
+    final taps = widget.taps;
+    final links = widget.links;
     final judged = links;
     final good = judged?.where((l) => l.offsetMs != null).length ?? 0;
     return Semantics(
@@ -100,10 +147,12 @@ class RhythmTrack extends StatelessWidget {
               reference: reference,
               taps: taps,
               links: links,
-              lit: lit,
-              goodMs: goodMs,
-              windowMs: windowMs,
-              youLabel: youLabel ?? tr('SEN', 'YOU'),
+              lit: widget.lit,
+              goodMs: widget.goodMs,
+              windowMs: widget.windowMs,
+              youLabel: widget.youLabel ?? tr('SEN', 'YOU'),
+              beatMs: widget.beatMs,
+              reveal: _reveal,
             ),
           ),
         ),
@@ -122,14 +171,18 @@ class _TrackPainter extends CustomPainter {
     required this.goodMs,
     required this.windowMs,
     required this.youLabel,
-  });
+    this.beatMs,
+    required this.reveal,
+  }) : super(repaint: reveal);
 
+  final Animation<double> reveal;
   final TextStyle base;
   final List<int> reference, taps;
   final List<RhythmLink>? links;
   final int? lit;
   final int goodMs, windowMs;
   final String youLabel;
+  final double? beatMs;
 
   void _text(Canvas c, String s, Offset at, Color colour, {bool bold = false}) {
     final p = TextPainter(
@@ -176,6 +229,35 @@ class _TrackPainter extends CustomPainter {
     double x(int ms) => left + w * ms / end;
     const yRef = 34.0, yYou = 112.0;
 
+    // Beat grid: alternate shaded beats and a line on every beat.
+    final beat = beatMs;
+    if (beat != null && beat.isFinite && beat > 0) {
+      final beats = (reference.last / beat).floor() + 1;
+      if (beats <= 64) {
+        final shade = Paint()..color = TC.primary.withValues(alpha: 0.04);
+        final line = Paint()
+          ..color = TC.primary.withValues(alpha: 0.16)
+          ..strokeWidth = 1.5;
+        for (var k = 0; k <= beats; k++) {
+          final x0 = x((k * beat).round());
+          if (x0 > left + w + 0.5) break;
+          if (k.isEven && k < beats) {
+            final x1 = math.min(x(((k + 1) * beat).round()), left + w);
+            canvas.drawRect(Rect.fromLTRB(x0, yRef - 16, x1, yYou + 14), shade);
+          }
+          canvas.drawLine(Offset(x0, yRef - 16), Offset(x0, yYou + 14), line);
+          if (beats <= 4 && k < beats) {
+            _text(
+              canvas,
+              '${k + 1}',
+              Offset(x0 + 9, (yRef + yYou) / 2),
+              TC.muted,
+            );
+          }
+        }
+      }
+    }
+
     _text(
       canvas,
       tr('REFERANS', 'REFERENCE'),
@@ -213,7 +295,11 @@ class _TrackPainter extends CustomPainter {
     final tones = <int, RhythmTone>{};
     final matchedRef = <int>{};
     if (judged != null) {
-      for (final l in judged) {
+      final n = math.max(1, judged.length);
+      for (final (j, l) in judged.indexed) {
+        // Each pair starts a little after the one before and draws from
+        // the reference beat down to the clap.
+        final p = ((reveal.value - 0.6 * j / n) / 0.4).clamp(0.0, 1.0);
         matchedRef.add(l.ref);
         final tone = RhythmTrack.toneOf(
           l.offsetMs,
@@ -226,16 +312,17 @@ class _TrackPainter extends CustomPainter {
         final colour = l.offsetMs == null
             ? TC.faint
             : RhythmTrack.colorOf(tone);
+        if (p <= 0) continue;
         canvas.drawLine(
           a,
-          b,
+          Offset.lerp(a, b, Curves.easeOutCubic.transform(p))!,
           Paint()
             ..color = colour
             ..strokeWidth = 2.4
             ..strokeCap = StrokeCap.round,
         );
         final off = l.offsetMs;
-        if (off != null && off.abs() > 25) {
+        if (p >= 1 && off != null && off.abs() > 25) {
           _text(
             canvas,
             '${off > 0 ? '+' : ''}$off',

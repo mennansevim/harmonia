@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/resonia_theme.dart';
 import '../../domain/models/learner_profile.dart';
+import '../../trainer/ui/app_icons.dart';
 
 String goalTitle(PracticeGoal goal) => switch (goal) {
   PracticeGoal.conservatory => 'Konservatuvar hazırlığı',
@@ -34,9 +35,9 @@ class GoalSelectionScreen extends StatelessWidget {
   final String? errorText;
 
   static IconData _icon(PracticeGoal g) => switch (g) {
-    PracticeGoal.conservatory => Icons.school_outlined,
-    PracticeGoal.foundations => Icons.hearing_outlined,
-    PracticeGoal.choir => Icons.groups_outlined,
+    PracticeGoal.conservatory => Ic.graduationCap,
+    PracticeGoal.foundations => Ic.ear,
+    PracticeGoal.choir => Ic.users,
   };
 
   @override
@@ -162,7 +163,7 @@ class _GoalTile extends StatelessWidget {
                   ),
                   if (selected)
                     Icon(
-                      Icons.check_circle_rounded,
+                      Ic.circleCheckFilled,
                       color: scheme.primary,
                       semanticLabel: 'Seçili',
                     ),

@@ -26,10 +26,6 @@ void main() {
           source: MeasurementSource.mock,
           analyzerVersion: 'engine-1',
         ),
-        const MeasurementProvenance(
-          source: MeasurementSource.microphone,
-          analyzerVersion: 'engine-2',
-        ),
       ]) {
         final r = ExerciseResult(
           sessionId: 's',
@@ -41,8 +37,22 @@ void main() {
           createdAt: DateTime(2026),
           provenance: origin,
         );
-        expect(() => progress.withResult(r), throwsArgumentError);
+        expect(progress.withResult(r), same(progress));
       }
+      final wrongVersion = ExerciseResult(
+        sessionId: 's',
+        exerciseId: 'e',
+        skill: Skill.pitch,
+        target: const {},
+        measurements: const {},
+        scores: ExerciseScores(accuracy: ScoreMetric.measured(90)),
+        createdAt: DateTime(2026),
+        provenance: const MeasurementProvenance(
+          source: MeasurementSource.microphone,
+          analyzerVersion: 'engine-2',
+        ),
+      );
+      expect(() => progress.withResult(wrongVersion), throwsArgumentError);
       final r = ExerciseResult(
         sessionId: 's',
         exerciseId: 'e',

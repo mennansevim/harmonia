@@ -11,6 +11,7 @@ import '../../infrastructure/audio/plugin_audio_lab_backend.dart';
 import '../common/input_level_meter.dart';
 import '../common/ui/resonia_ui.dart';
 import '../common/ui/microphone_permission_recovery_card.dart';
+import '../../trainer/ui/app_icons.dart';
 
 class AudioLabScreen extends StatefulWidget {
   const AudioLabScreen({
@@ -146,7 +147,7 @@ class _AudioLabScreenState extends State<AudioLabScreen>
               key: const Key('audio_lab_reference'),
               onPressed: controller.playReference,
               tone: ChunkyTone.neutral,
-              icon: Icons.volume_up_outlined,
+              icon: Ic.volume2,
               label: 'C4 referansını dinle',
             ),
             const SizedBox(height: ResoniaSpacing.sm),
@@ -154,7 +155,7 @@ class _AudioLabScreenState extends State<AudioLabScreen>
               key: const Key('audio_lab_record'),
               onPressed: controller.startRecording,
               tone: ChunkyTone.primary,
-              icon: Icons.mic_none,
+              icon: Ic.mic,
               label: 'Kaydı başlat (en fazla 10 sn)',
             ),
           ],
@@ -163,7 +164,7 @@ class _AudioLabScreenState extends State<AudioLabScreen>
               key: const Key('audio_lab_stop'),
               onPressed: controller.stopRecording,
               tone: ChunkyTone.primary,
-              icon: Icons.stop,
+              icon: Ic.square,
               label: 'Kaydı bitir',
             ),
           if (recording != null) ...[
@@ -174,7 +175,7 @@ class _AudioLabScreenState extends State<AudioLabScreen>
                   ? controller.analyzeRecording
                   : null,
               tone: ChunkyTone.neutral,
-              icon: Icons.analytics_outlined,
+              icon: Ic.chartNoAxesColumn,
               label: 'Kaydını analiz et (deneysel)',
             ),
             const SizedBox(height: ResoniaSpacing.sm),
@@ -182,7 +183,7 @@ class _AudioLabScreenState extends State<AudioLabScreen>
               key: const Key('audio_lab_replay'),
               onPressed: controller.canStart ? controller.playRecording : null,
               tone: ChunkyTone.neutral,
-              icon: Icons.play_arrow,
+              icon: Ic.play,
               label: 'Kendi kaydını dinle',
             ),
           ],
@@ -309,7 +310,7 @@ class _CalibrationCard extends StatelessWidget {
                 ? controller.calibrateNoiseFloor
                 : null,
             tone: ChunkyTone.neutral,
-            icon: Icons.graphic_eq,
+            icon: Ic.audioLines,
             label: 'Ortam sessizliğini ölç (2 sn)',
           ),
           const SizedBox(height: ResoniaSpacing.sm),

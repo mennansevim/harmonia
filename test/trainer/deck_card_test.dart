@@ -12,16 +12,17 @@ Widget _host(Widget child, {bool reduceMotion = false}) => MaterialApp(
   ),
 );
 
+/// Where the card face is drawn, relative to the card's own layout box.
+/// Measured on screen (transforms included), not read from a widget field.
 double _cardTop(WidgetTester tester) {
-  final box = find
+  final face = find
       .descendant(
         of: find.byType(DeckCard),
         matching: find.byType(AnimatedContainer),
       )
       .first;
-  final transform =
-      (tester.widget<AnimatedContainer>(box).transform ?? Matrix4.identity());
-  return transform.getTranslation().y;
+  return tester.getTopLeft(face).dy -
+      tester.getTopLeft(find.byType(DeckCard)).dy;
 }
 
 void main() {

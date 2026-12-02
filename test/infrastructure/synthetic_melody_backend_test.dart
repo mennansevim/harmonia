@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/application/melody_session.dart';
@@ -294,4 +295,29 @@ void main() {
       await expectLater(backend.startCapture(), throwsStateError);
     },
   );
+
+  test('keeps the last read take and plays it back on request', () async {
+    final capture = FakeAudioLabBackend()
+      ..recordedSamples = List.filled(1600, 0.1);
+    final player = _Player();
+    final backend = SyntheticMelodyBackend(
+      reference: _reference(3),
+      capture: capture,
+      player: player,
+      sampleRateHz: 16000,
+    );
+    expect(backend.lastTake, isNull);
+    await backend.playTake();
+    expect(player.bytes, isNull, reason: 'no take, nothing plays');
+
+    await backend.readRecording();
+    expect(backend.lastTake?.samples, hasLength(1600));
+    await backend.playTake();
+    final wav = Pcm16Wav.decode(Uint8List.fromList(player.bytes!));
+    expect(wav.samples, hasLength(1600));
+
+    backend.forgetTake();
+    expect(backend.lastTake, isNull);
+    await backend.close();
+  });
 }

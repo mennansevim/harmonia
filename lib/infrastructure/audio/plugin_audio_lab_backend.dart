@@ -26,8 +26,13 @@ class PluginAudioLabBackend
   /// writer, so [liveSamples] carries the audio while it is captured. The
   /// same owned WAV file is written at stop, so [readRecording] and every
   /// analysis after it are unchanged.
-  PluginAudioLabBackend({this.livePcm = false});
+  ///
+  /// [voiceProcessing]: the platform's echo cancellation and noise
+  /// suppression on, auto gain off — the microphone setting of the Agora
+  /// Voice web range test (PITCH-MPM-01). Off for every other measurement.
+  PluginAudioLabBackend({this.livePcm = false, this.voiceProcessing = false});
   final bool livePcm;
+  final bool voiceProcessing;
   static const _rateHz = 48000;
   final _live = StreamController<List<double>>.broadcast();
   StreamSubscription<Uint8List>? _pcmSubscription;
@@ -125,26 +130,26 @@ class PluginAudioLabBackend
   Future<void> startCapture() async {
     await _initialize();
     _capturing = true;
-    const config = RecordConfig(
+    final config = RecordConfig(
       encoder: AudioEncoder.wav,
       sampleRate: _rateHz,
       numChannels: 1,
       autoGain: false,
-      echoCancel: false,
-      noiseSuppress: false,
+      echoCancel: voiceProcessing,
+      noiseSuppress: voiceProcessing,
     );
     if (livePcm) {
       await _stopLevels();
       _pcm.clear();
       _carry = null;
       final stream = await _recorder!.startStream(
-        const RecordConfig(
+        RecordConfig(
           encoder: AudioEncoder.pcm16bits,
           sampleRate: _rateHz,
           numChannels: 1,
           autoGain: false,
-          echoCancel: false,
-          noiseSuppress: false,
+          echoCancel: voiceProcessing,
+          noiseSuppress: voiceProcessing,
         ),
       );
       _pcmSubscription = stream.listen(_onPcm, onError: (Object _) {});

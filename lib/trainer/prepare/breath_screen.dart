@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app/scope.dart';
 import '../ui/breath_flow.dart';
+import '../ui/exercise_header.dart';
 import '../ui/kit.dart';
 import '../../domain/lang.dart';
 import '../ui/mascot_catalog.dart';
@@ -114,11 +116,21 @@ class _BreathScreenState extends State<BreathScreen>
       _lastPhase = phase;
       HapticFeedback.lightImpact();
     }
-    if (_done) {
-      _timer?.cancel();
-      TrainerScope.read(context).store.markBreathDone();
-      HapticFeedback.mediumImpact();
-    }
+    if (_done) _finish();
+  }
+
+  void _finish() {
+    _timer?.cancel();
+    TrainerScope.read(context).store.markBreathDone();
+    HapticFeedback.mediumImpact();
+  }
+
+  /// Ends the guide now: the clock jumps to the end, today's step is ticked
+  /// and the finished state (with its continue button) shows.
+  void _finishEarly() {
+    if (_done) return;
+    setState(() => _elapsedMs = _totalMs);
+    _finish();
   }
 
   /// (phase index, ms into that phase) at [ms] from the start.
@@ -138,6 +150,34 @@ class _BreathScreenState extends State<BreathScreen>
         '${(s % 60).toString().padLeft(2, '0')}';
   }
 
+  Future<void> _showInfo() async {
+    final wasPaused = _paused;
+    if (!_done && !_paused) setState(() => _paused = true);
+    await showExerciseInfoSheet(
+      context,
+      title: tr('Bu nefes çalışması hakkında', 'About this breathing'),
+      paragraphs: [
+        tr(
+          'Taslak yönlendirme: al 4 · tut 2 · ver 6 düzeni eğitimci onayı bekliyor.',
+          'Draft guide: the in 4 · hold 2 · out 6 pattern awaits educator approval.',
+        ),
+        tr(
+          'Omuzlarını serbest bırak. Zorlanır ya da başın dönerse dur.',
+          'Let your shoulders go. Stop if it strains you or you feel dizzy.',
+        ),
+        tr(
+          'Mikrofon kapalı; hiçbir şey ölçülmez ya da puanlanmaz. Bu bir ölçüm ya da tıbbi değerlendirme değildir.',
+          'The microphone is off; nothing is measured or scored. This is not a measurement or a medical assessment.',
+        ),
+      ],
+    );
+    if (!mounted || _done || wasPaused) return;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (lifecycle == null || lifecycle == AppLifecycleState.resumed) {
+      setState(() => _paused = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final (index, intoPhase) = _phaseAt(_done ? 0 : _elapsedMs);
@@ -145,220 +185,202 @@ class _BreathScreenState extends State<BreathScreen>
     final phaseMs = phase.seconds * 1000;
     final left = ((phaseMs - intoPhase) / 1000).ceil();
     final cycles = _elapsedMs ~/ (_cycleSeconds * 1000);
+    final screen = MediaQuery.sizeOf(context);
+    // The guide is the screen: as large as the width allows, smaller on
+    // short phones so the controls stay in view.
+    final orb = math
+        .min(screen.width - 56, screen.height * 0.42)
+        .clamp(200.0, 320.0);
     return Scaffold(
       backgroundColor: TC.canvas,
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
+        child: Column(
           children: [
-            Row(
-              children: [
-                BackSquare(onTap: () => Navigator.of(context).pop()),
-                const SizedBox(width: 11),
-                Expanded(
+            ExerciseHeader(
+              category: tr(
+                'HAZIRLA · ${widget.stepLabel ?? 'ADIM 1 / 3'}',
+                'PREPARE · ${widget.stepLabel ?? 'STEP 1 / 3'}',
+              ),
+              title: tr('Nefesi hazırla', 'Prepare your breath'),
+              onBack: () => Navigator.of(context).pop(),
+              progress: (_elapsedMs / _totalMs).clamp(0.0, 1.0),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (mascotEnabled(context))
+                    MascotView(
+                      _done ? MascotState.breathDone : MascotState.breath,
+                      size: 40,
+                    ),
+                  const SizedBox(width: 6),
+                  Semantics(
+                    label: tr(
+                      'Kalan süre ${_clock(_totalMs - _elapsedMs)}',
+                      'Time left ${_clock(_totalMs - _elapsedMs)}',
+                    ),
+                    excludeSemantics: true,
+                    child: Text(
+                      _clock(_totalMs - _elapsedMs),
+                      key: const Key('breath_clock'),
+                      style: TextStyle(
+                        color: TC.primary,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                ],
+              ),
+              onInfo: _showInfo,
+              chips: [
+                ExerciseChip(
+                  tr('Taslak, ölçüm yok', 'Draft, not measured'),
+                  key: const Key('breath_draft_label'),
+                  warn: true,
+                ),
+                ExerciseChip(tr('Mikrofon kapalı', 'Microphone off')),
+                ExerciseChip(
+                  tr(
+                    '$cycles döngü',
+                    cycles == 1 ? '1 cycle' : '$cycles cycles',
+                  ),
+                  key: const Key('breath_cycles'),
+                ),
+              ],
+            ),
+            Expanded(
+              child: FitOrScroll(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
+                      Semantics(
+                        liveRegion: true,
+                        label: _done
+                            ? tr(
+                                'Nefes yönlendirmesi tamamlandı',
+                                'Breathing guide complete',
+                              )
+                            : _paused
+                            ? tr('Duraklatıldı', 'Paused')
+                            : tr(
+                                '${phase.verb}, $left saniye',
+                                '${phase.verb}, $left seconds',
+                              ),
+                        excludeSemantics: true,
+                        child: ParticleBreathFlow(
+                          steps: _flowSteps,
+                          elapsedMs: _elapsedMs,
+                          running: !_paused && !_done,
+                          done: _done,
+                          size: orb,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _done
+                                  ? Icon(Ic.check, size: 60, color: TC.green)
+                                  : Text(
+                                      '$left',
+                                      style: TextStyle(
+                                        fontSize: 64,
+                                        fontWeight: FontWeight.w800,
+                                        color: TC.ink,
+                                        height: 1,
+                                        fontFeatures: [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                              const SizedBox(height: 6),
+                              Text(
+                                _done
+                                    ? tr('Tamamlandı', 'Complete')
+                                    : _paused
+                                    ? tr('Duraklatıldı', 'Paused')
+                                    : phase.verb,
+                                style: TT.h3,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      _PhaseTrack(
+                        current: _done ? null : index,
+                        progress: _done ? 0 : intoPhase / phaseMs,
+                      ),
+                      const SizedBox(height: 16),
                       Text(
                         tr(
-                          'HAZIRLA · ${widget.stepLabel ?? 'ADIM 1 / 3'}',
-                          'PREPARE · ${widget.stepLabel ?? 'STEP 1 / 3'}',
+                          'Zorlanırsan ya da başın dönerse dur.',
+                          'Stop if it strains you or you feel dizzy.',
                         ),
-                        style: TT.caps,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        tr('Nefesi hazırla', 'Prepare your breath'),
-                        style: TT.h2,
+                        key: const Key('breath_safety'),
+                        textAlign: TextAlign.center,
+                        style: TT.small,
                       ),
                     ],
                   ),
                 ),
-                if (mascotEnabled(context)) ...[
-                  MascotView(
-                    _done ? MascotState.breathDone : MascotState.breath,
-                    size: 48,
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                Semantics(
-                  label: tr(
-                    'Kalan süre ${_clock(_totalMs - _elapsedMs)}',
-                    'Time left ${_clock(_totalMs - _elapsedMs)}',
-                  ),
-                  excludeSemantics: true,
-                  child: Text(
-                    _clock(_totalMs - _elapsedMs),
-                    key: const Key('breath_clock'),
-                    style: TextStyle(
-                      color: TC.primary,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 16,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
-            const SizedBox(height: 16),
-            AppCard(
-              padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
-              child: Column(
-                children: [
-                  Semantics(
-                    liveRegion: true,
-                    label: _done
-                        ? tr(
-                            'Nefes yönlendirmesi tamamlandı',
-                            'Breathing guide complete',
-                          )
-                        : _paused
-                        ? tr('Duraklatıldı', 'Paused')
-                        : tr(
-                            '${phase.verb}, $left saniye',
-                            '${phase.verb}, $left seconds',
-                          ),
-                    excludeSemantics: true,
-                    child: BreathFlow(
-                      steps: _flowSteps,
-                      elapsedMs: _elapsedMs,
-                      running: !_paused && !_done,
-                      done: _done,
-                      // Larger on tall phones; short ones keep the controls
-                      // in view.
-                      size: (MediaQuery.sizeOf(context).height * 0.32 - 24)
-                          .clamp(168.0, 220.0),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _done
-                              ? Icon(Ic.check, size: 52, color: TC.green)
-                              : Text(
-                                  '$left',
-                                  style: TextStyle(
-                                    fontSize: 48,
-                                    fontWeight: FontWeight.w800,
-                                    color: TC.ink,
-                                    height: 1,
-                                    fontFeatures: [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+              child: _done
+                  ? BigButton(
+                      key: const Key('breath_continue'),
+                      label: widget.lessonNext
+                          ? tr('Derse geç', 'On to the lesson')
+                          : tr('Bitir', 'Finish'),
+                      icon: Ic.arrowRight,
+                      onPressed: () => Navigator.of(context).pop(true),
+                    )
+                  : Column(
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              flex: 2,
+                              child: SizedBox(
+                                height: 56,
+                                child: SoftButton(
+                                  key: const Key('breath_finish_early'),
+                                  label: tr('Erken bitir', 'Finish early'),
+                                  onPressed: _finishEarly,
                                 ),
-                          const SizedBox(height: 5),
-                          Text(
-                            _done
-                                ? tr('Tamamlandı', 'Complete')
-                                : _paused
-                                ? tr('Duraklatıldı', 'Paused')
-                                : phase.verb,
-                            style: TT.small,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  Row(
-                    children: [
-                      for (var i = 0; i < breathPattern.length; i++) ...[
-                        if (i > 0) const SizedBox(width: 6),
-                        Expanded(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            decoration: BoxDecoration(
-                              color: !_done && i == index
-                                  ? TC.primary
-                                  : TC.primarySoft,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              '${breathPattern[i].label} '
-                              '${breathPattern[i].seconds}',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: !_done && i == index
-                                    ? TC.onSun
-                                    : TC.muted,
                               ),
                             ),
-                          ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              flex: 3,
+                              child: BigButton(
+                                key: const Key('breath_pause'),
+                                label: _paused
+                                    ? tr('Devam et', 'Resume')
+                                    : tr('Duraklat', 'Pause'),
+                                icon: _paused ? Ic.play : Ic.pause,
+                                onPressed: () =>
+                                    setState(() => _paused = !_paused),
+                              ),
+                            ),
+                          ],
+                        ),
+                        TextLink(
+                          widget.lessonNext
+                              ? tr(
+                                  'Nefesi atla, derse geç',
+                                  'Skip breathing, go to the lesson',
+                                )
+                              : tr('Şimdilik bitir', 'Stop for now'),
+                          key: const Key('breath_skip'),
+                          onTap: () => Navigator.of(context).pop(true),
                         ),
                       ],
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    tr(
-                      'Omuzlarını serbest bırak. Zorlanır ya da başın dönerse '
-                          'dur. Bu taslak bir yönlendirmedir; ölçüm ya da tıbbi '
-                          'değerlendirme değildir.',
-                      'Let your shoulders go. Stop if it strains you or you feel '
-                          'dizzy. This is a draft guide; it is not a measurement or '
-                          'a medical assessment.',
                     ),
-                    textAlign: TextAlign.center,
-                    style: TT.small,
-                  ),
-                ],
-              ),
             ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: _MiniCard(
-                    icon: Ic.wind,
-                    title: tr(
-                      '$cycles döngü',
-                      cycles == 1 ? '1 cycle' : '$cycles cycles',
-                    ),
-                    subtitle: tr('Tamamlanan', 'Completed'),
-                  ),
-                ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: _MiniCard(
-                    icon: Ic.micOff,
-                    title: tr('Sessiz mod', 'Quiet mode'),
-                    subtitle: tr('Mikrofon kapalı', 'Microphone off'),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            if (_done)
-              BigButton(
-                key: const Key('breath_continue'),
-                label: widget.lessonNext
-                    ? tr('Derse geç', 'On to the lesson')
-                    : tr('Bitir', 'Finish'),
-                icon: Ic.arrowRight,
-                onPressed: () => Navigator.of(context).pop(true),
-              )
-            else ...[
-              BigButton(
-                key: const Key('breath_pause'),
-                label: _paused
-                    ? tr('Devam et', 'Resume')
-                    : tr('Duraklat', 'Pause'),
-                icon: _paused ? Ic.play : Ic.pause,
-                onPressed: () => setState(() => _paused = !_paused),
-              ),
-              const SizedBox(height: 8),
-              SoftButton(
-                key: const Key('breath_skip'),
-                label: widget.lessonNext
-                    ? tr(
-                        'Nefesi atla, derse geç',
-                        'Skip breathing, go to the lesson',
-                      )
-                    : tr('Şimdilik bitir', 'Stop for now'),
-                onPressed: () => Navigator.of(context).pop(true),
-              ),
-            ],
           ],
         ),
       ),
@@ -366,35 +388,54 @@ class _BreathScreenState extends State<BreathScreen>
   }
 }
 
-class _MiniCard extends StatelessWidget {
-  const _MiniCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-  });
-  final IconData icon;
-  final String title;
-  final String subtitle;
+/// The breath pattern under the guide: each phase's name and length over a
+/// thin bar. The current phase fills with time and the ones before it in
+/// this cycle stay full; [current] null (finished) leaves every bar quiet.
+class _PhaseTrack extends StatelessWidget {
+  const _PhaseTrack({required this.current, required this.progress});
+  final int? current;
+  final double progress;
   @override
-  Widget build(BuildContext context) => AppCard(
-    padding: const EdgeInsets.all(12),
+  Widget build(BuildContext context) => ExcludeSemantics(
     child: Row(
+      key: const Key('breath_phases'),
       children: [
-        Icon(icon, color: TC.primary),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: TT.title.copyWith(fontSize: 13.5),
-                overflow: TextOverflow.ellipsis,
-              ),
-              Text(subtitle, style: TT.small.copyWith(fontSize: 11.5)),
-            ],
+        for (var i = 0; i < breathPattern.length; i++) ...[
+          if (i > 0) const SizedBox(width: 10),
+          Expanded(
+            flex: breathPattern[i].seconds,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${breathPattern[i].label} ${breathPattern[i].seconds}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: i == current
+                        ? FontWeight.w800
+                        : FontWeight.w600,
+                    color: i == current ? TC.ink : TC.muted,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                ProgressBar(
+                  value: current == null
+                      ? 0
+                      : i < current!
+                      ? 1
+                      : i == current
+                      ? progress.clamp(0.0, 1.0)
+                      : 0,
+                  color: TC.primary,
+                  height: 6,
+                  track: TC.line,
+                ),
+              ],
+            ),
           ),
-        ),
+        ],
       ],
     ),
   );

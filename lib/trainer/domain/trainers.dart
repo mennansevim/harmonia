@@ -126,7 +126,33 @@ class SoundFactory {
     ToneEvent(0, seconds, [midi]),
   ]);
 
-  SoundSpec pitch(int pitchClass, Register register, {bool reference = false}) {
+  /// A I–IV–V–I cadence in the major key on [keyRoot] (MIDI), each triad
+  /// over its root an octave down. It sets the tonal centre before a
+  /// scale-degree question.
+  SoundSpec cadence(int keyRoot) => SoundSpec([
+    for (final (i, offset) in const [0, 5, 7, 0].indexed)
+      ToneEvent(i * 0.7, i == 3 ? 1.0 : 0.65, [
+        keyRoot + offset - 12,
+        for (final t in Chords.byId('maj').tones) keyRoot + offset + t,
+      ]),
+  ]);
+
+  /// [tonalKey]: semitones from the register's C to this question's key.
+  /// When given, a cadence in that key plays first and [pitchClass] is
+  /// read as the degree above the key's tonic, so absolute pitch does not
+  /// answer the question.
+  SoundSpec pitch(
+    int pitchClass,
+    Register register, {
+    bool reference = false,
+    int? tonalKey,
+  }) {
+    if (tonalKey != null) {
+      final tonic = register.rootC + tonalKey;
+      return cadence(
+        tonic,
+      ).followedBy(note(tonic + pitchClass, seconds: 1.3), gap: 0.7);
+    }
     final target = SoundSpec([
       ToneEvent(0, 1.3, [register.rootC + pitchClass]),
     ]);
@@ -236,11 +262,13 @@ class SoundFactory {
     IntervalDirection direction = IntervalDirection.ascending,
     bool reference = false,
     bool inversions = false,
+    int? tonalKey,
   }) => switch (kind) {
     TrainerKind.pitch => pitch(
       int.parse(itemId),
       register,
       reference: reference,
+      tonalKey: tonalKey,
     ),
     TrainerKind.interval => interval(
       itemId,
@@ -275,6 +303,42 @@ String itemLabel(
   TrainerKind.scale => Scales.byId(id).name,
   TrainerKind.progression => Progressions.byId(id).label,
 };
+
+/// Movable-do degree of a pitch class above the tonic, for the tonal
+/// (cadence) mode of the note trainer: "3 · Mi", "♭7 · Te". Chromatic
+/// degrees use the common raised/lowered movable-do syllables.
+String degreeLabel(int pitchClass) {
+  const numbers = [
+    '1',
+    '♭2',
+    '2',
+    '♭3',
+    '3',
+    '4',
+    '♯4',
+    '5',
+    '♭6',
+    '6',
+    '♭7',
+    '7',
+  ];
+  const syllables = [
+    'Do',
+    'Ra',
+    'Re',
+    'Me',
+    'Mi',
+    'Fa',
+    'Fi',
+    'Sol',
+    'Le',
+    'La',
+    'Te',
+    'Ti',
+  ];
+  final pc = pitchClass % 12;
+  return '${numbers[pc]} · ${syllables[pc]}';
+}
 
 String itemFeel(TrainerKind kind, String id) => switch (kind) {
   TrainerKind.pitch => tr(

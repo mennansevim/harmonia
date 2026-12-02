@@ -6,7 +6,6 @@ import '../domain/trainers.dart';
 import '../quiz/quiz.dart';
 import '../quiz/quiz_view.dart';
 import '../ui/celebration.dart';
-import '../../app/theme/resonia_theme.dart';
 import '../state/trainer_store.dart';
 import '../ui/kit.dart';
 import '../ui/motion.dart';
@@ -123,13 +122,16 @@ class SessionEnd extends StatelessWidget {
       ..sort(
         (a, b) => (a.value.$1 / a.value.$2).compareTo(b.value.$1 / b.value.$2),
       );
-    String label(String id) => itemLabel(
-      kind,
-      id,
-      notation: store.notation,
-      transposition: store.transposition,
-      long: true,
-    );
+    final tonal = retryConfig?.tonal == true && kind == TrainerKind.pitch;
+    String label(String id) => tonal
+        ? degreeLabel(int.parse(id))
+        : itemLabel(
+            kind,
+            id,
+            notation: store.notation,
+            transposition: store.transposition,
+            long: true,
+          );
     final missed = [
       for (final e in items)
         if (e.value.$1 < e.value.$2) e.key,
@@ -247,10 +249,7 @@ class SessionEnd extends StatelessWidget {
           status: tr('PUANSIZ', 'UNSCORED'),
           statusColor: TC.muted,
           title: tr('Nefes', 'Breath'),
-          body: tr(
-            'Nefes çalışmasını bitirdin. Bu adıma puan verilmez.',
-            'Guidance completed; no quality score was produced.',
-          ),
+          body: tr('Nefes çalışması bitti.', 'Breathing guidance completed.'),
         ),
     ];
     return Scaffold(
@@ -262,151 +261,39 @@ class SessionEnd extends StatelessWidget {
               children: [
                 Expanded(
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(18, 28, 18, 16),
+                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
                     children: [
-                      if (mascotEnabled(context)) ...[
-                        Center(
-                          child: PopIn(
-                            child: MascotView(
-                              measured
-                                  ? MascotState.celebrate
-                                  : MascotState.progress,
-                              size: 104,
-                              playClip: true,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                      ],
-                      // Centred header, like the result screen of every
-                      // competitor: what this was, what happened, one note.
-                      Text(
-                        (title ?? node?.title ?? kind.title).toUpperCase(),
-                        textAlign: TextAlign.center,
-                        style: TT.caps.copyWith(color: color),
+                      // DESIGN-46: the result as one white card on a hero
+                      // frame: mascot, what happened, three counts, the
+                      // way into the mistakes.
+                      _ResultCard(
+                        mascot: mascotEnabled(context)
+                            ? MascotView(
+                                measured
+                                    ? MascotState.celebrate
+                                    : MascotState.progress,
+                                size: 132,
+                                playClip: true,
+                              )
+                            : null,
+                        verdict: verdict,
+                        subtitle: (title ?? node?.title ?? kind.title),
+                        note: note,
+                        summary: measured ? s : null,
+                        kindTitle: kind.shortTitle,
+                        onMistakes: measured && s.correct < s.total
+                            ? () => _showMistakes(
+                                context,
+                                [
+                                  for (final e in items)
+                                    if (e.value.$1 < e.value.$2) e,
+                                ],
+                                label,
+                                color,
+                              )
+                            : null,
                       ),
-                      const SizedBox(height: 6),
-                      Entrance(
-                        child: Text(
-                          verdict,
-                          textAlign: TextAlign.center,
-                          style: TT.h2,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Entrance(
-                        index: 1,
-                        child: Text(
-                          note,
-                          textAlign: TextAlign.center,
-                          style: TT.body,
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      if (measured)
-                        Entrance(
-                          index: 2,
-                          child: HeroCard(
-                            ring: false,
-                            padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-                            child: Column(
-                              children: [
-                                Semantics(
-                                  label: tr(
-                                    '${s.total} sorudan ${s.correct} ilk denemede doğru',
-                                    '${s.correct} of ${s.total} right on the first try',
-                                  ),
-                                  excludeSemantics: true,
-                                  child: SizedBox(
-                                    width: 140,
-                                    height: 140,
-                                    // The ring fills up to the result.
-                                    child: TweenAnimationBuilder<double>(
-                                      tween: Tween(
-                                        begin: 0,
-                                        end: s.total == 0
-                                            ? 0
-                                            : s.correct / s.total,
-                                      ),
-                                      duration: ResoniaMotion.reduced(context)
-                                          ? Duration.zero
-                                          : const Duration(milliseconds: 900),
-                                      curve: Motion.curve,
-                                      builder: (context, v, ring) =>
-                                          CustomPaint(
-                                            painter: _ScoreRing(v),
-                                            child: ring,
-                                          ),
-                                      child: Center(
-                                        child: FittedBox(
-                                          fit: BoxFit.scaleDown,
-                                          child: Column(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Text(
-                                                '${s.correct}',
-                                                key: const Key('session_score'),
-                                                style: TextStyle(
-                                                  color: TC.onHero,
-                                                  fontSize: 44,
-                                                  fontWeight: FontWeight.w800,
-                                                  height: 1,
-                                                  fontFeatures: [
-                                                    FontFeature.tabularFigures(),
-                                                  ],
-                                                ),
-                                              ),
-                                              const SizedBox(height: 4),
-                                              Text(
-                                                tr(
-                                                  '/ ${s.total} ilk deneme',
-                                                  '/ ${s.total} first tries',
-                                                ),
-                                                style: TextStyle(
-                                                  color: TC.heroMuted,
-                                                  fontSize: 12,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 16),
-                                // One summary line instead of chips that
-                                // repeated the ring; XP stays in the details
-                                // (WIDE-03).
-                                Text(
-                                  tr(
-                                    '${percent(s.accuracy)} ilk denemede doğru',
-                                    '${percent(s.accuracy)} right on the first try',
-                                  ),
-                                  key: const Key('session_accuracy'),
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: TC.onHero,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  tr(
-                                    '${kind.shortTitle} · seçtiğin cevaplardan hesaplandı',
-                                    '${kind.shortTitle} · measured from your taps',
-                                  ),
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: TC.heroMuted,
-                                    fontSize: 12.5,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+                      const SizedBox(height: 12),
                       if (store.practicedToday && store.streak > 0)
                         Padding(
                           key: const Key('session_streak'),
@@ -435,7 +322,8 @@ class SessionEnd extends StatelessWidget {
                         ),
                       const SizedBox(height: 8),
                       AppCard(
-                        radius: 18,
+                        radius: 20,
+                        hairline: false,
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -448,7 +336,7 @@ class SessionEnd extends StatelessWidget {
                         ),
                       ),
                       if (nextStep != null) ...[
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 7),
                         _NextStep(
                           title: nextStep.$1,
                           body: nextStep.$2,
@@ -571,6 +459,50 @@ class SessionEnd extends StatelessWidget {
     );
   }
 
+  /// "Hatalara bak": the items that were missed on a first try, weakest
+  /// first. Read-only; the quick retry stays in the next-step card.
+  void _showMistakes(
+    BuildContext context,
+    List<MapEntry<String, (int, int)>> missed,
+    String Function(String) label,
+    Color color,
+  ) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: TC.card,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          key: const Key('session_mistakes_sheet'),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(tr('Karışan sesler', 'Mixed-up sounds'), style: TT.h2),
+              const SizedBox(height: 4),
+              Text(
+                tr(
+                  'İlk denemede kaçanlar. Sayılar ilk denemedeki doğruları gösterir.',
+                  'Missed on the first try. Counts show first-try answers.',
+                ),
+                style: TT.small,
+              ),
+              const SizedBox(height: 10),
+              for (final e in missed)
+                _ItemRow(
+                  label: label(e.key),
+                  correct: e.value.$1,
+                  total: e.value.$2,
+                  color: color,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Three fresh questions on the missed items, weakest first. Unrecorded:
   /// nothing reaches stats, XP, streak or lesson progress.
   Future<void> _retry(BuildContext context, List<String> missed) async {
@@ -659,17 +591,25 @@ class _NextStep extends StatelessWidget {
         ],
       ),
     );
-    return Material(
+    // A tappable card stands on the hard ledge, an informing one is flat
+    // (docs/DESIGN_LANGUAGE.md §3).
+    return KeyedSubtree(
       key: const Key('session_next'),
-      color: TC.primarySoft,
-      borderRadius: BorderRadius.circular(16),
-      clipBehavior: Clip.antiAlias,
       child: action == null
-          ? row
-          : InkWell(
+          ? AppCard(
+              color: TC.primarySoft,
+              radius: 20,
+              padding: EdgeInsets.zero,
+              child: row,
+            )
+          : DeckCard(
               key: const Key('retry_missed'),
+              color: TC.primarySoft,
+              radius: 20,
+              padding: EdgeInsets.zero,
+              semanticLabel: action!.$1,
               onTap: action!.$2,
-              child: Semantics(button: true, label: action!.$1, child: row),
+              child: row,
             ),
     );
   }
@@ -738,35 +678,6 @@ class _ItemRow extends StatelessWidget {
   );
 }
 
-/// Share of first-try answers; lime arc on the hero's track.
-class _ScoreRing extends CustomPainter {
-  _ScoreRing(this.value);
-  final double value;
-  @override
-  void paint(Canvas canvas, Size size) {
-    const stroke = 10.0;
-    final rect = (Offset.zero & size).deflate(stroke / 2);
-    final track = Paint()
-      ..color = TC.heroTrack
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke;
-    canvas.drawArc(rect, 0, 6.2832, false, track);
-    if (value <= 0) return;
-    canvas.drawArc(
-      rect,
-      -1.5708,
-      6.2832 * value.clamp(0.0, 1.0),
-      false,
-      track
-        ..color = TC.sunInk
-        ..strokeCap = StrokeCap.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_ScoreRing old) => old.value != value;
-}
-
 /// DESIGN-28: today's goal after a measured round: the bar, whether this
 /// round reached it, and this week's practice days. XP stays practice
 /// volume (WIDE-03): the round's own XP remains in the details.
@@ -794,7 +705,8 @@ class _DayGoal extends StatelessWidget {
       key: const Key('session_goal'),
       padding: const EdgeInsets.only(top: 6, bottom: 4),
       child: AppCard(
-        radius: 18,
+        radius: 20,
+        hairline: false,
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -892,5 +804,243 @@ class _WeekDot extends StatelessWidget {
       ),
     ),
     child: active ? Icon(Ic.flame, size: 14, color: TC.onStreak) : null,
+  );
+}
+
+/// DESIGN-46: the headline result. A hero frame holds one white card with
+/// the mascot, the verdict, the lesson, three first-try counts and the way
+/// into the mistakes. "2. denemede" is display only: those answers stay
+/// wrong for the score, statistics and progress.
+class _ResultCard extends StatelessWidget {
+  const _ResultCard({
+    required this.mascot,
+    required this.verdict,
+    required this.subtitle,
+    required this.note,
+    required this.summary,
+    required this.kindTitle,
+    required this.onMistakes,
+  });
+  final Widget? mascot;
+  final String verdict;
+  final String subtitle;
+  final String note;
+  final QuizSummary? summary;
+  final String kindTitle;
+  final VoidCallback? onMistakes;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = summary;
+    return Container(
+      key: const Key('session_result_card'),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(30),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          // The navy stage of the dark palette in both themes, so the
+          // white card reads as the reference frame.
+          colors: [TrainerPalette.dark.heroFrom, TrainerPalette.dark.heroTo],
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          // Two soft circles, like the reference frame.
+          Positioned(
+            left: -40,
+            top: -40,
+            child: _Halo(size: 140, color: TrainerPalette.dark.heroGlass),
+          ),
+          Positioned(
+            right: -50,
+            bottom: -60,
+            child: _Halo(size: 170, color: TrainerPalette.dark.heroGlass),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 28, 16, 28),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(18, 18, 18, 10),
+              decoration: BoxDecoration(
+                color: TC.card,
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Column(
+                children: [
+                  if (mascot != null) ...[
+                    PopIn(child: mascot!),
+                    const SizedBox(height: 8),
+                  ],
+                  Entrance(
+                    child: Text(
+                      verdict,
+                      textAlign: TextAlign.center,
+                      style: TT.h2,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    textAlign: TextAlign.center,
+                    style: TT.small.copyWith(
+                      color: TC.muted,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Entrance(
+                    index: 1,
+                    child: Text(
+                      note,
+                      textAlign: TextAlign.center,
+                      style: TT.body,
+                    ),
+                  ),
+                  if (s != null) ...[
+                    const SizedBox(height: 16),
+                    Entrance(
+                      index: 2,
+                      child: Semantics(
+                        label: tr(
+                          '${s.total} sorudan ${s.correct} ilk denemede doğru, '
+                              '${s.recovered} ikinci denemede, ${s.missed} yanlış',
+                          '${s.correct} of ${s.total} right on the first try, '
+                              '${s.recovered} on a retry, ${s.missed} wrong',
+                        ),
+                        excludeSemantics: true,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: _CountTile(
+                                countKey: const Key('session_score'),
+                                count: s.correct,
+                                label: tr('doğru', 'right'),
+                                ink: TC.green,
+                                fill: TC.greenSoft,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _CountTile(
+                                countKey: const Key('session_recovered'),
+                                count: s.recovered,
+                                label: tr('2. denemede', 'on retry'),
+                                ink: TC.warn,
+                                fill: TC.warnSoft,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _CountTile(
+                                countKey: const Key('session_missed'),
+                                count: s.missed,
+                                label: tr('yanlış', 'wrong'),
+                                ink: TC.coralDeep,
+                                fill: TC.coralSoft,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      tr(
+                        '${percent(s.accuracy)} ilk denemede doğru',
+                        '${percent(s.accuracy)} right on the first try',
+                      ),
+                      key: const Key('session_accuracy'),
+                      textAlign: TextAlign.center,
+                      style: TT.small,
+                    ),
+                  ],
+                  if (onMistakes != null)
+                    TextButton(
+                      key: const Key('session_mistakes'),
+                      onPressed: onMistakes,
+                      child: Text(
+                        tr('Hatalara bak', 'See mistakes'),
+                        style: TextStyle(
+                          color: TC.primary,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    )
+                  else
+                    const SizedBox(height: 8),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Halo extends StatelessWidget {
+  const _Halo({required this.size, required this.color});
+  final double size;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+    ),
+  );
+}
+
+/// One of the three counts: a big number over its word, on a soft fill.
+class _CountTile extends StatelessWidget {
+  const _CountTile({
+    required this.countKey,
+    required this.count,
+    required this.label,
+    required this.ink,
+    required this.fill,
+  });
+  final Key countKey;
+  final int count;
+  final String label;
+  final Color ink;
+  final Color fill;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+    decoration: BoxDecoration(
+      color: fill,
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Column(
+      children: [
+        Text(
+          '$count',
+          key: countKey,
+          style: TextStyle(
+            color: ink,
+            fontSize: 24,
+            fontWeight: FontWeight.w800,
+            height: 1.1,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            maxLines: 1,
+            style: TextStyle(
+              color: ink,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
+    ),
   );
 }

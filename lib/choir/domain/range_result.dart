@@ -1,3 +1,4 @@
+import '../../trainer/domain/range_leaderboard.dart';
 import 'choir.dart';
 import 'choir_json.dart';
 
@@ -192,3 +193,18 @@ Map<ChoirPart, Map<RangeBadge, List<ChoirMember>>> rangeBadges({
   }
   return out;
 }
+
+/// RANGE-LEADER: the whole choir's podium (match score, K4) and the
+/// choir-wide highest and lowest note medals, keyed by member id. [board]
+/// is a match-ordered [rangeBoard] (names break ties), so the ranks agree.
+/// The per-part [RangeBadge]s stay as they are.
+RangeLeaderboard<String> rangeLeaderboardOf(List<RangeStanding> board) =>
+    RangeLeaderboard.of([
+      for (final s in board)
+        RangeEntry(
+          id: s.member.userId,
+          lowMidi: s.result.lowMidi,
+          highMidi: s.result.highMidi,
+          matchScore: s.result.matchScore,
+        ),
+    ]);

@@ -16,6 +16,7 @@ ReminderContext ctx({
   DateTime? lastPractice,
   DateTime? choirDue,
   bool rangeMeasured = true,
+  int? daysSinceRangeTest,
   int activeDays = 0,
   List<int> sessionMinutes = const [],
   Map<ReminderKind, DateTime> lastSent = const {},
@@ -29,6 +30,7 @@ ReminderContext ctx({
   choirDue: choirDue,
   choirTitle: 'Gloria',
   rangeMeasured: rangeMeasured,
+  daysSinceRangeTest: daysSinceRangeTest,
   activeDays: activeDays,
   sessionMinutes: sessionMinutes,
   lastSent: lastSent,
@@ -241,6 +243,33 @@ void main() {
         reminderContextFor(again, chosenMinute: 1140).practicedToday,
         isFalse,
       );
+    });
+  });
+
+  group('weekly range re-test', () {
+    test('suggested once the last test is a week old, not before', () {
+      final kinds = [
+        for (final r in planReminders(
+          ctx(daysSinceRangeTest: 5, lastPractice: now),
+        ))
+          r.kind,
+      ];
+      // Day 2 of the plan is the 7th day since the test.
+      expect(kinds.take(1), isNot(contains(ReminderKind.rangeRetest)));
+      expect(kinds, contains(ReminderKind.rangeRetest));
+    });
+
+    test('never for a learner who has not measured yet', () {
+      final kinds = [
+        for (final r in planReminders(ctx(lastPractice: now))) r.kind,
+      ];
+      expect(kinds, isNot(contains(ReminderKind.rangeRetest)));
+    });
+
+    test('the text asks, it does not push', () {
+      final (title, body) = reminderText(ReminderKind.rangeRetest, ctx());
+      expect(title, 'Sesin değişti mi?');
+      expect(body, contains('istersen'));
     });
   });
 }

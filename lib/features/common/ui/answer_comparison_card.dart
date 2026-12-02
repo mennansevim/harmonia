@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../app/theme/resonia_theme.dart';
 import 'resonia_ui.dart';
+import '../../../trainer/ui/app_icons.dart';
 
 /// Read-only round evidence, not a claim about what the learner perceived.
 /// Closed initially so the summary remains short; no playback or writes.
@@ -59,7 +60,7 @@ class AnswerComparisonCard extends StatelessWidget {
     }) => OutlinedButton.icon(
       key: keyPrefix == null ? null : Key('${keyPrefix}_$id'),
       onPressed: onPlay == null ? null : () => onPlay(),
-      icon: Icon(playing ? Icons.graphic_eq_rounded : Icons.volume_up_rounded),
+      icon: Icon(playing ? Ic.audioLines : Ic.volume2),
       label: Text(
         loading
             ? 'Hazırlanıyor… · Durdur'

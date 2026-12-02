@@ -1,8 +1,11 @@
-import 'daily_goal.dart';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'daily_goal.dart';
 
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../app/theme/resonia_theme.dart';
 import '../../choir/app/choir_mode.dart';
 import '../../choir/app/choir_scope.dart';
 import '../../choir/data/choir_store.dart';
@@ -31,13 +34,17 @@ import '../practice/practice_setup.dart';
 import '../settings/settings_tab.dart';
 import '../state/trainer_store.dart';
 import '../stats/stats_tab.dart';
+import '../stats/streak_screen.dart';
+import '../ui/glass.dart';
 import '../ui/guide_corner.dart';
+import '../ui/dissolve_on_done.dart';
 import '../ui/kit.dart';
+import '../ui/mascot_catalog.dart';
+import '../ui/study_page_header.dart';
 import 'daily_route.dart';
 import 'today_steps.dart';
-import '../learn/skill_screen.dart';
+import 'week_plan_screen.dart';
 import '../../domain/lang.dart';
-import '../ui/mascot_catalog.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -113,6 +120,28 @@ class _HomeShellState extends State<HomeShell> {
     return null;
   }
 
+  /// The orb (DESIGN-47): today's next step, as the Today card's button
+  /// opens it; with the day done, the exercise catalogue.
+  void _practiseNow(TrainerStore store) {
+    final steps = todaySteps(
+      store,
+      liveAudio: TrainerScope.of(context).liveAudio,
+    );
+    final current = steps.indexWhere((s) => !s.isDone());
+    if (current < 0) {
+      setState(() => _tab = 'tab_1');
+      return;
+    }
+    final reason = steps[current].unavailable;
+    if (reason != null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(reason)));
+      return;
+    }
+    beginTodayRoute(store, Navigator.of(context), from: current);
+  }
+
   List<ShellTab> _voiceTabs() => [
     ShellTab(
       'tab_0',
@@ -130,7 +159,7 @@ class _HomeShellState extends State<HomeShell> {
       'tab_2',
       Ic.chartNoAxesColumn,
       tr('Gelişim', 'Progress'),
-      StatsTab(),
+      StatsTab(onStart: () => setState(() => _tab = 'tab_1')),
     ),
   ];
 
@@ -169,33 +198,49 @@ class _HomeShellState extends State<HomeShell> {
                     KeyedSubtree(key: ValueKey('page_${d.key}'), child: d.body),
                 ],
               );
+        // The voice/choir switch belongs to each mode's first tab only; the
+        // other tabs keep their own header and skip the repeated bar.
+        // The Column stays in place either way so the tabs keep their state.
+        // In the choir mode the other tabs keep a compact row: the choir's
+        // name with its picker and the profile button, without the switch.
+        final firstTab = items.isEmpty || selected == 0;
+        final showModeBar = firstTab || choirMode;
         if (_choirBuilt) {
           body = Column(
             children: [
-              SafeArea(
-                bottom: false,
-                child: _ModeBar(
-                  choirMode: choirMode,
-                  onMode: (m) => _setMode(store, m),
-                  choir: choir,
-                  onPickChoir: choir == null
-                      ? null
-                      : () => showChoirPicker(
-                          context,
-                          selected: choir.id,
-                          onPick: (id) => _pickChoir(store, id),
-                          onManage: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const ChoirTab(asTab: false),
+              if (showModeBar)
+                _StageBehind(
+                  on: !choirMode && firstTab,
+                  child: SafeArea(
+                    bottom: false,
+                    child: _ModeBar(
+                      // ENVATO-ADAPT-01: the voice Today stage is the soft
+                      // tint now, so the switch keeps its card look.
+                      onStage: false,
+                      compact: !firstTab,
+                      choirMode: choirMode,
+                      onMode: (m) => _setMode(store, m),
+                      choir: choir,
+                      onPickChoir: choir == null
+                          ? null
+                          : () => showChoirPicker(
+                              context,
+                              selected: choir.id,
+                              onPick: (id) => _pickChoir(store, id),
+                              onManage: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const ChoirTab(asTab: false),
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
+                    ),
+                  ),
                 ),
-              ),
               Expanded(
+                key: const ValueKey('shell_body'),
                 child: MediaQuery.removePadding(
                   context: context,
-                  removeTop: true,
+                  removeTop: showModeBar,
                   child: body,
                 ),
               ),
@@ -218,7 +263,19 @@ class _HomeShellState extends State<HomeShell> {
           ),
           bottomNavigationBar: items.length < 2
               ? null
-              : _NavBar(items: items, index: selected, onTap: select),
+              : _NavBar(
+                  items: items,
+                  index: selected,
+                  onTap: select,
+                  orb: choirMode
+                      ? null
+                      : GlassOrb(
+                          key: const Key('nav_orb'),
+                          icon: Ic.mic,
+                          label: tr('Hemen çalış', 'Practise now'),
+                          onTap: () => _practiseNow(store),
+                        ),
+                ),
         );
       },
     );
@@ -235,11 +292,32 @@ bool choirIsPressing(ChoirStore choir) {
   return due != null && !due.$2.dueAt!.isAfter(choir.now.add(window));
 }
 
+/// The soft stage under the status bar and the mode bar of the voice Today
+/// tab, so it runs on into the Today page (DESIGN-EX10, ENVATO-ADAPT-01).
+class _StageBehind extends StatelessWidget {
+  const _StageBehind({required this.on, required this.child});
+  final bool on;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    if (!on) return child;
+    // ENVATO-ADAPT-01: the soft primary tint the Today page fades from.
+    final light = TC.primarySoft.computeLuminance() < 0.5;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: (light ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+          .copyWith(statusBarColor: Colors.transparent),
+      child: ColoredBox(color: TC.primarySoft, child: child),
+    );
+  }
+}
+
 /// The two halves of the app, side by side at the top: voice training and
 /// choir. In the choir mode it also names the choir shown and opens the
 /// choir picker, with Settings beside it.
 class _ModeBar extends StatelessWidget {
   const _ModeBar({
+    this.compact = false,
+    this.onStage = false,
     required this.choirMode,
     required this.onMode,
     required this.choir,
@@ -250,9 +328,59 @@ class _ModeBar extends StatelessWidget {
   final Choir? choir;
   final VoidCallback? onPickChoir;
 
+  /// A choir tab other than the first: the choir picker and the profile
+  /// button only, no voice/choir switch.
+  final bool compact;
+
+  /// Drawn on the blue stage of the voice Today tab (DESIGN-EX10): light
+  /// wordmark, a translucent track, the thumb stays a card.
+  final bool onStage;
+
+  Widget _picker() => InkWell(
+    key: const Key('choir_picker'),
+    borderRadius: BorderRadius.circular(16),
+    onTap: onPickChoir,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              choir!.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TT.title,
+            ),
+          ),
+          Icon(Ic.chevronDown, size: 18, color: TC.muted),
+        ],
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
+    if (compact && choir != null) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: _picker(),
+              ),
+            ),
+            const SizedBox(width: 8),
+            const ProfileButton(),
+          ],
+        ),
+      );
+    }
     final text = CT.of(context);
+    final stageInk = TC.contrastOn(TC.primary);
+    final offInk = onStage ? stageInk : TC.muted;
     Widget segment(String mode, String label, IconData icon) {
       final on = (mode == 'choir') == choirMode;
       return Expanded(
@@ -265,7 +393,7 @@ class _ModeBar extends StatelessWidget {
             key: Key('mode_$mode'),
             borderRadius: BorderRadius.circular(14),
             onTap: () {
-              tapHaptic();
+              tapHaptic(context);
               onMode(mode);
             },
             // The sun thumb slides underneath (DESIGN-22); the segment
@@ -276,17 +404,16 @@ class _ModeBar extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(icon, size: 16, color: on ? TC.onSun : TC.muted),
+                  Icon(icon, size: 16, color: on ? TC.ink : offInk),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
                       label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: on ? TC.onSun : TC.muted,
+                        color: on ? TC.ink : offInk,
                       ),
                     ),
                   ),
@@ -300,95 +427,80 @@ class _ModeBar extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            flex: 3,
-            child: Semantics(
-              container: true,
-              label: text.modeSwitchLabel,
-              // One iOS-style segmented toggle: a track with a sliding thumb.
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: TC.card,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: TC.line),
-                ),
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: AnimatedAlign(
-                        duration: MediaQuery.disableAnimationsOf(context)
-                            ? Duration.zero
-                            : const Duration(milliseconds: 220),
-                        curve: Curves.easeOutCubic,
-                        alignment: choirMode
-                            ? AlignmentDirectional.centerEnd
-                            : AlignmentDirectional.centerStart,
-                        child: FractionallySizedBox(
-                          widthFactor: 0.5,
-                          heightFactor: 1,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: TC.sun,
-                              borderRadius: BorderRadius.circular(14),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 4, 4, 18),
+            child: VocalartWordmark(color: onStage ? stageInk : null),
+          ),
+          Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: Semantics(
+                  container: true,
+                  label: text.modeSwitchLabel,
+                  // One iOS-style segmented toggle: a track with a sliding thumb.
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: onStage
+                          ? stageInk.withValues(alpha: 0.14)
+                          : TC.card,
+                      borderRadius: BorderRadius.circular(18),
+                      border: onStage ? null : Border.all(color: TC.line),
+                    ),
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: AnimatedAlign(
+                            duration: ResoniaMotion.of(
+                              context,
+                              ResoniaMotion.enter,
+                            ),
+                            curve: Curves.easeOutCubic,
+                            alignment: choirMode
+                                ? AlignmentDirectional.centerEnd
+                                : AlignmentDirectional.centerStart,
+                            child: FractionallySizedBox(
+                              widthFactor: 0.5,
+                              heightFactor: 1,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: onStage ? TC.card : TC.primarySoft,
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        // Beside the choir name there is room for the short
-                        // label only.
-                        segment(
-                          'voice',
-                          choirMode && choir != null
-                              ? text.modeVoiceShort
-                              : text.modeVoice,
-                          Ic.mic,
+                        Row(
+                          children: [
+                            // Beside the choir name there is room for the short
+                            // label only.
+                            segment(
+                              'voice',
+                              choirMode && choir != null
+                                  ? text.modeVoiceShort
+                                  : text.modeVoice,
+                              Ic.mic,
+                            ),
+                            segment('choir', text.modeChoir, Ic.users),
+                          ],
                         ),
-                        segment('choir', text.modeChoir, Ic.users),
                       ],
                     ),
-                  ],
+                  ),
                 ),
               ),
-            ),
+              if (choirMode && choir != null) ...[
+                const SizedBox(width: 8),
+                Flexible(flex: 2, child: _picker()),
+                const ProfileButton(),
+              ],
+            ],
           ),
-          if (choirMode && choir != null) ...[
-            const SizedBox(width: 8),
-            Flexible(
-              flex: 2,
-              child: InkWell(
-                key: const Key('choir_picker'),
-                borderRadius: BorderRadius.circular(16),
-                onTap: onPickChoir,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 10,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          choir!.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TT.title,
-                        ),
-                      ),
-                      Icon(Ic.chevronDown, size: 18, color: TC.muted),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const ProfileButton(),
-          ],
         ],
       ),
     );
@@ -399,85 +511,123 @@ class _ModeBar extends StatelessWidget {
 /// (STRAT-03). Settings sits behind the profile button (DESIGN-09).
 /// The selected tab's glyph and label: lime on the dark bar, ink on the
 /// light one, where lime would not read on white (DESIGN-22).
-Color get _navOn => TC.isDark ? TC.sun : TC.ink;
+Color get _navOn => TC.primary;
 
 class _NavBar extends StatelessWidget {
   const _NavBar({
     required this.items,
     required this.index,
     required this.onTap,
+    this.orb,
   });
   final List<ShellTab> items;
   final int index;
   final ValueChanged<int> onTap;
+
+  /// DESIGN-47: the glass orb beside the bar (voice mode only).
+  final Widget? orb;
+
+  static const _height = 64.0;
+  static const _dot = 52.0;
+
+  Widget _tab(BuildContext context, int i, {required bool roomy}) {
+    final on = i == index;
+    final item = items[i];
+    final glyph = Icon(item.icon, color: on ? _navOn : TC.muted, size: 22);
+    return Semantics(
+      selected: on,
+      button: true,
+      label: item.label,
+      excludeSemantics: true,
+      child: InkWell(
+        key: Key(item.key),
+        borderRadius: BorderRadius.circular(99),
+        onTap: () {
+          tapHaptic(context);
+          onTap(i);
+        },
+        child: AnimatedContainer(
+          duration: ResoniaMotion.quick,
+          height: _dot,
+          width: on ? null : _dot,
+          padding: on ? const EdgeInsets.symmetric(horizontal: 12) : null,
+          decoration: BoxDecoration(
+            color: on
+                ? (TC.isDark ? TC.primary.withValues(alpha: 0.16) : TC.navPill)
+                : TC.canvas,
+            borderRadius: BorderRadius.circular(99),
+            border: on ? null : Border.all(color: TC.line),
+          ),
+          alignment: Alignment.center,
+          child: on && roomy
+              ? FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      glyph,
+                      const SizedBox(width: 8),
+                      Text(
+                        item.label,
+                        maxLines: 1,
+                        textScaler: TextScaler.noScaling,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: _navOn,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              : glyph,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: TC.navBar,
-        border: Border(top: BorderSide(color: TC.line)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(6, 8, 6, 6),
-          child: Row(
-            children: [
-              for (var i = 0; i < items.length; i++)
-                Expanded(
-                  child: Semantics(
-                    selected: i == index,
-                    button: true,
-                    label: items[i].label,
-                    excludeSemantics: true,
-                    child: InkWell(
-                      key: Key(items[i].key),
-                      borderRadius: BorderRadius.circular(16),
-                      onTap: () {
-                        tapHaptic();
-                        onTap(i);
-                      },
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // DESIGN-19: the selected icon sits in a soft gold
-                          // pill; the label turns gold with it.
-                          AnimatedContainer(
-                            duration: const Duration(milliseconds: 180),
-                            width: 40,
-                            height: 32,
-                            decoration: BoxDecoration(
-                              color: i == index
-                                  ? (TC.isDark
-                                        ? TC.sun.withValues(alpha: 0.12)
-                                        : TC.navPill)
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Icon(
-                              items[i].icon,
-                              color: i == index ? _navOn : TC.muted,
-                              size: 20,
-                            ),
-                          ),
-                          const SizedBox(height: 5),
-                          Text(
-                            items[i].label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                              color: i == index ? _navOn : TC.muted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+    // DESIGN-41/47: a floating pill in the bottom-navigation slot, so page
+    // content never runs under it. The selected tab is a labelled pill, the
+    // others round buttons; the orb sits beside it at the same height.
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 0),
+        child: Row(
+          children: [
+            Expanded(
+              child: Container(
+                height: _height,
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: TC.navBar,
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(color: TC.line),
                 ),
-            ],
-          ),
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final others = (items.length - 1) * (_dot + 6);
+                    final roomy = box.maxWidth - others >= 76;
+                    return Row(
+                      children: [
+                        for (var i = 0; i < items.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 6),
+                          if (i == index)
+                            Expanded(child: _tab(context, i, roomy: roomy))
+                          else
+                            _tab(context, i, roomy: roomy),
+                        ],
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+            if (orb != null) ...[const SizedBox(width: 10), orb!],
+          ],
         ),
       ),
     );
@@ -555,7 +705,7 @@ Future<void> startTodaySession(TrainerStore store, NavigatorState nav) async {
 class PlayTab extends StatefulWidget {
   const PlayTab({super.key, this.onSeeAll});
 
-  /// "Tümünü gör": switches to the Exercises tab.
+  /// "Egzersiz seç": switches to the Exercises tab.
   final VoidCallback? onSeeAll;
   @override
   State<PlayTab> createState() => _PlayTabState();
@@ -587,6 +737,7 @@ List<TodayStep> todaySteps(TrainerStore store, {required bool liveAudio}) {
   final lesson = store.nextNode(trainer);
   final hasRange = store.koroRange != null;
   final due = store.dueReview;
+  final weak = route.weakStep ? store.weakPracticeTrainer(trainer) : null;
   // Listening goals open with the lesson, the music itself; the breathing
   // guide follows (UX benchmark 2026-12-02: a beginner waiting two minutes
   // for the first sound is a drop-off risk). Voice goals keep breath first.
@@ -666,6 +817,26 @@ List<TodayStep> todaySteps(TrainerStore store, {required bool liveAudio}) {
                 return node == null ? null : LessonFlow(node: node);
               }
             : null,
+      ),
+    // Deep session: practice on the weakest measured listening skill other
+    // than today's lesson (F3). Left out without such evidence.
+    if (weak != null)
+      TodayStep(
+        id: 'weak',
+        short: tr('Zayıf beceri', 'Weak skill'),
+        title: tr(
+          'Zayıf beceri · ${weak.shortTitle}',
+          'Weak skill · ${weak.shortTitle}',
+        ),
+        subtitle: store.answersToday(weak) >= weakStepAnswers
+            ? tr('Bugün yapıldı', 'Done today')
+            : tr(
+                '$weakStepAnswers soru serbest pratik · ilk denemesi en düşük',
+                '$weakStepAnswers questions of free practice · lowest first try',
+              ),
+        icon: trainerIcon(weak),
+        isDone: () => store.answersToday(weak) >= weakStepAnswers,
+        page: () => PracticeSetupScreen(trainer: weak),
       ),
     // Exam route: one repetition exercise, alternating melody / clap.
     // "Done", not "measured": a draft lab exercise that feeds no XP,
@@ -820,115 +991,1543 @@ class _PlayTabState extends State<PlayTab> {
   @override
   Widget build(BuildContext context) {
     final store = TrainerScope.of(context).store;
-    final resume = TrainerKind.values
-        .where((k) => k.id == store.lastTrainer)
-        .firstOrNull;
     final name = store.username.trim();
-    return Stack(
+    // ENVATO-ADAPT-01: greeting, one "up next" card with the bird and one
+    // action, the day's steps side by side, then two small tiles. The plan
+    // and its preferences sit behind the calendar button.
+    return DecoratedBox(
+      decoration: BoxDecoration(gradient: softStageGradient()),
+      child: SoftHaze(
+        child: ListView(
+          // Without the mode bar (trainer-only builds) the page keeps clear
+          // of the status bar itself.
+          padding: EdgeInsets.fromLTRB(
+            20,
+            8 + MediaQuery.paddingOf(context).top,
+            20,
+            32,
+          ),
+          children: [
+            _TodayGreeting(name: name, store: store),
+            const SizedBox(height: 16),
+            _TodayBoard(
+              store: store,
+              onBegin: _beginToday,
+              onSeeAll: widget.onSeeAll,
+            ),
+            if (reminderNudgeDue(store)) const _ReminderNudge(),
+            const _ChoirDue(),
+            const _ChoirEvent(),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Greeting, date and the Today buttons. On a narrow screen or with large
+/// text the buttons take their own row, so the greeting never breaks words.
+class _TodayGreeting extends StatelessWidget {
+  const _TodayGreeting({required this.name, required this.store});
+  final String name;
+  final TrainerStore store;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // DESIGN-19: a soft blue glow behind the header.
-        const PageGlow(),
-        SafeArea(
-          bottom: false,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+        Semantics(
+          header: true,
+          child: Text(
+            name.isEmpty
+                ? tr('Bugün', 'Today')
+                : tr('Merhaba, $name', 'Hello, $name'),
+            key: const Key('today_greeting'),
+            style: TT.h3,
+          ),
+        ),
+        Text(
+          '${_dateLine(store.now)} · '
+          '${tr('~${store.sessionMinutes} dk', '~${store.sessionMinutes} min')}',
+          style: TT.small,
+        ),
+      ],
+    );
+    final buttons = [
+      // DESIGN-22: the light/dark switch stays on Today.
+      const AppearanceButton(),
+      const SizedBox(width: 8),
+      _RoundAction(
+        key: const Key('today_details'),
+        icon: Ic.calendarDays,
+        label: tr('Plan ve çalışma düzeni', 'Plan and routine'),
+        onTap: () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => const _TodayDetails())),
+      ),
+    ];
+    return LayoutBuilder(
+      builder: (context, box) {
+        final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+        if (box.maxWidth >= 270 && scale <= 1.4) {
+          return Row(
             children: [
-              // Date eyebrow and greeting, profile on the right (Figma
-              // "soft-wink" Bugün).
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(trCaps(_dateLine(store.now)), style: TT.crumb),
-                        const SizedBox(height: 6),
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            name.isEmpty
-                                ? tr('Merhaba', 'Hello')
-                                : tr('Merhaba, $name', 'Hello, $name'),
-                            style: TT.h1,
-                          ),
+              const ProfileButton(),
+              const SizedBox(width: 12),
+              Expanded(child: text),
+              const SizedBox(width: 8),
+              ...buttons,
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(children: [const ProfileButton(), const Spacer(), ...buttons]),
+            const SizedBox(height: 10),
+            text,
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// A round card-coloured icon button of the light Today header.
+class _RoundAction extends StatelessWidget {
+  const _RoundAction({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: label,
+    excludeSemantics: true,
+    child: Material(
+      color: TC.card,
+      shape: const CircleBorder(),
+      elevation: 0,
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: () {
+          tapHaptic(context);
+          onTap();
+        },
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Icon(icon, size: 20, color: TC.ink),
+        ),
+      ),
+    ),
+  );
+}
+
+/// PKG-01: a beginner who already has lessons is asked once before the
+/// daily lesson becomes the package.
+class _PackageOffer extends StatelessWidget {
+  const _PackageOffer();
+
+  @override
+  Widget build(BuildContext context) {
+    final store = TrainerScope.of(context).store;
+    return AppCard(
+      key: const Key('pkg_offer'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr('Yeni: Müziğe Başlangıç', 'New: Music Basics'),
+            style: TT.title,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            tr(
+              'İki seviyelik kısa bir program: sesin yönü ve temel vuruş. '
+                  'Geçersen günlük dersin bu paketten gelir; nota dersleri '
+                  'serbest pratikte açık kalır.',
+              'A short two-level programme: pitch direction and the basic '
+                  'beat. If you switch, your daily lesson comes from it; note '
+                  'lessons stay open in free practice.',
+            ),
+            style: TT.small,
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: SoftButton(
+                  key: const Key('pkg_offer_yes'),
+                  label: tr(
+                    'Müziğe Başlangıç\'a geç',
+                    'Switch to Music Basics',
+                  ),
+                  onPressed: () => store.choosePackage(musicIntroId),
+                ),
+              ),
+              const SizedBox(width: 8),
+              TextLink(
+                tr('Şimdilik değil', 'Not now'),
+                key: const Key('pkg_offer_no'),
+                onTap: () => store.choosePackage(null),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What the Today button says for the open step.
+String _todayAction(
+  TrainerStore store,
+  List<TodayStep> steps,
+  List<bool> done,
+) {
+  final route = store.route;
+  final doneCount = done.where((d) => d).length;
+  final current = done.indexOf(false);
+  if (current < 0) return tr('Bugünlük plan tamam', 'Today\'s plan is done');
+  if (!route.lesson && doneCount == 0) {
+    return tr('Hazırlığa başla', 'Start preparing');
+  }
+  if (steps[current].id == 'lesson' && store.packageInToday) {
+    return tr('Başla', 'Start');
+  }
+  if (steps[current].id == 'lesson') {
+    return store.nextNode(focusTrainer(store)) == null
+        ? tr('Pratik yap', 'Practise')
+        : tr('Derse başla', 'Start the lesson');
+  }
+  if (doneCount == 0) return tr('Çalışmaya başla', 'Start practising');
+  return tr(
+    'Devam et · ${steps[current].short}',
+    'Continue · ${steps[current].short}',
+  );
+}
+
+/// The bird that fits the open step; nothing measured, never a trophy.
+MascotState _stepMascot(String? id) => switch (id) {
+  'breath' => MascotState.breath,
+  'lesson' || 'review' => MascotState.reading,
+  'voice' => MascotState.listening,
+  'echo' => MascotState.yourTurn,
+  null => MascotState.progress,
+  _ => MascotState.lessonStart,
+};
+
+/// ENVATO-ADAPT-01 Today body: the up-next card, the steps as tiles, the
+/// streak and quick-practice tiles, then the notes the route may need.
+class _TodayBoard extends StatelessWidget {
+  const _TodayBoard({
+    required this.store,
+    required this.onBegin,
+    required this.onSeeAll,
+  });
+  final TrainerStore store;
+  final void Function(int from) onBegin;
+  final VoidCallback? onSeeAll;
+
+  @override
+  Widget build(BuildContext context) {
+    final route = store.route;
+    final pending = route.goal?.pendingContent;
+    final hasRange = store.koroRange != null;
+    final steps = todaySteps(
+      store,
+      liveAudio: TrainerScope.of(context).liveAudio,
+    );
+    final done = [for (final s in steps) s.isDone()];
+    final current = done.indexOf(false);
+    void open(int i) {
+      final reason = steps[i].unavailable;
+      if (reason != null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(reason)));
+        return;
+      }
+      onBegin(i);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _TodayHeadline(allDone: current < 0),
+        const SizedBox(height: 18),
+        _TodayHero(
+          store: store,
+          steps: steps,
+          done: done,
+          action: _todayAction(store, steps, done),
+          onOpen: current < 0 ? null : () => open(current),
+        ),
+        if (store.packageOfferDue) ...[
+          const SizedBox(height: 12),
+          const _PackageOffer(),
+        ],
+        const SizedBox(height: 18),
+        Semantics(
+          header: true,
+          child: Text(
+            tr('Bugün ${steps.length} adım', '${steps.length} steps today'),
+            style: TT.section,
+          ),
+        ),
+        const SizedBox(height: 10),
+        _StepTiles(steps: steps, done: done, current: current, onOpen: open),
+        const SizedBox(height: 12),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _SmallTile(
+                  key: const Key('today_streak'),
+                  label: tr('Seri', 'Streak'),
+                  icon: Ic.flame,
+                  fill: TC.warnSoft,
+                  ink: TC.amber,
+                  arc: true,
+                  // A week fills the ring; no streak leaves it empty.
+                  gauge: store.streak > 0
+                      ? math.min(store.streak, 7) / 7
+                      : null,
+                  heading: tr('Seri', 'Streak'),
+                  caption: store.streak > 0
+                      ? tr('${store.streak} gün', '${store.streak} days')
+                      : tr('Bugün başlat', 'Start today'),
+                  detail: store.streak > 0
+                      ? tr('Seri takvimini aç', 'Open the streak calendar')
+                      : tr(
+                          'İlk adımla seri açılır',
+                          'The first step starts it',
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          tr(
-                            'Bugünkü ~${store.dailyMinutes} dakikalık çalışman hazır.',
-                            'Your ~${store.dailyMinutes}-minute practice is ready.',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const StreakScreen(),
+                    ),
+                  ),
+                ),
+              ),
+              if (onSeeAll != null) ...[
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _SmallTile(
+                    key: const Key('today_see_all'),
+                    label: tr('Hızlı pratik', 'Quick practice'),
+                    icon: Ic.layoutGrid,
+                    fill: TC.primarySoft,
+                    ink: TC.primary,
+                    heading: tr('Egzersiz seç', 'Exercises'),
+                    caption: tr(
+                      'Kulak, ses, ritim, sınav',
+                      'Ear, voice, rhythm, exam',
+                    ),
+                    detail: tr('Hızlı pratik', 'Quick practice'),
+                    onTap: onSeeAll!,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        // The route already offers the test when it has a voice step.
+        if (store.part == null && !(route.voiceStep && !hasRange))
+          // Measured, not asked (ADR-040).
+          Align(
+            alignment: Alignment.center,
+            child: _PartLink(
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const RangeTestScreen(),
+                ),
+              ),
+            ),
+          ),
+        if (store.rangeRetestDue) ...[
+          const SizedBox(height: 8),
+          _RetestCard(days: store.daysSinceRangeTest!),
+        ],
+        const SizedBox(height: 12),
+        if (pending != null) _PendingContent(text: pending),
+      ],
+    );
+  }
+}
+
+/// DESIGN-47: a large two-tone line over the Today card. Encouragement
+/// only: it states nothing measured.
+class _TodayHeadline extends StatelessWidget {
+  const _TodayHeadline({required this.allDone});
+  final bool allDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final big = TT.h1.copyWith(fontSize: 34, height: 1.1, letterSpacing: -1);
+    final accent = big.copyWith(color: TC.primary);
+    final (a, b, c) = allDone
+        ? (tr('Bugünlük\n', 'Done for\n'), tr('tamam', 'today'), '.')
+        : (
+            tr('Sesin bugün\n', 'Your voice is\n'),
+            tr('çalışmaya', 'ready'),
+            tr(' hazır.', ' for today.'),
+          );
+    return Text.rich(
+      TextSpan(
+        style: big,
+        children: [
+          TextSpan(text: a),
+          TextSpan(text: b, style: accent),
+          TextSpan(text: c),
+        ],
+      ),
+      key: const Key('today_headline'),
+    );
+  }
+}
+
+/// The up-next card (DESIGN-47): soft glass gradient, a chip with the
+/// time, the step, dots for the day's steps, the bird and two actions.
+class _TodayHero extends StatelessWidget {
+  const _TodayHero({
+    required this.store,
+    required this.steps,
+    required this.done,
+    required this.action,
+    required this.onOpen,
+  });
+  final TrainerStore store;
+  final List<TodayStep> steps;
+  final List<bool> done;
+  final String action;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final doneCount = done.where((d) => d).length;
+    final current = done.indexOf(false);
+    final allDone = current < 0;
+    final step = allDone ? null : steps[current];
+    final total = steps.length;
+    final bigText = MediaQuery.textScalerOf(context).scale(16) > 22;
+    final showBird = mascotEnabled(context) && !bigText;
+    void openPlan() => Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const _TodayDetails()));
+    final plan = _GhostPill(
+      key: const Key('today_plan'),
+      label: tr('Planı gör', 'See the plan'),
+      onTap: openPlan,
+    );
+    final begin = BigButton(
+      key: const Key('today_begin'),
+      label: action,
+      icon: Ic.play,
+      onPressed: onOpen,
+    );
+    return Container(
+      key: const Key('today_hero'),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(30),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            TC.isDark ? TC.deckTints[1] : TC.card.withValues(alpha: 0.92),
+            TC.deckTints[1],
+            TC.deckTints[0],
+          ],
+          stops: const [0, 0.55, 1],
+        ),
+        border: Border.all(color: TC.isDark ? TC.line : TC.card, width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: TC.heroShadow,
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          if (showBird)
+            Positioned(
+              right: 6,
+              top: 40,
+              child: MascotView(_stepMascot(step?.id), size: 100),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: TC.card,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Ic.clock, size: 14, color: TC.primary),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            tr(
+                              '${allDone ? 'Bugünün planı' : 'Sıradaki çalışma'} · ~${store.sessionMinutes} dk',
+                              '${allDone ? 'Today’s plan' : 'Up next'} · ~${store.sessionMinutes} min',
+                            ),
+                            style: TT.small.copyWith(
+                              color: TC.primary,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                          style: TT.body.copyWith(color: TC.muted),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  const AppearanceButton(),
-                  const ProfileButton(),
-                ],
-              ),
-              // STRAT-04 D2: a learner who has never practised is not
-              // greeted with two zeros; the chips arrive with the first day.
-              if (store.activeDayCount > 0) ...[
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(child: _StreakChip(days: store.streak)),
-                    const SizedBox(width: 10),
-                    Expanded(child: _WeekChip(store: store)),
-                  ],
                 ),
-              ],
-              const SizedBox(height: 16),
-              _DailyRoute(store: store, onBegin: _beginToday),
-              // DESIGN-28: goal ring and quests, with the chips (D2).
-              if (store.activeDayCount > 0) ...[
                 const SizedBox(height: 14),
-                DailyGoalCard(store: store),
-              ],
-              if (reminderNudgeDue(store)) const _ReminderNudge(),
-              const SizedBox(height: 18),
-              _SectionHeading(
-                tr('Hızlı egzersizler', 'Quick exercises'),
-                action: widget.onSeeAll == null
-                    ? null
-                    : (tr('Tümünü gör', 'See all'), widget.onSeeAll!),
-              ),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                clipBehavior: Clip.none,
-                child: IntrinsicHeight(
+                Padding(
+                  padding: EdgeInsets.only(right: showBird ? 100 : 0),
+                  child: Text(
+                    allDone
+                        ? tr('Bugünlük tamam', 'Done for today')
+                        : step!.title,
+                    key: const Key('today_title'),
+                    style: TT.display.copyWith(
+                      fontSize: 24,
+                      height: 1.15,
+                      letterSpacing: -0.5,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Semantics(
+                  label: tr(
+                    '$doneCount / $total tamamlandı',
+                    '$doneCount of $total done',
+                  ),
+                  excludeSemantics: true,
                   child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final (i, k) in TrainerKind.values.indexed) ...[
-                        if (i > 0) const SizedBox(width: 10),
-                        SizedBox(
-                          width: 116,
-                          child: _QuickCard(kind: k, tone: i, store: store),
+                      for (var i = 0; i < total; i++)
+                        Container(
+                          width: i == current ? 22 : 8,
+                          height: 8,
+                          margin: const EdgeInsets.only(right: 5),
+                          decoration: BoxDecoration(
+                            color: done[i] || i == current
+                                ? TC.primary
+                                : TC.primary.withValues(alpha: 0.22),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
                         ),
-                      ],
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          tr(
+                            '$doneCount/$total tamamlandı',
+                            '$doneCount/$total done',
+                          ),
+                          style: TT.small,
+                        ),
+                      ),
                     ],
                   ),
                 ),
-              ),
-              if (resume != null) ...[
-                const SizedBox(height: 18),
-                _SectionHeading(
-                  tr('Kaldığın yerden', 'Pick up where you left'),
-                ),
-                _ResumeCard(kind: resume, store: store),
+                SizedBox(height: showBird ? 26 : 18),
+                if (bigText) ...[
+                  begin,
+                  const SizedBox(height: 10),
+                  plan,
+                ] else
+                  Row(
+                    children: [
+                      Expanded(flex: 3, child: begin),
+                      const SizedBox(width: 10),
+                      Expanded(flex: 2, child: plan),
+                    ],
+                  ),
               ],
-              const _ChoirDue(),
-              const _ChoirEvent(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A white pill action beside the blue one on the Today card.
+class _GhostPill extends StatelessWidget {
+  const _GhostPill({super.key, required this.label, required this.onTap});
+  final String label;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: label,
+    excludeSemantics: true,
+    child: Material(
+      color: TC.card,
+      borderRadius: BorderRadius.circular(99),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(99),
+        onTap: () {
+          tapHaptic(context);
+          onTap();
+        },
+        child: Container(
+          height: 56,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TT.title.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _StepTiles extends StatelessWidget {
+  const _StepTiles({
+    required this.steps,
+    required this.done,
+    required this.current,
+    required this.onOpen,
+  });
+  final List<TodayStep> steps;
+  final List<bool> done;
+  final int current;
+  final void Function(int i) onOpen;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    key: const Key('daily_plan'),
+    builder: (context, box) {
+      final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+      final perRow = box.maxWidth < 330 || scale > 1.4 ? 2 : 3;
+      final rows = <Widget>[];
+      for (var r = 0; r < steps.length; r += perRow) {
+        rows.add(
+          Padding(
+            padding: EdgeInsets.only(top: r == 0 ? 0 : 8),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = r; i < r + perRow; i++) ...[
+                    if (i > r) const SizedBox(width: 8),
+                    Expanded(
+                      child: i < steps.length
+                          ? _StepTile(
+                              step: steps[i],
+                              number: i + 1,
+                              done: done[i],
+                              current: i == current,
+                              onTap: done[i] ? null : () => onOpen(i),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        );
+      }
+      return Column(children: rows);
+    },
+  );
+}
+
+class _StepTile extends StatelessWidget {
+  const _StepTile({
+    required this.step,
+    required this.number,
+    required this.done,
+    required this.current,
+    required this.onTap,
+  });
+  final TodayStep step;
+  final int number;
+  final bool done;
+  final bool current;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: onTap != null,
+    selected: current,
+    label: '${step.title}. ${step.subtitle}',
+    excludeSemantics: true,
+    child: Material(
+      color: TC.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: current
+            ? BorderSide(color: TC.primary, width: 1.5)
+            : BorderSide.none,
+      ),
+      child: InkWell(
+        key: Key('route_${step.id}'),
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap == null
+            ? null
+            : () {
+                tapHaptic(context);
+                onTap!();
+              },
+        child: DissolveOnDone(
+          key: Key('route_dissolve_${step.id}'),
+          done: done,
+          seed: number,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    done
+                        ? Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: TC.teal.withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Icon(Ic.check, size: 16, color: TC.teal),
+                          )
+                        : TintIcon(
+                            step.icon,
+                            tint: (number - 1) % TC.tints.length,
+                            size: 32,
+                          ),
+                    if (current) ...[
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Align(
+                          alignment: AlignmentDirectional.topEnd,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 3,
+                              ),
+                              decoration: ShapeDecoration(
+                                color: TC.primary,
+                                shape: const StadiumBorder(),
+                              ),
+                              child: Text(
+                                tr('Şimdi', 'Now'),
+                                style: TextStyle(
+                                  color: TC.contrastOn(TC.primary),
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  step.title,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: done ? TC.heroMuted : TC.ink,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12.5,
+                    height: 1.25,
+                    decoration: done ? TextDecoration.lineThrough : null,
+                    decorationColor: TC.heroMuted,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  step.subtitle,
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: done ? TC.teal : TC.heroMuted,
+                    fontSize: 11,
+                    fontWeight: done ? FontWeight.w700 : FontWeight.w500,
+                    height: 1.3,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// One of the two small tiles under the steps.
+/// DESIGN-47 tile: a half-ring gauge (or the icon on a soft disc when the
+/// tile counts nothing), a large heading and one short line under it.
+class _SmallTile extends StatelessWidget {
+  const _SmallTile({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.fill,
+    required this.ink,
+    required this.heading,
+    required this.caption,
+    required this.detail,
+    required this.onTap,
+    this.arc = false,
+    this.gauge,
+  });
+  final String label;
+  final IconData icon;
+  final Color fill;
+  final Color ink;
+  final String heading;
+  final String caption;
+  final String detail;
+  final VoidCallback onTap;
+
+  /// Draw the half ring; [gauge] null leaves it empty (nothing counted yet).
+  final bool arc;
+  final double? gauge;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: '$label: $caption. $detail',
+    excludeSemantics: true,
+    child: Material(
+      color: TC.card,
+      borderRadius: BorderRadius.circular(26),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(26),
+        onTap: () {
+          tapHaptic(context);
+          onTap();
+        },
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 18, 12, 16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: TC.line),
+          ),
+          child: Column(
+            children: [
+              if (arc)
+                ArcGauge(value: gauge, color: ink, icon: icon, width: 104)
+              else
+                SizedBox(
+                  height: 56,
+                  child: Center(
+                    child: Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        color: fill,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(icon, size: 24, color: ink),
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 10),
+              Text(
+                heading,
+                textAlign: TextAlign.center,
+                style: TT.h2.copyWith(fontSize: 20),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                caption,
+                textAlign: TextAlign.center,
+                style: TT.small.copyWith(fontSize: 13),
+              ),
             ],
           ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// ENVATO-ADAPT-02: the plan page as a quiet, card-less sheet after the
+/// "Routine Tracker" reference: one soft circle, a large two-line title,
+/// text tabs, a thin timeline of today's steps, one action and the routine
+/// as a plain settings-like list.
+class _TodayDetails extends StatefulWidget {
+  const _TodayDetails();
+
+  @override
+  State<_TodayDetails> createState() => _TodayDetailsState();
+}
+
+class _TodayDetailsState extends State<_TodayDetails> {
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = TrainerScope.of(context).store;
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final scope = TrainerScope.of(context);
+        final today = todaySteps(store, liveAudio: scope.liveAudio);
+        final days = weekPlan(
+          store.answers,
+          store.dailyMinutes,
+          today: store.now,
+          hasLesson: (k) => store.nextNode(k) != null,
+        );
+        final tomorrow = days[1];
+        final tomorrowSteps = WeekPlanScreen.stepNames(tomorrow);
+        final title = switch (_tab) {
+          0 => tr('Bugünkü\nplanın', 'Your plan\nfor today'),
+          1 => tr('Yarınki\nplanın', 'Your plan\nfor tomorrow'),
+          _ => tr('Bu haftanın\nplanı', 'This week’s\nplan'),
+        };
+        return Scaffold(
+          backgroundColor: TC.canvas,
+          body: Stack(
+            children: [
+              // The one soft shape of the page.
+              Positioned(
+                right: -70,
+                top: -40,
+                child: ExcludeSemantics(
+                  child: Container(
+                    width: 220,
+                    height: 220,
+                    decoration: BoxDecoration(
+                      color: TC.primarySoft,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              ),
+              SafeArea(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+                  children: [
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: BackButton(color: TC.ink),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(_dateLine(store.now), style: TT.small),
+                    const SizedBox(height: 4),
+                    // Two short words a line; with large text the title
+                    // shrinks to the width instead of breaking a word.
+                    Semantics(
+                      header: true,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                          title,
+                          key: const Key('plan_title'),
+                          style: TT.h1.copyWith(
+                            fontSize: 34,
+                            height: 1.1,
+                            letterSpacing: -0.8,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    _PlanTabBar(
+                      labels: [
+                        tr(
+                          'Bugün · ${today.length}',
+                          'Today · ${today.length}',
+                        ),
+                        tr(
+                          'Yarın · ${tomorrowSteps.length}',
+                          'Tomorrow · ${tomorrowSteps.length}',
+                        ),
+                        tr('Bu hafta', 'This week'),
+                      ],
+                      selected: _tab,
+                      onSelect: (i) => setState(() => _tab = i),
+                    ),
+                    const SizedBox(height: 18),
+                    switch (_tab) {
+                      0 => _PlanToday(
+                        store: store,
+                        tomorrowSteps: tomorrowSteps.length,
+                        onBegin: (from) => beginTodayRoute(
+                          store,
+                          Navigator.of(context),
+                          from: from,
+                        ),
+                      ),
+                      1 => _PlanTomorrow(
+                        weekday: WeekPlanScreen.weekday(tomorrow.date),
+                        goal: tomorrow.goal?.title,
+                        steps: tomorrowSteps,
+                      ),
+                      _ => const KeyedSubtree(
+                        key: Key('plan_week'),
+                        child: WeekPlanList(),
+                      ),
+                    },
+                    const SizedBox(height: 28),
+                    _RoutineList(store: store),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Three text tabs with a short underline under the selected one.
+class _PlanTabBar extends StatelessWidget {
+  const _PlanTabBar({
+    required this.labels,
+    required this.selected,
+    required this.onSelect,
+  });
+  final List<String> labels;
+  final int selected;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    key: const Key('plan_tabs'),
+    spacing: 18,
+    runSpacing: 6,
+    children: [
+      for (var i = 0; i < labels.length; i++)
+        Semantics(
+          button: true,
+          selected: i == selected,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () {
+              tapHaptic(context);
+              onSelect(i);
+            },
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    labels[i],
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: i == selected
+                          ? FontWeight.w800
+                          : FontWeight.w600,
+                      color: i == selected ? TC.ink : TC.muted,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  AnimatedContainer(
+                    duration: ResoniaMotion.quick,
+                    width: i == selected ? 22 : 0,
+                    height: 3,
+                    decoration: BoxDecoration(
+                      color: TC.primary,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
+/// Today: session length, the steps on a thin timeline (keys stay
+/// `route_<id>`), tomorrow as a faded last row, one action.
+class _PlanToday extends StatelessWidget {
+  const _PlanToday({
+    required this.store,
+    required this.onBegin,
+    required this.tomorrowSteps,
+  });
+  final TrainerStore store;
+  final void Function(int from) onBegin;
+  final int tomorrowSteps;
+
+  @override
+  Widget build(BuildContext context) {
+    final steps = todaySteps(
+      store,
+      liveAudio: TrainerScope.of(context).liveAudio,
+    );
+    final done = [for (final s in steps) s.isDone()];
+    final current = done.indexOf(false);
+    void open(int i) {
+      final reason = steps[i].unavailable;
+      if (reason != null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(reason)));
+        return;
+      }
+      onBegin(i);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SessionPicker(store: store),
+        const SizedBox(height: 22),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Expanded(
+              child: Text(
+                tr('Bugün ${steps.length} adım', '${steps.length} steps today'),
+                style: TT.section,
+              ),
+            ),
+            Text(
+              tr('~${store.sessionMinutes} dk', '~${store.sessionMinutes} min'),
+              style: TT.small,
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        for (var i = 0; i < steps.length; i++)
+          _TimelineRow(
+            step: steps[i],
+            number: i + 1,
+            done: done[i],
+            current: i == current,
+            last: i == steps.length - 1 && tomorrowSteps == 0,
+            onTap: done[i] ? null : () => open(i),
+          ),
+        if (tomorrowSteps > 0) _TimelineRow.tomorrow(count: tomorrowSteps),
+        const SizedBox(height: 16),
+        BigButton(
+          key: const Key('today_begin'),
+          label: _todayAction(store, steps, done),
+          icon: Ic.play,
+          onPressed: current < 0 ? null : () => open(current),
         ),
       ],
     );
   }
+}
+
+/// One row of the timeline: a dot on a thin rail, then the step. The open
+/// step sits in a soft card with a "Şimdi" pill; the others are plain text.
+class _TimelineRow extends StatelessWidget {
+  const _TimelineRow({
+    required this.step,
+    required this.number,
+    required this.done,
+    required this.current,
+    required this.last,
+    required this.onTap,
+  }) : tomorrowCount = null;
+
+  const _TimelineRow.tomorrow({required int count})
+    : step = null,
+      number = 0,
+      done = false,
+      current = false,
+      last = true,
+      onTap = null,
+      tomorrowCount = count;
+
+  final TodayStep? step;
+  final int number;
+  final bool done;
+  final bool current;
+  final bool last;
+  final VoidCallback? onTap;
+  final int? tomorrowCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final ghost = step == null;
+    final title = ghost ? tr('Yarın', 'Tomorrow') : step!.title;
+    final note = ghost
+        ? tr(
+            '$tomorrowCount adım · taslak plan',
+            '$tomorrowCount steps · draft plan',
+          )
+        : step!.subtitle;
+    final dot = Container(
+      width: 22,
+      height: 22,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: done ? TC.primary : TC.canvas,
+        border: Border.all(
+          color: done || current ? TC.primary : TC.pillLine,
+          width: 2,
+        ),
+      ),
+      child: done
+          ? Icon(Ic.check, size: 13, color: TC.contrastOn(TC.primary))
+          : current
+          ? Center(
+              child: Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: TC.primary,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            )
+          : null,
+    );
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                style: TextStyle(
+                  color: done ? TC.heroMuted : TC.ink,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                  height: 1.25,
+                  decoration: done ? TextDecoration.lineThrough : null,
+                  decorationColor: TC.heroMuted,
+                ),
+              ),
+            ),
+            if (current) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: ShapeDecoration(
+                  color: TC.primary,
+                  shape: const StadiumBorder(),
+                ),
+                child: Text(
+                  tr('Şimdi', 'Now'),
+                  style: TextStyle(
+                    color: TC.contrastOn(TC.primary),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 3),
+        Text(
+          note,
+          style: TextStyle(
+            color: done ? TC.teal : TC.heroMuted,
+            fontSize: 12.5,
+            fontWeight: done ? FontWeight.w700 : FontWeight.w500,
+            height: 1.3,
+          ),
+        ),
+      ],
+    );
+    return Semantics(
+      button: onTap != null,
+      selected: current,
+      label: '$title. $note',
+      excludeSemantics: true,
+      child: Opacity(
+        opacity: ghost ? 0.5 : 1,
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                width: 22,
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.only(top: current ? 14 : 2),
+                      child: dot,
+                    ),
+                    if (!last)
+                      Expanded(
+                        child: Container(
+                          width: 2,
+                          margin: const EdgeInsets.symmetric(vertical: 4),
+                          color: TC.line,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: Material(
+                    color: current ? TC.primarySoft : Colors.transparent,
+                    borderRadius: BorderRadius.circular(18),
+                    child: InkWell(
+                      key: ghost
+                          ? const Key('plan_road_tomorrow')
+                          : Key('route_${step!.id}'),
+                      borderRadius: BorderRadius.circular(18),
+                      onTap: onTap == null
+                          ? null
+                          : () {
+                              tapHaptic(context);
+                              onTap!();
+                            },
+                      child: Padding(
+                        padding: current
+                            ? const EdgeInsets.fromLTRB(14, 12, 12, 12)
+                            : const EdgeInsets.fromLTRB(2, 0, 4, 0),
+                        child: text,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tomorrow: the weekday, the goal of the day and its draft steps.
+class _PlanTomorrow extends StatelessWidget {
+  const _PlanTomorrow({
+    required this.weekday,
+    required this.goal,
+    required this.steps,
+  });
+  final String weekday;
+  final String? goal;
+  final List<String> steps;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    key: const Key('plan_tomorrow'),
+    padding: const EdgeInsets.symmetric(horizontal: 2),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          trCaps(tr('Yarın · $weekday', 'Tomorrow · $weekday')),
+          style: TT.crumb,
+        ),
+        if (goal != null) ...[
+          const SizedBox(height: 6),
+          Text(goal!, style: TT.h3),
+        ],
+        const SizedBox(height: 10),
+        for (final name in steps)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            child: Row(
+              children: [
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: TC.pillLine,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: Text(name, style: TT.title)),
+              ],
+            ),
+          ),
+        const SizedBox(height: 6),
+        Text(
+          tr(
+            'Taslak plan: ders bitirdikçe değişir.',
+            'Draft plan: it changes as you finish lessons.',
+          ),
+          style: TT.small,
+        ),
+      ],
+    ),
+  );
+}
+
+/// Days of this week (Monday on) with practice.
+int _daysThisWeek(TrainerStore store) {
+  final now = store.now;
+  final monday = DateTime(now.year, now.month, now.day - (now.weekday - 1));
+  var days = 0;
+  for (var i = 0; i < now.weekday; i++) {
+    if (store.activeOn(DateTime(monday.year, monday.month, monday.day + i))) {
+      days++;
+    }
+  }
+  return days;
+}
+
+/// "Çalışma düzenin" as a plain list: streak and this week (once there is
+/// practice), the 7-day plan, then the daily goal.
+class _RoutineList extends StatelessWidget {
+  const _RoutineList({required this.store});
+  final TrainerStore store;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = store.activeDayCount > 0;
+    final week = _daysThisWeek(store);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(tr('Çalışma düzenin', 'Your routine'), style: TT.section),
+        ),
+        const SizedBox(height: 6),
+        if (active) ...[
+          _RoutineRow(
+            key: const Key('streak_badge'),
+            icon: Ic.flame,
+            title: tr('Seri', 'Streak'),
+            value: '${store.streak}',
+            unit: tr('gün', store.streak == 1 ? 'day' : 'days'),
+            semantics: tr(
+              '${store.streak} günlük seri',
+              '${store.streak}-day streak',
+            ),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const StreakScreen()),
+            ),
+          ),
+          _RoutineRow(
+            key: const Key('week_chip'),
+            icon: Ic.calendarCheck,
+            title: tr('Bu hafta', 'This week'),
+            value: '$week',
+            unit: tr('gün', week == 1 ? 'day' : 'days'),
+            semantics: tr(
+              'Bu hafta $week gün çalıştın',
+              week == 1
+                  ? 'You practised 1 day this week'
+                  : 'You practised $week days this week',
+            ),
+          ),
+        ],
+        _RoutineRow(
+          key: const Key('week_plan_link'),
+          icon: Ic.calendarDays,
+          title: tr('7 günlük plan', '7-day plan'),
+          semantics: tr('7 günlük planı gör', 'See the 7-day plan'),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const WeekPlanScreen()),
+          ),
+        ),
+        if (active) ...[
+          const SizedBox(height: 16),
+          DailyGoalCard(store: store),
+        ],
+      ],
+    );
+  }
+}
+
+/// One plain row of the routine list: icon, name, a value and a chevron
+/// when it opens something.
+class _RoutineRow extends StatelessWidget {
+  const _RoutineRow({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.semantics,
+    this.value,
+    this.unit,
+    this.onTap,
+  });
+  final IconData icon;
+  final String title;
+  final String semantics;
+  final String? value;
+  final String? unit;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: onTap != null,
+    label: semantics,
+    excludeSemantics: true,
+    child: InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap == null
+          ? null
+          : () {
+              tapHaptic(context);
+              onTap!();
+            },
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 56),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: TC.line)),
+        ),
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: TC.ink),
+            const SizedBox(width: 14),
+            Expanded(child: Text(title, style: TT.title)),
+            if (value != null) ...[
+              Text(value!, style: TT.title.copyWith(color: TC.primary)),
+              if (unit != null) ...[
+                const SizedBox(width: 4),
+                Text(unit!, style: TT.small),
+              ],
+            ],
+            if (onTap != null) ...[
+              const SizedBox(width: 6),
+              Icon(Ic.chevronRight, size: 18, color: TC.muted),
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 /// The daily reminder is offered once, after the learner's first real
@@ -973,6 +2572,8 @@ class _ReminderNudgeState extends State<_ReminderNudge> {
       padding: const EdgeInsets.only(top: 14),
       child: AppCard(
         key: const Key('reminder_nudge'),
+        hairline: false,
+        radius: 20,
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1022,78 +2623,6 @@ class _ReminderNudgeState extends State<_ReminderNudge> {
   }
 }
 
-/// Sentence-case section title with an optional violet link on the right.
-class _SectionHeading extends StatelessWidget {
-  const _SectionHeading(this.title, {this.action});
-  final String title;
-  final (String, VoidCallback)? action;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Row(
-      children: [
-        Expanded(
-          child: Semantics(header: true, child: Text(title, style: TT.section)),
-        ),
-        if (action case (final label, final onTap))
-          TextButton(
-            key: const Key('today_see_all'),
-            onPressed: onTap,
-            style: TextButton.styleFrom(
-              foregroundColor: TC.primary,
-              minimumSize: const Size(48, 44),
-              padding: const EdgeInsets.only(left: 8),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const Icon(Ic.chevronRight, size: 16),
-              ],
-            ),
-          ),
-      ],
-    ),
-  );
-}
-
-/// Days practised this week, Monday first (DESIGN-19 stat tile).
-class _WeekChip extends StatelessWidget {
-  const _WeekChip({required this.store});
-  final TrainerStore store;
-  @override
-  Widget build(BuildContext context) {
-    final now = store.now;
-    final monday = DateTime(now.year, now.month, now.day - (now.weekday - 1));
-    var days = 0;
-    for (var i = 0; i < now.weekday; i++) {
-      if (store.activeOn(DateTime(monday.year, monday.month, monday.day + i))) {
-        days++;
-      }
-    }
-    return StatTile(
-      key: const Key('week_chip'),
-      value: '$days',
-      label: tr('gün bu hafta', days == 1 ? 'day this week' : 'days this week'),
-      icon: Ic.calendarCheck,
-      tint: 0,
-      compact: true,
-      semanticLabel: tr(
-        'Bu hafta $days gün çalıştın',
-        days == 1
-            ? 'You practised 1 day this week'
-            : 'You practised $days days this week',
-      ),
-    );
-  }
-}
-
 /// "18 Kasım · Çarşamba": today's date over the greeting.
 String _dateLine(DateTime d) {
   const trMonths = [
@@ -1116,116 +2645,6 @@ String _dateLine(DateTime d) {
     '${d.day} ${trMonths[d.month - 1]} · ${trDays[d.weekday - 1]}',
     '${enDays[d.weekday - 1]} · ${enMonths[d.month - 1]} ${d.day}',
   );
-}
-
-/// A one-tap shortcut into a skill (Hızlı egzersizler row).
-class _QuickCard extends StatelessWidget {
-  const _QuickCard({
-    required this.kind,
-    required this.tone,
-    required this.store,
-  });
-  final TrainerKind kind;
-  final int tone;
-  final TrainerStore store;
-  @override
-  Widget build(BuildContext context) => AppCard(
-    key: Key('quick_${kind.id}'),
-    radius: 22,
-    padding: const EdgeInsets.all(13),
-    onTap: () => openSkill(context, kind),
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 100),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ToneIcon(trainerIcon(kind), tone: tone),
-          const SizedBox(height: 18),
-          const Spacer(),
-          Text(
-            kind.shortTitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TT.title.copyWith(fontSize: 13, height: 1.3),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            tr(
-              '${store.completedCount(kind)}/${trainerPaths[kind]!.lessonCount} ders',
-              '${store.completedCount(kind)}/${trainerPaths[kind]!.lessonCount} lessons',
-            ),
-            style: TT.small.copyWith(fontSize: 11),
-          ),
-          // Share of the path's lessons finished: counted, not estimated.
-          Text(
-            lessonShare(store, kind),
-            key: Key('quick_share_${kind.id}'),
-            style: TT.small.copyWith(
-              fontSize: 11,
-              color: TC.ink,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-/// The last skill worked on, with its measured path progress.
-class _ResumeCard extends StatelessWidget {
-  const _ResumeCard({required this.kind, required this.store});
-  final TrainerKind kind;
-  final TrainerStore store;
-  @override
-  Widget build(BuildContext context) {
-    final done = store.completedCount(kind);
-    final total = trainerPaths[kind]!.lessonCount;
-    return AppCard(
-      key: const Key('today_resume'),
-      padding: const EdgeInsets.all(12),
-      onTap: () => openSkill(context, kind),
-      child: Row(
-        children: [
-          ToneIcon(trainerIcon(kind), size: 48),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(kind.title, style: TT.title),
-                Text(
-                  tr(
-                    'Ders ${math.min(done + 1, total)}/$total · '
-                        '${lessonShare(store, kind)} tamamlandı',
-                    'Lesson ${math.min(done + 1, total)}/$total · '
-                        '${lessonShare(store, kind)} done',
-                  ),
-                  style: TT.small,
-                ),
-                const SizedBox(height: 8),
-                ProgressBar(
-                  value: store.mastery(kind),
-                  height: 3,
-                  color: TC.primaryFill,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: TC.primarySoft,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(Ic.chevronRight, color: TC.primary, size: 18),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// The next rehearsal or concert of my choirs, when one is within a week.
@@ -1372,21 +2791,6 @@ class _ChoirDue extends StatelessWidget {
   }
 }
 
-class _StreakChip extends StatelessWidget {
-  const _StreakChip({required this.days});
-  final int days;
-  @override
-  Widget build(BuildContext context) => StatTile(
-    key: const Key('streak_badge'),
-    value: '$days',
-    label: tr('gün seri', days == 1 ? 'day streak' : 'day streak'),
-    icon: Ic.flame,
-    tint: 2,
-    compact: true,
-    semanticLabel: tr('$days günlük seri', '$days-day streak'),
-  );
-}
-
 /// Picker shared by home and settings. Changes playback only, never scores.
 Future<void> showVoicePartSheet(BuildContext context) {
   final store = TrainerScope.of(context).store;
@@ -1444,405 +2848,91 @@ Future<void> showVoicePartSheet(BuildContext context) {
 /// Today's plan in one hero: what today holds (each step by its real name),
 /// which one is next, how far along the day is, and one primary action.
 /// Any open step can be tapped to start the walk from there.
-class _DailyRoute extends StatelessWidget {
-  const _DailyRoute({required this.store, required this.onBegin});
+/// Answers in the weak skill today that tick the deep-session step.
+const weakStepAnswers = 10;
+
+/// Today's session length: short, normal or deep (F3). Changes today's
+/// route only; the daily setting and XP goal stay as they are.
+class SessionPicker extends StatelessWidget {
+  const SessionPicker({super.key, required this.store});
   final TrainerStore store;
-  final void Function(int from) onBegin;
+
+  static String label(int m) => switch (m) {
+    3 => tr('Kısa', 'Short'),
+    8 => tr('Normal', 'Normal'),
+    _ => tr('Derin', 'Deep'),
+  };
 
   @override
-  Widget build(BuildContext context) {
-    final route = store.route;
-    final pending = route.goal?.pendingContent;
-    final hasRange = store.koroRange != null;
-    final part = store.part;
-    final steps = todaySteps(
-      store,
-      liveAudio: TrainerScope.of(context).liveAudio,
-    );
-    final done = [for (final s in steps) s.isDone()];
-    final doneCount = done.where((d) => d).length;
-    final current = done.indexOf(false);
-    final allDone = current < 0;
-    final percent = steps.isEmpty
-        ? 0
-        : (100 * doneCount / steps.length).round();
-    final String action;
-    if (allDone) {
-      action = tr('Bugünlük plan tamam', 'Today\'s plan is done');
-    } else if (!route.lesson && doneCount == 0) {
-      action = tr('Hazırlığa başla', 'Start preparing');
-    } else if (steps[current].id == 'lesson' && store.packageInToday) {
-      action = tr('Başla', 'Start');
-    } else if (steps[current].id == 'lesson') {
-      action = store.nextNode(focusTrainer(store)) == null
-          ? tr('Pratik yap', 'Practise')
-          : tr('Derse başla', 'Start the lesson');
-    } else if (doneCount == 0) {
-      action = tr('Çalışmaya başla', 'Start practising');
-    } else {
-      action = tr(
-        'Devam et · ${steps[current].short}',
-        'Continue · ${steps[current].short}',
-      );
-    }
-    final largeText = MediaQuery.textScalerOf(context).scale(10) > 13;
-    void open(int i) {
-      final reason = steps[i].unavailable;
-      if (reason != null) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(reason)));
-        return;
-      }
-      onBegin(i);
-    }
-
-    final begin = BigButton(
-      key: const Key('today_begin'),
-      label: action,
-      icon: Ic.play,
-      color: TC.sun,
-      onPressed: allDone ? null : () => open(current),
-    );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget build(BuildContext context) => Semantics(
+    label: tr('Bugünkü seans süresi', 'Today\'s session length'),
+    child: Wrap(
+      spacing: 6,
+      runSpacing: 6,
       children: [
-        // One study card (UX notes 2026-11-18): mascot, minutes, the steps,
-        // how far the day is and the one gold action, nothing repeated.
-        HeroCard(
-          orbs: HeroOrbs.none,
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          tr(
-                            'SANA ÖZEL · ~${store.dailyMinutes} DK',
-                            'FOR YOU · ~${store.dailyMinutes} MIN',
-                          ),
-                          style: TT.heroCaps,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          allDone
-                              ? tr('Bugünlük tamam', 'Done for today')
-                              : tr(
-                                  'Bugün ${steps.length} adım',
-                                  '${steps.length} steps today',
-                                ),
-                          key: const Key('today_title'),
-                          style: TT.display.copyWith(
-                            fontSize: 24,
-                            height: 1.2,
-                            letterSpacing: -0.4,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        _DayProgress(
-                          done: doneCount,
-                          total: steps.length,
-                          percent: percent,
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (mascotEnabled(context)) ...[
-                    const SizedBox(width: 12),
-                    const MascotView(
-                      MascotState.reading,
-                      size: 96,
-                      badge: true,
-                    ),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 16),
-              // Large text (a11y sizes): the one main action comes before
-              // the step list, so it is on screen without scrolling.
-              if (largeText) ...[begin, const SizedBox(height: 16)],
-              Column(
-                key: const Key('daily_plan'),
-                children: [
-                  for (var i = 0; i < steps.length; i++)
-                    _AgendaRow(
-                      step: steps[i],
-                      number: i + 1,
-                      done: done[i],
-                      current: i == current,
-                      last: i == steps.length - 1,
-                      onTap: done[i] ? null : () => open(i),
-                    ),
-                ],
-              ),
-              if (!largeText) ...[const SizedBox(height: 16), begin],
-              // The route already offers the test when it has a voice step.
-              if (part == null && !(route.voiceStep && !hasRange))
-                // Measured, not asked (ADR-040).
-                Align(
-                  alignment: Alignment.center,
-                  child: _PartLink(
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const RangeTestScreen(),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
+        for (final m in sessionChoices)
+          ChoiceChip(
+            key: Key('session_$m'),
+            label: Text(tr('${label(m)} · $m dk', '${label(m)} · $m min')),
+            selected: store.sessionChoice == m,
+            showCheckmark: false,
+            materialTapTargetSize: MaterialTapTargetSize.padded,
+            labelStyle: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+              color: store.sessionChoice == m ? TC.primary : TC.ink,
+            ),
+            selectedColor: TC.primarySoft,
+            backgroundColor: TC.card,
+            side: BorderSide(color: TC.line),
+            onSelected: (_) => store.pickSession(m),
           ),
-        ),
-        const SizedBox(height: 12),
-        if (store.packageOfferDue) ...[
-          const _PackageOffer(),
-          const SizedBox(height: 12),
-        ],
-        if (pending != null) _PendingContent(text: pending),
       ],
-    );
-  }
-}
-
-/// PKG-01: a beginner who already has lessons is asked once before the
-/// daily lesson becomes the package.
-class _PackageOffer extends StatelessWidget {
-  const _PackageOffer();
-
-  @override
-  Widget build(BuildContext context) {
-    final store = TrainerScope.of(context).store;
-    return AppCard(
-      key: const Key('pkg_offer'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            tr('Yeni: Müziğe Başlangıç', 'New: Music Basics'),
-            style: TT.title,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            tr(
-              'İki seviyelik kısa bir program: sesin yönü ve temel vuruş. '
-                  'Geçersen günlük dersin bu paketten gelir; nota dersleri '
-                  'serbest pratikte açık kalır.',
-              'A short two-level programme: pitch direction and the basic '
-                  'beat. If you switch, your daily lesson comes from it; note '
-                  'lessons stay open in free practice.',
-            ),
-            style: TT.small,
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: SoftButton(
-                  key: const Key('pkg_offer_yes'),
-                  label: tr(
-                    'Müziğe Başlangıç\'a geç',
-                    'Switch to Music Basics',
-                  ),
-                  onPressed: () => store.choosePackage(musicIntroId),
-                ),
-              ),
-              const SizedBox(width: 8),
-              TextLink(
-                tr('Şimdilik değil', 'Not now'),
-                key: const Key('pkg_offer_no'),
-                onTap: () => store.choosePackage(null),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// One step on the hero: its number (or a tick), its real name and what it
-/// asks for; the next open step is marked "Şimdi".
-class _AgendaRow extends StatelessWidget {
-  const _AgendaRow({
-    required this.step,
-    required this.number,
-    required this.done,
-    required this.current,
-    required this.last,
-    required this.onTap,
-  });
-  final TodayStep step;
-  final int number;
-  final bool done;
-  final bool current;
-  final bool last;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(bottom: last ? 0 : 8),
-    child: Material(
-      color: current
-          ? (TC.isDark ? Colors.white.withValues(alpha: 0.12) : TC.card)
-          : (TC.isDark ? Colors.white.withValues(alpha: 0.05) : TC.heroGlass),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: current
-            ? BorderSide(color: TC.isDark ? TC.sun : TC.limeShadow, width: 1.2)
-            : BorderSide.none,
-      ),
-      child: InkWell(
-        key: Key('route_${step.id}'),
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap == null
-            ? null
-            : () {
-                tapHaptic();
-                onTap!();
-              },
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
-            child: Row(
-              children: [
-                // Done: a teal tick; open: the step's own tinted icon.
-                done
-                    ? Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: TC.teal.withValues(alpha: 0.18),
-                          borderRadius: BorderRadius.circular(11),
-                        ),
-                        child: Icon(Ic.check, size: 18, color: TC.teal),
-                      )
-                    : TintIcon(
-                        step.icon,
-                        tint: (number - 1) % TC.tints.length,
-                        size: 36,
-                      ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        step.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: done ? TC.heroMuted : TC.ink,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
-                          height: 1.25,
-                          decoration: done ? TextDecoration.lineThrough : null,
-                          decorationColor: TC.heroMuted,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        step.subtitle,
-                        // Large text wraps instead of cutting "adım a…".
-                        maxLines:
-                            MediaQuery.textScalerOf(context).scale(10) > 13
-                            ? 3
-                            : 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: done ? TC.teal : TC.heroMuted,
-                          fontSize: 12,
-                          fontWeight: done ? FontWeight.w700 : FontWeight.w500,
-                          height: 1.3,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                if (current)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: ShapeDecoration(
-                      color: TC.sun,
-                      shape: StadiumBorder(),
-                    ),
-                    child: Text(
-                      tr('Şimdi', 'Now'),
-                      style: TextStyle(
-                        color: TC.onSun,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  )
-                else if (!done)
-                  Icon(Ic.chevronRight, color: TC.heroMuted, size: 18),
-              ],
-            ),
-          ),
-        ),
-      ),
     ),
   );
 }
 
-/// "1/3 tamamlandı · %33" over a thin bar.
-class _DayProgress extends StatelessWidget {
-  const _DayProgress({
-    required this.done,
-    required this.total,
-    required this.percent,
-  });
-  final int done;
-  final int total;
-  final int percent;
+/// F4 weekly re-test: a week after the last range test, ask once more.
+/// The result stays an experimental indicator (ADR-045), so the card
+/// promises no change, only a fresh look.
+class _RetestCard extends StatelessWidget {
+  const _RetestCard({required this.days});
+  final int days;
+
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      ClipRRect(
-        borderRadius: BorderRadius.circular(4),
-        child: LinearProgressIndicator(
-          value: total == 0 ? 0 : done / total,
-          minHeight: 4,
-          color: TC.sun,
-          backgroundColor: TC.heroTrack,
-        ),
-      ),
-      const SizedBox(height: 7),
-      Row(
-        children: [
-          Expanded(
-            child: Text(
-              tr('$done/$total tamamlandı', '$done/$total done'),
-              style: TextStyle(
-                color: TC.heroMuted,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
+  Widget build(BuildContext context) => AppCard(
+    key: const Key('range_retest'),
+    onTap: () => Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const RangeTestScreen())),
+    child: Row(
+      children: [
+        TintIcon(Ic.mic, tint: 2),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                tr('Sesin değişti mi?', 'Has your voice changed?'),
+                style: TT.title,
               ),
-            ),
+              Text(
+                tr(
+                  'Son aralık testinden $days gün geçti; bir daha bak. '
+                      'Deneysel gösterge, doğrulanmış ölçüm değil.',
+                  '$days days since your last range test; take another '
+                      'look. An experimental indicator, not a validated '
+                      'measurement.',
+                ),
+                style: TT.small,
+              ),
+            ],
           ),
-          Text(
-            '%$percent',
-            style: TextStyle(
-              color: TC.heroMuted,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    ],
+        ),
+        Icon(Ic.chevronRight, color: TC.muted),
+      ],
+    ),
   );
 }
 

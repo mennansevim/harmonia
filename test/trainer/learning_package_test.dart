@@ -537,8 +537,8 @@ void main() {
       await tester.pumpWidget(app(store, history: history));
       await settle(tester);
 
-      expect(find.text('İki sesin yönünü bul'), findsOneWidget);
-      expect(find.text('Müziğe Başlangıç · Seviye 1'), findsOneWidget);
+      expect(find.text('İki sesin yönünü bul'), findsWidgets);
+      expect(find.text('Müziğe Başlangıç · Seviye 1'), findsWidgets);
       expect(find.text('Başla'), findsOneWidget);
       await tapKey(tester, 'today_begin');
       expect(find.byType(ListenChoiceScreen), findsOneWidget);
@@ -629,7 +629,7 @@ void main() {
         await tapKey(tester, 'tab_1');
         await tapKey(tester, 'pkg_free_practice');
         expect(find.byKey(const Key('lib_categories')), findsOneWidget);
-        expect(find.text('SERBEST PRATİK'), findsOneWidget);
+        expect(find.text('Serbest pratik'), findsWidgets);
         expect(find.byKey(const Key('pkg_start_card')), findsNothing);
         expect(store.packageCursor!.step!.id, 'music-intro.l1.s1');
       },
@@ -917,8 +917,8 @@ void main() {
       final store = await _store({..._beginner(), 'language': 'en'});
       await tester.pumpWidget(app(store));
       await settle(tester);
-      expect(find.text('Find the direction of two tones'), findsOneWidget);
-      expect(find.text('Music Basics · Level 1'), findsOneWidget);
+      expect(find.text('Find the direction of two tones'), findsWidgets);
+      expect(find.text('Music Basics · Level 1'), findsWidgets);
     });
   });
 

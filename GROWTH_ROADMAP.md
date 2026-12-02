@@ -173,7 +173,7 @@ var (cihaz/insan kabulü ayrıca açık olabilir), `[ ]` = açık.
 - [ ] Analitik sağlayıcı (PostHog/Mixpanel) ve funnel: install → onboarding
       → aralık testi → kart → paylaşım → deneme → ödeme. Şu an yalnız opt-in
       yerel olay çekirdeği var, sağlayıcı/delivery yok.
-- [ ] Hata takibi (Sentry/Crashlytics) — şu an yok.
+- [x] Hata takibi: Sentry kodda (ADR-048); DSN/proje kullanıcıda.
 
 ### F1 — Eğitim ve ölçüm altyapısı (plan Faz 01)
 
@@ -182,8 +182,30 @@ var (cihaz/insan kabulü ayrıca açık olabilir), `[ ]` = açık.
 - [ ] "Standart 0–100" yalnız ölçülmüş, geçerli denemeden; ölçülmeyen beceri
       null/"bilinmiyor", mock/sentetik/diagnostic başarıya çevrilmez
       (AGENTS kuralı). Tek sayı kaynağı/durumu silmemeli.
-- [ ] Tüm egzersizlerin (alkış ritmi, melodi yankısı, aralık) aynı sonuç
-      sözleşmesine bağlandığının denetimi.
+  - [x] F1-RESULT-01 ortak model kapısı: yalnız `microphone`/`touch` öğrenen
+        kanıtı başarı ve gelişim üretebilir; `mock`/`synthetic`/`unverified`
+        tanı amaçlı kalır. Tüm sonuç üreticilerinin denetimi F1-RESULT-06 ile
+        kapandı.
+  - [x] F1-RESULT-02 aralık dilimi: provenance kayıt analyzer'ından geçmiş
+        yazımına kadar korunur; yalnız öğrenen kanıtı aralık puanı/register/
+        tamamlanma durumunu kalıcılaştırır.
+  - [x] F1-RESULT-03 melodi/alkış dilimi: tanı sonucu gösterilebilir; yalnız
+        öğrenen kaynağı seviye, seri, tur ve deneme sınavı ilerlemesi üretir.
+        Ortak `ExerciseResult` dönüşümü ve tüm üretici denetimi açık.
+  - [x] F1-RESULT-04 melodi/alkış ortak geçmişi: uygun mikrofon turları
+        `ExerciseResult` v2 ile yerel history'ye yazılır; yalnız ilgili
+        `memory`/`timing` ölçülür, `overall` ve cihaz doğruluğu ölçülmez.
+  - [x] F1-RESULT-05 aralık ortak geçmişi: uygun mikrofon koşusu aynı
+        `ExerciseResult` v2/history yoluna yazılır; eşleme yalnız `accuracy`
+        göstergesidir, `overall` ve cihaz doğruluğu ölçülmez. Karışık
+        kaynak/analyzer sürümü fail-closed.
+  - [x] F1-RESULT-06 geniş üretici denetimi: tek ses, perde karşılaştırma,
+        tonik/derece ve ritim taklidi gerçek codec'leri ortak 0–100,
+        geçerlilik ve provenance kapısında regresyon testleriyle kilitlendi.
+- [x] Alkış ritmi, melodi yankısı ve aralık üreticilerinin aynı sonuç
+      sözleşmesine bağlandığının dar kapsamlı denetimi.
+- [x] Uygulamadaki diğer sonuç üreticilerinin ortak sözleşme ve provenance
+      bakımından geniş denetimi.
 
 ### F2 — Onboarding ve seviye belirleme (plan Faz 02)
 
@@ -192,7 +214,7 @@ var (cihaz/insan kabulü ayrıca açık olabilir), `[ ]` = açık.
 - [x] Hazır ekranından aralık testine birincil yol (GROWTH-03a).
 - [ ] Aralık testi onboarding'in ilk "aha" anı (G1; 60 sn kapısı açık).
 - [ ] Eğitimci onaylı seviye tanımı (SHELL-03b).
-- [ ] İlk 7 günlük kişisel plan (günlük plan var; 7 günlük görünüm yok).
+- [x] İlk 7 günlük plan görünümü (taslak projeksiyon, Bugün'den).
 
 ### F3 — Günlük eğitim döngüsü (plan Faz 03)
 
@@ -200,21 +222,26 @@ var (cihaz/insan kabulü ayrıca açık olabilir), `[ ]` = açık.
       (DESIGN-28/29).
 - [x] Tekrar kartları HLR-lite, solma işareti (DESIGN-30).
 - [x] Maskot konumu/cesaret pozları, alkış rig'i (DESIGN-27, MASCOT-08).
-- [ ] 3 / 8 / 15 dakikalık seans seçimi (şu an günlük dakika hedefi var).
-- [ ] Zayıf beceriye göre otomatik egzersiz seçiminin denetimi ve testi.
+- [x] 3 / 8 / 15 dakikalık seans seçimi (yalnız bugünün rotası).
+- [x] Zayıf beceriye göre egzersiz: derin seansta en zayıf ölçülmüş
+      dinleme becerisi adımı, testli (kanıt yoksa adım yok).
 - [ ] Bütün katmanın simülatör/cihaz ve 2.0x yazı turu.
 
 ### F4 — Gelişim takibi ve AI koç (plan Faz 04)
 
 - [x] Dört eksen özeti Gelişim'de; Kulak için bu hafta / geçen hafta farkı
       (DESIGN-31). Ritim/Hafıza ölçüm kaydı yok, Ses gösterge.
-- [ ] Aylık karşılaştırma ve "30 günde +n yarım ton" grafiği (G2).
-- [ ] Ritim/hafıza turlarının doğru oranını mikrofon kaynağı olarak kaydetme
-      ("yalnız pratik" kuralını değiştirir; kullanıcı kararı).
-- [ ] Güçlü/zayıf yön **deterministik** hesaplanır; `gpt-4o-mini` yalnız
-      açıklama yazar, backend üzerinden (mobilde anahtar yok). Ücretli API
-      kullanıcı yetkisi ister.
-- [ ] Haftalık yeniden test "Sesin değişti mi?" (G2).
+- [x] Kulak için aylık karşılaştırma ve 8 haftalık trend grafiği.
+- [ ] "30 günde +n yarım ton" aralık grafiği (aralık ölçümü cihazda
+      doğrulanana kadar açık).
+- [x] Ritim/hafıza turlarının doğru oranını mikrofon kaynağı olarak kaydetme
+      (ADR-049; alkış → Ritim, melodi yankısı → Hafıza, GÖSTERGE etiketi;
+      dokunmalı ritim yankısı ayrı kalır). Cihaz doğrulaması açık.
+- [x] Güçlü/zayıf yön deterministik; AI yalnız açıklar, `coach` Edge
+      Function üzerinden, onay kapılı (AI-03, kod). Secret, migration,
+      deploy ve gerçek model cevabı kullanıcı yetkisiyle açık.
+- [x] Haftalık yeniden test kartı "Sesin değişti mi?" (uygulama içi;
+      push bildirimi yok).
 
 ### F5 — Premium ve gelir (plan Faz 05, G1 paywall ile birleşir)
 
@@ -225,10 +252,12 @@ var (cihaz/insan kabulü ayrıca açık olabilir), `[ ]` = açık.
 - [x] Fiyat ve deneme kararı: aylık ₺99, yıllık ₺599,99, 7 gün deneme
       yalnız yıllıkta (ADR-043, ADR-047). Global/USD fiyatı açık.
 - [ ] Mağaza ürünlerinin App Store Connect / Play Console'da açılması.
-- [ ] Kişisel koçluk katmanının Premium'a bağlanması (ADR-047).
+- [ ] Kişisel koçluk katmanının Premium'a bağlanması (ADR-047): koç kartı
+      `ProFeature.coach` olarak bağlı; pano ve haftalık program açık.
 - [ ] Migration + pgTAP gerçek PostgreSQL'de, StoreKit/Play sandbox, deploy
       (kullanıcı yetkisi).
-- [ ] Paywall'ın kart arkasına yerleşimi ve restore akışı cihazda.
+- [x] Paywall yerleşimi: menü + kilitli içerikte alt sayfa (ADR-048).
+- [ ] Restore akışı ve paywall'ın cihazda denenmesi (satış/kapı açılınca).
 
 ### F6 — Kalite ve yayın (plan Faz 06)
 
@@ -236,6 +265,26 @@ var (cihaz/insan kabulü ayrıca açık olabilir), `[ ]` = açık.
 - [ ] Onboarding/ders tamamlama funnel ölçümü (F0'a bağlı).
 - [ ] Kademeli yayın (TestFlight → TR → global), mağaza görselleri ve ASO.
 - [ ] Paylaşım kartına doğrulanmış link + QR (domain, AASA/assetlinks).
+
+### Kalan işin yürütme fazları (2026-11-22)
+
+**Faz A — hemen kodlanabilir: tamam (2026-11-22, cihazda görülmedi).**
+1. 3 / 8 / 15 dk seans seçimi; 15 dk'da zayıf beceri adımı (F3).
+2. İlk 7 günlük plan görünümü (F2).
+3. Kulak için aylık karşılaştırma ve trend grafiği (F4).
+4. Haftalık "Sesin değişti mi?" yeniden test hatırlatması (F4).
+
+**Faz B — kod + kullanıcı kararı:**
+- Analitik sağlayıcısı (PostHog/Mixpanel). Hata takibi: Sentry seçildi, kodda.
+- Ritim/hafıza turlarını ölçüm olarak kaydetme: **karar verildi (ADR-049)**, kod egzersiz refactor'u ile.
+- Tüm egzersizlerin ortak sonuç sözleşmesi denetimi (F1).
+- Paywall yerleşimi: menü + kilitli içerik seçildi, kodda (ADR-048).
+
+**Faz C — kullanıcı yetkisi / dış kapılar:**
+- Cihazda ±20 cent doğruluk (iPhone + 2 Android), simülatör/cihaz turları.
+- Mağaza ürünleri, StoreKit/Play sandbox, `verify-subscription` ve
+  `parent-consent` deploy, site yayını, KVKK hukuki okuma.
+- Eğitimci onayı (seviye tanımı, eksen eşlemesi), TestFlight, domain/AASA.
 
 **Sonraki sürüm (2.0):** Konservatuvar akademisi, koro çalışma alanı 2.0,
 AI vokal koç 2.0, eğitmen/kurum platformu — G4 ve R4 kapıları geçilmeden

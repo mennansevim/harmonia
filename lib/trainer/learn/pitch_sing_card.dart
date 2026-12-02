@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../app/theme/resonia_theme.dart';
 import '../../application/single_tone_session.dart';
 import '../../domain/audio/pitch_deviation.dart';
 import '../../domain/audio/live_pitch_tracker.dart';
@@ -109,7 +110,7 @@ class _PitchSingCardState extends State<PitchSingCard> {
   int _silentHops = 0;
   int _cheer = 0;
 
-  bool get _reduced => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+  bool get _reduced => ResoniaMotion.reduced(context);
 
   @override
   void initState() {
@@ -126,6 +127,7 @@ class _PitchSingCardState extends State<PitchSingCard> {
   @override
   void dispose() {
     _stopLive();
+    unawaited(_tracker.close());
     _level.dispose();
     _live.dispose();
     super.dispose();
@@ -407,6 +409,7 @@ class _Hero extends StatelessWidget {
           levelDb: db,
           size: 132,
           rings: 4,
+          style: OrbStyle.dots,
           icon: _icon,
         ),
       );
@@ -422,9 +425,9 @@ class _Hero extends StatelessWidget {
     } else if (celebrate) {
       visual = TweenAnimationBuilder<double>(
         key: ValueKey('sing_done_$cheer'),
-        tween: Tween(begin: reduced ? 1 : 0.4, end: 1),
-        duration: Duration(milliseconds: reduced ? 0 : 520),
-        curve: Curves.elasticOut,
+        tween: Tween(begin: reduced ? 1 : 0.85, end: 1),
+        duration: reduced ? Duration.zero : ResoniaMotion.celebrate,
+        curve: Curves.easeOutBack,
         builder: (context, t, child) => Transform.scale(scale: t, child: child),
         // Measured in the target octave only (singMeasuredInOctave): the
         // calm good-note clip, with the tick on its corner.
@@ -531,7 +534,7 @@ class SingStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final reduced = ResoniaMotion.reduced(context);
     final steps = [
       (tr('Dinle', 'Listen'), Ic.ear),
       (tr('Bekle', 'Wait'), Ic.hourglass),
@@ -548,7 +551,7 @@ class SingStepper extends StatelessWidget {
                 children: [
                   AnimatedContainer(
                     key: Key('sing_step_$i${i == at ? '_current' : ''}'),
-                    duration: Duration(milliseconds: reduced ? 0 : 240),
+                    duration: reduced ? Duration.zero : ResoniaMotion.enter,
                     curve: Curves.easeOutBack,
                     width: i == at ? 40 : 30,
                     height: i == at ? 40 : 30,
@@ -739,6 +742,38 @@ class SingLiveMeter extends StatelessWidget {
   }
 }
 
+/// What to change next time after a measured in-octave attempt: the
+/// direction and, within a semitone, the measured distance in cents
+/// ("Do4'ün 18 sent altında"). Display only: no tolerance band, no verdict.
+/// Beyond a semitone it is another note, so no number is given.
+String singFeedbackText(PitchDeviation deviation, String targetLabel) {
+  final cents = deviation.absoluteCents.round();
+  if (cents.abs() > 100) {
+    return tr(
+      'Başka bir notaya kaydın; hedefi tekrar dinleyip dene.',
+      'You drifted to another note; listen again and retry.',
+    );
+  }
+  if (cents == 0) {
+    return tr(
+      'Hedef perdenin üstüne denk geldin ($targetLabel).',
+      'You landed on the target pitch ($targetLabel).',
+    );
+  }
+  final n = cents.abs();
+  return cents > 0
+      ? tr(
+          '$targetLabel notasının $n sent üstündeydin; bir dahakine azıcık '
+              'alçalt.',
+          '$n cents above $targetLabel; come down a touch next time.',
+        )
+      : tr(
+          '$targetLabel notasının $n sent altındaydın; bir dahakine azıcık '
+              'yükselt.',
+          '$n cents below $targetLabel; go up a touch next time.',
+        );
+}
+
 /// A small lime banner after a measured attempt in the target octave: it
 /// celebrates that the voice was measured, and says which way to move next
 /// time. It is not an accuracy verdict and never appears for a wrong octave
@@ -759,27 +794,7 @@ class SingCelebration extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cents = deviation.absoluteCents.round();
-    // Beyond a semitone it is another note, not "a little" off.
-    final next = cents.abs() > 100
-        ? tr(
-            'Başka bir notaya kaydın; hedefi tekrar dinleyip dene.',
-            'You drifted to another note; listen again and retry.',
-          )
-        : cents > 0
-        ? tr(
-            'Biraz üstündeydin; bir dahakine azıcık alçalt.',
-            'You were a little above; come down a touch next time.',
-          )
-        : cents < 0
-        ? tr(
-            'Biraz altındaydın; bir dahakine azıcık yükselt.',
-            'You were a little below; go up a touch next time.',
-          )
-        : tr(
-            'Hedef perdenin üstüne denk geldin.',
-            'You landed on the target pitch.',
-          );
+    final next = singFeedbackText(deviation, targetLabel);
     final text = tr(
       'Sesin ölçüldü, güzel deneme! $next',
       'Your voice was measured, nice try! $next',
@@ -787,7 +802,7 @@ class SingCelebration extends StatelessWidget {
     return TweenAnimationBuilder<double>(
       key: ValueKey('sing_celebration_$shot'),
       tween: Tween(begin: reduced ? 1 : 0, end: 1),
-      duration: Duration(milliseconds: reduced ? 0 : 420),
+      duration: reduced ? Duration.zero : ResoniaMotion.celebrate,
       curve: Curves.easeOutCubic,
       builder: (context, t, child) => Opacity(
         opacity: t,

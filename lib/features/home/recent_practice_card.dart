@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme/resonia_theme.dart';
 import '../../application/practice_preferences.dart';
 import 'home_data.dart';
+import '../../trainer/ui/app_icons.dart';
 
 /// Activity, not mastery: no rewards, pressure, countdown or inferred scores.
 class RecentPracticeCard extends StatelessWidget {
@@ -129,7 +130,7 @@ class RecentPracticeCard extends StatelessWidget {
                   child: TextButton.icon(
                     key: const Key('retry_preferences'),
                     onPressed: onRetryPreferences,
-                    icon: const Icon(Icons.refresh_rounded),
+                    icon: const Icon(Ic.refreshCw),
                     label: const Text('Tercihleri yeniden yükle'),
                   ),
                 ),

@@ -7,6 +7,22 @@ import 'just_audio_clip_player.dart';
 import 'pcm16_wav.dart';
 import 'plugin_audio_lab_backend.dart';
 
+/// Keeps the learner's last read take so it can be heard back. Practice
+/// listening only: nothing is analysed, scored or stored by playing it.
+abstract interface class ReplayableTakeSource {
+  /// The last recording read from capture, or null.
+  CapturedAudioSamples? get lastTake;
+
+  /// Drops the kept take (a calibration read is room noise, not a take).
+  void forgetTake();
+
+  /// Plays [lastTake]; a no-op without one.
+  Future<void> playTake();
+
+  /// Stops a take playback, so the microphone never hears it.
+  Future<void> stopTake();
+}
+
 /// Dedicated rehearsal adapter. Supply a fresh player, never the capture
 /// session's player; this adapter has no capture/permission dependency.
 class SyntheticMelodyPracticePlayer implements DiagnosticMelodyPracticePlayer {
@@ -89,7 +105,8 @@ class SyntheticMelodyBackend
         MelodyReferenceBackend,
         AudioRecordingReader,
         AudioRouteProbe,
-        LiveSampleSource {
+        LiveSampleSource,
+        ReplayableTakeSource {
   SyntheticMelodyBackend({
     required this.reference,
     required AudioLabBackend capture,
@@ -158,7 +175,33 @@ class SyntheticMelodyBackend
   @override
   Future<CapturedAudioSamples> readRecording() async {
     _ensureOpen();
-    return (_capture as AudioRecordingReader).readRecording();
+    final take = await (_capture as AudioRecordingReader).readRecording();
+    _lastTake = take.samples.isEmpty ? null : take;
+    return take;
+  }
+
+  CapturedAudioSamples? _lastTake;
+
+  @override
+  CapturedAudioSamples? get lastTake => _lastTake;
+
+  @override
+  void forgetTake() => _lastTake = null;
+
+  @override
+  Future<void> playTake() async {
+    final take = _lastTake;
+    if (take == null || _closing != null) return;
+    final wav = Pcm16Wav(
+      sampleRateHz: take.sampleRateHz,
+      samples: [for (final s in take.samples) s.clamp(-1.0, 1.0)],
+    );
+    await player.playWav(wav.encode());
+  }
+
+  @override
+  Future<void> stopTake() async {
+    if (_closing == null) await player.stop();
   }
 
   @override

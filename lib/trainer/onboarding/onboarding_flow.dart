@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -5,24 +7,24 @@ import 'package:flutter/services.dart';
 import '../../app/theme/resonia_theme.dart';
 import '../app/scope.dart';
 import '../audio/ui_sounds.dart';
+import '../domain/daily_goals.dart';
 import '../domain/music.dart';
 import '../domain/placement.dart';
 import '../domain/trainers.dart';
 import '../home/daily_route.dart';
 import '../state/trainer_store.dart';
+import '../ui/arc_picker.dart';
 import '../ui/celebration.dart';
 import '../ui/kit.dart';
 import '../ui/motion.dart';
+import '../ui/particle_intro.dart';
 import '../../domain/lang.dart';
 import '../ui/mascot_catalog.dart';
 import '../../choir/online/online_choir_controller.dart';
 import '../../choir/online/online_section.dart';
 
 /// How the first run ends (PLACE-01).
-enum ObExit { home, range, lesson, placement }
-
-/// The plan screen's one main button.
-enum _ObMain { begin, placement, range }
+enum ObExit { home, lesson, placement }
 
 /// Vocalart's short first run (WIDE-01, UX-MOTION-01, PLACE-01): welcome →
 /// name → goal → level → daily minutes → range, first session or placement. A guide orb talks the learner
@@ -246,6 +248,15 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     );
   }
 
+  /// A quick warm-up up to a full session, one icon per daily length.
+  static IconData _minutesIcon(int m) => switch (m) {
+    <= 3 => Ic.zap,
+    <= 5 => Ic.coffee,
+    <= 10 => Ic.timer,
+    <= 15 => Ic.flame,
+    _ => Ic.trophy,
+  };
+
   Widget _page() {
     final store = TrainerScope.of(context).store;
     return switch (_step) {
@@ -284,47 +295,42 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
           'How many minutes a day can you spare?',
         ),
         // No subtitle: the bird already says why a little daily is better.
-        child: Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            for (final (i, m) in dailyMinuteChoices.indexed)
-              Entrance(
-                index: i,
-                child: Bump(
-                  trigger: store.dailyMinutes == m,
-                  child: ChoiceChip(
+        // ONBOARD-ARC-01: a wheel on an arc; the middle row is the choice.
+        // ONBOARD-ARC-02: what the chosen length means sits left of it.
+        // Large text has no room beside the wheel: the detail goes under it.
+        child: Entrance(
+          index: 1,
+          child: _MinutesLayout(
+            detail: _MinutesDetail(minutes: store.dailyMinutes),
+            picker: ArcPicker(
+              key: const Key('ob_minutes_arc'),
+              itemExtent: 72,
+              items: [
+                for (final m in dailyMinuteChoices)
+                  (
                     key: Key('minutes_$m'),
-                    label: Text(tr('$m dk', '$m min')),
-                    selected: store.dailyMinutes == m,
-                    showCheckmark: false,
-                    labelStyle: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 16,
-                      color: store.dailyMinutes == m ? TC.onSun : TC.ink,
-                    ),
-                    selectedColor: TC.sun,
-                    backgroundColor: TC.card,
-                    side: BorderSide(color: TC.line),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    onSelected: (_) {
-                      // More minutes, higher note.
-                      uiFeedback(context, UiCue.note(2 + i * 2));
-                      store.dailyMinutes = m;
-                      store.save();
-                      setState(() {});
-                    },
+                    label: tr('$m dk', '$m min'),
+                    icon: _minutesIcon(m),
                   ),
-                ),
+              ],
+              selected: math.max(
+                0,
+                dailyMinuteChoices.indexOf(store.dailyMinutes),
               ),
-          ],
+              onChanged: (i) {
+                final m = dailyMinuteChoices[i];
+                if (store.dailyMinutes == m) return;
+                // More minutes, higher note.
+                uiFeedback(context, UiCue.note(2 + i * 2));
+                store.dailyMinutes = m;
+                store.save();
+                setState(() {});
+              },
+            ),
+          ),
         ),
       ),
       Ob.ready => _Ready(
-        onRange: () => _finish(ObExit.range),
         onBegin: () => _finish(ObExit.lesson),
         onLater: () => _finish(ObExit.home),
         onPlacement: () => _finish(ObExit.placement),
@@ -362,10 +368,8 @@ class _ObHeader extends StatelessWidget {
               ),
               child: TweenAnimationBuilder<double>(
                 tween: Tween(end: i < step.index ? 1 : 0),
-                duration: ResoniaMotion.reduced(context)
-                    ? Duration.zero
-                    : Motion.step,
-                curve: Motion.curve,
+                duration: ResoniaMotion.of(context, ResoniaMotion.step),
+                curve: ResoniaMotion.curve,
                 builder: (context, v, _) => FractionallySizedBox(
                   alignment: Alignment.centerLeft,
                   widthFactor: v,
@@ -383,6 +387,117 @@ class _ObHeader extends StatelessWidget {
 
 /// Shared page of a question step: the question the bird asks, the body
 /// that arrives in a stagger, and the continue button.
+/// The minutes wheel with its detail on the left; with large text (or a
+/// narrow screen) the wheel takes the full width and the detail sits below.
+class _MinutesLayout extends StatelessWidget {
+  const _MinutesLayout({required this.detail, required this.picker});
+  final Widget detail;
+  final Widget picker;
+
+  /// Width the wheel needs for its widest row at normal text size.
+  static const _wheel = 204.0;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final big = MediaQuery.textScalerOf(context).scale(1) > 1.15;
+      if (big || box.maxWidth < _wheel + 130) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [picker, const SizedBox(height: 16), detail],
+        );
+      }
+      return Row(
+        children: [
+          Expanded(child: detail),
+          const SizedBox(width: 8),
+          SizedBox(width: _wheel, child: picker),
+        ],
+      );
+    },
+  );
+}
+
+/// Left of the minutes wheel: a name for the chosen length and what it
+/// sets, from the real rules (the XP goal, the week's total and, from
+/// [deepSessionMinutes], the weak-skill step).
+class _MinutesDetail extends StatelessWidget {
+  const _MinutesDetail({required this.minutes});
+  final int minutes;
+
+  String get _name => switch (minutes) {
+    <= 3 => tr('Hızlı ısınma', 'Quick warm-up'),
+    <= 5 => tr('Kısa mola', 'Short break'),
+    <= 10 => tr('Düzenli pratik', 'Steady practice'),
+    <= 15 => tr('Derin çalışma', 'Deep session'),
+    _ => tr('Tam antrenman', 'Full workout'),
+  };
+
+  /// One fact: the value in bold, what it is in small text under it.
+  Widget _fact(IconData icon, String value, String label) => Padding(
+    padding: const EdgeInsets.only(top: 14),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(icon, size: 18, color: TC.primary),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                value,
+                style: TT.display.copyWith(fontSize: 16, height: 1.2),
+              ),
+              Text(label, style: TT.body.copyWith(fontSize: 13, height: 1.25)),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: ResoniaMotion.of(context, ResoniaMotion.quick),
+    layoutBuilder: (current, previous) => Stack(
+      alignment: Alignment.centerLeft,
+      children: [...previous, ?current],
+    ),
+    child: Column(
+      key: ValueKey(minutes),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          _name,
+          key: const Key('ob_minutes_name'),
+          style: TT.display.copyWith(fontSize: 20, height: 1.15),
+        ),
+        _fact(
+          Ic.target,
+          '${xpGoalForMinutes(minutes)} XP',
+          tr('günlük hedef', 'daily goal'),
+        ),
+        _fact(
+          Ic.calendar,
+          tr('${minutes * 7} dk', '${minutes * 7} min'),
+          tr('haftada toplam', 'a week in all'),
+        ),
+        if (minutes >= deepSessionMinutes)
+          _fact(
+            Ic.sparkles,
+            tr('Ek pratik', 'Extra practice'),
+            tr('en zayıf becerine', 'on your weakest skill'),
+          ),
+      ],
+    ),
+  );
+}
+
 class _Frame extends StatelessWidget {
   const _Frame({
     required this.title,
@@ -440,40 +555,15 @@ class _Welcome extends StatefulWidget {
   State<_Welcome> createState() => _WelcomeState();
 }
 
-class _WelcomeState extends State<_Welcome>
-    with SingleTickerProviderStateMixin {
-  // The welcome is silent: the bird waves, it never whistles (user
-  // decision 2026-11-20).
+class _WelcomeState extends State<_Welcome> {
+  // The welcome is silent (user decision 2026-11-20).
 
-  /// The hero bird floats over its shadow, the way an app mascot greets.
-  late final AnimationController _float = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 2400),
-  );
+  /// INTRO-02: words → (Let's start) the dots fly into the logo → the
+  /// sign-in choices rise under it.
+  _WelcomeStage _stage = _WelcomeStage.words;
 
-  /// Signed in just now: the bird cheers before the setup goes on.
+  /// Signed in just now: the icon cheers before the setup goes on.
   bool _cheering = false;
-
-  /// The seven note names in the learner's language.
-  static List<String> get _notes => Lang.en
-      ? const ['C', 'D', 'E', 'F', 'G', 'A', 'B']
-      : const ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si'];
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (ResoniaMotion.reduced(context)) {
-      _float.stop();
-    } else if (!_float.isAnimating) {
-      _float.repeat(reverse: true);
-    }
-  }
-
-  @override
-  void dispose() {
-    _float.dispose();
-    super.dispose();
-  }
 
   /// Apple's sheet exists only on iPhone/iPad in this build.
   static bool get _appleAvailable =>
@@ -506,65 +596,106 @@ class _WelcomeState extends State<_Welcome>
     if (mounted) widget.onStart();
   }
 
-  Widget _hero(BuildContext context) {
-    if (!mascotEnabled(context)) {
-      return FloatingNotes(labels: _notes, size: 190);
-    }
-    const size = 210.0;
-    final bird = MascotView(
-      _cheering ? MascotState.celebrate : MascotState.welcome,
-      key: const Key('ob_welcome_bird'),
-      size: size,
-      playClip: true,
-    );
-    return PopIn(
-      child: AnimatedBuilder(
-        animation: _float,
-        child: bird,
-        builder: (context, child) {
-          final t = Curves.easeInOut.transform(_float.value);
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Transform.translate(offset: Offset(0, -10 * t), child: child),
-              // The shadow sits at the feet; it shrinks and fades as the
-              // bird rises.
-              Container(
-                width: size * (0.5 - 0.08 * t),
-                height: 14,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(size),
-                  color: TC.ink.withValues(alpha: 0.10 - 0.04 * t),
-                ),
-              ),
-            ],
-          );
-        },
-      ),
-    );
+  /// INTRO-02: one cloud of dots spells the words below in turn; after
+  /// "Let's start" it flies into the app icon above the wordmark. No mascot.
+  Widget _hero() => Semantics(
+    header: true,
+    label: 'Vocalart',
+    excludeSemantics: true,
+    child: ParticleIntro(
+      key: const Key('ob_welcome_hero'),
+      words: _words,
+      toLogo: _stage != _WelcomeStage.words,
+      cheering: _cheering,
+      onRevealed: (_) {
+        if (mounted && _stage == _WelcomeStage.logo) {
+          setState(() => _stage = _WelcomeStage.login);
+        }
+      },
+    ),
+  );
+
+  static List<String> get _words => Lang.en
+      ? const [
+          'Listen',
+          'Feel',
+          'Discover',
+          'Hum',
+          'Breathe',
+          'Harmony',
+          'Rhythm',
+          'Melody',
+          'Timbre',
+          'Echo',
+        ]
+      : const [
+          'Dinle',
+          'Hisset',
+          'Keşfet',
+          'Mırıldan',
+          'Nefes',
+          'Armoni',
+          'Ritim',
+          'Melodi',
+          'Tını',
+          'Yankı',
+        ];
+
+  void _letsGo() {
+    if (_stage != _WelcomeStage.words) return;
+    uiFeedback(context, UiCue.select);
+    setState(() => _stage = _WelcomeStage.logo);
   }
 
-  /// Sign-in choices when the build has a server and nobody is signed in.
-  List<Widget> _accountActions(OnlineChoirController online) => [
+  /// LOGIN-01: no account backend in this build (or Google, not wired yet):
+  /// say so instead of opening a sign-in that cannot finish.
+  void _soon() {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            tr(
+              'Hesapla giriş yakında. Şimdilik hesapsız başlayabilirsin.',
+              'Sign-in is coming soon. You can start without an account.',
+            ),
+          ),
+        ),
+      );
+  }
+
+  /// LOGIN-01: the welcome is the sign-in page. Apple (iOS), Google and
+  /// email, then starting without an account. Without a server every
+  /// sign-in says "soon"; Google always does until it is wired.
+  List<Widget> _loginActions(OnlineChoirController? online) => [
     if (_appleAvailable) ...[
       Entrance(
-        index: 4,
+        index: 3,
         child: AppleSignInButton(
           key: const Key('ob_apple'),
           label: tr('Apple ile devam et', 'Continue with Apple'),
-          onPressed: () => _signIn(SignInMethod.apple),
+          onPressed: online == null ? _soon : () => _signIn(SignInMethod.apple),
         ),
       ),
       const SizedBox(height: 10),
     ],
+    Entrance(
+      index: 4,
+      child: GoogleSignInButton(
+        key: const Key('ob_google'),
+        label: tr('Google ile devam et', 'Continue with Google'),
+        onPressed: _soon,
+      ),
+    ),
+    const SizedBox(height: 10),
     Entrance(
       index: 5,
       child: BigButton(
         key: const Key('ob_email'),
         label: tr('E-postayla devam et', 'Continue with email'),
         icon: Ic.mail,
-        color: _appleAvailable ? TC.card : null,
-        onPressed: () => _signIn(SignInMethod.email),
+        color: TC.card,
+        onPressed: online == null ? _soon : () => _signIn(SignInMethod.email),
       ),
     ),
     const SizedBox(height: 14),
@@ -615,79 +746,88 @@ class _WelcomeState extends State<_Welcome>
               alignment: Alignment.centerRight,
               child: _LanguagePick(),
             ),
-            const Spacer(),
-            // MASCOT-07: the bird opens the app, as the one who will ask
-            // every question next. Without the helper the note orb.
-            Center(child: _hero(context)),
-            const SizedBox(height: 22),
-            Entrance(
-              index: 2,
-              // The same wordmark as the launch splash, a touch larger.
-              child: Semantics(
-                header: true,
-                label: 'Vocalart',
-                excludeSemantics: true,
-                child: Text.rich(
-                  TextSpan(
-                    text: 'vocalart',
-                    children: [
-                      TextSpan(
-                        text: '.',
-                        style: TextStyle(color: TC.sky),
-                      ),
-                    ],
-                  ),
-                  textAlign: TextAlign.center,
-                  style: TT.h1.copyWith(
-                    fontSize: 44,
-                    height: 1.05,
-                    letterSpacing: -1.4,
-                  ),
-                ),
-              ),
+            // The words fill the screen; once the logo is up the sign-in
+            // choices grow under it and the logo glides up with them.
+            Expanded(child: _hero()),
+            const SizedBox(height: 12),
+            AnimatedSize(
+              duration: ResoniaMotion.slow,
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.bottomCenter,
+              child: _panel(online, signedIn),
             ),
-            const SizedBox(height: 10),
-            Entrance(
-              index: 3,
-              child: Text(
-                tr(
-                  'Kulağını ve sesini her gün geliştir',
-                  'Grow your ear and voice every day',
-                ),
-                textAlign: TextAlign.center,
-                style: TT.title.copyWith(color: TC.body),
-              ),
-            ),
-            const Spacer(flex: 2),
-            const SizedBox(height: 20),
-            if (online != null && !signedIn)
-              ..._accountActions(online)
-            else ...[
-              BigButton(
-                key: const Key('get_started'),
-                label: tr('Başlayalım', 'Get started'),
-                color: TC.sun,
-                chevron: true,
-                onPressed: _cheering ? null : widget.onStart,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                signedIn
-                    ? tr('Hesabınla girildi', 'Signed in to your account')
-                    : tr(
-                        'Hesap gerekmez · veriler bu cihazda kalır',
-                        'No account needed · data stays on this device',
-                      ),
-                textAlign: TextAlign.center,
-                style: TT.small,
-              ),
-            ],
           ],
         ),
       ),
     );
   }
+
+  Widget _panel(OnlineChoirController? online, bool signedIn) {
+    if (_stage != _WelcomeStage.login) {
+      // While the dots fly the button stays in place (faded), so the hero
+      // keeps its size until the logo is up.
+      return AnimatedOpacity(
+        opacity: _stage == _WelcomeStage.words ? 1 : 0,
+        duration: ResoniaMotion.quick,
+        child: IgnorePointer(
+          ignoring: _stage != _WelcomeStage.words,
+          child: Entrance(
+            index: 2,
+            child: BigButton(
+              key: const Key('ob_lets_go'),
+              label: tr('Hadi başlayalım', "Let's get started"),
+              color: TC.sun,
+              chevron: true,
+              onPressed: _letsGo,
+            ),
+          ),
+        ),
+      );
+    }
+    return Column(
+      key: const Key('ob_login_panel'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Entrance(
+          index: 2,
+          child: Text(
+            tr(
+              'Kulağını ve sesini her gün geliştir',
+              'Grow your ear and voice every day',
+            ),
+            textAlign: TextAlign.center,
+            style: TT.title.copyWith(color: TC.body),
+          ),
+        ),
+        const SizedBox(height: 20),
+        ..._actions(online, signedIn),
+      ],
+    );
+  }
+
+  List<Widget> _actions(OnlineChoirController? online, bool signedIn) => [
+    if (!signedIn)
+      ..._loginActions(online)
+    else ...[
+      BigButton(
+        key: const Key('get_started'),
+        label: tr('Devam', 'Continue'),
+        color: TC.sun,
+        chevron: true,
+        onPressed: _cheering ? null : widget.onStart,
+      ),
+      const SizedBox(height: 8),
+      Text(
+        tr('Hesabınla girildi', 'Signed in to your account'),
+        textAlign: TextAlign.center,
+        style: TT.small,
+      ),
+    ],
+  ];
 }
+
+enum _WelcomeStage { words, logo, login }
 
 /// Language at the very first screen: Türkçe or English. The choice is the
 /// same setting as in Settings (null there means the device's language),
@@ -718,9 +858,9 @@ class _LanguagePick extends StatelessWidget {
                 showCheckmark: false,
                 labelStyle: TextStyle(
                   fontWeight: FontWeight.w700,
-                  color: current == code ? TC.onSun : TC.ink,
+                  color: current == code ? TC.primary : TC.ink,
                 ),
-                selectedColor: TC.sun,
+                selectedColor: TC.primarySoft,
                 backgroundColor: TC.card,
                 side: BorderSide(color: TC.line),
                 onSelected: (_) {
@@ -870,10 +1010,8 @@ class _GoalStep extends StatelessWidget {
     onNext: goals.isEmpty ? null : onNext,
     title: tr('Ne için çalışıyorsun?', 'What are you practising for?'),
     subtitle: tr(
-      'Birden fazla seçebilirsin. İlk seçtiğin ana hedef olur ve günlerin '
-          'çoğu ona ayrılır. Ayarlar\'dan değiştirebilirsin.',
-      'You can pick more than one. The first you pick is your main goal and '
-          'gets most of your days. You can change it in Settings.',
+      'Birden fazla seçebilirsin; ilki ana hedefin olur.',
+      'Pick one or more; the first is your main goal.',
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -915,11 +1053,11 @@ class _GoalStep extends StatelessWidget {
                           ),
                         ),
                         AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 220),
+                          duration: ResoniaMotion.quick,
                           transitionBuilder: (child, anim) => ScaleTransition(
                             scale: CurvedAnimation(
                               parent: anim,
-                              curve: Motion.spring,
+                              curve: ResoniaMotion.spring,
                             ),
                             child: child,
                           ),
@@ -1034,10 +1172,8 @@ class _LevelStep extends StatelessWidget {
     onNext: level == null ? null : onNext,
     title: tr('Müzikte neredesin?', 'Where are you in music?'),
     subtitle: tr(
-      'Biliyorsan kısa bir testle ileri atlarsın. Ayarlar\'dan '
-          'değiştirebilirsin.',
-      'If you know some already, a short test moves you ahead. You can '
-          'change it in Settings.',
+      'Biliyorsan kısa bir testle ileri atla.',
+      'Know some already? A short test moves you ahead.',
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1094,12 +1230,10 @@ class _LevelStep extends StatelessWidget {
 
 class _Ready extends StatefulWidget {
   const _Ready({
-    required this.onRange,
     required this.onBegin,
     required this.onLater,
     required this.onPlacement,
   });
-  final VoidCallback onRange;
   final VoidCallback onBegin;
   final VoidCallback onLater;
   final VoidCallback onPlacement;
@@ -1133,8 +1267,10 @@ class _ReadyState extends State<_Ready> {
         : TrainerKind.values.where((k) => focus.contains(k.id)).firstOrNull ??
               TrainerKind.interval;
     final level = ExperienceLevelInfo.fromId(store.answers['level']);
-    final placement = trainer != null && (level?.offersPlacement ?? false);
+    // PKG-01: a package day's lesson is the package's first step.
     final pkg = store.packageInToday ? store.activePackage : null;
+    final placementLeads =
+        pkg == null && trainer != null && level == ExperienceLevel.experienced;
     final rows = [
       if (goal != null)
         (
@@ -1295,82 +1431,23 @@ class _ReadyState extends State<_Ready> {
                 ),
                 const SizedBox(height: 16),
                 const Spacer(),
-                // One main action, chosen for the learner (UX benchmark
-                // 2026-12-02): a package learner starts the first step; one
-                // who says they know music takes the placement; a voice or
-                // choir goal measures the range; everyone else starts the
-                // first lesson. The others stay one tap away as links.
-                ...() {
-                  final main = pkg != null
-                      ? _ObMain.begin
-                      : placement
-                      ? _ObMain.placement
-                      : (goal == PracticeGoal.voice ||
-                            goal == PracticeGoal.choir ||
-                            goal == null)
-                      ? _ObMain.range
-                      : _ObMain.begin;
-                  final placementLabel = level == ExperienceLevel.experienced
-                      ? tr('Seviyemi bul', 'Find my level')
-                      : tr(
-                          'Önce kısa seviye testi',
-                          'Take a short placement first',
-                        );
-                  final rangeLabel = tr(
-                    'Ses aralığını bul',
-                    'Find your vocal range',
-                  );
-                  final beginLabel = tr(
-                    'İlk çalışmaya başla',
-                    'Start the first session',
-                  );
-                  return [
-                    switch (main) {
-                      _ObMain.begin => BigButton(
-                        key: const Key('today_session_begin'),
-                        label: beginLabel,
-                        icon: Ic.play,
-                        onPressed: widget.onBegin,
-                      ),
-                      _ObMain.placement => BigButton(
-                        key: const Key('ob_placement'),
-                        label: placementLabel,
-                        icon: Ic.signal,
-                        onPressed: widget.onPlacement,
-                      ),
-                      _ObMain.range => BigButton(
-                        key: const Key('ob_range'),
-                        label: rangeLabel,
-                        icon: Ic.mic,
-                        onPressed: widget.onRange,
-                      ),
-                    },
-                    if (main != _ObMain.begin)
-                      Center(
-                        child: TextLink(
-                          beginLabel,
-                          key: const Key('today_session_begin'),
-                          onTap: widget.onBegin,
-                        ),
-                      ),
-                    if (placement && main != _ObMain.placement)
-                      Center(
-                        child: TextLink(
-                          placementLabel,
-                          key: const Key('ob_placement'),
-                          onTap: widget.onPlacement,
-                        ),
-                      ),
-                    if (main != _ObMain.range)
-                      Center(
-                        child: TextLink(
-                          rangeLabel,
-                          key: const Key('ob_range'),
-                          onTap: widget.onRange,
-                        ),
-                      ),
-                  ];
-                }(),
+                // One clear next step that matches the plan's first row
+                // (breath guide, no mic); the range test and placement stay
+                // on the home route. Experienced learners lead with placement.
+                if (placementLeads)
+                  BigButton(
+                    key: const Key('ob_placement'),
+                    label: tr('Seviyemi bul', 'Find my level'),
+                    icon: Ic.signal,
+                    onPressed: widget.onPlacement,
+                  )
+                else
+                  BigButton(
+                    key: const Key('today_session_begin'),
+                    label: tr('İlk çalışmaya başla', 'Start the first session'),
+                    icon: Ic.play,
+                    onPressed: widget.onBegin,
+                  ),
                 Center(
                   child: TextLink(
                     tr('Ana sayfaya git', 'Go to home'),

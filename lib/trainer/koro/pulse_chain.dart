@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../../app/theme/resonia_theme.dart';
 import '../domain/music.dart';
 import '../ui/kit.dart';
 import 'range_ladder.dart';
@@ -169,7 +170,7 @@ class _PulseChainState extends State<PulseChain>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _model.reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    _model.reduced = ResoniaMotion.reduced(context);
   }
 
   @override

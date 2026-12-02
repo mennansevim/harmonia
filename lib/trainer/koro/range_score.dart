@@ -1,5 +1,9 @@
 import 'dart:math' as math;
 
+import '../../domain/models/exercise.dart';
+import '../../domain/models/exercise_result.dart';
+import '../../domain/models/measurement_provenance.dart';
+import '../../domain/models/score_metric.dart';
 import 'range_ladder.dart';
 
 /// RANGE-04: deterministic 0–100 match score of one range test, from the
@@ -111,12 +115,115 @@ class RangeScore {
   /// Each part 0–100. [width] is descriptive and not in [total].
   final double width, accuracy, firstTry;
 
+  /// Whether every measured attempt contributing to this result belongs to
+  /// the learner. Diagnostic/scripted ladders may render a score, but must
+  /// not enter learner history or progress.
+  static bool isProgressEligible(RangeLadder ladder) {
+    return provenanceOf(ladder).source.isLearnerMeasurement;
+  }
+
+  /// One result has one provenance cohort. Mixed source/analyzer attempts
+  /// fail closed instead of being promoted to learner evidence.
+  static MeasurementProvenance provenanceOf(RangeLadder ladder) {
+    final measured = ladder.log
+        .where((a) => a.judgement.match != RangeMatch.unmeasured)
+        .toList();
+    if (measured.isEmpty) return const MeasurementProvenance();
+    final sources = {for (final a in measured) a.source};
+    final versions = {for (final a in measured) a.analyzerVersion};
+    if (sources.length != 1 || versions.length != 1) {
+      return const MeasurementProvenance(analyzerVersion: 'mixed');
+    }
+    return MeasurementProvenance(
+      source: sources.single,
+      analyzerVersion: versions.single,
+    );
+  }
+
   double get total =>
       rangeScoreAccuracyWeight * accuracy + rangeScoreFirstTryWeight * firstTry;
 
   int get points => total.round();
 
   RangeBand get band => rangeBandOf(semitones);
+
+  /// Adapts the device-unverified range indicator to the shared result
+  /// contract. The match score stays in the applicable accuracy dimension;
+  /// `overall` is deliberately not measured, so this is never generic
+  /// success, XP or mastery evidence.
+  ExerciseResult toResult({
+    required RangeLadder ladder,
+    required String sessionId,
+    required DateTime createdAt,
+  }) {
+    final current = RangeScore.of(ladder);
+    final bounds = ladder.bounds;
+    if (current == null ||
+        bounds == null ||
+        (current.total - total).abs() > 1e-9 ||
+        current.semitones != semitones) {
+      throw StateError('Range score does not match its ladder evidence');
+    }
+    int count(RangeMatch match) =>
+        ladder.log.where((a) => a.judgement.match == match).length;
+    return ExerciseResult(
+      sessionId: sessionId,
+      exerciseId: 'voice-range',
+      skill: Skill.range,
+      target: {'startMidi': ladder.startMidi, 'ladder': 'natural_notes_e1_c7'},
+      measurements: {
+        'dimension': 'microphone_indicator',
+        'deviceAccuracyVerified': false,
+        'lowMidi': bounds.lowMidi,
+        'highMidi': bounds.highMidi,
+        'semitones': semitones,
+        'widthPercent': width,
+        'pitchClosenessScore': accuracy,
+        'firstTryScore': firstTry,
+        'rangeMatchScore': total,
+        'matched': count(RangeMatch.matched),
+        'missed': count(RangeMatch.missed),
+        'octaveOff': count(RangeMatch.octaveOff),
+        'unmeasured': count(RangeMatch.unmeasured),
+      },
+      scores: ExerciseScores(
+        overall: const ScoreMetric.notMeasured(),
+        accuracy: ScoreMetric.measured(total),
+        timing: const ScoreMetric.notApplicable(),
+        stability: const ScoreMetric.notMeasured(),
+        memory: const ScoreMetric.notApplicable(),
+      ),
+      errors: [
+        for (final attempt in ladder.log)
+          if (attempt.judgement.match != RangeMatch.matched)
+            ExerciseError(
+              type: switch (attempt.judgement.match) {
+                RangeMatch.octaveOff => ExerciseErrorType.wrongOctave,
+                RangeMatch.unmeasured => ExerciseErrorType.invalidSignal,
+                RangeMatch.missed => ExerciseErrorType.wrongNote,
+                RangeMatch.matched => throw StateError('unreachable'),
+              },
+              severity: attempt.judgement.match == RangeMatch.unmeasured
+                  ? ExerciseErrorSeverity.low
+                  : ExerciseErrorSeverity.medium,
+              evidence: {
+                'targetMidi': attempt.targetMidi,
+                'direction': attempt.direction.name,
+                'attempt': attempt.attempt,
+                'cents': attempt.judgement.cents,
+                'closeness': attempt.judgement.closeness,
+                'octave': attempt.judgement.octave,
+              },
+            ),
+      ],
+      exerciseMode: ExerciseMode.choirPractice,
+      difficulty: 1,
+      contentVersion: 'range-ladder-1',
+      scoringVersion: rangeScoreModelVersion,
+      createdAt: createdAt,
+      provenance: provenanceOf(ladder),
+    );
+  }
 }
 
 /// 1-based place of [points] among [history] (which includes it); ties share

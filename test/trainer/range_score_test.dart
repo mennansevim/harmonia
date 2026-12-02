@@ -1,6 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:resonia/domain/models/exercise.dart';
+import 'package:resonia/domain/models/exercise_result.dart';
+import 'package:resonia/domain/models/measurement_provenance.dart';
+import 'package:resonia/domain/models/score_metric.dart';
 import 'package:resonia/trainer/koro/range_ladder.dart';
 import 'package:resonia/trainer/koro/range_score.dart';
 import 'package:resonia/trainer/state/trainer_store.dart';
@@ -10,7 +14,11 @@ double _hz(int midi, [double cents = 0]) =>
 
 /// Up from A3 through [up] notes, then down through [down] notes; each step
 /// is the list of takes for that note (null = unmeasured, NaN = miss).
-RangeLadder _run(List<List<double?>> takes) {
+RangeLadder _run(
+  List<List<double?>> takes, {
+  MeasurementSource source = MeasurementSource.unverified,
+  String analyzerVersion = 'unknown',
+}) {
   var l = RangeLadder.start(57);
   for (final note in takes) {
     for (final cents in note) {
@@ -19,7 +27,7 @@ RangeLadder _run(List<List<double?>> takes) {
           : cents.isNaN
           ? _hz(l.currentMidi, 70) // 70 cents off: a measured miss
           : _hz(l.currentMidi, cents);
-      l = l.record(hz);
+      l = l.record(hz, source: source, analyzerVersion: analyzerVersion);
     }
   }
   return l;
@@ -36,6 +44,89 @@ void main() {
     expect(rangeScoreAccuracyWeight, closeTo(0.625, 1e-12));
     expect(rangeScoreFirstTryWeight, closeTo(0.375, 1e-12));
     expect(rangeScoreModelVersion, 'match-1');
+  });
+
+  test('only learner evidence is eligible for range progress', () {
+    RangeLadder run(MeasurementSource source) {
+      var ladder = RangeLadder.start(57);
+      for (var i = 0; i < 3; i++) {
+        ladder = ladder.record(_hz(ladder.currentMidi), source: source);
+      }
+      return ladder;
+    }
+
+    expect(
+      RangeScore.isProgressEligible(run(MeasurementSource.microphone)),
+      isTrue,
+    );
+    for (final source in const [
+      MeasurementSource.unverified,
+      MeasurementSource.mock,
+      MeasurementSource.synthetic,
+    ]) {
+      expect(RangeScore.isProgressEligible(run(source)), isFalse);
+    }
+
+    var mixed = RangeLadder.start(57)
+        .record(
+          _hz(57),
+          source: MeasurementSource.microphone,
+          analyzerVersion: 'range-v1',
+        )
+        .record(
+          _hz(59),
+          source: MeasurementSource.microphone,
+          analyzerVersion: 'range-v2',
+        );
+    mixed = mixed
+        .record(
+          _hz(mixed.currentMidi, 70),
+          source: MeasurementSource.microphone,
+          analyzerVersion: 'range-v2',
+        )
+        .record(
+          _hz(mixed.currentMidi, 70),
+          source: MeasurementSource.microphone,
+          analyzerVersion: 'range-v2',
+        );
+    expect(RangeScore.isProgressEligible(mixed), isFalse);
+    expect(RangeScore.provenanceOf(mixed).source, MeasurementSource.unverified);
+    expect(RangeScore.provenanceOf(mixed).analyzerVersion, 'mixed');
+  });
+
+  test('range adapts to shared history without claiming overall success', () {
+    final ladder = _run(
+      [
+        [0],
+        [0],
+        [double.nan, double.nan],
+        [0],
+        [double.nan, double.nan],
+      ],
+      source: MeasurementSource.microphone,
+      analyzerVersion: 'yin-range-1',
+    );
+    final score = RangeScore.of(ladder)!;
+    final result = score.toResult(
+      ladder: ladder,
+      sessionId: 'range-session-1',
+      createdAt: DateTime.utc(2026, 11, 23),
+    );
+
+    expect(result.skill, Skill.range);
+    expect(result.isProgressEligible, isTrue);
+    expect(result.isSuccess, isFalse);
+    expect(result.scores.overall.status, ScoreMetricStatus.notMeasured);
+    expect(result.scores.accuracy.value, closeTo(score.total, 1e-9));
+    expect(result.provenance.source, MeasurementSource.microphone);
+    expect(result.provenance.analyzerVersion, 'yin-range-1');
+    expect(result.measurements['deviceAccuracyVerified'], isFalse);
+    expect(result.measurements['lowMidi'], ladder.bounds!.lowMidi);
+    expect(result.measurements['highMidi'], ladder.bounds!.highMidi);
+    expect(result.errors, isNotEmpty);
+
+    final restored = ExerciseResult.fromJson(result.toJson());
+    expect(restored.toJson(), result.toJson());
   });
 
   test('a clean run scores its parts', () {

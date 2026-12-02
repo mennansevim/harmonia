@@ -92,7 +92,8 @@ void main() {
         mediaRoot: () async => tmp,
       );
       await store.load();
-      final online = OnlineChoirController(backend)..start();
+      final online = OnlineChoirController(backend, now: () => server.now)
+        ..start();
       addTearDown(online.dispose);
       // A fresh phone: nothing left from the previous one's navigator.
       await tester.pumpWidget(const SizedBox());
@@ -242,12 +243,33 @@ void main() {
       expect(server.choirs.single.conductorId, 'sef');
 
       await tap(tester, find.byKey(const Key('open_invite')));
-      expect(find.byKey(const Key('invite_qr')), findsOneWidget);
+      final qr = find.byKey(const Key('invite_qr'));
+      expect(qr, findsOneWidget);
       expect(find.text('ABCD-22AA'), findsOneWidget);
 
       await tap(tester, find.text('Yeni kod oluştur'));
       expect(server.invites.first.revoked, isTrue);
       expect(find.text('ABCD-22BA'), findsOneWidget);
+      expect(qr, findsOneWidget);
+    });
+
+    testWidgets('opening an expired invite shows a new code and QR', (
+      tester,
+    ) async {
+      final sef = FakeChoirBackend(server, signedInAs: 'sef');
+      final choirId = await sef.createChoir('Koro', 'Şef');
+      await sef.createInvite(choirId);
+      server.now = server.invites.single.expiresAt;
+      await device(tester, sef);
+
+      await tap(tester, find.byKey(Key('online_choir_$choirId')));
+      await tap(tester, find.byKey(const Key('open_invite')));
+
+      expect(server.invites, hasLength(2));
+      expect(find.text('ABCD-22AA'), findsNothing);
+      expect(find.text('ABCD-22BA'), findsOneWidget);
+      final qr = find.byKey(const Key('invite_qr'));
+      expect(qr, findsOneWidget);
     });
 
     testWidgets(

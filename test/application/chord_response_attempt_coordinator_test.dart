@@ -51,6 +51,7 @@ class _Player implements ReferenceClipPlayer {
   int plays = 0;
   int closes = 0;
   Completer<void> completed = Completer<void>();
+  Completer<void>? stopGate;
 
   @override
   Future<PlaybackHandle> playWav(List<int> wavBytes) async {
@@ -59,13 +60,27 @@ class _Player implements ReferenceClipPlayer {
   }
 
   @override
-  Future<void> stop() async {}
+  Future<void> stop() async => stopGate?.future;
 
   @override
   Future<void> close() async => closes++;
 }
 
 Future<void> _tick() => Future<void>.delayed(Duration.zero);
+
+class _CancellableWorker extends FakeRecordingPitchWorker
+    implements CancellableRecordingPitchWorker {
+  int cancellations = 0;
+
+  @override
+  void cancelActiveAnalysis() {
+    final pending = gate;
+    if (pending == null) return;
+    cancellations++;
+    gate = null;
+    pending.completeError(const RecordingPitchAnalysisCancelled());
+  }
+}
 
 void main() {
   late _Player player;
@@ -74,10 +89,10 @@ void main() {
   late ChordResponseCaptureSession session;
   late ChordResponseAttemptCoordinator coordinator;
 
-  setUp(() {
+  void initialize(FakeRecordingPitchWorker analysisWorker) {
     player = _Player();
     backend = FakeRoutedAudioLabBackend();
-    worker = FakeRecordingPitchWorker();
+    worker = analysisWorker;
     final reference = ChordReferenceSession(
       recording: _recording(),
       wavBytes: const [1, 2, 3],
@@ -98,7 +113,9 @@ void main() {
         clock: () => _now.add(const Duration(minutes: 1)),
       ),
     );
-  });
+  }
+
+  setUp(() => initialize(FakeRecordingPitchWorker()));
 
   tearDown(() async {
     try {
@@ -207,6 +224,74 @@ void main() {
 
     expect(coordinator.phase, ChordResponseAttemptPhase.idle);
     expect(coordinator.outcome, isNull);
+  });
+
+  group('cancellable diagnostics', () {
+    late _CancellableWorker cancellable;
+    setUp(() async {
+      await coordinator.close();
+      coordinator.dispose();
+      cancellable = _CancellableWorker();
+      initialize(cancellable);
+    });
+
+    for (final exit in ['cancel', 'interrupt', 'close']) {
+      test('$exit stops analysis without waiting for media cleanup', () async {
+        await calibrate();
+        await listen();
+        await capture(_response(const [60, 67]));
+        cancellable.gate = Completer<RecordingPitchEvidence>();
+        final analyzing = coordinator.analyzeCapturedResponse();
+        expect(cancellable.calls, 1);
+        final stop = player.stopGate = Completer<void>();
+        Future<void>? cleanup;
+        try {
+          switch (exit) {
+            case 'cancel':
+              cleanup = coordinator.cancel();
+            case 'interrupt':
+              backend.events.add(AudioLabInterruption.routeChanged);
+            case 'close':
+              cleanup = coordinator.close();
+          }
+          await analyzing.timeout(const Duration(seconds: 2));
+          expect(cancellable.cancellations, 1);
+          expect(coordinator.outcome, isNull);
+          expect(coordinator.canAnalyzeCapturedResponse, isFalse);
+        } finally {
+          stop.complete();
+          await cleanup;
+          await _tick();
+        }
+        if (exit != 'close') {
+          player.completed = Completer<void>();
+          await calibrate();
+          await listen();
+          await capture(_response(const [60, 67]));
+          await coordinator.analyzeCapturedResponse();
+          expect(coordinator.outcome?.hasCandidateComparison, isTrue);
+        }
+      });
+    }
+
+    test(
+      'synchronous cancel from analysis notification never starts DSP',
+      () async {
+        await calibrate();
+        await listen();
+        await capture(_response(const [60, 67]));
+        Future<void>? cancelling;
+        coordinator.addListener(() {
+          if (coordinator.phase == ChordResponseAttemptPhase.analyzing) {
+            cancelling = coordinator.cancel();
+          }
+        });
+        await coordinator.analyzeCapturedResponse();
+        await cancelling;
+        expect(cancellable.calls, 0);
+        expect(coordinator.outcome, isNull);
+      },
+    );
   });
 
   test(

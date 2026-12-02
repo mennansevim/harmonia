@@ -24,7 +24,7 @@ export interface CoachDeps {
   dailyLimit: number;
 }
 
-export const promptVersion = "coach-prompt-1";
+export const promptVersion = "coach-prompt-2";
 export const maxSummaryChars = 280;
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
@@ -145,6 +145,9 @@ export function systemPrompt(locale: string): string {
     "Name at most one main error and at most one next exercise, chosen only",
     "from allowedNextExercises. Evidence first, then the suggestion.",
     "No medical or vocal-health claims. Never speak as a teacher or educator.",
+    "If mode is 'progress_summary', the input is the learner's weakest",
+    "listening skill so far (tap answers, first try), not one exercise:",
+    "explain what to practise there and suggest one allowed exercise.",
     "If measurementStatus is not 'valid', say the take could not be measured",
     "and do not praise. Be kind, concrete and short (under 280 characters).",
     `Write in ${language}. Reply only with JSON: ` +

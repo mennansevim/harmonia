@@ -95,10 +95,40 @@ void main() {
     expect(find.text('Bu ders bir tur daha istiyor'), findsNothing);
     expect(find.textContaining('Sıradaki ders açıldı.'), findsOneWidget);
     expect(find.text('BU TURDA'), findsOneWidget);
-    expect(find.text('/ 4 ilk deneme'), findsOneWidget);
+    expect(find.text('%25 ilk denemede doğru'), findsOneWidget);
+    // DESIGN-46: three counts; the misses are open from the card.
+    final score = tester.widget<Text>(find.byKey(const Key('session_score')));
+    final missed = tester.widget<Text>(find.byKey(const Key('session_missed')));
+    expect((score.data, missed.data), ('1', '3'));
+    await tester.tap(find.byKey(const Key('session_mistakes')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('session_mistakes_sheet')), findsOneWidget);
     // No "skill improved" wording anywhere on the result.
     expect(find.textContaining('gelişti'), findsNothing);
     expect(find.textContaining('beceri'), findsNothing);
+  });
+
+  testWidgets('a retry find is shown apart and never scored', (tester) async {
+    final questions = QuizGenerator(_config).session();
+    final summary = QuizSummary([
+      AnswerRecord(questions[0], true),
+      AnswerRecord(questions[1], false, recovered: true),
+      AnswerRecord(questions[2], false),
+      AnswerRecord(questions[3], true),
+    ]);
+    expect((summary.correct, summary.recovered, summary.missed), (2, 1, 1));
+    await _show(tester, summary);
+    String count(String key) => tester.widget<Text>(find.byKey(Key(key))).data!;
+    expect(
+      (
+        count('session_score'),
+        count('session_recovered'),
+        count('session_missed'),
+      ),
+      ('2', '1', '1'),
+    );
+    // The retry find does not lift the first-try share.
+    expect(find.text('%50 ilk denemede doğru'), findsOneWidget);
   });
 
   testWidgets('XP leaves the headline and is labelled practice points', (

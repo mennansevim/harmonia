@@ -153,14 +153,12 @@ class ChoirScreen extends StatelessWidget {
           key: const Key('choir_range_board'),
           icon: Ic.moveVertical,
           title: text.rangeBoard,
-          subtitle: text.rangeBoardSub,
           onTap: () => push(RangeBoardScreen(choirId: choirId)),
         ),
         ChoirRow(
           key: const Key('choir_league'),
           icon: Ic.trophy,
           title: text.league,
-          subtitle: text.leagueSub,
           onTap: () => push(
             LeagueScreen(choirId: choirId, evidence: _weekEvidence(context)),
           ),
@@ -169,14 +167,12 @@ class ChoirScreen extends StatelessWidget {
           key: const Key('choir_festivals'),
           icon: Ic.trophy,
           title: text.festivals,
-          subtitle: text.festivalsSub,
           onTap: () => push(const FestivalsScreen()),
         ),
         ChoirRow(
           key: const Key('choir_library'),
           icon: Ic.library,
           title: text.library,
-          subtitle: text.librarySub,
           onTap: () => push(LibraryScreen(choirId: choirId)),
         ),
         if (!conductor)
@@ -184,7 +180,6 @@ class ChoirScreen extends StatelessWidget {
             key: const Key('choir_ear'),
             icon: Ic.layers,
             title: text.choirEar,
-            subtitle: text.choirEarSub,
             onTap: () => push(const VoiceCountScreen()),
           ),
         if (!conductor && latest != null) ...[

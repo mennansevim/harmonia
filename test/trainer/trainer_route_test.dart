@@ -74,7 +74,7 @@ void main() {
     expect(find.byKey(const Key('route_breath')), findsNothing);
     expect(find.byKey(const Key('route_voice')), findsNothing);
     expect(find.text('Derse başla'), findsOneWidget);
-    expect(find.text('SANA ÖZEL · ~3 DK'), findsOneWidget);
+    expect(find.text('Sıradaki çalışma · ~3 dk'), findsOneWidget);
   });
 
   testWidgets('a longer day is Nefes → lesson → Ses', (tester) async {
@@ -110,6 +110,23 @@ void main() {
     expect(find.text(path.introSlides.first.title), findsOneWidget);
   });
 
+  testWidgets('finishing early ticks the step and offers the lesson', (
+    tester,
+  ) async {
+    final store = memoryStore(_home());
+    await store.load();
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+    await tapKey(tester, 'today_begin');
+    await settle(tester, 3000);
+    expect(store.breathedToday, isFalse);
+    await tapKey(tester, 'breath_finish_early');
+    expect(find.byKey(const Key('breath_continue')), findsOneWidget);
+    expect(find.byKey(const Key('breath_finish_early')), findsNothing);
+    expect(find.text('00:00'), findsOneWidget);
+    expect(store.breathedToday, isTrue);
+  });
+
   testWidgets('pausing stops the clock and back leaves the route', (
     tester,
   ) async {
@@ -139,6 +156,39 @@ void main() {
     expect(find.byKey(const Key('daily_plan')), findsOneWidget);
     expect(store.breathedToday, isFalse);
     expect(store.sessionToday, isFalse);
+  });
+
+  testWidgets('the breathing info sheet pauses and then resumes the guide', (
+    tester,
+  ) async {
+    final store = memoryStore(_home());
+    await store.load();
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+    await tapKey(tester, 'today_begin');
+    await settle(tester, 3000);
+
+    await tester.tap(find.byKey(const Key('exercise_info')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('exercise_info_sheet')), findsOneWidget);
+    final pausedClock = tester
+        .widget<Text>(find.byKey(const Key('breath_clock')))
+        .data;
+    await tester.pump(const Duration(seconds: 5));
+    expect(
+      tester.widget<Text>(find.byKey(const Key('breath_clock'))).data,
+      pausedClock,
+    );
+
+    Navigator.of(
+      tester.element(find.byKey(const Key('exercise_info_sheet'))),
+    ).pop();
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+      tester.widget<Text>(find.byKey(const Key('breath_clock'))).data,
+      isNot(pausedClock),
+    );
   });
 
   testWidgets('results separate measured from unmeasured and the retry is '
@@ -175,7 +225,7 @@ void main() {
 
     expect(find.byKey(const Key('session_score')), findsOneWidget);
     expect(find.text('3'), findsWidgets);
-    expect(find.text('/ 4 ilk deneme'), findsOneWidget);
+    expect(find.text('%75 ilk denemede doğru'), findsOneWidget);
     expect(find.text('BU TURDA'), findsOneWidget);
     expect(find.text('1 soruda karıştı'), findsOneWidget);
     await tester.scrollUntilVisible(

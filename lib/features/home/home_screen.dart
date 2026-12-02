@@ -36,6 +36,7 @@ import '../skill_map/skill_map_screen.dart';
 import 'home_data.dart';
 import 'recent_practice_card.dart';
 import 'skill_path.dart';
+import '../../trainer/ui/app_icons.dart';
 
 /// Honest module status shown to users; matches CURRENT_ROADMAP evidence.
 enum ModuleAvailability { experimental, demo, awaitingContent, planned }
@@ -158,26 +159,26 @@ class _HomeScreenState extends State<HomeScreen> {
           destinations: const [
             NavigationDestination(
               key: Key('tab_today'),
-              icon: Icon(Icons.route_outlined),
-              selectedIcon: Icon(Icons.route),
+              icon: Icon(Ic.route),
+              selectedIcon: Icon(Ic.route),
               label: 'Bugün',
             ),
             NavigationDestination(
               key: Key('tab_practice'),
-              icon: Icon(Icons.graphic_eq_outlined),
-              selectedIcon: Icon(Icons.graphic_eq),
+              icon: Icon(Ic.audioLines),
+              selectedIcon: Icon(Ic.audioLines),
               label: 'Pratik',
             ),
             NavigationDestination(
               key: Key('tab_progress'),
-              icon: Icon(Icons.insights_outlined),
-              selectedIcon: Icon(Icons.insights),
+              icon: Icon(Ic.chartLine),
+              selectedIcon: Icon(Ic.chartLine),
               label: 'Gelişim',
             ),
             NavigationDestination(
               key: Key('tab_profile'),
-              icon: Icon(Icons.person_outline),
-              selectedIcon: Icon(Icons.person),
+              icon: Icon(Ic.user),
+              selectedIcon: Icon(Ic.user),
               label: 'Profil',
             ),
           ],
@@ -683,7 +684,7 @@ class _StartingCheckCard extends StatelessWidget {
             key: const Key('starting_check_open'),
             onPressed: onOpen,
             tone: ChunkyTone.neutral,
-            icon: Icons.fact_check_outlined,
+            icon: Ic.clipboardCheck,
             label: summary.completedCount == 0
                 ? 'Kontrole başla'
                 : 'Kontrole devam et',
@@ -730,7 +731,7 @@ class _ResumePracticeCard extends StatelessWidget {
             key: const Key('resume_practice_open'),
             onPressed: onOpen,
             tone: ChunkyTone.neutral,
-            icon: Icons.replay_outlined,
+            icon: Ic.rotateCcw,
             label: 'Yeni tur aç',
           ),
         ],
@@ -897,17 +898,17 @@ class _BetaSheet extends StatelessWidget {
             Text('Vocalart beta', style: text.titleLarge),
             const SizedBox(height: ResoniaSpacing.md),
             row(
-              Icons.edit_note_rounded,
+              Ic.notebookPen,
               'Taslak ölçütler',
               'Çalışmalar ve geçme ölçütleri eğitimci onayı bekliyor; sıra ve süreler değişebilir.',
             ),
             row(
-              Icons.mic_none_rounded,
+              Ic.mic,
               'Söyleme puanı kapalı',
               'Ses tanıma gerçek kayıtlarla doğrulanana kadar söyleme çalışmaları doğru/yanlış göstermez.',
             ),
             row(
-              Icons.lock_outline_rounded,
+              Ic.lock,
               'Verilerin cihazında',
               'Hesap gerekmez; ses kayıtları cihazda işlenir ve hiçbir yere gönderilmez. Dinleyebilmen için son deneme cihazda geçici olarak tutulur, ekrandan çıkınca silinir.',
             ),
@@ -944,7 +945,7 @@ class _StreakBadge extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              Icons.local_fire_department_rounded,
+              Ic.flame,
               size: 20,
               color: active ? const Color(0xFFF57C00) : palette.muted,
             ),
@@ -1044,8 +1045,8 @@ class _NextCard extends StatelessWidget {
                 key: const Key('today_action'),
                 label: action,
                 icon: step.kind == NextStepKind.delayedCheck
-                    ? Icons.verified_outlined
-                    : Icons.play_arrow_rounded,
+                    ? Ic.badgeCheck
+                    : Ic.play,
                 onPressed: onOpen,
               ),
             ] else ...[
@@ -1181,7 +1182,7 @@ class _ComingSkillSheet extends StatelessWidget {
               ChunkyButton(
                 label: 'Metin taslağını oku',
                 tone: ChunkyTone.neutral,
-                icon: Icons.menu_book_outlined,
+                icon: Ic.bookOpen,
                 onPressed: () {
                   Navigator.of(context).pop();
                   _push(context, MicroLessonScreen(lesson: l));
@@ -1237,7 +1238,7 @@ class _PracticeTab extends StatelessWidget {
           grid([
             _ModuleTile(
               key: const Key('open_pitch_comparison'),
-              icon: Icons.swap_vert_rounded,
+              icon: Ic.arrowUpDown,
               color: const Color(0xFF5B46F5),
               title: 'Tiz mi, pes mi?',
               subtitle: 'İki sesi karşılaştır',
@@ -1246,7 +1247,7 @@ class _PracticeTab extends StatelessWidget {
             ),
             _ModuleTile(
               key: const Key('open_interval'),
-              icon: Icons.stairs_outlined,
+              icon: Ic.stairs,
               color: const Color(0xFF0E8F7E),
               title: 'Dereceyi bul',
               subtitle: 'Hareketli do ile',
@@ -1254,7 +1255,7 @@ class _PracticeTab extends StatelessWidget {
             ),
             _ModuleTile(
               key: const Key('open_rhythm_imitation'),
-              icon: Icons.touch_app_outlined,
+              icon: Ic.handClick,
               color: const Color(0xFFE5483A),
               title: 'Ritim tekrarı',
               subtitle: 'Dinle ve dokun',
@@ -1266,7 +1267,7 @@ class _PracticeTab extends StatelessWidget {
           grid([
             _ModuleTile(
               key: const Key('open_single_tone_session'),
-              icon: Icons.mic_none_rounded,
+              icon: Ic.mic,
               color: const Color(0xFFC2410C),
               title: 'Tek ses',
               subtitle: 'Dinle ve söyle',
@@ -1274,7 +1275,7 @@ class _PracticeTab extends StatelessWidget {
             ),
             _ModuleTile(
               key: const Key('open_melody_session'),
-              icon: Icons.queue_music_rounded,
+              icon: Ic.listMusic,
               color: const Color(0xFF7C3AED),
               title: 'Kısa ezgi',
               subtitle: 'Üç tonu tekrar et',
@@ -1286,7 +1287,7 @@ class _PracticeTab extends StatelessWidget {
             grid([
               _ModuleTile(
                 key: const Key('open_audio_lab'),
-                icon: Icons.tune_rounded,
+                icon: Ic.slidersHorizontal,
                 color: const Color(0xFF475569),
                 title: 'Ses ve ortam kontrolü',
                 subtitle: 'Kayıt kalitesi',
@@ -1294,7 +1295,7 @@ class _PracticeTab extends StatelessWidget {
               ),
               _ModuleTile(
                 key: const Key('open_single_tone'),
-                icon: Icons.music_note_outlined,
+                icon: Ic.music,
                 color: const Color(0xFF475569),
                 title: 'Tek ses sonuç örnekleri',
                 subtitle: availabilityLabel(ModuleAvailability.demo),
@@ -1302,7 +1303,7 @@ class _PracticeTab extends StatelessWidget {
               ),
               _ModuleTile(
                 key: const Key('open_chord_placeholders'),
-                icon: Icons.piano_outlined,
+                icon: Ic.piano,
                 color: const Color(0xFF475569),
                 title: '2 / 3 / 4 sesli piyano',
                 subtitle: availabilityLabel(ModuleAvailability.awaitingContent),
@@ -1391,7 +1392,7 @@ class _ProfileTab extends StatelessWidget {
           minTileHeight: 56,
           leading: Icon(icon, color: scheme.primary),
           title: Text(label, style: text.titleMedium),
-          trailing: Icon(Icons.chevron_right, color: context.palette.muted),
+          trailing: Icon(Ic.chevronRight, color: context.palette.muted),
           onTap: onTap,
         );
     return SafeArea(
@@ -1414,7 +1415,7 @@ class _ProfileTab extends StatelessWidget {
                   CircleAvatar(
                     radius: 26,
                     backgroundColor: scheme.primary.withValues(alpha: .14),
-                    child: Icon(Icons.person, color: scheme.primary),
+                    child: Icon(Ic.user, color: scheme.primary),
                   ),
                   const SizedBox(width: ResoniaSpacing.md),
                   Expanded(
@@ -1443,7 +1444,7 @@ class _ProfileTab extends StatelessWidget {
                 if (history != null) ...[
                   row(
                     const Key('open_history'),
-                    Icons.history,
+                    Ic.history,
                     'Çalışma geçmişi',
                     () => _push(context, HistoryScreen(history: history!)),
                   ),
@@ -1451,7 +1452,7 @@ class _ProfileTab extends StatelessWidget {
                 ],
                 row(
                   const Key('open_skill_map'),
-                  Icons.account_tree_outlined,
+                  Ic.network,
                   'Beceri haritası',
                   () => _push(
                     context,
@@ -1461,7 +1462,7 @@ class _ProfileTab extends StatelessWidget {
                 const Divider(indent: 56),
                 row(
                   const Key('open_settings'),
-                  Icons.settings_outlined,
+                  Ic.settings2,
                   'Ayarlar, gizlilik ve yardım',
                   onOpenSettings,
                 ),

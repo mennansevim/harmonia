@@ -482,14 +482,15 @@ class _InviteScreenState extends State<InviteScreen> {
   }
 
   Future<void> _load({bool fresh = false}) async {
-    final backend = OnlineChoirScope.read(context).backend;
+    final controller = OnlineChoirScope.read(context);
+    final backend = controller.backend;
     setState(() => _loading = true);
     final old = fresh ? _invite : null;
     await runOnline(context, () async {
       // A new code replaces the shown one, so only one code is in use.
       if (old != null) await backend.revokeInvite(old.code);
       var list = await backend.invites(widget.choirId);
-      final now = DateTime.now().toUtc();
+      final now = controller.now().toUtc();
       Invite? current = fresh
           ? null
           : list.where((i) => i.check(now) == InviteCheck.ok).firstOrNull;

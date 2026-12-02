@@ -130,19 +130,13 @@ class CT {
   );
   String get newAssignment => _('Yeni ödev', 'New assignment');
   String get library => _('Kaynaklar', 'Library');
-  String get librarySub => _(
-    'Notalar, ders kayıtları, notlar',
-    'Scores, rehearsal recordings, notes',
-  );
   String get listeningQueue => _('Dinleme sırası', 'Listening queue');
   String queueCount(int n) => n == 0
       ? _('Bekleyen kayıt yok', 'No takes waiting')
       : _('$n kayıt bekliyor', n == 1 ? '1 take waiting' : '$n takes waiting');
   String get shareChoir => _('Koro paketini paylaş', 'Share the choir package');
-  String get shareChoirSub => _(
-    'Ödevleri, MIDI\'leri ve kaynakları koroya gönder',
-    'Send assignments, MIDI files and the library to the choir',
-  );
+  String get shareChoirSub =>
+      _('Ödev ve kaynakları gönder', 'Send assignments and library');
   String get singers => _('Koristler', 'Singers');
   String get singersEmpty => _(
     'Koristler ilk kayıtlarını gönderince burada görünür.',
@@ -202,11 +196,6 @@ class CT {
     'Henüz bir koroya katılmadın. Şefinden gelen davet dosyasını açarak başlayabilirsin.',
     'You have not joined a choir yet. Open the invite file from your conductor to begin.',
   );
-  String get howItWorks => _('Nasıl çalışır?', 'How does it work?');
-  String get howBody => _(
-    'Davet dosyası koronun eserlerini ve ödevlerini bu çalışma alanına getirir.',
-    'The invite file brings your choir\'s works and assignments here.',
-  );
   String get workspace => _('Çalışma alanın', 'Your space');
   String get latestWork => _('Son ödev', 'Latest assignment');
   String get openWork => _('Ödevi aç', 'Open assignment');
@@ -257,8 +246,8 @@ class CT {
   String get onePhoneHeadline =>
       _('Tek telefon yeter.', 'One phone is enough.');
   String get onePhoneBody => _(
-    'MIDI kulaklığından çalar, mikrofon sadece sesini alır. Kayıt sırasında kulaklığını takılı tut.',
-    'The MIDI plays in your headphones and the mic takes only your voice. Keep them on while recording.',
+    'Kayıt boyunca kulaklığını takılı tut.',
+    'Keep your headphones on while recording.',
   );
   String get wiredReady =>
       _('Kablolu kulaklık bağlı.', 'Wired headphones connected.');
@@ -278,14 +267,8 @@ class CT {
       _('Kulaklık görünmüyor.', 'No headphones detected.');
   String get unknownHint =>
       _('Takılıysa devam et.', 'Continue if they are plugged in.');
-  String get workHint =>
-      _('Çalış, kaydet ve gönder.', 'Practise, record and send.');
   String get measureFrom => _('Ölçü', 'Bar');
   String get measureTo => _('Ölçüye', 'To bar');
-  String readyFor(String title) => _(
-    'Hazır olduğunda $title için kayda geç.',
-    'When ready, start recording $title.',
-  );
   String get recordingNow => _('Kayıt alınıyor', 'Recording');
   String get singAlong => _(
     'Kendi partini dinle, koronla söyle.',
@@ -333,19 +316,7 @@ class CT {
   String get archiveEyebrow => _('Koro arşivi', 'Choir archive');
   String get archiveHeadline =>
       _('Çalışmanın\nyanında dursun.', 'Keep it close\nto your practice.');
-  String get archiveBody => _(
-    'Notalar, ders kayıtları ve notlar; koronun kaynakları tek yerde.',
-    'Scores, rehearsal recordings and notes; your choir\'s resources in one place.',
-  );
   String get resourceTypes => _('Kaynak türleri', 'Resource types');
-  String kindHint(ResourceKind k) => switch (k) {
-    ResourceKind.score => _('Eserlerin notaları', 'Scores of the works'),
-    ResourceKind.rehearsalRecording => _(
-      'Provaları yeniden dinle',
-      'Hear rehearsals again',
-    ),
-    ResourceKind.note => _('Koro çalışma notları', 'Choir working notes'),
-  };
   String get addResourceCta => _('Kaynak ekle', 'Add a resource');
   String get noMatches => _('Eşleşen kaynak yok.', 'Nothing matches.');
   String get startFromMidi => _('MIDI\'den başla', 'Start from MIDI');
@@ -537,10 +508,8 @@ class CT {
   String get fullChoir => _('Tüm koro', 'Full choir');
   // Accompanied part learning (PartStep)
   String get stepsTitle => _('Eşlikle öğrenme', 'Learn with the choir');
-  String get stepsBody => _(
-    'Destek adım adım azalır: önce dinle, sonra partin öndeyken söyle, en sonunda partin olmadan diğer seslere karşı tut.',
-    'Support fades step by step: listen first, sing with your part in front, and finally hold it against the other voices without it.',
-  );
+  String get stepsBody =>
+      _('Destek adım adım azalır.', 'Support fades step by step.');
   String stepName(PartStep s) => switch (s) {
     PartStep.listen => _('Dinle', 'Listen'),
     PartStep.lead => _('Partin önde', 'Part in front'),
@@ -737,10 +706,6 @@ class CT {
   };
   String get addResource => _('Ekle', 'Add');
   String get libraryEmpty => _('Henüz kaynak yok.', 'Nothing here yet.');
-  String get libraryHint => _(
-    'Derse gelemeyenler için kayıtlar burada kalır.',
-    'Rehearsal recordings stay here for those who could not come.',
-  );
   String get resourceTitle => _('Başlık', 'Title');
   String get resourceText => _('Not', 'Note');
   String get chooseFile => _('Dosya seç', 'Choose a file');
@@ -1121,17 +1086,9 @@ class CT {
   String get setUpChoir => _('Koro kur', 'Set up a choir');
   String get openFromFile => _('Dosyadan aç', 'Open from a file');
   String get choirEar => _('Koro kulağı', 'Choir ear');
-  String get choirEarSub => _(
-    'Kaç ses duyuyorsun? 2, 3 ya da 4 sesli dokular',
-    'How many voices? 2, 3 or 4-part textures',
-  );
 
   // Range board (STRAT-03 Faz 3.3)
   String get rangeBoard => _('Ses aralığı sıralaması', 'Vocal range board');
-  String get rangeBoardSub => _(
-    'Koristlerin paylaştığı aralık testleri',
-    'Range tests the singers shared',
-  );
   String rangeSortName(RangeSort s) => switch (s) {
     RangeSort.match => _('Eşleşme', 'Match'),
     RangeSort.width => _('Genişlik', 'Width'),
@@ -1158,6 +1115,7 @@ class CT {
   String rangeSemitones(int n) => _('$n yarım ses', '$n semitones');
   String rangeScoreLabel(int score) => _('Eşleşme $score', 'Match $score');
   String get rangeBadges => _('Rozetler', 'Badges');
+  String get rangeMedals => _('Koro madalyaları', 'Choir medals');
   String rangeBadgeName(RangeBadge b, ChoirPart part) => switch (b) {
     RangeBadge.cleanest => _(
       'En temiz eşleşme · ${partName(part)}',
@@ -1194,10 +1152,6 @@ class CT {
 
   // Festival guide (STRAT-03 Faz 6)
   String get festivals => _('Festivaller', 'Festivals');
-  String get festivalsSub => _(
-    'Çoksesli koro festivalleri ve yarışmaları',
-    'Polyphonic choir festivals and competitions',
-  );
   String get festivalsNote => _(
     'Özet ve bağlantıdır; koşulları resmî sayfa belirler. Başvurmadan önce resmî sayfayı aç.',
     'A summary and a link; the official page sets the terms. Open it before you apply.',
@@ -1245,10 +1199,6 @@ class CT {
 
   // Weekly league (STRAT-03 Faz 5a)
   String get league => _('Haftalık koro ligi', 'Weekly choir league');
-  String get leagueSub => _(
-    'Ortak hedef, partiler arası lig, haftanın en düzenlileri',
-    'Shared goal, part league, the week\'s most regular',
-  );
   String get leagueOff => _(
     'Şef ligi henüz açmadı.',
     'Your conductor has not switched the league on.',

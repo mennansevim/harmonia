@@ -115,6 +115,7 @@ class ChordResponseAttemptCoordinator extends ChangeNotifier {
     outcome = null;
     phase = ChordResponseAttemptPhase.analyzing;
     _notify();
+    if (isClosed || epoch != _analysisEpoch) return;
 
     final result = await analyzer.analyze(
       capture: capture,
@@ -143,7 +144,7 @@ class ChordResponseAttemptCoordinator extends ChangeNotifier {
 
   Future<void> cancel() async {
     if (isClosed) return;
-    _clearAnalysis();
+    _clearAnalysis(notify: false);
     await session.cancel();
   }
 
@@ -167,7 +168,9 @@ class ChordResponseAttemptCoordinator extends ChangeNotifier {
 
   void _clearAnalysis({bool notify = true}) {
     _analysisEpoch++;
+    final hadAnalysis = _activeCapture != null;
     _activeCapture = null;
+    if (hadAnalysis) analyzer.cancelActiveAnalysis();
     outcome = null;
     if (!isClosed) phase = ChordResponseAttemptPhase.idle;
     if (notify) _notify();
@@ -179,13 +182,12 @@ class ChordResponseAttemptCoordinator extends ChangeNotifier {
 
   Future<void> close() {
     if (_closing case final closing?) return closing;
-    _analysisEpoch++;
-    _activeCapture = null;
-    outcome = null;
+    _clearAnalysis(notify: false);
     phase = ChordResponseAttemptPhase.closed;
     session.removeListener(_sessionChanged);
+    final closing = _closing = session.close();
     _notify();
-    return _closing = session.close();
+    return closing;
   }
 
   @override

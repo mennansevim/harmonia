@@ -408,13 +408,7 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
                 label: Text(text.checkAgain),
               ),
             ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Text(
-              text.readyFor(piece.title),
-              style: TT.small.copyWith(fontSize: 11, height: 1.5),
-            ),
-          ),
+          const SizedBox(height: 12),
         ] else
           Padding(
             padding: const EdgeInsets.only(bottom: 12),

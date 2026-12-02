@@ -530,7 +530,7 @@ class _AnswerTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(20),
           onTap: state == _Opt.open
               ? () {
-                  tapHaptic();
+                  tapHaptic(context);
                   onTap();
                 }
               : null,

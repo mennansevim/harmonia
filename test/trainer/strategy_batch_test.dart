@@ -6,7 +6,7 @@ import 'package:resonia/trainer/app/trainer_app.dart';
 import 'trainer_app_test.dart' show app, memoryStore, settle, tapKey;
 
 void main() {
-  testWidgets('unfinished exercises sit under Laboratuvar, none is lost', (
+  testWidgets('unfinished exercises sit in their area with their tag', (
     tester,
   ) async {
     final store = memoryStore({'onboardingDone': true, 'setupDone': true});
@@ -14,62 +14,63 @@ void main() {
     await tester.pumpWidget(app(store));
     await settle(tester);
     await tapKey(tester, 'tab_1');
+    // No folded lab any more: every exercise is in its own area.
+    expect(find.byKey(const Key('lib_lab_toggle')), findsNothing);
 
+    // ENVATO-ADAPT-01: one area at a time, each holding its own work;
+    // unfinished work sits under the area's "Laboratuvar" heading.
+    for (final (cat, area, item) in [
+      ('cat_ear', 'area_ear', 'koro_melody_echo'),
+      ('cat_rhythm', 'area_rhythm', 'koro_rhythm_echo'),
+      ('cat_rhythm', 'area_rhythm', 'koro_clap'),
+      ('cat_rhythm', 'area_rhythm', 'koro_rhythm_dictation'),
+      ('cat_voice', 'area_voice', 'lib_warmup'),
+      ('cat_exam', 'area_exam', 'lib_soon_chords'),
+    ]) {
+      await tapKey(tester, cat);
+      final list = find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .last;
+      await tester.scrollUntilVisible(
+        find.byKey(Key(item)),
+        200,
+        scrollable: list,
+      );
+      expect(find.byKey(Key(item)), findsOneWidget, reason: item);
+      expect(find.byKey(Key(area)), findsWidgets, reason: area);
+    }
+    // The chord placeholder is named, never opened (AGENTS.md).
+    expect(find.text('YAKINDA'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('lib_soon_chords')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('area_exam')), findsOneWidget);
+
+    // The rhythm area shows the rhythm work only, all of it in the lab,
+    // with an honest note.
     final list = find
         .byWidgetPredicate(
           (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
         )
         .last;
     await tester.scrollUntilVisible(
-      find.byKey(const Key('lib_lab')),
+      find.byKey(const Key('cat_rhythm')),
+      -400,
+      scrollable: list,
+    );
+    await tapKey(tester, 'cat_rhythm');
+    expect(find.byKey(const Key('koro_rhythm_echo')), findsOneWidget);
+    expect(find.byKey(const Key('koro_clap')), findsOneWidget);
+    expect(find.byKey(const Key('koro_melody_echo')), findsNothing);
+    expect(find.text('Laboratuvar'), findsOneWidget);
+    expect(find.text('3 egzersiz'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('lib_draft_note')),
       200,
       scrollable: list,
     );
-    // Vocal warm-up (draft content) joined the lab on 2026-11-20.
-    expect(find.text('6 egzersiz'), findsOneWidget);
-    // Ready work is above the heading (scrolling back up finds it),
-    // unfinished work below it.
-    // STRAT-04 design 2: ear first, then voice, then exam; every ready
-    // block sits above the lab heading.
-    for (final area in ['area_voice']) {
-      await tester.scrollUntilVisible(
-        find.byKey(Key(area)),
-        -200,
-        scrollable: list,
-      );
-    }
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('koro_voices')),
-      -200,
-      scrollable: list,
-    );
-    for (final area in ['area_ear']) {
-      await tester.scrollUntilVisible(
-        find.byKey(Key(area)),
-        -200,
-        scrollable: list,
-      );
-    }
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('area_exam')),
-      200,
-      scrollable: list,
-    );
-    await tester.scrollUntilVisible(
-      find.text('YAKINDA'),
-      200,
-      scrollable: list,
-    );
-    for (final title in [
-      'Dinle ve söyle',
-      'Ezgi tekrarı',
-      'Ritim tekrarı',
-      'Alkışla ritim',
-      '2 / 3 / 4 sesli tekrar',
-      'Ses ısınması',
-    ]) {
-      expect(find.text(title), findsOneWidget, reason: title);
-    }
+    expect(find.textContaining('puan ya da sınav notu değildir'), findsOne);
   });
 
   testWidgets('the research log is off until turned on in Settings', (

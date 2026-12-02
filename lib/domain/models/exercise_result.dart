@@ -185,7 +185,12 @@ class ExerciseResult {
   final MeasurementProvenance provenance;
 
   bool get isValid => measurementStatus == MeasurementStatus.valid;
-  bool get isSuccess => isValid && scores.overall.isMeasured && errors.isEmpty;
+  bool get isProgressEligible =>
+      isValid &&
+      scores.hasMeasurements &&
+      provenance.source.isLearnerMeasurement;
+  bool get isSuccess =>
+      isProgressEligible && scores.overall.isMeasured && errors.isEmpty;
 
   Map<String, Object?> toJson() => {
     'schemaVersion': 2,

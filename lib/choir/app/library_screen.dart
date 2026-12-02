@@ -118,15 +118,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     height: 1.15,
                   ),
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  text.archiveBody,
-                  style: TextStyle(
-                    color: TC.heroMuted,
-                    fontSize: 13,
-                    height: 1.5,
-                  ),
-                ),
               ],
             ),
           ),
@@ -136,10 +127,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
               key: Key('library_type_${k.name}'),
               icon: _icon(k),
               title: text.kindName(k),
-              subtitle: text.kindHint(k),
               onTap: () => setState(() => _kind = k),
             ),
-          Text(text.libraryHint, style: TT.small),
         ] else if (items.isEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 18),

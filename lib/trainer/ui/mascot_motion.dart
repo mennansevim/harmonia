@@ -1,9 +1,11 @@
+import '../../app/theme/resonia_theme.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 import 'mascot_characters.dart';
 import 'motion.dart';
+import 'app_icons.dart';
 
 /// The first four mascot reactions (prototype). They animate the existing
 /// transparent poses of [MascotPose] with transforms only: no new artwork,
@@ -159,7 +161,7 @@ class _AnimatedMascotState extends State<AnimatedMascot>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    _reduce = ResoniaMotion.reduced(context);
     _play();
   }
 
@@ -285,7 +287,7 @@ class _AnimatedMascotState extends State<AnimatedMascot>
     child: Opacity(
       opacity: math.sin(p * math.pi),
       child: Icon(
-        i == 0 ? Icons.music_note_rounded : Icons.music_note_outlined,
+        i == 0 ? Ic.music : Ic.music,
         size: s * .14,
         color: i == 0 ? const Color(0xFFF5B83D) : const Color(0xFF5AA9F0),
       ),

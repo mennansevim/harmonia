@@ -99,6 +99,12 @@ void main() {
     expect(badge.fading, isTrue);
     expect(find.byKey(const Key('path_level_fading')), findsOneWidget);
     expect(find.textContaining('1 kart tekrar bekliyor'), findsWidgets);
+    // The explanation is folded behind a button until asked for.
+    expect(find.byKey(const Key('path_level_note')), findsNothing);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('path_level_info')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('path_level_note')), findsOneWidget);
   });
 }

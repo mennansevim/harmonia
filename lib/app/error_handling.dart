@@ -6,7 +6,8 @@ import '../domain/lang.dart';
 
 /// Routes unexpected framework and platform errors into [log] (OPS-01a).
 /// Debug builds still print them; release builds show a calm placeholder
-/// instead of a red error screen. No crash service is attached.
+/// instead of a red error screen. Sentry, when the build has a DSN, chains
+/// onto these handlers (see `CrashReporting`).
 void installGlobalErrorHandlers(LocalErrorLog log) {
   final previous = FlutterError.onError;
   FlutterError.onError = (details) {

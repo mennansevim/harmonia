@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.43+43
+version: 1.0.44+44
 
 environment:
   sdk: ^3.12.2
@@ -50,7 +50,6 @@ dependencies:
   open_filex: ^5.0.0
   flutter_localizations:
     sdk: flutter
-  lucide_icons_flutter: ^4.0.1
   supabase_flutter: ^2.18.3
   qr_flutter: ^4.1.0
   mobile_scanner: ^7.5.0
@@ -66,6 +65,8 @@ dependencies:
   # Play base plan / trial offer selection, plan change, owned purchases.
   in_app_purchase_android: 0.5.3
   sign_in_with_apple: ^8.2.0
+  sentry_flutter: ^10.6.0
+  flutter_tabler_icons: ^1.43.0
 
 dev_dependencies:
   flutter_test:
@@ -98,6 +99,7 @@ flutter:
     - assets/mascot/
     - assets/mascot/anim/
     - assets/mascot/clap/
+    - assets/brand/app_icon.png
 
   # SIL OFL 1.1: licences in assets/fonts/OFL-*.txt. Static Latin subsets cut
   # from the Google Fonts variable sources so FontWeight selects them reliably.

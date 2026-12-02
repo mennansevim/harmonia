@@ -21,6 +21,10 @@ enum ProductEventName {
   routeStepFinished,
   rangeShareCardOpened,
   rangeShareRequested,
+
+  /// The Premium sheet or plans page was shown (funnel, like Rotori's
+  /// `paywall_viewed`): which locked feature led there, from where.
+  paywallViewed,
 }
 
 /// Allowed property keys per event, with a validator for each value.
@@ -54,6 +58,20 @@ final Map<ProductEventName, Map<String, bool Function(Object?)>> _schema = {
   ProductEventName.routeStepFinished: {'step': _enumValue(_routeSteps)},
   ProductEventName.rangeShareCardOpened: {},
   ProductEventName.rangeShareRequested: {},
+  ProductEventName.paywallViewed: {
+    'feature': _nullable(_enumValue(_proFeatures)),
+    'source': _token,
+  },
+};
+
+const _proFeatures = {
+  'rhythmLadder',
+  'melodyEcho',
+  'mockExam',
+  'chordEcho',
+  'detailedStats',
+  'lessonPath',
+  'coach',
 };
 
 const _routeSteps = {'breath', 'review', 'lesson', 'echo', 'voice'};

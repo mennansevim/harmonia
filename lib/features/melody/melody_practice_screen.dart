@@ -11,6 +11,7 @@ import '../../infrastructure/audio/just_audio_clip_player.dart';
 import '../../infrastructure/audio/synthetic_melody_backend.dart';
 import '../common/ui/resonia_ui.dart';
 import '../../domain/lang.dart';
+import '../../trainer/ui/app_icons.dart';
 
 /// Reference-only route. The caller must close its capture session FIRST.
 /// Owns a fresh player and prevents back navigation until it is closed.
@@ -320,7 +321,7 @@ class _MelodyPracticeScreenState extends State<MelodyPracticeScreen>
             ChunkyButton(
               key: const Key('practice_play'),
               label: tr('Seçili bölümü dinle', 'Hear the selected segment'),
-              icon: Icons.hearing,
+              icon: Ic.ear,
               onPressed: enabled
                   ? () => unawaited(
                       playback.play(

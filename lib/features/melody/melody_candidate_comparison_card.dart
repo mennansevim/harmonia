@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme/resonia_theme.dart';
 import '../../domain/audio/pitch_sequence_alignment.dart';
 import '../../domain/lang.dart';
+import '../../trainer/ui/app_icons.dart';
 
 /// Explains symbolic melody alignment without turning candidate frequencies
 /// into a learner score, a verified note result or melody-memory evidence.
@@ -130,9 +131,9 @@ String _description(PitchSequenceStep step) {
 }
 
 IconData _icon(PitchSequenceStepKind kind) => switch (kind) {
-  PitchSequenceStepKind.correct => Icons.radio_button_checked_rounded,
-  PitchSequenceStepKind.wrongPitch => Icons.multiline_chart_rounded,
-  PitchSequenceStepKind.wrongOctave => Icons.swap_vert_rounded,
-  PitchSequenceStepKind.missing => Icons.remove_circle_outline_rounded,
-  PitchSequenceStepKind.extra => Icons.add_circle_outline_rounded,
+  PitchSequenceStepKind.correct => Ic.circleDot,
+  PitchSequenceStepKind.wrongPitch => Ic.chartLine,
+  PitchSequenceStepKind.wrongOctave => Ic.arrowUpDown,
+  PitchSequenceStepKind.missing => Ic.circleMinus,
+  PitchSequenceStepKind.extra => Ic.circlePlus,
 };

@@ -286,8 +286,6 @@ class ChoirTab extends StatelessWidget {
       icon: const Icon(Ic.plus, size: 18),
       label: Text(text.setUpChoir),
     ),
-    Caption(text.caps(text.howItWorks)),
-    Text(text.howBody, style: TT.body.copyWith(color: TC.muted)),
   ];
 }
 
@@ -313,7 +311,7 @@ class _Bars extends StatelessWidget {
         children: [
           bar(74, TC.primarySoft),
           bar(124, TC.primary),
-          bar(94, TC.sun, const Icon(Ic.music2, size: 21)),
+          bar(94, TC.primarySoft, Icon(Ic.music2, size: 21, color: TC.primary)),
           bar(142, TC.primary),
           bar(74, TC.primarySoft),
         ],

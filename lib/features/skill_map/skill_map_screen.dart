@@ -18,6 +18,7 @@ import '../learning/next_step_text.dart';
 import '../common/content_status_panel.dart';
 import '../common/foreground_refresh_state.dart';
 import '../common/ui/resonia_ui.dart';
+import '../../trainer/ui/app_icons.dart';
 
 /// LEARN-01 view: recommended order for the learner's goal and an
 /// evidence-backed state per skill. Nothing is locked; unknown is shown.
@@ -269,7 +270,7 @@ class _SkillCard extends StatelessWidget {
                       builder: (_) => MicroLessonScreen(lesson: lesson),
                     ),
                   ),
-                  icon: const Icon(Icons.menu_book_outlined, size: 20),
+                  icon: const Icon(Ic.bookOpen, size: 20),
                   label: Text('Taslak ders: ${lesson.title}'),
                 ),
               ),
@@ -485,7 +486,7 @@ class _ReportCard extends StatelessWidget {
               ChunkyButton(
                 key: const Key('report_focus_action'),
                 label: action,
-                icon: Icons.play_arrow_rounded,
+                icon: Ic.play,
                 onPressed: () => onFocus!(r.focus),
               ),
             ],

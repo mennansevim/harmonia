@@ -1,3 +1,4 @@
+import '../../app/theme/resonia_theme.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,11 @@ import 'kit.dart';
 /// What the orb is showing. [soundDetected] is also entered on its own
 /// while [listening] once the smoothed input level crosses a threshold.
 enum OrbPhase { idle, listening, soundDetected, completed }
+
+/// How the field around the core is drawn. [rings] streams concentric
+/// strokes; [dots] (DESIGN-45) is a halo of dot rings around a flat core
+/// that a wave of the live level lights from the centre outwards.
+enum OrbStyle { rings, dots }
 
 /// Maps an input level (dBFS, ≤ 0) to 0–1 for display. Speech at arm's
 /// length sits around −35…−10 dBFS on phones, so that span gets most of
@@ -48,7 +54,11 @@ class AudioReactiveOrb extends StatefulWidget {
     this.onTap,
     this.semanticLabel,
     this.detectDb = -38,
+    this.style = OrbStyle.rings,
   }) : assert(rings >= 4 && rings <= 6);
+
+  /// Field drawn around the core; see [OrbStyle].
+  final OrbStyle style;
 
   final OrbPhase phase;
 
@@ -92,7 +102,7 @@ class _AudioReactiveOrbState extends State<AudioReactiveOrb>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    _reduced = ResoniaMotion.reduced(context);
     _syncClock();
   }
 
@@ -182,12 +192,14 @@ class _AudioReactiveOrbState extends State<AudioReactiveOrb>
     final shown = _shown;
     final icon =
         widget.icon ?? (widget.phase == OrbPhase.completed ? Ic.check : Ic.mic);
-    final core = widget.size * 0.36;
+    final core = widget.size * (widget.style == OrbStyle.dots ? 0.30 : 0.36);
     final button = SizedBox.square(
       dimension: widget.size,
       child: RepaintBoundary(
         child: CustomPaint(
-          painter: _OrbPainter(_model, widget.rings),
+          painter: widget.style == OrbStyle.dots
+              ? _DotHaloPainter(_model, widget.rings)
+              : _OrbPainter(_model, widget.rings),
           child: Center(
             child: _CoreGlyph(
               model: _model,
@@ -228,7 +240,11 @@ class _CoreGlyph extends StatelessWidget {
     animation: model,
     builder: (context, child) =>
         Transform.scale(scale: model.coreScale, child: child),
-    child: Icon(icon, size: size * 0.42, color: dark ? TC.onSun : Colors.white),
+    child: Icon(
+      icon,
+      size: size * 0.42,
+      color: dark ? TC.onIvory : Colors.white,
+    ),
   );
 }
 
@@ -358,4 +374,49 @@ class _OrbPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_OrbPainter old) => old.m != m || old.rings != rings;
+}
+
+/// DESIGN-45 dot halo: [rings] rings of dots around a flat core. Inner
+/// rings carry larger dots. A wave travels outwards at the ring clock's
+/// pace and lifts each ring it passes; the live level widens the halo and
+/// strengthens the wave. Idle, the dots only breathe.
+class _DotHaloPainter extends CustomPainter {
+  _DotHaloPainter(this.m, this.rings) : super(repaint: m);
+  final _OrbModel m;
+  final int rings;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final maxR = size.shortestSide / 2;
+    final coreR = maxR * 0.30 * m.coreScale;
+    final p = m.palette;
+    final dot = Paint();
+    final first = coreR + maxR * 0.14;
+    final span = maxR * (0.80 + 0.12 * m.amp) - first;
+    for (var i = 0; i < rings; i++) {
+      final f = rings == 1 ? 0.0 : i / (rings - 1);
+      final r = first + span * f;
+      // Roughly even spacing along every ring.
+      final count = (2 * math.pi * r / (maxR * 0.16)).round().clamp(8, 48);
+      // Distance from the travelling wave front, wrapped to 0..1.
+      final d = ((m.travel - f) % 1 + 1) % 1;
+      final wave = math.pow(1 - d, 3).toDouble();
+      final lift = (0.18 + 0.5 * m.amp) * wave;
+      final base = 0.22 + 0.16 * m.breath * (1 - m.amp) + 0.28 * m.amp;
+      final alpha = (base + lift).clamp(0.0, 1.0) * (1 - 0.35 * f);
+      final dotR = maxR * (0.034 - 0.012 * f) * (1 + 0.6 * lift);
+      dot.color = p.ring.withValues(alpha: alpha);
+      final offset = i.isOdd ? math.pi / count : 0.0;
+      for (var k = 0; k < count; k++) {
+        final a = offset + 2 * math.pi * k / count;
+        canvas.drawCircle(c + Offset(math.cos(a), math.sin(a)) * r, dotR, dot);
+      }
+    }
+    // Flat core: one solid disc, no glow and no gradient.
+    canvas.drawCircle(c, coreR, Paint()..color = p.deep);
+  }
+
+  @override
+  bool shouldRepaint(_DotHaloPainter old) => old.m != m || old.rings != rings;
 }

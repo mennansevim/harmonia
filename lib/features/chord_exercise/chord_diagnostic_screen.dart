@@ -15,6 +15,7 @@ import '../../domain/models/exercise_protocol.dart';
 import '../../trainer/domain/music.dart';
 import '../common/live_pitch_feedback_field.dart';
 import '../common/ui/resonia_ui.dart';
+import '../../trainer/ui/app_icons.dart';
 
 /// UI-only wiring for one reviewed 2/3/4-note piano attempt.
 ///
@@ -158,7 +159,7 @@ class _ChordDiagnosticScreenState extends State<ChordDiagnosticScreen>
               tone: session.calibration?.isUsable == true
                   ? ChunkyTone.neutral
                   : ChunkyTone.primary,
-              icon: Icons.mic_none_rounded,
+              icon: Ic.mic,
               label: 'Ortamı ölç (2 sn sessizlik)',
             ),
           if (coordinator.canPlayReference) ...[
@@ -166,7 +167,7 @@ class _ChordDiagnosticScreenState extends State<ChordDiagnosticScreen>
             ChunkyButton(
               key: const Key('chord_listen'),
               onPressed: () => unawaited(coordinator.playReference()),
-              icon: Icons.hearing_rounded,
+              icon: Ic.ear,
               label: 'Piyano seslerini dinle',
             ),
           ],
@@ -176,7 +177,7 @@ class _ChordDiagnosticScreenState extends State<ChordDiagnosticScreen>
               key: const Key('chord_respond'),
               onPressed: () => unawaited(coordinator.startResponse()),
               tone: ChunkyTone.record,
-              icon: Icons.mic_rounded,
+              icon: Ic.mic,
               label: 'Sesleri sırayla söyle',
             ),
           ],
@@ -185,7 +186,7 @@ class _ChordDiagnosticScreenState extends State<ChordDiagnosticScreen>
               key: const Key('chord_finish'),
               onPressed: () => unawaited(coordinator.stopAndAnalyze()),
               tone: ChunkyTone.record,
-              icon: Icons.stop_rounded,
+              icon: Ic.square,
               label: 'Bitirdim · yerel analiz',
             ),
           ],

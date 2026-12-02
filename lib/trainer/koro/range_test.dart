@@ -1,15 +1,17 @@
 import 'dart:async';
+import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../app/theme/resonia_theme.dart';
+import '../../application/koro_round_history.dart';
 import '../../application/microphone_permission_recovery.dart';
 import '../../domain/audio/audio_capture.dart';
 import '../../domain/audio/live_pitch_tracker.dart';
-import '../../domain/audio/recording_pitch_analyzer.dart';
-import '../../domain/audio/yin_pitch_frame_analyzer.dart';
+import '../../domain/audio/target_pitch_analyzer.dart';
 import '../../domain/analytics/product_event.dart';
-import '../../infrastructure/audio/isolate_recording_pitch_worker.dart';
+import '../../domain/models/measurement_provenance.dart';
 import '../../infrastructure/audio/plugin_audio_lab_backend.dart';
 import '../../infrastructure/permissions/permission_handler_microphone_recovery.dart';
 import '../../choir/app/choir_scope.dart';
@@ -21,7 +23,9 @@ import '../ui/first_time_tip.dart';
 import '../ui/kit.dart';
 import '../ui/motion.dart';
 import '../ui/range_dial.dart';
+import 'range_insight.dart';
 import 'range_ladder.dart';
+import 'range_leaderboard_view.dart';
 import 'range_result_share.dart';
 import 'range_score.dart';
 import 'range_visuals.dart';
@@ -35,16 +39,29 @@ import '../ui/mascot_characters.dart';
 /// One sung take reduced to a single representative pitch, or a reason why
 /// no pitch is reported. Never a score.
 class RangeTake {
-  const RangeTake.pitch(double this.hz) : failure = null;
-  const RangeTake.failed(String this.failure) : hz = null;
+  const RangeTake.pitch(
+    double this.hz, {
+    this.source = MeasurementSource.unverified,
+    this.analyzerVersion = 'unknown',
+  }) : failure = null;
+  const RangeTake.failed(
+    String this.failure, {
+    this.source = MeasurementSource.unverified,
+    this.analyzerVersion = 'unknown',
+  }) : hz = null;
   final double? hz;
   final String? failure;
+  final MeasurementSource source;
+  final String analyzerVersion;
 }
 
 abstract interface class RangeProbe {
   Future<bool> requestPermission();
   Stream<double> get levelDb;
-  Future<RangeTake> record(Duration duration);
+
+  /// [targetHz]: the note the singer repeats; null for the comfortable
+  /// "aa" that only picks the first note.
+  Future<RangeTake> record(Duration duration, {double? targetHz});
   Future<void> close();
 }
 
@@ -55,79 +72,39 @@ abstract interface class LivePitchProbe {
   Stream<double?> get livePitchHz;
 }
 
-/// Quality gate on the shared Resonia pitch core. Thresholds are draft
-/// hypotheses (no human benchmark yet): a take must be mostly periodic and
-/// steady, otherwise it is reported as unmeasured, never guessed.
-///
-/// Silence before the voice starts and after it stops is not held against
-/// the take: continuity is judged from the first to the last periodic frame.
-/// The voice must still last [minVoicedSeconds], the same amount the old
-/// whole-take rule asked for (35% of a 2 s take).
-const minVoicedSeconds = 0.7;
-const minVoicedContinuity = 0.35;
-
-RangeTake evaluateRangeEvidence(RecordingPitchEvidence evidence) {
-  if (evidence.status == RecordingPitchStatus.invalidInput ||
-      evidence.status == RecordingPitchStatus.insufficientData) {
-    return RangeTake.failed(
+/// PITCH-MPM-01: a take is judged the way the Agora Voice web range test
+/// judges it — MPM frames around the target, the median of the clear ones.
+/// The spread is kept for display, never a reason to reject a held note
+/// (one octave-slipped frame used to fail a steady take as "wavered").
+/// Too few clear frames is unmeasured, never guessed.
+RangeTake evaluateRangeTake(TargetPitchResult result) {
+  RangeTake failed(String message) => RangeTake.failed(
+    message,
+    source: result.provenance.source,
+    analyzerVersion: result.provenance.analyzerVersion,
+  );
+  if (result.totalFrames == 0) {
+    return failed(
       tr(
         'Kayıt çok kısa ya da okunamadı.',
         'The recording was too short or could not be read.',
       ),
     );
   }
-  if (evidence.status != RecordingPitchStatus.periodicSignalObserved ||
-      evidence.representativeFrequencyHz == null) {
-    return RangeTake.failed(
+  final hz = result.frequencyHz;
+  if (hz == null) {
+    return failed(
       tr(
         'Net bir ses duyulamadı. Biraz daha yüksek sesle, sabit tut.',
         'No clear voice was heard. A little louder, and hold it steady.',
       ),
     );
   }
-  final frames = evidence.frames;
-  final first = frames.indexWhere(
-    (f) => f.estimate.status == PitchFrameStatus.pitched,
+  return RangeTake.pitch(
+    hz,
+    source: result.provenance.source,
+    analyzerVersion: result.provenance.analyzerVersion,
   );
-  final last = frames.lastIndexWhere(
-    (f) => f.estimate.status == PitchFrameStatus.pitched,
-  );
-  final pitched = frames
-      .where((f) => f.estimate.status == PitchFrameStatus.pitched)
-      .length;
-  final voicedSeconds = first < 0
-      ? 0.0
-      : (frames[last].startSample +
-                frames[last].sampleCount -
-                frames[first].startSample) /
-            evidence.sampleRateHz;
-  final continuity = first < 0 ? 0.0 : pitched / (last - first + 1);
-  if (voicedSeconds < minVoicedSeconds) {
-    return RangeTake.failed(
-      tr(
-        'Ses çok kısa duyuldu. Notayı en az bir saniye tut.',
-        'Your voice was too short. Hold the note for at least a second.',
-      ),
-    );
-  }
-  if (continuity < minVoicedContinuity) {
-    return RangeTake.failed(
-      tr(
-        'Ses sık sık kesildi. Notayı tek nefeste, kesmeden tut.',
-        'Your voice kept dropping out. Hold the note in one breath.',
-      ),
-    );
-  }
-  final spread = evidence.pitchDispersionCents;
-  if (spread == null || spread > 80) {
-    return RangeTake.failed(
-      tr(
-        'Ses fazla dalgalandı. Tek bir notada sabit kal.',
-        'The pitch wavered too much. Stay steady on one note.',
-      ),
-    );
-  }
-  return RangeTake.pitch(evidence.representativeFrequencyHz!);
 }
 
 class MicRangeProbe implements RangeProbe, LivePitchProbe {
@@ -136,8 +113,7 @@ class MicRangeProbe implements RangeProbe, LivePitchProbe {
       (chunk) => _tracker.add(chunk, 48000),
     );
   }
-  final _backend = PluginAudioLabBackend(livePcm: true);
-  final _worker = IsolateRecordingPitchWorker();
+  final _backend = PluginAudioLabBackend(livePcm: true, voiceProcessing: true);
   final _pitch = StreamController<double?>.broadcast();
   late final _tracker = LivePitchTracker(
     onPitch: (hz) {
@@ -156,19 +132,26 @@ class MicRangeProbe implements RangeProbe, LivePitchProbe {
   Future<bool> requestPermission() => _backend.requestMicrophonePermission();
 
   @override
-  Future<RangeTake> record(Duration duration) async {
+  Future<RangeTake> record(Duration duration, {double? targetHz}) async {
     _tracker.reset();
     await _backend.startCapture();
     await Future<void>.delayed(duration);
     await _backend.stopCapture();
     final CapturedAudioSamples samples = await _backend.readRecording();
     try {
-      final evidence = await _worker.analyze(
-        samples: samples.samples,
-        sampleRateHz: samples.sampleRateHz,
-        source: samples.source,
+      final pcm = List<double>.unmodifiable(samples.samples);
+      final rate = samples.sampleRateHz;
+      final source = samples.source;
+      final result = await Isolate.run(
+        () => TargetPitchAnalyzer().analyze(
+          samples: pcm,
+          sampleRateHz: rate,
+          targetHz: targetHz,
+          source: source,
+        ),
+        debugName: 'resonia-range-pitch',
       );
-      return evaluateRangeEvidence(evidence);
+      return evaluateRangeTake(result);
     } finally {
       await _backend.discardCapture();
     }
@@ -177,6 +160,7 @@ class MicRangeProbe implements RangeProbe, LivePitchProbe {
   @override
   Future<void> close() async {
     await _samples.cancel();
+    await _tracker.close();
     await _pitch.close();
     await _backend.close();
   }
@@ -326,9 +310,12 @@ class _RangeTestScreenState extends State<RangeTestScreen>
     await _comfort();
   }
 
-  Future<RangeTake> _take() async {
+  Future<RangeTake> _take({int? targetMidi}) async {
     try {
-      return await _ensureProbe().record(_takeLength);
+      return await _ensureProbe().record(
+        _takeLength,
+        targetHz: targetMidi == null ? null : midiToHz(targetMidi),
+      );
     } catch (_) {
       return RangeTake.failed(
         tr(
@@ -383,7 +370,7 @@ class _RangeTestScreenState extends State<RangeTestScreen>
         _trace.clear();
         _stage = _Stage.listening;
       });
-      final take = await _take();
+      final take = await _take(targetMidi: _ladder!.currentMidi);
       if (!_live(run)) return;
       if (_consumeSkip()) {
         if (_ladder!.done) break;
@@ -392,7 +379,11 @@ class _RangeTestScreenState extends State<RangeTestScreen>
       }
       final before = _ladder!.direction;
       setState(() {
-        _ladder = _ladder!.record(take.hz);
+        _ladder = _ladder!.record(
+          take.hz,
+          source: take.source,
+          analyzerVersion: take.analyzerVersion,
+        );
         _last = _ladder!.log.last;
         _failure = take.failure;
         _stage = _Stage.feedback;
@@ -424,20 +415,39 @@ class _RangeTestScreenState extends State<RangeTestScreen>
     if (bounds != null && !_saved) {
       _saved = true;
       final store = TrainerScope.of(context).store;
-      store.koroRange = '${bounds.lowMidi}-${bounds.highMidi}';
-      store.markVoiceDone();
-      // The measured range picks the practice register; nobody is asked
-      // for a voice group. Settings can still change it.
-      final part = suggestPart(bounds.lowMidi, bounds.highMidi);
-      if (part != null) store.voicePart = part.name;
       _finishedAt = store.now.toUtc();
       final score = _score = RangeScore.of(_ladder!);
-      if (score != null) {
-        store.addRangeScore(score.points);
+      final progressEligible = RangeScore.isProgressEligible(_ladder!);
+      if (progressEligible) {
+        store.koroRange = '${bounds.lowMidi}-${bounds.highMidi}';
+        store.markVoiceDone();
+        // The measured range picks the practice register; nobody is asked
+        // for a voice group. Settings can still change it.
+        final part = suggestPart(bounds.lowMidi, bounds.highMidi);
+        if (part != null) store.voicePart = part.name;
+      }
+      if (score != null && progressEligible) {
+        store.addRangeScore(
+          score.points,
+          lowMidi: bounds.lowMidi,
+          highMidi: bounds.highMidi,
+        );
         _rank = personalRank(score.points, store.rangeScores);
         _tests = store.rangeScores.length;
+        final id = newKoroRoundId();
+        unawaited(
+          recordKoroRound(
+            TrainerScope.read(context).history,
+            score.toResult(
+              ladder: _ladder!,
+              sessionId: id,
+              createdAt: _finishedAt!,
+            ),
+            attemptId: id,
+          ),
+        );
       }
-      store.save();
+      if (progressEligible) store.save();
     }
     setState(() => _stage = _Stage.result);
   }
@@ -486,20 +496,6 @@ class _RangeTestScreenState extends State<RangeTestScreen>
     }
   }
 
-  /// Which mascot clip, if any, matches the moment: it listens with the
-  /// singer while the piano plays, invites them on their turn, settles
-  /// calmly after a matched note and winces after a clear miss (nothing for
-  /// a wrong-octave or unmeasured take).
-  MascotState? _mascotState() => switch (_stage) {
-    _Stage.playing => MascotState.listening,
-    _Stage.listening => MascotState.yourTurn,
-    _Stage.feedback when _last?.judgement.match == RangeMatch.matched =>
-      MascotState.correct,
-    _Stage.feedback when _last?.judgement.match == RangeMatch.missed =>
-      MascotState.tryAgain,
-    _ => null,
-  };
-
   Widget _body() {
     final notation = TrainerScope.of(context).store.notation;
     String name(int midi) => PitchClass.midiName(midi, notation);
@@ -518,8 +514,8 @@ class _RangeTestScreenState extends State<RangeTestScreen>
               : null,
           title: tr('Ses aralığını bul', 'Find your range'),
           body: tr(
-            'Piyano bir nota çalar, sen de aynı notayı söylersin. Başla\'ya basınca hemen rahat bir "aa" söyle. Mikrofon gerekir.',
-            'The piano plays a note and you sing it back. After Start, sing an easy "aa" right away. A microphone is needed.',
+            'Başla\'ya basınca rahat bir "aa" söyle. Mikrofon gerekir.',
+            'After Start, sing an easy "aa". A microphone is needed.',
           ),
           footer: const _RangeIntroSteps(),
           button: tr('Başla', 'Start'),
@@ -548,6 +544,7 @@ class _RangeTestScreenState extends State<RangeTestScreen>
             key: const Key('range_orb'),
             phase: OrbPhase.listening,
             levelDb: _level,
+            style: OrbStyle.dots,
           ),
           title: tr('Dinliyorum…', 'Listening…'),
           body: tr(
@@ -573,8 +570,10 @@ class _RangeTestScreenState extends State<RangeTestScreen>
       case _Stage.listening:
       case _Stage.feedback:
       case _Stage.turn:
-        final mascot = mascotEnabled(context) ? _mascotState() : null;
-        final ladderView = _LadderView(
+        // RANGE-MASCOT-OFF: no mascot while measuring; it pulled the eye
+        // off the note lane (user decision 2026-11-24). Intro and result
+        // keep theirs.
+        return _LadderView(
           ladder: _ladder!,
           stage: _stage,
           last: _last,
@@ -587,29 +586,6 @@ class _RangeTestScreenState extends State<RangeTestScreen>
               ? () => setState(() => _skip = true)
               : null,
           skipping: _skip,
-        );
-        // Display only: the clip follows the stage and the judgement the
-        // ladder already made; it never feeds back into scoring. The Stack
-        // is always there so the ladder keeps its state between stages.
-        return Stack(
-          children: [
-            ladderView,
-            if (mascot != null)
-              Positioned(
-                top: 4,
-                right: 12,
-                child: IgnorePointer(
-                  child: MascotView(
-                    mascot,
-                    key: ValueKey(
-                      'mascot_${mascot.name}_${_ladder!.log.length}',
-                    ),
-                    size: 84,
-                    playClip: true,
-                  ),
-                ),
-              ),
-          ],
         );
       case _Stage.result:
         final bounds = _ladder?.bounds;
@@ -706,6 +682,18 @@ class _RangeTestScreenState extends State<RangeTestScreen>
                       ],
                     ),
                   ),
+                  // RANGE-INSIGHT: encouraging reference words, only for a
+                  // valid learner-microphone result (never mock/unverified).
+                  if (_score != null &&
+                      RangeScore.isProgressEligible(_ladder!)) ...[
+                    const SizedBox(height: 10),
+                    _InsightCard(
+                      insight: RangeInsight(
+                        semitones: bounds.semitones,
+                        matchedNotes: _ladder!.reached.length,
+                      ),
+                    ),
+                  ],
                   if (_score case final score?) ...[
                     const SizedBox(height: 10),
                     SoftButton(
@@ -734,6 +722,7 @@ class _RangeTestScreenState extends State<RangeTestScreen>
                   ],
                   if (_score case final score?) ...[
                     _ScoreCard(score: score, rank: _rank, tests: _tests),
+                    RangeLeaderboardCard(savedThisRun: _tests != null),
                     const SizedBox(height: 10),
                     if (ChoirScope.maybeOf(context) != null &&
                         (widget.measuredByMicrophone ??
@@ -841,6 +830,49 @@ class _RangeTestScreenState extends State<RangeTestScreen>
 /// is shown above and is not scored), the place among the learner's own
 /// earlier tests and the published reference band; the calculation is one
 /// tap away.
+class _InsightCard extends StatelessWidget {
+  const _InsightCard({required this.insight});
+  final RangeInsight insight;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      key: const Key('range_insight'),
+      radius: 18,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(insight.headline, style: TT.h3),
+          const SizedBox(height: 4),
+          Text(
+            insight.octaveLine,
+            style: TT.body.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 6),
+          Text(insight.comparison, style: TT.body),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Ic.trendingUp, size: 18, color: TC.koro),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  insight.growthLine,
+                  key: const Key('range_insight_growth'),
+                  style: TT.small.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(insight.disclaimer, style: TT.small.copyWith(color: TC.muted)),
+        ],
+      ),
+    );
+  }
+}
+
 class _ScoreCard extends StatelessWidget {
   const _ScoreCard({required this.score, this.rank, this.tests});
   final RangeScore score;
@@ -1115,7 +1147,7 @@ class _LadderView extends StatelessWidget {
             // up, and a timer counts the take. The chain returns after.
             child: TweenAnimationBuilder<double>(
               tween: Tween(end: stage == _Stage.listening ? 1 : 0),
-              duration: MediaQuery.disableAnimationsOf(context)
+              duration: ResoniaMotion.reduced(context)
                   ? Duration.zero
                   : const Duration(milliseconds: 550),
               curve: Curves.easeInOutCubic,
@@ -1145,7 +1177,7 @@ class _LadderView extends StatelessWidget {
                     Semantics(
                       liveRegion: true,
                       child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 280),
+                        duration: ResoniaMotion.medium,
                         transitionBuilder: (child, a) => FadeTransition(
                           opacity: a,
                           child: ScaleTransition(

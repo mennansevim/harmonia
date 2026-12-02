@@ -21,7 +21,7 @@ import '../ui/kit.dart';
 import '../ui/round_streak.dart';
 import '../prepare/mic_check_screen.dart';
 import 'mascot_picker_screen.dart';
-import 'membership_screen.dart';
+import 'premium_sheet.dart';
 import '../ui/mascot_characters.dart';
 import '../../domain/audio/mic_check.dart';
 import '../../domain/lang.dart';
@@ -93,7 +93,7 @@ class AppearanceButton extends StatelessWidget {
         key: const Key('toggle_appearance'),
         customBorder: const CircleBorder(),
         onTap: () {
-          tapHaptic();
+          tapHaptic(context);
           store
             ..darkMode = !dark
             ..save();
@@ -137,7 +137,7 @@ class ProfileButton extends StatelessWidget {
       key: const Key('open_settings'),
       customBorder: const CircleBorder(),
       onTap: () {
-        tapHaptic();
+        tapHaptic(context);
         Navigator.of(
           context,
         ).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
@@ -226,7 +226,7 @@ class SettingsTab extends StatelessWidget {
           tabHeader(
             tr('Senin düzenin', 'Your setup'),
             tr('Ayarlar', 'Settings'),
-            tr('Deneyimini özelleştir', 'Make it yours'),
+            '',
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
@@ -278,10 +278,6 @@ class SettingsTab extends StatelessWidget {
                     key: const Key('settings_mic_check'),
                     icon: Ic.mic,
                     title: tr('Mikrofon testi', 'Microphone check'),
-                    subtitle: tr(
-                      'Ses net mi, ortam gürültülü mü?',
-                      'Is your voice clear, is the room noisy?',
-                    ),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<MicCheckStatus?>(
                         builder: (_) => const MicCheckScreen(),
@@ -298,10 +294,6 @@ class SettingsTab extends StatelessWidget {
                   _Item(
                     icon: Ic.audioLines,
                     title: tr('Ses aralığım', 'My vocal range'),
-                    subtitle: tr(
-                      'Egzersizler sekmesindeki testle ölçülür',
-                      'Measured by the test in the Exercises tab',
-                    ),
                     value:
                         _rangeLabel(store) ?? tr('Ölçülmedi', 'Not measured'),
                   ),
@@ -507,10 +499,6 @@ class SettingsTab extends StatelessWidget {
                     key: const Key('ui_sounds_toggle'),
                     icon: Ic.music2,
                     title: tr('Arayüz sesleri', 'Interface sounds'),
-                    subtitle: tr(
-                      'Dokunuş ve geçişlerde kısa notalar',
-                      'Short notes on taps and transitions',
-                    ),
                     value: store.uiSounds,
                     onChanged: (v) => store
                       ..uiSounds = v
@@ -520,10 +508,6 @@ class SettingsTab extends StatelessWidget {
                     key: const Key('mascot_toggle'),
                     icon: Ic.sparkles,
                     title: tr('Maskotu göster', 'Show mascot'),
-                    subtitle: tr(
-                      'Derslerde ve geri bildirimlerde yardımcı karakteri gösterir.',
-                      'Shows the helper character in lessons and feedback.',
-                    ),
                     value: store.showMascot,
                     onChanged: (v) => store
                       ..showMascot = v
@@ -559,10 +543,6 @@ class SettingsTab extends StatelessWidget {
                   _Toggle(
                     icon: Ic.lightbulb,
                     title: tr('Cevap ipuçları', 'Answer hints'),
-                    subtitle: tr(
-                      'Kaçırınca seçtiğini doğru cevapla karşılaştır',
-                      'After a miss, compare your pick with the right answer',
-                    ),
                     value: store.hints,
                     onChanged: (v) => store
                       ..hints = v
@@ -592,10 +572,6 @@ class SettingsTab extends StatelessWidget {
                     key: const Key('settings_choir'),
                     icon: Ic.users,
                     title: tr('Koro modülü', 'Choir module'),
-                    subtitle: tr(
-                      'Ödev, eşlikli kayıt, şefin geri bildirimi',
-                      'Assignments, accompanied takes, conductor feedback',
-                    ),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => const ChoirTab(asTab: false),
@@ -606,16 +582,8 @@ class SettingsTab extends StatelessWidget {
                     key: const Key('settings_membership'),
                     icon: Ic.gem,
                     title: tr('Premium ve Plus', 'Premium and Plus'),
-                    subtitle: tr(
-                      'Bugün tüm çalışmalar ücretsiz',
-                      'All practice is free today',
-                    ),
                     value: tr('Yakında', 'Soon'),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const MembershipScreen(),
-                      ),
-                    ),
+                    onTap: () => openMembership(context, source: 'settings'),
                   ),
                 ]),
                 _Caption(tr('HAKKINDA', 'ABOUT')),

@@ -8,6 +8,7 @@ import '../../domain/audio/pitch_sequence_alignment.dart';
 import '../../domain/audio/recording_pitch_analyzer.dart';
 import '../../domain/audio/yin_pitch_frame_analyzer.dart';
 import '../../domain/lang.dart';
+import '../../trainer/ui/app_icons.dart';
 
 /// How one pitched frame relates to the reference note its candidate segment
 /// was aligned with. Display only: never a score, note result or success.
@@ -279,7 +280,7 @@ class _GhostRibbonViewState extends State<GhostRibbonView>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (ResoniaMotion.reduced(context)) {
       _draw.value = 1;
     } else if (_draw.value == 0 && !_draw.isAnimating) {
       _draw.forward();
@@ -293,7 +294,7 @@ class _GhostRibbonViewState extends State<GhostRibbonView>
   }
 
   void _replay() {
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (ResoniaMotion.reduced(context)) {
       _draw.value = 1;
     } else {
       _draw.forward(from: 0);
@@ -372,7 +373,7 @@ class _GhostRibbonViewState extends State<GhostRibbonView>
               child: TextButton.icon(
                 key: const Key('melody_ghost_replay'),
                 onPressed: _replay,
-                icon: const Icon(Icons.replay_rounded),
+                icon: const Icon(Ic.rotateCcw),
                 label: Text(tr('İzi yeniden çiz', 'Redraw the trace')),
               ),
             ),

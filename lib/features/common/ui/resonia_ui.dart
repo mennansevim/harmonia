@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../app/theme/resonia_theme.dart';
+import '../../../app/ui/pressable.dart';
 import '../../../domain/lang.dart';
+import '../../../trainer/ui/app_icons.dart';
 
 enum ChunkyTone { primary, success, neutral, record }
 
@@ -29,7 +31,7 @@ class ChunkyButton extends StatefulWidget {
 }
 
 class _ChunkyButtonState extends State<ChunkyButton> {
-  bool _down = false;
+  static const _depth = 4.0;
 
   @override
   Widget build(BuildContext context) {
@@ -63,69 +65,71 @@ class _ChunkyButtonState extends State<ChunkyButton> {
       ),
     };
     final disabledFill = scheme.onSurface.withValues(alpha: 0.08);
-    final depth = enabled && !_down ? 4.0 : 0.0;
-    final reduced = ResoniaMotion.reduced(context);
-    final body = AnimatedContainer(
-      duration: reduced ? Duration.zero : const Duration(milliseconds: 70),
-      curve: Curves.easeOut,
-      margin: EdgeInsets.only(top: 4 - depth),
-      constraints: const BoxConstraints(minHeight: 52, minWidth: 52),
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-      decoration: BoxDecoration(
-        color: enabled ? fill : disabledFill,
-        borderRadius: BorderRadius.circular(ResoniaRadius.button),
-        border: border == null || !enabled
-            ? null
-            : Border.all(color: border, width: 2),
-        boxShadow: depth == 0
-            ? null
-            : [BoxShadow(color: shadow, offset: Offset(0, depth))],
-      ),
-      child: Row(
-        mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          if (widget.icon != null) ...[
-            Icon(
-              widget.icon,
-              size: 22,
-              color: enabled ? ink : scheme.onSurface.withValues(alpha: .38),
-            ),
-            const SizedBox(width: ResoniaSpacing.sm),
-          ],
-          Flexible(
-            child: Text(
-              widget.label,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: enabled ? ink : scheme.onSurface.withValues(alpha: .38),
-                letterSpacing: 0.2,
-              ),
-            ),
+    // Sinking is a transform (see [Pressable]); the box never changes size,
+    // so nothing around the button moves while it is held. A disabled
+    // button rests flat, already sunk onto where its shadow would be.
+    Widget body(bool pressed) {
+      final depth = enabled && !pressed ? _depth : 0.0;
+      return Transform.translate(
+        offset: Offset(0, enabled ? 0 : _depth),
+        child: AnimatedContainer(
+          duration: ResoniaMotion.of(context, ResoniaMotion.press),
+          curve: ResoniaMotion.curve,
+          constraints: const BoxConstraints(minHeight: 52, minWidth: 52),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          decoration: BoxDecoration(
+            color: enabled ? fill : disabledFill,
+            borderRadius: BorderRadius.circular(ResoniaRadius.button),
+            border: border == null || !enabled
+                ? null
+                : Border.all(color: border, width: 2),
+            boxShadow: depth == 0
+                ? null
+                : [BoxShadow(color: shadow, offset: Offset(0, depth))],
           ),
-        ],
-      ),
-    );
+          child: Row(
+            mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (widget.icon != null) ...[
+                Icon(
+                  widget.icon,
+                  size: 22,
+                  color: enabled
+                      ? ink
+                      : scheme.onSurface.withValues(alpha: .38),
+                ),
+                const SizedBox(width: ResoniaSpacing.sm),
+              ],
+              Flexible(
+                child: Text(
+                  widget.label,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: enabled
+                        ? ink
+                        : scheme.onSurface.withValues(alpha: .38),
+                    letterSpacing: 0.2,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Semantics(
       button: true,
       enabled: enabled,
       label: widget.label,
       excludeSemantics: true,
       onTap: widget.onPressed,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: enabled ? (_) => setState(() => _down = true) : null,
-        onTapCancel: enabled ? () => setState(() => _down = false) : null,
-        onTapUp: enabled ? (_) => setState(() => _down = false) : null,
-        onTap: enabled
-            ? () {
-                if (ResoniaHapticsScope.enabled(context)) {
-                  HapticFeedback.lightImpact();
-                }
-                widget.onPressed!();
-              }
-            : null,
-        child: FocusableActionDetector(
+      child: Pressable(
+        onTap: widget.onPressed,
+        feel: PressFeel.sink,
+        sinkDepth: _depth,
+        builder: (context, pressed) => FocusableActionDetector(
           enabled: enabled,
           actions: {
             ActivateIntent: CallbackAction<ActivateIntent>(
@@ -135,7 +139,7 @@ class _ChunkyButtonState extends State<ChunkyButton> {
               },
             ),
           },
-          child: body,
+          child: body(pressed),
         ),
       ),
     );
@@ -186,13 +190,13 @@ class AnswerOption extends StatelessWidget {
         palette.mint,
         palette.mintSoft,
         results.correct,
-        Icons.check_circle_rounded,
+        Ic.circleCheckFilled,
       ),
       OptionState.wrong => (
         palette.coral,
         palette.coralSoft,
         results.incorrect,
-        Icons.cancel_rounded,
+        Ic.circleXFilled,
       ),
       OptionState.dimmed => (
         palette.line,
@@ -314,7 +318,7 @@ class FeedbackPanel extends StatelessWidget {
             child: Row(
               children: [
                 Icon(
-                  correct ? Icons.check_circle_rounded : Icons.info_rounded,
+                  correct ? Ic.circleCheckFilled : Ic.infoFilled,
                   color: ink,
                 ),
                 const SizedBox(width: ResoniaSpacing.sm),
@@ -534,7 +538,7 @@ class LessonScaffold extends StatelessWidget {
                     key: const Key('lesson_close'),
                     tooltip:
                         closeLabel ?? tr('Çalışmayı kapat', 'Close exercise'),
-                    icon: Icon(Icons.close_rounded, color: palette.muted),
+                    icon: Icon(Ic.x, color: palette.muted),
                     onPressed: () => Navigator.of(context).maybePop(),
                   ),
                   const SizedBox(width: ResoniaSpacing.xs),
@@ -721,11 +725,7 @@ class LevelPicker extends StatelessWidget {
                   ),
                   if (enabled) ...[
                     const SizedBox(width: 4),
-                    Icon(
-                      Icons.expand_more_rounded,
-                      size: 20,
-                      color: palette.muted,
-                    ),
+                    Icon(Ic.chevronDown, size: 20, color: palette.muted),
                   ],
                 ],
               ),

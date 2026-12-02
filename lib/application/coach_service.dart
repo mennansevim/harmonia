@@ -32,11 +32,18 @@ class CoachService {
   final CoachGateway? gateway;
   final Duration timeout;
 
+  /// AI replies already given this run, by caller key: the progress card
+  /// rebuilds often and the server allows only a few calls a day.
+  final Map<String, CoachMessage> _cache = {};
+
   Future<CoachMessage> explain(
     CoachInput input, {
     required String fallback,
     String locale = 'tr',
+    String? cacheKey,
   }) async {
+    final key = cacheKey == null ? null : '$locale|$cacheKey';
+    if (_cache[key] case final hit?) return hit;
     final g = gateway;
     if (g == null || !CoachReplyValidator.locales.contains(locale)) {
       return CoachMessage(text: fallback, source: CoachSource.fallback);
@@ -55,13 +62,30 @@ class CoachService {
           rejection: rejection,
         );
       }
-      return CoachMessage(
+      final message = CoachMessage(
         text: reply.summary,
         source: CoachSource.ai,
         nextExerciseId: reply.nextExerciseId,
       );
+      if (key != null) _cache[key] = message;
+      return message;
     } catch (_) {
       return CoachMessage(text: fallback, source: CoachSource.fallback);
     }
+  }
+}
+
+/// Asks [inner] only while [allowed] says yes (signed in, consent settled);
+/// otherwise throws and [CoachService] shows its own text. Minors waiting
+/// for a parent and accounts without a birth year never reach the model.
+class GatedCoachGateway implements CoachGateway {
+  GatedCoachGateway(this.inner, {required this.allowed});
+  final CoachGateway inner;
+  final bool Function() allowed;
+
+  @override
+  Future<Object?> complete(CoachInput input, {required String locale}) {
+    if (!allowed()) throw StateError('coach not allowed');
+    return inner.complete(input, locale: locale);
   }
 }

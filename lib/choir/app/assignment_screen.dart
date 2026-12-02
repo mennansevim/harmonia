@@ -209,10 +209,6 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
           const SizedBox(height: 20),
           FeedbackView(feedback: feedback),
         ],
-        if (pieceOpen(s)) ...[
-          const SizedBox(height: 20),
-          Text(text.workHint, style: TT.small.copyWith(height: 1.5)),
-        ],
         if (others.isNotEmpty) ...[
           Caption(text.caps(text.otherPieces)),
           for (final p in others)

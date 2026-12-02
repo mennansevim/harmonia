@@ -10,7 +10,7 @@ import '../models/measurement_provenance.dart';
 class CoachInput {
   CoachInput._(this.payload, this.allowedExerciseIds, this.measured);
 
-  static const promptVersion = 'coach-prompt-1';
+  static const promptVersion = 'coach-prompt-2';
   static const model = 'gpt-4o-mini';
 
   final Map<String, Object?> payload;
@@ -55,6 +55,36 @@ class CoachInput {
       r.isValid,
     );
   }
+
+  /// F4 progress card (ADR-047): the learner's weakest listening skill so
+  /// far, from tap answers only (first try, already over the evidence
+  /// floor). Same contract and rules as a single result; the model only
+  /// explains it and may point to one of [allowedExerciseIds].
+  static CoachInput progressSummary({
+    required String skill,
+    required int accuracy,
+    required int matched,
+    required int missed,
+    required Set<String> allowedExerciseIds,
+  }) => CoachInput._(
+    Map.unmodifiable({
+      'schemaVersion': 1,
+      'promptVersion': promptVersion,
+      'skill': skill,
+      'mode': 'progress_summary',
+      'measurementStatus': 'valid',
+      'scores': {
+        'timing': {'status': 'not_measured'},
+        'accuracy': {'status': 'measured', 'value': accuracy.clamp(0, 100)},
+        'memory': {'status': 'not_measured'},
+      },
+      'counts': {'matched': matched, 'missed': missed},
+      'errors': const <String>[],
+      'allowedNextExercises': allowedExerciseIds.toList()..sort(),
+    }),
+    Set.unmodifiable(allowedExerciseIds),
+    true,
+  );
 }
 
 enum CoachRejection {

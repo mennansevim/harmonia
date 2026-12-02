@@ -2,19 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>NSCameraUsageDescription</key>
-	<string>Vocalart, kameranızı yalnızca koro davetinin QR kodunu okuttuğunuzda kullanır; görüntü kaydedilmez.</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>Vocalart, yalnızca kaydı başlattığınızda sesinizi cihazınızda kaydedip dinletebilmek için mikrofonu kullanır.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
-	<key>CFBundleLocalizations</key>
-	<array>
-		<string>en</string>
-		<string>tr</string>
-	</array>
 	<key>CFBundleDisplayName</key>
 	<string>Vocalart</string>
 	<key>CFBundleExecutable</key>
@@ -23,6 +14,11 @@
 	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>tr</string>
+	</array>
 	<key>CFBundleName</key>
 	<string>Vocalart</string>
 	<key>CFBundlePackageType</key>
@@ -37,6 +33,10 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Vocalart, kameranızı yalnızca koro davetinin QR kodunu okuttuğunuzda kullanır; görüntü kaydedilmez.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Vocalart, yalnızca kaydı başlattığınızda sesinizi cihazınızda kaydedip dinletebilmek için mikrofonu kullanır.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

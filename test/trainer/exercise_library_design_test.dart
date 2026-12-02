@@ -37,26 +37,21 @@ void main() {
     return store;
   }
 
-  testWidgets('the hero names the next lesson; every path is a grid tile', (
+  testWidgets('the next lesson is named on its own path; no resume row', (
     tester,
   ) async {
     final store = await open(tester);
-    expect(find.byKey(const Key('lib_continue')), findsOneWidget);
-    expect(find.text('KALDIĞIN YER'), findsOneWidget);
+    // ENVATO-ADAPT-01: "pick up where you left" lives on Today only.
+    expect(find.byKey(const Key('lib_continue')), findsNothing);
+    expect(find.text('KALDIĞIN YER'), findsNothing);
     // Paths stay reachable by their keys (tour, tests, navigation).
     for (final kind in TrainerKind.values) {
       expect(find.byKey(Key('skill_${kind.id}')), findsOneWidget);
     }
+    expect(find.textContaining('Sıradaki:'), findsOneWidget);
     // No review is due on a fresh install: no review tile.
     expect(store.dueReview, isEmpty);
     expect(find.byKey(const Key('lib_review')), findsNothing);
-  });
-
-  testWidgets('the hero button opens the next lesson', (tester) async {
-    await open(tester);
-    await tester.tap(find.byKey(const Key('lib_continue_go')));
-    await settle(tester);
-    expect(find.byKey(const Key('lib_continue')), findsNothing);
   });
 
   testWidgets('due review cards show as a tile that opens the review', (

@@ -4,10 +4,12 @@ import '../../app/theme/resonia_theme.dart';
 import '../../domain/audio/pitch_analyzer.dart';
 import '../../domain/models/exercise.dart';
 import '../../domain/models/exercise_result.dart';
+import '../../domain/models/measurement_provenance.dart';
 import '../../domain/models/score_metric.dart';
 import '../../domain/scoring/pitch_exercise_scorer.dart';
 import '../../infrastructure/audio/mock/mock_pitch_analyzer.dart';
 import '../common/ui/resonia_ui.dart';
+import '../../trainer/ui/app_icons.dart';
 
 /// Developer-only result gallery: [MockPitchScenario] exercises deterministic
 /// feedback without opening a microphone, playing a reference or saving history.
@@ -256,11 +258,25 @@ class _FeedbackCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!result.provenance.source.isLearnerMeasurement &&
+        result.isValid &&
+        result.scores.overall.isMeasured &&
+        result.errors.isEmpty) {
+      return _StatusCard(
+        key: const Key('feedback_demo_match'),
+        color: context.resultColors.correct,
+        icon: Ic.flask,
+        title: 'Örnek eşleşti',
+        message:
+            'Bu simülasyon hedefe uyuyor; senin başarın veya gelişim kaydın değildir.',
+        scores: result.scores,
+      );
+    }
     if (result.isSuccess) {
       return _StatusCard(
         key: const Key('feedback_success'),
         color: context.resultColors.correct,
-        icon: Icons.check_circle,
+        icon: Ic.circleCheckFilled,
         title: 'Doğru!',
         message:
             'Bu örnekte nota doğru ve kararlı. Bu, senin sesinden alınmış bir sonuç değildir.',
@@ -286,7 +302,7 @@ class _FeedbackCard extends StatelessWidget {
           : primaryError.type == ExerciseErrorType.wrongOctave
           ? context.resultColors.wrongOctave
           : context.resultColors.nearMiss,
-      icon: Icons.info_outline,
+      icon: Ic.info,
       title: !result.isValid
           ? 'Ölçüm Alınamadı'
           : switch (primaryError.type) {

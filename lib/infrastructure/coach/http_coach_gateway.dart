@@ -13,6 +13,7 @@ class HttpCoachGateway implements CoachGateway {
   HttpCoachGateway({
     required this.functionsUrl,
     required this.accessToken,
+    this.apiKey,
     http.Client? client,
   }) : _client = client ?? http.Client();
 
@@ -21,6 +22,10 @@ class HttpCoachGateway implements CoachGateway {
 
   /// The signed-in session's token, or null when signed out.
   final Future<String?> Function() accessToken;
+
+  /// The project's publishable key, sent as `apikey` for the functions
+  /// gateway; null in tests.
+  final String? apiKey;
   final http.Client _client;
 
   @override
@@ -32,6 +37,7 @@ class HttpCoachGateway implements CoachGateway {
       headers: {
         'authorization': 'Bearer $token',
         'content-type': 'application/json',
+        'apikey': ?apiKey,
       },
       body: jsonEncode({'input': input.payload, 'locale': locale}),
     );

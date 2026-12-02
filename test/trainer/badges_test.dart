@@ -44,6 +44,8 @@ void main() {
       expect(by[PracticeBadge.streak3]!.progress, 3);
       expect(by[PracticeBadge.lesson1]!.earned, isFalse);
       expect(by[PracticeBadge.partSolo]!.earned, isFalse);
+      expect(by[PracticeBadge.days100]!.progress, 12);
+      expect(by[PracticeBadge.days100]!.earned, isFalse);
       // Earned first.
       final firstLocked = states.indexWhere((s) => !s.earned);
       expect(states.skip(firstLocked).every((s) => !s.earned), isTrue);

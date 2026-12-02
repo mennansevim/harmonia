@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme/resonia_theme.dart';
 import '../../domain/audio/rhythm_imitation.dart';
 import '../../domain/lang.dart';
+import '../../trainer/ui/app_icons.dart';
 
 /// One timeline entry placed on both lanes. Missed beats have no tap and
 /// extra taps have no reference.
@@ -121,7 +122,7 @@ class _TransientAlignmentViewState extends State<TransientAlignmentView>
   );
 
   bool _snapped = false;
-  bool get _still => MediaQuery.disableAnimationsOf(context);
+  bool get _still => ResoniaMotion.reduced(context);
 
   @override
   void didChangeDependencies() {
@@ -213,9 +214,7 @@ class _TransientAlignmentViewState extends State<TransientAlignmentView>
             child: TextButton.icon(
               key: const Key('rhythm_alignment_snap'),
               onPressed: _toggleSnap,
-              icon: Icon(
-                snapped ? Icons.undo_rounded : Icons.straighten_rounded,
-              ),
+              icon: Icon(snapped ? Ic.undo : Ic.ruler),
               label: Text(
                 snapped
                     ? tr('Kendi zamanlamamı göster', 'Show my timing')

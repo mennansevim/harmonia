@@ -107,16 +107,16 @@ void main() {
       _Sheet(
         boundary: first,
         children: [
-          Text('KART DESTESİ · TASARIM DİLİ', style: TT.crumb),
+          Text('VOCALART · MAVİ TASARIM DİLİ', style: TT.crumb),
           const SizedBox(height: 4),
           Text('Her ses bir kart', style: TT.h1),
           const _Head('1', 'Her rengin tek görevi'),
-          _Swatch(TC.primary, 'Mor', 'Marka, ana kart, birincil düğme'),
-          _Swatch(TC.sun, 'Sarı', 'Ekranın tek ana eylemi'),
+          _Swatch(TC.primary, 'Mavi', 'Marka, ana kart, birincil düğme'),
+          _Swatch(TC.sun, 'Mavi', 'Ekranın tek ana eylemi'),
           _Swatch(TC.orange, 'Turuncu', 'Yalnız tur ve ders ilerlemesi'),
           _Swatch(TC.green, 'Yeşil', 'Yalnız doğru, ölçüldü, tamam'),
           _Swatch(TC.coral, 'Mercan', 'Yalnız yanlış ve mikrofon'),
-          _Swatch(TC.canvas, 'Krem', 'Zemin; kartlar beyaz'),
+          _Swatch(TC.canvas, 'Gök', 'Zemin; kartlar beyaz'),
           const _Head('2', 'Kategori satırları (sırayla)'),
           Row(
             children: [
@@ -138,7 +138,7 @@ void main() {
           Text('Bölüm başlığı', style: TT.section),
           Text('Satır başlığı', style: TT.title),
           Text(
-            'Gövde: Inter 13. Ölçülen ve ölçülmeyen ayrı yazılır.',
+            'Gövde: Inter 15. Ölçülen ve ölçülmeyen ayrı yazılır.',
             style: TT.body,
           ),
           Text('KÜÇÜK BAŞLIK · MANROPE', style: TT.caps),

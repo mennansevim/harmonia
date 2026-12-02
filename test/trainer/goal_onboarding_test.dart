@@ -9,7 +9,8 @@ import 'package:resonia/trainer/onboarding/onboarding_flow.dart';
 import 'package:resonia/trainer/state/trainer_store.dart';
 import 'package:resonia/trainer/ui/kit.dart';
 
-import 'trainer_app_test.dart' show app, memoryStore, settle, tapKey;
+import 'trainer_app_test.dart'
+    show app, memoryStore, passWelcomeWords, settle, tapKey;
 
 /// Texts of the steps that moved out of onboarding.
 const _movedOut = [
@@ -214,6 +215,7 @@ void main() {
     await store.load();
     await tester.pumpWidget(app(store));
     await settle(tester);
+    await passWelcomeWords(tester);
     expect(find.text('Kulağını ve sesini her gün geliştir'), findsOneWidget);
     await tapKey(tester, 'get_started');
     await tapKey(tester, 'ob_continue'); // Name is optional.
@@ -279,6 +281,34 @@ void main() {
     expect(find.byKey(const Key('route_breath')), findsOneWidget);
     expect(find.byKey(const Key('route_lesson')), findsOneWidget);
     expect(find.byKey(const Key('route_voice')), findsOneWidget);
+  });
+
+  testWidgets('the minutes detail follows the pick from the real rules', (
+    tester,
+  ) async {
+    // ONBOARD-ARC-02: left of the wheel, what the length sets.
+    final store = memoryStore();
+    await store.load();
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+    await tapKey(tester, 'get_started');
+    await tapKey(tester, 'ob_continue'); // Name is optional.
+    await tapKey(tester, 'goal_ear');
+    await tapKey(tester, 'ob_continue');
+    await tapKey(tester, 'level_beginner');
+    await tapKey(tester, 'ob_continue');
+    expect(find.text('Düzenli pratik'), findsOneWidget);
+    expect(find.text('50 XP'), findsOneWidget);
+    expect(find.text('70 dk'), findsOneWidget);
+    expect(find.text('Ek pratik'), findsNothing);
+
+    await tapKey(tester, 'minutes_15');
+    await settle(tester);
+    expect(store.dailyMinutes, 15);
+    expect(find.text('Derin çalışma'), findsOneWidget);
+    expect(find.text('80 XP'), findsOneWidget);
+    expect(find.text('105 dk'), findsOneWidget);
+    expect(find.text('Ek pratik'), findsOneWidget, reason: 'deep session');
   });
 
   testWidgets('back from minutes keeps the picked goal', (tester) async {
@@ -439,27 +469,15 @@ void main() {
     expect(find.text('Sesin net geliyor mu?'), findsNothing);
   });
 
-  testWidgets('the ready screen opens the range hook before asking for mic', (
+  testWidgets('the ready screen offers one next step, no mic hook', (
     tester,
   ) async {
-    final store = await _onboard(tester, 'voice');
-    expect(find.byKey(const Key('ob_range')), findsOneWidget);
+    await _onboard(tester, 'voice');
+    expect(find.byKey(const Key('ob_range')), findsNothing);
+    expect(find.byKey(const Key('ob_placement')), findsNothing);
+    expect(find.byKey(const Key('today_session_begin')), findsOneWidget);
+    expect(find.text('Ana sayfaya git'), findsOneWidget);
     expect(find.text('Mikrofon izni gerekli'), findsNothing);
-
-    await tapKey(tester, 'ob_range');
-    await settle(tester);
-
-    expect(store.onboardingDone, isTrue);
-    expect(store.setupDone, isTrue);
-    expect(store.koroRange, isNull);
-    expect(find.text('Ses aralığını bul'), findsOneWidget);
-    expect(find.text('Başla'), findsOneWidget);
-    expect(find.text('Mikrofon izni gerekli'), findsNothing);
-
-    Navigator.of(tester.element(find.byType(Scaffold).last)).pop();
-    await settle(tester);
-    expect(find.byKey(const Key('today_begin')), findsOneWidget);
-    expect(store.koroRange, isNull);
   });
 
   testWidgets('a legacy finished save keeps its route and is not nagged', (

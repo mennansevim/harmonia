@@ -123,3 +123,32 @@ Deno.test("a model failure is a 502, with no detail leaked", async () => {
   assertEquals(res.status, 502);
   assert(!(await res.text()).includes("sk-123"));
 });
+
+Deno.test("the progress card summary passes the same contract", async () => {
+  const progress = {
+    schemaVersion: 1,
+    promptVersion,
+    skill: "interval",
+    mode: "progress_summary",
+    measurementStatus: "valid",
+    scores: {
+      timing: { status: "not_measured" },
+      accuracy: { status: "measured", value: 60 },
+      memory: { status: "not_measured" },
+    },
+    counts: { matched: 6, missed: 4 },
+    errors: [],
+    allowedNextExercises: ["chord", "interval", "pitch"],
+  };
+  const { d } = deps({
+    complete: () =>
+      Promise.resolve({
+        schemaVersion: 1,
+        summary: "Aralıklarda dörtlü ile beşliyi yan yana dinleyerek çalış.",
+        nextExerciseId: "interval",
+      }),
+  });
+  const res = await createCoachHandler(d)(post({ input: progress, locale: "tr" }));
+  assertEquals(res.status, 200);
+  assertEquals((await res.json()).reply.nextExerciseId, "interval");
+});

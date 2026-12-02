@@ -14,6 +14,7 @@ import '../history/history_screen.dart';
 import '../onboarding/goal_selection_screen.dart';
 import 'data_transfer_screen.dart';
 import 'reminder_settings_card.dart';
+import '../../trainer/ui/app_icons.dart';
 
 /// Settings, help, privacy, subscription and account — all describing only
 /// what exists today. No purchase, account or upload flow is implemented.
@@ -332,7 +333,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onPressed: _deleting || controller.saving
                       ? null
                       : () => _confirmDelete(context),
-                  icon: Icons.delete_outline,
+                  icon: Ic.trash2,
                   label: 'Bu cihazdaki profili sil',
                 ),
                 if (_deleting)

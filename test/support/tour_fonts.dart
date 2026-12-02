@@ -30,12 +30,11 @@ Future<void> loadTourFonts() async {
     'assets/fonts/Lora-SemiBold.ttf',
   ]);
   final packages = File('.dart_tool/package_config.json').readAsStringSync();
-  final lucide = RegExp(
-    r'"rootUri":\s*"(file:[^"]*lucide_icons_flutter[^"]*)"',
+  final tabler = RegExp(
+    r'"rootUri":\s*"(file:[^"]*flutter_tabler_icons[^"]*)"',
   ).firstMatch(packages)!;
-  await load('packages/lucide_icons_flutter/Lucide300', [
-    '${Uri.parse(lucide[1]!).toFilePath()}/assets/build_font/'
-        'LucideVariable-w300.ttf',
+  await load('packages/flutter_tabler_icons/tabler-icons', [
+    '${Uri.parse(tabler[1]!).toFilePath()}/assets/fonts/tabler-icons.ttf',
   ]);
   await load('MaterialIcons', [
     '$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',

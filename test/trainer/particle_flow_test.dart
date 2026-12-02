@@ -27,6 +27,36 @@ void main() {
     });
   });
 
+  group('liveMarkerPresence', () {
+    double p({
+      bool listening = true,
+      bool pitch = true,
+      required double age,
+      double level = 0.5,
+    }) => liveMarkerPresence(
+      listening: listening,
+      hasPitch: pitch,
+      pitchAge: age,
+      level: level,
+    );
+
+    test('a fresh estimate shows the marker fully', () {
+      expect(p(age: 0.05), 1);
+    });
+
+    test('a short unpitched gap dims the marker instead of hiding it', () {
+      expect(p(age: 0.2), inExclusiveRange(0, 1));
+      expect(p(age: 0.3), inExclusiveRange(0, 1));
+    });
+
+    test('a long gap, silence or a stopped take hides it', () {
+      expect(p(age: 0.5), 0);
+      expect(p(age: 0.05, level: 0.01), 0);
+      expect(p(age: 0.05, pitch: false), 0);
+      expect(p(age: 0.05, listening: false), 0);
+    });
+  });
+
   test('purple off the note, soft green on it, blended between', () {
     expect(flowColor(0), TC.primaryFill);
     expect(flowColor(1), TC.teal);

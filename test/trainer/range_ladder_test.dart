@@ -10,6 +10,9 @@ import 'package:resonia/application/practice_reminder.dart';
 import 'package:resonia/application/research_log.dart';
 import 'package:resonia/application/result_history.dart';
 import 'package:resonia/choir/data/choir_store.dart';
+import 'package:resonia/domain/models/exercise.dart';
+import 'package:resonia/domain/models/measurement_provenance.dart';
+import 'package:resonia/domain/models/score_metric.dart';
 import 'package:resonia/infrastructure/audio/orphan_audio_cleaner.dart';
 import 'package:resonia/trainer/app/trainer_app.dart';
 import 'package:resonia/trainer/audio/piano_notes.dart';
@@ -24,9 +27,16 @@ import 'package:resonia/trainer/state/trainer_store.dart';
 /// Sings whatever the voice can reach: [low]..[high] in tune, everything
 /// else an octave off (the classic wrong-octave answer).
 class _Singer implements RangeProbe {
-  _Singer(this.low, this.high);
+  _Singer(
+    this.low,
+    this.high, {
+    this.source = MeasurementSource.unverified,
+    this.analyzerVersion = 'unknown',
+  });
   final int low;
   final int high;
+  final MeasurementSource source;
+  final String analyzerVersion;
   int? playing;
   int? comfortMidi = 57;
   final played = <int>[];
@@ -36,18 +46,30 @@ class _Singer implements RangeProbe {
   @override
   Stream<double> get levelDb => const Stream.empty();
   @override
-  Future<RangeTake> record(Duration duration) async {
+  Future<RangeTake> record(Duration duration, {double? targetHz}) async {
     final comfort = comfortMidi;
     if (comfort != null) {
       comfortMidi = null;
-      return RangeTake.pitch(midiToHz(comfort));
+      return RangeTake.pitch(
+        midiToHz(comfort),
+        source: source,
+        analyzerVersion: analyzerVersion,
+      );
     }
     final target = playing!;
     if (target >= low && target <= high) {
-      return RangeTake.pitch(midiToHz(target) * 1.01);
+      return RangeTake.pitch(
+        midiToHz(target) * 1.01,
+        source: source,
+        analyzerVersion: analyzerVersion,
+      );
     }
     final octave = target > high ? -12 : 12;
-    return RangeTake.pitch(midiToHz(target + octave));
+    return RangeTake.pitch(
+      midiToHz(target + octave),
+      source: source,
+      analyzerVersion: analyzerVersion,
+    );
   }
 
   @override
@@ -76,6 +98,7 @@ class _Bundle extends CachingAssetBundle {
 Future<TrainerStore> _pumpHome(
   WidgetTester tester, {
   ResearchLog? research,
+  ResultHistoryRepository? history,
 }) async {
   final store = TrainerStore(
     MemoryTrainerPersistence(null),
@@ -93,7 +116,7 @@ Future<TrainerStore> _pumpHome(
         preferences: InMemoryPracticePreferences(),
         platform: const UnavailablePracticeReminderPlatform(),
       ),
-      history: InMemoryResultHistory(),
+      history: history ?? InMemoryResultHistory(),
       choir: ChoirStore(
         persistence: MemoryChoirPersistence(),
         mediaRoot: () async => Directory.systemTemp,
@@ -231,8 +254,17 @@ void main() {
     final research = ResearchLog(MemoryResearchPersistence());
     await research.load();
     await research.setConsent(true);
-    final store = await _pumpHome(tester, research: research);
-    final singer = _Singer(53, 69);
+    final history = InMemoryResultHistory();
+    final store = await _pumpHome(tester, research: research, history: history);
+    // Fake transport, explicit learner-source contract. This is not device
+    // accuracy evidence; it only verifies that microphone-tagged takes may
+    // enter local progress.
+    final singer = _Singer(
+      53,
+      69,
+      source: MeasurementSource.microphone,
+      analyzerVersion: 'fake-range-1',
+    );
     Navigator.of(tester.element(find.byType(HomeShell))).push(
       MaterialPageRoute<void>(
         builder: (_) => RangeTestScreen(
@@ -265,6 +297,25 @@ void main() {
     // (83−60)/40·100 = 57.5, all on the first try:
     // 0.625·57.5 + 0.375·100 = 73. The 16-semitone width is not scored.
     expect(store.rangeScores, [73]);
+    // RANGE-LEADER: the device board keeps the reached notes only; the
+    // octave-off takes above A4 never become the top note or a medal.
+    expect(store.rangeTests, hasLength(1));
+    expect(store.rangeTests.single.lowMidi, 53);
+    expect(store.rangeTests.single.highMidi, 69);
+    expect(store.rangeTests.single.points, 73);
+    await tester.runAsync(() async {
+      await Future<void>.delayed(Duration.zero);
+    });
+    final shared = await history.load();
+    expect(shared, hasLength(1));
+    final sharedResult = shared.single.result;
+    expect(sharedResult.skill, Skill.range);
+    expect(sharedResult.scores.overall.status, ScoreMetricStatus.notMeasured);
+    expect(sharedResult.scores.accuracy.value, closeTo(73.08, 0.01));
+    expect(sharedResult.provenance.source, MeasurementSource.microphone);
+    expect(sharedResult.provenance.analyzerVersion, 'fake-range-1');
+    expect(sharedResult.measurements['deviceAccuracyVerified'], isFalse);
+    expect(sharedResult.isSuccess, isFalse);
     // A scripted probe is not the microphone, and this learner is in no
     // choir: nothing to share (STRAT-03 Faz 3.3).
     expect(find.byKey(const Key('range_share_card')), findsNothing);
@@ -274,8 +325,27 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('73'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('range_score_points'))).data,
+      '73',
+    );
     expect(find.text('İlk ölçümün'), findsOneWidget);
+    // RANGE-INSIGHT: a learner-microphone result gets the reference words
+    // (16 semitones: the typical untrained adult band) and a labelled growth estimate,
+    // between the dial and the score.
+    expect(
+      find.byKey(const Key('range_insight'), skipOffstage: false),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Yaklaşık 1.3 oktavlık bir sesin var.', skipOffstage: false),
+      findsOneWidget,
+    );
+    expect(find.text('Harika bir sonuç!', skipOffstage: false), findsOneWidget);
+    expect(
+      find.byKey(const Key('range_insight_growth'), skipOffstage: false),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('range_score_note')), findsOneWidget);
     expect(find.text('Genişlik'), findsNothing);
     expect(
@@ -340,6 +410,8 @@ void main() {
       120,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(find.byKey(const Key('range_score_info')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('range_score_info')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('range_score_explain')), findsOneWidget);
@@ -351,7 +423,7 @@ void main() {
   });
 
   testWidgets('the skip ends going up and the run can finish', (tester) async {
-    await _pumpHome(tester);
+    final store = await _pumpHome(tester);
     final singer = _Singer(40, 90)..comfortMidi = null;
     // Holds a reference note so the skip lands while it is playing.
     Completer<void>? hold;
@@ -395,6 +467,17 @@ void main() {
     await release();
     expect(find.byKey(const Key('range_result')), findsOneWidget);
     expect(find.text('Sol3 – La3'), findsOneWidget);
+    // An unverified (scripted) run is not learner evidence: it never enters
+    // the leaderboard or wins a place (RANGE-LEADER).
+    expect(store.rangeTests, isEmpty);
+    expect(find.byKey(const Key('range_leaderboard_card')), findsNothing);
+    // Nor does it get the reference comparison (no mock/unverified praise).
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -1200));
+    await tester.pump();
+    expect(
+      find.byKey(const Key('range_insight'), skipOffstage: false),
+      findsNothing,
+    );
   });
 
   testWidgets('the singer gets a clear cue, a timer and the chain after', (
@@ -449,7 +532,7 @@ class _HeldSinger implements RangeProbe {
   @override
   Stream<double> get levelDb => const Stream.empty();
   @override
-  Future<RangeTake> record(Duration duration) async {
+  Future<RangeTake> record(Duration duration, {double? targetHz}) async {
     await _hold.future;
     return RangeTake.pitch(midiToHz(57));
   }

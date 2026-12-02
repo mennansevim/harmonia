@@ -15,20 +15,7 @@
                     </layoutGuides>
                     <view key="view" contentMode="scaleToFill" id="Ze5-6b-2t3">
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-                        <subviews>
-                            <!-- The guide bird, centred at 200 pt: the Flutter splash starts its hello clip on the same spot (DESIGN-25). -->
-                            <imageView userInteractionEnabled="NO" contentMode="scaleAspectFit" image="LaunchImage" translatesAutoresizingMaskIntoConstraints="NO" id="MSC-IM-BRD">
-                                <constraints>
-                                    <constraint firstAttribute="width" constant="200" id="MSC-IM-WID"/>
-                                    <constraint firstAttribute="height" constant="200" id="MSC-IM-HGT"/>
-                                </constraints>
-                            </imageView>
-                        </subviews>
                         <color key="backgroundColor" name="LaunchBackground"/>
-                        <constraints>
-                            <constraint firstItem="MSC-IM-BRD" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="MSC-IM-CTX"/>
-                            <constraint firstItem="MSC-IM-BRD" firstAttribute="centerY" secondItem="Ze5-6b-2t3" secondAttribute="centerY" id="MSC-IM-CTY"/>
-                        </constraints>
                     </view>
                 </viewController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="iYj-Kq-Ea1" userLabel="First Responder" sceneMemberID="firstResponder"/>
@@ -37,7 +24,6 @@
         </scene>
     </scenes>
     <resources>
-        <image name="LaunchImage" width="200" height="200"/>
         <namedColor name="LaunchBackground">
             <color red="0.9607843137254902" green="0.9764705882352941" blue="0.9882352941176471" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
         </namedColor>

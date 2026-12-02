@@ -509,6 +509,10 @@ void main() {
       await tester.tap(find.byKey(const Key('choir_tab_work')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('work_a1')), findsOneWidget);
+      // The mode switch lives on the choir's first tab only.
+      expect(find.byKey(const Key('mode_voice')), findsNothing);
+      await tester.tap(find.byKey(const Key('choir_tab_home')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('mode_voice')));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(

@@ -51,11 +51,13 @@ class _Player implements ReferenceClipPlayer {
   final calls = <String>[];
   List<int>? bytes;
   Completer<void> completion = Completer<void>();
+  Completer<void>? playGate;
 
   @override
   Future<PlaybackHandle> playWav(List<int> wavBytes) async {
     calls.add('play');
     bytes = List.of(wavBytes);
+    await playGate?.future;
     return PlaybackHandle(completion.future);
   }
 
@@ -347,7 +349,96 @@ void main() {
     session.dispose();
   });
 
-  test('the last take plays back from memory until the next attempt', () async {
+  for (final interrupted in [false, true]) {
+    test(
+      'pending take stays stopped after ${interrupted ? 'route change' : 'cancel'}',
+      () async {
+        final backend = FakeRoutedAudioLabBackend();
+        final player = _Player();
+        final target = TrainerPitchSingTarget.forNode(
+          node: _pitchNode(),
+          itemId: '4',
+          register: Register.medium,
+        );
+        final session = TrainerPitchSingSession(
+          target: target,
+          capture: backend,
+          referencePlayer: player,
+          worker: FakeRecordingPitchWorker(),
+          calibrationDuration: const Duration(milliseconds: 1),
+          responseDelay: const Duration(milliseconds: 1),
+          responseWindow: const Duration(milliseconds: 5),
+        );
+        backend.nextClip(_noise(2));
+        await session.calibrate();
+        expect(session.canListenBack, isFalse, reason: 'room noise is no take');
+
+        backend.nextClip(_answer(target.frequencyHz));
+        final run = session.startAttempt();
+        await _settle(5);
+        player.completion.complete();
+        await run;
+        expect(session.canListenBack, isTrue);
+
+        player.calls.clear();
+        player.completion = Completer<void>();
+        await session.listenBack();
+        expect(player.calls, ['play']);
+        final wav = Pcm16Wav.decode(Uint8List.fromList(player.bytes!));
+        expect(wav.samples, isNotEmpty);
+
+        // A new attempt stops the playback before anything else and drops the
+        // old take, so the microphone never hears it.
+        backend.nextClip(_answer(target.frequencyHz));
+        final again = session.startAttempt();
+        expect(session.canListenBack, isFalse);
+        await _settle(5);
+        expect(player.calls[1], 'stop');
+        player.completion.complete();
+        await again;
+        expect(session.canListenBack, isTrue);
+
+        // Listen-back once, then the second attempt's reference; closed: none.
+        expect(player.calls.where((c) => c == 'play').length, 2);
+
+        // A queued new turn must not start after cancellation, even when the
+        // previous take's player command had not returned yet.
+        player.calls.clear();
+        final gate = player.playGate = Completer<void>();
+        final replay = session.listenBack();
+        await _settle(0);
+        expect(player.calls, ['play']);
+        backend.calls.clear();
+        final pending = session.startAttempt();
+        final Future<void> cancel;
+        if (interrupted) {
+          backend.events.add(AudioLabInterruption.routeChanged);
+          cancel = Future<void>.value();
+        } else {
+          cancel = session.cancel();
+        }
+        try {
+          await _settle(0);
+          expect(player.calls, ['play']);
+          expect(session.canListenBack, isFalse);
+          expect(backend.calls, isNot(contains('start')));
+        } finally {
+          gate.complete();
+        }
+        await Future.wait([replay, pending, cancel]);
+        expect(player.calls.where((c) => c == 'play'), hasLength(1));
+        expect(backend.calls, isNot(contains('start')));
+        expect(session.canListenBack, isFalse);
+        expect(session.canStart, isTrue);
+
+        await session.close();
+        await session.listenBack();
+        expect(player.calls.where((c) => c == 'play'), hasLength(1));
+      },
+    );
+  }
+
+  test('route interruption stops replay and revokes the saved take', () async {
     final backend = FakeRoutedAudioLabBackend();
     final player = _Player();
     final target = TrainerPitchSingTarget.forNode(
@@ -364,39 +455,84 @@ void main() {
       responseDelay: const Duration(milliseconds: 1),
       responseWindow: const Duration(milliseconds: 5),
     );
+    addTearDown(() async {
+      await session.close();
+      session.dispose();
+    });
     backend.nextClip(_noise(2));
     await session.calibrate();
-    expect(session.canListenBack, isFalse, reason: 'room noise is no take');
-
     backend.nextClip(_answer(target.frequencyHz));
-    final run = session.startAttempt();
+    final attempt = session.startAttempt();
     await _settle(5);
     player.completion.complete();
-    await run;
-    expect(session.canListenBack, isTrue);
-
+    await attempt;
     player.calls.clear();
     player.completion = Completer<void>();
     await session.listenBack();
-    expect(player.calls, ['play']);
-    final wav = Pcm16Wav.decode(Uint8List.fromList(player.bytes!));
-    expect(wav.samples, isNotEmpty);
-
-    // A new attempt stops the playback before anything else and drops the
-    // old take, so the microphone never hears it.
-    backend.nextClip(_answer(target.frequencyHz));
-    final again = session.startAttempt();
-    expect(session.canListenBack, isFalse);
-    await _settle(5);
-    expect(player.calls[1], 'stop');
-    player.completion.complete();
-    await again;
-    expect(session.canListenBack, isTrue);
-
-    await session.close();
+    backend.calls.clear();
+    backend.events.add(AudioLabInterruption.audioFocusLost);
     expect(session.canListenBack, isFalse);
     await session.listenBack();
-    // Listen-back once, then the second attempt's reference; closed: none.
-    expect(player.calls.where((c) => c == 'play').length, 2);
+    await _settle(0);
+    expect(player.calls, ['play', 'stop']);
+    expect(player.completion.isCompleted, isFalse);
+    expect(backend.calls, isEmpty);
+    expect(session.diagnosticOutcome?.evidence, isNotNull);
+  });
+
+  test('route interruption during PCM read leaves no replay take', () async {
+    final backend = FakeRoutedAudioLabBackend();
+    final player = _Player();
+    final target = TrainerPitchSingTarget.forNode(
+      node: _pitchNode(),
+      itemId: '4',
+      register: Register.medium,
+    );
+    final worker = FakeRecordingPitchWorker();
+    final session = TrainerPitchSingSession(
+      target: target,
+      capture: backend,
+      referencePlayer: player,
+      worker: worker,
+      calibrationDuration: const Duration(milliseconds: 1),
+      responseDelay: const Duration(milliseconds: 1),
+      responseWindow: const Duration(milliseconds: 5),
+    );
+    addTearDown(() async {
+      await session.close();
+      session.dispose();
+    });
+    backend.nextClip(_noise(2));
+    await session.calibrate();
+    backend.calls.clear();
+    final samples = _answer(target.frequencyHz);
+    backend.nextClip(samples);
+    final gate = backend.readGate = Completer<CapturedAudioSamples>();
+    final attempt = session.startAttempt();
+    await _settle(5);
+    player.completion.complete();
+    await _settle();
+    try {
+      expect(backend.calls, contains('read'));
+      backend.events.add(AudioLabInterruption.routeChanged);
+    } finally {
+      gate.complete(
+        CapturedAudioSamples(
+          sampleRateHz: 16000,
+          samples: samples,
+          source: MeasurementSource.mock,
+        ),
+      );
+    }
+    await attempt;
+    await _settle(0);
+    expect(
+      session.diagnosticOutcome?.retryReason,
+      SessionRetryReason.interrupted,
+    );
+    expect(worker.calls, 0);
+    expect(session.canListenBack, isFalse);
+    await session.listenBack();
+    expect(player.calls.where((c) => c == 'play'), hasLength(1));
   });
 }
