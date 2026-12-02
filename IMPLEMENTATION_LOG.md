@@ -1,5 +1,22 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-02 — Sentry.framework minos 100 düzeltmesi, IPA 1.0.45+45
+
+Kullanıcı: "Evet, düzelt".
+
+- Tespit: IPA'daki `Frameworks/Sentry.framework/Sentry` 49 KB, sembolsüz, yalnız
+  libSystem; Runner/App/Flutter/objective_c hiçbiri ona bağlanmıyor. Kaynak:
+  `sentry-apple-binaries` 9.35.0 `Sentry-Static` xcframework'ü
+  (Info.plist MinimumOSVersion 100.0).
+- `project.pbxproj`: "Drop Sentry Static Stub" PBXShellScriptBuildPhase
+  (Thin Binary'den sonra; otool ile bağlayan yoksa kabuğu siler).
+- `ios/Runner/PrivacyInfo.xcprivacy`: Sentry'nin PerformanceData,
+  OtherDiagnosticData (bağlantısız) ve UserDefaults CA92.1, SystemBootTime
+  35F9.1 beyanları uygulama manifestine eklendi (kabukla birlikte gidiyordu).
+- `verify_ios_ipa.py`: `EXPECTED_COLLECTED_DATA` (3 tanılama + 5 hesap),
+  `EXPECTED_ACCESSED_APIS`; test yardımcısı bunları kullanıyor. 17 test geçti.
+- Sürüm 1.0.45+45. IPA doğrulaması passed; simülatör açılışı sorunsuz.
+
 ## 2026-12-02 — verify_ios_ipa.py Sentry gizlilik beyanı
 
 Kullanıcı: "Betiği beyana uydur".

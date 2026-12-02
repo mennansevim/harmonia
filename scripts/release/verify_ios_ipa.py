@@ -37,10 +37,14 @@ def _collected(kind: str, linked: bool = True) -> dict:
 
 
 # The online choir (ADR-041) keeps these on the server, linked to the
-# account, for app functionality only. Crash reports (Sentry, cf39ff8) are
-# declared by the app too, not linked to the account. Order as in
+# account, for app functionality only. Sentry (cf39ff8) is linked statically,
+# so its crash/performance/diagnostic data is declared by the app, not linked
+# to the account. Order as in
 # ios/Runner/PrivacyInfo.xcprivacy.
-EXPECTED_COLLECTED_DATA = [_collected("CrashData", linked=False)] + [
+EXPECTED_COLLECTED_DATA = [
+    _collected(kind, linked=False)
+    for kind in ("CrashData", "PerformanceData", "OtherDiagnosticData")
+] + [
     _collected(kind)
     for kind in ("EmailAddress", "Name", "UserID", "AudioData", "OtherUserContent")
 ]
@@ -51,6 +55,22 @@ SENTRY_MANIFEST_SUFFIX = "/Frameworks/Sentry.framework/PrivacyInfo.xcprivacy"
 SENTRY_COLLECTED_DATA = [
     _collected(kind, linked=False)
     for kind in ("CrashData", "PerformanceData", "OtherDiagnosticData")
+]
+# The app's required-reason APIs: its own FileTimestamp, plus statically
+# linked Sentry's UserDefaults and SystemBootTime.
+EXPECTED_ACCESSED_APIS = [
+    {
+        "NSPrivacyAccessedAPIType": FILE_TIMESTAMP_API,
+        "NSPrivacyAccessedAPITypeReasons": [FILE_TIMESTAMP_REASON],
+    },
+    {
+        "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+        "NSPrivacyAccessedAPITypeReasons": ["CA92.1"],
+    },
+    {
+        "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategorySystemBootTime",
+        "NSPrivacyAccessedAPITypeReasons": ["35F9.1"],
+    },
 ]
 MICROPHONE_DESCRIPTIONS = {
     "en": (
@@ -122,12 +142,7 @@ def verify_app_privacy_manifest(archive: zipfile.ZipFile, app_root: str) -> None
     if manifest.get("NSPrivacyCollectedDataTypes") != EXPECTED_COLLECTED_DATA:
         raise VerificationError("privacy manifest veri toplama beyanini ihlal ediyor")
     accessed = manifest.get("NSPrivacyAccessedAPITypes")
-    expected_accessed = [
-        {
-            "NSPrivacyAccessedAPIType": FILE_TIMESTAMP_API,
-            "NSPrivacyAccessedAPITypeReasons": [FILE_TIMESTAMP_REASON],
-        }
-    ]
+    expected_accessed = EXPECTED_ACCESSED_APIS
     if accessed != expected_accessed:
         raise VerificationError("privacy manifest FileTimestamp/C617.1 sozlesmesi bozuk")
 

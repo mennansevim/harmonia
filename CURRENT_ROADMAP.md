@@ -1,5 +1,19 @@
 # Resonia — Current Roadmap
 
+**2026-12-02 — Sentry iOS 100 düzeltmesi + IPA 1.0.45+45:** Neden:
+`sentry_flutter` SPM ile `Sentry-Static` (statik) bağlanıyor, ama Xcode
+xcframework'ün `Sentry.framework` kabuğunu da gömüyordu (49 KB, yalnız
+libSystem'e bağlı, kod yok; `MinimumOSVersion`/`minos` 100.0 — Sentry'nin
+statik dağıtımının bilinçli işareti). Hiçbir ikili ona bağlanmıyor. Çözüm:
+Runner'a "Drop Sentry Static Stub" derleme adımı (yalnız hiçbir ikili
+`Sentry.framework/Sentry`'ye bağlanmıyorsa kabuğu siler). Sentry'nin beyanları
+uygulama manifestine taşındı: Performance + OtherDiagnostic (bağlantısız) ve
+UserDefaults CA92.1 / SystemBootTime 35F9.1; doğrulama betiği buna göre
+güncellendi (17 test). **`verify_ios_ipa.py` geçti:** 1.0.45 (45), minimumOS
+15.0, Apple Distribution L3Z9U2B39K; 43859960 byte, SHA-256 `b705676b…6d6f`.
+Simülatör derlemesi kabuksuz açıldı. **Açık:** Sentry çökme raporlarının
+gerçek cihazda gittiği doğrulanmadı (DSN tanımı bu derlemede yok); upload yok.
+
 **2026-12-02 — IPA doğrulama betiği Sentry beyanına uyduruldu:** Kullanıcı
 kararı ("Betiği beyana uydur"). `verify_ios_ipa.py`: uygulama manifesti
 beklentisi = bağlantısız CrashData + mevcut 5 tür (sırası

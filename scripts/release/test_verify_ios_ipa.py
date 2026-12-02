@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import copy
 import importlib.util
 import plistlib
 import tempfile
@@ -71,14 +72,10 @@ class VerifyIosIpaTest(unittest.TestCase):
             "NSPrivacyTracking": False,
             "NSPrivacyTrackingDomains": [],
             "NSPrivacyCollectedDataTypes": MODULE.EXPECTED_COLLECTED_DATA,
-            "NSPrivacyAccessedAPITypes": [
-                {
-                    "NSPrivacyAccessedAPIType": (
-                        "NSPrivacyAccessedAPICategoryFileTimestamp"
-                    ),
-                    "NSPrivacyAccessedAPITypeReasons": ["C617.1"],
-                }
-            ],
+            # Deep copy: some tests edit the reasons in place.
+            "NSPrivacyAccessedAPITypes": copy.deepcopy(
+                MODULE.EXPECTED_ACCESSED_APIS
+            ),
         }
 
     def _write_ipa(

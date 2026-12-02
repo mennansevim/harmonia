@@ -168,6 +168,7 @@
 				97C146EC1CF9000F007C117D /* Resources */,
 				9705A1C41CF9048500538489 /* Embed Frameworks */,
 				3B06AD1E1E4923F5004D2608 /* Thin Binary */,
+				5E7A11C02F0A000100D0C0DE /* Drop Sentry Static Stub */,
 			);
 			buildRules = (
 			);
@@ -278,6 +279,21 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "/bin/sh \"$FLUTTER_ROOT/packages/flutter_tools/bin/xcode_backend.sh\" build";
+		};
+		5E7A11C02F0A000100D0C0DE /* Drop Sentry Static Stub */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Drop Sentry Static Stub";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Sentry-Static (sentry-apple-binaries) is linked into Runner statically, yet\n# Xcode still embeds an empty Sentry.framework stub whose Info.plist says\n# MinimumOSVersion 100.0 (App Store: invalid bundle). Drop the stub only when\n# no binary in the app links it.\nFW=\"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/Sentry.framework\"\n[ -d \"$FW\" ] || exit 0\nfor BIN in \"${TARGET_BUILD_DIR}/${EXECUTABLE_PATH}\" \"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}\"/*.framework/*; do\n  case \"$BIN\" in \"$FW\"/*) continue ;; esac\n  [ -f \"$BIN\" ] || continue\n  if otool -L \"$BIN\" 2>/dev/null | grep -q \"Sentry.framework/Sentry\"; then\n    echo \"Sentry.framework is linked by $BIN; keeping it.\"\n    exit 0\n  fi\ndone\nrm -rf \"$FW\"\necho \"Removed unlinked Sentry.framework stub.\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
