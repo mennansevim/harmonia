@@ -1,11 +1,307 @@
 # Resonia — Current Roadmap
 
+**2026-12-02 — BENCH-01 etiket uyumu:** Cohen κ ayrı ayrı insan
+holdout ve geliştirme kayıtları için raporlanıyor. Birincil ikilisi
+belirtilmeyen üç veya daha çok etiketli kayıtlar uyum hesabına alınmıyor;
+dışlanan sayı görünür. Gerçek etiketler ve onaylı kabul eşiği bekliyor.
+
+**2026-12-02 — BENCH-01 perde hedefi ön kontrolü:** Perde etiketli insan
+holdout kayıtlarında tek bir istenen nota zorunlu. Eksik veya çoklu hedef
+analizden önce reddedilir; hedef gerektirmeyen sessizlik raporlanabilir.
+İzinli ve bağımsız etiketlenmiş gerçek kayıtlar bekliyor.
+
+**2026-12-01 — BENCH-01 etiket kontrolü:** Ayrılmış insan kayıtlarının
+her birinde en az iki ayrı etiket beyanı olmadan perde pilotu geçti/kaldı
+kararı vermiyor. İki veya daha fazla etiket oybirliğiyle aynıysa nihai
+etiket bununla çelişemez. Gerçek eğitimci etiketlemesi ve izinli kayıtlar
+bekliyor; araç beyanı denetler, doğruluğunu doğrulamaz.
+
+**2026-12-01 — Tek ses ekranı sadeleşti (kullanıcı isteği):** Eski "Tek
+ses: dinle ve söyle" ekranı (eski Resonia teması, sabit Do4, ham "1210 sent
+pes") Vocalart'ta artık açılmıyor. Kütüphanedeki "Dinle ve söyle" lab
+girdisi kalktı; aynı iş ses dersinin "Söyle" adımında tasarım diliyle
+yapılıyor. Deneme sınavının "Tek ses" istasyonu yeni
+`SingNoteStationScreen`: ders kartı (`PitchSingCard`), piyano tınısı, ölçülen
+aralığa göre oktav taşıma, yanlış oktav "hedef perde değil" diye yazılır.
+Puan/doğru-yanlış yine kapalı. Yalnız widget testi var; gerçek cihaz ve
+mikrofonla deneme bekliyor. Eski ekran yalnız eski `ResoniaApp` için kaldı.
+
+**2026-12-01 — Hatırlatıcı iOS düzeltmesi:** iOS'ta "Hatırlat" her zaman
+"Hatırlatıcı şu an ayarlanamadı." veriyordu: bildirim eklentisi izin
+istenmeden yapılan kurulumda `false` döndürüyor, uygulama bunu "kullanılamaz"
+sayıyordu. Artık kurulum hazır sayılıyor, izin dokununca soruluyor. Birim
+testi var; gerçek cihazda izin diyaloğu ve bildirimin gelmesi bekliyor.
+
+**2026-12-01 — DESIGN-47 yumuşak cam deneme (kullanıcı isteği):** Bir
+referans ekrandan (mor AI asistanı) yalnız kalıplar alındı, mavi palet ve Tek
+Anlam korundu. Alt menü: seçili sekme etiketli hap, diğerleri yuvarlak düğme;
+ses modunda yanında cam orb (`nav_orb`, "Hemen çalış": bugünün sıradaki
+adımı, gün bittiyse Egzersizler). Bugün: iki tonlu başlık, açık cam gradyanlı
+"Sıradaki" kartı (zaman hapı, adım noktaları, Başlat + "Planı gör"), Seri yay
+göstergeli kutucuk (7 gün = dolu halka, seri yoksa boş) ve Egzersiz seç
+kutucuğu. Bugün ve Gelişim arkasında yumuşak köşe ışığı (`SoftHaze`);
+Egzersizler'de erişilebilirlik kontrast denetimini bozduğu için yok. Ölçüm,
+puan, metin anahtarları değişmedi. Deneme: kullanıcı onayı, gerçek cihaz
+görünümü ve koro modu (orb yok) incelemesi bekliyor.
+
+**2026-11-30 — BENCH-01 ölçüt izlenebilirliği:** Perde pilotu aracı
+`frozen: true` dosyalarında tarih ve onaylayan beyanını, tekil ölçüt
+kimliklerini ve bilinen metrikleri zorunlu tutuyor. Rapor, değerlendirilen
+dosyanın SHA-256 özetini ve beyan tarihini gösterir. Özet imza değildir;
+kullanıcı/eğitimci onayı ve gerçek izinli pilot verisi bekliyor.
+
+**2026-11-30 — ENVATO-ADAPT-01 sade Bugün/Egzersizler:** Envato
+"Language Learning" kitinin düzeni uyarlandı. Bugün: tek maskotlu
+"Sıradaki" kartı, yan yana adım kutuları, Seri/Hızlı pratik; plan tek
+takvim düğmesinde; plan sayfası ENVATO-ADAPT-02 ile kartsız, zaman çizgili ve minimal. Egzersizler: arama, 4 alan yuvarlağı, alan içinde Ders
+yolları → Alıştırmalar → Laboratuvar. Tekrar eden "kaldığın yer", hızlı
+egzersiz kartları ve fazladan plan bağlantıları kalktı. Ölçüm/rota mantığı
+aynı. Tam kalite: **2371 geçti, 9 atlandı; format/analiz temiz**.
+Render: `design-exports/envato-uyarlama-2026-11-30/flutter/`. Cihaz,
+ekran okuyucu ve kullanıcı denemesi bekliyor.
+
+**2026-11-30 — MOBILE-IA-01 mobil ilk dilim:** Bugün sıradaki çalışmaya,
+Egzersizler katalogdan seçime odaklandı. Ortak kompakt mavi başlık ve saran
+ikincil bağlantılar; plan, seans, hızlı yollar ve rutin ayrı detay ekranında.
+Üç sekme, maskot tercihi, ölçüm/kayıt/izin ve kapalı içerik kapıları korundu.
+320/390 genişlik ve 1×/2× yazı render/kaydırma kontrolleri ile boş geçmiş ve
+bitmiş hazırlık günü geçişleri geçti. Önce/sonra:
+`design-exports/mobile-hierarchy-2026-11-30/`. Son tam kalite kapısı:
+**2372 geçti, 9 atlandı; 671 dosya format temiz, analiz temiz**.
+Fiziksel cihaz/VoiceOver/TalkBack/kullanıcı pilotu yapılmadı.
+
+**2026-11-30 — BENCH-01 asgari holdout kapısı:** Perde pilotu raporu,
+100 etiketli insan holdout kaydından az varsa dondurulmuş ölçütlerle bile
+PASS/FAIL vermiyor. Tanısal oranlar ve katılımcı grubu sayısı görüntülenir.
+Gerçek, izinli ve eğitimci etiketli kayıt paketi ile ölçüt onayı bekliyor.
+
+**2026-11-30 — CAL-03b yerel JSON raporu:** Harici düzeneğin gözlem
+dosyasını çevrimdışı doğrulayıp ham olayları içermeyen tanı özeti üreten
+komut eklendi. Kesinti, bağlam değişimi ve planlanan zaman damgası tanı
+üretmez. Fiziksel cihaz/düzenek ve saat eşleme doğrulaması açık; ritim
+düzeltmesi kapalı.
+
+**2026-11-30 — CAL-03b tanısal tekrar karşılaştırması:** Ayrı kimlikli,
+ardışık iki kapatılmış seri aynı yöntem, kaynak, ses yolu sınıfı ve
+örnekleme hızındaysa sonuçları yan yana tutuluyor. İki seri de kararlıysa
+medyan farkı veriliyor; denemeler birleştirilmiyor. Fark, güven aralığı
+veya düzeltme değildir. Fiziksel bağımsızlık ve ölçüm belirsizliği açık.
+
+**2026-11-29 — CAL-03b yerel gözlem oturumu:** Harici düzeneğin eşlediği
+gecikme gözlemleri ölçüm kimliği, ortak saat, ses yolu ve örnekleme hızına
+bağlanıyor. Kesinti, bağlam değişimi veya bozuk olay tüm seriyi iptal ediyor.
+Loopback ile dokunma ayrık; öğrenci yanıtı kaydırılmıyor. 35 sentetik/yerel
+test geçti. Fiziksel düzenek, saat bağlama, bağımsız tekrar ve belirsizlik
+doğrulaması bekliyor.
+
+**2026-11-29 — SESSION-01 ders ses kesintisi:** Ses yolu/odak kesintisi
+tekrar dinlemeyi durduruyor, bellekteki kaydı kaldırıyor ve oynatıcı
+temizliğini bekleyen yeni denemeyi geçersiz kılıyor. Bitmiş tanı yeniden
+puanlanmıyor. 57 hedefli test geçti; format ve statik analiz temiz.
+Fiziksel oynatıcı ve mikrofon doğrulaması açık.
+
+**2026-11-28 — RANGE-MARKER Ses aralığı testinde canlı nokta:** Sesli
+söylerken birkaç perdesiz kare (nefes, ünsüz, titreşim) noktayı
+söndürüyordu. Artık 120 ms'den eski tahminde nokta son yerinde soluk
+kalıyor (350 ms'ye kadar), takip 450 ms'lik sessizlikte sıfırlanıyor.
+Yalnız görüntü; çekim kararı, puan ve tolerans değişmedi. Tam kontrol:
+**2341 geçti, 9 atlandı**. Fiziksel cihazda/mikrofonda denenmedi.
+
+**2026-11-28 — SESSION-01 ders içi tekrar dinleme:** Yerel kaydı dinleme,
+referans hazırlığı ve oynatıcı temizliği aynı sırada. Oynatıcı hazırlanırken
+iptal edilen tur sonradan mikrofonu açmıyor; iptal veya kayıt okumasındaki
+kesinti tekrar dinlenebilir bir kayıt bırakmıyor. 55 hedefli test geçti; tam
+kontrolde **2338 geçti, 9 atlandı**, format ve statik analiz temiz. Fiziksel
+ses yolu ve mikrofon kabulü açık.
+
 **2026-11-28 — DESIGN-46 Ders sonu kartı:** Lacivert çerçevede beyaz sonuç
 kartı; maskot, hüküm, "doğru / 2. denemede / yanlış" kutuları ve "Hatalara
 bak". "2. denemede" yalnız görüntü (`AnswerRecord.recovered`); puan ilk
 denemede kalır. Tasarım dili turu: durum kartı gölgesiz, yanlış mercan,
 dokunulan sonraki adım `DeckCard`. "Yakın" kategorisi rubrik kararı bekler.
 Simülatör/cihaz ve koyu tema görsel kontrolü yok.
+
+**2026-11-28 — DESIGN-EX10b Bugün ekranı:** Egzersizler diliyle: mavi sahne
+(mod çubuğu dahil), beyaz plan kartı, liste satırı ve renkli kareler.
+Günlük hedef/hatırlatma kartları da çerçevesiz. Simülatörde görüldü.
+Tam kapı geçti.
+
+**2026-11-28 — DESIGN-EX10 Egzersizler 10 tasarım:** Envato kitlerinden
+10 özgün Egzersizler düzeni, ortak gerçek katalog üzerinde
+(`koro/exercise_designs/`, giriş `lib/exercise_gallery.dart`). PNG'ler ve
+karşılaştırma `design-exports/egzersizler-10-2026-11-28/`. Üretim sekmesi
+değişti: kullanıcı 08 başlığı + 07 alt kısmını seçti, Egzersizler sekmesi
+bu düzende (`koro/exercise_tab_parts.dart`). Tam kapı: 2331 geçti, 9
+atlandı. Simülatörde görüldü; fiziksel cihazda görülmedi.
+
+**2026-11-28 — DESIGN-45 saat ekranı kalıpları:** X'teki iki paylaşımdan
+yalnız kalıplar mavi palete uyarlandı: nokta halkalı dinleme
+(`OrbStyle.dots`, şarkı kartı + ses aralığı testi), seri hero'sunda büyük
+sayı + 28 günlük nokta matrisi, Bugün planında tamamlanan adımın noktalara
+dağılması. Tam kod kapısı: 2336 geçti, 9 atlandı. Görsel kanıt test
+render'ı; simülatör/fiziksel cihazda görülmedi. Sesli okuma ilerlemesi ve
+genel `StatTile` büyük sayı düzeni uygulanmadı.
+
+**2026-11-28 — Alkış animasyon vitrini:** `lib/clap_gallery.dart`, mevcut
+10 `ClapStyle` çizimini aynı vuruşla karşılaştıran bağımsız Flutter girişi.
+60–160 BPM, oynat/durdur, tek alkış ve büyük seçili önizleme; ses/mikrofon
+yok. İki widget testi geçti (ortak cue, durdurma, seçim, 320 px/2× yazı,
+azaltılmış hareket). Format ve hedefli analiz temiz. Tam kalite sonucu
+IMPLEMENTATION_LOG kaydına işlenecek; fiziksel cihaz testi yapılmadı.
+
+**2026-11-28 — DESIGN-44 zaman sekmeli plan (U1):** Bugün ekranında plan
+kartının üstünde Bugün / Yarın / Bu hafta sekmesi. Yarın ve hafta 7 günlük
+taslaktan, "taslak" etiketiyle. Simülatörde üç sekme görüldü. Diğer UX
+örnekleri (U2–U6) uygulanmadı. Tam kod kapısı: 2289 geçti, 8 atlandı. Açık iş: `range_ladder_test` yük altında
+kararsız (tam koşuda ara ara düşüyor, tek başına geçiyor).
+
+**2026-11-28 — DESIGN-43 alkışta maskot yok:** Alkışla ekranında referansı
+artık eller alkışlıyor; kuş efekti kaldırıldı. Tech Education kitinden 6 UX
+kalıbı tuvalde örneklendi (koda uygulanmadı, seçim bekliyor). DESIGN-42 tam
+kapısı: 2286 geçti, 8 atlandı.
+
+**2026-11-28 — DESIGN-42 ritim ve alkış ekranları:** Tuvaldeki "Ritim &
+Alkış" sayfası (R01–R11) onaylandı ve düzen olarak uygulandı. Mantık,
+ölçüm, eşikler ve metinler değişmedi.
+- Alkışla: adım hap'ları sahnenin üstünde; eller pastel gök sahnede (sabit
+  yükseklik); ritim adı/BPM ve vuruşlar beyaz ray kartında; sonuç sayıları
+  nötr kutucuklarda; hazır adımında mikrofon cümlesi.
+- Ritim diktesi: soru başlığı, harf rozetli seçenekler; cevap kenar ve
+  rozetle.
+- Ritim tekrarı: vuruş alanı yuvarlak lila disk.
+- Egzersizler pratik kutucukları pastel deste tonlarında.
+
+Simülatörde görüldü: Egzersizler > Ritim, alkış hazır, dikte (cevaplı),
+ritim tekrarı (pasif/aktif). Görülmedi: alkışta dinle/say/sıra sende/sonuç
+(simülatörde "Dinle ve başla" ilerlemedi; mikrofon/ses kurulumu), mikrofon
+reddi, koyu mod. "Farkı dinle" kartı ve yeni ipucu metinleri yapılmadı.
+
+**2026-11-28 — SESSION-01 yerel ses sıralaması:** Tek ses koordinatörü
+kayıt başlatma, durdurma/okuma, silme ve kapanışı sıraya alıyor. İptal,
+bekleyen komuttan sonra temizliği yapıyor; eski PCM analize girmiyor.
+İptal temizliği sırasında yeni deneme açılmıyor. Puan ve ölçüm eşikleri
+değişmedi. Format ve statik analiz temiz; 70 hedefli test geçti,
+tam koşuda **2286 geçti, 8 atlandı**. Cihazda mikrofon, ses yolu ve
+gecikme doğrulaması açık.
+
+**2026-11-28 — DESIGN-41 karma sentez (Bugün, alt menü, Gelişim):**
+Beş UI kitinden yapılan 10 tasarımlık karma tuvalden "ortak sentez" seçildi.
+Mavi palet korundu; kitlerden yalnız bileşen dili alındı:
+- Hızlı egzersiz kartları ve seri/hafta kutuları pastel deste tonlarında
+  (`TC.deckTints`); ikonlar beyaz diskte.
+- Alt menü yüzen beyaz hap oldu.
+- Maskot Bugün selamının yanında 44 pt avatar; hero'daki ikinci kuş kalktı.
+- Son 7 gün grafiğinde çubuklar soluk rayda, bugünün sayısı hapta.
+
+Format ve analiz temiz, **2282 geçti, 8 atlandı**. Çalar düzeni (04), koro,
+quiz, ders detayı ve giriş ekranlarına uygulanmadı. Cihazda ve ekran
+turunda görülmedi; koyu mod tonları yalnız kodda.
+
+**2026-11-28 — UX-MOTION-03 / UX-PRESS-01 hareket token'ları ve Pressable:**
+İki ayrı süre seti (`ResoniaMotion`, `Motion`) tek `ResoniaMotion`'da
+birleşti; sık görülen geçişler 300 ms altına indi (giriş 240, adım 260,
+basma 120 ms), `PopIn` artık 0.9'dan yay eğrisiyle geliyor. Dört ayrı
+basma kopyası (`BigButton`, `DeckCard`, `ChunkyButton`, yol düğümü) ortak
+`Pressable` kullanıyor: yalnız transform, düzen kaymaz, haptik ayara bağlı.
+Tüm `tapHaptic` çağrıları (19) de artık haptik ayarına uyuyor. 30 UI
+geçiş süresi de token'a taşındı; kalan elle yazılmış süreler bilerek
+bırakılan zamanlayıcı, ritim/ses, döngü ve orkestra süreleri.
+Reduced-motion 19 yerde tek `ResoniaMotion.reduced` yolundan okunuyor. Format ve analiz temiz, **2282 geçti, 8 atlandı**. Cihazda hissedilmedi.
+
+**2026-11-27 — DESIGN-40 alkış/ritim hareketi ve öğrenim ekranları:**
+Kare kare çekimle bulunan alkış hataları düzeltildi.
+- Eller her adımda aynı boyutta kalıyor; önceden senin sırada %40 küçülüyordu.
+- Ses halkaları sahneye kırpılıyor ve ellerin arkasında açılıyor.
+- Eller arasındaki boş halka kalktı.
+- Aşama çiplerinin yazısı geçişte kaybolmuyor.
+- Sayımda büyük rakam yerine "Hazır ol" yazıyor; rakamı yalnız pipler gösteriyor.
+- Başarıda rozet yerine eller üç kez alkışlıyor ve konfeti sahnede kalıyor.
+- Vuruş noktası vurulunca büyüyüp oturuyor; eşleşme çizgileri sırayla çiziliyor.
+- Azaltılmış harekette tüm bunlar anında görünür.
+
+Öğrenim ekranları da yenilendi.
+- Beceri yolu kart yığını yerine tek ray üzerinde düğümler; yalnız sıradaki ders kart.
+- Giriş slaytı ve `LessonHero` kartsız, açık düzende.
+- Üst karttaki etiket "BASAMAK n · x / y DERS" oldu.
+
+Tam kod kapısı temiz: **2276 geçti, 8 atlandı**. 1,3× yazı turunda yeni
+taşma yok; Gelişim radar etiketindeki 5 px taşma daha önceden vardı.
+Cihazda görülmedi.
+
+**2026-11-27 — DESIGN-39 metin temizliği:** Kullanıcı "çok fazla yazı var"
+dedi. Bireysel ve Koro ekranlarında başlığı tekrar eden alt satırlar,
+bölüm açıklamaları, kilitli ders alt yazıları, dipnotlar ve açıklama
+taşıyan Ayarlar alt satırları kaldırıldı; açılış, ses aralığı girişi ve
+seans sonu kısaldı. Ölçüm çipleri, "puan değil", gizlilik/mikrofon/oktav,
+AI ve üyelik açıklamaları korunur (kural `DESIGN.md`). Format ve analiz
+temiz; tam koşuda 2275 geçti, 8 atlandı, 1 kalıcı olmayan hata
+(`range_ladder_test`, tek başına 14/14 geçiyor). Choir ekran turu
+değişiklikten önce de hata veriyordu. Cihazda görülmedi.
+
+**2026-11-27 — DESIGN-39b ikinci tur:** Egzersiz kartı alt yazıları tek
+satırlık kısa bilgiye indi; "Önce sesi dinle" altındaki ikinci cümle,
+alkış hazırlık ipucundaki "dört sayarım" kalktı. Koro menü satırlarının
+açıklayıcı alt yazıları (sıralama, lig, festival, kaynaklar, kulak),
+kaynak türü ipuçları ve kayıtlar dipnotu kalktı; "Tek telefon yeter" ve
+"Eşlikle öğrenme" metinleri tek cümleye indi. Tam kod kapısı temiz:
+**2276 geçti, 8 atlandı**. Cihazda görülmedi.
+
+**2026-11-26 — CONS-02f çok sesli referans / sıralı yanıt analiz iptali:**
+Kullanıcı iptali, ses yolu kesintisi ve oturum kapanışı, 2/3/4 ses
+egzersizinin yerel analizini medya temizliğinin bitmesini beklemeden durdurur.
+İptal edilen yanıt sonuç veya hata yayınlamaz; yeni deneme açık kullanıcı
+eylemi ve yeniden kalibrasyon gerektirir. 47 hedefli test geçti; tam
+kontrolde 2276 test geçti, 8 atlandı, format ve statik analiz temiz.
+Fiziksel ses yolu, etiketli insan sesi, onaylı piyano seti ve eğitimci
+kabulü açık.
+
+**2026-11-26 — SESSION-01 tek ses analiz iptali:** İptal, ses yolu/odak
+kesintisi ve ekran kapanışı artık yerel tek ses analiz işini durdurur.
+Analiz aşamasına geçişte eşzamanlı iptal olursa worker hiç başlatılmaz.
+Yeni deneme iptal edilmiş işi beklemez; geç sonuç/hata epoch kontrolünden
+geçemez. 31 hedefli test ve tam kod kapısında **2272 geçti, 8 atlandı**;
+format ve statik analiz temiz. Sonuç puansız; fiziksel cihaz, gerçek insan
+sesi ve VAD kabulü açık.
+
+**2026-11-25 — AUD-DEV-04 laboratuvar DSP iptali:** Kaydı silme,
+route kesintisi ve laboratuvarı kapatma artık analiz isolate'ını sonlandırır.
+Başlangıç sırasında iptal edilen iş DSP'ye girmeden kapanır; yeni analiz eski
+işin sonucunu beklemez. Epoch koruması ve iptal desteklemeyen test adapter'larının
+mevcut davranışı korunur. Hedefli 63 test; tam kod kapısında **2268 geçti,
+8 atlandı**, format ve analiz temiz. Diğer oturumlarda hard cancel, fiziksel
+cihaz ve gerçek ses kabulü açık.
+
+**2026-11-25 — Koro davet regresyonu:** AUDIO-03c tam koşusunu durduran
+QR testi, sabit tarihli sahte sunucu ile ekranın sistem saati arasındaki farktan
+kaynaklanıyordu. Widget testi ve sahte sunucu artık aynı saati kullanıyor;
+üretim varsayılanı sistem saati. Davet oluşturma, yenileme ve tam bitiş anında
+süresi dolan davet yerine yeni kod ve QR gösterimi testli. İki düzeltmeyle
+tam kod kapısı: **2264 geçti + 8 skip**; format ve analiz temiz. Canlı davet,
+fiziksel QR tarama ve cihaz kabulü bu koşuda yapılmadı.
+
+**2026-11-25 — AUDIO-03c başlangıç yarışı:** Worker hazır olmadan kapanış
+artık el sıkışmasını bekleyen işi serbest bırakıp geç açılan isolate'ı
+kapatıyor. Erken sıfırlama, bekleyen frame'i ve idle beklemesini temizliyor.
+Kapanış ve sıfırlama regresyonları dahil 10 hedefli test geçti.
+
+**2026-11-25 — AUDIO-03c canlı pitch worker kod alt kapısı:** Recorder PCM'i
+üzerindeki canlı YIN analizi UI isolate'ından kalıcı `resonia-live-pitch`
+worker isolate'ına taşındı. Kuyruk sınırsız büyümüyor: bir aktif iş ve yalnız
+en yeni bekleyen frame tutuluyor; ara frame'ler yük altında birleştiriliyor.
+Attempt epoch'i eski sonuçları reddediyor; `reset`/`close` ve erken kapanış
+worker/callback sızıntısını kesiyor. Üç canlı gösterge kullanıcısı tracker'ı
+lifecycle sonunda kapatıyor. Bu akış yalnız tanısal ekran göstergesi; skor,
+XP, ustalık veya ilerleme üretmiyor. Hedefli **59 test** ve analiz geçti;
+tam kalite koşusu format/analizi geçti, **2261 test + 8 skip** sonrasında bu
+paketten bağımsız mevcut online koro QR beklentisinde 1 hata verdi (tek başına
+da tekrarlandı). Fiziksel cihaz FPS/CPU/gecikme, gerçek mikrofon/insan sesi,
+VAD ve akustik kabul açık.
+
+**2026-11-24 — ICONS-TABLER-2:** Eski `features/` ekranlarındaki Material
+ikonları da Tabler'a geçti. Artık `lib/` içinde tek ikon kaynağı `Ic`
+(`lib/trainer/ui/app_icons.dart`). Dolu Material ikonlar Tabler'ın dolu
+sürümlerine eşlendi. Kapı: **format/analiz temiz, 2261 test geçti + 8 skip**.
+Eski ekranların görsel kontrolü, gerçek cihaz ve tasarım kabulü açık.
 
 **2026-11-24 — PROGRESS-RADAR-2 Ses kasları yeniden tasarımı:** Radar
 kartı köşeli elmastan dairesel ses halkaları üzerinde ayrı **kas liflerine**
@@ -63,6 +359,20 @@ madalya mantığı ve test anahtarları değişmedi. Tam kapı: **format temiz,
 analiz temiz, 2256 test geçti + 8 skip**; açık/koyu ekran görüntüsü yalnız
 widget render'ı (gerçek fontlar). Gerçek cihaz, büyük yazı/ekran okuyucu ve
 kullanıcı kabulü açık.
+
+**2026-12-01 — DESIGN-47 Ses ısınması adım adım akış:** Tek sayfalık üç kart
+listesi kaldırıldı. Yeni akış: giriş (kalıplar, hece, yaklaşık süre, mini nota
+şekli, güvenlik notu, "Isınmaya başla") → her kalıp için tek odaklı adım
+sayfası (büyük hece, rehber çalarken notası yanan nota çizgisi, tekrar
+noktaları, ipucu; "Çal ve söyle" → bittiğinde "Tekrar çal" + "Sonraki adım",
+"Bu adımı atla") → maskotlu sakin bitiş (kupa yok, ölçüm yok). Geri tuşu bir
+adım geri gider. Kalıp sesleri, aralık yerleşimi, tekrar sayısı, mikrofon
+kapalı ve taslak sınırları değişmedi. 25 ısınma testi geçti (akış ve nota
+zamanlaması yeni); hedefli format/analiz temiz. Tam kalite koşusunda 2374 test
+geçti, 1 test (`flutter_practice_reminder_platform_test` iOS initialize)
+paket koşusunda düştü, tek başına geçiyor — bu değişiklikle ilgisiz, ayrıca
+bakılmalı. Görsel kontrol yalnız widget render'ı; gerçek cihaz, büyük yazı,
+ekran okuyucu, kullanıcı ve eğitimci kabulü açık.
 
 **2026-11-24 — DESIGN-32c Ses ısınması ortak egzersiz düzeninde:** Ses
 ısınması `ExerciseHeader` iskeletine geçti. Görünür üst çipler TASLAK/ölçüm
@@ -3800,7 +4110,7 @@ push ayrı yetki ister.
 - [x] AUD-DEV-02 kod alt paketi: açık kullanıcı eylemiyle yerel kayıt/çalma laboratuvarı ve fake-testli iptal/lifecycle coordinator. Fiziksel cihaz/Android QA bekliyor.
 - [x] AUD-DEV-03 frame alt paketi: hedef bağımsız deneysel DSP, bounds/abstention, sentetik nota/oktav ve WAV→frame regresyonları. Tam kayıt analizi, VAD/benchmark/isolate ve cihaz kapısı açık.
 - [x] AUD-DEV-03 kayıt/worker alt paketi: bounded overlapping/end-anchor frame diagnostics, tüm denominator'lar, explicit source/version, log dispersion ve native isolate testleri. Lab bağlantısı/hard cancel, VAD ve gerçek benchmark/cihaz kapısı açık.
-- [x] AUD-DEV-04 diagnostic bağlantı alt paketi: owned file bütçesi/header, explicit PCM kaynak, isteğe bağlı worker, stale load/result/error ve lifecycle testleri. Tam exercise session/VAD/cihaz ve hard cancel kapıları açık.
+- [x] AUD-DEV-04 diagnostic bağlantı alt paketi: owned file bütçesi/header, explicit PCM kaynak, isteğe bağlı worker, stale load/result/error ve lifecycle testleri. Yerel laboratuvar native worker'ında hard cancel kod-testli; diğer oturumlar, VAD ve cihaz kabulü açık.
 - [x] CAL-01 (AUD-DEV-05 kod alt paketi): noise-floor kalibrasyonu, kalite kapısı, route politikası, latency sözleşmesi ve lab bağlantısı. Cihaz eşik doğrulaması (CAL-02) açık.
 - [x] SESSION-01: tek ses ürün oturum koordinatörü + ekran; puansız, hoparlörde referans bitmeden kayıt yok, cevap analizden önce silinir. Cihaz QA açık.
 - [x] INT-01a: hareketli do derece duyma (tonik bağlamı, ton değişimi, karışma analizi). Aralık söyleme (üretim), harmonik/inen aralıklar ve eğitimci onayı açık.
@@ -3816,8 +4126,9 @@ push ayrı yetki ister.
 - [x] SHELL-01: Aurora token'ları, misafir hedef seçimi, home, ayarlar/yardım/gizlilik/abonelik/hesap, yerel profil. Kullanıcı testi (UXR-01) açık.
 - [x] AUDIO-01: fixture manifest/hash/header kapısından pitch frame'e kısa buffer ve oktav sözleşmesi; kısa veri Hz uydurmaz, ham oktav korunur. Sentetik kod testi; gerçek insan/cihaz benchmark'ı BENCH-01/CAL-02'de açık.
 - [ ] AUDIO-02: gerçek mikrofon + frame pipeline; ölçülmeyen timing/memory değerlerini sonuçta gösterme.
-- [x] K / [ ] D — AUDIO-03a: analiz sonrası diagnostic evidence → `VisualFeedbackFrame` → Aurora CustomPainter; signed cents/kaynak/null güven açık, reduced-motion testli. Canlı pitch stream ve cihaz performansı AUDIO-03c/CAL-02 bekliyor.
-- [x] K / [ ] D — AUDIO-03b: canlı recorder dBFS → provenance'lı kalibrasyon/cevap enerji frame'i; pitch ekseni/sent/güven/skor yok, invalid event abstain. Canlı pitch ve cihaz FPS/akustik kabul AUDIO-03c/CAL-02 bekliyor.
+- [x] K / [ ] D — AUDIO-03a: analiz sonrası diagnostic evidence → `VisualFeedbackFrame` → Aurora CustomPainter; signed cents/kaynak/null güven açık, reduced-motion testli. Canlı worker kodu AUDIO-03c'de; cihaz performansı CAL-02'de açık.
+- [x] K / [ ] D — AUDIO-03b: canlı recorder dBFS → provenance'lı kalibrasyon/cevap enerji frame'i; pitch ekseni/sent/güven/skor yok, invalid event abstain. Cihaz FPS/akustik kabul AUDIO-03c/CAL-02 bekliyor.
+- [x] K / [ ] D — AUDIO-03c kod alt kapısı: 48 kHz recorder PCM → bounded canlı gösterge tracker'ı; YIN kalıcı isolate'ta, bir aktif + en yeni frame coalescing, epoch/reset/close testli. Skor/VAD yok; fiziksel cihaz performansı ve akustik kabul açık.
 - [ ] AUDIO-04: 3/4 referans playback + sıralı nota segment/alignment spike; **CONS-02a reviewed-target diagnostic matcher kod-testli**, gerçek fixture/insan sesi/cihaz değerlendirmesi açık.
 - [x] AUDIO-04 piyano hazırlama alt paketi: 2/3/4 bilinen MIDI hedefi/protokol + single-clock WAV mix, headroom/key/rate/tuning/runtime testleri. Bank/player/capture ve gerçek sequence benchmark açık.
 - [x] K / [ ] D — AUDIO-04a: reviewed referans + attempt coordinator için puansız 2/3/4 deneme UI'sı; calibration/listen/sequential response/quality/matcher sonucu ve recall hedef gizleme testli. Placeholder route, gerçek kayıt/insan/cihaz/eğitimci kabulü bekliyor.
@@ -3830,7 +4141,7 @@ push ayrı yetki ister.
 Önceki eksik temel işler de devam eder:
 
 - [ ] Gerçek mikrofon yakalama (Flutter ses yakalama prototipi) — `PitchAnalyzer` arayüzünü değiştirmeden `MockPitchAnalyzer`'ın yerini alacak gerçek bir implementasyon.
-- [ ] Canlı RMS ve pitch göstergesi (UI thread'inden ayrı, isolate/compute ile).
+- [x] K / [ ] D — Canlı enerji ve pitch göstergesi mevcut; YIN UI isolate'ından ayrıldı, PCM enerji hesabı recorder callback'inde kalıyor. Fiziksel cihaz FPS/CPU/gecikme ve akustik kabul açık.
 - [ ] Pitch fixture kayıtlarıyla regression test seti (Faz 0'daki 100+ etiketli kayıt toplandıktan sonra).
 - [ ] `DECISIONS.md` içindeki ilk kararları onayla.
 - [ ] Faz 0 görüşme sorularını yaz, 10–15 öğrenci/3–5 öğretmenle görüş.

@@ -153,14 +153,6 @@ class _SkillScreenState extends State<SkillScreen> {
                     next: next,
                     onNext: next == null ? null : () => _open(next),
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    tr(
-                      'Ara duraklar her zaman açık: %80 ile geçersen öncesindeki dersler tamamlanır.',
-                      'Checkpoints are always open: pass with 80% and the lessons before it are completed.',
-                    ),
-                    style: TT.small,
-                  ),
                   ...rows,
                 ],
               ),
@@ -214,7 +206,8 @@ class _Summary extends StatelessWidget {
               ? tr('TÜM DERSLER TAMAM', 'ALL LESSONS DONE')
               : stageLine == null
               ? tr('SIRADAKİ DERS', 'NEXT LESSON')
-              : tr('SIRADAKİ DERS · $stageLine', 'NEXT LESSON · $stageLine'),
+              // DESIGN-40: the stage alone; the button says it is next.
+              : stageLine!,
           key: const Key('skill_stage_line'),
           style: TT.heroCaps,
         ),
@@ -382,78 +375,127 @@ class _PathNode extends StatelessWidget {
         ? tr('Şimdi başla', 'Start now')
         : open
         ? tr('Açık', 'Open')
-        // Locked by order: say what the lesson brings, not the rule again.
-        : node.subtitle;
-    final row = Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Semantics(
-        button: open || proLocked,
-        enabled: open || proLocked,
-        label: '${node.title}, $state',
-        excludeSemantics: true,
-        child: Opacity(
-          opacity: open || proLocked ? 1 : 0.75,
-          child: AppCard(
-            color: current ? TC.primarySoft : TC.card,
-            border: current ? TC.primary : null,
-            padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-            onTap: open || proLocked ? onTap : null,
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(node.title, style: TT.title),
-                      const SizedBox(height: 2),
-                      if (status != null)
-                        Text(status, style: TT.small)
-                      else
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            for (var s = 0; s < 3; s++)
-                              Icon(
-                                Icons.star_rounded,
-                                size: 16,
-                                color: s < progress!.stars ? TC.amber : TC.line,
-                              ),
-                            if (consolidated) ...[
-                              const SizedBox(width: 3),
-                              Tooltip(
-                                message: tr(
-                                  'iki ayrı günde doğrulandı',
-                                  'confirmed on two separate days',
-                                ),
-                                child: Icon(
-                                  Icons.verified_rounded,
-                                  key: Key('gate_consolidated_${node.id}'),
-                                  size: 14,
-                                  color: TC.green,
-                                ),
-                              ),
-                            ],
-                            if (progress!.review) ...[
-                              const SizedBox(width: 3),
-                              Icon(Ic.rotateCcw, size: 13, color: TC.warn),
-                            ],
-                          ],
-                        ),
-                    ],
-                  ),
+        // DESIGN-39: locked by order shows the title alone; the lock says it.
+        : null;
+    final stars = complete
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var s = 0; s < 3; s++)
+                Icon(
+                  Ic.starFilled,
+                  size: 14,
+                  color: s < progress!.stars ? TC.amber : TC.line,
                 ),
-                const SizedBox(width: 8),
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: bg,
-                    borderRadius: BorderRadius.circular(12),
+              if (consolidated) ...[
+                const SizedBox(width: 3),
+                Tooltip(
+                  message: tr(
+                    'iki ayrı günde doğrulandı',
+                    'confirmed on two separate days',
                   ),
-                  child: Icon(icon, color: fg, size: 20),
+                  child: Icon(
+                    Ic.badgeCheck,
+                    key: Key('gate_consolidated_${node.id}'),
+                    size: 14,
+                    color: TC.green,
+                  ),
                 ),
               ],
+              if (progress!.review) ...[
+                const SizedBox(width: 3),
+                Icon(Ic.rotateCcw, size: 13, color: TC.warn),
+              ],
+            ],
+          )
+        : null;
+    final titleStyle = TT.title.copyWith(
+      color: open || proLocked ? TC.ink : TC.muted,
+      fontWeight: node.isGate || current ? FontWeight.w800 : null,
+    );
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(node.title, style: titleStyle),
+        if (status != null) ...[
+          const SizedBox(height: 2),
+          Text(
+            status,
+            style: TT.small.copyWith(
+              color: current ? TC.primary : null,
+              fontWeight: current ? FontWeight.w700 : null,
             ),
+          ),
+        ] else if (stars != null) ...[
+          const SizedBox(height: 3),
+          stars,
+        ],
+      ],
+    );
+    // DESIGN-40: one rail down the page joins the lessons of a stage; only
+    // the next lesson is a card, so the learner's place stands out.
+    final body = current
+        ? AppCard(
+            color: TC.primarySoft,
+            border: TC.primary,
+            padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+            onTap: onTap,
+            child: Row(
+              children: [
+                Expanded(child: text),
+                const SizedBox(width: 8),
+                Icon(Ic.chevronRight, color: TC.primary, size: 22),
+              ],
+            ),
+          )
+        : Padding(
+            padding: const EdgeInsets.fromLTRB(4, 14, 4, 14),
+            child: Row(
+              children: [
+                Expanded(child: text),
+                if (proLocked) Icon(icon, color: fg, size: 18),
+              ],
+            ),
+          );
+    final row = Semantics(
+      button: open || proLocked,
+      enabled: open || proLocked,
+      label: '${node.title}, $state',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: open || proLocked ? onTap : null,
+        borderRadius: BorderRadius.circular(16),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                width: 40,
+                child: _Rail(
+                  above: prevX != null,
+                  below: nextX != null,
+                  walkedAbove: walked || current,
+                  walkedBelow: walked,
+                  color: color,
+                  marker: _Marker(
+                    complete: complete,
+                    current: current,
+                    gate: node.isGate,
+                    finalExam: node.kind == NodeKind.finalExam,
+                    proLocked: proLocked,
+                    open: open,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: current ? 6 : 0),
+                  child: body,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -465,31 +507,44 @@ class _PathNode extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 4),
+        IntrinsicHeight(
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // The rail runs on past the helper into the current lesson.
+              SizedBox(
+                width: 40,
+                child: Center(
+                  child: Container(
+                    width: 3,
+                    color: prevX != null ? color : Colors.transparent,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
               if (helper) ...[
                 const MascotView(MascotState.lessonStart, size: 40),
                 const SizedBox(width: 6),
               ],
-              ExcludeSemantics(
-                child: Container(
-                  key: const Key('path_here'),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: TC.primarySoft,
-                    border: Border.all(color: TC.primary),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    starting
-                        ? tr('HADİ BAŞLAYALIM', 'LET’S GET STARTED')
-                        : tr('BURADASIN', 'YOU ARE HERE'),
-                    style: TT.caps.copyWith(color: TC.primary),
+              Center(
+                child: ExcludeSemantics(
+                  child: Container(
+                    key: const Key('path_here'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: TC.primarySoft,
+                      border: Border.all(color: TC.primary),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      starting
+                          ? tr('HADİ BAŞLAYALIM', 'LET’S GET STARTED')
+                          : tr('BURADASIN', 'YOU ARE HERE'),
+                      style: TT.caps.copyWith(color: TC.primary),
+                    ),
                   ),
                 ),
               ),
@@ -498,6 +553,111 @@ class _PathNode extends StatelessWidget {
         ),
         row,
       ],
+    );
+  }
+}
+
+/// The path's rail beside one lesson: a line in from the lesson above and
+/// out to the one below (walked parts in the skill colour) and the
+/// lesson's [marker] on it.
+class _Rail extends StatelessWidget {
+  const _Rail({
+    required this.above,
+    required this.below,
+    required this.walkedAbove,
+    required this.walkedBelow,
+    required this.color,
+    required this.marker,
+  });
+  final bool above, below, walkedAbove, walkedBelow;
+  final Color color;
+  final Widget marker;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    alignment: Alignment.center,
+    children: [
+      Column(
+        children: [
+          Expanded(
+            child: Container(
+              width: 3,
+              color: above
+                  ? (walkedAbove ? color : TC.line)
+                  : Colors.transparent,
+            ),
+          ),
+          Expanded(
+            child: Container(
+              width: 3,
+              color: below
+                  ? (walkedBelow ? color : TC.line)
+                  : Colors.transparent,
+            ),
+          ),
+        ],
+      ),
+      marker,
+    ],
+  );
+}
+
+/// A lesson's stop on the rail: a tick when done, a filled play disc with
+/// a halo for the next lesson, a flag or trophy for a gate, a crown for a
+/// Premium lesson and a small lock for one still closed by order.
+class _Marker extends StatelessWidget {
+  const _Marker({
+    required this.complete,
+    required this.current,
+    required this.gate,
+    required this.finalExam,
+    required this.proLocked,
+    required this.open,
+  });
+  final bool complete, current, gate, finalExam, proLocked, open;
+
+  @override
+  Widget build(BuildContext context) {
+    final (IconData? icon, Color fill, Color ink, Color? edge) = complete
+        ? (Ic.check, TC.green, TC.canvas, null)
+        : current
+        ? (Ic.play, TC.primary, TC.canvas, null)
+        : proLocked
+        ? (Ic.crown, TC.card, TC.amber, TC.line)
+        : gate
+        ? (finalExam ? Ic.trophy : Ic.flag, TC.primarySoft, TC.primary, null)
+        : open
+        ? (null, TC.card, TC.green, TC.green)
+        : (Ic.lock, TC.card, TC.faint, TC.line);
+    final size = current ? 32.0 : 26.0;
+    return Container(
+      width: size + (current ? 10 : 0),
+      height: size + (current ? 10 : 0),
+      alignment: Alignment.center,
+      decoration: current
+          ? BoxDecoration(
+              shape: BoxShape.circle,
+              color: TC.primary.withValues(alpha: 0.16),
+            )
+          : null,
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: fill,
+          border: edge == null ? null : Border.all(color: edge, width: 2),
+        ),
+        child: icon == null
+            ? Center(
+                child: Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: ink),
+                ),
+              )
+            : Icon(icon, size: current ? 16 : 13, color: ink),
+      ),
     );
   }
 }

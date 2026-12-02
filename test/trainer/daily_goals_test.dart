@@ -204,6 +204,19 @@ void main() {
     expect(find.text('7 günlük seriye 2 gün kaldı'), findsOneWidget);
     expect(find.byKey(const Key('streak_milestone_3')), findsOneWidget);
     expect(find.byKey(const Key('streak_month')), findsOneWidget);
+    // DESIGN-45: the last four weeks as dots; 11 of the 28 days practised.
+    expect(find.byKey(const Key('streak_matrix')), findsOneWidget);
+    expect(find.byKey(const Key('streak_matrix_27')), findsOneWidget);
+    expect(find.text('Son 28 gün · 11 gün'), findsOneWidget);
+  });
+
+  test('matrix shades by the share of the daily XP goal', () {
+    expect(StreakMatrix.level(0, 50), 0);
+    expect(StreakMatrix.level(10, 50), 1);
+    expect(StreakMatrix.level(30, 50), 2);
+    expect(StreakMatrix.level(50, 50), 3);
+    expect(StreakMatrix.level(80, 50), 3);
+    expect(StreakMatrix.level(5, 0), 3);
   });
 
   QuizSummary roundOf(int right) {

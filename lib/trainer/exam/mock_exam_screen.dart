@@ -2,13 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../app/theme/resonia_theme.dart';
 import '../../domain/lang.dart';
-import '../../features/single_tone_session/single_tone_session_screen.dart';
 import '../app/scope.dart';
 import '../koro/clap_rhythm.dart';
 import '../koro/melody_echo.dart';
 import '../ui/kit.dart';
+import '../sing/sing_note_station_screen.dart';
 import 'mock_exam.dart';
 
 /// Conservatory aptitude mock exam: the stations a jury walks through, in
@@ -48,9 +47,8 @@ class _MockExamScreenState extends State<MockExamScreen> {
       return;
     }
     final Widget screen = switch (s) {
-      ExamStation.singleTone => Theme(
-        data: ResoniaTheme.light(),
-        child: SingleToneSessionScreen(onRoundFinished: () => _done(s)),
+      ExamStation.singleTone => SingNoteStationScreen(
+        onRoundFinished: () => _done(s),
       ),
       ExamStation.melody => MelodyEchoScreen(
         examMode: true,

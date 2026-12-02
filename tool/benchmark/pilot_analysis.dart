@@ -20,6 +20,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:resonia/domain/audio/audio_fixture.dart';
 import 'package:resonia/domain/audio/audio_fixture_manifest.dart';
 import 'package:resonia/infrastructure/audio/audio_fixture_loader.dart';
@@ -47,6 +48,9 @@ const labelClasses = [
   'accompaniment_leak',
 ];
 
+/// Pilot protocol §3a: only labelled human holdout rows count toward this floor.
+const minimumPitchHoldoutRows = 100;
+
 /// Classes where the singer sang the asked note (or tried to): hits count.
 const pitchedPositive = {
   'correct_note',
@@ -65,13 +69,22 @@ class PilotMeta {
     required this.device,
     required this.route,
     required this.room,
-    this.labels = const {},
+    Map<String, String> labels = const {},
     this.gateResult,
-  });
+  }) : labels = Map.unmodifiable(labels);
   final String labelClass, device, route, room;
 
   /// labelerId → class, for agreement; [labelClass] is the adjudicated one.
   final Map<String, String> labels;
+
+  /// Checks the declared records, not the educators' identity or independence.
+  bool get hasDecisionLabels {
+    if (labels.length < 2) return false;
+    final distinct = labels.values.toSet();
+    // Agreement cannot silently be overwritten by a different final label.
+    // For disagreement, labelClass records the declared adjudication.
+    return distinct.length != 1 || distinct.single == labelClass;
+  }
 
   /// "usable" / "rejected": what the on-device quality gate said, if logged.
   final String? gateResult;
@@ -93,10 +106,18 @@ class PilotMeta {
     if (!rooms.contains(room)) bad('unknown room "$room"');
     final labels = <String, String>{};
     final rawLabels = raw['labels'];
+    if (rawLabels != null && rawLabels is! Map) bad('labels must be an object');
     if (rawLabels is Map) {
+      final seen = <String>{};
       rawLabels.forEach((k, v) {
-        if (k is! String || v is! String || !labelClasses.contains(v)) {
+        if (k is! String ||
+            !RegExp(r'^[a-zA-Z0-9_-]{1,64}$').hasMatch(k) ||
+            v is! String ||
+            !labelClasses.contains(v)) {
           bad('invalid labelers entry');
+        }
+        if (!seen.add(k.toLowerCase())) {
+          bad('duplicate labeler ID');
         }
         labels[k] = v;
       });
@@ -225,10 +246,10 @@ class Criterion {
     required this.id,
     required this.algorithm,
     required this.metric,
-    required this.classes,
+    required Set<String> classes,
     required this.direction,
     required this.threshold,
-  });
+  }) : classes = Set.unmodifiable(classes);
   final String id, algorithm, metric, direction;
   final Set<String> classes;
   final double threshold;
@@ -248,7 +269,7 @@ class Criterion {
       throw PilotInputError('criteria: direction must be min|max');
     }
     final th = raw['threshold'];
-    if (th is! num || th < 0 || th > 1) {
+    if (th is! num || !th.isFinite || th < 0 || th > 1) {
       throw PilotInputError('criteria: threshold must be 0..1');
     }
     final classes = raw['classes'];
@@ -272,8 +293,11 @@ class Criterion {
 
   /// min: pass when the interval's lower bound clears the threshold, fail when
   /// even the upper bound does not; else inconclusive. max mirrors it.
-  String verdict(Wilson w) {
+  String verdict(Wilson w, {required int holdoutRows}) {
     if (w.n == 0) return 'no data';
+    if (holdoutRows < minimumPitchHoldoutRows) {
+      return 'inconclusive (underpowered)';
+    }
     if (direction == 'min') {
       if (w.lower >= threshold) return 'PASS';
       if (w.upper < threshold) return 'FAIL';
@@ -285,29 +309,81 @@ class Criterion {
   }
 }
 
-List<Criterion>? loadCriteria(String? path) {
+class FrozenPilotCriteria {
+  FrozenPilotCriteria._(this.frozenOn, this.digest, List<Criterion> entries)
+    : entries = List.unmodifiable(entries);
+  final String frozenOn, digest;
+  final List<Criterion> entries;
+}
+
+FrozenPilotCriteria? loadCriteria(String? path) {
   if (path == null) return null;
   final f = File(path);
   if (!f.existsSync()) throw PilotInputError('criteria file not found');
   final Object? doc;
+  final Uint8List bytes;
   try {
-    doc = jsonDecode(f.readAsStringSync());
+    const budget = 64 * 1024;
+    final handle = f.openSync();
+    try {
+      bytes = handle.readSync(budget + 1);
+    } finally {
+      handle.closeSync();
+    }
+    if (bytes.length > budget) {
+      throw PilotInputError('criteria: file exceeds byte budget');
+    }
+    doc = jsonDecode(utf8.decode(bytes));
   } on FormatException {
     throw PilotInputError('criteria file is not valid JSON');
+  } on FileSystemException {
+    throw PilotInputError('criteria file is not readable');
   }
   if (doc is! Map) throw PilotInputError('criteria: not an object');
-  if (doc['frozen'] != true) return null; // draft: no verdicts
+  if (doc['frozen'] == false) return null; // draft: no verdicts
+  if (doc['frozen'] != true) {
+    throw PilotInputError('criteria: frozen must be a boolean');
+  }
+  final date = doc['frozenOn'];
+  final reviewer = doc['frozenBy'];
+  if (date is! String ||
+      !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(date) ||
+      DateTime.tryParse(
+            '${date}T00:00:00Z',
+          )?.toIso8601String().split('T').first !=
+          date ||
+      reviewer is! String ||
+      reviewer.trim().isEmpty ||
+      reviewer.length > 256) {
+    throw PilotInputError(
+      'criteria: frozenOn (YYYY-MM-DD) and frozenBy required',
+    );
+  }
   final list = doc['criteria'];
-  if (list is! List || list.isEmpty) {
+  if (list is! List || list.isEmpty || list.length > 64) {
     throw PilotInputError('criteria: "criteria" list required');
   }
   final c = list.map(Criterion.fromJson).toList();
+  final ids = <String>{};
   for (final x in c) {
     if (!algs.contains(x.algorithm)) {
       throw PilotInputError('criteria: unknown algorithm "${x.algorithm}"');
     }
+    if (!RegExp(r'^[a-zA-Z0-9_-]{1,64}$').hasMatch(x.id) || !ids.add(x.id)) {
+      throw PilotInputError('criteria: invalid or duplicate ID');
+    }
+    if (!const {
+      'claim',
+      'abstain',
+      'hit40',
+      'hit50',
+      'falseSuccess',
+      'octaveError',
+    }.contains(x.metric)) {
+      throw PilotInputError('criteria: unknown metric');
+    }
   }
-  return c;
+  return FrozenPilotCriteria._(date, sha256.convert(bytes).toString(), c);
 }
 
 /// Reads the dataset, runs the detectors and returns the Markdown report.
@@ -340,33 +416,49 @@ Future<String> analyzePilot(Directory root, {String? criteriaPath}) async {
   }
   final records = metaDoc['records'] as Map;
   final criteria = loadCriteria(criteriaPath);
+  final validated = <String, PilotMeta>{};
+  for (final entry in manifest.entries) {
+    final fx = entry.fixture;
+    if (!records.containsKey(fx.id)) {
+      throw PilotInputError('pilot_meta has no record for ${fx.id}');
+    }
+    final meta = PilotMeta.fromJson(fx.id, records[fx.id]);
+    if (fx.source == FixtureSource.humanRecording &&
+        fx.partition == FixturePartition.holdout) {
+      final count = fx.expectedFrequenciesHz.length;
+      final needsTarget =
+          pitchedPositive.contains(meta.labelClass) ||
+          octaveClasses.contains(meta.labelClass) ||
+          meta.labelClass == 'wrong_note';
+      if (count > 1 || (needsTarget && count != 1)) {
+        throw PilotInputError(
+          'Human holdout fixture ${fx.id}: expected a single requested pitch '
+          'for pitched labels; polyphonic targets are out of scope.',
+        );
+      }
+    }
+    validated[fx.id] = meta;
+  }
+  if (records.length != validated.length) {
+    throw PilotInputError('pilot_meta has records without a fixture');
+  }
 
   final loader = AudioFixtureLoader(root: root);
   final rows = <Row>[];
   try {
     await for (final loaded in loader.loadManifest(manifest)) {
       final fx = loaded.entry.fixture;
-      if (!records.containsKey(fx.id)) {
-        throw PilotInputError('pilot_meta has no record for ${fx.id}');
-      }
-      final meta = PilotMeta.fromJson(fx.id, records[fx.id]);
       // Float64 copy of the decoded PCM, as the benchmark detectors expect.
       final s = Float64List.fromList(loaded.wav.samples);
-      rows.add(Row(fx, meta, runAll(s, fx.sampleRateHz)));
+      rows.add(Row(fx, validated[fx.id]!, runAll(s, fx.sampleRateHz)));
     }
   } on FixtureLoadException catch (e) {
     throw PilotInputError('Fixture rejected: $e');
   }
-  final extra = records.keys.where(
-    (k) => !manifest.entries.any((e) => e.fixture.id == k),
-  );
-  if (extra.isNotEmpty) {
-    throw PilotInputError('pilot_meta has records without a fixture');
-  }
   return _report(rows, criteria);
 }
 
-String _report(List<Row> rows, List<Criterion>? criteria) {
+String _report(List<Row> rows, FrozenPilotCriteria? criteria) {
   final b = StringBuffer();
   void w(String s) => b.writeln(s);
   bool human(Row r) => r.fixture.source == FixtureSource.humanRecording;
@@ -382,6 +474,9 @@ String _report(List<Row> rows, List<Criterion>? criteria) {
     for (final r in rows)
       if (!human(r)) r,
   ];
+  final incompleteLabels = decision
+      .where((row) => !row.meta.hasDecisionLabels)
+      .length;
 
   w('# Pilot analysis (pitch)');
   w('');
@@ -396,16 +491,25 @@ String _report(List<Row> rows, List<Criterion>? criteria) {
   w('| human, development (tuning only) | ${humanDev.length} |');
   w('| synthetic / instrument (not for decisions) | ${nonHuman.length} |');
   w('');
+  if (decision.isNotEmpty) {
+    final groups = {for (final row in decision) row.fixture.subjectGroup};
+    w(
+      'Holdout participant groups: ${groups.length}. '
+      'Wilson intervals below are per recording, not adjusted for clustering.',
+    );
+    w('');
+  }
   if (decision.isEmpty) {
     w(
       '**No human holdout recordings: there is nothing to decide.** '
       'The tables below are for development/schema checks only.',
     );
     w('');
-  } else if (decision.length < 100) {
+  } else if (decision.length < minimumPitchHoldoutRows) {
     w(
-      '**UNDERPOWERED:** the protocol asks for ≥100 labelled recordings; '
-      'this holdout has ${decision.length}. Intervals are wide.',
+      '**UNDERPOWERED:** the protocol asks for ≥$minimumPitchHoldoutRows '
+      'labelled human holdout recordings; this holdout has ${decision.length}. '
+      'Estimates are descriptive; no PASS/FAIL decisions are issued.',
     );
     w('');
   }
@@ -507,25 +611,44 @@ String _report(List<Row> rows, List<Criterion>? criteria) {
   section('Human development (not for decisions)', humanDev);
   section('Synthetic / instrument (schema path, not real singers)', nonHuman);
 
-  // Labeler agreement over every row with ≥2 labelers (human only).
-  final pairs = <String, (List<String>, List<String>)>{};
-  for (final r in rows.where(human)) {
-    final ids = r.meta.labels.keys.toList()..sort();
-    if (ids.length < 2) continue;
-    final key = '${ids[0]}/${ids[1]}';
-    final p = pairs.putIfAbsent(key, () => (<String>[], <String>[]));
-    p.$1.add(r.meta.labels[ids[0]]!);
-    p.$2.add(r.meta.labels[ids[1]]!);
-  }
   w('## Labeler agreement');
-  if (pairs.isEmpty) {
-    w('No row has two labelers; agreement is not measured.\n');
-  } else {
-    for (final e in pairs.entries) {
-      final k = cohenKappa(e.value.$1, e.value.$2);
+  w(
+    'Development and holdout are reported separately. No agreement threshold '
+    'is applied here; reviewer independence is not verified.\n',
+  );
+  for (final (title, cohort) in [
+    ('Human holdout', decision),
+    ('Human development', humanDev),
+  ]) {
+    w('### $title');
+    final pairs = <String, (List<String>, List<String>)>{};
+    var ambiguous = 0;
+    for (final r in cohort) {
+      final ids = r.meta.labels.keys.toList()..sort();
+      if (ids.length < 2) continue;
+      if (ids.length > 2) {
+        ambiguous++;
+        continue; // No declared primary pair; a third label may adjudicate.
+      }
+      final key = '${ids[0]}/${ids[1]}';
+      final p = pairs.putIfAbsent(key, () => (<String>[], <String>[]));
+      p.$1.add(r.meta.labels[ids[0]]!);
+      p.$2.add(r.meta.labels[ids[1]]!);
+    }
+    if (pairs.isEmpty) {
+      w('No row has exactly two labelers; agreement is not measured.');
+    }
+    for (final key in pairs.keys.toList()..sort()) {
+      final pair = pairs[key]!;
+      final k = cohenKappa(pair.$1, pair.$2);
       w(
-        '- ${e.key}: n=${e.value.$1.length}, kappa='
+        '- $key: n=${pair.$1.length}, kappa='
         '${k == null ? 'undefined' : k.toStringAsFixed(2)}',
+      );
+    }
+    if (ambiguous > 0) {
+      w(
+        'Excluded from agreement only: $ambiguous rows with more than two labels and no declared primary pair.',
       );
     }
     w('');
@@ -545,6 +668,20 @@ String _report(List<Row> rows, List<Criterion>? criteria) {
   }
 
   w('## Pre-registered criteria');
+  if (incompleteLabels > 0) {
+    w(
+      '**LABEL REVIEW INCOMPLETE:** $incompleteLabels human holdout '
+      'recordings lack two labelers or contradict their unanimous label. '
+      'No PASS/FAIL decisions are issued.\n',
+    );
+  }
+  if (criteria != null) {
+    w('Declared freeze date (UTC): ${criteria.frozenOn}.');
+    w('Criteria SHA-256: ${criteria.digest}.');
+    w(
+      'The digest identifies the input file; it does not verify approval or timing.\n',
+    );
+  }
   if (criteria == null) {
     w(
       'No FROZEN criteria file supplied: measurements only, no verdicts. '
@@ -556,12 +693,15 @@ String _report(List<Row> rows, List<Criterion>? criteria) {
   } else {
     w('| id | algorithm | metric | rule | measured | verdict |');
     w('|---|---|---|---|---|---|');
-    for (final c in criteria) {
+    for (final c in criteria.entries) {
       final m = metric(c.metric, decision, c.algorithm, c.classes);
+      final verdict = incompleteLabels > 0 && m.n > 0
+          ? 'inconclusive (label review incomplete)'
+          : c.verdict(m, holdoutRows: decision.length);
       w(
         '| ${c.id} | ${c.algorithm} | ${c.metric} | '
         '${c.direction == 'min' ? '≥' : '≤'} ${(100 * c.threshold).toStringAsFixed(1)}% | '
-        '${m.text} | ${c.verdict(m)} |',
+        '${m.text} | $verdict |',
       );
     }
     w('');

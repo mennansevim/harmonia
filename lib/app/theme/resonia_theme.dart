@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Design direction A+C (DESIGN_STUDIES 2026-10-14): A's path, chunky
 /// controls and answer sheet for everyday practice; C's thin cards, mono
@@ -20,15 +21,79 @@ abstract final class ResoniaRadius {
   static const button = 16.0;
 }
 
+/// The app's one set of motion tokens (UX-MOTION-03). Both UI trees
+/// (`features/` and `trainer/`) take durations and curves from here, so a
+/// press, an entrance or a step change feels the same on every screen.
+/// Anything seen many times a session stays under 300 ms; only rare
+/// moments (a celebration) run longer.
 abstract final class ResoniaMotion {
-  static const quick = Duration(milliseconds: 160);
+  /// Press feedback: a button squeezing or a card sinking under a finger.
+  static const press = Duration(milliseconds: 120);
+
+  /// Small state changes: a colour, a swapped line of text.
+  static const quick = Duration(milliseconds: 180);
+
+  /// One item's entrance (fade and rise).
+  static const enter = Duration(milliseconds: 240);
+
+  /// Step-to-step slide inside a flow.
+  static const step = Duration(milliseconds: 260);
+
+  /// Larger in-place changes: a panel resizing, a pose swap.
   static const medium = Duration(milliseconds: 280);
+
+  /// Progress fills and other slow, readable changes.
   static const slow = Duration(milliseconds: 420);
-  static const emphasized = Curves.easeOutCubic;
+
+  /// A rare celebration (a right answer's tick, a finished goal).
+  static const celebrate = Duration(milliseconds: 400);
+
+  /// How long the guide "types" before its line shows.
+  static const typing = Duration(milliseconds: 250);
+
+  /// Delay between staggered items; the whole run stays under ~0.5 s.
+  static const stagger = Duration(milliseconds: 45);
+  static const maxStagger = Duration(milliseconds: 220);
+
+  /// Default curve: a strong ease-out, so motion starts at once.
+  static const curve = Curves.easeOutCubic;
+  static const emphasized = curve;
+
+  /// Spring-like ease with one small overshoot, for pops and selections.
+  static const spring = Cubic(0.34, 1.56, 0.64, 1);
+
+  /// How far a squeezed button shrinks while held.
+  static const pressScale = 0.97;
+
+  /// Stagger delay for the item at [index].
+  static Duration delayFor(int index) {
+    final ms = stagger.inMilliseconds * index;
+    return Duration(
+      milliseconds: ms < maxStagger.inMilliseconds
+          ? ms
+          : maxStagger.inMilliseconds,
+    );
+  }
+
+  /// [duration], or zero when the user asked the OS to reduce motion.
+  static Duration of(BuildContext context, Duration duration) =>
+      reduced(context) ? Duration.zero : duration;
 
   /// True when the user asked the OS to reduce motion.
   static bool reduced(BuildContext context) =>
       MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+}
+
+/// The one press haptic, gated by the learner's haptics setting. Reads the
+/// setting without subscribing: it runs in tap handlers, not in build.
+void pressHaptic(BuildContext context) {
+  final on =
+      context
+          .getInheritedWidgetOfExactType<ResoniaHapticsScope>()
+          ?.notifier
+          ?.value ??
+      true;
+  if (on) HapticFeedback.selectionClick();
 }
 
 class ResoniaHapticsScope extends InheritedNotifier<ValueNotifier<bool>> {

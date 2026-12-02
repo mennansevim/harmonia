@@ -80,6 +80,9 @@ void main() {
     expect(find.byKey(const Key('warmup_draft_label')), findsOneWidget);
     expect(find.text('Mikrofon kapalı'), findsOneWidget);
     expect(find.byKey(const Key('warmup_disclaimer')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('warmup_start')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('warmup_syllable')), findsOneWidget);
     final id = warmUpPatterns.first.id;
     await tester.tap(find.byKey(Key('warmup_play_$id')));
     await tester.pump();
@@ -103,5 +106,54 @@ void main() {
     await tester.pumpAndSettle();
     expect(audio.playing.value, isFalse);
     await tester.pump(const Duration(seconds: 30));
+  });
+
+  testWidgets('walks overview → each step → finish', (tester) async {
+    final store = memoryStore({'koroRange': '48-67'});
+    await store.load();
+    final audio = TrainerAudio.silent();
+    await tester.pumpWidget(
+      TrainerScope(
+        store: store,
+        audio: audio,
+        liveAudio: false,
+        child: const MaterialApp(home: WarmUpScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('warmup_start')));
+    await tester.pumpAndSettle();
+    final first = warmUpPatterns.first;
+    await tester.tap(find.byKey(Key('warmup_play_${first.id}')));
+    await tester.pump();
+    expect(audio.playing.value, isTrue);
+    // Let the whole guide play: next becomes the main action.
+    await tester.pump(const Duration(seconds: 30));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('warmup_next')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('warmup_next')));
+    await tester.pumpAndSettle();
+    expect(find.text(warmUpPatterns[1].title), findsOneWidget);
+    for (var i = 1; i < warmUpPatterns.length; i++) {
+      await tester.tap(find.byKey(const Key('warmup_skip')));
+      await tester.pumpAndSettle();
+    }
+    expect(find.byKey(const Key('warmup_finished')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('warmup_again')));
+    await tester.pumpAndSettle();
+    expect(find.text(warmUpPatterns.first.title), findsOneWidget);
+  });
+
+  test('note index follows the guide timing', () {
+    final p = warmUpPatterns.first;
+    final spec = warmUpSpec(p, 60, repeats: 2);
+    expect(warmUpNoteAt(spec, -0.1), isNull);
+    expect(warmUpNoteAt(spec, 0), 0);
+    expect(warmUpNoteAt(spec, spec.events[3].startSeconds + 0.01), 3);
+    expect(
+      warmUpNoteAt(spec, spec.events[p.steps.length].startSeconds),
+      p.steps.length,
+    );
+    expect(warmUpNoteAt(spec, spec.durationSeconds + 1), isNull);
   });
 }

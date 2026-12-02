@@ -12,7 +12,7 @@ import 'home_shell.dart' show todaySteps;
 class WeekPlanScreen extends StatelessWidget {
   const WeekPlanScreen({super.key});
 
-  static String _weekday(DateTime d) => switch (d.weekday) {
+  static String weekday(DateTime d) => switch (d.weekday) {
     1 => tr('Pazartesi', 'Monday'),
     2 => tr('Salı', 'Tuesday'),
     3 => tr('Çarşamba', 'Wednesday'),
@@ -43,19 +43,7 @@ class WeekPlanScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scope = TrainerScope.of(context);
-    final store = scope.store;
-    // Today is the only day with progress: its row lists the same steps as
-    // the home card, each ticked once done there.
-    final today = todaySteps(store, liveAudio: scope.liveAudio);
-    final todayDone = [for (final s in today) s.isDone()];
-    final todayComplete = today.isNotEmpty && !todayDone.contains(false);
-    final days = weekPlan(
-      store.answers,
-      store.dailyMinutes,
-      today: store.now,
-      hasLesson: (k) => store.nextNode(k) != null,
-    );
+    final store = TrainerScope.of(context).store;
     return Scaffold(
       appBar: AppBar(title: Text(tr('7 günlük plan', '7-day plan'))),
       body: ListView(
@@ -73,49 +61,74 @@ class WeekPlanScreen extends StatelessWidget {
             style: TT.small,
           ),
           const SizedBox(height: 16),
-          RowGroup(
-            children: [
-              for (final (i, d) in days.indexed)
-                KeyedSubtree(
-                  key: Key('week_day_$i'),
-                  child: GroupRow(
-                    title: i == 0
-                        ? tr(
-                            'Bugün · ${_weekday(d.date)}',
-                            'Today · ${_weekday(d.date)}',
-                          )
-                        : _weekday(d.date),
-                    subtitle: [
-                      if (d.goal != null) d.goal!.title,
-                      if (i == 0 && today.isNotEmpty)
-                        [
-                          for (final (j, step) in today.indexed)
-                            todayDone[j] ? '✓ ${step.short}' : step.short,
-                        ].join(' · ')
-                      else
-                        stepNames(d).join(' · '),
-                    ].join('\n'),
-                    subtitleMaxLines: null,
-                    leading: TintIcon(
-                      d.lesson == null ? Ic.wind : trainerIcon(d.lesson!),
-                      tint: i % TC.tints.length,
-                    ),
-                    trailing: i == 0 && todayComplete
-                        ? Semantics(
-                            label: tr('Tamamlandı', 'Completed'),
-                            child: Icon(
-                              Ic.circleCheck,
-                              key: const Key('week_day_done'),
-                              color: TC.green,
-                            ),
-                          )
-                        : null,
-                  ),
-                ),
-            ],
-          ),
+          const WeekPlanList(),
         ],
       ),
+    );
+  }
+}
+
+/// The 7 days of [weekPlan] as one grouped list: today with the home card's
+/// live steps (ticked when done), the other days as drafted. Shared by
+/// [WeekPlanScreen] and the Today tab "Bu hafta" (DESIGN-44).
+class WeekPlanList extends StatelessWidget {
+  const WeekPlanList({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = TrainerScope.of(context);
+    final store = scope.store;
+    // Today is the only day with progress: its row lists the same steps as
+    // the home card, each ticked once done there.
+    final today = todaySteps(store, liveAudio: scope.liveAudio);
+    final todayDone = [for (final s in today) s.isDone()];
+    final todayComplete = today.isNotEmpty && !todayDone.contains(false);
+    final days = weekPlan(
+      store.answers,
+      store.dailyMinutes,
+      today: store.now,
+      hasLesson: (k) => store.nextNode(k) != null,
+    );
+    return RowGroup(
+      children: [
+        for (final (i, d) in days.indexed)
+          KeyedSubtree(
+            key: Key('week_day_$i'),
+            child: GroupRow(
+              title: i == 0
+                  ? tr(
+                      'Bugün · ${WeekPlanScreen.weekday(d.date)}',
+                      'Today · ${WeekPlanScreen.weekday(d.date)}',
+                    )
+                  : WeekPlanScreen.weekday(d.date),
+              subtitle: [
+                if (d.goal != null) d.goal!.title,
+                if (i == 0 && today.isNotEmpty)
+                  [
+                    for (final (j, step) in today.indexed)
+                      todayDone[j] ? '✓ ${step.short}' : step.short,
+                  ].join(' · ')
+                else
+                  WeekPlanScreen.stepNames(d).join(' · '),
+              ].join('\n'),
+              subtitleMaxLines: null,
+              leading: TintIcon(
+                d.lesson == null ? Ic.wind : trainerIcon(d.lesson!),
+                tint: i % TC.tints.length,
+              ),
+              trailing: i == 0 && todayComplete
+                  ? Semantics(
+                      label: tr('Tamamlandı', 'Completed'),
+                      child: Icon(
+                        Ic.circleCheck,
+                        key: const Key('week_day_done'),
+                        color: TC.green,
+                      ),
+                    )
+                  : null,
+            ),
+          ),
+      ],
     );
   }
 }

@@ -343,8 +343,13 @@ void main() {
       300,
       scrollable: find.byType(Scrollable).first,
     );
+    // Fully into view: the pinned free-practice button sits under the
+    // list's bottom edge.
+    await tester.ensureVisible(find.byKey(ValueKey(locked.id)));
+    await settle(tester);
     await tester.tap(find.byKey(ValueKey(locked.id)), warnIfMissed: false);
     await settle(tester);
+
     expect(find.byType(SkillScreen), findsOneWidget);
     expect(find.bySemanticsLabel('${locked.title}, kilitli'), findsOneWidget);
     handle.dispose();

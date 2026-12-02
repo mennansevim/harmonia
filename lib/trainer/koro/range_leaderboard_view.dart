@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/theme/resonia_theme.dart';
 import '../../choir/app/choir_scope.dart';
 import '../../choir/app/range_board_screen.dart';
 import '../../domain/lang.dart';
@@ -621,7 +622,7 @@ class _HowRankedState extends State<_HowRanked> {
 
   @override
   Widget build(BuildContext context) {
-    final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final reduce = ResoniaMotion.reduced(context);
     return Container(
       key: const Key('range_leader_how'),
       decoration: BoxDecoration(
@@ -651,7 +652,7 @@ class _HowRankedState extends State<_HowRanked> {
                     ),
                     AnimatedRotation(
                       turns: _open ? .5 : 0,
-                      duration: Duration(milliseconds: reduce ? 0 : 200),
+                      duration: reduce ? Duration.zero : ResoniaMotion.quick,
                       child: Icon(Ic.chevronDown, size: 18, color: TC.muted),
                     ),
                   ],
@@ -660,7 +661,7 @@ class _HowRankedState extends State<_HowRanked> {
             ),
           ),
           AnimatedSize(
-            duration: Duration(milliseconds: reduce ? 0 : 220),
+            duration: reduce ? Duration.zero : ResoniaMotion.medium,
             curve: Curves.easeOutCubic,
             alignment: Alignment.topCenter,
             child: !_open

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/theme/resonia_theme.dart';
 import '../app/scope.dart';
 import '../domain/music.dart';
 import '../domain/trainers.dart';
@@ -387,11 +388,11 @@ class _Chip extends StatelessWidget {
     excludeSemantics: true,
     child: GestureDetector(
       onTap: () {
-        tapHaptic();
+        tapHaptic(context);
         onTap();
       },
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
+        duration: ResoniaMotion.quick,
         height: big ? 44 : 40,
         padding: const EdgeInsets.symmetric(horizontal: 14),
         alignment: Alignment.center,

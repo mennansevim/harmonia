@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../app/theme/resonia_theme.dart';
 import '../../domain/lang.dart';
 import '../../infrastructure/audio/pcm16_wav.dart';
 import '../ui/kit.dart';
@@ -35,7 +36,7 @@ class _YourTurnCueState extends State<YourTurnCue>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (ResoniaMotion.reduced(context)) {
       _pulse.value = 0.5;
     } else if (!_pulse.isAnimating) {
       _pulse.repeat();

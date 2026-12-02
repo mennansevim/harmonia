@@ -175,10 +175,16 @@ void main() {
         direction: 'min',
         threshold: 0.8,
       );
-      expect(min.verdict(Wilson(95, 100)), 'PASS'); // lower ≈ .89
-      expect(min.verdict(Wilson(8, 10)), 'inconclusive');
-      expect(min.verdict(Wilson(10, 100)), 'FAIL');
-      expect(min.verdict(Wilson(0, 0)), 'no data');
+      expect(min.verdict(Wilson(95, 100), holdoutRows: 100), 'PASS');
+      expect(min.verdict(Wilson(8, 10), holdoutRows: 100), 'inconclusive');
+      expect(min.verdict(Wilson(10, 100), holdoutRows: 100), 'FAIL');
+      expect(min.verdict(Wilson(0, 0), holdoutRows: 0), 'no data');
+      for (final hits in [0, 99]) {
+        expect(
+          min.verdict(Wilson(hits, 99), holdoutRows: 99),
+          'inconclusive (underpowered)',
+        );
+      }
       final max = Criterion(
         id: 'c',
         algorithm: 'app-yin',
@@ -187,8 +193,8 @@ void main() {
         direction: 'max',
         threshold: 0.1,
       );
-      expect(max.verdict(Wilson(0, 100)), 'PASS');
-      expect(max.verdict(Wilson(50, 100)), 'FAIL');
+      expect(max.verdict(Wilson(0, 100), holdoutRows: 100), 'PASS');
+      expect(max.verdict(Wilson(50, 100), holdoutRows: 100), 'FAIL');
     });
   });
 
@@ -288,6 +294,55 @@ void main() {
   });
 
   group('schema path (synthetic test tones, not real data)', () {
+    test(
+      'human holdout requires one requested note for pitched labels',
+      () async {
+        for (final (label, expected) in [
+          ('correct_note', <double>[]),
+          ('octave_up', <double>[]),
+          ('wrong_note', <double>[440, 660]),
+        ]) {
+          final clip = _tone('a', 440);
+          final dir = await _dataset([
+            _item(
+              clip,
+              source: 'humanRecording',
+              partition: 'holdout',
+              signal: 'voice',
+              cls: label,
+              expected: expected,
+            ),
+          ]);
+          addTearDown(() => dir.delete(recursive: true));
+          // Metadata rejection precedes hash/file validation and DSP.
+          File('${dir.path}/a.wav').writeAsBytesSync([0]);
+          await expectLater(
+            analyzePilot(dir),
+            throwsA(
+              isA<PilotInputError>().having(
+                (e) => e.message,
+                'message',
+                contains('expected a single requested pitch'),
+              ),
+            ),
+          );
+        }
+      },
+    );
+
+    test('held-out silence can be described without a target', () async {
+      final dir = await _dataset([
+        _item(
+          _silence('a'),
+          source: 'humanRecording',
+          partition: 'holdout',
+          signal: 'silence',
+          cls: 'silence',
+        ),
+      ]);
+      addTearDown(() => dir.delete(recursive: true));
+      expect(await analyzePilot(dir), contains('| silence | 1 |'));
+    });
     test('synthetic rows never reach the decision set', () async {
       final dir = await _dataset([
         _item(_tone('a', 440), expected: [440]),
@@ -307,7 +362,7 @@ void main() {
       expect(report, contains('### mpm'));
       expect(report, contains('| correct_note | 1 |'));
       expect(report, contains('| octave_up | 1 |'));
-      expect(report, contains('No row has two labelers'));
+      expect(report, contains('No row has exactly two labelers'));
       expect(report, contains('Not analysed here'));
     });
 
@@ -338,6 +393,8 @@ void main() {
           contains('No FROZEN criteria file'),
         );
         criteria['frozen'] = true;
+        criteria['frozenOn'] = '2026-11-28';
+        criteria['frozenBy'] = 'test-only reviewers';
         final frozen = File('${dir.path}/frozen.json')
           ..writeAsStringSync(jsonEncode(criteria));
         expect(
@@ -366,6 +423,14 @@ void main() {
             expected: [440],
             labels: {'A': 'correct_note', 'B': 'correct_note'},
           ),
+        _item(
+          _tone('z-dev', 450),
+          source: 'humanRecording',
+          partition: 'development',
+          signal: 'voice',
+          expected: [440],
+          labels: {'A': 'correct_note', 'B': 'wrong_note'},
+        ),
       ];
       final dir = await _dataset(items);
       addTearDown(() => dir.delete(recursive: true));
@@ -373,6 +438,8 @@ void main() {
         ..writeAsStringSync(
           jsonEncode({
             'frozen': true,
+            'frozenOn': '2026-11-28',
+            'frozenBy': 'test-only reviewers',
             'criteria': [
               {
                 'id': 'hit50-app',
@@ -380,19 +447,81 @@ void main() {
                 'metric': 'hit50',
                 'classes': ['correct_note'],
                 'direction': 'min',
-                'threshold': 0.9,
+                'threshold': 0.01,
               },
             ],
           }),
         );
       final report = await analyzePilot(dir, criteriaPath: frozen.path);
       expect(report, contains('| human, holdout (decision set) | 4 |'));
+      expect(report, contains('Holdout participant groups: 4'));
       expect(report, contains('UNDERPOWERED'));
       expect(report, contains('| hit50-app | app-yin | hit50 |'));
-      // 4/4 gives a lower bound below 0.9: must be inconclusive, not PASS.
-      expect(report, contains('inconclusive'));
-      expect(report, contains('kappa=undefined'));
+      expect(report, contains('Declared freeze date (UTC): 2026-11-28'));
+      expect(
+        report,
+        contains(
+          'Criteria SHA-256: ${sha256.convert(frozen.readAsBytesSync())}',
+        ),
+      );
+      expect(report, isNot(contains('test-only reviewers')));
+      // Even a lenient frozen criterion cannot bypass the dataset floor.
+      expect(report, contains('| inconclusive (underpowered) |'));
+      expect(report, isNot(contains('| PASS |')));
+      expect(report, isNot(contains('| FAIL |')));
+      expect(
+        report,
+        contains('### Human holdout\n- A/B: n=4, kappa=undefined'),
+      );
+      expect(report, contains('### Human development\n- A/B: n=1, kappa=0.00'));
+      expect(report, isNot(contains('LABEL REVIEW INCOMPLETE')));
+
+      final metaFile = File('${dir.path}/pilot_meta.json');
+      final metaDoc = jsonDecode(metaFile.readAsStringSync()) as Map;
+      metaDoc['records']['a0']['labels'] = {'A': 'correct_note'};
+      metaDoc['records']['b1']['labels']['C'] = 'correct_note';
+      metaFile.writeAsStringSync(jsonEncode(metaDoc));
+      final incomplete = await analyzePilot(dir, criteriaPath: frozen.path);
+      expect(incomplete, contains('LABEL REVIEW INCOMPLETE:** 1'));
+      expect(
+        incomplete,
+        contains('| inconclusive (label review incomplete) |'),
+      );
+      expect(incomplete, isNot(contains('| PASS |')));
+      expect(incomplete, contains('Excluded from agreement only: 1 rows'));
     });
+  });
+
+  test('label evidence is immutable and needs two distinct declarations', () {
+    PilotMeta meta(Map<String, String> labels) => PilotMeta(
+      labelClass: 'correct_note',
+      device: 'device',
+      route: 'wired',
+      room: 'quiet',
+      labels: labels,
+    );
+    final labels = {'A': 'wrong_note'};
+    final single = meta(labels);
+    labels['B'] = 'correct_note';
+    expect(single.hasDecisionLabels, isFalse);
+    expect(meta(labels).hasDecisionLabels, isTrue);
+    expect(meta({'A': 'silence', 'B': 'silence'}).hasDecisionLabels, isFalse);
+    for (final bad in [
+      ['correct_note'],
+      {' ': 'correct_note', 'B': 'correct_note'},
+      {'A': 'correct_note', 'a': 'correct_note'},
+    ]) {
+      expect(
+        () => PilotMeta.fromJson('test', {
+          'labelClass': 'correct_note',
+          'device': 'device',
+          'route': 'wired',
+          'room': 'quiet',
+          'labels': bad,
+        }),
+        throwsA(isA<PilotInputError>()),
+      );
+    }
   });
 
   test('the criteria template is a draft and parses as criteria', () {
@@ -406,5 +535,44 @@ void main() {
     expect(doc['frozen'], false, reason: 'a template must not be frozen');
     final list = (doc['criteria'] as List).map(Criterion.fromJson).toList();
     expect(list, isNotEmpty);
+  });
+
+  test('frozen criteria reject incomplete or ambiguous registration', () async {
+    final dir = await Directory.systemTemp.createTemp('resonia-criteria-test-');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/criteria.json');
+    final row = {
+      'id': 'criterion-1',
+      'algorithm': 'app-yin',
+      'metric': 'hit50',
+      'classes': ['correct_note'],
+      'direction': 'min',
+      'threshold': 0.8,
+    };
+    final valid = {
+      'frozen': true,
+      'frozenOn': '2026-11-28',
+      'frozenBy': 'test-only reviewers',
+      'criteria': [row],
+    };
+    for (final bad in [
+      {'frozen': 'true'},
+      {'frozenOn': null},
+      {'frozenOn': '2026-11-31'},
+      {'frozenBy': ' '},
+      {
+        'criteria': [row, row],
+      },
+      {
+        'criteria': [
+          {...row, 'metric': 'unknown'},
+        ],
+      },
+    ]) {
+      file.writeAsStringSync(jsonEncode({...valid, ...bad}));
+      expect(() => loadCriteria(file.path), throwsA(isA<PilotInputError>()));
+    }
+    file.writeAsStringSync(' ' * (64 * 1024 + 1));
+    expect(() => loadCriteria(file.path), throwsA(isA<PilotInputError>()));
   });
 }

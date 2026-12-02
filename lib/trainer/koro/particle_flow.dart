@@ -5,10 +5,33 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../../app/theme/resonia_theme.dart';
 import '../domain/music.dart';
 import '../ui/audio_reactive_orb.dart' show emaStep, orbAmplitude;
 import '../ui/kit.dart';
 import 'voice_waves.dart' show OneEuroFilter, waveLock, voiceWavesOnNoteCents;
+
+/// Live marker timing: an estimate younger than [_freshSeconds] moves the
+/// marker; up to [_bridgeSeconds] it stays dimmed at its last spot; after
+/// [_resetSeconds] without a fresh estimate the smoothing starts over.
+const _freshSeconds = 0.12, _bridgeSeconds = 0.35, _resetSeconds = 0.45;
+const _bridgePresence = 0.55;
+
+/// How strongly the live marker shows: 1 on a fresh estimate, dimmed while
+/// a short unpitched gap is bridged, 0 otherwise. [level] is the 0–1 orb
+/// amplitude of the input.
+@visibleForTesting
+double liveMarkerPresence({
+  required bool listening,
+  required bool hasPitch,
+  required double pitchAge,
+  required double level,
+}) {
+  if (!listening || !hasPitch) return 0;
+  if (pitchAge < _freshSeconds && level > 0.03) return 1;
+  if (pitchAge < _bridgeSeconds && level > 0.02) return _bridgePresence;
+  return 0;
+}
 
 /// Holds back one-off jumps in the live pitch (a stray octave or a breath
 /// misread): a jump larger than [jumpCents] is taken only once [confirm]
@@ -144,7 +167,7 @@ class _ParticleFlowState extends State<ParticleFlow>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _model.reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    _model.reduced = ResoniaMotion.reduced(context);
   }
 
   @override
@@ -197,28 +220,30 @@ class _ParticleFlowState extends State<ParticleFlow>
     _pitchAge += dt;
     final level = widget.listening ? orbAmplitude(widget.levelDb) : 0.0;
     m.amp = emaStep(m.amp, level, dt);
-    // A short gap in the pitch estimate inside a held note is bridged.
-    final sounding =
-        widget.listening && _gated != null && _pitchAge < 0.12 && level > 0.03;
+    // A fresh estimate moves the marker. A breathy or consonant gap of a
+    // few unpitched frames inside a held note only dims it at its last
+    // spot, so the singer does not lose the dot mid-note. Display only:
+    // the take is judged on the whole recording.
+    final presence = liveMarkerPresence(
+      listening: widget.listening,
+      hasPitch: _gated != null,
+      pitchAge: _pitchAge,
+      level: level,
+    );
+    final sounding = presence == 1;
     if (sounding) {
       _silence = 0;
       m.marker = _filter.filter(_gated!, math.max(dt, 1e-3));
     } else {
       _silence += dt;
-      if (_silence > 0.15) {
+      if (_silence > _resetSeconds) {
         _filter.reset();
         _gate.reset();
         _gated = null;
       }
     }
     final near = sounding ? waveLock(m.marker) : 0.0;
-    m.presence = emaStep(
-      m.presence,
-      sounding ? 1 : 0,
-      dt,
-      attack: 0.05,
-      release: 0.25,
-    );
+    m.presence = emaStep(m.presence, presence, dt, attack: 0.05, release: 0.25);
     m.lock = emaStep(m.lock, near, dt, attack: 0.16, release: 0.22);
     if (near > 0.5) {
       m.hold = math.min(widget.holdSeconds, m.hold + dt);

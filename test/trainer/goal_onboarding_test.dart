@@ -462,27 +462,15 @@ void main() {
     expect(find.text('Sesin net geliyor mu?'), findsNothing);
   });
 
-  testWidgets('the ready screen opens the range hook before asking for mic', (
+  testWidgets('the ready screen offers one next step, no mic hook', (
     tester,
   ) async {
-    final store = await _onboard(tester, 'voice');
-    expect(find.byKey(const Key('ob_range')), findsOneWidget);
+    await _onboard(tester, 'voice');
+    expect(find.byKey(const Key('ob_range')), findsNothing);
+    expect(find.byKey(const Key('ob_placement')), findsNothing);
+    expect(find.byKey(const Key('today_session_begin')), findsOneWidget);
+    expect(find.text('Ana sayfaya git'), findsOneWidget);
     expect(find.text('Mikrofon izni gerekli'), findsNothing);
-
-    await tapKey(tester, 'ob_range');
-    await settle(tester);
-
-    expect(store.onboardingDone, isTrue);
-    expect(store.setupDone, isTrue);
-    expect(store.koroRange, isNull);
-    expect(find.text('Ses aralığını bul'), findsOneWidget);
-    expect(find.text('Başla'), findsOneWidget);
-    expect(find.text('Mikrofon izni gerekli'), findsNothing);
-
-    Navigator.of(tester.element(find.byType(Scaffold).last)).pop();
-    await settle(tester);
-    expect(find.byKey(const Key('today_begin')), findsOneWidget);
-    expect(store.koroRange, isNull);
   });
 
   testWidgets('a legacy finished save keeps its route and is not nagged', (

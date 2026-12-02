@@ -7,6 +7,7 @@ import '../../../application/microphone_permission_recovery.dart';
 import '../../../infrastructure/permissions/permission_handler_microphone_recovery.dart';
 import 'resonia_ui.dart';
 import '../../../domain/lang.dart';
+import '../../../trainer/ui/app_icons.dart';
 
 /// Explicit recovery UI shown only after a microphone permission denial.
 ///
@@ -81,7 +82,7 @@ class _MicrophonePermissionRecoveryCardState
             key: const Key('microphone_open_settings'),
             onPressed: _opening ? null : () => unawaited(_openSettings()),
             tone: ChunkyTone.neutral,
-            icon: Icons.settings_outlined,
+            icon: Ic.settings2,
             label: _opening
                 ? tr('Ayarlar açılıyor…', 'Opening Settings…')
                 : tr('Mikrofon ayarlarını aç', 'Open microphone settings'),

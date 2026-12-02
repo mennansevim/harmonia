@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/theme/resonia_theme.dart';
 import '../../choir/data/choir_store.dart';
 import '../../choir/domain/range_result.dart';
 import '../../domain/lang.dart';
@@ -112,7 +113,7 @@ class RangePodium extends StatelessWidget {
       slots[0],
       slots.length > 2 ? slots[2] : null,
     ];
-    final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final reduce = ResoniaMotion.reduced(context);
     return Container(
       key: Key(sample ? 'range_podium_sample' : 'range_podium'),
       clipBehavior: Clip.antiAlias,

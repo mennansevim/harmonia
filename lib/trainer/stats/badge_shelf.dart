@@ -194,14 +194,6 @@ class BadgeShelf extends StatelessWidget {
               ),
           ],
         ),
-        const SizedBox(height: 8),
-        Text(
-          tr(
-            'Rozetler çalışma düzenini kutlar.',
-            'Badges celebrate steady practice.',
-          ),
-          style: TT.small,
-        ),
       ],
     );
   }

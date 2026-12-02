@@ -3,6 +3,7 @@ import 'dart:ui' show PathMetric;
 
 import 'package:flutter/material.dart';
 
+import '../../app/theme/resonia_theme.dart';
 import '../../domain/lang.dart';
 import '../domain/skill_axes.dart';
 import '../ui/kit.dart';
@@ -143,12 +144,7 @@ class _Lead extends StatelessWidget {
     final f = focus;
     final tap = f?.summary.source == AxisSource.tap;
     final text = f == null
-        ? tr(
-            'Ders ve mikrofonlu turlar yaptıkça her kasın boyu burada '
-                'görünür.',
-            'As you do lessons and microphone rounds, each muscle '
-                'grows here.',
-          )
+        ? tr('Çalıştıkça kasların burada büyür.', 'Practise and they grow.')
         : alone
         ? tr(
             'Şimdilik yalnız ${f.axis.title} ölçüldü: '
@@ -218,8 +214,7 @@ class _SkillRadarState extends State<SkillRadar> with TickerProviderStateMixin {
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
-    final still =
-        !widget.animate || MediaQuery.maybeDisableAnimationsOf(context) == true;
+    final still = !widget.animate || ResoniaMotion.reduced(context);
     if (still) {
       _intro.value = 1;
       return;

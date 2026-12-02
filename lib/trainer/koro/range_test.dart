@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../app/theme/resonia_theme.dart';
 import '../../application/koro_round_history.dart';
 import '../../application/microphone_permission_recovery.dart';
 import '../../domain/audio/audio_capture.dart';
@@ -159,6 +160,7 @@ class MicRangeProbe implements RangeProbe, LivePitchProbe {
   @override
   Future<void> close() async {
     await _samples.cancel();
+    await _tracker.close();
     await _pitch.close();
     await _backend.close();
   }
@@ -512,8 +514,8 @@ class _RangeTestScreenState extends State<RangeTestScreen>
               : null,
           title: tr('Ses aralığını bul', 'Find your range'),
           body: tr(
-            'Piyano bir nota çalar, sen de aynı notayı söylersin. Başla\'ya basınca hemen rahat bir "aa" söyle. Mikrofon gerekir.',
-            'The piano plays a note and you sing it back. After Start, sing an easy "aa" right away. A microphone is needed.',
+            'Başla\'ya basınca rahat bir "aa" söyle. Mikrofon gerekir.',
+            'After Start, sing an easy "aa". A microphone is needed.',
           ),
           footer: const _RangeIntroSteps(),
           button: tr('Başla', 'Start'),
@@ -542,6 +544,7 @@ class _RangeTestScreenState extends State<RangeTestScreen>
             key: const Key('range_orb'),
             phase: OrbPhase.listening,
             levelDb: _level,
+            style: OrbStyle.dots,
           ),
           title: tr('Dinliyorum…', 'Listening…'),
           body: tr(
@@ -1144,7 +1147,7 @@ class _LadderView extends StatelessWidget {
             // up, and a timer counts the take. The chain returns after.
             child: TweenAnimationBuilder<double>(
               tween: Tween(end: stage == _Stage.listening ? 1 : 0),
-              duration: MediaQuery.disableAnimationsOf(context)
+              duration: ResoniaMotion.reduced(context)
                   ? Duration.zero
                   : const Duration(milliseconds: 550),
               curve: Curves.easeInOutCubic,
@@ -1174,7 +1177,7 @@ class _LadderView extends StatelessWidget {
                     Semantics(
                       liveRegion: true,
                       child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 280),
+                        duration: ResoniaMotion.medium,
                         transitionBuilder: (child, a) => FadeTransition(
                           opacity: a,
                           child: ScaleTransition(

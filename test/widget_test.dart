@@ -8,6 +8,7 @@ import 'package:resonia/domain/audio/pitch_analyzer.dart';
 import 'package:resonia/features/common/ui/resonia_ui.dart';
 import 'package:resonia/features/single_tone_exercise/single_tone_exercise_screen.dart';
 import 'package:resonia/infrastructure/audio/mock/mock_pitch_analyzer.dart';
+import 'package:resonia/trainer/ui/app_icons.dart';
 
 class _Analyzer extends PitchAnalyzer {
   int calls = 0;
@@ -223,7 +224,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.byIcon(Icons.science_outlined), findsOneWidget);
+    expect(find.byIcon(Ic.flask), findsOneWidget);
     expect(find.byKey(const Key('feedback_success')), findsNothing);
   });
 

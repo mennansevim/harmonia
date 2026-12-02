@@ -217,3 +217,25 @@ class MascotView extends StatelessWidget {
     );
   }
 }
+
+/// DESIGN-41: the headset bird as a small round avatar beside a greeting.
+/// The caller checks [mascotEnabled] and drops the avatar's gap with it.
+class MascotAvatar extends StatelessWidget {
+  const MascotAvatar({super.key, this.size = 44});
+  final double size;
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(color: TC.navPill, shape: BoxShape.circle),
+      clipBehavior: Clip.antiAlias,
+      child: OverflowBox(
+        maxWidth: size * 1.3,
+        maxHeight: size * 1.3,
+        alignment: const Alignment(0, -0.2),
+        child: MascotView(MascotState.welcome, size: size * 1.3),
+      ),
+    ),
+  );
+}

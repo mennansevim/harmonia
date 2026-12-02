@@ -150,6 +150,16 @@ Detector hedef frekans almaz; oktav adayını hedefe yaklaştırıp başarı yar
 
 Kayıt bütçesi 8–48 kHz/10 sn/512 frame; target bağımsız detector defaults sabit, version config dahil. Regular half-hop + gerekirse tek end-anchor (tail sıfır doldurulmaz/atlanmaz); counts duration weighted değil. Native worker bounded snapshot/tek active iş; UI'da DSP fallback yok. [Dart Isolate.run resmi sözleşmesi](https://api.dart.dev/dart-isolate/Isolate/run.html) incelendi. Browser desteklenmez; worker hard cancel yok. Session owner eski sonuçları epoch ile reddetmeden capture/UI'ya bağlanmaz. Mevcut öğrenci başarı rubriği/toleransları değiştirilmedi.
 
+**2026-11-25 ek notu:** Native worker artık tek işlik duraklatılmış isolate
+başlatır ve isteğe bağlı hard cancel sunar. Yerel kayıt laboratuvarı bunu
+silme, kesinti ve kapanışta kullanır; epoch koruması devam eder. Bu değişiklik
+diğer oturumların yaşam döngüsü veya fiziksel cihaz performansı için kabul
+kanıtı değildir.
+
+**2026-11-26 ek notu:** Deneysel tek ses oturumu da sahip olduğu worker'ı
+iptal, ses kesintisi ve kapanışta durdurur. Bu, puansız tanı sözleşmesini
+ve kayıt silme sırasını değiştirmez.
+
 ## ADR-021 — Kalibrasyon ve kayıt kalite kapısı skordan önce
 
 **Durum:** Kod/fake/widget testli (CAL-01); cihaz eşik doğrulaması (CAL-02) bekliyor  

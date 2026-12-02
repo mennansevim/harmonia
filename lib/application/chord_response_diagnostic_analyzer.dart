@@ -47,6 +47,15 @@ class ChordResponseDiagnosticAnalyzer {
   final RecordingPitchWorker worker;
   final DateTime Function() _now;
 
+  /// The attempt owns this worker. Unsupported adapters still rely on the
+  /// coordinator's stale-result guard.
+  void cancelActiveAnalysis() {
+    final activeWorker = worker;
+    if (activeWorker is CancellableRecordingPitchWorker) {
+      activeWorker.cancelActiveAnalysis();
+    }
+  }
+
   Future<ChordResponseDiagnosticOutcome> analyze({
     required ChordResponseCapture capture,
     required NoiseFloorCalibration? calibration,

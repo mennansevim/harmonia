@@ -20,6 +20,16 @@ abstract class RecordingPitchWorker {
   });
 }
 
+/// Optional for owners that exclusively hold a worker instance. Cancellation
+/// settles the in-flight request and leaves the worker available for reuse.
+abstract class CancellableRecordingPitchWorker implements RecordingPitchWorker {
+  void cancelActiveAnalysis();
+}
+
+class RecordingPitchAnalysisCancelled implements Exception {
+  const RecordingPitchAnalysisCancelled();
+}
+
 class RecordingPitchFrame {
   const RecordingPitchFrame._({
     required this.startSample,

@@ -69,7 +69,7 @@ class _ArcPickerState extends State<ArcPicker> {
     } else {
       _wheel.animateToItem(
         index,
-        duration: const Duration(milliseconds: 320),
+        duration: ResoniaMotion.medium,
         curve: Curves.easeOutCubic,
       );
     }

@@ -167,10 +167,7 @@ void main() {
         find.byKey(const Key('skill_stage_line')),
       );
       final stageSize = trainerPaths[TrainerKind.pitch]!.stageNodes(1).length;
-      expect(
-        line.data,
-        'SIRADAKİ DERS · BASAMAK 1 · ${started ? 1 : 0} / $stageSize DERS',
-      );
+      expect(line.data, 'BASAMAK 1 · ${started ? 1 : 0} / $stageSize DERS');
     });
   }
 }

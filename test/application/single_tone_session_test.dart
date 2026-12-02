@@ -33,6 +33,19 @@ List<double> _answer(double hz) => [..._noise(0.3), ..._tone(1.2, hz)];
 Future<void> _settle([int ms = 30]) =>
     Future<void>.delayed(Duration(milliseconds: ms));
 
+class _CancellableWorker extends FakeRecordingPitchWorker
+    implements CancellableRecordingPitchWorker {
+  int cancellations = 0;
+
+  @override
+  void cancelActiveAnalysis() {
+    cancellations++;
+    final pending = gate;
+    gate = null;
+    pending?.completeError(const RecordingPitchAnalysisCancelled());
+  }
+}
+
 void main() {
   late FakeRoutedAudioLabBackend backend;
   late FakeRecordingPitchWorker worker;
@@ -247,6 +260,81 @@ void main() {
     s.dispose();
   });
 
+  test('cancel queues discard behind a pending native capture start', () async {
+    await calibrate();
+    backend.calls.clear();
+    backend.nextClip(_answer(_c4));
+    final gate = backend.startGate = Completer<void>();
+    final run = session.startAttempt();
+    await _settle(5);
+    backend.playbackEnd.complete();
+    await _settle();
+    expect(backend.calls, contains('start'));
+    final cancel = session.cancel();
+    try {
+      await _settle(0);
+      expect(backend.calls, isNot(contains('discard')));
+      expect(session.canStart, isFalse);
+    } finally {
+      gate.complete();
+    }
+    await cancel;
+    await run;
+    expect(backend.calls, containsAllInOrder(['start', 'discard']));
+    expect(backend.capturing, isFalse);
+    expect(session.canStart, isTrue);
+    expect(worker.calls, 0);
+  });
+
+  test('close waits for an active read and never analyzes late PCM', () async {
+    await calibrate();
+    backend.calls.clear();
+    backend.nextClip(_answer(_c4));
+    final gate = backend.readGate = Completer<CapturedAudioSamples>();
+    final run = session.startAttempt();
+    await _settle(5);
+    backend.playbackEnd.complete();
+    await _settle();
+    expect(backend.calls, contains('read'));
+    final closing = session.close();
+    try {
+      expect(session.close(), same(closing));
+      await _settle(0);
+      expect(backend.calls, isNot(contains('close')));
+    } finally {
+      gate.complete(
+        CapturedAudioSamples(
+          sampleRateHz: _rate,
+          samples: _answer(_c4),
+          source: MeasurementSource.mock,
+        ),
+      );
+    }
+    await closing;
+    await run;
+    expect(backend.calls, containsAllInOrder(['read', 'close']));
+    expect(session.outcome, isNull);
+    expect(worker.calls, 0);
+  });
+
+  test(
+    'synchronous cancel on reference notification wakes playback wait',
+    () async {
+      await calibrate();
+      Future<void>? cancelling;
+      session.addListener(() {
+        if (session.phase == SingleToneSessionPhase.referencePlaying) {
+          cancelling = session.cancel();
+        }
+      });
+      await session.startAttempt().timeout(const Duration(seconds: 2));
+      await cancelling;
+      expect(backend.playbackEnd.isCompleted, isFalse);
+      expect(session.phase, SingleToneSessionPhase.idle);
+      expect(session.outcome, isNull);
+    },
+  );
+
   test('finishResponse ends the answer window early', () async {
     final s = build(window: const Duration(seconds: 9));
     backend.nextClip(_noise(2));
@@ -289,12 +377,98 @@ void main() {
     expect(session.canStart, isTrue);
   });
 
+  for (final exit in ['cancel', 'interrupt', 'close']) {
+    test('$exit settles running DSP without a failure outcome', () async {
+      await session.close();
+      session.dispose();
+      backend = FakeRoutedAudioLabBackend();
+      final cancellable = _CancellableWorker()..gate = Completer();
+      worker = cancellable;
+      session = build();
+      await calibrate();
+      final started = Completer<void>();
+      void onPhase() {
+        if (session.phase == SingleToneSessionPhase.analyzing &&
+            !started.isCompleted) {
+          started.complete();
+        }
+      }
+
+      session.addListener(onPhase);
+      backend.nextClip(_answer(_c4));
+      final run = session.startAttempt();
+      await _settle(5);
+      backend.playbackEnd.complete();
+      await started.future.timeout(const Duration(seconds: 2));
+      session.removeListener(onPhase);
+      expect(cancellable.calls, 1);
+      switch (exit) {
+        case 'cancel':
+          await session.cancel();
+        case 'interrupt':
+          backend.events.add(AudioLabInterruption.audioFocusLost);
+        case 'close':
+          await session.close();
+      }
+      await run.timeout(const Duration(seconds: 2));
+      await _settle(0);
+      expect(cancellable.cancellations, 1);
+      if (exit == 'interrupt') {
+        expect(session.outcome?.retryReason, SessionRetryReason.interrupted);
+      } else {
+        expect(session.outcome, isNull);
+        expect(
+          session.phase,
+          exit == 'close'
+              ? SingleToneSessionPhase.closed
+              : SingleToneSessionPhase.idle,
+        );
+      }
+      if (exit != 'close') {
+        expect(session.canStart, isTrue);
+        backend.playbackEnd = Completer<void>();
+        expect((await attempt(_answer(_c4))).evidence, isNotNull);
+      }
+    });
+  }
+
+  test('cancel from analyzing phase listener never starts DSP', () async {
+    await calibrate();
+    Future<void>? cancellation;
+    session.addListener(() {
+      if (session.phase == SingleToneSessionPhase.analyzing &&
+          cancellation == null) {
+        cancellation = session.cancel();
+      }
+    });
+    backend.nextClip(_answer(_c4));
+    final run = session.startAttempt();
+    await _settle(5);
+    backend.playbackEnd.complete();
+    await run;
+    await cancellation;
+    expect(worker.calls, 0);
+    expect(session.outcome, isNull);
+    expect(session.canStart, isTrue);
+  });
+
   test('worker failure is an analysis retry, not a score', () async {
     await calibrate();
     worker.failure = StateError('isolate died');
     final o = await attempt(_answer(_c4));
     expect(o.retryReason, SessionRetryReason.analysisFailed);
     expect(o.quality!.allowsAnalysis, isTrue);
+  });
+
+  test('idle cancellation blocks a new attempt until cleanup', () async {
+    await calibrate();
+    backend.calls.clear();
+    final cancelling = session.cancel();
+    expect(session.canStart, isFalse);
+    await session.startAttempt().timeout(const Duration(seconds: 2));
+    await cancelling;
+    expect(backend.calls, ['stopPlayback', 'discard']);
+    expect(session.canStart, isTrue);
   });
 
   test('metadata mismatch or capture error fails closed', () async {

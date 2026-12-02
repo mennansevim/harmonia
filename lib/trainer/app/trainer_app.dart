@@ -32,7 +32,6 @@ import '../../infrastructure/storage/file_result_history.dart';
 import '../audio/trainer_audio.dart';
 import '../../domain/lang.dart';
 import '../home/home_shell.dart';
-import '../koro/range_test.dart';
 import '../onboarding/onboarding_flow.dart';
 import '../state/trainer_store.dart';
 import 'reminder_context.dart';
@@ -336,11 +335,7 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final nav = _navigator.currentState;
       if (nav == null) return;
-      if (exit == ObExit.range) {
-        nav.push<void>(
-          MaterialPageRoute<void>(builder: (_) => const RangeTestScreen()),
-        );
-      } else if (exit == ObExit.placement) {
+      if (exit == ObExit.placement) {
         beginPlacement(_store, nav);
       } else {
         beginTodayRoute(_store, nav);

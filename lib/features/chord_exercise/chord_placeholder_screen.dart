@@ -6,6 +6,7 @@ import '../../app/theme/resonia_theme.dart';
 import '../common/content_status_panel.dart';
 import '../common/ui/resonia_ui.dart';
 import '../../domain/lang.dart';
+import '../../trainer/ui/app_icons.dart';
 
 /// Prerecorded chord placeholders only: no permission, player or scorer.
 class ChordPlaceholderScreen extends StatefulWidget {
@@ -136,7 +137,7 @@ class _ChordPlaceholderScreenState extends State<ChordPlaceholderScreen> {
                         ChunkyButton(
                           key: Key('chord_listen_${slot.voiceCount}'),
                           onPressed: null,
-                          icon: Icons.play_arrow,
+                          icon: Ic.play,
                           tone: ChunkyTone.neutral,
                           label: tr(
                             'Piyano örneğini dinle',

@@ -402,7 +402,7 @@ class _ParticleIntroState extends State<ParticleIntro>
           opacity: a,
           child: AnimatedScale(
             scale: (widget.cheering ? 1.12 : 1) * (0.92 + 0.08 * a),
-            duration: const Duration(milliseconds: 260),
+            duration: ResoniaMotion.enter,
             curve: Curves.easeOutBack,
             child: DecoratedBox(
               decoration: BoxDecoration(

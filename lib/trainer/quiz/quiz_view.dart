@@ -148,7 +148,7 @@ class _QuizViewState extends State<QuizView> {
           ? _findScroll.jumpTo(end)
           : _findScroll.animateTo(
               end,
-              duration: const Duration(milliseconds: 320),
+              duration: ResoniaMotion.medium,
               curve: Curves.easeOutCubic,
             );
     });
@@ -419,7 +419,7 @@ class _QuizViewState extends State<QuizView> {
                   ],
                   Expanded(
                     child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 200),
+                      duration: ResoniaMotion.quick,
                       child: KeyedSubtree(
                         key: ValueKey(_index),
                         child: switch (_q.type) {
@@ -616,7 +616,7 @@ class _QuizViewState extends State<QuizView> {
             key: const Key('quiz_target_play'),
             borderRadius: BorderRadius.circular(30),
             onTap: () {
-              tapHaptic();
+              tapHaptic(context);
               _scope.audio.play(
                 SoundFactory(_rand).item(_q.trainer, _q.target),
               );
@@ -877,9 +877,7 @@ class _QuizViewState extends State<QuizView> {
   Widget _findBody() {
     final revealed = !widget.forceHints || _findRevealed;
     final reduced = ResoniaMotion.reduced(context);
-    final duration = reduced
-        ? Duration.zero
-        : const Duration(milliseconds: 420);
+    final duration = reduced ? Duration.zero : ResoniaMotion.medium;
     final body = LayoutBuilder(
       builder: (context, constraints) => TweenAnimationBuilder<double>(
         tween: Tween(end: revealed ? 1 : 0),
@@ -916,7 +914,7 @@ class _QuizViewState extends State<QuizView> {
                         celebrate: _won,
                         onTap: _phase == _Phase.answering
                             ? () {
-                                tapHaptic();
+                                tapHaptic(context);
                                 _playFindReference();
                               }
                             : null,
@@ -929,15 +927,6 @@ class _QuizViewState extends State<QuizView> {
                     tr('Önce sesi dinle', 'Listen to the sound first'),
                     textAlign: TextAlign.center,
                     style: TT.h2,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    tr(
-                      'Sonra seçenekleri dinleyip eşini bul.',
-                      'Then compare the options and find its match.',
-                    ),
-                    textAlign: TextAlign.center,
-                    style: TT.body,
                   ),
                 ],
                 if (revealed)
@@ -1364,11 +1353,11 @@ class _OptionButton extends StatelessWidget {
             onTap: onTap == null
                 ? null
                 : () {
-                    tapHaptic();
+                    tapHaptic(context);
                     onTap!();
                   },
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
+              duration: ResoniaMotion.quick,
               height: 56,
               alignment: Alignment.center,
               padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -1444,7 +1433,7 @@ class _SoundChoice extends StatelessWidget {
               onTap: onTap == null
                   ? null
                   : () {
-                      tapHaptic();
+                      tapHaptic(context);
                       onTap!();
                     },
               child: Padding(

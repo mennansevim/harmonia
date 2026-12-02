@@ -10,6 +10,17 @@ import '../support/fake_audio_lab_backend.dart';
 import '../support/fake_recording_pitch_worker.dart';
 
 Future<void> flush() => Future<void>.delayed(Duration.zero);
+
+class _CancellableWorker extends FakeRecordingPitchWorker
+    implements CancellableRecordingPitchWorker {
+  @override
+  void cancelActiveAnalysis() {
+    final pending = gate;
+    gate = null;
+    pending?.completeError(const RecordingPitchAnalysisCancelled());
+  }
+}
+
 RecordingPitchEvidence result() => RecordingPitchAnalyzer().analyze(
   samples: List.filled(8000, 0),
   sampleRateHz: 8000,
@@ -33,6 +44,40 @@ void main() {
   Future<void> record() async {
     await controller.startRecording();
     await controller.stopRecording();
+  }
+
+  for (final exit in ['delete', 'interruption', 'shutdown']) {
+    test('$exit settles cancellable DSP without publishing an error', () async {
+      final cancellable = _CancellableWorker()..gate = Completer();
+      controller.dispose();
+      controller = AudioLabController(
+        backend = FakeAudioLabBackend(),
+        worker: cancellable,
+      );
+      await record();
+      final pending = controller.analyzeRecording();
+      await flush();
+      expect(cancellable.calls, 1);
+      switch (exit) {
+        case 'delete':
+          await controller.cancel();
+        case 'interruption':
+          backend.events.add(AudioLabInterruption.routeChanged);
+          await flush();
+        case 'shutdown':
+          await controller.shutdown();
+      }
+      await pending.timeout(const Duration(seconds: 5));
+      expect(controller.analysisInFlight, isFalse);
+      expect(controller.analysisError, isNull);
+      expect(controller.diagnostics, isNull);
+      if (exit != 'shutdown') {
+        await record();
+        await controller.analyzeRecording();
+        expect(cancellable.calls, 2);
+        expect(controller.diagnostics, isNotNull);
+      }
+    });
   }
 
   test(

@@ -790,43 +790,62 @@ class _TapPadState extends State<_TapPad> with SingleTickerProviderStateMixin {
               132.0,
               176.0,
             );
-            return Container(
-              height: height,
+            // DESIGN-42: a round pastel disc, the whole row stays the tap
+            // target (the Listener spans the full width).
+            final face = TC.deckTints[1];
+            return SizedBox(
+              height: height + 6,
               width: double.infinity,
-              margin: EdgeInsets.only(top: pressed ? 4 : 0),
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                color: TC.card,
-                borderRadius: BorderRadius.circular(28),
-                border: Border.all(
-                  color: active ? TC.sun : TC.line,
-                  width: active ? 3 : 1.5,
-                ),
-                boxShadow: [
-                  if (!pressed)
-                    BoxShadow(
-                      color: active ? TC.limeSoft : TC.cardShadow,
-                      offset: const Offset(0, 6),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: Container(
+                  height: height,
+                  width: height,
+                  margin: EdgeInsets.only(top: pressed ? 6 : 0),
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: active ? face : TC.card,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: active ? TC.sun : TC.line,
+                      width: active ? 2 : 1.5,
                     ),
-                ],
-              ),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  if (_pulse.isAnimating)
-                    Opacity(
-                      opacity: (1 - t) * 0.9,
-                      child: Container(
-                        width: 90 + 200 * t,
-                        height: 90 + 200 * t,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: TC.limeSoft,
+                    boxShadow: [
+                      if (!pressed)
+                        BoxShadow(
+                          color: active
+                              ? Color.alphaBlend(
+                                  TC.ink.withValues(alpha: 0.08),
+                                  face,
+                                )
+                              : TC.cardShadow,
+                          offset: const Offset(0, 6),
                         ),
+                    ],
+                  ),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      if (_pulse.isAnimating)
+                        Opacity(
+                          opacity: (1 - t) * 0.9,
+                          child: Container(
+                            width: 90 + 200 * t,
+                            height: 90 + 200 * t,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: TC.card.withValues(alpha: 0.7),
+                            ),
+                          ),
+                        ),
+                      // Inset so a line of text clears the round edge.
+                      Padding(
+                        padding: EdgeInsets.all(height * 0.16),
+                        child: child,
                       ),
-                    ),
-                  child!,
-                ],
+                    ],
+                  ),
+                ),
               ),
             );
           },
@@ -835,10 +854,18 @@ class _TapPadState extends State<_TapPad> with SingleTickerProviderStateMixin {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Ic.pointer,
-                  size: 36,
-                  color: active ? TC.limeDeep : TC.faint,
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: active ? TC.card : TC.canvas,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Ic.pointer,
+                    size: 28,
+                    color: active ? TC.sunInk : TC.faint,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Text(
@@ -1253,12 +1280,12 @@ class _BeatChip extends StatelessWidget {
     final (label, icon, color) = switch (entry.verdict) {
       BeatVerdict.anchor => (
         tr('Başlangıç', 'Start'),
-        Icons.flag_outlined,
+        Ic.flag,
         colors.notMeasured,
       ),
       BeatVerdict.onTime => (
         tr('Zamanında', 'On time'),
-        Icons.check,
+        Ic.check,
         colors.correct,
       ),
       BeatVerdict.early => (
@@ -1266,20 +1293,16 @@ class _BeatChip extends StatelessWidget {
           '${entry.offsetMs!.abs()} ms erken',
           '${entry.offsetMs!.abs()} ms early',
         ),
-        Icons.fast_rewind,
+        Ic.rewind,
         colors.nearMiss,
       ),
       BeatVerdict.late => (
         tr('${entry.offsetMs} ms geç', '${entry.offsetMs} ms late'),
-        Icons.fast_forward,
+        Ic.fastForward,
         colors.nearMiss,
       ),
-      BeatVerdict.missed => (
-        tr('Eksik', 'Missed'),
-        Icons.close,
-        colors.incorrect,
-      ),
-      BeatVerdict.extra => (tr('Fazla', 'Extra'), Icons.add, colors.incorrect),
+      BeatVerdict.missed => (tr('Eksik', 'Missed'), Ic.x, colors.incorrect),
+      BeatVerdict.extra => (tr('Fazla', 'Extra'), Ic.plus, colors.incorrect),
     };
     return Semantics(
       label: '${index + 1}. $label',

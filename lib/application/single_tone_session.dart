@@ -104,13 +104,49 @@ class SingleToneSessionController extends ChangeNotifier {
   Timer? _timer;
   Completer<void>? _wake;
   bool _workerBusy = false;
+  bool _cancelling = false;
+  Future<void> _mediaTail = Future.value();
+  Future<void>? _closing;
 
   bool get _closed => phase == SingleToneSessionPhase.closed;
   bool get canStart =>
       !_workerBusy &&
+      !_cancelling &&
       (phase == SingleToneSessionPhase.idle ||
           phase == SingleToneSessionPhase.finished);
   bool get canFinishResponse => phase == SingleToneSessionPhase.responding;
+
+  bool _current(int epoch) => !_closed && epoch == _epoch;
+
+  // Native commands can finish after cancellation. Cleanup must follow the
+  // command that acquired the resource, not race it. Playback completion,
+  // permission dialogs and DSP never hold this queue.
+  Future<T> _media<T>(Future<T> Function() action) {
+    final result = _mediaTail.then((_) => action());
+    _mediaTail = result.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    return result;
+  }
+
+  Future<void> _startCapture(int epoch) => _media(() async {
+    if (_current(epoch)) await backend.startCapture();
+  });
+
+  Future<CapturedAudioSamples?> _finishCapture(int epoch) => _media(() async {
+    if (!_current(epoch)) return null;
+    final wav = await backend.stopCapture();
+    if (!_current(epoch)) return null;
+    final pcm = await (backend as AudioRecordingReader).readRecording();
+    if (!_current(epoch)) return null;
+    await backend.discardCapture();
+    if (pcm.sampleRateHz != wav.sampleRateHz ||
+        pcm.samples.length != wav.sampleCount) {
+      throw const FormatException('Capture metadata mismatch');
+    }
+    return pcm;
+  });
 
   void _set(SingleToneSessionPhase next) {
     if (_closed) return;
@@ -168,6 +204,7 @@ class SingleToneSessionController extends ChangeNotifier {
   );
 
   Future<bool> _permission(int epoch, RouteDecision route) async {
+    if (!_current(epoch)) return false;
     final allowed = await backend.requestMicrophonePermission();
     if (epoch != _epoch || _closed) return false;
     if (!allowed) {
@@ -187,18 +224,12 @@ class SingleToneSessionController extends ChangeNotifier {
     final decision = RoutePolicy.assess(route, CapturePurpose.pitchResponse);
     try {
       if (!await _permission(epoch, decision)) return;
-      await backend.startCapture();
+      await _startCapture(epoch);
       if (epoch != _epoch || _closed) return;
       await _sleep(calibrationDuration);
       if (epoch != _epoch || _closed) return;
-      final wav = await backend.stopCapture();
-      final pcm = await (backend as AudioRecordingReader).readRecording();
-      await backend.discardCapture();
-      if (epoch != _epoch || _closed) return;
-      if (pcm.sampleRateHz != wav.sampleRateHz ||
-          pcm.samples.length != wav.sampleCount) {
-        throw const FormatException('Calibration metadata mismatch');
-      }
+      final pcm = await _finishCapture(epoch);
+      if (pcm == null || !_current(epoch)) return;
       calibration = NoiseFloorCalibrator.measure(
         samples: pcm.samples,
         sampleRateHz: pcm.sampleRateHz,
@@ -207,6 +238,7 @@ class SingleToneSessionController extends ChangeNotifier {
       );
       _set(SingleToneSessionPhase.idle);
     } catch (_) {
+      if (!_current(epoch)) return;
       await _safeCleanup();
       _finish(epoch, _retry(SessionRetryReason.captureFailed, decision));
     }
@@ -244,30 +276,28 @@ class SingleToneSessionController extends ChangeNotifier {
       // Ask before the reference so a permission dialog never splits
       // listening from answering.
       if (!await _permission(epoch, decision)) return;
-      final handle = await backend.playReference();
-      if (epoch != _epoch || _closed) return;
-      _set(SingleToneSessionPhase.referencePlaying);
+      final handle = await _media(
+        () async => _current(epoch) ? await backend.playReference() : null,
+      );
+      if (handle == null || !_current(epoch)) return;
       // Cancel/interrupt wakes this wait even if the player never completes.
       final wake = _wake = Completer<void>();
+      _set(SingleToneSessionPhase.referencePlaying);
       await Future.any([handle.completed, wake.future]);
       if (epoch != _epoch || _closed) return;
+      final delay = _sleep(responseDelay);
       _set(SingleToneSessionPhase.waiting);
-      await _sleep(responseDelay);
+      await delay;
       if (epoch != _epoch || _closed) return;
-      await backend.startCapture();
+      await _startCapture(epoch);
       if (epoch != _epoch || _closed) return;
+      final window = _sleep(responseWindow);
       _set(SingleToneSessionPhase.responding);
-      await _sleep(responseWindow);
+      await window;
       if (epoch != _epoch || _closed) return;
       _set(SingleToneSessionPhase.assessing);
-      final wav = await backend.stopCapture();
-      final pcm = await (backend as AudioRecordingReader).readRecording();
-      await backend.discardCapture();
-      if (epoch != _epoch || _closed) return;
-      if (pcm.sampleRateHz != wav.sampleRateHz ||
-          pcm.samples.length != wav.sampleCount) {
-        throw const FormatException('Answer metadata mismatch');
-      }
+      final pcm = await _finishCapture(epoch);
+      if (pcm == null || !_current(epoch)) return;
       final quality = CaptureQualityAssessor.assess(
         samples: pcm.samples,
         sampleRateHz: pcm.sampleRateHz,
@@ -285,6 +315,7 @@ class SingleToneSessionController extends ChangeNotifier {
       _set(SingleToneSessionPhase.analyzing);
       await _analyze(epoch, pcm, quality, decision);
     } catch (_) {
+      if (!_current(epoch)) return;
       await _safeCleanup();
       _finish(epoch, _retry(SessionRetryReason.captureFailed, decision));
     }
@@ -296,6 +327,8 @@ class SingleToneSessionController extends ChangeNotifier {
     CaptureQualityReport quality,
     RouteDecision decision,
   ) async {
+    // Phase listeners can synchronously cancel before the worker is invoked.
+    if (epoch != _epoch || _closed) return;
     _workerBusy = true;
     try {
       final evidence = await worker.analyze(
@@ -333,7 +366,7 @@ class SingleToneSessionController extends ChangeNotifier {
 
   Future<void> _safeCleanup() async {
     try {
-      await _cleanup();
+      await _media(_cleanup);
     } catch (_) {
       // Surfaced as captureFailed by the caller; nothing else to release.
     }
@@ -352,11 +385,13 @@ class SingleToneSessionController extends ChangeNotifier {
     }.contains(phase);
     if (!active) return;
     final epoch = ++_epoch;
+    _cancelAnalysis();
     _wakeUp();
     outcome = null;
     unawaited(
       _safeCleanup().then((_) {
         if (epoch != _epoch || _closed) return;
+        _cancelling = false;
         outcome = _retry(
           SessionRetryReason.interrupted,
           RouteDecision.unverified,
@@ -366,23 +401,40 @@ class SingleToneSessionController extends ChangeNotifier {
     );
   }
 
-  /// User cancel: stops audio, deletes any capture, returns to idle.
+  void _cancelAnalysis() {
+    final activeWorker = worker;
+    if (_workerBusy && activeWorker is CancellableRecordingPitchWorker) {
+      activeWorker.cancelActiveAnalysis();
+    }
+  }
+
+  /// User cancel: stops audio and analysis, deletes capture, returns to idle.
   Future<void> cancel() async {
     if (_closed) return;
     final epoch = ++_epoch;
+    _cancelling = true;
+    _cancelAnalysis();
     _wakeUp();
     outcome = null;
     await _safeCleanup();
-    if (epoch == _epoch) _set(SingleToneSessionPhase.idle);
+    if (!_current(epoch)) return;
+    _cancelling = false;
+    _set(SingleToneSessionPhase.idle);
   }
 
-  Future<void> close() async {
-    if (_closed) return;
+  Future<void> close() {
+    if (_closing case final closing?) return closing;
     ++_epoch;
+    _cancelAnalysis();
     _wakeUp();
     phase = SingleToneSessionPhase.closed;
-    await _interruptions.cancel();
-    await backend.close();
+    return _closing = _media(() async {
+      try {
+        await _interruptions.cancel();
+      } finally {
+        await backend.close();
+      }
+    });
   }
 
   @override

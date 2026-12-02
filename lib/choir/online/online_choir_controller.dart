@@ -24,8 +24,10 @@ class OnlineConfig {
 /// The signed-in person's choirs and requests, refreshed on sign-in/out and
 /// after each change. Per-choir rosters are loaded by their screen.
 class OnlineChoirController extends ChangeNotifier {
-  OnlineChoirController(this.backend);
+  OnlineChoirController(this.backend, {DateTime Function()? now})
+    : now = now ?? DateTime.now;
   final ChoirBackend backend;
+  final DateTime Function() now;
 
   StreamSubscription<String?>? _auth;
   List<OnlineChoir> choirs = const [];

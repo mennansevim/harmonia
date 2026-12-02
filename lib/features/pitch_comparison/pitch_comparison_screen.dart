@@ -18,6 +18,7 @@ import '../common/sound/waveform_playback_view.dart';
 import '../common/ui/resonia_ui.dart';
 import '../common/ui/answer_comparison_card.dart';
 import '../learning/micro_lesson_screen.dart';
+import '../../trainer/ui/app_icons.dart';
 
 class PitchComparisonScreen extends StatefulWidget {
   const PitchComparisonScreen({
@@ -192,7 +193,7 @@ class _PitchComparisonScreenState extends State<PitchComparisonScreen>
                         ChunkyButton(
                           key: const Key('perc_play'),
                           onPressed: c.canPlay ? c.playCurrent : null,
-                          icon: Icons.volume_up_rounded,
+                          icon: Ic.volume2,
                           tone: c.plays[c.index] == 0
                               ? ChunkyTone.primary
                               : ChunkyTone.neutral,
@@ -370,7 +371,7 @@ class _Summary extends StatelessWidget {
           ChunkyButton(
             key: const Key('perc_guided_retry'),
             label: 'Hataları hedefli çalış (${controller.mistakeCount})',
-            icon: Icons.my_location_rounded,
+            icon: Ic.locate,
             onPressed: () => unawaited(controller.startGuidedRetry()),
           ),
           const SizedBox(height: ResoniaSpacing.sm),
@@ -384,7 +385,7 @@ class _Summary extends StatelessWidget {
                   ),
                 ),
               ),
-              icon: const Icon(Icons.menu_book_outlined),
+              icon: const Icon(Ic.bookOpen),
               label: const Text('Kavramı gözden geçir'),
             ),
             const Text(
@@ -396,7 +397,7 @@ class _Summary extends StatelessWidget {
         ChunkyButton(
           key: const Key('perc_new_round'),
           label: 'Yeni tur',
-          icon: Icons.replay_rounded,
+          icon: Ic.rotateCcw,
           onPressed: controller.newRound,
         ),
         const SizedBox(height: ResoniaSpacing.lg),

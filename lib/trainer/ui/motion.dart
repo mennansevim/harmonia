@@ -11,37 +11,11 @@ import 'kit.dart';
 import 'mascot_catalog.dart';
 import 'mascot_characters.dart';
 
-/// Resonia's shared motion language (UX-MOTION-01). Every screen that adopts
-/// it moves the same way: content arrives in a short stagger from below,
-/// choices pop on a spring with a matching note, steps slide sideways, and
-/// the guide speaks after a brief "typing" beat. Everything is
-/// short enough that a tap is never kept waiting, and with reduced motion
-/// the content is simply there.
-abstract final class Motion {
-  /// One item's entrance.
-  static const enter = Duration(milliseconds: 360);
-
-  /// Delay between staggered items; the whole run stays under ~0.5 s.
-  static const stagger = Duration(milliseconds: 45);
-  static const maxStagger = Duration(milliseconds: 220);
-
-  /// Step-to-step slide.
-  static const step = Duration(milliseconds: 380);
-
-  /// How long the guide "types" before its line shows.
-  static const typing = Duration(milliseconds: 420);
-
-  static const curve = Curves.easeOutCubic;
-
-  /// Lively overshoot for pops and selected states.
-  static const pop = Curves.elasticOut;
-  static const spring = Cubic(0.34, 1.56, 0.64, 1);
-
-  static Duration delayFor(int index) {
-    final ms = stagger.inMilliseconds * index;
-    return Duration(milliseconds: math.min(ms, maxStagger.inMilliseconds));
-  }
-}
+// Resonia's shared motion language (UX-MOTION-01): content arrives in a
+// short stagger from below, choices pop on a spring with a matching note,
+// steps slide sideways, and the guide speaks after a brief "typing" beat.
+// Durations and curves come from [ResoniaMotion] (UX-MOTION-03); with
+// reduced motion the content is simply there.
 
 /// Plays an interface cue when the learner allows them. Safe anywhere under
 /// a [TrainerScope]; silent without one. Never sounds over a reference
@@ -88,17 +62,18 @@ class _EntranceState extends State<Entrance>
     with SingleTickerProviderStateMixin {
   // The delay is part of the controller's run, not a timer: nothing is left
   // pending when the screen goes away.
-  late final Duration _delay = widget.delay ?? Motion.delayFor(widget.index);
+  late final Duration _delay =
+      widget.delay ?? ResoniaMotion.delayFor(widget.index);
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: _delay + Motion.enter,
+    duration: _delay + ResoniaMotion.enter,
   );
   late final Animation<double> _t = CurvedAnimation(
     parent: _c,
     curve: Interval(
-      _delay.inMilliseconds / (_delay + Motion.enter).inMilliseconds,
+      _delay.inMilliseconds / (_delay + ResoniaMotion.enter).inMilliseconds,
       1,
-      curve: Motion.curve,
+      curve: ResoniaMotion.curve,
     ),
   );
   bool _started = false;
@@ -131,7 +106,7 @@ class _EntranceState extends State<Entrance>
   );
 }
 
-/// Springs [child] from small to full size once, e.g. a tile appearing.
+/// Pops [child] in once from just under full size, e.g. a tile appearing.
 class PopIn extends StatefulWidget {
   const PopIn({super.key, required this.child, this.delay = Duration.zero});
   final Widget child;
@@ -141,7 +116,7 @@ class PopIn extends StatefulWidget {
 }
 
 class _PopInState extends State<PopIn> with SingleTickerProviderStateMixin {
-  static const _run = Duration(milliseconds: 520);
+  static const _run = Duration(milliseconds: 280);
   late final AnimationController _c = AnimationController(
     vsync: this,
     duration: widget.delay + _run,
@@ -170,10 +145,11 @@ class _PopInState extends State<PopIn> with SingleTickerProviderStateMixin {
     child: widget.child,
     builder: (context, child) {
       final t = ((_c.value - _start) / (1 - _start)).clamp(0.0, 1.0);
-      final scale = Motion.pop.transform(t);
+      // Starts nearly full size: nothing appears out of nowhere.
+      final scale = ResoniaMotion.spring.transform(t);
       return Opacity(
-        opacity: math.min(1, t * 4),
-        child: Transform.scale(scale: 0.2 + 0.8 * scale, child: child),
+        opacity: math.min(1, t * 2),
+        child: Transform.scale(scale: 0.9 + 0.1 * scale, child: child),
       );
     },
   );
@@ -192,7 +168,7 @@ class Bump extends StatefulWidget {
 class _BumpState extends State<Bump> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 420),
+    duration: ResoniaMotion.enter,
     value: 1,
   );
 
@@ -262,7 +238,7 @@ class _MascotSpeakerState extends State<MascotSpeaker>
   // The typing beat; when it completes the line shows.
   late final AnimationController _beat = AnimationController(
     vsync: this,
-    duration: Motion.typing,
+    duration: ResoniaMotion.typing,
   )..addStatusListener(_beatDone);
   bool _typing = true;
   bool _reduced = false;
@@ -313,7 +289,7 @@ class _MascotSpeakerState extends State<MascotSpeaker>
   @override
   Widget build(BuildContext context) {
     final bird = mascotEnabled(context);
-    final swap = _reduced ? Duration.zero : const Duration(milliseconds: 320);
+    final swap = _reduced ? Duration.zero : ResoniaMotion.medium;
     return Semantics(
       // Screen readers get the line at once, not the typing beat.
       label: '${widget.name}: ${widget.message}',
@@ -329,7 +305,7 @@ class _MascotSpeakerState extends State<MascotSpeaker>
                 dimension: 64,
                 child: AnimatedSwitcher(
                   duration: swap,
-                  switchInCurve: Motion.spring,
+                  switchInCurve: ResoniaMotion.spring,
                   switchOutCurve: Curves.easeInCubic,
                   transitionBuilder: (child, anim) => FadeTransition(
                     opacity: anim,
@@ -366,12 +342,10 @@ class _MascotSpeakerState extends State<MascotSpeaker>
                 const SizedBox(height: 3),
                 AnimatedSize(
                   duration: swap,
-                  curve: Motion.curve,
+                  curve: ResoniaMotion.curve,
                   alignment: Alignment.topLeft,
                   child: AnimatedSwitcher(
-                    duration: _reduced
-                        ? Duration.zero
-                        : const Duration(milliseconds: 200),
+                    duration: _reduced ? Duration.zero : ResoniaMotion.quick,
                     layoutBuilder: (current, previous) => Stack(
                       alignment: Alignment.topLeft,
                       children: [...previous, ?current],
@@ -1032,8 +1006,8 @@ class StepSwitcher extends StatelessWidget {
   Widget build(BuildContext context) {
     final reduced = ResoniaMotion.reduced(context);
     return AnimatedSwitcher(
-      duration: reduced ? Duration.zero : Motion.step,
-      switchInCurve: Motion.curve,
+      duration: reduced ? Duration.zero : ResoniaMotion.step,
+      switchInCurve: ResoniaMotion.curve,
       switchOutCurve: Curves.easeInCubic,
       layoutBuilder: (current, previous) => Stack(
         alignment: Alignment.topCenter,
@@ -1072,7 +1046,7 @@ class Shake extends StatefulWidget {
 class _ShakeState extends State<Shake> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 360),
+    duration: ResoniaMotion.medium,
     value: 1,
   );
 
@@ -1121,12 +1095,12 @@ class ResoniaPageTransitionsBuilder extends PageTransitionsBuilder {
     if (ResoniaMotion.reduced(context)) return child;
     final enter = CurvedAnimation(
       parent: animation,
-      curve: Motion.curve,
+      curve: ResoniaMotion.curve,
       reverseCurve: Curves.easeInCubic,
     );
     final under = CurvedAnimation(
       parent: secondaryAnimation,
-      curve: Motion.curve,
+      curve: ResoniaMotion.curve,
     );
     return AnimatedBuilder(
       animation: under,

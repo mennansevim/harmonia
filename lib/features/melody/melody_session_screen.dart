@@ -16,6 +16,7 @@ import 'ghost_ribbon.dart';
 import 'melody_candidate_comparison_card.dart';
 import 'melody_practice_screen.dart';
 import '../../domain/lang.dart';
+import '../../trainer/ui/app_icons.dart';
 
 /// Diagnostic only: no note matching, memory score, mastery or history entry.
 class MelodySessionScreen extends StatefulWidget {
@@ -350,7 +351,7 @@ class _MelodySessionScreenState extends State<MelodySessionScreen>
               tone: session.calibration?.isUsable == true
                   ? ChunkyTone.neutral
                   : ChunkyTone.primary,
-              icon: Icons.mic_none_rounded,
+              icon: Ic.mic,
               label: tr(
                 'Ortamı ölç (2 sn sessizlik)',
                 'Measure the room (2 s of silence)',
@@ -363,7 +364,7 @@ class _MelodySessionScreenState extends State<MelodySessionScreen>
                 setState(() => details = false);
                 unawaited(session.startAttempt());
               },
-              icon: Icons.hearing,
+              icon: Ic.ear,
               tone: session.calibration?.isUsable == true
                   ? ChunkyTone.primary
                   : ChunkyTone.neutral,
@@ -390,7 +391,7 @@ class _MelodySessionScreenState extends State<MelodySessionScreen>
             ChunkyButton(
               key: const Key('melody_finish'),
               onPressed: session.finishResponse,
-              icon: Icons.stop_rounded,
+              icon: Ic.square,
               tone: ChunkyTone.record,
               label: tr('Bitirdim', 'I am done'),
             ),

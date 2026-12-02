@@ -2,6 +2,105 @@
 
 **Güncelleme:** 2026-10-11. Bu dosya uygulanmış altyapıyı ve henüz uygulanmamış cihaz işlerini ayırır.
 
+**2026-12-02 — BENCH-01 etiket uyumu:** Kappa geliştirme ve insan holdout
+için ayrı; tam iki beyanlı etiketten hesaplanır. Ek etiketli kayıtların
+uyum hesabından dışlanması raporlanır. Gerçek bağımsız eğitimci etiketleri
+ve kabul eşiği doğrulanmadı.
+
+**2026-12-02 — BENCH-01:** Perde pilotunda eksik veya çoklu hedefli insan
+holdout perde etiketleri WAV açılmadan reddedilir. Hedef gerektirmeyen
+sessizlik etiketinde boş hedef geçerlidir. Bu yalnız yerel şema kontrolü.
+
+**2026-12-01 — BENCH-01:** Perde pilotunun hüküm yolunda iki ayrı etiket
+beyanı gerekir. Eksik veya oybirliğiyle çelişen nihai sınıflar tanısal
+raporda kalır ama PASS/FAIL vermez. İzinli gerçek ses seti ve iki bağımsız
+eğitimcinin etiketlemesi henüz çalıştırılmadı.
+
+**2026-11-30 — BENCH-01 ölçüt dosyası:** Dondurulmuş dosyada geçerli UTC
+günü (`YYYY-MM-DD`) ve onaylayan beyanı olmadan değerlendirme yürütülmez.
+Rapor aynı dosyanın SHA-256 özetini gösterir; bu imza, zaman damgası veya
+sentetik verinin fiziksel kayıt olduğuna dair kanıt değildir.
+
+**2026-11-30 — BENCH-01:** Perde pilotu raporu 100 etiketli insan holdout
+kaydından azıyla sonuç hükmü vermez. Wilson aralıkları kayıt başınadır;
+katılımcı içi kümelenmeye göre düzeltilmemiştir. Sentetik test kayıtları
+pilot veya fiziksel mikrofon kanıtı değildir.
+
+**2026-11-30 — CAL-03b JSON tanı aracı:**
+`dart run tool/benchmark/latency_observation_report.dart < observations.json`
+yalnız yerel stdin/stdout kullanır. Kök alanları: `schemaVersion: 1`,
+`measurementId`, `clockId`, `route` (`input/output/certainty`),
+`sampleRateHz`, `measuredAtUtc` (ör. `2026-11-30T05:00:00.000Z`),
+`method` (`loopback` veya `tapAlignment`), `source` ve `events`.
+`pair` olayı `type/reference/response` alanlarını taşır; iki uçta
+`kind/timestampUs/measurementId/clockId/route/sampleRateHz/clockBasis`
+zorunludur. `context` olayı `clockId/route/sampleRateHz` taşır;
+`interrupt` yalnız `type` taşır. İptal veya geçersiz giriş çıkış kodu
+65 üretir. Kaynak ve gözlemler dışarıdan beyan edilir; araç fiziksel
+damga üretmez, ses okumaz ve cihaz doğrulaması sayılmaz.
+
+**2026-11-30 — CAL-03b tekrar farkı:** İki kapalı serinin tanı dağılımı
+ayrı kalır. Her ikisi de kararlıysa mutlak medyan farkı raporlanır.
+Ses yolu imzası aksesuarın veya telefonun kimliğini kanıtlamaz; fiziksel
+raporda cihaz/düzenek, bağımsız yeniden kurulum ve saat eşleme
+belirsizliği ayrıca kaydedilmelidir. Sentetik test cihaz ölçümü değildir.
+
+**2026-11-29 — CAL-03b yerel sınır:** Çiftler harici düzenek tarafından
+eşlenmelidir. Başlangıç ve bitiş aynı ölçüm kimliği, ortak monoton saat,
+raporlanmış ses yolu ve örnekleme hızını taşımalıdır. Aradaki reset veya
+kesinti seriyi iptal eder. Sentetik testteki "gözlenmiş" etiketi fiziksel
+onset kanıtı değildir. Kalan: iOS/Android cihaz, harici referans/loopback
+düzeneği, saat eşleme ve bağımsız tekrarın belirsizlik raporu. Ritim
+yanıtı düzeltmesi ve count-in kapalı kalır.
+
+**2026-11-29 — SESSION-01:** Sahte kesinti testlerinde oynatıcı temizliği
+bekleyen deneme ses yolu değişiminden sonra başlamaz; tekrar dinlemede
+ses odağı kaybolunca oynatıcı durur ve bellek kaydı yeniden açılamaz.
+Fiziksel cihazdaki kesinti sırası ve gecikme ölçülmedi.
+
+**2026-11-28 — SESSION-01 ders kaydı:** Yerel tekrar dinleme oynatıcı
+komutlarıyla sıralanır. Sahte gecikme koşullarında iptalden sonra yeni
+kayıt başlamaz; okuma sırasında kesilen yanıt tekrar dinlemeye açılmaz.
+Fiziksel oynatıcı/route ve mikrofon kapanma süresi ölçülmedi.
+
+**2026-11-28 — SESSION-01:** Durum/epoch kontrolü yerel medya komutlarını
+iptal ve kapanışla sıralıyor. Sahte backend testlerinde geç başlayan kayıt
+siliniyor, bekleyen okuma kapanışı sıralıyor ve eski PCM DSP'ye ulaşmıyor.
+Bu, fiziksel cihazda mikrofonun kapanma süresi veya veri doğruluğu ölçümü
+değildir.
+
+**2026-11-26 — CONS-02f:** 2/3/4 ses sıralı yanıt analizinde iptal,
+ses yolu kesintisi ve kapanış, medya temizliği gecikse de yerel worker'ı
+durdurur. Sahte/üretilmiş testler geç sonuç ve yeniden denemeyi kapsar.
+Canlı kayıt kalitesi, fiziksel iptal gecikmesi ve müzikal kabul ölçülmedi.
+
+**2026-11-26 — SESSION-01:** Puan üretmeyen tek ses oturumu da iptal,
+ses kesintisi ve kapanışta yerel analiz işini durduruyor. Sahte controller
+testleri geç sonuç/hata üretilmediğini ve yeni denemeyi doğrular. Fiziksel
+cihazda iptal gecikmesi, mikrofon/route ve gerçek ses doğrulanmadı.
+
+**2026-11-25 — AUD-DEV-04:** Yerel kayıt laboratuvarında silme, route
+kesintisi veya kapanış, bekleyen/çalışan native kayıt analizi işini iptal
+eder. Sentetik native worker ve sahte controller testlerinde iptal sonucu
+skor veya hata olarak yayınlanmaz; sonraki kayıt yeniden analiz edilebilir.
+Dosya okuması hâlâ kaynak kuyruğunda ve epoch korumalıdır. Fiziksel cihazda
+iptal süresi, mikrofon ve route davranışı ölçülmedi.
+
+**2026-11-25 — AUDIO-03c lifecycle takibi:** Başlangıç el sıkışmasından önce
+kapanış veya sıfırlama, bekleyen tanı frame'ini düşürüyor ve idle beklemesini
+bitiriyor. Geç açılan worker kapanıyor. Tracker ve pitch kartında 10
+hedefli test geçti; fiziksel performans veya mikrofon doğrulaması yok.
+
+**2026-11-25 — AUDIO-03c:** Canlı recorder PCM'inden YIN pitch gösterimi
+kalıcı worker isolate'ına taşındı. Bir aktif + en yeni bekleyen frame kuralı
+yük altında kuyruğu sınırlıyor; epoch/reset/close eski sonuç ve worker
+sızıntısını önlüyor. Üç ekran lifecycle sonunda tracker'ı kapatıyor. Hedefli
+59 test ve analiz geçti. Tam koşu 2261 + 8 skip sonrasında bu değişiklikten
+bağımsız online koro `invite_qr` beklentisinde tek hata verdi; hata tek başına
+da tekrarlandı. Bu yalnız tanısal görüntüdür: skor/XP/ustalık üretmez ve
+fiziksel cihaz FPS/CPU/gecikme, gerçek mikrofon/insan sesi, VAD ya da akustik
+kabul kanıtı değildir.
+
 **2026-11-24 — DESIGN-32d:** Deneysel tek ses oturumunun uzun açıklaması
 kaydırılabilir bilgi sayfasına taşındı. Bilgi aktif referans, kalibrasyon veya
 açık mikrofon sırasında açılırsa controller iptali bekleniyor; capture ve ses

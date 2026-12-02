@@ -286,8 +286,6 @@ class ChoirTab extends StatelessWidget {
       icon: const Icon(Ic.plus, size: 18),
       label: Text(text.setUpChoir),
     ),
-    Caption(text.caps(text.howItWorks)),
-    Text(text.howBody, style: TT.body.copyWith(color: TC.muted)),
   ];
 }
 

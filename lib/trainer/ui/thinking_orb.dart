@@ -21,6 +21,7 @@
 // drawing adds a colour tint (ink fades from the tint towards the
 // background with depth) instead of pure grayscale.
 
+import '../../app/theme/resonia_theme.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart'
@@ -457,7 +458,7 @@ class _ThinkingOrbState extends State<ThinkingOrb>
     setState(() => _seconds += dt * widget.speed);
   }
 
-  bool get _reduced => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+  bool get _reduced => ResoniaMotion.reduced(context);
 
   void _sync() {
     final run =

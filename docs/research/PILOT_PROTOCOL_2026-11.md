@@ -122,10 +122,12 @@ dosyasında makine okunur biçimdedir. **Dondurma yordamı:**
 
 1. Kullanıcı + eğitimci şablondaki sayıları gözden geçirir ve gerekirse
    değiştirir — **hiçbir kayıt analiz edilmeden önce**.
-2. `frozen: true`, `frozenOn`, `frozenBy` yazılır; dosya değişmez saklanır
+2. `frozen: true`, `frozenOn` (UTC günü, `YYYY-MM-DD`) ve boş olmayan
+   `frozenBy` yazılır; dosya değişmez saklanır
    (commit veya imzalı kopya).
-3. Analiz aracı yalnız `frozen: true` dosyayla PASS/FAIL/inconclusive üretir;
-   taslakla yalnız ölçüm ve aralık yazar.
+3. Analiz aracı yalnız geçerli dondurma beyanıyla ölçüt hükmü üretir;
+   taslakla yalnız ölçüm ve aralık yazar. Rapordaki SHA-256, kullanılan
+   dosya baytlarını tanımlar; onayı veya zamanı doğrulamaz.
 4. Dondurulduktan sonra eşik değişikliği **yeni bir pilot** gerektirir; sonuca
    bakıp gevşetme yok.
 
@@ -183,6 +185,10 @@ yordamla** ayrı yazılır; şimdilik tanımlı değildir (yazılmış gibi sunu
 - Uyum: Cohen kappa (araç hesaplar). Taslak eşik: **κ ≥ 0,70** altında etiket
   kümesi güvenilmez sayılır, rubrik düzeltilip yeniden etiketlenir; uyuşmazlık
   üçüncü eğitimci veya uzlaşıyla çözülür ve `labelClass` o karardır.
+- Araç uyumu geliştirme ve holdout için ayrı raporlar. İlk iki bağımsız
+  etiket `labels` içinde kalır; uzlaşı sonucu `labelClass` alanına yazılır.
+  Birincil ikilisi belli olmayan üç veya daha çok etiketli satır uyum
+  hesabına alınmaz ve sayısı raporlanır. Taslak κ eşiği otomatik uygulanmaz.
 - Eğitimci etiketi **görmeden** (algoritma çıktısı gösterilmeden) verilir.
 
 ## 7. Karar kapıları — hangi sonuç neyin kapısını açar

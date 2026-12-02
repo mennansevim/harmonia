@@ -10,6 +10,7 @@ import '../common/content_status_panel.dart';
 import '../common/foreground_refresh_state.dart';
 import '../common/ui/resonia_ui.dart';
 import '../learning/exercise_launcher.dart';
+import '../../trainer/ui/app_icons.dart';
 
 class StartingCheckScreen extends StatefulWidget {
   const StartingCheckScreen({
@@ -138,7 +139,7 @@ class _StartingCheckScreenState
                 ChunkyButton(
                   key: const Key('starting_check_next'),
                   onPressed: () => _open(next.exercise),
-                  icon: Icons.play_arrow_rounded,
+                  icon: Ic.play,
                   label: summary.isComplete
                       ? 'Önerilen pratik: ${next.exercise.title}'
                       : 'Sıradaki: ${next.exercise.title}',
@@ -169,22 +170,16 @@ class _CheckItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (label, icon) = switch (item.status) {
-      StartingCheckStatus.notTried => (
-        'Henüz denenmedi',
-        Icons.circle_outlined,
-      ),
+      StartingCheckStatus.notTried => ('Henüz denenmedi', Ic.circle),
       StartingCheckStatus.retryNeeded => (
         'Ölçüm alınamadı; yeniden dene',
-        Icons.refresh_rounded,
+        Ic.refreshCw,
       ),
       StartingCheckStatus.practiceSuggested => (
         'Bu alanda pratik öneriliyor',
-        Icons.route_outlined,
+        Ic.route,
       ),
-      StartingCheckStatus.strongRound => (
-        'Bu turda güçlüydü',
-        Icons.check_circle_outline,
-      ),
+      StartingCheckStatus.strongRound => ('Bu turda güçlüydü', Ic.circleCheck),
     };
     return Card(
       key: Key('starting_check_item_$index'),

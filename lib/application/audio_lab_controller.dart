@@ -265,7 +265,7 @@ class AudioLabController extends ChangeNotifier {
   Future<void> playReference() => _play(false);
 
   /// Only file loading holds the resource queue. DSP completion never delays
-  /// deletion/close; a cancelled bounded worker may finish but cannot publish.
+  /// deletion/close. Workers without cancellation cannot publish stale output.
   Future<void> analyzeRecording() async {
     final epoch = _epoch;
     Future<void>? job;
@@ -379,6 +379,7 @@ class AudioLabController extends ChangeNotifier {
   Future<void> cancel() {
     if (_closed) return _shutdown ?? Future.value();
     final epoch = ++_epoch;
+    _cancelActiveAnalysis();
     _limitTimer?.cancel();
     recording = null;
     diagnostics = null;
@@ -401,6 +402,7 @@ class AudioLabController extends ChangeNotifier {
     if (_shutdown != null) return _shutdown!;
     _closed = true;
     ++_epoch;
+    _cancelActiveAnalysis();
     _limitTimer?.cancel();
     recording = null;
     diagnostics = null;
@@ -412,6 +414,13 @@ class AudioLabController extends ChangeNotifier {
       await backend.close();
     });
     return _shutdown!;
+  }
+
+  void _cancelActiveAnalysis() {
+    final activeWorker = worker;
+    if (_analysisInFlight && activeWorker is CancellableRecordingPitchWorker) {
+      activeWorker.cancelActiveAnalysis();
+    }
   }
 
   @override

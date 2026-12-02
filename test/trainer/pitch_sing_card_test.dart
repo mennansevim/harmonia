@@ -131,6 +131,16 @@ class _Rig {
 
 List<double> _answer(double hz) => [..._noise(0.3), ..._sine(hz, 1.2)];
 
+Future<void> _waitForLivePitch(WidgetTester tester) async {
+  for (var i = 0; i < 20; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
+    await tester.pump();
+    if (find.text('Sesini bekliyorum…').evaluate().isEmpty) return;
+  }
+}
+
 void main() {
   testWidgets('sing step shows live pitch near target and celebrates', (
     tester,
@@ -142,7 +152,7 @@ void main() {
     expect(find.byKey(const Key('sing_live_meter')), findsOneWidget);
     expect(find.text('Sesini bekliyorum…'), findsOneWidget);
     rig.backend.live.add(_sine(rig.target!.frequencyHz * 1.01, 0.3));
-    await tester.pump(const Duration(milliseconds: 16));
+    await _waitForLivePitch(tester);
     expect(find.byKey(const Key('sing_live_marker')), findsOneWidget);
     expect(find.text('Hedefin üstündesin ↓'), findsOneWidget);
 
@@ -161,7 +171,7 @@ void main() {
     final rig = _Rig();
     await rig.toResponding(tester, (hz) => _answer(hz * 2));
     rig.backend.live.add(_sine(rig.target!.frequencyHz * 2, 0.3));
-    await tester.pump(const Duration(milliseconds: 16));
+    await _waitForLivePitch(tester);
     expect(find.byKey(const Key('sing_live_marker')), findsNothing);
     expect(find.textContaining('oktav tiz duyuluyor'), findsOneWidget);
     await rig.finish(tester);

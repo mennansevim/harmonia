@@ -25,8 +25,6 @@ import '../ui/applause_burst.dart';
 import '../ui/clap_bird.dart';
 import '../ui/exercise_header.dart';
 import '../ui/kit.dart';
-import '../ui/mascot_catalog.dart' show mascotEnabled;
-import '../ui/mascot_characters.dart' show currentMascot;
 import '../ui/motion.dart';
 import '../ui/rhythm_track.dart';
 import '../ui/round_streak.dart';
@@ -518,9 +516,8 @@ class MicClapListener implements ClapListener {
 
 enum _Step { ready, listening, countIn, yourTurn, result, denied }
 
-/// Silence before the reference's first clap, so the helper bird can wind
-/// up into it (one full [ClapBird] windup, ~290 ms) instead of snapping
-/// shut at 0. Playback only: answers are still judged against the rhythm's
+/// Silence before the reference's first clap (one clap windup, ~290 ms),
+/// so the hands close into the first clap instead of snapping shut at 0. Playback only: answers are still judged against the rhythm's
 /// own onsets.
 final int clapLeadInMs = clapTiming.windupMs.ceil();
 
@@ -557,11 +554,6 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
   late ClapRhythm _rhythm;
   final ClapCue _cue = ClapCue();
 
-  /// The reference playback clock, for the clapping bird.
-  final ValueNotifier<Duration> _birdClock = ValueNotifier(Duration.zero);
-
-  /// The reference onsets as played: shifted by [clapLeadInMs].
-  List<int> _played = const [];
   List<double>? _sample;
   Ticker? _ticker;
   ReferenceClipPlayer? _player;
@@ -608,7 +600,6 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
     _ticker?.dispose();
     _finish?.cancel();
     _cue.dispose();
-    _birdClock.dispose();
     _player?.close();
     final ear = _ear;
     if (ear != null) unawaited(ear.stop().whenComplete(ear.close));
@@ -659,9 +650,7 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
       return;
     }
     final onsets = [for (final o in _rhythm.onsetsMs) o + clapLeadInMs];
-    _birdClock.value = Duration.zero;
     setState(() {
-      _played = onsets;
       _plays++;
       _details = false;
       _step = _Step.listening;
@@ -674,7 +663,6 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
     if (!mounted || run != _run) return;
     final done = Completer<void>();
     _ticker = createTicker((elapsed) {
-      _birdClock.value = elapsed;
       final ms = elapsed.inMilliseconds;
       var hit = false;
       while (_next < onsets.length && ms >= onsets[_next]) {
@@ -948,30 +936,19 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // The stage: the rhythm, its steps, the clapping
-                      // hands (or bird) and the beats, as one card.
-                      AppCard(
+                      // DESIGN-42: phase pills, then the hands on a pastel
+                      // stage, then a white rail card with the rhythm.
+                      _PhaseStrip(step: _step),
+                      const SizedBox(height: 12),
+                      Container(
                         key: const Key('clap_stage'),
-                        radius: 24,
-                        padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
+                        padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+                        decoration: BoxDecoration(
+                          color: TC.deckTints[0],
+                          borderRadius: BorderRadius.circular(28),
+                        ),
                         child: Column(
                           children: [
-                            Text(
-                              r.title,
-                              key: const Key('clap_title'),
-                              textAlign: TextAlign.center,
-                              style: TT.h2,
-                            ),
-                            Text(
-                              tr(
-                                '${r.onsetsMs.length} alkış · ${r.bpm.round()} BPM',
-                                '${r.onsetsMs.length} claps · ${r.bpm.round()} BPM',
-                              ),
-                              style: TT.small,
-                            ),
-                            const SizedBox(height: 12),
-                            _PhaseStrip(step: _step),
-                            const SizedBox(height: 8),
                             Builder(
                               builder: (context) {
                                 // Page and card padding: 20 + 14 a side.
@@ -979,50 +956,80 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
                                   MediaQuery.sizeOf(context).width - 68,
                                   300.0,
                                 );
-                                // On the learner's turn and in the result
-                                // the compare lanes join the card; a lower
-                                // stage keeps the cue under it in view.
-                                final h =
-                                    w *
-                                    (_step == _Step.yourTurn ||
-                                            _step == _Step.result
-                                        ? 0.42
-                                        : 0.7);
-                                // The bird claps the reference; the
-                                // learner's own claps show on the hands.
-                                // Reduced motion keeps the hands, which
-                                // still mark each clap.
-                                if (_step == _Step.listening &&
-                                    _played.isNotEmpty &&
-                                    mascotEnabled(context) &&
-                                    currentMascot(context).clapRig != null &&
-                                    !ResoniaMotion.reduced(context)) {
-                                  return SizedBox(
-                                    key: const Key('clap_bird'),
-                                    width: w,
-                                    height: h,
-                                    child: Center(
-                                      child: ClapBird(
-                                        onsetsMs: _played,
-                                        clock: _birdClock,
-                                        size: h,
-                                      ),
+                                // One stage height for every step, so the
+                                // hands keep their size from listening to
+                                // the result (DESIGN-40); only what sits
+                                // under them changes.
+                                final h = w * 0.56;
+                                // The hands clap the reference too: the
+                                // bird no longer claps it (user decision
+                                // 2026-11-28, DESIGN-43).
+                                // A pass: the hands themselves applaud
+                                // three times; rings and confetti stay
+                                // inside the stage.
+                                return ClipRect(
+                                  child: ApplauseBurst(
+                                    shot: _cheers,
+                                    showBadge: false,
+                                    scale: 0.42,
+                                    onClap: (i) {
+                                      _bang();
+                                      const c = ApplauseBurst.claps;
+                                      if (i + 1 < c.length) {
+                                        _cue.expect(
+                                          Duration(
+                                            milliseconds:
+                                                ((c[i + 1] - c[i]) * 1000)
+                                                    .round(),
+                                          ),
+                                        );
+                                      }
+                                    },
+                                    child: ClapStage(
+                                      cue: _cue,
+                                      style: style,
+                                      size: Size(w, h),
                                     ),
-                                  );
-                                }
-                                return ApplauseBurst(
-                                  shot: _cheers,
-                                  child: ClapStage(
-                                    cue: _cue,
-                                    style: style,
-                                    size: Size(w, h),
                                   ),
                                 );
                               },
                             ),
-                            if (_step == _Step.ready || _step == _Step.result)
+                            // The look is picked before a run; the result
+                            // keeps its room for the outcome (DESIGN-40).
+                            if (_step == _Step.ready)
                               _StyleChip(style: style, onTap: _pickStyle),
-                            const SizedBox(height: 12),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      AppCard(
+                        key: const Key('clap_rail'),
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.baseline,
+                              textBaseline: TextBaseline.alphabetic,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    r.title,
+                                    key: const Key('clap_title'),
+                                    style: TT.h3,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  tr(
+                                    '${r.onsetsMs.length} alkış · ${r.bpm.round()} BPM',
+                                    '${r.onsetsMs.length} claps · ${r.bpm.round()} BPM',
+                                  ),
+                                  style: TT.small,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
                             if (!_dots)
                               Text(
                                 tr(
@@ -1066,9 +1073,7 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
                             _headline(result),
                             key: const Key('clap_status'),
                             textAlign: TextAlign.center,
-                            style: _step == _Step.countIn
-                                ? TT.h1.copyWith(color: TC.koro)
-                                : TT.h3,
+                            style: TT.h2,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -1077,6 +1082,28 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
                           textAlign: TextAlign.center,
                           style: TT.small,
                         ),
+                        // DESIGN-42: the info sheet's microphone sentence,
+                        // where the run starts.
+                        if (_step == _Step.ready) ...[
+                          const SizedBox(height: 10),
+                          Row(
+                            key: const Key('clap_mic_note'),
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Ic.mic, size: 14, color: TC.coralDeep),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  tr(
+                                    'Mikrofon yalnız sıra sende iken açılır.',
+                                    'The microphone opens only on your turn.',
+                                  ),
+                                  style: TT.small,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                       if (_step == _Step.result && result != null) ...[
                         const SizedBox(height: 14),
@@ -1114,7 +1141,7 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
       'Listen, then clap it back',
     ),
     _Step.listening => tr('Dinle', 'Listen'),
-    _Step.countIn => '$_count',
+    _Step.countIn => tr('Hazır ol', 'Get ready'),
     _Step.yourTurn => tr('Sıra sende!', 'Your turn!'),
     _Step.denied => tr('Mikrofon gerekli', 'Microphone needed'),
     _Step.result =>
@@ -1131,17 +1158,11 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
     return note == null ? base : '$base $note.';
   }
 
-  /// The bird claps the reference when it is shown and may move.
-  String _readyHint() =>
-      mascotEnabled(context) && !ResoniaMotion.reduced(context)
-      ? tr(
-          'Kuş alkışlar, dört sayarım, sonra sıra sende.',
-          'The bird claps, I count four, then it is your turn.',
-        )
-      : tr(
-          'Eller alkışlar, dört sayarım, sonra sıra sende.',
-          'The hands clap, I count four, then it is your turn.',
-        );
+  /// The hands clap the reference, then the learner claps it back.
+  String _readyHint() => tr(
+    'Eller alkışlar, sonra sıra sende.',
+    'The hands clap, then it is your turn.',
+  );
 
   String _baseHint(RhythmAnalysisResult? result) {
     switch (_step) {
@@ -1347,7 +1368,6 @@ class _ClapMetrics extends StatelessWidget {
     final mean = a.averageOffsetMs;
     return AppCard(
       key: const Key('clap_metrics'),
-      color: passed ? TC.limeSoft : TC.card,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1365,10 +1385,13 @@ class _ClapMetrics extends StatelessWidget {
                   tr('eksik/fazla', 'missed/extra'),
                   TC.coral,
                 ),
-              ])
+              ]) ...[
+                if (label != tr('zamanında', 'on time'))
+                  const SizedBox(width: 8),
                 Expanded(
                   child: _MetricCount(n: n, label: label, colour: colour),
                 ),
+              ],
             ],
           ),
           const SizedBox(height: 10),
@@ -1485,27 +1508,38 @@ class _MetricCount extends StatelessWidget {
   final int n;
   final String label;
   final Color colour;
+  // DESIGN-42: a neutral tile; the colour is only the dot.
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(color: colour, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 5),
-          Text('$n', style: TT.h2),
-        ],
-      ),
-      Text(
-        label,
-        textAlign: TextAlign.center,
-        style: TT.small.copyWith(fontSize: 11.5),
-      ),
-    ],
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+    decoration: BoxDecoration(
+      color: TC.canvas,
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('$n', style: TT.h2),
+        const SizedBox(height: 2),
+        Row(
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(color: colour, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 5),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 2,
+                style: TT.small.copyWith(fontSize: 11.5),
+              ),
+            ),
+          ],
+        ),
+      ],
+    ),
   );
 }
 
@@ -1619,6 +1653,7 @@ class _Beats extends StatelessWidget {
   Widget build(BuildContext context) {
     final ms = rhythm.onsetsMs;
     final span = math.max(1, ms.last);
+    final reduced = ResoniaMotion.reduced(context);
     // Align instead of LayoutBuilder: the page sizes itself intrinsically.
     return ExcludeSemantics(
       child: SizedBox(
@@ -1636,14 +1671,24 @@ class _Beats extends StatelessWidget {
             for (var i = 0; i < ms.length; i++)
               Align(
                 alignment: Alignment(-1 + 2 * ms[i] / span, 0),
-                child: Container(
-                  key: Key('clap_beat_$i'),
-                  width: 20,
-                  height: 20,
-                  decoration: BoxDecoration(
-                    color: i <= hit ? TC.koro : Colors.white,
-                    border: Border.all(color: TC.koro, width: 2),
-                    shape: BoxShape.circle,
+                // A beat that just landed swells and settles, so each clap
+                // is seen on the line as well as heard.
+                child: TweenAnimationBuilder<double>(
+                  key: ValueKey('beat_${i}_${i <= hit}'),
+                  tween: Tween(begin: i <= hit && !reduced ? 1.4 : 1, end: 1),
+                  duration: ResoniaMotion.enter,
+                  curve: Curves.easeOutBack,
+                  builder: (context, k, child) =>
+                      Transform.scale(scale: k, child: child),
+                  child: Container(
+                    key: Key('clap_beat_$i'),
+                    width: 20,
+                    height: 20,
+                    decoration: BoxDecoration(
+                      color: i <= hit ? TC.koro : TC.card,
+                      border: Border.all(color: TC.koro, width: 2),
+                      shape: BoxShape.circle,
+                    ),
                   ),
                 ),
               ),
@@ -1655,7 +1700,8 @@ class _Beats extends StatelessWidget {
 }
 
 /// The three phases of a run, lit as they happen (DESIGN-23): listen,
-/// count four, clap. Done phases turn green; nothing is lit while ready.
+/// count four, clap. Done phases turn sky blue with a tick (DESIGN-42);
+/// nothing is lit while ready.
 class _PhaseStrip extends StatelessWidget {
   const _PhaseStrip({required this.step});
   final _Step step;
@@ -1686,69 +1732,87 @@ class _PhaseStrip extends StatelessWidget {
               'Step ${at + 1} of 3: ${phases[at].$2}',
             ),
       excludeSemantics: true,
-      child: Wrap(
+      // DESIGN-42: three equal pills over the stage.
+      child: Row(
         key: const Key('clap_phases'),
-        alignment: WrapAlignment.center,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 6,
-        runSpacing: 6,
         children: [
           for (var i = 0; i < phases.length; i++) ...[
-            if (i > 0)
-              Icon(
-                Ic.chevronRight,
-                size: 14,
-                color: i <= at ? TC.body : TC.line,
-              ),
-            AnimatedContainer(
-              key: Key('clap_phase_$i'),
-              duration: const Duration(milliseconds: 200),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: i == at
-                    ? TC.sun
+            if (i > 0) const SizedBox(width: 8),
+            Expanded(
+              child: _PhaseChip(
+                key: Key('clap_phase_$i'),
+                icon: i < at ? Ic.check : phases[i].$1,
+                label: phases[i].$2,
+                state: i == at
+                    ? 1
                     : i < at
-                    ? TC.greenSoft
-                    : TC.card,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: i == at
-                      ? TC.sun
-                      : i < at
-                      ? TC.green
-                      : TC.line,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    i < at ? Ic.check : phases[i].$1,
-                    size: 15,
-                    color: i == at
-                        ? TC.onSun
-                        : i < at
-                        ? TC.green
-                        : TC.muted,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    phases[i].$2,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: i == at
-                          ? TC.onSun
-                          : i < at
-                          ? TC.green
-                          : TC.body,
-                    ),
-                  ),
-                ],
+                    ? 2
+                    : 0,
               ),
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// One phase of [_PhaseStrip]: 0 to come, 1 now, 2 done. Fill, border,
+/// text and icon change colour together, so the label never fades out
+/// against a half-changed fill mid-transition.
+class _PhaseChip extends StatelessWidget {
+  const _PhaseChip({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.state,
+  });
+  final IconData icon;
+  final String label;
+  final int state;
+
+  @override
+  Widget build(BuildContext context) {
+    final (fill, border, ink) = switch (state) {
+      1 => (TC.sun, TC.sun, TC.onSun),
+      2 => (TC.navPill, TC.navPill, TC.sunInk),
+      _ => (TC.card, TC.line, TC.body),
+    };
+    final duration = ResoniaMotion.of(context, ResoniaMotion.quick);
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(state),
+      tween: Tween(begin: 0, end: 1),
+      duration: duration,
+      curve: Curves.easeOut,
+      builder: (context, t, child) => Transform.scale(
+        scale: state == 1 ? 0.94 + 0.06 * t : 1,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 40),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          decoration: BoxDecoration(
+            color: fill,
+            borderRadius: BorderRadius.circular(99),
+            border: Border.all(color: border),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 15, color: state == 0 ? TC.muted : ink),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: ink,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1769,9 +1833,7 @@ class _CountPips extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: AnimatedScale(
-              duration: ResoniaMotion.reduced(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 120),
+              duration: ResoniaMotion.of(context, ResoniaMotion.press),
               scale: b == count ? 1.15 : 1,
               child: Container(
                 width: 44,

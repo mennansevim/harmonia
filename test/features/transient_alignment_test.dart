@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/domain/audio/rhythm_imitation.dart';
 import 'package:resonia/features/rhythm_imitation/transient_alignment.dart';
+import 'package:resonia/trainer/ui/app_icons.dart';
 
 Future<RhythmImitationOutcome> _outcome(List<int> tapsMs) =>
     RhythmImitationEvaluator.evaluateGuided(
@@ -44,12 +45,12 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('rhythm_alignment_largest')), findsOneWidget);
-    expect(find.byIcon(Icons.straighten_rounded), findsOneWidget);
+    expect(find.byIcon(Ic.ruler), findsOneWidget);
     await tester.tap(find.byKey(const Key('rhythm_alignment_snap')));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.undo_rounded), findsOneWidget);
+    expect(find.byIcon(Ic.undo), findsOneWidget);
     await tester.tap(find.byKey(const Key('rhythm_alignment_snap')));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.straighten_rounded), findsOneWidget);
+    expect(find.byIcon(Ic.ruler), findsOneWidget);
   });
 }

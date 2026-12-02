@@ -1,3 +1,6 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/application/practice_preferences.dart';
 import 'package:resonia/application/practice_reminder.dart';
@@ -54,6 +57,46 @@ void main() {
       );
       expect(driver.permissionCalls, 0);
       expect(driver.scheduleCalls, 0);
+    },
+  );
+
+  testWidgets(
+    'iOS: plugin initialize answering false (no permission asked) is ready',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      IOSFlutterLocalNotificationsPlugin.registerWith();
+      final calls = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('dexterous.com/flutter/local_notifications'),
+        (call) async {
+          calls.add(call.method);
+          return switch (call.method) {
+            // What the iOS plugin really returns when no permission is
+            // requested during initialize.
+            'initialize' => false,
+            'checkPermissions' => <String, bool>{
+              'isEnabled': false,
+              'isSoundEnabled': false,
+              'isAlertEnabled': false,
+              'isBadgeEnabled': false,
+              'isProvisionalEnabled': false,
+              'isCriticalEnabled': false,
+            },
+            _ => null,
+          };
+        },
+      );
+      try {
+        final platform = FlutterPracticeReminderPlatform();
+        expect(await platform.permission(), ReminderPermission.unknown);
+        expect(calls, ['initialize', 'checkPermissions']);
+      } finally {
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('dexterous.com/flutter/local_notifications'),
+          null,
+        );
+        debugDefaultTargetPlatformOverride = null;
+      }
     },
   );
 

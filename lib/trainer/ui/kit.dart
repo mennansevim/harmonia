@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/theme/resonia_theme.dart';
+import '../../app/ui/pressable.dart';
 import '../../domain/lang.dart';
 import '../domain/trainers.dart';
 import 'app_icons.dart';
@@ -91,6 +92,7 @@ final class TrainerPalette {
     required this.ivoryEdge,
     required this.onIvory,
     required this.pillLine,
+    required this.deckTints,
   });
 
   final Brightness brightness;
@@ -154,6 +156,11 @@ final class TrainerPalette {
   final Color ivoryEdge;
   final Color onIvory;
   final Color pillLine;
+
+  /// DESIGN-41 pastel card faces (sky, lilac, aqua, sand), cycled by
+  /// position. Decorative only: no mint, peach or rose, which would read as
+  /// success, progress or wrong.
+  final List<Color> deckTints;
 
   /// Ocean surfaces with blue actions and readable pale-blue accents.
   static const dark = TrainerPalette(
@@ -221,6 +228,12 @@ final class TrainerPalette {
     ivoryEdge: Color(0xFFB8B1A2),
     onIvory: Color(0xFF1E2A44),
     pillLine: Color(0xFF6F9FDB),
+    deckTints: [
+      Color(0xFF1A3A66),
+      Color(0xFF2C2D5A),
+      Color(0xFF163E4A),
+      Color(0xFF3A3328),
+    ],
   );
 
   /// Sky palette. Blue actions carry white, pale-blue selections carry navy.
@@ -289,6 +302,12 @@ final class TrainerPalette {
     ivoryEdge: Color(0xFFD9D2C2),
     onIvory: Color(0xFF1E2A44),
     pillLine: Color(0xFFA9C1E8),
+    deckTints: [
+      Color(0xFFDDEEFF),
+      Color(0xFFECE6FA),
+      Color(0xFFDDF1F5),
+      Color(0xFFF5EDE2),
+    ],
   );
 }
 
@@ -408,6 +427,9 @@ abstract final class TC {
   static Color get pillLine => _p.pillLine;
 
   /// Row fills for a list of tinted cards, cycled in order.
+  /// DESIGN-41 pastel card faces, cycled by position.
+  static List<Color> get deckTints => _p.deckTints;
+
   static List<Color> get deckFills => [primarySoft, coralSoft, limeSoft];
 
   /// Note colours, by note name: Do, Re, Mi, Fa, Sol, La, Si. A sharp or a
@@ -452,6 +474,22 @@ class ToneIcon extends StatelessWidget {
       child: Icon(icon, color: fg, size: size * 0.55),
     );
   }
+}
+
+/// DESIGN-41: an icon on a white disc, for icons that sit on a
+/// [TC.deckTints] face (Click Learning's round white buttons).
+class IconDisc extends StatelessWidget {
+  const IconDisc(this.icon, {super.key, this.color, this.size = 36});
+  final IconData icon;
+  final Color? color;
+  final double size;
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(color: TC.card, shape: BoxShape.circle),
+    child: Icon(icon, color: color ?? TC.sunInk, size: size * 0.5),
+  );
 }
 
 /// One accent for every skill, as on the choir screens; the icon tells
@@ -737,7 +775,8 @@ String trCaps(String label) => Lang.en
     ? label.toUpperCase()
     : label.replaceAll('i', 'İ').replaceAll('ı', 'I').toUpperCase();
 
-void tapHaptic() => HapticFeedback.selectionClick();
+/// A tap haptic, gated by the learner's haptics setting (see [pressHaptic]).
+void tapHaptic(BuildContext context) => pressHaptic(context);
 
 /// Full-width pill call to action. Pressing squeezes it slightly. A light
 /// fill (lime) carries ink text, a deep one white.
@@ -790,12 +829,6 @@ class BigButton extends StatefulWidget {
 }
 
 class _BigButtonState extends State<BigButton> {
-  bool _down = false;
-
-  void _press(bool down) {
-    if (_down != down) setState(() => _down = down);
-  }
-
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onPressed != null && !widget.busy;
@@ -807,11 +840,6 @@ class _BigButtonState extends State<BigButton> {
     // secondary buttons keep their outlined surface.
     final soft = lit && (base == TC.sun || base == TC.primary);
     final fg = !lit ? TC.muted : widget.foreground ?? TC.contrastOn(base);
-    void activate() {
-      tapHaptic();
-      widget.onPressed!();
-    }
-
     // Its own node with its own action: inside a list item the button would
     // otherwise melt into the item and VoiceOver could not activate it.
     return Semantics(
@@ -819,82 +847,70 @@ class _BigButtonState extends State<BigButton> {
       button: true,
       enabled: enabled,
       label: widget.label,
-      onTap: enabled ? activate : null,
+      onTap: enabled ? widget.onPressed : null,
       excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: enabled ? (_) => _press(true) : null,
-        onTapCancel: () => _press(false),
-        onTapUp: enabled ? (_) => _press(false) : null,
-        onTap: enabled ? activate : null,
-        child: AnimatedScale(
-          scale: enabled && _down ? 0.97 : 1,
-          duration: ResoniaMotion.reduced(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 90),
-          child: AnimatedContainer(
-            duration: ResoniaMotion.reduced(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 90),
-            height: 56,
-            decoration: BoxDecoration(
-              color: soft ? null : fill,
-              gradient: soft
-                  ? LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [base, _shade(base, -0.035)],
-                    )
-                  : null,
-              borderRadius: BorderRadius.circular(soft ? 19 : 18),
-              border: plain ? Border.all(color: TC.line) : null,
-              boxShadow: soft
-                  ? [
-                      BoxShadow(
-                        color: base.withValues(alpha: 0.16),
-                        offset: const Offset(0, 4),
-                        blurRadius: 10,
-                      ),
-                    ]
-                  : null,
-            ),
-            alignment: Alignment.center,
-            child: widget.busy
-                ? _Dots(color: fg)
-                : Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 18),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (widget.icon != null) ...[
-                          Icon(widget.icon, color: fg, size: 18),
-                          const SizedBox(width: 10),
-                        ] else if (widget.leading != null) ...[
-                          widget.leading!,
-                          const SizedBox(width: 10),
-                        ],
-                        Flexible(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              widget.label,
-                              maxLines: 1,
-                              style: TextStyle(
-                                color: fg,
-                                fontSize: 17,
-                                fontWeight: FontWeight.w700,
-                              ),
+      child: Pressable(
+        onTap: enabled ? widget.onPressed : null,
+        builder: (context, _) => AnimatedContainer(
+          duration: ResoniaMotion.of(context, ResoniaMotion.quick),
+          height: 56,
+          decoration: BoxDecoration(
+            color: soft ? null : fill,
+            gradient: soft
+                ? LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [base, _shade(base, -0.035)],
+                  )
+                : null,
+            borderRadius: BorderRadius.circular(soft ? 19 : 18),
+            border: plain ? Border.all(color: TC.line) : null,
+            boxShadow: soft
+                ? [
+                    BoxShadow(
+                      color: base.withValues(alpha: 0.16),
+                      offset: const Offset(0, 4),
+                      blurRadius: 10,
+                    ),
+                  ]
+                : null,
+          ),
+          alignment: Alignment.center,
+          child: widget.busy
+              ? _Dots(color: fg)
+              : Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (widget.icon != null) ...[
+                        Icon(widget.icon, color: fg, size: 18),
+                        const SizedBox(width: 10),
+                      ] else if (widget.leading != null) ...[
+                        widget.leading!,
+                        const SizedBox(width: 10),
+                      ],
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            widget.label,
+                            maxLines: 1,
+                            style: TextStyle(
+                              color: fg,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
-                        if (widget.chevron) ...[
-                          const SizedBox(width: 6),
-                          Icon(Ic.chevronRight, color: fg),
-                        ],
+                      ),
+                      if (widget.chevron) ...[
+                        const SizedBox(width: 6),
+                        Icon(Ic.chevronRight, color: fg),
                       ],
-                    ),
+                    ],
                   ),
-          ),
+                ),
         ),
       ),
     );
@@ -922,7 +938,7 @@ class AppleSignInButton extends StatelessWidget {
     label: label,
     onPressed: onPressed,
     busy: busy,
-    icon: Icons.apple,
+    icon: Ic.apple,
     color: TC.isDark ? Colors.white : Colors.black,
     foreground: TC.isDark ? Colors.black : Colors.white,
   );
@@ -1030,7 +1046,7 @@ class SoftButton extends StatelessWidget {
       onPressed: onPressed == null
           ? null
           : () {
-              tapHaptic();
+              tapHaptic(context);
               onPressed!();
             },
       style: TextButton.styleFrom(
@@ -1305,7 +1321,7 @@ class ProgressBar extends StatelessWidget {
       children: [
         Container(height: height, color: track),
         AnimatedFractionallySizedBox(
-          duration: const Duration(milliseconds: 350),
+          duration: ResoniaMotion.slow,
           curve: Curves.easeOutCubic,
           widthFactor: value.clamp(0.0, 1.0),
           child: Container(height: height, color: color),
@@ -1317,7 +1333,11 @@ class ProgressBar extends StatelessWidget {
 
 /// Compact brand signature used above the two application modes.
 class VocalartWordmark extends StatelessWidget {
-  const VocalartWordmark({super.key});
+  const VocalartWordmark({super.key, this.color});
+
+  /// Glyph and text colour on a coloured stage; null keeps the brand blue
+  /// mark and ink text.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -1326,9 +1346,12 @@ class VocalartWordmark extends StatelessWidget {
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Ic.audioLines, color: TC.primary, size: 26),
+        Icon(Ic.audioLines, color: color ?? TC.primary, size: 26),
         const SizedBox(width: 8),
-        Text('vocalart', style: TT.h2.copyWith(letterSpacing: -0.8)),
+        Text(
+          'vocalart',
+          style: TT.h2.copyWith(letterSpacing: -0.8, color: color),
+        ),
       ],
     ),
   );
@@ -1482,7 +1505,7 @@ class AppCard extends StatelessWidget {
             onTap: onTap == null
                 ? null
                 : () {
-                    tapHaptic();
+                    tapHaptic(context);
                     onTap!();
                   },
             child: Padding(padding: padding, child: child),
@@ -1526,25 +1549,11 @@ class DeckCard extends StatefulWidget {
 }
 
 class _DeckCardState extends State<DeckCard> {
-  bool _down = false;
-
-  void _press(bool down) {
-    if (_down != down) setState(() => _down = down);
-  }
-
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onTap != null;
     final plain = widget.color == TC.card || widget.color == Colors.white;
     final shadow = plain ? TC.cardShadow : _shade(widget.color, -0.08);
-    final sunk = enabled && _down;
-    final duration = ResoniaMotion.reduced(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 90);
-    void activate() {
-      tapHaptic();
-      widget.onTap!();
-    }
 
     // Its own node: the card's text, button role and tap together, so
     // VoiceOver reads and activates it as one control, while a control
@@ -1557,24 +1566,17 @@ class _DeckCardState extends State<DeckCard> {
         button: enabled,
         enabled: enabled,
         label: widget.semanticLabel,
-        onTap: enabled ? activate : null,
-        child: GestureDetector(
+        onTap: widget.onTap,
+        child: Pressable(
+          onTap: widget.onTap,
           excludeFromSemantics: true,
-          behavior: HitTestBehavior.opaque,
-          onTapDown: enabled ? (_) => _press(true) : null,
-          onTapCancel: () => _press(false),
-          onTapUp: enabled ? (_) => _press(false) : null,
-          onTap: enabled ? activate : null,
-          child: Padding(
+          feel: PressFeel.sink,
+          sinkDepth: DeckCard.depth,
+          builder: (context, sunk) => Padding(
             padding: const EdgeInsets.only(bottom: DeckCard.depth),
             child: AnimatedContainer(
-              duration: duration,
-              curve: Curves.easeOut,
-              transform: Matrix4.translationValues(
-                0,
-                sunk ? DeckCard.depth : 0,
-                0,
-              ),
+              duration: ResoniaMotion.of(context, ResoniaMotion.press),
+              curve: ResoniaMotion.curve,
               decoration: BoxDecoration(
                 color: widget.color,
                 borderRadius: BorderRadius.circular(widget.radius),
@@ -1649,7 +1651,7 @@ class OptionChip extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () {
-          tapHaptic();
+          tapHaptic(context);
           onTap();
         },
         child: Padding(
@@ -1730,7 +1732,7 @@ class ChoiceTile extends StatelessWidget {
       label: label,
       excludeSemantics: true,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
+        duration: ResoniaMotion.quick,
         decoration: BoxDecoration(
           color: selected ? TC.primarySoft : TC.card,
           borderRadius: BorderRadius.circular(16),
@@ -1742,7 +1744,7 @@ class ChoiceTile extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
           onTap: () {
-            tapHaptic();
+            tapHaptic(context);
             onTap();
           },
           child: Padding(
@@ -1793,7 +1795,7 @@ class _Indicator extends StatelessWidget {
   final Color color;
   @override
   Widget build(BuildContext context) => AnimatedContainer(
-    duration: const Duration(milliseconds: 160),
+    duration: ResoniaMotion.quick,
     width: 22,
     height: 22,
     decoration: BoxDecoration(
@@ -1839,11 +1841,11 @@ class Segmented<T> extends StatelessWidget {
               button: true,
               child: GestureDetector(
                 onTap: () {
-                  tapHaptic();
+                  tapHaptic(context);
                   onChanged(v);
                 },
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
+                  duration: ResoniaMotion.quick,
                   height: 48,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
@@ -2065,7 +2067,7 @@ class PageDots extends StatelessWidget {
       children: [
         for (var i = 0; i < count; i++)
           AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
+            duration: ResoniaMotion.quick,
             margin: const EdgeInsets.only(right: 6),
             width: i == index ? 26 : 8,
             height: 8,
@@ -2140,6 +2142,7 @@ class StatTile extends StatelessWidget {
     this.tint = 0,
     this.semanticLabel,
     this.compact = false,
+    this.pastel,
   });
   final String value;
   final String label;
@@ -2149,10 +2152,17 @@ class StatTile extends StatelessWidget {
 
   /// One line high: tinted icon on the left, the figure beside it.
   final bool compact;
+
+  /// DESIGN-41: a compact tile on this [TC.deckTints] face (cycled), with
+  /// no hairline and its icon on a white disc. Null keeps the white tile.
+  final int? pastel;
   @override
   Widget build(BuildContext context) {
     final c = TC.tints[tint % TC.tints.length];
     if (compact) {
+      final face = pastel == null
+          ? null
+          : TC.deckTints[pastel! % TC.deckTints.length];
       return Semantics(
         container: true,
         label: semanticLabel,
@@ -2160,13 +2170,16 @@ class StatTile extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: TC.card,
+            color: face ?? TC.card,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: TC.line),
+            border: face == null ? Border.all(color: TC.line) : null,
           ),
           child: Row(
             children: [
-              if (icon != null) ...[
+              if (icon != null && face != null) ...[
+                IconDisc(icon!, color: c),
+                const SizedBox(width: 12),
+              ] else if (icon != null) ...[
                 TintIcon(icon!, tint: tint, size: 36),
                 const SizedBox(width: 12),
               ],
@@ -2312,7 +2325,7 @@ class GroupRow extends StatelessWidget {
       onTap: onTap == null
           ? null
           : () {
-              tapHaptic();
+              tapHaptic(context);
               onTap!();
             },
       child: ConstrainedBox(

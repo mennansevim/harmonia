@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/theme/resonia_theme.dart';
 import '../../domain/lang.dart';
 import '../domain/daily_goals.dart';
 import '../state/trainer_store.dart';
@@ -22,6 +23,8 @@ class DailyGoalCard extends StatelessWidget {
     final doneCount = quests.where((q) => q.done).length;
     return AppCard(
       key: const Key('daily_goal'),
+      hairline: false,
+      radius: 20,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -115,7 +118,7 @@ class GoalRing extends StatelessWidget {
         children: [
           TweenAnimationBuilder<double>(
             tween: Tween(end: goal <= 0 ? 1 : (xp / goal).clamp(0.0, 1.0)),
-            duration: const Duration(milliseconds: 500),
+            duration: ResoniaMotion.slow,
             curve: Curves.easeOutCubic,
             builder: (context, v, _) => CircularProgressIndicator(
               value: v,
@@ -168,7 +171,7 @@ class _QuestRow extends StatelessWidget {
       child: Row(
         children: [
           Icon(
-            quest.done ? Icons.check_circle_rounded : Icons.circle_outlined,
+            quest.done ? Ic.circleCheckFilled : Ic.circle,
             size: 20,
             color: quest.done ? TC.green : TC.muted,
           ),

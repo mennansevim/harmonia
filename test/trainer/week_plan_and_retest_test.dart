@@ -57,7 +57,7 @@ void main() {
     expect(WeekPlanScreen.stepNames(plan.first), contains('Nefes 2 dk'));
   });
 
-  testWidgets('Today links to the 7-day plan', (tester) async {
+  testWidgets('the plan page links to the 7-day plan', (tester) async {
     final view = tester.view;
     view.physicalSize = const Size(1170, 2532);
     view.devicePixelRatio = 3;
@@ -66,15 +66,46 @@ void main() {
     await store.load();
     await tester.pumpWidget(app(store));
     await settle(tester);
+    // ENVATO-ADAPT-01: one way into the plan, the calendar button.
+    expect(find.byKey(const Key('week_plan_link')), findsNothing);
+    await tapKey(tester, 'today_details');
     await tester.scrollUntilVisible(
       find.byKey(const Key('week_plan_link')),
       200,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find.byType(Scrollable).last,
     );
     await tapKey(tester, 'week_plan_link');
     expect(find.byType(WeekPlanScreen), findsOneWidget);
     expect(find.byKey(const Key('week_day_6')), findsOneWidget);
     expect(find.textContaining('Bugün · '), findsOneWidget);
+  });
+
+  testWidgets('Today splits the plan into today, tomorrow and this week '
+      '(DESIGN-44)', (tester) async {
+    final view = tester.view;
+    view.physicalSize = const Size(1170, 2532);
+    view.devicePixelRatio = 3;
+    addTearDown(view.reset);
+    final store = memoryStore(_home());
+    await store.load();
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+    expect(find.byKey(const Key('plan_tabs')), findsNothing);
+    await tapKey(tester, 'today_details');
+    expect(find.byKey(const Key('plan_tabs')), findsOneWidget);
+    expect(find.byKey(const Key('today_begin')), findsOneWidget);
+    await tester.tap(find.textContaining('Yarın · '));
+    await settle(tester);
+    expect(find.byKey(const Key('plan_tomorrow')), findsOneWidget);
+    expect(find.byKey(const Key('today_begin')), findsNothing);
+    expect(find.textContaining('Taslak plan'), findsOneWidget);
+    await tester.tap(find.text('Bu hafta'));
+    await settle(tester);
+    expect(find.byKey(const Key('plan_week')), findsOneWidget);
+    expect(find.byKey(const Key('week_day_6')), findsOneWidget);
+    await tester.tap(find.textContaining('Bugün · ').first);
+    await settle(tester);
+    expect(find.byKey(const Key('today_begin')), findsOneWidget);
   });
 
   test('range re-test is due a week after the last test', () async {

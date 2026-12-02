@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widget_previews.dart';
 
+import '../../app/theme/resonia_theme.dart';
 import '../koro/particle_flow.dart' show flowColor;
 import 'audio_reactive_orb.dart' show emaStep;
 import 'kit.dart';
@@ -115,7 +116,7 @@ class _BreathFlowState extends State<BreathFlow>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _model.reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    _model.reduced = ResoniaMotion.reduced(context);
   }
 
   @override
@@ -538,7 +539,7 @@ class _ParticleBreathFlowState extends State<ParticleBreathFlow>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _model.reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    _model.reduced = ResoniaMotion.reduced(context);
   }
 
   @override

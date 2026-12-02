@@ -24,7 +24,7 @@ import '../../choir/online/online_choir_controller.dart';
 import '../../choir/online/online_section.dart';
 
 /// How the first run ends (PLACE-01).
-enum ObExit { home, range, lesson, placement }
+enum ObExit { home, lesson, placement }
 
 /// Vocalart's short first run (WIDE-01, UX-MOTION-01, PLACE-01): welcome →
 /// name → goal → level → daily minutes → range, first session or placement. A guide orb talks the learner
@@ -331,7 +331,6 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
         ),
       ),
       Ob.ready => _Ready(
-        onRange: () => _finish(ObExit.range),
         onBegin: () => _finish(ObExit.lesson),
         onLater: () => _finish(ObExit.home),
         onPlacement: () => _finish(ObExit.placement),
@@ -369,10 +368,8 @@ class _ObHeader extends StatelessWidget {
               ),
               child: TweenAnimationBuilder<double>(
                 tween: Tween(end: i < step.index ? 1 : 0),
-                duration: ResoniaMotion.reduced(context)
-                    ? Duration.zero
-                    : Motion.step,
-                curve: Motion.curve,
+                duration: ResoniaMotion.of(context, ResoniaMotion.step),
+                curve: ResoniaMotion.curve,
                 builder: (context, v, _) => FractionallySizedBox(
                   alignment: Alignment.centerLeft,
                   widthFactor: v,
@@ -465,9 +462,7 @@ class _MinutesDetail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
-    duration: ResoniaMotion.reduced(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 220),
+    duration: ResoniaMotion.of(context, ResoniaMotion.quick),
     layoutBuilder: (current, previous) => Stack(
       alignment: Alignment.centerLeft,
       children: [...previous, ?current],
@@ -756,7 +751,7 @@ class _WelcomeState extends State<_Welcome> {
             Expanded(child: _hero()),
             const SizedBox(height: 12),
             AnimatedSize(
-              duration: const Duration(milliseconds: 420),
+              duration: ResoniaMotion.slow,
               curve: Curves.easeOutCubic,
               alignment: Alignment.bottomCenter,
               child: _panel(online, signedIn),
@@ -773,7 +768,7 @@ class _WelcomeState extends State<_Welcome> {
       // keeps its size until the logo is up.
       return AnimatedOpacity(
         opacity: _stage == _WelcomeStage.words ? 1 : 0,
-        duration: const Duration(milliseconds: 220),
+        duration: ResoniaMotion.quick,
         child: IgnorePointer(
           ignoring: _stage != _WelcomeStage.words,
           child: Entrance(
@@ -1015,10 +1010,8 @@ class _GoalStep extends StatelessWidget {
     onNext: goals.isEmpty ? null : onNext,
     title: tr('Ne için çalışıyorsun?', 'What are you practising for?'),
     subtitle: tr(
-      'Birden fazla seçebilirsin. İlk seçtiğin ana hedef olur ve günlerin '
-          'çoğu ona ayrılır. Ayarlar\'dan değiştirebilirsin.',
-      'You can pick more than one. The first you pick is your main goal and '
-          'gets most of your days. You can change it in Settings.',
+      'Birden fazla seçebilirsin; ilki ana hedefin olur.',
+      'Pick one or more; the first is your main goal.',
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1060,11 +1053,11 @@ class _GoalStep extends StatelessWidget {
                           ),
                         ),
                         AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 220),
+                          duration: ResoniaMotion.quick,
                           transitionBuilder: (child, anim) => ScaleTransition(
                             scale: CurvedAnimation(
                               parent: anim,
-                              curve: Motion.spring,
+                              curve: ResoniaMotion.spring,
                             ),
                             child: child,
                           ),
@@ -1179,10 +1172,8 @@ class _LevelStep extends StatelessWidget {
     onNext: level == null ? null : onNext,
     title: tr('Müzikte neredesin?', 'Where are you in music?'),
     subtitle: tr(
-      'Biliyorsan kısa bir testle ileri atlarsın. Ayarlar\'dan '
-          'değiştirebilirsin.',
-      'If you know some already, a short test moves you ahead. You can '
-          'change it in Settings.',
+      'Biliyorsan kısa bir testle ileri atla.',
+      'Know some already? A short test moves you ahead.',
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1239,12 +1230,10 @@ class _LevelStep extends StatelessWidget {
 
 class _Ready extends StatefulWidget {
   const _Ready({
-    required this.onRange,
     required this.onBegin,
     required this.onLater,
     required this.onPlacement,
   });
-  final VoidCallback onRange;
   final VoidCallback onBegin;
   final VoidCallback onLater;
   final VoidCallback onPlacement;
@@ -1278,7 +1267,8 @@ class _ReadyState extends State<_Ready> {
         : TrainerKind.values.where((k) => focus.contains(k.id)).firstOrNull ??
               TrainerKind.interval;
     final level = ExperienceLevelInfo.fromId(store.answers['level']);
-    final placement = trainer != null && (level?.offersPlacement ?? false);
+    final placementLeads =
+        trainer != null && level == ExperienceLevel.experienced;
     final rows = [
       if (goal != null)
         (
@@ -1432,32 +1422,23 @@ class _ReadyState extends State<_Ready> {
                 ),
                 const SizedBox(height: 16),
                 const Spacer(),
-                BigButton(
-                  key: const Key('ob_range'),
-                  label: tr('Ses aralığını bul', 'Find your vocal range'),
-                  icon: Ic.mic,
-                  onPressed: widget.onRange,
-                ),
-                if (placement)
-                  Center(
-                    child: TextLink(
-                      level == ExperienceLevel.experienced
-                          ? tr('Seviyemi bul', 'Find my level')
-                          : tr(
-                              'Önce kısa seviye testi',
-                              'Take a short placement first',
-                            ),
-                      key: const Key('ob_placement'),
-                      onTap: widget.onPlacement,
-                    ),
-                  ),
-                Center(
-                  child: TextLink(
-                    tr('İlk çalışmaya başla', 'Start the first session'),
+                // One clear next step that matches the plan's first row
+                // (breath guide, no mic); the range test and placement stay
+                // on the home route. Experienced learners lead with placement.
+                if (placementLeads)
+                  BigButton(
+                    key: const Key('ob_placement'),
+                    label: tr('Seviyemi bul', 'Find my level'),
+                    icon: Ic.signal,
+                    onPressed: widget.onPlacement,
+                  )
+                else
+                  BigButton(
                     key: const Key('today_session_begin'),
-                    onTap: widget.onBegin,
+                    label: tr('İlk çalışmaya başla', 'Start the first session'),
+                    icon: Ic.play,
+                    onPressed: widget.onBegin,
                   ),
-                ),
                 Center(
                   child: TextLink(
                     tr('Ana sayfaya git', 'Go to home'),

@@ -258,7 +258,8 @@ void main() {
     await tester.pumpWidget(app(store));
     await settle(tester);
 
-    await tapKey(tester, 'quick_pitch');
+    await tapKey(tester, 'tab_1');
+    await tapKey(tester, 'skill_pitch');
     await tapKey(tester, 'skill_free');
     await tapKey(tester, 'practice_now');
     // Pool is Do + Sol by default; answer every question with "Do".
@@ -294,7 +295,8 @@ void main() {
     await store.load();
     await tester.pumpWidget(app(store));
     await settle(tester);
-    await tapKey(tester, 'quick_pitch');
+    await tapKey(tester, 'tab_1');
+    await tapKey(tester, 'skill_pitch');
     await tapKey(tester, 'skill_free');
     await tapKey(tester, 'practice_now');
     await tester.tap(find.byTooltip('Geri').first);
@@ -358,22 +360,15 @@ void main() {
           (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
         )
         .last;
-    // STRAT-04 design 2: the ear block opens the tab; the voice block
-    // (range test) follows it.
-    await tester.scrollUntilVisible(
-      find.text('Ses aralığını ölç'),
-      200,
-      scrollable: list,
-    );
+    // ENVATO-ADAPT-01: one area at a time; the range test is in the voice
+    // area and the chord placeholder waits in the exam area as a muted
+    // "coming soon" line.
+    expect(find.text('Ses aralığını ölç'), findsNothing);
+    await tapKey(tester, 'cat_voice');
     expect(find.text('Ses aralığını ölç'), findsOneWidget);
-    // Unfinished work sits in its area; the chord placeholder waits as a
-    // muted "coming soon" line.
-    await tester.scrollUntilVisible(
-      find.text('YAKINDA'),
-      200,
-      scrollable: list,
-    );
+    await tapKey(tester, 'cat_exam');
     expect(find.text('YAKINDA'), findsOneWidget);
+    await tapKey(tester, 'cat_ear');
     // Ready work sits in its area.
     await tester.scrollUntilVisible(
       find.byKey(const Key('koro_voices')),
@@ -392,14 +387,14 @@ void main() {
     await tester.pumpWidget(app(store));
     await settle(tester);
     await tapKey(tester, 'tab_1');
-    await tapKey(tester, 'cat_ear');
-    // Chip and heading share one name; the line under it says what it holds.
+    // Ear is the open area; circle and heading share one name.
     expect(find.text('Kulak'), findsNWidgets(2));
-    expect(find.textContaining('Kulak ve solfej:'), findsOneWidget);
+    expect(find.textContaining('Kulak ve solfej:'), findsNothing);
     expect(find.byKey(const Key('skill_pitch')), findsOneWidget);
+    // The lesson Today would open is named on its own path.
     expect(
-      find.text(
-        '0 / ${trainerPaths[TrainerKind.pitch]!.lessonCount} ders · %0',
+      find.textContaining(
+        '0 / ${trainerPaths[TrainerKind.pitch]!.lessonCount} ders · Sıradaki:',
       ),
       findsOneWidget,
     );
@@ -410,19 +405,18 @@ void main() {
     expect(find.byKey(const Key('koro_range')), findsOneWidget);
     expect(find.byKey(const Key('lib_breath')), findsOneWidget);
     expect(find.byKey(const Key('skill_pitch')), findsNothing);
-    // The exam area has one ready card, so no chip of its own.
-    expect(find.byKey(const Key('cat_exam')), findsNothing);
-    await tapKey(tester, 'cat_all');
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('lib_breath')),
-      200,
-      scrollable: find
-          .byWidgetPredicate(
-            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-          )
-          .last,
-    );
+    await tapKey(tester, 'cat_exam');
+    expect(find.byKey(const Key('lib_mock_exam')), findsOneWidget);
+    expect(find.byKey(const Key('lib_soon_chords')), findsOneWidget);
+    // The search looks through every area by name.
+    await tester.enterText(find.byKey(const Key('lib_search')), 'nefes');
+    await settle(tester);
     expect(find.byKey(const Key('lib_breath')), findsOneWidget);
+    expect(find.byKey(const Key('lib_mock_exam')), findsNothing);
+    expect(find.text('1 sonuç'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('lib_search')), 'zzz');
+    await settle(tester);
+    expect(find.text('Egzersiz bulunamadı'), findsOneWidget);
   });
 
   testWidgets('progress shows the range only as a draft and suggests '

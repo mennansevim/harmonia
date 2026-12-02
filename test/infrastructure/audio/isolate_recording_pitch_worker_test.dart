@@ -11,6 +11,27 @@ List<double> tone() =>
 
 void main() {
   test(
+    'cancel during startup permits immediate reuse without stale result',
+    () async {
+      final worker = IsolateRecordingPitchWorker();
+      final pending = worker.analyze(samples: tone(), sampleRateHz: 8000);
+      final cancelled = expectLater(
+        pending,
+        throwsA(isA<RecordingPitchAnalysisCancelled>()),
+      );
+      worker.cancelActiveAnalysis();
+      worker.cancelActiveAnalysis();
+      final next = worker.analyze(
+        samples: List<double>.filled(1600, 0),
+        sampleRateHz: 8000,
+        source: MeasurementSource.synthetic,
+      );
+      await cancelled;
+      expect((await next).status, RecordingPitchStatus.noPeriodicSignal);
+    },
+  );
+
+  test(
     'native worker produces identical evidence to the synchronous core',
     () async {
       final samples = tone();

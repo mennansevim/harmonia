@@ -181,45 +181,23 @@ void main() {
     });
   });
 
-  testWidgets('the bird claps the reference on the beat, then hands return', (
+  testWidgets('the hands, not the bird, clap the reference (DESIGN-43)', (
     tester,
   ) async {
     final store = memoryStore({'onboardingDone': true, 'setupDone': true});
     await store.load();
     await _open(tester, store);
     final rhythm = clapLadder.first;
-    // Decode the clap layers up front so the timing below is not racing it.
-    await tester.runAsync(ClapBird.warmUp);
-    expect(find.byKey(const Key('clap_bird')), findsNothing);
     await tester.tap(find.byKey(const Key('clap_start')));
     await tester.pump();
     await tester.pump();
-    expect(find.byKey(const Key('clap_bird')), findsOneWidget);
-    // Let the shared clap layers decode in real time.
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 300)),
-    );
-    await tester.pump();
-    // The lead-in leaves room for a full windup: rest pose at the start.
-    expect(find.byKey(const ValueKey('clap-frame-0')), findsOneWidget);
-    var at = 0;
-    for (final o in rhythm.onsetsMs.take(3)) {
-      final t = clapLeadInMs + o;
-      await tester.pump(Duration(milliseconds: t - at));
-      await tester.pump();
-      at = t;
-      expect(
-        find.byKey(ValueKey('clap-frame-${clapTiming.contact}')),
-        findsOneWidget,
-        reason: 'contact on the onset at $o ms',
-      );
-    }
+    expect(find.byType(ClapBird), findsNothing);
+    expect(find.byType(ClapStage), findsOneWidget);
     await tester.pump(
-      Duration(milliseconds: clapLeadInMs + rhythm.onsetsMs.last + 600 - at),
+      Duration(milliseconds: clapLeadInMs + rhythm.onsetsMs.last + 600),
     );
     await tester.pump();
-    // Count-in: the bird steps aside and the hands are back.
-    expect(find.byKey(const Key('clap_bird')), findsNothing);
+    expect(find.byType(ClapBird), findsNothing);
     expect(find.byType(ClapStage), findsOneWidget);
     await tester.pump(const Duration(seconds: 10));
   });

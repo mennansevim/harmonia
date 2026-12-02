@@ -1,5 +1,367 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-02 — BENCH-01 etiket uyumu ayrımı
+
+- İnsan geliştirme ve karar kümelerinin etiket uyumu artık karışmıyor.
+  Tam iki etiketi olan kayıtlar etiketleyici ikilisine göre raporlanıyor;
+  ikilisi belirlenmemiş ek etiketli kayıtların sayısı ayrıca gösteriliyor.
+  Kayıtlar diğer tanılardan çıkarılmıyor. Taslak κ eşiği uygulanmadı.
+- 32 hedefli pilot/fixture testi geçti; format ve statik analiz temiz.
+
+## 2026-12-02 — BENCH-01 hedef metaverisi ön kontrolü
+
+- Fixture ve yan etiket dosyasının bire bir eşleşmesi, WAV okunmadan
+  denetleniyor. İnsan holdout'ta perde etiketlerinin tek hedefi olmalı;
+  çoklu hedef hiçbir holdout sınıfında ilk notaya indirgenmiyor.
+  Hedef gerektirmeyen sessizlik tanısal olarak kabul edilir.
+- Bu, eksik hedefli satırların sayılıp perde ölçütü paydasından sessizce
+  düşmesini engeller. Sentetik test gerçek kayıt ya da etiket kanıtı değil.
+- 32 hedefli test geçti. Eksik yerel paketler kilit dosyası korunarak
+  geri yüklendi; format ve proje geneli statik analiz temiz.
+
+## 2026-12-01 — BENCH-01 etiket kontrolü
+
+- İnsan holdout kayıtlarında eksik ikili etiketleme veya oybirliğini
+  bozan nihai sınıf, dondurulmuş ölçütlerin PASS/FAIL sonucunu engeller.
+  Kayıtlar sessizce dışlanmaz; tanısal ölçümler ve eksik sayı raporlanır.
+  Farklı etiketlerde nihai sınıf, beyan edilen uzlaşı olarak kalır.
+- Etiket kimlikleri biçim ve küçük/büyük harf çakışmasına karşı
+  denetlenir; etiket haritası değiştirilemez. Sentetik test, gerçek
+  eğitimci bağımsızlığını, onayı veya cihaz kabulünü kanıtlamaz.
+- 30 hedefli pilot/fixture testi geçti; format ve statik analiz temiz.
+
+## 2026-12-01 — "Planın kuruldu" ekranı tek ana eyleme indi
+
+- Önce: büyük "Ses aralığını bul" (mikrofon) + "Önce kısa seviye testi" +
+  "İlk çalışmaya başla" + "Ana sayfaya git" — dört eylem; ana buton plandaki
+  "İlk adım: Nefes rehberi, mikrofonsuz" satırıyla da çelişiyordu.
+- Şimdi: tek büyük buton planın ilk adımı — "İlk çalışmaya başla"
+  (deneyimli seviyede "Seviyemi bul"), altında yalnız "Ana sayfaya git".
+  Aralık testi rotanın ses adımında, seviye testi ana sayfada duruyor.
+- `ObExit.range` ve `trainer_app` dalı kaldırıldı. Testler güncellendi
+  (`goal_onboarding_test`, `placement_test`). Tam pakette paralel yükte
+  `range_ladder`, `range_result_share`, `warm_up` testleri düştü; tek tek /
+  `-j 1` ile geçiyor, bu değişiklikle ilgisiz zamanlama kararsızlığı. Cihazda
+  görülmedi.
+
+## 2026-12-01 — Tek ses ekranı: lab girdisi kalktı, sınav istasyonu yenilendi
+
+- `exercise_catalog.dart`: `koro_single_tone` girdisi silindi (ders "Söyle"
+  adımıyla aynı işti); `strategy_batch_test` satırı kaldırıldı.
+- `lesson_flow.dart`: `singPhaseLabel`, `singOutcomeLabel`,
+  `singSourceLabel`, `singAttemptActive`, `singResultView` sınıf dışına
+  alındı (davranış aynı), yeni istasyonla paylaşılıyor.
+- `TrainerPitchSingTarget.standalone`: derssiz tek nota; aralık kuralı
+  `forNode` ile aynı (yalnız oktav taşınır, `octaveShift` söyler).
+- Yeni `lib/trainer/sing/sing_note_station_screen.dart`: `ExerciseHeader` +
+  `PitchSingCard`, Do4 referansı, `onRoundFinished` ilk `finished`'te bir kez
+  (tekrar gereken sonuç dahil). Yaşam döngüsü `inactive`'i yok sayar (iOS
+  izin diyaloğu), arka plana geçince iptal eder. `mock_exam_screen.dart`
+  artık bunu açıyor; `ResoniaTheme.light()` sarmalı kalktı.
+- Test: `test/trainer/sing_note_station_screen_test.dart` (hedef, tek tur,
+  XP yok, kurulamama nötr). Sınır: cihaz/mikrofon doğrulaması yok, puan
+  kapalı. Not: ders akışındaki "Söyle" adımı `inactive`'de de iptal ediyor;
+  iOS izin diyaloğunda denemeyi kesebilir (bu işte değiştirilmedi).
+
+## 2026-12-01 — Hatırlatıcı iOS'ta hiç kurulamıyordu (düzeltme)
+
+- Neden: `flutter_local_notifications` iOS eklentisi, izin istenmeden
+  çağrılan `initialize`'a kendi izin isteğinin sonucunu döndürüyor; hiç
+  izin istenmediğinde her zaman `false`. `FlutterLocalNotificationDriver`
+  bunu "adaptör kullanılamıyor" sayıyor, `permission()` `unavailable`
+  dönüyor ve "Hatırlat" / Ayarlar anahtarı her seferinde "Hatırlatıcı şu an
+  ayarlanamadı." gösteriyordu; izin diyaloğu hiç açılmıyordu.
+- Düzeltme: iOS'ta hata fırlatmayan `initialize` hazır sayılır; izin ayrı
+  okunur ve yalnız kullanıcı dokununca istenir. Android yolu değişmedi.
+- Test: gerçek sürücü + iOS kanal sahtesiyle `initialize → false` durumunda
+  izin `unknown` (soru sorulabilir) kalıyor; düzeltme olmadan test kırılıyor.
+  Format/analiz temiz; `test/infrastructure` ve `test/application` içinde
+  yalnız ilgisiz, commit'lenmemiş `single_tone_session_test` vakası kırık.
+- Gerçek iPhone'da izin diyaloğu ve 19:00 bildiriminin gelmesi doğrulanmadı.
+
+## 2026-12-01 — DESIGN-47 yumuşak cam deneme
+
+- Yeni `lib/trainer/ui/glass.dart`: `SoftHaze`, `ArcGauge` (değer null ise
+  boş halka), `GlassOrb`. `Ic.clock` eklendi.
+- `home_shell.dart`: `_NavBar` hap + yuvarlak düğme düzeni, dar ekranda
+  seçili sekme yalnız ikon; ses modunda `GlassOrb` → `_practiseNow`.
+  `_TodayHeadline`, yeniden çizilen `_TodayHero` ve `_GhostPill`
+  (`today_plan`), `_SmallTile` yay göstergeli. Anahtarlar ve metinler
+  (`today_begin` BigButton, "n/m tamamlandı") korundu; `_Disc` kaldırıldı.
+- `stats_tab.dart` SoftHaze içinde. Egzersizler'de SoftHaze denenip
+  geri alındı: radyal gradyan `VisibleTextContrastGuideline`'ı iki metinde
+  1.04'e düşürdü.
+- Önizleme testi `test/trainer/today_glass_preview_test.dart` (TOUR_DIR
+  yoksa atlanır); ekran görüntüleri `docs/design/previews/`.
+- Format temiz, analiz temiz, tam test 2372 geçti (10 atlandı). Gerçek
+  cihazda gölge/blur ve orb görünümü doğrulanmadı.
+
+## 2026-11-30 — BENCH-01 dondurulmuş ölçüt dosyasının izi
+
+- Dondurulmuş ölçütler geçerli `frozenOn` UTC günü ve boş olmayan
+  `frozenBy` beyanı ister. Hatalı tarih, yinelenen/bozuk kimlik,
+  bilinmeyen metrik ve boyutu aşan dosya reddedilir. Taslak ölçütler
+  hüküm üretmez. Rapor aynı okunan baytların SHA-256 özetini taşır;
+  onaylayan metni rapora kopyalanmaz.
+- Dosya özeti onayın doğruluğunu veya veriden önce gerçekleştiğini
+  kanıtlamaz. Gerçek pilot ve kullanıcı/eğitimci onayı bekliyor.
+- 29 hedefli pilot ve fixture testi geçti; format, statik analiz ve
+  `git diff --check` temiz.
+
+## 2026-11-30 — Dar ekran düzeltmesi + iOS IPA 1.0.41+41
+
+- Kullanıcı 320 genişlikte Egzersizler alanlarının iki satıra düştüğünü
+  (Sınav tek başına) ve avatarın başlıktan ayrıldığını gösterdi. Alanlar
+  artık her zaman 4'lü tek satır (yalnız büyük yazı + dar ekranda 2×2);
+  alan adı sığdırılıyor. Egzersizler başlığında avatar 240 px'e kadar
+  başlığın yanında; Bugün selamlama satırı 270 px'e kadar tek satır.
+  320/390 × 1×/2× render kontrol edildi.
+- **Tam kalite:** exit 0; **2371 geçti, 9 atlandı**; format/analiz temiz.
+- IPA: 1.0.40+40 → 1.0.41+41 (ilk 1.0.41 derlemesi bu düzeltme için
+  durduruldu). Tanımlar aynı yoldan (beta, SUPABASE_URL + publishable key;
+  Sentry DSN yok), geçici dosya silindi. `build/ios/ipa/Vocalart.ipa`
+  43734774 byte, SHA-256 3db2352a…61df, Apple Distribution (L3Z9U2B39K),
+  `codesign --verify --deep --strict` geçti, 1.0.41 (41). Upload yok
+  (kullanıcı kararı bekleniyor), cihaz denemesi yok, commit yok.
+
+## 2026-11-30 — ENVATO-ADAPT-02 sade plan sayfası
+
+- **Son tam kalite:** `dart tool/quality_check.dart` exit 0; **2371 test
+  geçti, 9 atlandı**; format/analiz temiz. Commit ve yeni IPA yok.
+- İstek: "plan ve çalışma düzeni daha modern, daha minimal; Envato'dan
+  referans bul, indir". Kullanıcı onayıyla Visualabs "Routine Tracker
+  Mobile App" (.fig, 160 KB) indirildi; abonelikle otomatik lisanslandı.
+  Dosya kullanıcının Envato klasöründe:
+  `~/Documents/envato-designs/routine-tracker-mobile-app-…utc.zip`
+  (repo dışında; projeye kopyalanmadı). Kitten görsel,
+  ikon veya dosya kopyalanmadı; yalnız düzen alındı (iç önizleme +
+  Envato galerisi).
+- Plan sayfası kartsız düz zemin: köşede tek yumuşak daire, tarih, büyük iki
+  satırlık başlık (sekmeye göre "Bugünkü planın" / "Yarınki planın" /
+  "Bu haftanın planı"; büyük yazıda sığdırılır), alt çizgili metin
+  sekmeleri (`plan_tabs`), tek satırlık seans seçimi (`session_*`), ince
+  dikey zaman çizgisi: noktalar (bitti/şimdi/sırada), şimdiki adım açık
+  mavi kartta "Şimdi" ile, diğerleri düz metin (`route_<id>`), soluk
+  "Yarın" satırı, tek `today_begin`. "Çalışma düzenin" ayar listesi gibi
+  sade satırlar: Seri (`streak_badge`), Bu hafta (`week_chip`), 7 günlük
+  plan (`week_plan_link`), sonra günlük hedef kartı. Önceki yol çizimi,
+  maskot, kart çerçevesi ve StatTile çipleri kaldırıldı.
+- Ölçüm/rota/puan mantığı aynı. Render:
+  `design-exports/plan-referans-2026-11-30/flutter/`.
+
+## 2026-11-30 — Plan yolu (ENVATO-ADAPT-01b) + iOS IPA 1.0.40+40
+
+- Plan sayfasının "Bugün" sekmesi duraklı yol oldu: seans süresi, "Bugün N
+  adım · ~M dk", adımlar sağa-sola dizilmiş kartlar (anahtarlar
+  `route_<id>`, aynı adımı açar), soluk "Yarın · N adım · taslak plan"
+  durağı, kartları birleştiren açık mavi yol ve kesikli orta çizgi, yolun
+  boş tarafında kuş, tek `today_begin` düğmesi ve 7 günlük plan bağlantısı.
+  Büyük yazıda / dar ekranda düz sütuna geçer. Eski `_DailyRoute`,
+  `_AgendaRow`, `_DayProgress` kaldırıldı. Ölçüm/rota mantığı aynı.
+- İlk tam koşuda 5 test sabit yükseklikli durak kartının 3 satırlık notla
+  taşmasıyla düştü; yolda not 2, düz sütunda 4 satıra çekildi.
+- **Son tam kalite:** `dart tool/quality_check.dart` exit 0; **2371 test
+  geçti, 9 atlandı**; format/analiz temiz.
+- IPA: sürüm 1.0.39+39 → 1.0.40+40; tanımlar 1.0.39 ile aynı yoldan (beta
+  kanal, SUPABASE_URL + publishable key; Sentry DSN yok), geçici dosya
+  silindi. `build/ios/ipa/Vocalart.ipa` 43733219 byte, SHA-256
+  321c4be5…c94d, Apple Distribution imzalı (L3Z9U2B39K), `codesign
+  --verify --deep --strict` geçti, 1.0.40 (40). Upload, TestFlight ve
+  fiziksel cihaz denemesi yok. Commit yok.
+
+## 2026-11-30 — iOS IPA 1.0.39+39
+
+Kullanıcı: "ipa". Sürüm 1.0.38+38 → 1.0.39+39. Kaynak: HEAD `68ee043` +
+commit'lenmemiş çalışma ağacı (ENVATO-ADAPT-01 dahil; plan sayfasındaki
+duraklı yol çizimi henüz yok). Tanımlar önceki `Generated.xcconfig`
+kaydından geçici JSON'a (kanal beta, SUPABASE_URL + publishable key;
+FLUTTER_* ayrıldı; Sentry DSN yok), derlemeden sonra silindi.
+`build/ios/ipa/Vocalart.ipa` 43732913 byte, SHA-256 62e4c15f…2e82, Apple
+Distribution imzalı (L3Z9U2B39K), `codesign --verify --deep --strict` geçti,
+1.0.39 (39). Tam kapı aynı kaynakta 2371 test geçti + 9 skip. Upload,
+TestFlight ve fiziksel cihaz denemesi yok.
+
+## 2026-11-30 — ENVATO-ADAPT-01 Bugün / Egzersizler sade düzen
+
+- **Son tam kalite:** `dart tool/quality_check.dart` exit 0; **2371 test
+  geçti, 9 atlandı**; 671 dosya format temiz; analiz temiz. Çıktı:
+  `design-exports/envato-uyarlama-2026-11-30/quality-check.txt`. (İki eski
+  "kaldığın yer" testi tek teste indirildiği için sayı bir eksik.)
+- Kullanıcı Envato'daki "Language Learning Mobile Apps" (kohtjefi) Figma
+  kitinin düzenini seçti; yalnız yerleşim uyarlandı. Kitten görsel, ikon
+  veya dosya indirilmedi/kopyalanmadı. Renk, maskot ve metin Vocalart'ın.
+  HTML taslak: `design-exports/envato-uyarlama-2026-11-30/index.html`.
+- **Bugün:** açık mavi sahne; avatar + selamlama + tarih/süre, açık/koyu
+  düğmesi (DESIGN-22 korunuyor) ve tek takvim düğmesi (`today_details`).
+  Mavi "Sıradaki çalışma" kartı: adım adı, `x/y tamamlandı`, adıma göre kuş
+  ve tek `today_begin` düğmesi. Adımlar 3'lü (dar/büyük yazıda 2'li) kutu;
+  her kutu kendi alt yazısını (taslak ölçüm, "Bugün yapıldı" vb.) taşır,
+  anahtarlar `route_<id>`. Altında Seri ve Hızlı pratik (`today_see_all`)
+  kutuları. Ses eğitimi/Koro anahtarı aynı yerde, kart görünümünde.
+- **Plan sayfası:** tek kapı. Bugün/Yarın/Hafta, seans süresi, 7 günlük
+  plan bağlantısı, seri/hafta/günlük hedef. "Kaldığın yerden" ve 5 hızlı
+  egzersiz kartı kaldırıldı (Bugün kartı ve katalogla aynıydı).
+- **Egzersizler:** açık başlık + arama (`lib_search`, ad ve alan adında,
+  Türkçe büyük/küçük harf duyarsız) + Kulak/Ses/Ritim/Sınav yuvarlakları
+  (`cat_<alan>`, sayılı; varsayılan Kulak). Alan içinde Ders yolları →
+  Alıştırmalar → Laboratuvar (DENEYSEL/TASLAK, etiketler ve not görünür).
+  Ayrı "KALDIĞIN YER" satırı kalktı; Today'in seçtiği beceri yolunda
+  "Sıradaki: <ders>" yazar. Ders yolları ilerleme çubuğu gösterir.
+  "Hepsi" filtresi yerine arama. Sınav alanı: deneme (Premium kilidi
+  aynı) + 2/3/4 sesli YAKINDA (açılmıyor).
+- Ölçüm/skor/tolerans/rota/kayıt/izin mantığına dokunulmadı; `todaySteps`,
+  `beginTodayRoute`, katalog hedefleri aynı.
+- Testler yeni düzene uyarlandı (kategori/arama, kaldırılan satırlar, plan
+  bağlantısı, deneme sınavı alanı, tur adımları). Tek ekran testi
+  (`mobile_hierarchy_test`) görüntüden önce görselleri önbelleğe alıyor.
+  320/390 genişlik, 1×/2× yazı render'ı:
+  `design-exports/envato-uyarlama-2026-11-30/flutter/`. Büyük yazıda
+  selamlama ve başlık satırı düğmeleri üst satıra alıyor; tek kelimelik
+  başlık sığdırılıyor. Koyu mod yalnız HTML taslakta görüldü.
+- Fiziksel cihaz, VoiceOver/TalkBack ve kullanıcı pilotu yapılmadı.
+  Commit/push yok. `.claude/launch.json`'a taslak önizleme sunucusu eklendi.
+
+## 2026-11-30 — MOBILE-IA-01 Bugün / Egzersizler bilgi hiyerarşisi
+
+- **Son tam kalite:** `dart tool/quality_check.dart` başarılı (exit 0).
+  Mevcut checkout'ta **2372 test geçti, 9 atlandı**; 671 dosya read-only
+  format kontrolünde değişiklik yok; `flutter analyze --no-pub` temiz.
+  `git diff --check` temiz. Son komut çıktısı görsel kanıt klasöründeki
+  `quality-check.txt` dosyasında.
+- Ekran/yol envanteri ve tekrarlanan girişler:
+  `docs/product/MOBILE_HIERARCHY_2026-11-30.md`.
+- `StudyPageHeader` / `StudyDetailLink` ortak bileşenleri. Bugün'de sıradaki
+  çalışma, ilerleme ve başlat düğmesi listeden önce. Plan zaman sekmeleri,
+  seans seçimi, kaldığın yer/hızlı egzersizler ve rutin ayrı detay ekranında;
+  store değişiklikleri orada da izleniyor. Haftalık plan bağlantısı korunuyor.
+- Egzersizler'in yinelenen büyük selamlama/takvimi kaldırıldı; mevcut
+  kategoriler, katalog, tekrar, aralık testi, deneme ve kapalı kayıt durumu
+  korundu. Üç alt sekme ve mavi kimlik aynı. Büyük yazıda zaman seçenekleri,
+  ikincil bağlantılar ve kabuk navigasyon metinleri sarılıyor.
+- Bugün maskotu küçük avatar; mevcut aç/kapat tercihi korunuyor.
+  Gelişim ekranının içeriği ve koro davranışları değiştirilmedi.
+- Ölçüm/skor/tolerans/recording/izin mantığına değişiklik yok; akor
+  placeholder kapısı açılmadı. Commit/push/deploy yapılmadı.
+- Yeni `mobile_hierarchy_test.dart`: 390×844 / 320×640, 1× / 2× yazıyla
+  Bugün, ayrıntı ve kataloğun baştan sona kaydırılması; boş geçmiş ve bitmiş
+  hazırlıkta yönlendirme/disabled CTA/puan üretmeme. Gerçek fontlarla
+  render; örnek veri + sessiz adapter, fiziksel cihaz kanıtı değildir.
+- 16 hedefli plan/seans/layout testi; son avatar/layout/paylaşım regresyon
+  koşusunda 15 test geçti. İlk tam koşu sırasında eski/yeni metin beklentisi
+  uyuşmazlığı ve maskotun kaldırılması yakalandı; düzeltildi. Paylaşım
+  testindeki zaman aşımı tekrar koşusunda geçti; paylaşım kodu değiştirilmedi.
+  Eski “SANA ÖZEL” başlığını bekleyen rota testi yeni metne uyarlandı;
+  ilgili dosyadaki 10 test yeniden geçti.
+- Önce/sonra PNG ve yan yana karşılaştırmalar:
+  `design-exports/mobile-hierarchy-2026-11-30/`. Önceki 320/2 Bugün kontrolü,
+  düğme henüz oluşturulmuş alanda olmadığı için durdu; taşma değildir.
+  O kombinasyonun önceki Egzersizler PNG'si yoktur; karşılaştırma 390/1'dir.
+- Fiziksel iOS/Android, gerçek mikrofon, VoiceOver/TalkBack ve kullanıcı
+  pilotu yapılmadı. Bu sonuçlar öğrenme/ölçüm doğruluğu veya yayın kabulü değil.
+
+## 2026-11-30 — BENCH-01 rapor kapısı
+
+- Protokoldeki 100 insan holdout kaydı alt sınırı karar yoluna taşındı:
+  daha az örnekte dondurulmuş ölçütün Wilson aralığı güçlü görünse de
+  PASS/FAIL yok. Development, sentetik ve enstrüman kayıtları bu
+  sayıya eklenmez. Rapor ayrı holdout grup sayısını gösterir ve Wilson
+  aralıklarının katılımcı içi kümelenmeye göre düzeltilmediğini belirtir.
+- Testler kod yolu için sentetik örnek kullanır. Gerçek kayıtlar,
+  rıza/etiket doğrulaması ve kullanıcı-eğitimci ölçüt dondurma kararı yok.
+- Pilot ve fixture için 41 hedefli test geçti; statik analiz, format ve
+  `git diff --check` temiz.
+
+## 2026-11-30 — CAL-03b gözlem dosyası için yerel araç
+
+- `tool/benchmark/latency_observation_report.dart` stdin üzerinden en
+  çok 128 KiB UTF-8 JSON okuyor; 192 olay sınırı ve CAL-03a'nın 64 çift
+  sınırı korunuyor. Çift, bağlam ve kesinti olayları sırasıyla işleniyor.
+  Yanlış alan/tip/sürüm ya da geçersiz tarih tanı üretmiyor; anlamsal
+  iptal tanısız neden kodu döndürüyor. Rapor ham olay veya ses taşımıyor.
+- `deviceVerified: false` ve `correctionEnabled: false` sabit.
+  Fiziksel sağlayıcı, gerçek ölçüm, zaman eşleme ve cihaz kabulü yok.
+- 45 hedefli test geçti; statik analiz ve format temiz. Yerel komut
+  denemesinde boş sentetik seri yetersiz örnek olarak raporlandı.
+
+## 2026-11-30 — CAL-03b tekrar farkı
+
+- `LatencyRepeatComparison` açık, iptal edilmiş, yinelenen kimlikli,
+  kronolojisi bozuk veya yöntem/kaynak/route/rate uyumsuz serileri ayırıyor.
+  Ayrı monoton saat kimlikleri olabilir: zaman damgaları seriler arasında
+  çıkarılmıyor. Kararlı çiftte yalnız medyan farkı veriliyor; yetersiz
+  veya kararsız çiftte tanılar korunuyor, fark yayınlanmıyor.
+- Sentetik doğrulama; fiziksel bağımsızlık, aynı cihaz/kurulum ve saat
+  belirsizliğini kanıtlamaz. Count-in ve ritim düzeltmesi kapalı.
+- 5 yeni, toplam 40 hedefli test geçti; statik analiz, format ve
+  `git diff --check` temiz.
+
+## 2026-11-29 — CAL-03b yerel gözlem oturumu
+
+- `LatencyMeasurementSession`, ölçüm kimliğini ve ortak saat/route/rate
+  bağlamını her gözlemde doğruluyor; dokunma ile loopback gözlemlerini
+  karıştırmıyor. Çakışan, yanlış saatli, planlanan veya bütçeyi aşan olay
+  temiz başlangıcı kurtarmıyor; seri iptal ediliyor. Geçerli oturum
+  CAL-03a tanı istatistiğiyle kapanıyor ve ham çiftleri bırakıyor.
+- 14 yeni sentetik test, estimator ile toplam 35 hedefli test geçti;
+  statik analiz, hedefli format ve Git diff kontrolü temiz.
+  Fiziksel zaman damgası sağlayıcısı, bağımsız tekrar, belirsizlik ve cihaz
+  raporu yok; ritim düzeltmesi ve count-in kapısı değişmedi.
+
+## 2026-11-29 — SESSION-01 tekrar dinlemede ses kesintisi
+
+- Ders sarmalayıcısı tek kesinti akışı üzerinden kendi oynatıcı hazırlığını
+  geçersiz kılıyor. Tekrar dinleme sırasında ses odağı kaybolursa oynatıcı
+  duruyor, bellek kaydı ve bekleyen tekrar dinleme komutları iptal oluyor.
+  Aktif kayıt ve analiz kesintisini iç koordinatör yönetmeye devam ediyor.
+- Geciken oynatıcıda ses yolu değişimi ve tamamlanmamış tekrar dinlemede
+  ses odağı kaybı için iki regresyon. Tanı sonucu, skor ve ağ davranışı
+  değişmedi; fiziksel cihaz doğrulaması yapılmadı.
+- Tek ses controller ve ders widget'ları dahil 57 hedefli test geçti;
+  `flutter analyze --no-pub`, hedefli format ve `git diff --check` temiz.
+
+## 2026-11-28 — RANGE-MARKER canlı takip noktası köprüleme
+
+- Kullanıcı: ses aralığı testinde ses çıksa da küçük takip noktası bazen
+  görünmüyor. Neden: nokta yalnız son 120 ms içinde perdeli YIN tahmini
+  ve ~-51 dBFS üstü seviye varken çiziliyordu; 150 ms boşlukta takip
+  sıfırlanıyordu. Nefesli/ünsüz geçişler ve iOS ses işleme kesintileri
+  noktayı söndürüyordu.
+- `particle_flow.dart`: `liveMarkerPresence` (1 = taze tahmin, 0.55 =
+  350 ms'ye kadar köprülenen boşluk, 0 = yok); köprüde nokta son
+  konumunda soluk kalır, hareket/kilit/tutma yalnız taze tahminde ilerler.
+  Sıfırlama 0.15 → 0.45 s. Görüntü amaçlı; kayıt analizi, eşleşme, puan
+  ve rubrik değişmedi.
+- `particle_flow_test.dart`: 3 yeni birim testi. Tam
+  `dart tool/quality_check.dart`: format temiz, analiz temiz, **2341
+  geçti, 9 atlandı**. Fiziksel cihaz/mikrofon doğrulaması yok.
+
+## 2026-11-28 — SESSION-01 ders kaydı tekrar dinleme yaşam döngüsü
+
+- Trainer tek ses sarmalayıcısında tekrar dinleme, referans, stop ve close
+  oynatıcı komutları sıralandı; sesin tamamlanması kuyruğa alınmıyor.
+  İptal, yeni denemenin hazırlığını geçersizleştirir ve bellekteki tekrar
+  dinleme kaydını kaldırır. Kapanıştan dönen PCM yeniden tutulmaz.
+- Sahte geciken oynatıcı ve PCM okuması regresyonları: hazırlık iptali
+  sonrası mikrofon açılmaz; okuma sırasında route kesintisinde analiz veya
+  tekrar dinleme oluşmaz. 55 hedefli test geçti. Skor, history ve upload
+  değişmedi; fiziksel oynatıcı/mikrofon doğrulanmadı.
+- Tam `dart tool/quality_check.dart`: 663 dosyada format değişmedi,
+  statik analiz temiz, **2338 geçti, 9 atlandı**.
+
+## 2026-11-28 — iOS IPA 1.0.38+38
+
+Kullanıcı: "ipa oluştur testflight için". Sürüm 1.0.38+38 (pubspec'te hazırdı).
+Kaynak: HEAD `68ee043` + commit'lenmemiş çalışma ağacı. Tanımlar önceki
+`Generated.xcconfig` kaydından geçici JSON'a (kanal beta, SUPABASE_URL +
+publishable key; FLUTTER_* ayrıldı; Sentry DSN yok), sonra silindi. İlk
+export Xcode hesabı/Distribution sertifikası olmadığı için düştü; kullanıcı
+Xcode'a giriş yaptıktan sonra `xcodebuild -exportArchive
+-allowProvisioningUpdates` ile aynı arşivden alındı.
+`build/ios/ipa/Vocalart.ipa` 43731375 byte, SHA-256 af37f659…fbca, Apple
+Distribution imzalı (L3Z9U2B39K), `codesign --verify --deep --strict` geçti,
+1.0.38 (38). Tam kapı aynı kaynakta 2337 test geçti + 9 skip. Upload,
+TestFlight ve fiziksel cihaz denemesi yok.
+
 ## 2026-11-28 — DESIGN-46 Ders sonu kartı
 
 - İstek: kullanıcının referans görseli (lacivert çerçevede beyaz kart, kupalı
@@ -29,6 +391,409 @@
   (radius 20, çizgisiz); bloklar arası boşluk eşitlendi. Ekran turu PNG'leri
   yeniden incelendi; kalite kontrolü yine geçti (2337 test + 9 skip).
   Simülatör, cihaz ve koyu tema görsel kontrolü yok.
+
+## 2026-11-28 — DESIGN-EX10b Bugün ekranı Egzersizler diliyle
+
+- İstek: Bugün ekranı Egzersizler sekmesini referans alsın (tasarım bütünlüğü).
+- `home_shell.dart`: ses modunda ilk sekmede mod çubuğu (wordmark + Ses/Koro)
+  mavi sahnede (`_StageBehind`, açık durum çubuğu); `_ModeBar.onStage` açık
+  wordmark, yarı saydam ray, kart rengi başparmak. `VocalartWordmark.color`.
+- `PlayTab`: `PageGlow` yerine mavi sahne + mercan daire; tarih, selam,
+  maskot, görünüm/profil düğmeleri. Plan (`_PlanTabs`) tek beyaz kartta,
+  mavinin alt kenarına biner (Transform değil: kartın arkasında 44 px mavi
+  şerit; Transform kartın üstünü dokunulamaz yapıyordu, DESIGN-44 testi
+  yakaladı). `HeroCard` kalktı; adım satırları kanvas/`primarySoft` + mavi
+  kenar; ilerleme rayı `line`.
+- "Kaldığın yerden" `ExerciseRow`; "Hızlı egzersizler" `StageSquare`
+  (Egzersizler kareleriyle aynı yüzler: primary, coralDeep, green, warn,
+  magenta). Anahtarlar (`quick_*`, `quick_share_*`, `today_resume`,
+  `route_*`, `plan_*`, `today_begin`) korunur.
+- Simülatörde (iPhone 17 Pro, İngilizce) görüldü: başlık, Yarın sekmesi
+  dokunuşu, satırlar ve kareler. Ardından günlük hedef ve hatırlatma
+  kartları da çerçevesiz (`AppCard.hairline: false`, radius 20; diğer
+  `AppCard` kullanımları değişmedi), simülatörde görüldü. Mod çubuğu kaydırmada
+  sabit kalır. Fiziksel cihaz ve koyu tema görsel kontrolü yok (koyu tema
+  erişilebilirlik denetiminden geçti).
+- Kalite: `dart tool/quality_check.dart` geçti (2336 test + 9 skip).
+
+## 2026-11-28 — DESIGN-EX10 Egzersizler sayfası: 10 tasarım çalışması
+
+- Kaynak: kullanıcının `~/Documents/envato-designs` kitleri (Music Education,
+  Tech Education & Learning, Click Learning, Geniuses, Music App). .fig/.sketch
+  önizlemeleri ve SVG'ler yalnız referans olarak incelendi; kit görseli, fontu
+  veya ikonu kopyalanmadı. Özgün yorum, `TC`/`TT` tokenları ve Manrope/Inter.
+- `koro/exercise_catalog.dart`: `KoroHub`'ın egzersiz listesi, `_push`
+  (canlı ses/cihaz kapısı), deneme sınavı Premium kilidi, ses aralığı, tekrar
+  ve "kaldığın yer" verisi ortak dosyaya çıkarıldı (`ExerciseArea`,
+  `ExerciseEntry`, `exerciseEntries`, `ContinueInfo`, `rangeLabel`). `KoroHub`
+  görünümü ve anahtarları değişmedi; mevcut 42 sekme testi geçti.
+- `koro/exercise_designs/`: 10 çalışma (Vitrin, Çalma listesi, Pano,
+  Görevler, Pastel deste, Konular, Mavi sahne, Haftalık şerit, Göz at,
+  Kompakt liste) + `ExerciseDesignGallery` seçicisi. Hepsi gerçek kataloğu
+  okur, üretim anahtarlarını (`skill_*`, `koro_*`, `lib_*`, `cat_*`) korur.
+  Kitlerdeki fiyat/puan/sıralama/süre grafikleri yerine yalnız kayıtlı
+  değerler (biten ders, `mastery`, `dueReview`, `koroRange`); DENEYSEL/TASLAK/
+  DİNLEME etiketleri, taslak notu ve tıklanmaz "2/3/4 sesli tekrar · YAKINDA"
+  her çalışmada var. Haftalık şerit yalnız `days[].sessions` olan güne nokta koyar.
+- `lib/exercise_gallery.dart`: bağımsız giriş (`flutter run -t
+  lib/exercise_gallery.dart`), bellek store'u + örnek ilerleme (birkaç ders,
+  ses aralığı); kaydetmez, ses/mikrofon yok. Üretim sekmesine bağlı değil.
+- `test/trainer/exercise_designs_test.dart`: 10 × (açık, koyu, 320 px/2×
+  yazı) hatasız; yol açma, aralık + deneme sınavı görünürlüğü, seçici;
+  `EXERCISE_DESIGNS` ile PNG dışa aktarımı.
+- Çıktı: `design-exports/egzersizler-10-2026-11-28/` (20 PNG açık/koyu,
+  `index.html` karşılaştırma). Örnek veridir, cihaz görüntüsü değildir.
+- Kalite: `dart tool/quality_check.dart` geçti; 2331 test + 9 skip, format ve
+  analiz temiz. Fiziksel cihaz, ekran okuyucu ve kullanıcı seçimi açık;
+  commit yok.
+
+- **Seçim (aynı gün):** kullanıcı 08'in başlığını (mavi selam + haftalık
+  şerit kartı) ve 07'nin alt kısmını (Kategori kareleri + liste satırları)
+  istedi. `koro/exercise_tab_parts.dart`: `WeekHeader`, `CategorySquare`,
+  `ExerciseRow`. `KoroHub` artık bunlarla çiziliyor: Kulak/Ritim/Ses/Hepsi
+  kareleri (`cat_*`, sınav karesi yok), alan blokları (`area_*`), "Kaldığın
+  yer" (`lib_continue_go`), tekrar, ses aralığı ve deneme sınavı satırları,
+  YAKINDA ve taslak notu korunur. Kare renkleri kontrast için `primary`,
+  `coralDeep`, `green`, `warn` (çalışma 07'deki teal/amber 3:1 altındaydı).
+  Maskotlu menzil/sınav kartları satıra dönüştü. Haftanın günü noktası yalnız
+  `days[].sessions > 0`. Tam kapı: 2331 geçti, 9 atlandı; erişilebilirlik
+  denetimi açık/koyu geçti. Simülatörde (iPhone 17 Pro, İngilizce) görüldü:
+  sekme, başlık, Ritim filtresi; mavi başlıkta durum çubuğu siyah kalıyordu,
+  `WeekHeader` `AnnotatedRegion` ile açık stile çevrildi. Fiziksel cihaz yok.
+
+## 2026-11-28 — DESIGN-45 saat ekranı kalıpları
+
+- `ui/audio_reactive_orb.dart`: `OrbStyle { rings, dots }` ve
+  `_DotHaloPainter` (nokta halkaları, düz çekirdek, `travel` saatine bağlı
+  dışa dalga, seviye halkayı genişletir). Faz renkleri, EMA ve Reduce Motion
+  yolu aynı. `pitch_sing_card` ve `range_test` `OrbStyle.dots` kullanır.
+- `stats/streak_screen.dart`: hero'da 56 pt sayı + "gün" birimi;
+  `StreakMatrix` (son 28 gün, `xpOn`/`dailyXpGoal` payıyla 3 ton,
+  sessiz gün `primarySoft`, boş gün halka, bugün `ink` halka). Ay takvimi
+  korunur.
+- `ui/dissolve_on_done.dart` (yeni): `done` false→true geçişinde bir kez,
+  rota öndeyken ~0.9 sn noktalara dağılma; ilk build/Reduce Motion'da yok.
+  `home_shell` `_AgendaRow` bununla sarıldı.
+- Test: `dissolve_on_done_test` (4), `daily_goals_test` matris + ton testi.
+  Tam kapı: 2336 geçti, 9 atlandı.
+- Sınır: görsel kanıt yalnız test render'ı (maskot görseli testte boş);
+  simülatör ve fiziksel cihaz yok. Kopyalanan görsel/asset yok.
+
+## 2026-11-28 — DESIGN-44 zaman sekmeli plan (U1)
+
+- `home/home_shell.dart`: `PlayTab` içinde `_DailyRoute` yerine `_PlanTabs`;
+  `Segmented<int>` (`plan_tabs`): Bugün · n (canlı `todaySteps`), Yarın · n
+  (`weekPlan` taslağının 2. günü, `WeekPlanScreen.stepNames`), Bu hafta.
+  Bugün = mevcut kart aynen; Yarın = `plan_tomorrow` kartı (gün, hedef,
+  adımlar, "Taslak plan" satırı); Bu hafta = `plan_week` + `WeekPlanList`.
+  Seçim kalıcı değil.
+- `home/week_plan_screen.dart`: 7 günlük liste `WeekPlanList` olarak ayrıldı
+  (ekran ve sekme ortak); `weekday` herkese açık.
+- Test: `week_plan_and_retest_test` sekme geçişi testi. Tam kod kapısı:
+  2289 geçti, 8 atlandı (bu koşuda `range_ladder_test` de geçti).
+- Simülatör: üç sekme görüldü. Not: Bugün sayısı canlı adımlar, Yarın sayısı
+  taslak adım adları (zayıf beceri adımı "veri varsa" olarak sayılır).
+- Kalıcı uyarı: `range_ladder_test` "play-and-listen" tam koşularda 3 kez
+  düştü, tek başına geçiyor; bu işlerle ilgisiz, ayrıca bakılmalı.
+
+## 2026-11-28 — DESIGN-43 alkışta maskot yok + Tech Education UX örnekleri
+
+- `koro/clap_rhythm.dart`: dinleme adımındaki `ClapBird` dalı, `_birdClock`,
+  `_played` ve maskot importları kaldırıldı; referansı `ClapStage` elleri
+  alkışlar. Hazır ipucu tek: "Eller alkışlar, sonra sıra sende."
+  `clapLeadInMs` (oynatma öncesi sessizlik) korunur. `ClapBird` yalnız
+  `dev/mascot_preview.dart` ve kendi testinde.
+- `test/trainer/clap_streak_test.dart`: kuş testi "eller, kuş değil" testiyle
+  değişti.
+- Tasarım: tuvalde "UX örnekleri" sayfası, Tech Education kitinden 6 kalıp
+  (zaman sekmeli plan, düşüşte nazik dürtme, bu/geçen hafta grafiği, seviye
+  filtresi + halkalı ilerleme, koro mini görselli özet, dönem sekmeli
+  sıralama) ve her biri için açıklama notu. Koda uygulanmadı.
+
+## 2026-11-28 — DESIGN-42 ritim ve alkış ekranları
+
+- Tasarım: claude.ai Design tuvali, "Ritim & Alkış" sayfası R01–R11 (özel).
+- `koro/clap_rhythm.dart`: `_PhaseStrip` üç eşit hap (şimdi `TC.sun`,
+  biten `TC.navPill` + tik, gelecek beyaz); sahne `Container`
+  (`clap_stage`, `TC.deckTints[0]`, 28 radius) içinde `ClapStage`/`ClapBird`/
+  `ApplauseBurst` ve stil çipi; yeni `clap_rail` kartı başlık + alkış/BPM +
+  vuruşlar/karşılaştırma/sayım; `clap_status` TT.h2; hazırda `clap_mic_note`
+  (bilgi sayfasındaki cümle); `_ClapMetrics` beyaz, `_MetricCount` nötr
+  kutucuk + renk noktası. Tüm eski anahtarlar korunur; `ExerciseHeader` aynı.
+- `koro/dictation.dart`: talimat paragrafı yerine TT.h3 soru; seçenek harf
+  rozeti, doğru/yanlış kenar + rozet ikon (yeşil/mercan, tek anlam).
+- `features/rhythm_imitation/rhythm_imitation_screen.dart`: `_TapPad`
+  yuvarlak disk (`TC.deckTints[1]`), ikon beyaz diskte, metin daire içinde
+  içerden boşluklu; `Listener` tüm satırı kapsar (dokunma alanı küçülmedi).
+- `koro/koro_hub.dart`: `_PracticeTile` `TC.deckTints` + `IconDisc`, 22 radius.
+- Belgeler: `DESIGN.md` Rhythm Stage, `docs/DESIGN_LANGUAGE.md` DESIGN-42.
+- Kontrol: hedefli testler (clap_stage, clap_streak, clap_and_language,
+  accessibility_guidelines, dictation, rhythm_imitation_screen) geçti. İlk tam
+  koşuda `range_ladder_test` "play-and-listen" bir kez düştü; tek başına 3/3
+  geçti (ritimle ilgisiz, yük altında kararsız).
+- Sınır: alkışın canlı adımları ve sonuç simülatörde görülmedi; koyu mod
+  görülmedi; "Farkı dinle" ve yeni ipucu metinleri yapılmadı.
+- Tam kod kapısı (ikinci koşu): 2286 geçti, 8 atlandı.
+
+## 2026-11-28 — SESSION-01 bekleyen ses komutları ve iptal
+
+- Tek ses koordinatörü native medya komutlarını sıralıyor; izin diyaloğu,
+  playback bitişi ve DSP kuyruğu tutmuyor. İptal bekleyen kayıt başlangıcı
+  tamamlanınca siliyor. Kapanış okuma bitmeden kaynağı kapatmıyor, tekrarlanan
+  kapanış çağrıları aynı işi bekliyor. Geç PCM ve hatalar epoch ile eleniyor.
+- Dört regresyon: geciken başlangıçta iptal, okuma sırasında kapanış,
+  playback fazı bildirimi içinde iptal ve boşta temizlik sırasında yeni
+  denemenin engellenmesi. Ezgi ve ders tek ses akışları da hedefli koşuda.
+- 70 hedefli test geçti. Tam `dart tool/quality_check.dart`: 643 dosyada
+  format değişmedi, statik analiz temiz; **2286 geçti, 8 atlandı**.
+
+## 2026-11-28 — DESIGN-41 karma sentez
+
+- Kaynak: 5 Envato kiti (müzik eğitimi, müzik çalar, İngilizce öğrenme, Geniuses,
+  Click Learning) → claude.ai Design tuvalinde 10 karma maket (özel). Kullanıcı
+  "ortak sentez"i seçti.
+- `TrainerPalette.deckTints` (açık: #DDEEFF, #ECE6FA, #DDF1F5, #F5EDE2; koyu:
+  #1A3A66, #2C2D5A, #163E4A, #3A3328), `TC.deckTints`. Nane/şeftali/gül yok.
+- Kit: `IconDisc` (beyaz disk ikon), `StatTile(pastel:)` kompakt pastel yüz.
+- `mascot_catalog.dart`: `MascotAvatar` (44 pt, navPill disk, `MascotState.welcome`).
+- `home_shell.dart`: `_QuickCard` pastel + `IconDisc`; `_StreakChip`/`_WeekChip`
+  pastel; Bugün başlığında avatar (`today_avatar`, maskot kapalıysa boşluksuz);
+  `_DailyRoute` hero maskotu kaldırıldı; `_NavBar` yüzen hap (12 px yan, 8 px alt,
+  26 px radius, hairline, gölgesiz; `bottomNavigationBar` yuvasında).
+- `stats_tab.dart` `_WeekChart`: 60 px soluk ray + 10 px yuvarlak çubuk, bugün
+  sayısı ink hapta. Hâlâ soru sayısı; süre ölçülmediği için gösterilmez.
+- Belgeler: `DESIGN.md` (token, Deck Tints, nav, maskot anı), `docs/DESIGN_LANGUAGE.md`
+  DESIGN-41.
+- Kontrol: `dart tool/quality_check.dart` → 2282 geçti, 8 atlandı.
+- Sınır: cihaz/ekran turu yok; 04 çalar, koro şefi, quiz, ders detayı ve giriş
+  maketleri uygulanmadı.
+
+## 2026-11-28 — DESIGN-ALT ekran alternatifleri (yalnız maket)
+
+- 11 ekran ailesi için üç yön maketlendi: A Porte (nota kâğıdı, Newsreader + Figtree),
+  B Akort (akort cihazı paneli, Archivo), C Sahne (çivit sahne bandı + sarı eylem,
+  Unbounded + Onest). Her aile mevcut tur kareleriyle yan yana; claude.ai Design
+  tuvalinde, özel. Flutter koduna uygulanmadı; seçim bekliyor.
+- Korunan kurallar: renklerin tek anlamı, quizde nota rengi yok, "ölçülmedi"/taslak/
+  mikrofon/gizlilik satırları görünür, sahte veri yok.
+- Tur notu: `choir_screenshot_tour_test` 30 kareyi ürettikten sonra sonda hata veriyor;
+  bireysel tur `lesson_next` anahtarında erken bitiyor. İkisi de ayrıca bakılacak.
+
+## 2026-11-28 — UX-MOTION-03 tek hareket token seti ve UX-PRESS-01 Pressable
+
+- Tek token kaynağı `ResoniaMotion` (`lib/app/theme/resonia_theme.dart`):
+  `press 120`, `quick 180`, `enter 240`, `step 260`, `medium 280`,
+  `slow 420`, `celebrate 400`, `typing 250` ms; `stagger`/`maxStagger`,
+  `curve` (easeOutCubic), `spring`, `pressScale 0.97`, `delayFor()`,
+  `of(context, d)` (azaltılmış harekette sıfır). `trainer/ui/motion.dart`
+  içindeki ayrı `Motion` sınıfı silindi; 16 kullanım taşındı.
+- Yeniden ayar (sık görülen hareket 300 ms altında):
+  - Giriş 360 → 240, adım geçişi 380 → 260, rehber "yazıyor" 420 → 250 ms.
+  - `PopIn`: `elasticOut` ile 0.2'den 520 ms yerine `spring` ile 0.9'dan 280 ms.
+  - `Bump` 420 → 240 ms; konuşan maskot geçişi 320 → 280, satır 200 → 180 ms.
+  - Şarkı kutlaması: `elasticOut` 0.4 → `easeOutBack` 0.85, 400 ms.
+- Yeni `Pressable` (`lib/app/ui/pressable.dart`): parmak takibi, `squeeze`
+  / `sink` / `none` hissi, yalnız transform (düzen kaymaz), haptik ayarına
+  bağlı `pressHaptic` (selectionClick), azaltılmış harekette anında.
+  `PressSink` bir parçayı ayrı batırmak için.
+- Taşınanlar: `BigButton` (squeeze; eğrisiz linear 90 ms yerine
+  easeOut 120 ms), `DeckCard` (sink), `ChunkyButton` (sink; `margin`
+  animasyonu kalktı, basılıyken 4 px düzen sıçraması gitti), beceri yolu
+  düğümü (yalnız disk batıyor; `Stack` yüksekliği artık sabit).
+- Davranış farkı: trainer `BigButton`/`DeckCard` haptiği artık Ayarlar'daki
+  haptik tercihine uyuyor (önce `tapHaptic()` koşulsuzdu). Eski ağaçta
+  `lightImpact` yerine `selectionClick`.
+- `tapHaptic(context)` artık `pressHaptic`'e gidiyor: trainer'daki 19
+  çağrının hepsi (ayarlar, ana kabuk, ders, quiz, koro, pratik) haptik
+  tercihine uyuyor. `pressHaptic` ayarı abone olmadan okuyor (dokunma
+  işleyicisinde rebuild bağımlılığı kaydetmez).
+- UI geçiş süreleri token'a taşındı (30 yer, 15 dosya): renk/durum
+  değişimleri `quick`, öğe ve vurgu `enter`, panel boyu/kaydırma/cevap
+  açılışı/sallanma `medium`, ilerleme dolumu `slow`, şarkı kutlaması
+  `celebrate`, alkış sayacı `press`. Belirgin hızlananlar: quiz cevap
+  açılışı 420 → 280, `Shake` 360 → 280, rehber köşesi 380 → 260, günlük
+  hedef dolumu 500 → 420 ms. Bilerek dokunulmayanlar: zamanlayıcılar ve
+  `Future.delayed` akış beklemeleri, ritim/ses senkron süreleri (dokunma
+  pedi nabzı dahil), sonsuz döngü periyotları, maskot klip uzunlukları,
+  canlı ölçüm takibi (perde işaretçisi, seviye ölçer, nefes küresi) ve
+  nadir orkestra anları (podyum, seans sonu, radar, aralık testi flaşı,
+  kutlama katmanları).
+- Reduced-motion okuması tek yolda: 16 dosyadaki 19 doğrudan okuma
+  (`MediaQuery.disableAnimationsOf`, `maybeDisableAnimationsOf ?? false`,
+  `maybeOf(context)?.disableAnimations`) `ResoniaMotion.reduced(context)`
+  oldu. Liderlik tablosu ve podyum artık tüm MediaQuery'ye değil yalnız bu
+  ayara abone (klavye/döndürmede gereksiz rebuild yok); MediaQuery'siz
+  bağlamda atmak yerine `false` döner.
+- Testler: yeni `test/app/pressable_test.dart` (6). `deck_card_test`
+  kart konumunu widget alanı yerine ekrandaki konumdan ölçüyor.
+- DESIGN.md hareket ve basma kuralı güncellendi.
+- Tam koşu (token + Pressable + haptik + süre + reduced-motion sonrası): format ve analiz temiz, **2282 geçti + 8 skip**. Simülatörde (iPhone 17 Pro, iOS 26.5) derlenip açıldı. Yalnız test ortamı; cihazda hissedilmedi.
+
+## 2026-11-27 — DESIGN-40 alkış/ritim animasyonları ve öğrenim ekranları
+
+- Alkış ekranı (`clap_rhythm.dart`, `clap_stage.dart`):
+  - Sahne yüksekliği sabit (`w*0.56`).
+  - Painter sahneye kırpılıyor.
+  - Boş halkanın yerinde zemin gölgesi ve yalnız vuruş anında parlama var.
+  - Ses halkaları ellerin arkasında, daha küçük.
+  - Ellerin dinlenme aralığı daraldı.
+  - `_PhaseChip` dolgu ve yazı rengini birlikte değiştiriyor.
+  - Sayımda başlık "Hazır ol" (test güncellendi).
+  - Stil çipi yalnız hazırlık adımında; sonuç düğmenin üstüne sığıyor.
+  - Vuruş noktası vurulunca büyüyüp oturuyor.
+- `ApplauseBurst` yeni parametreler aldı: `showBadge`, `scale`, `onClap`. Alkış ekranı rozetsiz, `scale: 0.42` ve `ClipRect` ile kullanıyor; her alkışta eller vuruyor.
+- `RhythmTrack` artık durumlu: değerlendirilen çiftler 650 ms içinde soldan sağa çiziliyor; azaltılmış harekette anında.
+- Beceri yolu (`skill_screen.dart`) `_Rail` ve `_Marker` kullanıyor; yalnız sıradaki ders `AppCard`. Anahtarlar ve semantik etiketler aynı kaldı.
+- Giriş slaytı ve `LessonHero` kartsız ve açık düzende.
+- Testler:
+  - `path_celebration_test`: kilitli satır `ensureVisible` ile tam görünür yapılıyor.
+  - `progress_cues_test`: yeni etiket metni.
+  - Ekran turu artık "Anlat" ve "Söyle" sayfalarını da çekiyor.
+- Tam `dart tool/quality_check.dart`: **2276 geçti + 8 skip**.
+- 1,3× tur: yalnız önceden var olan radar etiketi taşması.
+- Yalnız test ortamı; cihazda görülmedi.
+
+## 2026-11-27 — DESIGN-39b az yazı ikinci tur
+
+- Egzersizler: dokuz kart alt yazısı kısaldı (ör. "2 dk · mikrofonsuz",
+  "Aksak ritimler dahil"), tek satır. Ders "Önce sesi dinle" ikinci satırı
+  ve alkış hazırlığındaki "dört sayarım" kalktı.
+- Koro: Ses aralığı sıralaması, Haftalık koro ligi, Festivaller,
+  Kaynaklar ve koro kulağı satırlarının alt yazıları; kaynak türü
+  ipuçları ve `libraryHint` kalktı (getter'lar silindi). Durum taşıyan
+  alt satırlar (etkinlik sayısı, bekleyen kayıt) kaldı. Paket paylaşma
+  satırı, "Tek telefon yeter" ve "Eşlikle öğrenme" kısaldı.
+- Ölçüm/DENEYSEL/TASLAK etiketleri ve Sınav bölümündeki "puan değil"
+  dipnotu korundu.
+- Tam `dart tool/quality_check.dart`: format ve analiz temiz,
+  **2276 geçti + 8 skip**. Önce/sonra kareleri
+  `design-exports/az-yazi-2026-11-27/`; yalnız test ortamı.
+
+## 2026-11-27 — DESIGN-39 az yazı temizliği
+
+- Kaldırılanlar: Egzersizler/Gelişim/Ayarlar başlık alt satırları, Bugün
+  selamlama alt cümlesi, Egzersizler alan açıklamaları (`about` silindi),
+  sırayla kilitli ders satırı alt yazısı, beceri yolu "Ara duraklar" dipnotu,
+  Müzikal profil ve Ders yolları açıklamaları, rozet dipnotu, kanıt yokken
+  koç dipnotu; Ayarlar'da Mikrofon testi, Ses aralığım, Arayüz sesleri,
+  Maskotu göster, Cevap ipuçları, Koro modülü, Premium alt satırları.
+- Kısalanlar: açılış hedef/seviye alt başlıkları, radar boş durum cümlesi,
+  ses aralığı giriş metni, Nefes kanıt satırı, Ses ekseni "Aralık testi
+  yapılmadı", Ses aralığı kartı "Deneysel test". Ritim/Hafıza basamak
+  satırı basamak varken "puan değil" der, yokken yalnız "Henüz basamak
+  açılmadı" (yanında ÖLÇÜLMÜYOR çipi).
+- Koro: boş durum "Nasıl çalışır?", Kaynaklar paragrafı, ödev "Çalış,
+  kaydet ve gönder", kayıt "Hazır olduğunda … kayda geç" satırları kalktı.
+- Korunanlar: ölçüm/durum çipleri, AI açıklaması, gizlilik, mikrofon izni,
+  yanlış oktav, üyelik satış açıklaması, Baştan başla uyarısı.
+- `trainer_app_test` Kulak açıklama beklentisi `findsNothing` oldu. Format
+  ve analiz temiz; tam koşu 2275 geçti + 8 skip + 1 kalıcı olmayan hata
+  (`range_ladder_test` tek başına 14/14). Önceki koşuda da
+  `synthetic_melody_backend_test` aynı şekilde tek başına geçti. Choir
+  ekran turu bu değişiklikten önce de hata veriyordu. Önce/sonra kareleri
+  yalnız test ortamı; cihaz yok.
+
+## 2026-11-26 — CONS-02f sıralı yanıt analiz iptali
+
+- 2/3/4 ses koordinatörü iptal, route kesintisi ve kapanışta kendi
+  iptal edilebilir pitch worker'ını durduruyor. Capture snapshot'ı
+  kesintide medya temizliği tamamlanmadan geçersizleşiyor. Faz
+  bildirimi sırasında iptal olursa DSP çağrılmıyor.
+- Dört yeni regresyon: üç çıkış yolu geciktirilmiş medya temizliğiyle,
+  ayrıca analiz bildirimi içinde eşzamanlı iptal. İptalden sonra yeni
+  kalibrasyon ve deneme testli; 47 hedefli test geçti. Ezgi oturumu
+  bu desteği mevcut SESSION-01 delegasyonu üzerinden alıyor.
+- Segment eşleştirme, skorsuz tanı sözleşmesi ve kapalı katalog
+  değişmedi. Testler fake/sentetik; gerçek cihaz veya kayıt doğrulaması yok.
+- Tam `dart tool/quality_check.dart`: 641 dosya format değişikliği yok,
+  statik analiz temiz; **2276 geçti, 8 atlandı**.
+
+## 2026-11-26 — SESSION-01 tek ses analiz iptali
+
+- Deneysel tek ses koordinatörü, laboratuvarın iptal edilebilir yerel
+  worker sözleşmesini kullanıcı iptali, ses kesintisi ve kapanışta kullanıyor.
+  Epoch önce geçersizleştiriliyor; iptal eski denemenin sonucunu veya analiz
+  hatasını yayınlamıyor. İptali desteklemeyen worker için eski epoch koruması
+  sürüyor. Analiz fazı bildirimi sırasında iptal, işin başlamasını engelliyor.
+- Dört yeni controller regresyonu: iptal, kesinti, kapanış ve faz bildiriminde
+  iptal; iptal/kesintiden sonra aynı worker'la yeni deneme. Skor, eşikler ve
+  yerel kaydı analizden önce silme sırası değişmedi.
+- 31 hedefli test geçti. Tam `dart tool/quality_check.dart`: 641 dosyada
+  format değişmedi, statik analiz temiz, **2272 geçti + 8 skip**.
+
+## 2026-11-25 — AUD-DEV-04 yerel laboratuvarda DSP iptali
+
+- Native kayıt analiz worker'ı her iş için duraklatılmış isolate açıyor.
+  İş iptal edilmediyse isolate başlıyor; iptal başlangıçla yarışırsa
+  geç dönen isolate çalıştırılmadan sonlandırılıyor. Çalışan isolate'a
+  doğrudan kill gönderiliyor, sonuç portu kapanıyor ve bekleyen çağrı
+  tipli iptal hatası ile tamamlanıyor.
+- Laboratuvar silme, route kesintisi ve kapanışta isteğe bağlı iptal
+  sözleşmesini çağırıyor. Epoch eskimiş sonuç/hata yayımını engellemeye
+  devam ediyor; yeni iş eskisinin cleanup'ından etkilenmiyor.
+- 63 hedefli test: native başlangıç yarışı ve hemen yeniden kullanım,
+  controller çıkışları, laboratuvar ekranı ve diğer worker kullanıcıları.
+  Skor, ölçüm kaynağı ve eşikler değişmedi; fiziksel iOS/Android ve gerçek
+  insan sesi/VAD kapıları açık.
+- Tam `dart tool/quality_check.dart`: 641 dosyada format değişmedi,
+  analiz temiz, **2268 test geçti + 8 skip**.
+
+## 2026-11-25 — Koro davet testinin saat bağımlılığı giderildi
+
+- Sahte sunucu 10 Kasım 18:00 UTC'de 14 günlük davet üretiyordu; ekran
+  gerçek saate göre daveti 24 Kasım 18:00 UTC'den itibaren süresi dolmuş
+  sayıyordu. `OnlineChoirController` artık saat alabiliyor; üretimde
+  varsayılan `DateTime.now`, widget testinde sahte sunucu saati.
+- Davet oluşturma ve yenileme regresyonu tekrar geçiyor; ek widget testi
+  bitiş anında eski kodun gösterilmediğini, yeni kod ve QR'ın çıktığını
+  doğruluyor. Hedefli **14 test geçti**. Canlı bağlantı, QR tarama ve
+  fiziksel cihaz testi yok.
+
+## 2026-11-25 — AUDIO-03c erken kapanış ve sıfırlama
+
+- İlk isolate mesajından önce kapatıldığında handshake beklemesi tamamlanıyor;
+  spawn daha sonra dönerse worker hemen sonlandırılıyor. Kapanış sonrası
+  PCM işlenmiyor. Worker boşken reset, düşürülen frame'in idle beklemesini
+  bitiriyor.
+- Tracker ve pitch kartı hedefli **10 test geçti**. Sentetik/yerel kod
+  doğrulaması; fiziksel performans ve gerçek mikrofon kabulü açık.
+- İki düzeltmeyle son `dart tool/quality_check.dart`: 641 dosyada format
+  değişikliği yok, analiz temiz, **2264 test geçti + 8 skip**.
+
+## 2026-11-25 — AUDIO-03c canlı pitch analizi worker isolate'ı
+
+- `LivePitchTracker`, downsample edilmiş PCM frame'inde YIN'i artık UI
+  isolate'ında çalıştırmıyor; oturum boyunca yaşayan adlandırılmış worker
+  isolate'ına iş gönderiyor.
+- Backpressure sınırlı: worker'da bir aktif frame varken yalnız en yeni frame
+  bekliyor. Epoch reset'i önceki attempt sonucunu düşürüyor; close pending işi,
+  callback'leri, receive port'u ve worker'ı kapatıyor. Worker hazır olmadan
+  close yarışına da regresyon testi eklendi.
+- Pitch söyleme kartı, aralık probu ve ezgi yankısı dispose/close sırasında
+  tracker'ı kapatıyor. Gösterge tanısal kalıyor; bütün kayıt analiziyle üretilen
+  sonuç ve progression sınırı değişmedi.
+- Doğrulama: tracker + pitch kartı **9 test**, ilgili aralık/ezgi/pitch
+  regresyonları **50 test**, `flutter analyze` temiz. Tam
+  `dart tool/quality_check.dart` format/analizi geçti ve **2261 test + 8
+  skip** çalıştırdı; mevcut `online_choir_test` içindeki `invite_qr` beklentisi
+  tek hata verdi ve tek başına da tekrarlandı. Bu paket fiziksel cihaz
+  performansı, gerçek mikrofon/insan sesi, VAD veya akustik kabul değildir;
+  Agora kaynakları, commit/push/deploy yok.
+
+## 2026-11-24 — ICONS-TABLER-2 Eski ekranlarda Material → Tabler
+
+- `lib/` altındaki 30 dosyada kalan bütün Material `Icons.*` (yaklaşık 80
+  ad, 117 kullanım) ortak `Ic` adlarına çevrildi. `app_icons.dart`'a 23 yeni
+  Tabler eşlemesi eklendi (ör. `circleCheckFilled`, `undo`, `ruler`,
+  `flask`, `history`, `apple`, `network`). Dolu Material ikonlar (başarı
+  tiki, iptal, bilgi, yıldız) Tabler'ın dolu sürümlerine gitti.
+- `test/features/transient_alignment_test.dart` ve `test/widget_test.dart`
+  `find.byIcon` beklentileri `Ic.*` adlarına geçti. `lib/` içinde Material
+  `Icons.*` kalmadı; `audio_reactive_orb_test` hâlâ Material tik
+  olmadığını doğruluyor.
+- `dart tool/quality_check.dart`: **format/analiz temiz, 2261 test geçti +
+  8 skip**. Eski ekranların görsel kontrolü yapılmadı; cihaz/kullanıcı
+  kabulü yok; commit yok.
 
 ## 2026-11-24 — iOS IPA 1.0.37+37
 
@@ -8849,3 +9614,63 @@ test geçti. `dart tool/quality_check.dart`: **629 dosya / 0 format
 değişikliği, analiz temiz, 2233 test geçti + 8 koşullu skip**. Gerçek cihaz,
 insan sesi/mikrofon doğruluğu, büyük yazı/ekran okuyucu turu, kullanıcı ve
 eğitimci kabulü yapılmadı.
+
+
+## 2026-11-28 — On alkış animasyonu için karşılaştırma vitrini
+
+Frontend-design skill uygulandı. Mevcut `ClapStyle` çizimleri yeniden
+yazılmadan bağımsız `lib/clap_gallery.dart` girişinde bir araya getirildi:
+Klasik, Ses halkası, Kıvılcım, Hız izi, Tebeşir tozu, Palmas, Kapalı avuç,
+Işık, Dalga formu, Notalar. Ortak cue ile eşzamanlı önizleme, 60–160 BPM,
+oynat/durdur, tek alkış, seçili stilin büyük sahnesi. Başlangıçta otomatik
+hareket yok; arka plana geçiş oynatmayı durdurur. Ses veya mikrofon açılmaz.
+Mevcut egzersiz, skor, tolerans ve kayıt yolu değiştirilmedi.
+
+Çalıştırma: `flutter run -t lib/clap_gallery.dart`. Görsel çıktı:
+`design-exports/clap-gallery-2026-11-28/preview.png`. Gerçek fontlarla widget
+render incelendi. 2 widget testi geçti; ortak vuruş, durdurma, stil seçimi,
+320 px genişlikte 2× yazı ve azaltılmış hareket. Format ve hedefli analiz
+temiz. Tam kalite kontrolü sürüyor. Cihaz/mikrofon/eğitimci kabulü değildir.
+
+
+## 2026-12-01 — DESIGN-47 Ses ısınması yeniden tasarım
+
+Kullanıcı tek sayfalık ısınma ekranını yetersiz buldu; çok sayfalı akışa
+geçildi (`lib/trainer/prepare/warm_up_screen.dart`). Giriş sayfası kalıpları
+numaralı listeyle, hecesi, yaklaşık süresi ve mini nota şekliyle gösterir.
+Her kalıp kendi sayfasında: büyük hece, `_ContourPainter` nota çizgisi
+(`warmUpNoteAt` ile rehber zamanına bağlı, çalan nota parlar, söylenenler
+dolar), tekrar göstergesi, ipucu satırı. Oynatma bitince "Sonraki adım" ana
+eylem olur. Bitiş sayfası `MascotState.progress` (ölçülmediği için kupa yok).
+`PopScope` ile geri bir adım geri gider. Ses üretimi, aralık yerleşimi,
+tekrar sayısı, bilgi sayfası ve mikrofon kapalı sınırı değişmedi; rehber
+uygulama arka plana geçince, bilgi sayfası açılınca ve çıkışta durur.
+
+Testler: `warm_up_test` 25 test geçti (yeni: giriş→adımlar→bitiş akışı, nota
+indeksi zamanlaması). Hedefli format/analiz temiz. Tam `quality_check`:
+2374 geçti, 1 düştü (`flutter_practice_reminder_platform_test` iOS
+initialize; tek başına geçiyor, ısınmayla ilgisiz). Gerçek fontlarla widget
+render görüntüleri incelendi; gerçek cihaz/ses senkronu, büyük yazı, ekran
+okuyucu, kullanıcı ve eğitimci kabulü yapılmadı.
+
+Simülatör (iPhone 17 Pro, iOS 26.5, debug): giriş → adım 1 oynatma (nota
+çizgisi ve tekrar noktaları rehberle ilerliyor) → "Sonraki adım" → atla →
+bitiş sayfası elle gezildi. Oynatma başlayınca alt alandaki "Bu adımı atla"
+satırı kaybolup sayfanın kaymasına yol açıyordu; satır artık her durumda
+yerini koruyor (görünmez, dokunulamaz). Gerçek cihaz hoparlörü/ses senkronu
+ve kullanıcı/eğitimci kabulü hâlâ açık.
+
+
+## 2026-12-01 — iOS IPA 1.0.42+42
+
+Kullanıcı: "ipa". Sürüm 1.0.41+41 → 1.0.42+42; önceki IPA
+`build/ios/ipa-1.0.41+41/`. Kaynak: commit'lenmemiş çalışma ağacı
+(DESIGN-47 ses ısınması akışı dahil). Simülatör debug derlemesi
+`Generated.xcconfig` tanımlarını sildiği için tanımlar önceki IPA'nın
+derlenmiş içeriğinden alındı (kanal beta, SUPABASE_URL + publishable key;
+Sentry DSN yok); geçici JSON derlemeden sonra silindi.
+`build/ios/ipa/Vocalart.ipa` 43741711 byte, SHA-256 d80ab1ad…fd5f, 1.0.42
+(42), ekip L3Z9U2B39K, `codesign --verify --deep --strict` geçti. Derleme
+öncesi tam kapı: 2374 test geçti, 1 test (`flutter_practice_reminder_platform_test`
+iOS initialize) paket koşusunda düştü, tek başına geçiyor. Upload, TestFlight
+ve fiziksel cihaz denemesi yok.

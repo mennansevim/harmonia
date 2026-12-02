@@ -62,7 +62,12 @@ class StreakScreen extends StatelessWidget {
                           ),
                   ),
                   const SizedBox(height: 18),
-                  _StreakHero(streak: streak, best: best, today: today),
+                  _StreakHero(
+                    store: store,
+                    streak: streak,
+                    best: best,
+                    today: today,
+                  ),
                   const SizedBox(height: 14),
                   _MonthCard(store: store),
                   const SizedBox(height: 14),
@@ -81,10 +86,12 @@ class StreakScreen extends StatelessWidget {
 
 class _StreakHero extends StatelessWidget {
   const _StreakHero({
+    required this.store,
     required this.streak,
     required this.best,
     required this.today,
   });
+  final TrainerStore store;
   final int streak;
   final int best;
   final bool today;
@@ -93,49 +100,171 @@ class _StreakHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final helper = mascotEnabled(context);
     return HeroCard(
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Semantics(
-              label: tr(
-                '$streak günlük seri, en uzun $best gün',
-                '$streak-day streak, longest $best days',
+          Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  label: tr(
+                    '$streak günlük seri, en uzun $best gün',
+                    '$streak-day streak, longest $best days',
+                  ),
+                  excludeSemantics: true,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // DESIGN-45: one big figure, its unit small beside it.
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text(
+                            '$streak',
+                            key: const Key('streak_count'),
+                            style: TT.display.copyWith(
+                              color: TC.onHero,
+                              fontSize: 56,
+                              height: 1,
+                              letterSpacing: -1.5,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              tr('gün', 'days'),
+                              style: TT.h3.copyWith(color: TC.onHero),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        tr('En uzun: $best gün', 'Longest: $best days'),
+                        key: const Key('streak_best'),
+                        style: TextStyle(color: TC.heroMuted, fontSize: 13),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              excludeSemantics: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '$streak',
-                    key: const Key('streak_count'),
-                    style: TT.display.copyWith(
-                      color: TC.onHero,
-                      fontSize: 52,
-                      height: 1,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    tr('günlük seri', 'day streak'),
-                    style: TT.title.copyWith(color: TC.onHero),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    tr('En uzun: $best gün', 'Longest: $best days'),
-                    key: const Key('streak_best'),
-                    style: TextStyle(color: TC.heroMuted, fontSize: 13),
-                  ),
-                ],
-              ),
-            ),
+              if (helper)
+                MascotView(
+                  today ? MascotState.celebrate : MascotState.encourage,
+                  size: 88,
+                  badge: true,
+                ),
+            ],
           ),
-          if (helper)
-            MascotView(
-              today ? MascotState.celebrate : MascotState.encourage,
-              size: 96,
-              badge: true,
-            ),
+          const SizedBox(height: 14),
+          StreakMatrix(store: store),
         ],
+      ),
+    );
+  }
+}
+
+/// DESIGN-45: the last four weeks as a dot matrix, oldest top left and
+/// today bottom right. A practised day is a streak dot that deepens with
+/// the share of the daily XP goal it reached; a quiet day is a pale blue
+/// dot; a day without answers stays an empty ring. Today carries an ink
+/// ring. Display only: it reads recorded days and never sets the streak.
+class StreakMatrix extends StatelessWidget {
+  const StreakMatrix({super.key, required this.store, this.weeks = 4});
+  final TrainerStore store;
+  final int weeks;
+
+  /// 0 = no answers, 1–3 = under half, under the goal, goal reached.
+  static int level(int xp, int goal) {
+    if (xp <= 0) return 0;
+    if (goal <= 0 || xp >= goal) return 3;
+    return xp * 2 < goal ? 1 : 2;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = store.now;
+    final today = DateTime(now.year, now.month, now.day);
+    final total = weeks * 7;
+    final goal = store.dailyXpGoal;
+    var practised = 0;
+    final cells = <Widget>[];
+    for (var i = total - 1; i >= 0; i--) {
+      final d = DateTime(today.year, today.month, today.day - i);
+      final active = store.activeOn(d);
+      if (active) practised++;
+      final lv = active ? level(store.xpOn(d), goal).clamp(1, 3) : 0;
+      cells.add(
+        _MatrixDot(
+          key: Key('streak_matrix_${total - 1 - i}'),
+          level: lv,
+          quiet: !active && store.quietOn(d),
+          today: i == 0,
+        ),
+      );
+    }
+    return Semantics(
+      label: tr(
+        'Son $total günde $practised çalışma günü',
+        '$practised practice days in the last $total days',
+      ),
+      excludeSemantics: true,
+      child: Column(
+        key: const Key('streak_matrix'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var w = 0; w < weeks; w++) ...[
+            if (w > 0) const SizedBox(height: 6),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: cells.sublist(w * 7, w * 7 + 7),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Text(
+            tr(
+              'Son $total gün · $practised gün',
+              'Last $total days · $practised days',
+            ),
+            style: TextStyle(color: TC.heroMuted, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MatrixDot extends StatelessWidget {
+  const _MatrixDot({
+    super.key,
+    required this.level,
+    required this.quiet,
+    required this.today,
+  });
+  final int level;
+  final bool quiet;
+  final bool today;
+
+  @override
+  Widget build(BuildContext context) {
+    final fill = switch (level) {
+      0 => quiet ? TC.primarySoft : null,
+      1 => TC.streak,
+      2 => Color.lerp(TC.streak, TC.onStreak, 0.45),
+      _ => TC.onStreak,
+    };
+    return Container(
+      width: 20,
+      height: 20,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: fill,
+        border: today
+            ? Border.all(color: TC.ink, width: 2)
+            : fill == null
+            ? Border.all(color: TC.heroLine, width: 1.5)
+            : null,
       ),
     );
   }

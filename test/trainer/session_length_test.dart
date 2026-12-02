@@ -8,7 +8,7 @@ import 'package:resonia/trainer/home/daily_route.dart';
 import 'package:resonia/trainer/home/home_shell.dart';
 import 'package:resonia/trainer/state/trainer_store.dart';
 
-import 'trainer_app_test.dart' show app, memoryStore, settle;
+import 'trainer_app_test.dart' show app, tapKey, memoryStore, settle;
 
 Map<String, Object?> _home({int minutes = 10}) => {
   'onboardingDone': true,
@@ -104,6 +104,7 @@ void main() {
     await tester.pumpWidget(app(s));
     await settle(tester);
     expect(find.text('Bugün 3 adım'), findsOneWidget);
+    await tapKey(tester, 'today_details');
     final normal = tester.widget<ChoiceChip>(
       find.byKey(const Key('session_8')),
     );
@@ -112,6 +113,6 @@ void main() {
     await settle(tester);
     expect(s.sessionMinutes, 3);
     expect(find.text('Bugün 1 adım'), findsOneWidget);
-    expect(find.textContaining('~3 DK'), findsOneWidget);
+    expect(find.textContaining('~3 dk'), findsOneWidget);
   });
 }

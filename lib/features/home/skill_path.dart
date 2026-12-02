@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../app/theme/resonia_theme.dart';
+import '../../app/ui/pressable.dart';
 import '../../domain/learning/skill_graph.dart';
 import '../common/ui/resonia_ui.dart';
 import 'home_data.dart';
+import '../../trainer/ui/app_icons.dart';
 
 String stageTitle(SkillStage s) => switch (s) {
   SkillStage.voiceAndPulse => 'Ses ve puls',
@@ -298,7 +299,8 @@ class _Node extends StatefulWidget {
 }
 
 class _NodeState extends State<_Node> {
-  bool _down = false;
+  static const _depth = 5.0;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -310,50 +312,35 @@ class _NodeState extends State<_Node> {
             scheme.surfaceContainerHigh,
             palette.line,
             palette.muted,
-            Icons.hourglass_empty_rounded,
+            Ic.hourglass,
           )
         : n.mastered
         ? (
             palette.sun,
             Color.lerp(palette.sun, Colors.black, .22)!,
             palette.onSun,
-            n.state == MasteryState.retained
-                ? Icons.workspace_premium_rounded
-                : Icons.check_rounded,
+            n.state == MasteryState.retained ? Ic.crown : Ic.check,
           )
         : widget.focus ||
               n.state == MasteryState.practicing ||
               n.state == MasteryState.supported
-        ? (
-            scheme.primary,
-            palette.primaryDeep,
-            scheme.onPrimary,
-            Icons.play_arrow_rounded,
-          )
+        ? (scheme.primary, palette.primaryDeep, scheme.onPrimary, Ic.play)
         : (
             scheme.surfaceContainerLowest,
             palette.line,
             scheme.primary,
-            Icons.music_note_rounded,
+            Ic.music,
           );
-    final depth = _down ? 0.0 : 5.0;
     return Semantics(
       button: true,
       label:
           '${n.node.title}. ${nodeStateText(n)}${widget.focus ? '. Bugünkü öneri' : ''}',
       excludeSemantics: true,
       onTap: widget.onTap,
-      child: GestureDetector(
-        onTapDown: (_) => setState(() => _down = true),
-        onTapCancel: () => setState(() => _down = false),
-        onTapUp: (_) => setState(() => _down = false),
-        onTap: () {
-          if (ResoniaHapticsScope.enabled(context)) {
-            HapticFeedback.lightImpact();
-          }
-          widget.onTap();
-        },
-        child: Column(
+      child: Pressable(
+        onTap: widget.onTap,
+        feel: PressFeel.none,
+        builder: (context, pressed) => Column(
           children: [
             Stack(
               clipBehavior: Clip.none,
@@ -371,22 +358,33 @@ class _NodeState extends State<_Node> {
                       ),
                     ),
                   ),
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 70),
-                  margin: EdgeInsets.only(top: 5 - depth),
-                  width: _NodeRow.size,
-                  height: _NodeRow.size - 4,
-                  decoration: BoxDecoration(
-                    color: fill,
-                    shape: BoxShape.circle,
-                    border: fill == scheme.surfaceContainerLowest
-                        ? Border.all(color: palette.line, width: 3)
-                        : null,
-                    boxShadow: depth == 0
-                        ? null
-                        : [BoxShadow(color: shadow, offset: Offset(0, depth))],
+                // Only the disc sinks onto its shadow; the label and the
+                // row around it stay put.
+                PressSink(
+                  pressed: pressed,
+                  depth: _depth,
+                  child: AnimatedContainer(
+                    duration: ResoniaMotion.of(context, ResoniaMotion.press),
+                    curve: ResoniaMotion.curve,
+                    width: _NodeRow.size,
+                    height: _NodeRow.size - 4,
+                    decoration: BoxDecoration(
+                      color: fill,
+                      shape: BoxShape.circle,
+                      border: fill == scheme.surfaceContainerLowest
+                          ? Border.all(color: palette.line, width: 3)
+                          : null,
+                      boxShadow: pressed
+                          ? null
+                          : [
+                              BoxShadow(
+                                color: shadow,
+                                offset: Offset(0, _depth),
+                              ),
+                            ],
+                    ),
+                    child: Icon(icon, color: ink, size: 34),
                   ),
-                  child: Icon(icon, color: ink, size: 34),
                 ),
                 if (widget.focus)
                   Positioned(

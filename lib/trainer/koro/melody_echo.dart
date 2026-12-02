@@ -180,6 +180,7 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
     WidgetsBinding.instance.removeObserver(this);
     _tick.dispose();
     _live?.cancel();
+    unawaited(_tracker.close());
     final s = _session;
     s?.removeListener(_changed);
     s?.dispose();

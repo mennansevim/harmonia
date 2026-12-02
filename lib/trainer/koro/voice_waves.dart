@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../../app/theme/resonia_theme.dart';
 import '../domain/music.dart';
 import '../ui/audio_reactive_orb.dart' show emaStep, orbAmplitude;
 import '../ui/kit.dart';
@@ -197,7 +198,7 @@ class _VoiceWavesState extends State<VoiceWaves>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _model.reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    _model.reduced = ResoniaMotion.reduced(context);
   }
 
   @override

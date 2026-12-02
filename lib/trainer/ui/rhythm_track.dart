@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../app/theme/resonia_theme.dart';
 import '../../domain/lang.dart';
 import 'kit.dart';
 
@@ -28,7 +29,7 @@ enum RhythmTone { anchor, good, near, off }
 ///
 /// [lit] lights the first n beats while the reference plays; null shows
 /// them all.
-class RhythmTrack extends StatelessWidget {
+class RhythmTrack extends StatefulWidget {
   const RhythmTrack({
     super.key,
     required this.reference,
@@ -82,7 +83,47 @@ class RhythmTrack extends StatelessWidget {
   ];
 
   @override
+  State<RhythmTrack> createState() => _RhythmTrackState();
+}
+
+/// Judged pairs draw in left to right over [_revealMs] (DESIGN-40), so the
+/// matching is seen happening; reduced motion shows them at once.
+class _RhythmTrackState extends State<RhythmTrack>
+    with SingleTickerProviderStateMixin {
+  static const _revealMs = 650;
+  late final AnimationController _reveal = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: _revealMs),
+    value: 1,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (ResoniaMotion.reduced(context)) _reveal.value = 1;
+  }
+
+  @override
+  void didUpdateWidget(RhythmTrack old) {
+    super.didUpdateWidget(old);
+    if (old.links == null &&
+        widget.links != null &&
+        !ResoniaMotion.reduced(context)) {
+      _reveal.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _reveal.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final reference = widget.reference;
+    final taps = widget.taps;
+    final links = widget.links;
     final judged = links;
     final good = judged?.where((l) => l.offsetMs != null).length ?? 0;
     return Semantics(
@@ -106,11 +147,12 @@ class RhythmTrack extends StatelessWidget {
               reference: reference,
               taps: taps,
               links: links,
-              lit: lit,
-              goodMs: goodMs,
-              windowMs: windowMs,
-              youLabel: youLabel ?? tr('SEN', 'YOU'),
-              beatMs: beatMs,
+              lit: widget.lit,
+              goodMs: widget.goodMs,
+              windowMs: widget.windowMs,
+              youLabel: widget.youLabel ?? tr('SEN', 'YOU'),
+              beatMs: widget.beatMs,
+              reveal: _reveal,
             ),
           ),
         ),
@@ -130,8 +172,10 @@ class _TrackPainter extends CustomPainter {
     required this.windowMs,
     required this.youLabel,
     this.beatMs,
-  });
+    required this.reveal,
+  }) : super(repaint: reveal);
 
+  final Animation<double> reveal;
   final TextStyle base;
   final List<int> reference, taps;
   final List<RhythmLink>? links;
@@ -251,7 +295,11 @@ class _TrackPainter extends CustomPainter {
     final tones = <int, RhythmTone>{};
     final matchedRef = <int>{};
     if (judged != null) {
-      for (final l in judged) {
+      final n = math.max(1, judged.length);
+      for (final (j, l) in judged.indexed) {
+        // Each pair starts a little after the one before and draws from
+        // the reference beat down to the clap.
+        final p = ((reveal.value - 0.6 * j / n) / 0.4).clamp(0.0, 1.0);
         matchedRef.add(l.ref);
         final tone = RhythmTrack.toneOf(
           l.offsetMs,
@@ -264,16 +312,17 @@ class _TrackPainter extends CustomPainter {
         final colour = l.offsetMs == null
             ? TC.faint
             : RhythmTrack.colorOf(tone);
+        if (p <= 0) continue;
         canvas.drawLine(
           a,
-          b,
+          Offset.lerp(a, b, Curves.easeOutCubic.transform(p))!,
           Paint()
             ..color = colour
             ..strokeWidth = 2.4
             ..strokeCap = StrokeCap.round,
         );
         final off = l.offsetMs;
-        if (off != null && off.abs() > 25) {
+        if (p >= 1 && off != null && off.abs() > 25) {
           _text(
             canvas,
             '${off > 0 ? '+' : ''}$off',

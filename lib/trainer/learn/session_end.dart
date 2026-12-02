@@ -249,10 +249,7 @@ class SessionEnd extends StatelessWidget {
           status: tr('PUANSIZ', 'UNSCORED'),
           statusColor: TC.muted,
           title: tr('Nefes', 'Breath'),
-          body: tr(
-            'Nefes çalışmasını bitirdin. Bu adıma puan verilmez.',
-            'Guidance completed; no quality score was produced.',
-          ),
+          body: tr('Nefes çalışması bitti.', 'Breathing guidance completed.'),
         ),
     ];
     return Scaffold(

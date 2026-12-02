@@ -299,7 +299,12 @@ void main() {
     expect(fill(1), empty);
     await tester.pump(Duration(milliseconds: ms.last + 600));
     // Count-in: four beats at the rhythm's tempo, with its own click track.
-    expect(tester.widget<Text>(find.byKey(const Key('clap_status'))).data, '1');
+    // DESIGN-40: the four pips carry the count; the headline no longer
+    // repeats the number under them.
+    expect(
+      tester.widget<Text>(find.byKey(const Key('clap_status'))).data,
+      'Hazır ol',
+    );
     // DESIGN-23: four pips show the count, and the phase strip says "Say".
     expect(find.byKey(const Key('clap_count_pips')), findsOneWidget);
     expect(find.bySemanticsLabel('Adım 2 / 3: Say'), findsOneWidget);

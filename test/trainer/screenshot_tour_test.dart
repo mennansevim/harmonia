@@ -196,7 +196,8 @@ void main() {
     await tap(find.text('Ana sayfaya git'));
     await shot('home');
 
-    await tap(key('quick_interval'));
+    await tap(key('tab_1'));
+    await tap(key('skill_interval'));
     await shot('skill_interval');
     await tap(key('skill_next'));
     await shot('intro_slide');
@@ -219,6 +220,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     // Today's route: the unmeasured breathing guide, mid-cycle.
+    await tap(key('tab_0'));
     await tap(key('today_begin'));
     for (var i = 0; i < 25; i++) {
       await tester.pump(const Duration(milliseconds: 100));
@@ -255,7 +257,8 @@ void main() {
     nav.popUntil((r) => r.isFirst);
     await tester.pump(const Duration(seconds: 1));
 
-    await tap(key('quick_pitch'));
+    await tap(key('tab_1'));
+    await tap(key('skill_pitch'));
     await tap(key('skill_free'));
     await shot('practice_setup_pitch');
     await tap(key('practice_now'), ms: 400);
@@ -332,6 +335,7 @@ void main() {
     await shot('voice_count');
     nav.popUntil((r) => r.isFirst);
     await tester.pump(const Duration(seconds: 3));
+    await tap(key('cat_voice'));
     await reveal(key('koro_range'));
     await tap(key('koro_range'));
     await shot('range_intro');
@@ -384,6 +388,14 @@ void main() {
     ]) {
       nav.push(MaterialPageRoute<void>(builder: (_) => LessonFlow(node: node)));
       await shot('lesson_lead_${node.newItems.isEmpty ? 'review' : 'new'}');
+      // The explanation page behind "Anlat", and the sing page.
+      if (node.newItems.isNotEmpty) {
+        await tap(key('lead_learn'));
+        await shot('lesson_meet');
+        await tap(key('lesson_next'));
+        await tap(key('lead_sing'));
+        await shot('lesson_sing_page');
+      }
       nav.popUntil((r) => r.isFirst);
       await tester.pump(const Duration(milliseconds: 600));
     }

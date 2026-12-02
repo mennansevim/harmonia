@@ -16,6 +16,7 @@ import '../common/pitch_feedback_field.dart';
 import '../common/ui/resonia_ui.dart';
 import '../common/ui/microphone_permission_recovery_card.dart';
 import '../../domain/lang.dart';
+import '../../trainer/ui/app_icons.dart';
 
 /// SESSION-01 UI: real capture flow, but no correct/incorrect decision until
 /// VAD-01 + BENCH-01 pass (SingleToneSessionOutcome.scoringEnabled).
@@ -154,7 +155,7 @@ class _SingleToneSessionScreenState extends State<SingleToneSessionScreen>
                   key: const Key('session_info'),
                   tooltip: tr('Bilgi ve notlar', 'Info and notes'),
                   onPressed: _showInfo,
-                  icon: const Icon(Icons.info_outline_rounded),
+                  icon: const Icon(Ic.info),
                 ),
               ],
             ),
@@ -229,7 +230,7 @@ class _SingleToneSessionScreenState extends State<SingleToneSessionScreen>
                 tone: session.calibration?.isUsable == true
                     ? ChunkyTone.neutral
                     : ChunkyTone.primary,
-                icon: Icons.mic_none_rounded,
+                icon: Ic.mic,
                 label: tr(
                   'Ortamı ölç (2 sn sessizlik)',
                   'Measure the room (2 s of silence)',
@@ -245,7 +246,7 @@ class _SingleToneSessionScreenState extends State<SingleToneSessionScreen>
                 tone: session.calibration?.isUsable == true
                     ? ChunkyTone.primary
                     : ChunkyTone.neutral,
-                icon: Icons.hearing,
+                icon: Ic.ear,
                 label: tr('Dinle ve söyle', 'Listen and sing'),
               ),
             ],
@@ -254,7 +255,7 @@ class _SingleToneSessionScreenState extends State<SingleToneSessionScreen>
                 key: const Key('session_finish'),
                 onPressed: session.finishResponse,
                 tone: ChunkyTone.record,
-                icon: Icons.stop_rounded,
+                icon: Ic.square,
                 label: tr('Bitirdim', 'I am done'),
               ),
               const SizedBox(height: ResoniaSpacing.sm),
@@ -381,7 +382,7 @@ class _OutcomeCard extends StatelessWidget {
             Row(
               children: [
                 Icon(
-                  outcome.needsRetry ? Icons.refresh : Icons.insights_outlined,
+                  outcome.needsRetry ? Ic.refreshCw : Ic.chartLine,
                   color: neutral,
                 ),
                 const SizedBox(width: ResoniaSpacing.sm),

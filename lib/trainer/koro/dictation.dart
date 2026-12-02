@@ -485,15 +485,7 @@ class _RhythmDictationState extends State<RhythmDictationScreen> {
                         color: TC.koro,
                       ),
                       const SizedBox(height: 10),
-                      Text(
-                        tr(
-                          'Ritmi dinle, sonra hangisi olduğunu seç. Noktalar '
-                              'alkışların yeri.',
-                          'Listen, then pick the rhythm. Dots mark the claps.',
-                        ),
-                        style: TT.body,
-                      ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 6),
                       // The listen disc shows there is a sound to hear and
                       // fills its ring while the rhythm plays.
                       Center(
@@ -509,36 +501,73 @@ class _RhythmDictationState extends State<RhythmDictationScreen> {
                           discSize: 112,
                         ),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 20),
+                      Text(
+                        tr(
+                          'Hangisi duyduğun ritim? Noktalar alkışların yeri.',
+                          'Which rhythm did you hear? Dots mark the claps.',
+                        ),
+                        style: TT.h3,
+                      ),
+                      const SizedBox(height: 12),
+                      // DESIGN-42: a letter badge beside each drawn
+                      // rhythm; the answer shows by border and badge.
                       for (final (i, r) in _question.options.indexed) ...[
-                        AppCard(
-                          key: Key('rhythm_option_$i'),
-                          lift: false,
-                          onTap: chosen == null ? () => _pick(i) : null,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
+                        Builder(
+                          builder: (context) {
+                            final right =
+                                chosen != null && i == _question.answer;
+                            final wrong = chosen == i && i != _question.answer;
+                            final (badge, onBadge) = right
+                                ? (TC.green, TC.canvas)
+                                : wrong
+                                ? (TC.coral, TC.canvas)
+                                : (TC.canvas, TC.body);
+                            return AppCard(
+                              key: Key('rhythm_option_$i'),
+                              lift: false,
+                              border: right
+                                  ? TC.green
+                                  : wrong
+                                  ? TC.coral
+                                  : null,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 20,
+                              ),
+                              onTap: chosen == null ? () => _pick(i) : null,
+                              child: Row(
                                 children: [
-                                  Text(
-                                    String.fromCharCode(65 + i),
-                                    style: TT.title.copyWith(color: TC.ink),
-                                  ),
-                                  const Spacer(),
-                                  if (chosen != null && i == _question.answer)
-                                    Icon(
-                                      Ic.check,
-                                      color: TC.limeDeep,
-                                      size: 20,
+                                  Container(
+                                    width: 32,
+                                    height: 32,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: badge,
+                                      borderRadius: BorderRadius.circular(10),
                                     ),
-                                  if (chosen == i && i != _question.answer)
-                                    Icon(Ic.x, color: TC.coralDeep, size: 20),
+                                    child: right
+                                        ? Icon(
+                                            Ic.check,
+                                            color: onBadge,
+                                            size: 18,
+                                          )
+                                        : wrong
+                                        ? Icon(Ic.x, color: onBadge, size: 18)
+                                        : Text(
+                                            String.fromCharCode(65 + i),
+                                            style: TT.title.copyWith(
+                                              color: onBadge,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                  ),
+                                  const SizedBox(width: 14),
+                                  Expanded(child: RhythmDots(rhythm: r)),
                                 ],
                               ),
-                              const SizedBox(height: 8),
-                              RhythmDots(rhythm: r),
-                            ],
-                          ),
+                            );
+                          },
                         ),
                         const SizedBox(height: 10),
                       ],

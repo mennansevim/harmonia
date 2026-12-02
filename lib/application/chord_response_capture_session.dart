@@ -411,8 +411,15 @@ class ChordResponseCaptureSession extends ChangeNotifier {
     final epoch = ++_epoch;
     _busy = true;
     _limitTimer?.cancel();
+    final revokedResponse = response != null;
     response = null;
     calibration = null;
+    if (revokedResponse) {
+      // The diagnostic owner must stop using this snapshot before media
+      // cleanup completes, even if a platform stop callback is delayed.
+      notifyListeners();
+      if (!_current(epoch)) return;
+    }
     Object? cleanupFailure;
     try {
       await reference.stop();

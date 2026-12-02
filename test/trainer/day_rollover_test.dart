@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/trainer/domain/trainers.dart';
 import 'package:resonia/trainer/state/trainer_store.dart';
 
-import 'trainer_app_test.dart' show app, settle;
+import 'trainer_app_test.dart' show app, settle, tapKey;
 
 /// The platform's order of states on the way out and back.
 void background(WidgetTester tester) {
@@ -35,6 +35,9 @@ Finder streakChip(String days) => find.descendant(
 );
 
 Future<void> revealRoutine(WidgetTester tester) async {
+  if (find.byKey(const Key('today_details')).evaluate().isNotEmpty) {
+    await tapKey(tester, 'today_details');
+  }
   await tester.scrollUntilVisible(
     find.byKey(const Key('streak_badge')),
     300,

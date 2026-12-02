@@ -61,6 +61,33 @@ class TrainerPitchSingTarget {
     );
   }
 
+  /// A single reference note outside any lesson (the mock exam's single-note
+  /// station). The same range rule as [TrainerPitchSingTarget.forNode]: only
+  /// the octave may move, and [octaveShift] says so.
+  factory TrainerPitchSingTarget.standalone({
+    required String id,
+    required int midi,
+    (int, int)? measuredRange,
+    Timbre timbre = Timbre.piano,
+  }) {
+    if (midi < 0 || midi > 127) {
+      throw ArgumentError('MIDI note must be in the 0–127 range');
+    }
+    final sung = singableMidi(midi, measuredRange);
+    return TrainerPitchSingTarget._(
+      nodeId: id,
+      itemId: '${midi % 12}',
+      register: sung < 54
+          ? Register.low
+          : sung < 66
+          ? Register.medium
+          : Register.high,
+      midi: sung,
+      timbre: timbre,
+      octaveShift: (sung - midi) ~/ 12,
+    );
+  }
+
   /// [lessonMidi] moved by whole octaves into the learner's measured range:
   /// two semitones inside each edge when possible, else anywhere inside it.
   /// The nearest such octave wins (no ties: if the octaves above and below
@@ -149,6 +176,7 @@ class TrainerPitchSingSession extends ChangeNotifier {
     this._backend,
     this._session,
   ) {
+    _backend.onInterruption = _onInterruption;
     _session.addListener(_changed);
   }
 
@@ -166,7 +194,7 @@ class TrainerPitchSingSession extends ChangeNotifier {
 
   /// True when a finished attempt left a take to listen to and no attempt
   /// is running (playback must never overlap the microphone).
-  bool get canListenBack => !_closed && _take != null && _session.canStart;
+  bool get canListenBack => _take != null && canStart;
 
   /// Display-only live input level while the microphone runs, or null when
   /// the capture backend has none. Never part of the outcome or a score.
@@ -183,37 +211,50 @@ class TrainerPitchSingSession extends ChangeNotifier {
     _ => null,
   };
   bool _closed = false;
+  bool _turnActive = false;
+  int _turnEpoch = 0;
 
   SingleToneSessionPhase get phase => _session.phase;
   NoiseFloorCalibration? get calibration => _session.calibration;
   SingleToneSessionOutcome? get diagnosticOutcome => _session.outcome;
-  bool get canStart => !_closed && _session.canStart;
+  bool get canStart => !_closed && !_turnActive && _session.canStart;
   bool get canFinishResponse => !_closed && _session.canFinishResponse;
 
   void _changed() {
     if (!_closed) notifyListeners();
   }
 
-  Future<void> calibrate() async {
-    if (_closed) return;
-    await _dropTake();
-    await _session.calibrate();
-    // The calibration read is room noise, not a take.
-    _backend.lastRead = null;
-  }
+  Future<void> calibrate() => _runTurn(_session.calibrate);
 
-  Future<void> startAttempt() async {
-    if (_closed) return;
-    await _dropTake();
-    await _session.startAttempt();
-    if (_closed) return;
-    final take = _backend.lastRead;
-    _backend.lastRead = null;
-    if (take != null &&
-        take.samples.isNotEmpty &&
-        _session.phase == SingleToneSessionPhase.finished) {
-      _take = take;
-      notifyListeners();
+  Future<void> startAttempt() =>
+      _runTurn(_session.startAttempt, keepTake: true);
+
+  Future<void> _runTurn(
+    Future<void> Function() action, {
+    bool keepTake = false,
+  }) async {
+    if (!canStart) return;
+    _turnActive = true;
+    final epoch = ++_turnEpoch;
+    _forgetTake();
+    try {
+      await _backend.stopReferencePlayer();
+      if (_closed || epoch != _turnEpoch) return;
+      await action();
+      final take = _backend.lastRead;
+      if (!_closed &&
+          epoch == _turnEpoch &&
+          keepTake &&
+          take != null &&
+          take.samples.isNotEmpty &&
+          _session.phase == SingleToneSessionPhase.finished &&
+          _session.outcome?.retryReason != SessionRetryReason.interrupted) {
+        _take = take;
+      }
+    } finally {
+      _backend.forgetRead();
+      _turnActive = false;
+      _changed();
     }
   }
 
@@ -226,15 +267,35 @@ class TrainerPitchSingSession extends ChangeNotifier {
       sampleRateHz: take.sampleRateHz,
       samples: [for (final s in take.samples) s.clamp(-1.0, 1.0)],
     );
-    await _backend.player.playWav(wav.encode());
+    await _backend.listenBack(
+      wav.encode(),
+      isCurrent: () => canListenBack && identical(_take, take),
+    );
   }
 
-  Future<void> _dropTake() async {
-    final had = _take != null;
+  void _forgetTake() {
     _take = null;
-    _backend.lastRead = null;
-    await _backend.player.stop();
-    if (had && !_closed) notifyListeners();
+    _backend.forgetRead();
+  }
+
+  void _onInterruption() {
+    if (_closed) return;
+    final hadTake = _take != null;
+    ++_turnEpoch;
+    _forgetTake();
+    // The inner controller handles active capture/reference/analysis, but
+    // doesn't own trainer replay or the stop-before-start preparation.
+    if (phase == SingleToneSessionPhase.idle ||
+        phase == SingleToneSessionPhase.finished) {
+      if (hadTake || _turnActive) {
+        unawaited(
+          _backend.stopReferencePlayer().catchError((Object _) {
+            debugPrint('Lesson replay interruption cleanup failed.');
+          }),
+        );
+      }
+      if (hadTake) _changed();
+    }
   }
 
   void finishResponse() {
@@ -242,14 +303,18 @@ class TrainerPitchSingSession extends ChangeNotifier {
   }
 
   Future<void> cancel() async {
-    if (!_closed) await _session.cancel();
+    if (_closed) return;
+    ++_turnEpoch;
+    _forgetTake();
+    await _session.cancel();
   }
 
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
-    _take = null;
-    _backend.lastRead = null;
+    ++_turnEpoch;
+    _forgetTake();
+    _backend.onInterruption = null;
     _session.removeListener(_changed);
     await _session.close();
   }
@@ -280,13 +345,47 @@ class _TrainerPitchBackend
   final ReferenceClipPlayer player;
   final List<int> _referenceBytes;
   Future<void>? _closing;
+  Future<void> _playerTail = Future.value();
+
+  // Queue the native command, not the playback-completion future.
+  Future<T> _playerCommand<T>(Future<T> Function() action) {
+    final result = _playerTail.then((_) => action());
+    _playerTail = result.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    return result;
+  }
+
+  Future<void> stopReferencePlayer() => _playerCommand(player.stop);
+
+  Future<void> listenBack(
+    List<int> wavBytes, {
+    required bool Function() isCurrent,
+  }) => _playerCommand(() async {
+    if (_closing == null && isCurrent()) await player.playWav(wavBytes);
+  });
 
   void _ensureOpen() {
     if (_closing != null) throw StateError('Trainer pitch session closed');
   }
 
+  VoidCallback? onInterruption;
+
   @override
-  Stream<AudioLabInterruption> get interruptions => capture.interruptions;
+  Stream<AudioLabInterruption> get interruptions =>
+      capture.interruptions.transform(
+        StreamTransformer.fromHandlers(
+          handleData: (event, sink) {
+            onInterruption?.call();
+            sink.add(event);
+          },
+          handleError: (error, stack, sink) {
+            onInterruption?.call();
+            sink.addError(error, stack);
+          },
+        ),
+      );
 
   @override
   Future<bool> requestMicrophonePermission() {
@@ -309,12 +408,19 @@ class _TrainerPitchBackend
   /// The most recent PCM read for analysis; the session keeps it only as the
   /// listen-back take (calibration reads are cleared). Memory only.
   CapturedAudioSamples? lastRead;
+  int _readEpoch = 0;
+
+  void forgetRead() {
+    ++_readEpoch;
+    lastRead = null;
+  }
 
   @override
   Future<CapturedAudioSamples> readRecording() async {
     _ensureOpen();
+    final epoch = _readEpoch;
     final pcm = await (capture as AudioRecordingReader).readRecording();
-    lastRead = pcm;
+    if (epoch == _readEpoch) lastRead = pcm;
     return pcm;
   }
 
@@ -324,7 +430,7 @@ class _TrainerPitchBackend
   @override
   Future<PlaybackHandle> playReference() {
     _ensureOpen();
-    return player.playWav(_referenceBytes);
+    return _playerCommand(() => player.playWav(_referenceBytes));
   }
 
   @override
@@ -345,7 +451,7 @@ class _TrainerPitchBackend
   @override
   Future<void> stopPlayback() async {
     try {
-      await player.stop();
+      await stopReferencePlayer();
     } finally {
       await capture.stopPlayback();
     }
@@ -358,7 +464,7 @@ class _TrainerPitchBackend
     Object? failure;
     StackTrace? failureStack;
     try {
-      await player.close();
+      await _playerCommand(player.close);
     } catch (error, stack) {
       failure = error;
       failureStack = stack;

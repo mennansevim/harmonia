@@ -14,6 +14,7 @@ import '../learn/skill_screen.dart';
 import '../state/trainer_store.dart';
 import '../settings/premium_sheet.dart';
 import '../settings/settings_tab.dart';
+import '../ui/glass.dart';
 import '../ui/kit.dart';
 import 'badge_shelf.dart';
 import 'skill_radar.dart';
@@ -41,124 +42,124 @@ class StatsTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = TrainerScope.of(context).store;
     final empty = _isEmpty(store);
-    return SafeArea(
-      bottom: false,
-      child: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          _Header(
-            tr('Çalışmaların', 'Your practice'),
-            tr('Gelişim', 'Progress'),
-            tr(
-              'Becerilerini ve çalışma düzenini takip et.',
-              'Follow your skills and practice routine.',
+    // DESIGN-47: the soft corner light of the Today page.
+    return SoftHaze(
+      child: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            _Header(
+              tr('Çalışmaların', 'Your practice'),
+              tr('Gelişim', 'Progress'),
+              '',
+              const ProfileButton(),
             ),
-            const ProfileButton(),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (empty) ...[
-                  _EmptyProgress(onStart: onStart),
-                  const SizedBox(height: 24),
-                ] else ...[
-                  // 0. PROGRESS-RADAR: the vocal muscles, weakest named.
-                  SkillRadarCard(
-                    axes: store.skillAxisSummary,
-                    onAxisTap: (axis) => switch (axis) {
-                      SkillAxis.ear => () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const EarTrendScreen(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (empty) ...[
+                    _EmptyProgress(onStart: onStart),
+                    const SizedBox(height: 24),
+                  ] else ...[
+                    // 0. PROGRESS-RADAR: the vocal muscles, weakest named.
+                    SkillRadarCard(
+                      axes: store.skillAxisSummary,
+                      onAxisTap: (axis) => switch (axis) {
+                        SkillAxis.ear => () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const EarTrendScreen(),
+                          ),
                         ),
-                      ),
-                      SkillAxis.voice => () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const RangeTestScreen(),
+                        SkillAxis.voice => () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const RangeTestScreen(),
+                          ),
                         ),
-                      ),
-                      _ => null,
-                    },
-                  ),
-                  const SizedBox(height: 18),
-                  // 1. What to do next.
-                  if (_suggestion(store) case final k?) ...[
-                    Text(
-                      tr('Sana önerilen', 'Suggested for you'),
-                      style: TT.section,
+                        _ => null,
+                      },
                     ),
-                    const SizedBox(height: 8),
-                    _SuggestionCard(store: store, kind: k),
+                    const SizedBox(height: 18),
+                    // 1. What to do next.
+                    if (_suggestion(store) case final k?) ...[
+                      Text(
+                        tr('Sana önerilen', 'Suggested for you'),
+                        style: TT.section,
+                      ),
+                      const SizedBox(height: 8),
+                      _SuggestionCard(store: store, kind: k),
+                      const SizedBox(height: 24),
+                    ],
+                    // 2. This week.
+                    SectionHead(
+                      eyebrow: tr('Alışkanlık', 'Routine'),
+                      title: tr('Bu hafta', 'This week'),
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: StatTile(
+                            value: '${store.totalQuestions}',
+                            label: tr('soru', 'questions'),
+                            icon: Ic.circleCheck,
+                            tint: 1,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: StatTile(
+                            value: '${store.streak}',
+                            label: tr('gün seri', 'day streak'),
+                            icon: Ic.flame,
+                            tint: 2,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: StatTile(
+                            value: '${store.activeDayCount}',
+                            label: tr('aktif gün', 'active days'),
+                            icon: Ic.calendarDays,
+                            tint: 0,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    _WeekChart(store: store),
+                    const SizedBox(height: 24),
+                    // 3. Skills: the four axes and, under them, the lesson
+                    // paths; one section instead of two separate lists.
+                    _AxisSummary(store: store),
+                    const SizedBox(height: 16),
+                    _SkillMap(store: store),
+                    const SizedBox(height: 16),
+                    ProgressCoachCard(store: store),
                     const SizedBox(height: 24),
                   ],
-                  // 2. This week.
+                  // 4. Effort: level and badges.
                   SectionHead(
-                    eyebrow: tr('Alışkanlık', 'Routine'),
-                    title: tr('Bu hafta', 'This week'),
+                    eyebrow: tr('Emeklerin', 'Your effort'),
+                    title: tr('Seviye ve rozetler', 'Level and badges'),
                   ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: StatTile(
-                          value: '${store.totalQuestions}',
-                          label: tr('soru', 'questions'),
-                          icon: Ic.circleCheck,
-                          tint: 1,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: StatTile(
-                          value: '${store.streak}',
-                          label: tr('gün seri', 'day streak'),
-                          icon: Ic.flame,
-                          tint: 2,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: StatTile(
-                          value: '${store.activeDayCount}',
-                          label: tr('aktif gün', 'active days'),
-                          icon: Ic.calendarDays,
-                          tint: 0,
-                        ),
-                      ),
-                    ],
+                  _LevelCard(store: store),
+                  const SizedBox(height: 16),
+                  BadgeShelf(store: store),
+                  const SizedBox(height: 16),
+                  Text(
+                    tr(
+                      'Çalışmaların bu cihazda saklanır.',
+                      'Your practice is saved on this device.',
+                    ),
+                    style: TT.small,
                   ),
-                  const SizedBox(height: 16),
-                  _WeekChart(store: store),
-                  const SizedBox(height: 24),
-                  // 3. Skills: the four axes and, under them, the lesson
-                  // paths; one section instead of two separate lists.
-                  _AxisSummary(store: store),
-                  const SizedBox(height: 16),
-                  _SkillMap(store: store),
-                  const SizedBox(height: 16),
-                  ProgressCoachCard(store: store),
-                  const SizedBox(height: 24),
                 ],
-                // 4. Effort: level and badges.
-                SectionHead(
-                  eyebrow: tr('Emeklerin', 'Your effort'),
-                  title: tr('Seviye ve rozetler', 'Level and badges'),
-                ),
-                _LevelCard(store: store),
-                const SizedBox(height: 16),
-                BadgeShelf(store: store),
-                const SizedBox(height: 16),
-                Text(
-                  tr(
-                    'Çalışmaların bu cihazda saklanır.',
-                    'Your practice is saved on this device.',
-                  ),
-                  style: TT.small,
-                ),
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -384,10 +385,7 @@ class _RangeCard extends StatelessWidget {
                 children: [
                   Text(tr('Ölçülmedi', 'Not measured'), style: TT.title),
                   Text(
-                    tr(
-                      'Egzersizler sekmesindeki deneysel testle ölçebilirsin',
-                      'You can measure it with the experimental test in Exercises',
-                    ),
+                    tr('Deneysel test', 'Experimental test'),
                     style: TT.small,
                   ),
                 ],
@@ -617,22 +615,52 @@ class _WeekChart extends StatelessWidget {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
-                          // The count only over a day with answers.
-                          Text(
-                            counts[i] > 0 ? '${counts[i]}' : '',
-                            style: TT.small.copyWith(
-                              fontSize: 11,
-                              color: i == 6 ? TC.ink : TC.muted,
-                              fontWeight: FontWeight.w700,
+                          // The count only over a day with answers; today's
+                          // sits in an ink pill (DESIGN-41).
+                          if (i == 6 && counts[i] > 0)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: TC.ink,
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Text(
+                                '${counts[i]}',
+                                style: TT.small.copyWith(
+                                  fontSize: 11,
+                                  color: TC.canvas,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            )
+                          else
+                            Text(
+                              counts[i] > 0 ? '${counts[i]}' : '',
+                              style: TT.small.copyWith(
+                                fontSize: 11,
+                                color: TC.muted,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
-                          ),
                           const SizedBox(height: 4),
+                          // A pale full-height rail with the day's bar on it.
                           Container(
-                            margin: const EdgeInsets.symmetric(horizontal: 6),
-                            height: math.max(4, 60 * counts[i] / peak),
+                            margin: const EdgeInsets.symmetric(horizontal: 4),
+                            height: 60,
+                            alignment: Alignment.bottomCenter,
                             decoration: BoxDecoration(
-                              color: i == 6 ? TC.sky : TC.bar,
-                              borderRadius: BorderRadius.circular(4),
+                              color: TC.canvas,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Container(
+                              height: math.max(8, 60 * counts[i] / peak),
+                              decoration: BoxDecoration(
+                                color: i == 6 ? TC.sky : TC.bar,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -678,16 +706,7 @@ class _AxisSummary extends StatelessWidget {
         eyebrow: tr('Beceriler', 'Skills'),
         title: tr('Müzikal profil', 'Musical profile'),
       ),
-      Text(
-        tr(
-          'Her beceri ayrı değerlendirilir. Çalışma yaptıkça burada '
-              'sonuçlarını ve ölçüm durumunu görebilirsin.',
-          'Each skill is shown separately. As you practise, '
-              'your results and measurement status appear here.',
-        ),
-        style: TT.small,
-      ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 4),
       RowGroup(
         children: [
           for (final (i, a) in store.skillAxisSummary.indexed)
@@ -827,25 +846,27 @@ class _ProgressCoachCardState extends State<ProgressCoachCard> {
             key: Key(ai != null ? 'progress_coach_ai' : 'progress_coach_own'),
             style: TT.body,
           ),
-          const SizedBox(height: 6),
-          Text(
-            ai != null
-                ? tr(
-                    'Yapay zekâ yalnız dinleme derslerindeki ilk deneme '
-                        'özetini açıklar; ses kaydı veya ad görmez, puan '
-                        'vermez, ölçüm yapmaz. Eğitmen değildir.',
-                    'The AI only explains your first-try listening summary; '
-                        'it sees no recording or name, gives no score and '
-                        'measures nothing. It is not a teacher.',
-                  )
-                : tr(
-                    'Dinleme derslerindeki ilk deneme doğruluğundan '
-                        'hesaplanır; ritim ve hafıza henüz ölçülmüyor.',
-                    'From first-try accuracy in listening lessons; rhythm '
-                        'and memory are not measured yet.',
-                  ),
-            style: TT.small,
-          ),
+          if (ai != null || insight.hasEvidence) ...[
+            const SizedBox(height: 6),
+            Text(
+              ai != null
+                  ? tr(
+                      'Yapay zekâ yalnız dinleme derslerindeki ilk deneme '
+                          'özetini açıklar; ses kaydı veya ad görmez, puan '
+                          'vermez, ölçüm yapmaz. Eğitmen değildir.',
+                      'The AI only explains your first-try listening summary; '
+                          'it sees no recording or name, gives no score and '
+                          'measures nothing. It is not a teacher.',
+                    )
+                  : tr(
+                      'Dinleme derslerindeki ilk deneme doğruluğundan '
+                          'hesaplanır; ritim ve hafıza henüz ölçülmüyor.',
+                      'From first-try accuracy in listening lessons; rhythm '
+                          'and memory are not measured yet.',
+                    ),
+              style: TT.small,
+            ),
+          ],
           if (widget.store.isFeatureLocked(ProFeature.coach) &&
               insight.hasEvidence &&
               TrainerScope.of(context).coach != null)
@@ -1039,10 +1060,7 @@ String axisLine(AxisSummary a) {
           ),
         ].join(' · ');
       }
-      return tr(
-        'Aralık testi yapılmadı · Egzersizler sekmesinde',
-        'No range test yet · in Exercises',
-      );
+      return tr('Aralık testi yapılmadı', 'No range test yet');
     case AxisSource.practiceLadder:
       final reached = [
         for (final s in a.steps)
@@ -1052,13 +1070,13 @@ String axisLine(AxisSummary a) {
               '${s.name} step ${s.level + 1}',
             ),
       ];
-      final what = reached.isEmpty
+      // A reached step still says it is not a score (ADR: no score here).
+      return reached.isEmpty
           ? tr('Henüz basamak açılmadı', 'No step unlocked yet')
-          : reached.join(' · ');
-      return tr(
-        '$what · pratik ilerlemesi, puan değil',
-        '$what · practice progress, not a score',
-      );
+          : tr(
+              '${reached.join(' · ')} · puan değil',
+              '${reached.join(' · ')} · not a score',
+            );
   }
 }
 
@@ -1075,13 +1093,6 @@ class _SkillMap extends StatelessWidget {
         child: Text(tr('Ders yolları', 'Lesson paths'), style: TT.section),
       ),
       const SizedBox(height: 4),
-      Text(
-        tr(
-          'Dinleme derslerinde ilk denemede doğru cevap oranı.',
-          'Share of first-try right answers in listening lessons.',
-        ),
-        style: TT.small,
-      ),
       // DESIGN-30: what the badge on the right says, once; folded away so
       // the list stays readable.
       _InfoNote(

@@ -31,6 +31,10 @@ colors:
   warn-soft: "#FFF1D6"
   streak-soft: "#FFE9D6"
   on-streak: "#8A3A0E"
+  deck-sky: "#DDEEFF"
+  deck-lilac: "#ECE6FA"
+  deck-aqua: "#DDF1F5"
+  deck-sand: "#F5EDE2"
   piano-ivory: "#FFFDF7"
   ivory-edge: "#D9D2C2"
   note-do: "#D83A55"
@@ -199,8 +203,11 @@ Expression is saved for the objects that are the instrument itself: the
 liquid-glass listening disc, the lacquered piano case with red felt, the
 ThinkingOrbs, the waveforms, the headset-wearing lovebird mascot, and the
 celebration burst. They are drawn objects, not chrome. Everything around
-them keeps still so they can lead. Motion is short (90–380 ms), carries
-meaning, and becomes instant under Reduce Motion.
+them keeps still so they can lead. Motion is short (120–280 ms for
+anything seen often, ~400 ms only for a rare celebration), carries meaning,
+and becomes instant under Reduce Motion. Durations and curves come only
+from `ResoniaMotion` (`lib/app/theme/resonia_theme.dart`); every pressable
+control goes through `Pressable` (`lib/app/ui/pressable.dart`).
 
 The density suits a phone held in one hand during a ten-minute session:
 one main action per screen, explanations behind an "i" sheet, generous 15 pt
@@ -266,6 +273,12 @@ colours appear only to carry their meaning.
 - **Hero Wash** (hero-from → hero-to, hero-line hairline): the 120°
   gradient of the one hero card.
 - **Piano Ivory** (piano-ivory, ivory-edge): piano keys only.
+- **Deck Tints** (deck-sky, deck-lilac, deck-aqua, deck-sand; `TC.deckTints`,
+  DESIGN-41): pastel faces for skill shortcut cards and routine stat tiles,
+  cycled by position. They carry no meaning, so the set deliberately has no
+  mint, peach or rose (those read as success, progress or wrong). Text on them
+  stays navy ink / slate; icons sit on a white disc. Dark mode uses deep tinted
+  surfaces with the same roles.
 
 ### Note Colours
 Do coral, Re amber, Mi green, Fa teal, Sol blue, La action blue, Si magenta
@@ -340,7 +353,13 @@ scrolling. The bottom nav is a white bar on a hairline with safe-area
 padding. A soft radial `PageGlow` may sit at the top right of a page.
 
 Five screen patterns cover the app:
-1. **Hub** (Today, Exercises): page title, one hero card, a category list.
+1. **Hub** (Today, Exercises; MOBILE-IA-01, 2026-11-30): shared compact
+   blue `StudyPageHeader`. Today puts the next step and primary action
+   above the agenda. Time tabs, session choice, shortcuts and routine live
+   in “Plan ve çalışma düzeni”; time chips wrap for large text. Exercises
+   starts with category selection and catalogue rows, without a duplicate
+   greeting/calendar. `StudyDetailLink` wraps secondary navigation labels.
+   The existing blue palette and three main tabs remain unchanged.
 2. **Path** (skill): hero card with its action, lesson cards, a
    `SoftButton` at the bottom.
 3. **Round** (question): progress strip, listening disc, option cards, a
@@ -394,8 +413,9 @@ Confident but quiet: a full-width pill with a slight squeeze on press.
 - **Primary (`BigButton`):** action blue with white 17 px Inter Bold,
   optional leading icon and trailing chevron, a subtle top-left → bottom-right
   gradient and the action lift. Busy shows three pulsing dots.
-- **Press:** scales to 0.97 over 90 ms with a selection haptic. Instant
-  under Reduce Motion.
+- **Press:** `Pressable` squeeze, to 0.97 over 120 ms ease-out, with the
+  selection haptic gated by the haptics setting. Instant under Reduce
+  Motion.
 - **Disabled:** hairline fill, muted text.
 - **Neutral:** white with a hairline and ink text (Google sign-in). Apple
   sign-in is brand black/white per Apple's guidelines.
@@ -428,8 +448,10 @@ Confident but quiet: a full-width pill with a slight squeeze on press.
 - **Focus:** the border shifts to action blue at 1.5 px.
 
 ### Navigation
-- **Bottom bar:** a white bar with a hairline top. Icons are 20 px Lucide
-  (300 stroke), and labels are 10.5 px Bold.
+- **Bottom bar:** a floating white pill (DESIGN-41): 12 px side and 8 px
+  bottom margin over the canvas, 26 px radius, hairline border, no shadow. It
+  stays in the bottom-navigation slot, so page content never runs under it.
+  Icons are 20 px Lucide (300 stroke), and labels are 10.5 px Bold.
 - **Active:** the icon sits in a 40 × 32 px selection-sky pill (radius 10),
   and the icon and label turn action blue (pale accent in dark mode). It
   animates over 180 ms.
@@ -444,15 +466,45 @@ first tap it shrinks and moves up, then the question and separate Sound
 A/B/C cards appear and a fixed confirm sits at the bottom. On a correct
 answer the disc, not the mascot, celebrates.
 
+### Dot Halo, Streak Matrix, Done Drift (DESIGN-45)
+Adapted from a watch-screen set (2026-11-28): the patterns only, in the
+Vocalart palette, with no orange and no photo grounds.
+- **Dot halo:** `AudioReactiveOrb(style: OrbStyle.dots)` on the sing card
+  and the range test. Rings of dots around one flat core (no glow or
+  gradient). A wave of the live level lights the rings from the centre
+  outwards; idle, the dots only breathe. Phase colours are unchanged
+  (blue listening, coral when sound is heard, mic meaning only).
+- **Streak matrix:** the streak hero shows one big figure with its unit
+  small beside it ("7 gün"), then the last 28 days as a 4 × 7 dot matrix.
+  A practised day is a streak dot that deepens with the share of the daily
+  XP goal (under half / under goal / goal); a quiet day is pale blue; a day
+  without answers is an empty ring; today has an ink ring. It reads recorded
+  days only and never sets the streak.
+- **Done drift:** when a Today plan step turns done while the card is alive,
+  its row breaks into slate dots that blow away left to right (~0.9 s) and
+  the done look settles in. It plays once, only when its route is on top,
+  never on first build or under Reduce Motion.
+
 ### Piano Case (signature)
 A lacquered body with red felt, dark gaps and decorative black keys, with
 ivory keys carrying navy glyphs. It is used for the note-name keyboard and
 teaching diagrams. A pressed key sinks.
 
+### Rhythm Stage (DESIGN-42)
+Clap and rhythm rounds share one layout: equal phase pills above the stage
+(now = action blue, done = selection sky with a tick, to come = white), the
+clapping hands on a deck-sky surface (28 px radius, one fixed height for
+every step), then a white rail card with the rhythm name, clap count and
+BPM, and the beats, count pips or comparison. Result counts sit in white
+tiles; teal, amber and coral appear only as their dots. The tap-echo pad is
+a round deck-lilac disc.
+
 ### Mascot (signature)
 The headset lovebird appears only at set moments: intro, empty states,
-celebration, the "YOU ARE HERE" / "LET'S GET STARTED" path marker, and the
-"listen to the difference" card after a second consecutive miss. It never
+celebration, the "YOU ARE HERE" / "LET'S GET STARTED" path marker, the
+"listen to the difference" card after a second consecutive miss, and
+(DESIGN-41) a 44 pt round avatar beside the Today greeting. At most one bird
+per screen: the Today hero no longer carries its own. It never
 appears on a correct answer. A user setting hides it. When it's hidden the
 44 pt header row stays so the disc doesn't jump.
 
@@ -471,6 +523,17 @@ appears on a correct answer. A user setting hides it. When it's hidden the
 - **Do** label measured vs unmeasured values visually (status chips such as
   "Draft, no measurement", "INDICATIVE").
 - **Do** let wrapping replace horizontal scrolling for filters and chips.
+- **Do** keep copy lean (DESIGN-39, 2026-11-27): a page header is a title
+  plus at most an eyebrow, with no subtitle that restates it. A list row
+  carries a subtitle only when it shows state or a value. Section headings
+  get no explainer line. "How is this worked out?" text sits behind an
+  info toggle. Measurement status, privacy, microphone, consent and sales
+  disclosure lines stay.
+- **Do** give motion its own stage (DESIGN-40, 2026-11-27): clap effects
+  and celebrations stay clipped inside the stage; the hands keep one size
+  across steps; a success is shown by the scene itself (the hands applaud)
+  rather than a badge laid over content. A learning path is one rail with
+  stops, and only the next lesson is a card.
 
 ### Don't:
 - **Don't** put note colours on quiz options or the quiz keyboard.
