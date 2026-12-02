@@ -386,9 +386,8 @@ FrozenPilotCriteria? loadCriteria(String? path) {
   return FrozenPilotCriteria._(date, sha256.convert(bytes).toString(), c);
 }
 
-/// Reads the dataset, runs the detectors and returns the Markdown report.
-/// Throws [PilotInputError] (never invents data).
-Future<String> analyzePilot(Directory root, {String? criteriaPath}) async {
+({AudioFixtureManifest manifest, Map<String, PilotMeta> metadata})
+_readPilotMetadata(Directory root) {
   final manifestFile = File('${root.path}/manifest.json');
   final metaFile = File('${root.path}/pilot_meta.json');
   if (!root.existsSync() ||
@@ -415,7 +414,6 @@ Future<String> analyzePilot(Directory root, {String? criteriaPath}) async {
     throw PilotInputError('pilot_meta.json: schemaVersion 1 + records needed');
   }
   final records = metaDoc['records'] as Map;
-  final criteria = loadCriteria(criteriaPath);
   final validated = <String, PilotMeta>{};
   for (final entry in manifest.entries) {
     final fx = entry.fixture;
@@ -442,15 +440,58 @@ Future<String> analyzePilot(Directory root, {String? criteriaPath}) async {
   if (records.length != validated.length) {
     throw PilotInputError('pilot_meta has records without a fixture');
   }
+  return (manifest: manifest, metadata: validated);
+}
 
+/// Reviews the declared holdout inventory before opening any WAV files.
+/// Counts are planning diagnostics, not consent, recording or device evidence.
+String preflightPilot(Directory root) {
+  final inputs = _readPilotMetadata(root);
+  final inventory = {for (final label in labelClasses) label: 0};
+  final groups = <String>{};
+  var missingLabels = 0, holdout = 0;
+  for (final entry in inputs.manifest.entries) {
+    final fixture = entry.fixture;
+    if (fixture.source != FixtureSource.humanRecording ||
+        fixture.partition != FixturePartition.holdout) {
+      continue;
+    }
+    final meta = inputs.metadata[fixture.id]!;
+    holdout++;
+    groups.add(fixture.subjectGroup!);
+    if (!meta.hasDecisionLabels) missingLabels++;
+    inventory.update(meta.labelClass, (count) => count + 1);
+  }
+  return [
+    '# Pilot metadata preflight (no WAV validation)',
+    '',
+    'Human holdout declarations: $holdout / $minimumPitchHoldoutRows minimum.',
+    'Distinct declared holdout participant groups: ${groups.length}.',
+    'Holdout rows with incomplete label review: $missingLabels.',
+    '',
+    '| Declared class | Holdout rows |',
+    '|---|---:|',
+    for (final entry in inventory.entries) '| ${entry.key} | ${entry.value} |',
+    '',
+    'No WAV opened; availability, hash, recording origin, consent and label '
+        'independence are unverified. No detectors or criteria were run.',
+    '',
+  ].join('\n');
+}
+
+/// Reads the dataset, runs the detectors and returns the Markdown report.
+/// Throws [PilotInputError] (never invents data).
+Future<String> analyzePilot(Directory root, {String? criteriaPath}) async {
+  final inputs = _readPilotMetadata(root);
+  final criteria = loadCriteria(criteriaPath);
   final loader = AudioFixtureLoader(root: root);
   final rows = <Row>[];
   try {
-    await for (final loaded in loader.loadManifest(manifest)) {
+    await for (final loaded in loader.loadManifest(inputs.manifest)) {
       final fx = loaded.entry.fixture;
       // Float64 copy of the decoded PCM, as the benchmark detectors expect.
       final s = Float64List.fromList(loaded.wav.samples);
-      rows.add(Row(fx, validated[fx.id]!, runAll(s, fx.sampleRateHz)));
+      rows.add(Row(fx, inputs.metadata[fx.id]!, runAll(s, fx.sampleRateHz)));
     }
   } on FixtureLoadException catch (e) {
     throw PilotInputError('Fixture rejected: $e');
@@ -718,6 +759,7 @@ String _report(List<Row> rows, FrozenPilotCriteria? criteria) {
 
 Future<void> main(List<String> args) async {
   String? root, criteria, out;
+  var preflight = false;
   for (var i = 0; i < args.length; i++) {
     switch (args[i]) {
       case '--root':
@@ -726,20 +768,24 @@ Future<void> main(List<String> args) async {
         criteria = i + 1 < args.length ? args[++i] : null;
       case '--out':
         out = i + 1 < args.length ? args[++i] : null;
+      case '--preflight':
+        preflight = true;
       default:
         stderr.writeln('Unknown argument ${args[i]}');
         exit(64);
     }
   }
-  if (root == null) {
+  if (root == null || (preflight && (criteria != null || out != null))) {
     stderr.writeln(
       'Usage: dart tool/benchmark/pilot_analysis.dart --root <dataset dir> '
-      '[--criteria criteria.json] [--out report.md]',
+      '[--preflight | [--criteria criteria.json] [--out report.md]]',
     );
     exit(64);
   }
   try {
-    final report = await analyzePilot(Directory(root), criteriaPath: criteria);
+    final report = preflight
+        ? preflightPilot(Directory(root))
+        : await analyzePilot(Directory(root), criteriaPath: criteria);
     if (out != null) {
       File(out).writeAsStringSync(report);
     } else {

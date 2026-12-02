@@ -226,7 +226,14 @@ açar.
 | Alkış/aralık/kart analiz betikleri, dışa aktarma | Geliştirici | **yazılmadı** |
 | Telefon CPU/frame süresi ölçümü | Geliştirici + cihazlar | yapılmadı |
 
-Çalıştırma (veri varken):
+Ön inceleme (yalnız manifest ve etiket dosyaları):
+
+```bash
+dart tool/benchmark/pilot_analysis.dart --root <veri klasörü> --preflight
+```
+
+Bu komut WAV veya ölçüt dosyası açmaz; yalnız beyan edilen holdout
+dağılımını ve etiket açıklarını raporlar. Tam analiz (veri varken):
 
 ```bash
 dart tool/benchmark/pilot_analysis.dart --root <veri klasörü> \

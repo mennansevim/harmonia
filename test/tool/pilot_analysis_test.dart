@@ -295,6 +295,50 @@ void main() {
 
   group('schema path (synthetic test tones, not real data)', () {
     test(
+      'metadata preflight counts only declared human holdout without WAV IO',
+      () async {
+        final dir = await _dataset([
+          _item(
+            _tone('a0', 440),
+            source: 'humanRecording',
+            partition: 'holdout',
+            signal: 'voice',
+            expected: [440],
+          ),
+          _item(
+            _tone('a1', 450),
+            source: 'humanRecording',
+            partition: 'holdout',
+            signal: 'voice',
+            expected: [440],
+            cls: 'wrong_note',
+            labels: {'A': 'wrong_note', 'B': 'wrong_note'},
+          ),
+          _item(
+            _tone('b0', 460),
+            source: 'humanRecording',
+            partition: 'development',
+            signal: 'voice',
+            expected: [440],
+          ),
+          _item(_tone('c0', 470), expected: [440]),
+        ]);
+        addTearDown(() => dir.delete(recursive: true));
+        File('${dir.path}/a0.wav').writeAsBytesSync([0]);
+        final summary = preflightPilot(dir);
+        expect(summary, contains('Human holdout declarations: 2 / 100'));
+        expect(summary, contains('participant groups: 1'));
+        expect(summary, contains('incomplete label review: 1'));
+        expect(summary, contains('| correct_note | 1 |'));
+        expect(summary, contains('| wrong_note | 1 |'));
+        expect(summary, contains('| silence | 0 |'));
+        expect(summary, contains('No WAV opened'));
+        expect(summary, isNot(contains('a0')));
+        await expectLater(analyzePilot(dir), throwsA(isA<PilotInputError>()));
+      },
+    );
+
+    test(
       'human holdout requires one requested note for pitched labels',
       () async {
         for (final (label, expected) in [

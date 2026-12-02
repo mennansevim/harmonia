@@ -2,6 +2,10 @@
 
 **Güncelleme:** 2026-10-11. Bu dosya uygulanmış altyapıyı ve henüz uygulanmamış cihaz işlerini ayırır.
 
+**2026-12-02 — BENCH-01 ön inceleme:** `--preflight` yalnız manifest ve
+etiket dosyalarını okur, toplamları raporlar; WAV bütünlüğü, gerçek ses,
+rıza ve etiket bağımsızlığı bu adımda doğrulanmaz.
+
 **2026-12-02 — BENCH-01 etiket uyumu:** Kappa geliştirme ve insan holdout
 için ayrı; tam iki beyanlı etiketten hesaplanır. Ek etiketli kayıtların
 uyum hesabından dışlanması raporlanır. Gerçek bağımsız eğitimci etiketleri
