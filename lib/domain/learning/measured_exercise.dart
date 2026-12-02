@@ -5,6 +5,7 @@ import '../models/exercise.dart';
 import '../models/result_cohort.dart';
 import '../models/measurement_provenance.dart';
 import '../perception/interval_identification.dart';
+import '../perception/melodic_contour.dart';
 import '../perception/pitch_comparison.dart';
 import 'rhythm_next_step.dart';
 
@@ -110,6 +111,40 @@ class IntervalMeasuredExercise implements MeasuredExercise {
   );
   @override
   int get draftMinutes => 3;
+  @override
+  bool isClean(ExerciseResult r) =>
+      r.isValid &&
+      (r.measurements['correct'] as int? ?? 0) >=
+          PerceptionCriterion.minCorrect;
+}
+
+/// PKG-01 motif direction round (draft content). Same shared ≥7/8 criterion;
+/// with two shapes P(≥7/8 | guessing) ≈ 3.5 %, with four < 0.1 %. Not in
+/// [defaultMeasuredCatalog]: it is only reachable from a learning package.
+class ContourMeasuredExercise implements MeasuredExercise {
+  ContourMeasuredExercise(this.level);
+  final ContourLevel level;
+  @override
+  String get exerciseId => level.exerciseId;
+  @override
+  String get title => level.exerciseId;
+  @override
+  String get contentVersion => level.contentVersion;
+  @override
+  String get analyzerVersion => ContourOutcome.version;
+  @override
+  ResultCohort get cohort => ResultCohort(
+    exerciseId: exerciseId,
+    skill: Skill.melody,
+    mode: ExerciseMode.learning,
+    difficulty: 1,
+    contentVersion: contentVersion,
+    scoringVersion: '2',
+    source: MeasurementSource.touch,
+    analyzerVersion: analyzerVersion,
+  );
+  @override
+  int get draftMinutes => 2;
   @override
   bool isClean(ExerciseResult r) =>
       r.isValid &&

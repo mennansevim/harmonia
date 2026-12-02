@@ -21,6 +21,9 @@ import '../../choir/online/online_section.dart';
 /// How the first run ends (PLACE-01).
 enum ObExit { home, range, lesson, placement }
 
+/// The plan screen's one main button.
+enum _ObMain { begin, placement, range }
+
 /// Vocalart's short first run (WIDE-01, UX-MOTION-01, PLACE-01): welcome →
 /// name → goal → level → daily minutes → range, first session or placement. A guide orb talks the learner
 /// through each step; letters, choices and steps answer with short notes.
@@ -1131,6 +1134,7 @@ class _ReadyState extends State<_Ready> {
               TrainerKind.interval;
     final level = ExperienceLevelInfo.fromId(store.answers['level']);
     final placement = trainer != null && (level?.offersPlacement ?? false);
+    final pkg = store.packageInToday ? store.activePackage : null;
     final rows = [
       if (goal != null)
         (
@@ -1150,7 +1154,14 @@ class _ReadyState extends State<_Ready> {
             'Breath guide · ${route.breathSeconds ~/ 60} min, no microphone',
           ),
         ),
-      if (trainer != null)
+      // PKG-01: a package day's lesson is the package, not a skill path.
+      if (pkg != null)
+        (
+          Ic.flag,
+          tr('Ders', 'Lesson'),
+          tr('${pkg.title} · Seviye 1', '${pkg.title} · Level 1'),
+        )
+      else if (trainer != null)
         (trainerIcon(trainer), tr('Ders', 'Lesson'), trainer.title),
       if (route.echoStep != null)
         (
@@ -1284,32 +1295,82 @@ class _ReadyState extends State<_Ready> {
                 ),
                 const SizedBox(height: 16),
                 const Spacer(),
-                BigButton(
-                  key: const Key('ob_range'),
-                  label: tr('Ses aralığını bul', 'Find your vocal range'),
-                  icon: Ic.mic,
-                  onPressed: widget.onRange,
-                ),
-                if (placement)
-                  Center(
-                    child: TextLink(
-                      level == ExperienceLevel.experienced
-                          ? tr('Seviyemi bul', 'Find my level')
-                          : tr(
-                              'Önce kısa seviye testi',
-                              'Take a short placement first',
-                            ),
-                      key: const Key('ob_placement'),
-                      onTap: widget.onPlacement,
-                    ),
-                  ),
-                Center(
-                  child: TextLink(
-                    tr('İlk çalışmaya başla', 'Start the first session'),
-                    key: const Key('today_session_begin'),
-                    onTap: widget.onBegin,
-                  ),
-                ),
+                // One main action, chosen for the learner (UX benchmark
+                // 2026-12-02): a package learner starts the first step; one
+                // who says they know music takes the placement; a voice or
+                // choir goal measures the range; everyone else starts the
+                // first lesson. The others stay one tap away as links.
+                ...() {
+                  final main = pkg != null
+                      ? _ObMain.begin
+                      : placement
+                      ? _ObMain.placement
+                      : (goal == PracticeGoal.voice ||
+                            goal == PracticeGoal.choir ||
+                            goal == null)
+                      ? _ObMain.range
+                      : _ObMain.begin;
+                  final placementLabel = level == ExperienceLevel.experienced
+                      ? tr('Seviyemi bul', 'Find my level')
+                      : tr(
+                          'Önce kısa seviye testi',
+                          'Take a short placement first',
+                        );
+                  final rangeLabel = tr(
+                    'Ses aralığını bul',
+                    'Find your vocal range',
+                  );
+                  final beginLabel = tr(
+                    'İlk çalışmaya başla',
+                    'Start the first session',
+                  );
+                  return [
+                    switch (main) {
+                      _ObMain.begin => BigButton(
+                        key: const Key('today_session_begin'),
+                        label: beginLabel,
+                        icon: Ic.play,
+                        onPressed: widget.onBegin,
+                      ),
+                      _ObMain.placement => BigButton(
+                        key: const Key('ob_placement'),
+                        label: placementLabel,
+                        icon: Ic.signal,
+                        onPressed: widget.onPlacement,
+                      ),
+                      _ObMain.range => BigButton(
+                        key: const Key('ob_range'),
+                        label: rangeLabel,
+                        icon: Ic.mic,
+                        onPressed: widget.onRange,
+                      ),
+                    },
+                    if (main != _ObMain.begin)
+                      Center(
+                        child: TextLink(
+                          beginLabel,
+                          key: const Key('today_session_begin'),
+                          onTap: widget.onBegin,
+                        ),
+                      ),
+                    if (placement && main != _ObMain.placement)
+                      Center(
+                        child: TextLink(
+                          placementLabel,
+                          key: const Key('ob_placement'),
+                          onTap: widget.onPlacement,
+                        ),
+                      ),
+                    if (main != _ObMain.range)
+                      Center(
+                        child: TextLink(
+                          rangeLabel,
+                          key: const Key('ob_range'),
+                          onTap: widget.onRange,
+                        ),
+                      ),
+                  ];
+                }(),
                 Center(
                   child: TextLink(
                     tr('Ana sayfaya git', 'Go to home'),

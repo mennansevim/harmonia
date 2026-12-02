@@ -24,6 +24,8 @@ import '../koro/voice_count.dart';
 import '../learn/review_cards.dart';
 import '../prepare/breath_screen.dart';
 import '../learn/lesson_flow.dart';
+import '../learn/package_flow.dart';
+import '../domain/learning_package.dart';
 import '../learn/placement_flow.dart';
 import '../practice/practice_setup.dart';
 import '../settings/settings_tab.dart';
@@ -520,6 +522,20 @@ TrainerKind focusTrainer(TrainerStore store) {
 
 /// Today's session: the focus trainer's next node (intro first if needed).
 Future<void> startTodaySession(TrainerStore store, NavigatorState nav) async {
+  // PKG-01: a package day opens the package's one next step, not a lesson
+  // of the old track (e.g. right after placement).
+  final cursor = store.packageCursor;
+  if (store.packageInToday && cursor != null) {
+    final step = cursor.step;
+    await nav.push<Object?>(
+      MaterialPageRoute(
+        builder: (_) => step == null
+            ? PackageLevelsScreen(package: cursor.package)
+            : packageStepPage(cursor.package, step),
+      ),
+    );
+    return;
+  }
   final kind = focusTrainer(store);
   var node = store.nextNode(kind);
   if (node == null) return;
@@ -571,7 +587,16 @@ List<TodayStep> todaySteps(TrainerStore store, {required bool liveAudio}) {
   final lesson = store.nextNode(trainer);
   final hasRange = store.koroRange != null;
   final due = store.dueReview;
-  return [
+  // Listening goals open with the lesson, the music itself; the breathing
+  // guide follows (UX benchmark 2026-12-02: a beginner waiting two minutes
+  // for the first sound is a drop-off risk). Voice goals keep breath first.
+  final lessonFirst =
+      route.lesson &&
+      route.breath &&
+      (route.goal == PracticeGoal.beginner ||
+          route.goal == PracticeGoal.ear ||
+          store.packageInToday);
+  final steps = [
     if (route.breath)
       TodayStep(
         id: 'breath',
@@ -585,10 +610,10 @@ List<TodayStep> todaySteps(TrainerStore store, {required bool liveAudio}) {
         isDone: () => store.breathedToday,
         page: () => BreathScreen(
           totalSeconds: route.breathSeconds,
-          lessonNext: route.lesson,
+          lessonNext: route.lesson && !lessonFirst,
           stepLabel: tr(
-            'ADIM 1 / ${route.stepCount}',
-            'STEP 1 / ${route.stepCount}',
+            'ADIM ${lessonFirst ? 2 : 1} / ${route.stepCount}',
+            'STEP ${lessonFirst ? 2 : 1} / ${route.stepCount}',
           ),
         ),
       ),
@@ -608,7 +633,11 @@ List<TodayStep> todaySteps(TrainerStore store, {required bool liveAudio}) {
         isDone: () => store.reviewedToday || store.dueReview.isEmpty,
         page: () => const ReviewSession(),
       ),
-    if (route.lesson)
+    // PKG-01: on a beginner day the lesson is the package's one next step
+    // (same id, one entry), read from the shared cursor.
+    if (route.lesson && store.packageInToday)
+      _packageStep(store)
+    else if (route.lesson)
       TodayStep(
         id: 'lesson',
         short: tr('Ders', 'Lesson'),
@@ -703,6 +732,59 @@ List<TodayStep> todaySteps(TrainerStore store, {required bool liveAudio}) {
             hasRange ? const VoiceCountScreen() : const RangeTestScreen(),
       ),
   ];
+  if (lessonFirst) {
+    final i = steps.indexWhere((s) => s.id == 'lesson');
+    if (i > 0) steps.insert(0, steps.removeAt(i));
+  }
+  return steps;
+}
+
+/// Today's lesson step from the active package's cursor. Done once a
+/// package attempt finished today; the strip's skip only leaves it for this
+/// walk, so the step is still there on return.
+TodayStep _packageStep(TrainerStore store) {
+  final cursor = store.packageCursor!;
+  final package = cursor.package;
+  final step = cursor.step;
+  final level = tr(
+    '${package.title} · Seviye ${cursor.level.number}',
+    '${package.title} · Level ${cursor.level.number}',
+  );
+  // Done today: the row says so and names the next step as next, never as
+  // if it had been done.
+  final doneToday = store.packageDoneToday;
+  return TodayStep(
+    id: 'lesson',
+    short: tr('Ders', 'Lesson'),
+    title: doneToday
+        ? tr('Bugünkü paket çalışması tamam', 'Today\'s package step is done')
+        : step == null
+        ? tr('${package.title} tamamlandı', '${package.title} complete')
+        : step.title,
+    subtitle: doneToday
+        ? (step == null
+              ? tr('Paket tamamlandı', 'Package complete')
+              : tr(
+                  'Sıradaki: ${step.title} · $level',
+                  'Next: ${step.title} · $level',
+                ))
+        : step == null
+        ? tr('Önceki çalışmalara dön', 'Back to earlier steps')
+        : cursor.review != null
+        ? tr('$level · tekrar', '$level · review')
+        : level,
+    icon: step?.isCheck == true ? Ic.flag : Ic.music2,
+    isDone: () => store.packageDoneToday,
+    page: () {
+      // Read again: the walk may open it after another step changed it.
+      final now = store.packageCursor;
+      if (now == null) return null;
+      final next = now.step;
+      return next == null
+          ? PackageLevelsScreen(package: now.package)
+          : packageStepPage(now.package, next);
+    },
+  );
 }
 
 /// Placement test on the goal's first path (PLACE-01), then today's lesson
@@ -1389,6 +1471,8 @@ class _DailyRoute extends StatelessWidget {
       action = tr('Bugünlük plan tamam', 'Today\'s plan is done');
     } else if (!route.lesson && doneCount == 0) {
       action = tr('Hazırlığa başla', 'Start preparing');
+    } else if (steps[current].id == 'lesson' && store.packageInToday) {
+      action = tr('Başla', 'Start');
     } else if (steps[current].id == 'lesson') {
       action = store.nextNode(focusTrainer(store)) == null
           ? tr('Pratik yap', 'Practise')
@@ -1401,6 +1485,7 @@ class _DailyRoute extends StatelessWidget {
         'Continue · ${steps[current].short}',
       );
     }
+    final largeText = MediaQuery.textScalerOf(context).scale(10) > 13;
     void open(int i) {
       final reason = steps[i].unavailable;
       if (reason != null) {
@@ -1411,6 +1496,14 @@ class _DailyRoute extends StatelessWidget {
       }
       onBegin(i);
     }
+
+    final begin = BigButton(
+      key: const Key('today_begin'),
+      label: action,
+      icon: Ic.play,
+      color: TC.sun,
+      onPressed: allDone ? null : () => open(current),
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1472,6 +1565,9 @@ class _DailyRoute extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 16),
+              // Large text (a11y sizes): the one main action comes before
+              // the step list, so it is on screen without scrolling.
+              if (largeText) ...[begin, const SizedBox(height: 16)],
               Column(
                 key: const Key('daily_plan'),
                 children: [
@@ -1486,14 +1582,7 @@ class _DailyRoute extends StatelessWidget {
                     ),
                 ],
               ),
-              const SizedBox(height: 16),
-              BigButton(
-                key: const Key('today_begin'),
-                label: action,
-                icon: Ic.play,
-                color: TC.sun,
-                onPressed: allDone ? null : () => open(current),
-              ),
+              if (!largeText) ...[const SizedBox(height: 16), begin],
               // The route already offers the test when it has a voice step.
               if (part == null && !(route.voiceStep && !hasRange))
                 // Measured, not asked (ADR-040).
@@ -1511,8 +1600,68 @@ class _DailyRoute extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
+        if (store.packageOfferDue) ...[
+          const _PackageOffer(),
+          const SizedBox(height: 12),
+        ],
         if (pending != null) _PendingContent(text: pending),
       ],
+    );
+  }
+}
+
+/// PKG-01: a beginner who already has lessons is asked once before the
+/// daily lesson becomes the package.
+class _PackageOffer extends StatelessWidget {
+  const _PackageOffer();
+
+  @override
+  Widget build(BuildContext context) {
+    final store = TrainerScope.of(context).store;
+    return AppCard(
+      key: const Key('pkg_offer'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr('Yeni: Müziğe Başlangıç', 'New: Music Basics'),
+            style: TT.title,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            tr(
+              'İki seviyelik kısa bir program: sesin yönü ve temel vuruş. '
+                  'Geçersen günlük dersin bu paketten gelir; nota dersleri '
+                  'serbest pratikte açık kalır.',
+              'A short two-level programme: pitch direction and the basic '
+                  'beat. If you switch, your daily lesson comes from it; note '
+                  'lessons stay open in free practice.',
+            ),
+            style: TT.small,
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: SoftButton(
+                  key: const Key('pkg_offer_yes'),
+                  label: tr(
+                    'Müziğe Başlangıç\'a geç',
+                    'Switch to Music Basics',
+                  ),
+                  onPressed: () => store.choosePackage(musicIntroId),
+                ),
+              ),
+              const SizedBox(width: 8),
+              TextLink(
+                tr('Şimdilik değil', 'Not now'),
+                key: const Key('pkg_offer_no'),
+                onTap: () => store.choosePackage(null),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1600,7 +1749,11 @@ class _AgendaRow extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         step.subtitle,
-                        maxLines: 1,
+                        // Large text wraps instead of cutting "adım a…".
+                        maxLines:
+                            MediaQuery.textScalerOf(context).scale(10) > 13
+                            ? 3
+                            : 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: done ? TC.teal : TC.heroMuted,

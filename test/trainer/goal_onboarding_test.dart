@@ -380,11 +380,18 @@ void main() {
     expect(find.text('Ödevlerin Koro sekmesinde'), findsNothing);
   });
 
-  testWidgets('a beginner starts with note names, no microphone step', (
+  testWidgets('a beginner starts Müziğe Başlangıç, no microphone step', (
     tester,
   ) async {
     final store = await _onboard(tester, 'beginner', minutes: 3);
-    expect(find.text('Nota Eğitimi'), findsOneWidget);
+    // PKG-01: the plan names the package and the first step is the main
+    // action; the range test stays a link.
+    expect(find.text('Nota Eğitimi'), findsNothing);
+    expect(find.text('Müziğe Başlangıç · Seviye 1'), findsOneWidget);
+    expect(
+      tester.widget(find.byKey(const Key('today_session_begin'))),
+      isA<BigButton>(),
+    );
     await tester.ensureVisible(find.text('Ana sayfaya git'));
     await tester.tap(find.text('Ana sayfaya git'));
     await settle(tester);

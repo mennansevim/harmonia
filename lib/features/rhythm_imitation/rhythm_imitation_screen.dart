@@ -174,13 +174,16 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
                           spacing: 8,
                           runSpacing: 6,
                           children: [
-                            Tag(
-                              tr(
-                                'SEVİYE ${index + 1}/${patterns.length}',
-                                'LEVEL ${index + 1}/${patterns.length}',
+                            // One pattern (a package step): no "level 1/1"
+                            // and no picker; the step title says what it is.
+                            if (patterns.length > 1)
+                              Tag(
+                                tr(
+                                  'SEVİYE ${index + 1}/${patterns.length}',
+                                  'LEVEL ${index + 1}/${patterns.length}',
+                                ),
+                                color: TC.koro,
                               ),
-                              color: TC.koro,
-                            ),
                             if (c.retentionCheck)
                               Tag(
                                 tr('Tek dinleme', 'Single listen'),
@@ -196,31 +199,34 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
                           ],
                         ),
                         const SizedBox(height: 8),
-                        Center(
-                          child: LevelPicker(
-                            keyPrefix: 'rhythm',
-                            choices: [
-                              for (final p in patterns)
-                                LevelChoice(
-                                  id: p.exercise.exercise.id,
-                                  title: p.title,
-                                  subtitle: p.description,
-                                ),
-                            ],
-                            selectedId: c.pattern.exercise.exercise.id,
-                            onSelected: selectable
-                                ? (id) => c.selectPattern(
-                                    patterns.firstWhere(
-                                      (p) => p.exercise.exercise.id == id,
-                                    ),
-                                  )
-                                : null,
+                        if (patterns.length > 1)
+                          Center(
+                            child: LevelPicker(
+                              keyPrefix: 'rhythm',
+                              choices: [
+                                for (final p in patterns)
+                                  LevelChoice(
+                                    id: p.exercise.exercise.id,
+                                    title: p.title,
+                                    subtitle: p.description,
+                                  ),
+                              ],
+                              selectedId: c.pattern.exercise.exercise.id,
+                              onSelected: selectable
+                                  ? (id) => c.selectPattern(
+                                      patterns.firstWhere(
+                                        (p) => p.exercise.exercise.id == id,
+                                      ),
+                                    )
+                                  : null,
+                            ),
                           ),
-                        ),
+                        // Tempo in words; BPM is musician jargon for a
+                        // beginner (UX benchmark 2026-12-02).
                         Text(
                           tr(
-                            '${c.expectedTaps} vuruş · ${protocol.tempoBpm.round()} BPM',
-                            '${c.expectedTaps} beats · ${protocol.tempoBpm.round()} BPM',
+                            '${c.expectedTaps} vuruş · ${_tempoWord(protocol.tempoBpm)}',
+                            '${c.expectedTaps} beats · ${_tempoWord(protocol.tempoBpm)}',
                           ),
                           textAlign: TextAlign.center,
                           style: TT.small,
@@ -1212,3 +1218,10 @@ List<Widget> _divided(List<Widget> rows) => [
     rows[i],
   ],
 ];
+
+/// A tempo a beginner can read: slow / medium / fast.
+String _tempoWord(double bpm) => bpm <= 84
+    ? tr('yavaş tempo', 'slow tempo')
+    : bpm <= 112
+    ? tr('orta tempo', 'medium tempo')
+    : tr('hızlı tempo', 'fast tempo');

@@ -11,6 +11,8 @@ import '../domain/trainers.dart';
 import '../exam/mock_exam_screen.dart';
 import '../home/home_shell.dart' show focusTrainer, lessonShare;
 import '../learn/lesson_flow.dart';
+import '../learn/package_flow.dart';
+import '../domain/learning_package.dart';
 import '../learn/review_cards.dart';
 import '../domain/pro_plan.dart';
 import '../learn/skill_screen.dart';
@@ -32,11 +34,15 @@ import '../ui/mascot_catalog.dart';
 /// Resonia capture/pitch core, filtered by category. Status tags stay honest
 /// about what is experimental, draft or still waiting for recordings.
 class KoroHub extends StatefulWidget {
-  const KoroHub({super.key, this.asTab = false});
+  const KoroHub({super.key, this.asTab = false, this.freePractice = false});
 
   /// Shown as the home "Egzersizler" tab: no back button, no own scaffold
   /// colour.
   final bool asTab;
+
+  /// The whole catalog ("Serbest pratik"), opened from the package card.
+  /// With an active package the tab itself shows the package first.
+  final bool freePractice;
 
   @override
   State<KoroHub> createState() => _KoroHubState();
@@ -292,6 +298,10 @@ class _KoroHubState extends State<KoroHub> {
   @override
   Widget build(BuildContext context) {
     final store = TrainerScope.of(context).store;
+    final cursor = store.packageCursor;
+    if (!widget.freePractice && cursor != null) {
+      return _PackageHome(cursor: cursor, asTab: widget.asTab);
+    }
     final range = store.koroRange?.split('-').map(int.tryParse).toList();
     final rangeText =
         range != null && range.length == 2 && range.every((m) => m != null)
@@ -333,7 +343,11 @@ class _KoroHubState extends State<KoroHub> {
                 trailing: const ProfileButton(),
               )
             else
-              TopBar(title: tr('Egzersizler', 'Exercises')),
+              TopBar(
+                title: widget.freePractice
+                    ? tr('Serbest pratik', 'Free practice')
+                    : tr('Egzersizler', 'Exercises'),
+              ),
             SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
               key: const Key('lib_categories'),
@@ -356,6 +370,13 @@ class _KoroHubState extends State<KoroHub> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
                 children: [
+                  if (cursor == null &&
+                      store.offersPackageStart &&
+                      _category == _Category.all) ...[
+                    const SizedBox(height: 8),
+                    const PackageStartCard(),
+                    const SizedBox(height: 4),
+                  ],
                   if (shown.isEmpty && !cardOf(_category)) ...[
                     _Section(_sectionTitle, _countLabel(0)),
                     const _Empty(),
@@ -707,6 +728,42 @@ class _ExerciseCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(14),
             ),
             child: Icon(e.icon, color: TC.onSun, size: 24),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Exercises with an active package (PKG-01): the package's one next step
+/// first, then its level and free practice; the catalog sits behind
+/// "Serbest pratik".
+class _PackageHome extends StatelessWidget {
+  const _PackageHome({required this.cursor, required this.asTab});
+  final PackageCursor cursor;
+  final bool asTab;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: TC.canvas,
+    body: SafeArea(
+      bottom: !asTab,
+      child: Column(
+        children: [
+          if (asTab)
+            tabHeader(
+              tr('Programın', 'Your programme'),
+              tr('Egzersizler', 'Exercises'),
+              '',
+              trailing: const ProfileButton(),
+            )
+          else
+            TopBar(title: tr('Egzersizler', 'Exercises')),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+              children: [PackageHero(cursor: cursor)],
+            ),
           ),
         ],
       ),

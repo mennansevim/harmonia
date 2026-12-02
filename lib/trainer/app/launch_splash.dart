@@ -357,7 +357,12 @@ class _FactCard extends StatelessWidget {
   final String text;
   final double progress;
   @override
-  Widget build(BuildContext context) => Container(
+  // Capped text size: at accessibility sizes the card grew over the logo.
+  // It is a short fact on a loading screen, not content to work with.
+  Widget build(BuildContext context) =>
+      MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: _card());
+
+  Widget _card() => Container(
     padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
     decoration: BoxDecoration(
       color: TC.card,

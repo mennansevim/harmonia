@@ -1,0 +1,973 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:resonia/application/listen_choice_controller.dart';
+import 'package:resonia/application/result_history.dart';
+import 'package:resonia/domain/audio/rhythm_imitation.dart';
+import 'package:resonia/domain/content/rhythm_patterns.dart';
+import 'package:resonia/domain/models/exercise.dart';
+import 'package:resonia/domain/models/exercise_protocol_fingerprint.dart';
+import 'package:resonia/domain/models/exercise_result.dart';
+import 'package:resonia/domain/models/measurement_provenance.dart';
+import 'package:resonia/domain/perception/melodic_contour.dart';
+import 'package:resonia/domain/perception/pitch_comparison.dart';
+import 'package:resonia/trainer/domain/curriculum.dart';
+import 'package:resonia/trainer/domain/learning_package.dart';
+import 'package:resonia/trainer/domain/pro_plan.dart';
+import 'package:resonia/trainer/domain/trainers.dart';
+import 'package:resonia/trainer/home/daily_route.dart';
+import 'package:resonia/trainer/home/home_shell.dart';
+import 'package:resonia/trainer/learn/lesson_flow.dart';
+import 'package:resonia/trainer/learn/listen_choice_screen.dart';
+import 'package:resonia/trainer/prepare/breath_screen.dart';
+import 'package:resonia/trainer/learn/package_flow.dart';
+import 'package:resonia/trainer/state/trainer_store.dart';
+import 'package:resonia/trainer/ui/kit.dart' show BigButton;
+
+import '../support/fake_clip_player.dart';
+import 'trainer_app_test.dart' show app, memoryStore, settle, tapKey;
+
+// ---- Result builders (the same shapes the real screens record) ----
+
+var _n = 0;
+String _id() => 'attempt-${(++_n).toString().padLeft(4, '0')}';
+
+ResultHistoryEntry _pitch(String exerciseId, {bool clean = true}) {
+  final level = draftPitchLevels.firstWhere((l) => l.exerciseId == exerciseId);
+  final round = PitchPairRound(level, Random(_n));
+  final id = _id();
+  return ResultHistoryEntry(
+    attemptId: id,
+    result: round.toResult(
+      [
+        for (var i = 0; i < round.length; i++)
+          clean || i > 2 ? round.correctOf(i) : 1 - round.correctOf(i),
+      ],
+      List.filled(round.length, 1),
+      sessionId: id,
+      createdAt: DateTime.utc(2026, 10, 29, 8),
+    ),
+  );
+}
+
+ResultHistoryEntry _contour(String exerciseId, {bool clean = true}) {
+  final round = ContourChoiceRound(contourLevel(exerciseId), Random(_n));
+  final id = _id();
+  final shapes = round.round.level.shapes.length;
+  return ResultHistoryEntry(
+    attemptId: id,
+    result: round.toResult(
+      [
+        for (var i = 0; i < round.length; i++)
+          clean || i > 2
+              ? round.correctOf(i)
+              : (round.correctOf(i) + 1) % shapes,
+      ],
+      List.filled(round.length, 1),
+      sessionId: id,
+      createdAt: DateTime.utc(2026, 10, 29, 8),
+    ),
+  );
+}
+
+ResultHistoryEntry _rhythm(String exerciseId, {bool clean = true}) {
+  final p = [
+    ...draftRhythmPatterns,
+    ...rhythmLadderPatterns,
+  ].firstWhere((p) => p.exercise.exercise.id == exerciseId);
+  final id = _id();
+  return ResultHistoryEntry(
+    attemptId: id,
+    result: ExerciseResult(
+      sessionId: id,
+      exerciseId: exerciseId,
+      skill: Skill.rhythm,
+      target: const {},
+      measurements: {
+        ExerciseProtocolFingerprint.measurementKey:
+            ExerciseProtocolFingerprint.compute(p.exercise.protocol),
+        'missed': clean ? 0 : 2,
+        'extra': 0,
+        'meanAbsoluteOffsetMs': 30.0,
+      },
+      scores: const ExerciseScores(),
+      createdAt: DateTime.utc(2026, 10, 29, 8),
+      difficulty: p.exercise.exercise.difficulty,
+      contentVersion: p.exercise.exercise.contentVersion,
+      provenance: const MeasurementProvenance(
+        source: MeasurementSource.touch,
+        analyzerVersion: RhythmImitationOutcome.version,
+      ),
+    ),
+  );
+}
+
+/// A valid result for [task], clean or not.
+ResultHistoryEntry _resultFor(PackageTask task, {bool clean = true}) =>
+    switch (task.kind) {
+      PackageTaskKind.pitchPair => _pitch(task.exerciseId, clean: clean),
+      PackageTaskKind.contour => _contour(task.exerciseId, clean: clean),
+      PackageTaskKind.rhythm => _rhythm(task.exerciseId, clean: clean),
+    };
+
+/// An incomplete (invalid) pitch round: unanswered items.
+ResultHistoryEntry _invalidPitch(String exerciseId) {
+  final level = draftPitchLevels.firstWhere((l) => l.exerciseId == exerciseId);
+  final round = PitchPairRound(level, Random(3));
+  final id = _id();
+  return ResultHistoryEntry(
+    attemptId: id,
+    result: round.toResult(
+      [for (var i = 0; i < round.length; i++) i < 3 ? 1 : null],
+      List.filled(round.length, 1),
+      sessionId: id,
+      createdAt: DateTime.utc(2026, 10, 29, 8),
+    ),
+  );
+}
+
+Map<String, Object?> _beginner({int minutes = 3, String goal = 'beginner'}) => {
+  'onboardingDone': true,
+  'setupDone': true,
+  'dailyMinutes': minutes,
+  'answers': {
+    'goals': [goal],
+    'goal': goal,
+    'goalsDay': '2026-10-29',
+  },
+};
+
+Future<TrainerStore> _store([Map<String, Object?>? doc]) async {
+  final s = memoryStore(doc ?? _beginner());
+  await s.load();
+  return s;
+}
+
+void _practiceAll(TrainerStore s, PackageLevel level) {
+  for (final step in level.practice) {
+    s.recordPackagePractice(musicIntro, step, _resultFor(step.task!));
+  }
+}
+
+CheckMark? _check(TrainerStore s, PackageLevel level, {List<bool>? clean}) =>
+    s.recordPackageCheck(musicIntro, level.check, [
+      for (final (i, p) in level.check.parts.indexed)
+        _resultFor(p.task, clean: clean?[i] ?? true),
+    ]);
+
+void main() {
+  group('Müziğe Başlangıç content', () {
+    test('two levels of five practice steps and one check, stable ids', () {
+      final p = musicIntro;
+      expect(p.id, 'music-intro');
+      expect(p.premium, isFalse);
+      expect(p.levels, hasLength(2));
+      final ids = <String>{};
+      for (final l in p.levels) {
+        expect(l.practice, hasLength(5));
+        expect(l.steps, hasLength(6));
+        expect(l.steps.last.isCheck, isTrue);
+        expect(l.check.parts, hasLength(2));
+        for (final s in l.steps) {
+          expect(ids.add(s.id), isTrue, reason: 'duplicate id ${s.id}');
+          expect(s.id, startsWith('${l.id}.'));
+        }
+      }
+      expect(
+        [for (final s in p.levels.first.steps) s.id],
+        [
+          'music-intro.l1.s1',
+          'music-intro.l1.s2',
+          'music-intro.l1.s3',
+          'music-intro.l1.s4',
+          'music-intro.l1.s5',
+          'music-intro.l1.check',
+        ],
+      );
+    });
+
+    test('every step is one concrete playable exercise of shipped content', () {
+      for (final l in musicIntro.levels) {
+        for (final s in l.steps) {
+          final tasks = s.isCheck
+              ? [for (final part in s.parts) part.task]
+              : [s.task!];
+          for (final t in tasks) {
+            // Resolves to real content and to the app's own criterion.
+            expect(t.measured.exerciseId, t.exerciseId);
+            expect(t.matches(_resultFor(t).result), isTrue);
+          }
+        }
+        // Each check measures direction and beat, nothing else.
+        expect(
+          [for (final part in l.check.parts) part.task.skill],
+          [PackageSkill.direction, PackageSkill.beat],
+        );
+        for (final part in l.check.parts) {
+          expect(l.practice.map((s) => s.id), contains(part.reviewStepId));
+        }
+      }
+    });
+
+    test('a result of another exercise never matches a step', () {
+      final s1 = musicIntro.levels.first.steps.first.task!;
+      expect(s1.matches(_pitch('draft-perc-highlow-100').result), isFalse);
+      expect(s1.matches(_rhythm('draft-rhythm-quarters').result), isFalse);
+    });
+
+    test('empty packages are never listed', () {
+      expect(learningPackages.every((p) => !p.isEmpty), isTrue);
+      expect(packageById('nope'), isNull);
+    });
+  });
+
+  group('cursor and ledger', () {
+    test('a new learner starts at the first step of level 1', () async {
+      final s = await _store();
+      final c = s.packageCursor!;
+      expect(c.level.number, 1);
+      expect(c.step!.id, 'music-intro.l1.s1');
+      expect(c.finished, isFalse);
+      expect(c.isUnlocked(musicIntro.levels[1]), isFalse);
+    });
+
+    test('normal order: five steps, then the check', () async {
+      final s = await _store();
+      final l1 = musicIntro.levels.first;
+      for (final (i, step) in l1.practice.indexed) {
+        expect(s.packageCursor!.step!.id, step.id, reason: 'step $i');
+        s.recordPackagePractice(musicIntro, step, _resultFor(step.task!));
+      }
+      expect(s.packageCursor!.step!.isCheck, isTrue);
+    });
+
+    test('the same attempt delivered twice counts once', () async {
+      final s = await _store();
+      final step = musicIntro.levels.first.steps.first;
+      final e = _resultFor(step.task!);
+      expect(s.recordPackagePractice(musicIntro, step, e), isTrue);
+      expect(s.recordPackagePractice(musicIntro, step, e), isFalse);
+      expect(s.ledgerOf(musicIntroId).practice[step.id], hasLength(1));
+      // Nor can it be reused as a check part.
+      final l1 = musicIntro.levels.first;
+      expect(
+        s.recordPackageCheck(musicIntro, l1.check, [
+          e,
+          _resultFor(l1.check.parts[1].task),
+        ]),
+        isNull,
+      );
+    });
+
+    test('invalid or unrelated results write nothing', () async {
+      final s = await _store();
+      final l1 = musicIntro.levels.first;
+      final s1 = l1.steps.first;
+      expect(
+        s.recordPackagePractice(
+          musicIntro,
+          s1,
+          _invalidPitch('draft-perc-highlow-200'),
+        ),
+        isFalse,
+      );
+      // Free practice of another exercise is not this step.
+      expect(
+        s.recordPackagePractice(musicIntro, s1, _rhythm('ladder-rhythm-7')),
+        isFalse,
+      );
+      expect(s.packageCursor!.step!.id, s1.id);
+      expect(s.packageDoneToday, isFalse);
+    });
+
+    test(
+      'an early passed check opens level 2 and marks no practice step',
+      () async {
+        final s = await _store();
+        final l1 = musicIntro.levels.first;
+        final mark = _check(s, l1);
+        expect(mark!.passed, isTrue);
+        final c = s.packageCursor!;
+        expect(c.level.number, 2);
+        expect(c.step!.id, 'music-intro.l2.s1');
+        expect(c.isUnlocked(l1), isTrue);
+        // Skipped steps stay not done; skill-path progress is untouched.
+        for (final step in l1.practice) {
+          expect(s.ledgerOf(musicIntroId).practiced(step.id), isFalse);
+        }
+        expect(s.nodes, isEmpty);
+        expect(s.xp, 0);
+      },
+    );
+
+    test('level 2 cannot open without a passed level 1 check', () async {
+      final s = await _store();
+      final l1 = musicIntro.levels.first;
+      final l2 = musicIntro.levels[1];
+      _practiceAll(s, l1);
+      // Practising level 2 content first does not open level 2 either.
+      _practiceAll(s, l2);
+      expect(s.packageCursor!.level.number, 1);
+      expect(s.packageCursor!.isUnlocked(l2), isFalse);
+      // A level 2 check is refused as a level 1 check.
+      expect(
+        s.recordPackageCheck(musicIntro, l1.check, [
+          _resultFor(l2.check.parts[0].task),
+          _resultFor(l2.check.parts[1].task),
+        ]),
+        isNull,
+      );
+      expect(s.packageCursor!.level.number, 1);
+    });
+
+    test('a failed check suggests the related review, then a retry', () async {
+      final s = await _store();
+      final l1 = musicIntro.levels.first;
+      _practiceAll(s, l1);
+      final mark = _check(s, l1, clean: [true, false]);
+      expect(mark!.passed, isFalse);
+      var c = s.packageCursor!;
+      expect(c.level.number, 1);
+      expect(c.failedParts.single.task.skill, PackageSkill.beat);
+      expect(c.review!.id, 'music-intro.l1.s4');
+      expect(c.step, c.review);
+      // After the review the check is next again.
+      s.recordPackagePractice(
+        musicIntro,
+        c.review!,
+        _resultFor(c.review!.task!),
+      );
+      c = s.packageCursor!;
+      expect(c.review, isNull);
+      expect(c.step!.isCheck, isTrue);
+      expect(_check(s, l1)!.passed, isTrue);
+      expect(s.packageCursor!.level.number, 2);
+    });
+
+    test('a check with a missing part records nothing', () async {
+      final s = await _store();
+      final l1 = musicIntro.levels.first;
+      expect(
+        s.recordPackageCheck(musicIntro, l1.check, [
+          _resultFor(l1.check.parts[0].task),
+        ]),
+        isNull,
+      );
+      expect(s.ledgerOf(musicIntroId).checks, isEmpty);
+      expect(s.packageDoneToday, isFalse);
+    });
+
+    test(
+      'both levels passed: the package is finished, steps stay open',
+      () async {
+        final s = await _store();
+        for (final l in musicIntro.levels) {
+          _check(s, l);
+        }
+        final c = s.packageCursor!;
+        expect(c.finished, isTrue);
+        expect(c.step, isNull);
+        expect(musicIntro.levels.every(c.isUnlocked), isTrue);
+      },
+    );
+
+    test('the ledger survives a restart: same next step', () async {
+      final persistence = MemoryTrainerPersistence(_beginner());
+      final a = TrainerStore(
+        persistence,
+        clock: () => DateTime(2026, 10, 29, 9),
+      );
+      await a.load();
+      final l1 = musicIntro.levels.first;
+      a.recordPackagePractice(
+        musicIntro,
+        l1.steps[0],
+        _resultFor(l1.steps[0].task!),
+      );
+      _check(a, l1, clean: [false, true]);
+      await a.flush();
+      final b = TrainerStore(
+        persistence,
+        clock: () => DateTime(2026, 10, 30, 9),
+      );
+      await b.load();
+      expect(b.packageChoice, musicIntroId);
+      expect(b.packageCursor!.step!.id, a.packageCursor!.step!.id);
+      expect(b.packageCursor!.review!.id, 'music-intro.l1.s2');
+      // A new day: yesterday's attempt does not tick today's lesson.
+      expect(b.packageDoneToday, isFalse);
+      expect(a.packageDoneToday, isTrue);
+    });
+  });
+
+  group('existing learners', () {
+    test(
+      'earlier results of exactly a step count once; checks never',
+      () async {
+        final s = await _store();
+        final old = [
+          _rhythm('ladder-rhythm-6'),
+          _rhythm('ladder-rhythm-8'),
+          _invalidPitch('draft-perc-highlow-100'),
+          _pitch('draft-perc-highlow-50'), // not a package step
+        ];
+        s.importPackageHistory(old);
+        final ledger = s.ledgerOf(musicIntroId);
+        expect(ledger.imported, isTrue);
+        expect(ledger.practiced('music-intro.l1.s5'), isTrue);
+        expect(ledger.practiced('music-intro.l2.s4'), isTrue);
+        expect(ledger.practiced('music-intro.l1.s2'), isFalse);
+        expect(ledger.checks, isEmpty);
+        expect(s.packageCursor!.level.number, 1);
+        // Old results dated today do not tick today's package lesson.
+        expect(s.packageDoneToday, isFalse);
+        // Importing again changes nothing.
+        s.importPackageHistory([...old, _rhythm('draft-rhythm-quarters')]);
+        expect(ledger.practiced('music-intro.l1.s3'), isFalse);
+      },
+    );
+
+    test('an old save without packages still loads', () async {
+      final s = await _store({
+        ..._beginner(),
+        'nodes': {
+          'pitch-intro': {'stars': 3, 'review': false},
+        },
+        'xp': 900,
+      });
+      // A beginner with lessons is asked, not switched silently.
+      expect(s.activePackage, isNull);
+      expect(s.packageOfferDue, isTrue);
+      expect(s.packageInToday, isFalse);
+      // XP or lesson progress never becomes package progress.
+      s.choosePackage(musicIntroId);
+      expect(s.packageCursor!.step!.id, 'music-intro.l1.s1');
+      expect(s.packageOfferDue, isFalse);
+    });
+
+    test('an automatic start is kept after a free-practice lesson', () async {
+      final s = await _store();
+      expect(s.packageChoice, isNull);
+      expect(s.activePackage, isNotNull);
+      final intro = trainerPaths[TrainerKind.pitch]!.nodes.first;
+      s.completeNode(intro, 1);
+      expect(s.activePackage?.id, musicIntroId);
+      expect(s.packageOfferDue, isFalse);
+    });
+
+    for (final goal in ['choir', 'exam', 'voice', 'ear', 'stage']) {
+      test('$goal learners keep their route and see no package', () async {
+        final s = await _store(_beginner(minutes: 10, goal: goal));
+        expect(s.activePackage, isNull);
+        expect(s.packageInToday, isFalse);
+        expect(s.packageOfferDue, isFalse);
+        final steps = todaySteps(s, liveAudio: false);
+        final route = s.route;
+        expect(route.goal, PracticeGoalInfo.fromId(goal));
+        if (route.lesson) {
+          final lesson = steps.singleWhere((t) => t.id == 'lesson');
+          final kind = focusTrainer(s);
+          expect(lesson.title, contains(kind.shortTitle));
+        } else {
+          expect(steps.where((t) => t.id == 'lesson'), isEmpty);
+        }
+      });
+    }
+
+    test('Premium switches and lesson locks are unchanged', () {
+      expect(ProPlan.gateEnabled, isFalse);
+      expect(ProPlan.salesEnabled, isFalse);
+      final pitch = trainerPaths[TrainerKind.pitch]!.nodes;
+      final late = pitch.lastWhere((n) => n.kind == NodeKind.lesson);
+      expect(ProPlan.isProLesson(late), isTrue);
+      expect(ProPlan.isLocked(ProFeature.lessonPath, level: 3), isFalse);
+      expect(
+        ProPlan.isLocked(ProFeature.lessonPath, level: 3, gate: true),
+        isTrue,
+      );
+      expect(ProPlan.isLocked(ProFeature.chordEcho, gate: false), isFalse);
+    });
+  });
+
+  group('screens', () {
+    late FakeClipPlayer player;
+    // The fake player is made inside each test's fake clock, or its
+    // playback never completes there.
+    // Seeded rounds: the test knows each item's answer.
+    const seed = 7;
+    setUp(() {
+      packagePlayerOverride = () => player;
+      packageRandomOverride = () => Random(seed);
+    });
+    tearDown(() {
+      packagePlayerOverride = null;
+      packageRandomOverride = null;
+    });
+
+    /// Answers a pitch round of [exerciseId]: all correct ([clean]) or
+    /// always option 1 (about chance).
+    Future<void> answerRound(
+      WidgetTester tester, {
+      String exerciseId = 'draft-perc-highlow-200',
+      bool clean = true,
+    }) async {
+      // Completed inside the test's fake clock, as the other screen tests do.
+      if (!player.end.isCompleted) player.end.complete();
+      final level = draftPitchLevels.firstWhere(
+        (l) => l.exerciseId == exerciseId,
+      );
+      final expected = PitchPairRound(level, Random(seed));
+      for (var i = 0; i < 8; i++) {
+        await tapKey(tester, 'listen_play', settleMs: 200);
+        final pick = clean ? expected.correctOf(i) : 1;
+        await tapKey(tester, 'listen_option_$pick', settleMs: 200);
+        await tapKey(tester, 'listen_next', settleMs: 300);
+      }
+    }
+
+    testWidgets('a new beginner reaches step 1 with one action from Today', (
+      tester,
+    ) async {
+      player = FakeClipPlayer();
+      final store = await _store();
+      final history = InMemoryResultHistory();
+      await tester.pumpWidget(app(store, history: history));
+      await settle(tester);
+
+      expect(find.text('İki sesin yönünü bul'), findsOneWidget);
+      expect(find.text('Müziğe Başlangıç · Seviye 1'), findsOneWidget);
+      expect(find.text('Başla'), findsOneWidget);
+      await tapKey(tester, 'today_begin');
+      expect(find.byType(ListenChoiceScreen), findsOneWidget);
+      expect(
+        find.text('İkinci ses inceldi mi, kalınlaştı mı?'),
+        findsOneWidget,
+      );
+      // Teach, then ask: unscored examples come first.
+      expect(find.byKey(const Key('listen_examples')), findsOneWidget);
+      expect(find.text('İnceldi'), findsOneWidget);
+      expect(find.text('Kalınlaştı'), findsOneWidget);
+
+      // Leaving half way records nothing.
+      await tapKey(tester, 'listen_play', settleMs: 200);
+      await tapKey(tester, 'listen_option_1', settleMs: 200);
+      await tester.tap(find.byTooltip('Geri').first);
+      await settle(tester);
+      expect(await history.load(), isEmpty);
+      expect(store.packageDoneToday, isFalse);
+      expect(store.packageCursor!.step!.id, 'music-intro.l1.s1');
+    });
+
+    testWidgets('a step finished from Today moves Exercises on at once', (
+      tester,
+    ) async {
+      player = FakeClipPlayer();
+      final store = await _store();
+      final history = InMemoryResultHistory();
+      await tester.pumpWidget(app(store, history: history));
+      await settle(tester);
+
+      await tapKey(tester, 'today_begin');
+      await answerRound(tester);
+      expect(find.byKey(const Key('listen_score')), findsOneWidget);
+      await tapKey(tester, 'listen_done');
+      await settle(tester);
+
+      expect(store.packageDoneToday, isTrue);
+      expect(store.packageCursor!.step!.id, 'music-intro.l1.s2');
+      expect(
+        (await history.load()).single.result.exerciseId,
+        'draft-perc-highlow-200',
+      );
+
+      await tapKey(tester, 'tab_1');
+      expect(find.byKey(const Key('pkg_hero')), findsOneWidget);
+      expect(find.text('Daha yakın iki ses'), findsOneWidget);
+      expect(find.text('Devam et'), findsOneWidget);
+      expect(find.text('Bu seviyedeki 6 çalışmayı gör'), findsOneWidget);
+      expect(find.byKey(const Key('pkg_next_level')), findsOneWidget);
+      // The catalog is behind "Serbest pratik".
+      expect(find.byKey(const Key('lib_categories')), findsNothing);
+    });
+
+    testWidgets('a step finished from Exercises ticks Today', (tester) async {
+      player = FakeClipPlayer();
+      final store = await _store();
+      await tester.pumpWidget(app(store));
+      await settle(tester);
+
+      await tapKey(tester, 'tab_1');
+      await tapKey(tester, 'pkg_continue');
+      expect(find.byType(ListenChoiceScreen), findsOneWidget);
+      await answerRound(tester);
+      await tapKey(tester, 'listen_done');
+      expect(find.text('Daha yakın iki ses'), findsOneWidget);
+
+      await tapKey(tester, 'tab_0');
+      expect(store.packageDoneToday, isTrue);
+      expect(find.text('Bugünlük tamam'), findsOneWidget);
+      // The ticked row says what is true: today's step is done; the next
+      // one is named as next, not as done.
+      expect(find.text('Bugünkü paket çalışması tamam'), findsOneWidget);
+      expect(
+        find.text('Sıradaki: Daha yakın iki ses · Müziğe Başlangıç · Seviye 1'),
+        findsOneWidget,
+      );
+      expect(find.text('Daha yakın iki ses'), findsNothing);
+    });
+
+    testWidgets(
+      'free practice keeps the catalog; unrelated work does not count',
+      (tester) async {
+        final store = await _store();
+        await tester.pumpWidget(app(store));
+        await settle(tester);
+
+        await tapKey(tester, 'tab_1');
+        await tapKey(tester, 'pkg_free_practice');
+        expect(find.byKey(const Key('lib_categories')), findsOneWidget);
+        expect(find.text('SERBEST PRATİK'), findsOneWidget);
+        expect(find.byKey(const Key('pkg_start_card')), findsNothing);
+        expect(store.packageCursor!.step!.id, 'music-intro.l1.s1');
+      },
+    );
+
+    testWidgets('the level list offers "I know this" and the locked line', (
+      tester,
+    ) async {
+      player = FakeClipPlayer();
+      final store = await _store();
+      await tester.pumpWidget(app(store));
+      await settle(tester);
+
+      await tapKey(tester, 'tab_1');
+      await tapKey(tester, 'pkg_see_level');
+      expect(
+        find.byKey(const Key('pkg_step_music-intro.l1.s1')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('pkg_locked_2')), findsOneWidget);
+      expect(find.byKey(const Key('pkg_step_music-intro.l2.s1')), findsNothing);
+      await tapKey(tester, 'pkg_know_1');
+      expect(find.byKey(const Key('check_start')), findsOneWidget);
+
+      // Leaving the first part without a round: nothing is recorded.
+      await tapKey(tester, 'check_start');
+      expect(find.byType(ListenChoiceScreen), findsOneWidget);
+      await tester.tap(find.byTooltip('Geri').first);
+      await settle(tester);
+      expect(find.byKey(const Key('check_aborted')), findsOneWidget);
+      expect(store.ledgerOf(musicIntroId).checks, isEmpty);
+    });
+
+    testWidgets('a finished package shows its end and the way back', (
+      tester,
+    ) async {
+      player = FakeClipPlayer();
+      final store = await _store();
+      for (final l in musicIntro.levels) {
+        _check(store, l);
+      }
+      await tester.pumpWidget(app(store));
+      await settle(tester);
+
+      await tapKey(tester, 'tab_1');
+      expect(find.text('Paket tamamlandı'), findsOneWidget);
+      await tapKey(tester, 'pkg_continue');
+      expect(find.byKey(const Key('pkg_complete')), findsOneWidget);
+      await tapKey(tester, 'pkg_complete_review');
+      expect(
+        find.byKey(const Key('pkg_step_music-intro.l1.s1')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('pkg_step_music-intro.l2.s5')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('default 10 minutes: the package step first, then breath', (
+      tester,
+    ) async {
+      player = FakeClipPlayer();
+      final store = await _store(_beginner(minutes: 10));
+      await tester.pumpWidget(app(store));
+      await settle(tester);
+
+      expect(find.text('Bugün 2 adım'), findsOneWidget);
+      // The music comes first; the breathing guide follows.
+      await tapKey(tester, 'today_begin');
+      expect(find.byType(ListenChoiceScreen), findsOneWidget);
+      expect(find.textContaining('ADIM 1/2'), findsOneWidget);
+      await tapKey(tester, 'today_step_skip');
+      expect(find.byType(BreathScreen), findsOneWidget);
+    });
+
+    testWidgets('after placement a package day opens the package step', (
+      tester,
+    ) async {
+      player = FakeClipPlayer();
+      final store = await _store();
+      // Placement passed a pitch checkpoint: skill-path nodes exist.
+      final cp = trainerPaths[TrainerKind.pitch]!.nodes.firstWhere(
+        (n) => n.kind == NodeKind.checkpoint,
+      );
+      store.completeNode(cp, 1);
+      expect(store.activePackage?.id, musicIntroId);
+      await tester.pumpWidget(app(store));
+      await settle(tester);
+      final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+      unawaited(startTodaySession(store, nav));
+      await settle(tester);
+      expect(find.byType(ListenChoiceScreen), findsOneWidget);
+      expect(find.byType(LessonFlow), findsNothing);
+    });
+
+    testWidgets('"I know this" on the Exercises card opens the check', (
+      tester,
+    ) async {
+      player = FakeClipPlayer();
+      final store = await _store();
+      await tester.pumpWidget(app(store));
+      await settle(tester);
+      await tapKey(tester, 'tab_1');
+      await tapKey(tester, 'pkg_know');
+      expect(find.byKey(const Key('check_start')), findsOneWidget);
+      expect(find.text('Seviye 1 kontrolü'), findsOneWidget);
+    });
+
+    testWidgets('a round below the criterion does not pass the step', (
+      tester,
+    ) async {
+      player = FakeClipPlayer();
+      final store = await _store();
+      await tester.pumpWidget(app(store));
+      await settle(tester);
+
+      await tapKey(tester, 'today_begin');
+      // Examples play without counting as a listen.
+      player.end.complete();
+      await tapKey(tester, 'listen_example_0', settleMs: 200);
+      // Still the first listen ahead: the example was not counted.
+      expect(find.byKey(const Key('listen_volume_hint')), findsOneWidget);
+      await answerRound(tester, clean: false);
+      expect(find.byKey(const Key('listen_score')), findsOneWidget);
+      // "One more round" is the main action now.
+      expect(
+        tester.widget(find.byKey(const Key('listen_again'))),
+        isA<BigButton>(),
+      );
+      await tapKey(tester, 'listen_done');
+      // Practised today, but the step is not passed: it stays next.
+      expect(store.packageDoneToday, isTrue);
+      expect(store.packageCursor!.step!.id, 'music-intro.l1.s1');
+      expect(
+        store.ledgerOf(musicIntroId).practiced('music-intro.l1.s1'),
+        isTrue,
+      );
+      expect(store.ledgerOf(musicIntroId).passed('music-intro.l1.s1'), isFalse);
+    });
+
+    testWidgets('after answering, the item can be heard again uncounted', (
+      tester,
+    ) async {
+      player = FakeClipPlayer();
+      final store = await _store();
+      await tester.pumpWidget(app(store));
+      await settle(tester);
+      await tapKey(tester, 'today_begin');
+      player.end.complete();
+      await tapKey(tester, 'listen_play', settleMs: 200);
+      await tapKey(tester, 'listen_option_0', settleMs: 200);
+      expect(
+        find.text('Diske dokun, bir daha dinle (sayılmaz)'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('listen_shape')), findsOneWidget);
+      final before = player.calls.where((c) => c == 'play').length;
+      await tapKey(tester, 'listen_play', settleMs: 200);
+      expect(player.calls.where((c) => c == 'play').length, before + 1);
+      // Still on the feedback of the same item.
+      expect(find.byKey(const Key('listen_next')), findsOneWidget);
+    });
+
+    testWidgets('picking the package on purpose asks first, then leads Today', (
+      tester,
+    ) async {
+      player = FakeClipPlayer();
+      final store = await _store(_beginner(minutes: 10, goal: 'choir'));
+      await tester.pumpWidget(app(store));
+      await settle(tester);
+      await tapKey(tester, 'tab_1');
+      await tapKey(tester, 'pkg_start');
+      await tapKey(tester, 'pkg_start_cancel');
+      expect(store.activePackage, isNull);
+      await tapKey(tester, 'pkg_start');
+      await tapKey(tester, 'pkg_start_confirm');
+      expect(store.activePackage?.id, musicIntroId);
+      expect(store.packageInToday, isTrue);
+      final lesson = todaySteps(
+        store,
+        liveAudio: false,
+      ).singleWhere((s) => s.id == 'lesson');
+      expect(lesson.title, 'İki sesin yönünü bul');
+      // Leaving the package gives the choir route its own lesson back.
+      store.choosePackage(null);
+      expect(store.packageInToday, isFalse);
+    });
+
+    testWidgets('no start card for learners who know music', (tester) async {
+      player = FakeClipPlayer();
+      final store = await _store({
+        ..._beginner(minutes: 10, goal: 'ear'),
+        'answers': {
+          'goals': ['ear'],
+          'goal': 'ear',
+          'goalsDay': '2026-10-29',
+          'level': 'experienced',
+        },
+      });
+      await tester.pumpWidget(app(store));
+      await settle(tester);
+      await tapKey(tester, 'tab_1');
+      expect(find.byKey(const Key('pkg_start_card')), findsNothing);
+      expect(find.byKey(const Key('lib_categories')), findsOneWidget);
+    });
+
+    testWidgets('a rhythm step shows no level picker or BPM', (tester) async {
+      player = FakeClipPlayer();
+      final store = await _store();
+      final l1 = musicIntro.levels.first;
+      store.recordPackagePractice(
+        musicIntro,
+        l1.steps[0],
+        _resultFor(l1.steps[0].task!),
+      );
+      store.recordPackagePractice(
+        musicIntro,
+        l1.steps[1],
+        _resultFor(l1.steps[1].task!),
+      );
+      await tester.pumpWidget(app(store));
+      await settle(tester);
+      await tapKey(tester, 'tab_1');
+      expect(find.text('Vuruşu duy ve dokun'), findsOneWidget);
+      await tapKey(tester, 'pkg_continue');
+      expect(find.textContaining('SEVİYE'), findsNothing);
+      expect(find.byKey(const Key('rhythm_level_picker')), findsNothing);
+      expect(find.textContaining('BPM'), findsNothing);
+      expect(find.textContaining('yavaş tempo'), findsOneWidget);
+    });
+
+    testWidgets('large text: the main action sits above the step list', (
+      tester,
+    ) async {
+      player = FakeClipPlayer();
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final store = await _store(_beginner(minutes: 10));
+      await tester.pumpWidget(app(store));
+      await settle(tester);
+      final begin = tester.getTopLeft(find.byKey(const Key('today_begin')));
+      final plan = tester.getTopLeft(find.byKey(const Key('daily_plan')));
+      expect(begin.dy, lessThan(plan.dy));
+      // The Exercises title stays on one line (no "Egzersizle / r").
+      await tapKey(tester, 'tab_1');
+      final title = find.text('Egzersizler').first;
+      final box = tester.renderObject<RenderParagraph>(title);
+      expect(box.didExceedMaxLines, isFalse);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the first listen gets a volume hint; draft is a footnote', (
+      tester,
+    ) async {
+      player = FakeClipPlayer();
+      final store = await _store();
+      await tester.pumpWidget(app(store));
+      await settle(tester);
+      await tapKey(tester, 'today_begin');
+      expect(find.byKey(const Key('listen_volume_hint')), findsOneWidget);
+      expect(find.byKey(const Key('listen_draft_note')), findsOneWidget);
+      expect(find.text('Taslak içerik'), findsNothing);
+      player.end.complete();
+      await tapKey(tester, 'listen_play', settleMs: 200);
+      expect(find.byKey(const Key('listen_volume_hint')), findsNothing);
+    });
+
+    testWidgets('a choir learner sees the catalog with an opt-in card', (
+      tester,
+    ) async {
+      player = FakeClipPlayer();
+      final store = await _store(_beginner(minutes: 10, goal: 'choir'));
+      await tester.pumpWidget(app(store));
+      await settle(tester);
+
+      await tapKey(tester, 'tab_1');
+      expect(find.byKey(const Key('pkg_hero')), findsNothing);
+      expect(find.byKey(const Key('lib_categories')), findsOneWidget);
+      expect(find.byKey(const Key('pkg_start_card')), findsOneWidget);
+    });
+
+    testWidgets('English wording', (tester) async {
+      player = FakeClipPlayer();
+      final store = await _store({..._beginner(), 'language': 'en'});
+      await tester.pumpWidget(app(store));
+      await settle(tester);
+      expect(find.text('Find the direction of two tones'), findsOneWidget);
+      expect(find.text('Music Basics · Level 1'), findsOneWidget);
+    });
+  });
+
+  test('a listen-choice round left early has no result', () async {
+    final player = FakeClipPlayer()..end.complete();
+    final history = InMemoryResultHistory();
+    final c = ListenChoiceController(
+      player: player,
+      newRound: (rng) =>
+          ContourChoiceRound(contourLevel('draft-contour-4'), rng),
+      history: history,
+      random: Random(1),
+    );
+    await c.play();
+    c.answer(c.round.correctOf(0));
+    await c.close();
+    expect(c.result, isNull);
+    expect(await history.load(), isEmpty);
+    unawaited(Future<void>.value());
+  });
+
+  test('contour rounds are balanced and answer the shape', () {
+    for (final level in draftContourLevels) {
+      final round = ContourRound.generate(level, Random(7));
+      expect(round.items, hasLength(ContourRound.itemCount));
+      for (final s in level.shapes) {
+        expect(
+          round.items.where((i) => i.shape == s),
+          hasLength(ContourRound.itemCount ~/ level.shapes.length),
+        );
+      }
+      for (final item in round.items) {
+        expect(item.hz, hasLength(level.noteCount));
+        final ups = [
+          for (var i = 1; i < item.hz.length; i++) item.hz[i] > item.hz[i - 1],
+        ];
+        switch (item.shape) {
+          case ContourShape.up:
+            expect(ups.every((u) => u), isTrue);
+          case ContourShape.down:
+            expect(ups.every((u) => !u), isTrue);
+          case ContourShape.arch:
+            expect(ups.first, isTrue);
+            expect(ups.last, isFalse);
+          case ContourShape.valley:
+            expect(ups.first, isFalse);
+            expect(ups.last, isTrue);
+        }
+      }
+    }
+  });
+}

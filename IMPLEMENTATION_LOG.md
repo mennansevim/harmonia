@@ -1,5 +1,159 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-02 — iOS IPA 1.0.43+43 (music-intro-package dalı)
+
+Kullanıcı: "ipa"; kaynak sorusunda "Bu daldan 1.0.43" seçti.
+
+- Sürüm 1.0.34+34 → 1.0.43+43 (son IPA ana checkout'ta 1.0.42+42).
+- İçerik: `54d00b8` + commit'siz PKG-01, 01b, 01c, 01d. `uygulama-paketi-orbs`
+  dalındaki 12 commit ve commit'siz değişiklikler dahil değil.
+- Tanımlar 1.0.42'nin `ios/Flutter/Generated.xcconfig` DART_DEFINES'ından
+  (RESONIA_CHANNEL=beta, SUPABASE_URL, SUPABASE_KEY); geçici JSON silindi.
+- ExportOptions: 1.0.42 IPA'sınınki (app-store-connect, otomatik imza).
+- `build/ios/ipa/Vocalart.ipa` 42371039 byte, SHA-256
+  5a1acbd01432d3ed70547436a1273f48d2e10eb206519cd6f6f389a1933605ef;
+  `verify_ios_ipa.py`: passed, 1.0.43 (43), ekip L3Z9U2B39K.
+- Upload/TestFlight/cihaz yok; commit yok.
+
+## 2026-12-02 — PKG-01d dinleme ekranı yeniden düzenlendi
+
+Kullanıcı: ekran görüntüsü + "bu tasarımı iyileştirebilirsin".
+
+- `listen_choice_screen.dart`: `FitOrScroll` yerleşimi; `ListenDisc`
+  (`listen_play` anahtarı korunur; `celebrate` doğru cevapta); `_status`
+  satırı (`listen_feedback`, ilk dinlemede `listen_volume_hint`); `_Answers`
+  / `_AnswerTile` büyük kartlar (`listen_option_i`); `_Shape` çizimi
+  (`listen_shape`); örnekler `ActionChip` (`listen_example_i`); sabit
+  yükseklikli "Sonraki" alanı.
+- `listen_choice_controller.dart`: `ListenChoiceRound.notesOf`,
+  `lastSoundLength` (disk halkası için).
+- Testler güncellendi (43). Tam kapı 2192 + 10 skip, 1 düşen (önceden var).
+  Simülatörde soru, dinleme ve geri bildirim hâlleri görüldü. Commit yok.
+
+## 2026-12-02 — PKG-01c P2 erişilebilirlik düzeltmeleri
+
+Kullanıcı: "P2'ye geç".
+
+- `home_shell.dart`: `_DailyRoute` büyük yazıda (`textScaler` > 1.3) ana
+  düğmeyi listeden önce koyar; `_AgendaRow` açıklaması büyük yazıda 3 satır.
+- `stats_tab.dart` `tabHeader`: başlık `FittedBox` ile tek satır.
+- `launch_splash.dart` `_FactCard`: `MediaQuery.withClampedTextScaling(1.3)`.
+- `listen_choice_screen.dart`: ilk dinleme öncesi ses ipucu
+  (`listen_volume_hint`), "Taslak içerik" dipnotu (`listen_draft_note`),
+  ikonlar `textScaler` ile.
+- Testler: büyük yazıda düğme listenin üstünde + başlık tek satır; ses ipucu
+  ilk dinlemeden sonra kaybolur ve taslak dipnotu. Tam kapı 2192 + 10 skip,
+  1 düşen (önceden var). Simülatör a11y XL kontrolü yapıldı. Commit yok.
+
+## 2026-12-02 — PKG-01b UX benchmark: P0 + P1 düzeltmeleri
+
+Kullanıcı: "P0 + P1 birlikte" (benchmark raporundaki 1–8).
+
+- `listen_choice_controller.dart`: yön çifti seçenek sırası 0 = inceldi,
+  1 = kalınlaştı (sonuç yine `PitchComparisonOutcome`); `playExample`,
+  `replayAfterAnswer` (`extraPlaying`; `plays`'e ve sonuca girmez).
+- `listen_choice_screen.dart`: `examples` paneli (ilk sorudan önce),
+  geri bildirimde "Bir daha dinle", ölçüt altı sonuçta ana eylem "Bir tur
+  daha" + "Şimdilik bitir"; temiz turda "Devam et".
+- `melodic_contour.dart`: `contourExample`. `package_flow.dart`: İnceldi /
+  Kalınlaştı etiketleri, kontur etiketleri "İnceliyor (çıkıyor)" vb., örnekler
+  (kontrolde yok), `packageRandomOverride` test kancası, başlatma onayı.
+- `learning_package.dart`: `PackageLedger.passed` (temiz deneme);
+  `PackageCursor` sıradaki adımı `passed` ile seçer. Seviye listesi "Denendi ·
+  geçmek için ölçütü bir turda karşıla".
+- `trainer_store.dart`: `choosePackage(everyDay:)` + `answers.packageEveryDay`,
+  `offersPackageStart` (level some/experienced değil), `packageInToday` bilinçli
+  seçimi her güne uygular.
+- `onboarding_flow.dart`: plan ekranında tek ana düğme (`_ObMain`), anahtarlar
+  korunarak diğerleri bağlantı.
+- `home_shell.dart`: beginner/ear/paket gününde ders adımı ilk sırada; nefes
+  "ADIM 2/n" ve "derse geç" yerine bitiş.
+- `rhythm_imitation_screen.dart`: tek desende seviye etiketi ve seçici yok;
+  BPM yerine tempo sözcüğü (tüm ritim tekrarı).
+- Testler: `learning_package_test.dart` 41 (yeni: ölçüt altı tur adımı
+  geçmez, cevap sonrası sayılmayan dinleme, onaylı başlatma + Bugün,
+  deneyimliye kart yok, ritim adımında seviye/BPM yok; 10 dk testinde ders
+  önce). Tam kapı 2190 + 10 skip, 1 düşen (`online_choir_test`, önceden var).
+- Simülatör: yeni yön ekranı ve örnek paneli görüldü (örnek çalarken kilit,
+  "Dinle" sayılmadı). P2 yapılmadı; commit yok.
+
+## 2026-12-02 — PKG-01 "Müziğe Başlangıç" seviyeli paketi
+
+Kullanıcı: "Model 1 ile devam et, uygula" (önce yön ve vuruş ayrı, sonra
+kontrol; paket ücretsiz; ritim kontrolünde öğrencinin ayarladığı geçme
+yüzdesi değil uygulamanın kendi kuralı; eski beginner öğrenciye tek seferlik
+teklif).
+
+- `trainer/domain/learning_package.dart`: `LearningPackage`, `PackageLevel`,
+  `PackageStep` (practice/check, kararlı id `music-intro.l1.s1` …),
+  `PackageTask` (pitchPair/contour/rhythm + mevcut `MeasuredExercise`
+  cohort'u ve clean ölçütü), `CheckPart` (ölçtüğü beceri + tekrar adımı),
+  `PackageLedger` (attemptId ile idempotent, JSON), saf `PackageCursor`
+  (açık seviye, sıradaki adım, tekrar önerisi, bitiş). Boş paket listelenmez.
+- Seviye 1: s1 `draft-perc-highlow-200`, s2 `draft-perc-highlow-100`,
+  s3 `draft-rhythm-quarters`, s4 `draft-rhythm-eighths`, s5
+  `ladder-rhythm-6`; kontrol = s2 içeriği (yön) + s4 içeriği (vuruş).
+  Seviye 2: s1 `draft-contour-3`, s2 `ladder-rhythm-7`, s3
+  `draft-contour-4`, s4 `ladder-rhythm-8`, s5 `ladder-rhythm-9`; kontrol =
+  `draft-contour-4` + `ladder-rhythm-8`.
+- `domain/perception/melodic_contour.dart` (yeni, taslak): 8 soruluk dengeli
+  kontur turu (3 nota: çıkan/inen; 4 nota: + tepe/çukur), komşu adımlar en az
+  tam ses; `ContourMeasuredExercise` ortak ≥7/8 ölçütü; varsayılan katalogda
+  değil.
+- `application/listen_choice_controller.dart` + `trainer/learn/
+  listen_choice_screen.dart`: TR/EN trainer görünümlü dinle-seç ekranı; yön
+  çiftleri `PitchComparisonOutcome.toResult` ile kaydedilir (PERC-01 cohort'u
+  korunur). Dinlemeden cevap yok; yarıda çıkış kayıt üretmez.
+- `trainer/learn/package_flow.dart`: `PackageHistoryTap` (yalnız paket
+  sayfası defteri yazar), pratik sayfası, kontrol akışı (her bölümün ilk
+  geçerli turu; eksik bölüm = kayıt yok), seviye listesi ("Bu konuyu
+  biliyorum", kilitli seviye tek satır, "Paketi bırak"), paket bitiş ekranı,
+  `PackageHero`, `PackageStartCard`. Ritim adımı `RhythmImitationScreen
+  (patterns: [p])`, merdiven modu ve `onLevelPassed` yok.
+- `TrainerStore`: `packageChoice`, `packageLedgers`, `activePackage`
+  (beginner + ders ilerlemesi yok → otomatik, ilk kayıtta sabitlenir),
+  `packageOfferDue`, `packageInToday`, `packageDoneToday`,
+  `recordPackagePractice`, `recordPackageCheck`, tek seferlik
+  `importPackageHistory` (aynı cohort'un geçerli pratik sonuçları; kontrol
+  asla içe aktarılmaz). `TrainerApp` açılışta geçmişi bir kez okur.
+- `home_shell.dart`: beginner gününde ders adımı paketin sıradaki adımı (id
+  `lesson`, düğme "Başla"); eski beginner'a `_PackageOffer`. `koro_hub.dart`:
+  aktif paket varsa Egzersizler önce `PackageHero`; katalog `KoroHub
+  (freePractice: true)` içinde; paketsiz öğrenciye başlat kartı.
+- Danışman incelemesi sonrası: `startTodaySession` paket gününde paket
+  adımını açar (yerleştirme sonrası eski nota dersine gitmez); tikli Bugün
+  satırı "Bugünkü paket çalışması tamam / Sıradaki: …"; içe aktarılan
+  işaretler `imported` taşır ve günün ders adımını tiklemez; Egzersizler
+  kartına "Bu konuyu biliyorum · kontrole geç".
+- Simülatör (iPhone 17 Pro, iOS 26.5, temiz kurulum, debug): kurulum →
+  nefes atla → yön turu oynandı (ses ve cevap kilidi çalışıyor) → Bugün tikli
+  satır ve "Sıradaki" → Egzersizler aynı adım, seviye listesi, ritim adımı
+  tek desen, kontrol tanıtımı ve yarıda çıkış. Düzeltilen: kontrol etiketi
+  `trCaps` (SESİN), kurulum özetinde paket adı ve paket öğrencisinde ana
+  düğme "İlk çalışmaya başla" (ses aralığı bağlantıya indi), beginner hedef
+  açıklaması; `goal_onboarding_test` buna göre güncellendi. Ritim turu ve
+  kontrolün geçilmesi simülatörde oynanmadı.
+- Testler: `test/trainer/learning_package_test.dart` (36: içerik/kimlik,
+  normal sıra, idempotentlik, geçersiz/ilgisiz sonuç, erken geçiş,
+  Seviye 2'nin erken açılmaması, başarısız kontrol → tekrar → yeniden
+  deneme, eksik kontrol, bitiş, yeniden başlatma, eski kayıt/içe aktarma,
+  otomatik seçimin korunması, beş diğer hedefin rotası, ProPlan
+  anahtarları, Bugün↔Egzersizler senkronu, serbest pratik, seviye listesi,
+  bitiş ekranı, koro öğrencisi, İngilizce, kontur dengesi, 10 dk
+  varsayılanında nefes → paket adımı, yerleştirme sonrası paket adımı,
+  karttaki "Bu konuyu biliyorum").
+- Kontrol: `dart format` temiz, `flutter analyze` temiz, tam test
+  **2185 geçti, 10 skip, 1 düştü**: `online_choir_test` "conductor sets up a
+  choir and gets an invite code" (`invite_qr` yok). Aynı test temiz HEAD'de
+  geçici worktree'de de düşüyor; bu değişiklikle ilgisiz. `dart tool/
+  quality_check.dart` aynı tek test yüzünden başarısız döner.
+- Sınırlar: simülatör/cihazda ses ve dokunma görülmedi; kontur içeriği ve
+  sıralama eğitimci onaysız taslak; Model 1'in "karışık" adımı için
+  oynanabilir karışık egzersiz yok; Bugün'deki "Kaldığın yerden" kartı
+  beceri yolunu göstermeye devam eder; ilk açılışta geçmiş okunamaz ve
+  öğrenci kontrolü yarıda bırakırsa, kontrolün geçerli ilk bölüm sonucu
+  sonraki açılışta pratik olarak içe aktarılabilir (düşük risk); commit yok.
+
 ## 2026-11-22 — DESIGN-31 dört eksen özeti (ADR-047)
 
 Kullanıcı: "Evet, başla"; eksen eşlemesi düzeltmesinden sonra "Şimdi kur,
