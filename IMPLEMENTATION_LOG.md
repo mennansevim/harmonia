@@ -1,6 +1,6 @@
 # Resonia — Uygulama kaydı
 
-## 2026-12-02 — iOS IPA 1.0.44+44 (imzalı; doğrulayıcı minimum OS'ta duruyor)
+## 2026-12-02 — iOS IPA 1.0.44+44
 
 - Kullanıcı: "et ipa", ardından "versiyonu arttır". İlk derleme 1.0.43+43:
   Xcode `manageAppVersionAndBuildNumber` ile numarayı 44 yaptı; kapatılıp
@@ -22,14 +22,14 @@
     2026-12-02'de kabul etti. App Store Connect gizlilik etiketlerinin buna
     göre gözden geçirilmesi gerekir (yapılmadı).
   19 araç testi geçti (başka pakette aynı izinlerin reddi dahil).
-- Açık kalan: doğrulayıcı “embedded Mach-O uygulamadan daha yeni OS istiyor”
-  ile duruyor. Gömülü `Sentry.framework` 49 KB'lık bir taslak; Info.plist ve
-  LC_BUILD_VERSION minimum OS `100.0`. Kaynak: Sentry 9.35.0'ın statik
-  xcframework'ü (Info.plist 100.0, nesneler 15.0); Runner bu çerçeveye
-  bağlanmıyor (Sentry statik bağlı), simülatörde uygulama çalışıyor. Aynı
-  durum 1.0.42 IPA'sında da var. App Store'un bunu reddedip etmediği
-  bilinmiyor; doğrulayıcı kuralı gevşetilmedi. Xcode Organizer “Validate
-  App” ya da TestFlight yüklemesi kullanıcı kararı.
+- Gömülü `Sentry.framework` 49 KB'lık bir taslak; Info.plist ve
+  LC_BUILD_VERSION minimum OS `100.0` (Sentry 9.35.0 statik xcframework'ü;
+  Runner bu çerçeveye bağlanmıyor). Aynı durum 1.0.42 IPA'sında da var.
+  Kullanıcı Xcode Organizer “Validate App” (App Store Connect) çalıştırdı:
+  doğrulama geçti. Bu kanıtla doğrulayıcı yalnız
+  (`Frameworks/Sentry.framework`, `100.0`) çiftini kabul ediyor; başka
+  çerçeve ya da başka sürüm yine reddediliyor. 20 araç testi geçti;
+  `verify_ios_ipa.py` bu IPA için `passed`.
 - Tanımlar: kanal beta, SUPABASE_URL + publishable key (scratchpad, git dışı).
   Upload/TestFlight/cihaz denemesi yok.
 

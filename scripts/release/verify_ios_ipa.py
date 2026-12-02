@@ -159,6 +159,12 @@ EXPECTED_GOOGLE_SIGN_IN_COLLECTED_DATA = [
 ]
 
 
+# Sentry 9.35.0's static xcframework says MinimumOSVersion 100.0; Xcode embeds
+# an empty, unlinked stub with that value. Apple's Validate App passed it for
+# 1.0.44 (44) on 2026-12-02, so only this exact pair is let through.
+SENTRY_STUB_MINIMUM_OS = ("Frameworks/Sentry.framework", "100.0")
+
+
 def verify_all_privacy_manifests(
     archive: zipfile.ZipFile, app_root: str
 ) -> int:
@@ -622,6 +628,8 @@ def verify_ipa(
                 raise VerificationError("Mach-O minimum OS bilgisi eksik")
             if key == "." and _version_tuple(bundle_minimum) != app_minimum:
                 raise VerificationError("ana Mach-O minimum OS plist ile uyusmuyor")
+            if (key, bundle_minimum) == SENTRY_STUB_MINIMUM_OS:
+                continue
             if _version_tuple(bundle_minimum) > app_minimum:
                 raise VerificationError("embedded Mach-O uygulamadan daha yeni OS istiyor")
 

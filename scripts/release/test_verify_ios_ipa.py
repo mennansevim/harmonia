@@ -405,6 +405,52 @@ class VerifyIosIpaTest(unittest.TestCase):
                 signature_verifier=lambda *_: incompatible,
             )
 
+    def test_allows_only_sentrys_exact_stub_minimum_os(self):
+        self._write_ipa()
+        stub = self._signature()
+        stub["architectures"] = {
+            ".": ["arm64"],
+            "Frameworks/Sentry.framework": ["arm64"],
+        }
+        stub["platforms"] = {
+            ".": {"platform": "IOS", "minimumOS": "15.0"},
+            "Frameworks/Sentry.framework": {"platform": "IOS", "minimumOS": "100.0"},
+        }
+        self.assertEqual(
+            MODULE.verify_ipa(
+                self.ipa,
+                expected_app_id="com.mennansevim.vocalart",
+                expected_name="Vocalart",
+                expected_version="1.0.0",
+                expected_build="2",
+                expected_team_id="L3Z9U2B39K",
+                provision_decoder=lambda _: self._profile(),
+                signature_verifier=lambda *_: stub,
+            )["status"],
+            "passed",
+        )
+        for key, minimum in (
+            ("Frameworks/Sentry.framework", "16.0"),
+            ("Frameworks/Other.framework", "100.0"),
+        ):
+            other = self._signature()
+            other["architectures"] = {".": ["arm64"], key: ["arm64"]}
+            other["platforms"] = {
+                ".": {"platform": "IOS", "minimumOS": "15.0"},
+                key: {"platform": "IOS", "minimumOS": minimum},
+            }
+            with self.assertRaisesRegex(MODULE.VerificationError, "daha yeni OS"):
+                MODULE.verify_ipa(
+                    self.ipa,
+                    expected_app_id="com.mennansevim.vocalart",
+                    expected_name="Vocalart",
+                    expected_version="1.0.0",
+                    expected_build="2",
+                    expected_team_id="L3Z9U2B39K",
+                    provision_decoder=lambda _: self._profile(),
+                    signature_verifier=lambda *_: other,
+                )
+
     def test_rejects_missing_or_tracking_privacy_manifest(self):
         self._write_ipa(privacy_manifest=None)
         with self.assertRaisesRegex(MODULE.VerificationError, "PrivacyInfo"):
