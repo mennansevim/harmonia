@@ -364,6 +364,45 @@ class VerifyIosIpaTest(unittest.TestCase):
                 signature_verifier=lambda *_: self._signature(),
             )
 
+    def _manifest_zip(self, extra):
+        """In-memory archive: the app manifest plus [extra] {path: dict}."""
+        path = Path(self.temp.name) / "manifests.zip"
+        with zipfile.ZipFile(path, "w") as z:
+            z.writestr(
+                "Payload/Runner.app/PrivacyInfo.xcprivacy",
+                plistlib.dumps(self._privacy_manifest()),
+            )
+            for name, manifest in extra.items():
+                z.writestr(name, plistlib.dumps(manifest))
+        return zipfile.ZipFile(path)
+
+    def test_sentry_manifest_is_the_only_declared_collector(self):
+        sentry = {
+            # Sentry's real manifest omits the tracking keys.
+            "NSPrivacyCollectedDataTypes": MODULE.SENTRY_COLLECTED_DATA,
+            "NSPrivacyAccessedAPITypes": [],
+        }
+        sentry_path = (
+            "Payload/Runner.app/Frameworks/Sentry.framework/PrivacyInfo.xcprivacy"
+        )
+        with self._manifest_zip({sentry_path: sentry}) as z:
+            self.assertEqual(
+                MODULE.verify_all_privacy_manifests(z, "Payload/Runner.app"), 2
+            )
+        # Sentry declaring more than its known list is refused.
+        more = sentry | {
+            "NSPrivacyCollectedDataTypes": MODULE.SENTRY_COLLECTED_DATA
+            + [MODULE._collected("EmailAddress")]
+        }
+        with self._manifest_zip({sentry_path: more}) as z:
+            with self.assertRaisesRegex(MODULE.VerificationError, "veri topluyor"):
+                MODULE.verify_all_privacy_manifests(z, "Payload/Runner.app")
+        # Another plugin may neither collect nor omit the tracking keys.
+        other = "Payload/Runner.app/Frameworks/Other.framework/PrivacyInfo.xcprivacy"
+        with self._manifest_zip({other: sentry}) as z:
+            with self.assertRaisesRegex(MODULE.VerificationError, "tracking"):
+                MODULE.verify_all_privacy_manifests(z, "Payload/Runner.app")
+
     def test_rejects_collected_data_or_wrong_required_reason(self):
         collected = self._privacy_manifest() | {
             "NSPrivacyCollectedDataTypes": [

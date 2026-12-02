@@ -1,5 +1,18 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-02 — verify_ios_ipa.py Sentry gizlilik beyanı
+
+Kullanıcı: "Betiği beyana uydur".
+
+- `_collected(kind, linked=True)`; `EXPECTED_COLLECTED_DATA` başına
+  bağlantısız CrashData; `SENTRY_COLLECTED_DATA` (CrashData, PerformanceData,
+  OtherDiagnosticData, bağlantısız) yalnız `.../Sentry.framework/PrivacyInfo
+  .xcprivacy` için; Sentry'de eksik tracking anahtarı = false/[].
+- `test_verify_ios_ipa.py`: Sentry kabul, fazladan tür ret, başka eklentide
+  eksik tracking ret. 17 test geçti.
+- 1.0.44 IPA'sı: gizlilik geçti; sonraki kural düştü — Sentry.framework
+  minos/MinimumOSVersion 100.0 (1.0.42'de de). Düzeltilmedi.
+
 ## 2026-12-02 — iOS IPA 1.0.44+44
 
 Kaynak `3323c05`. Tam kapı 2424 + 10 skip geçti. `flutter build ipa

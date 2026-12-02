@@ -25,10 +25,10 @@ FILE_TIMESTAMP_API = "NSPrivacyAccessedAPICategoryFileTimestamp"
 FILE_TIMESTAMP_REASON = "C617.1"
 
 
-def _collected(kind: str) -> dict:
+def _collected(kind: str, linked: bool = True) -> dict:
     return {
         "NSPrivacyCollectedDataType": f"NSPrivacyCollectedDataType{kind}",
-        "NSPrivacyCollectedDataTypeLinked": True,
+        "NSPrivacyCollectedDataTypeLinked": linked,
         "NSPrivacyCollectedDataTypeTracking": False,
         "NSPrivacyCollectedDataTypePurposes": [
             "NSPrivacyCollectedDataTypePurposeAppFunctionality"
@@ -37,10 +37,20 @@ def _collected(kind: str) -> dict:
 
 
 # The online choir (ADR-041) keeps these on the server, linked to the
-# account, for app functionality only. Plugins still declare nothing.
-EXPECTED_COLLECTED_DATA = [
+# account, for app functionality only. Crash reports (Sentry, cf39ff8) are
+# declared by the app too, not linked to the account. Order as in
+# ios/Runner/PrivacyInfo.xcprivacy.
+EXPECTED_COLLECTED_DATA = [_collected("CrashData", linked=False)] + [
     _collected(kind)
     for kind in ("EmailAddress", "Name", "UserID", "AudioData", "OtherUserContent")
+]
+
+# Sentry's own bundled manifest: crash, performance and other diagnostic
+# data, not linked, no tracking. Every other plugin still declares nothing.
+SENTRY_MANIFEST_SUFFIX = "/Frameworks/Sentry.framework/PrivacyInfo.xcprivacy"
+SENTRY_COLLECTED_DATA = [
+    _collected(kind, linked=False)
+    for kind in ("CrashData", "PerformanceData", "OtherDiagnosticData")
 ]
 MICROPHONE_DESCRIPTIONS = {
     "en": (
@@ -144,11 +154,22 @@ def verify_all_privacy_manifests(
             raise VerificationError("paketlenmis privacy manifest okunamadi") from error
         if not isinstance(manifest, dict):
             raise VerificationError("paketlenmis privacy manifest sozluk degil")
-        if manifest.get("NSPrivacyTracking") is not False:
+        # Sentry's manifest omits the tracking keys; absent means no
+        # tracking in Apple's format. Only that bundle may leave them out.
+        sentry = path.endswith(SENTRY_MANIFEST_SUFFIX)
+        tracking = manifest.get("NSPrivacyTracking", False if sentry else None)
+        domains = manifest.get("NSPrivacyTrackingDomains", [] if sentry else None)
+        if tracking is not False:
             raise VerificationError("paketlenmis privacy manifest tracking iceriyor")
-        if manifest.get("NSPrivacyTrackingDomains") != []:
+        if domains != []:
             raise VerificationError("paketlenmis privacy manifest tracking domain iceriyor")
-        expected = EXPECTED_COLLECTED_DATA if path == root_path else []
+        expected = (
+            EXPECTED_COLLECTED_DATA
+            if path == root_path
+            else SENTRY_COLLECTED_DATA
+            if path.endswith(SENTRY_MANIFEST_SUFFIX)
+            else []
+        )
         if manifest.get("NSPrivacyCollectedDataTypes") != expected:
             raise VerificationError("paketlenmis privacy manifest veri topluyor")
         accessed = manifest.get("NSPrivacyAccessedAPITypes", [])

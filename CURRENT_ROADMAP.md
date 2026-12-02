@@ -1,5 +1,18 @@
 # Resonia — Current Roadmap
 
+**2026-12-02 — IPA doğrulama betiği Sentry beyanına uyduruldu:** Kullanıcı
+kararı ("Betiği beyana uydur"). `verify_ios_ipa.py`: uygulama manifesti
+beklentisi = bağlantısız CrashData + mevcut 5 tür (sırası
+`ios/Runner/PrivacyInfo.xcprivacy` ile aynı); yalnız
+`Sentry.framework` manifesti CrashData/PerformanceData/OtherDiagnosticData
+(bağlantısız) beyan edebilir ve tracking anahtarlarını atlayabilir (Apple'da
+yok = takip yok). Diğer tüm eklentiler hâlâ veri toplamaz ve `NSPrivacyTracking
+= false` beyan etmek zorunda. Betik testi 17/17. 1.0.44 IPA'sında gizlilik
+kontrolleri geçti; **betik yine başarısız:** `Sentry.framework` `minos 100.0`
+(Info.plist MinimumOSVersion 100.0) ile paketlenmiş, uygulama 15.0. 1.0.42
+IPA'sında da aynı. App Store'da geçersiz paket olarak reddedilme riski var;
+düzeltilmedi, kullanıcı kararı bekliyor.
+
 **2026-12-02 — iOS IPA 1.0.44+44 (orbs + paket birleşik):** Kaynak `3323c05`
 (orbs işleri + Müziğe Başlangıç + mod anahtarı Ayarlar'da). Derleme öncesi
 tam kapı 2424 + 10 skip, 0 düşen. Tanımlar 1.0.42 `Generated.xcconfig`'inden
