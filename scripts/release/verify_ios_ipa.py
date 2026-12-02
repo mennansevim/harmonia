@@ -38,7 +38,10 @@ def _collected(kind: str) -> dict:
 
 # The online choir (ADR-041) keeps these on the server, linked to the
 # account, for app functionality only. Plugins still declare nothing.
+# Sentry crash reports (unlinked, no user id) lead the list since 2026-11-22.
 EXPECTED_COLLECTED_DATA = [
+    {**_collected("CrashData"), "NSPrivacyCollectedDataTypeLinked": False},
+] + [
     _collected(kind)
     for kind in ("EmailAddress", "Name", "UserID", "AudioData", "OtherUserContent")
 ]

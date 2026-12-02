@@ -1,5 +1,30 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-02 — iOS IPA 1.0.44+44 (arşiv hazır, dışa aktarma bekliyor)
+
+- Kullanıcı: "et ipa", ardından "versiyonu arttır". İlk derleme 1.0.43+43:
+  Xcode `manageAppVersionAndBuildNumber` ile numarayı 44 yaptı; kapatılıp
+  yeniden derlendi (44.463.043 byte, imza geçti). Kullanıcı isteğiyle sürüm
+  1.0.44+44'e çıkarıldı; arşiv `build/ios/archive/Runner.xcarchive` (44)
+  üretildi ama dışa aktarma “No Accounts / iOS Distribution yok” ile durdu:
+  Xcode'da Apple hesabı yok. Hesap eklenince aynı arşivden export yapılacak.
+- `verify_ios_ipa.py` gizlilik beyanı kontrolü 2026-11-22'den beri eskiydi
+  (Sentry CrashData, bağlantısız, beyanda var ama beklenende yoktu). Beklenen
+  liste gerçek beyana göre güncellendi; 16 araç testi geçti. Google giriş
+  paketi kendi gizlilik beyanıyla bu kontrolü bozmuyor.
+- Tanımlar: kanal beta, SUPABASE_URL + publishable key (scratchpad, git dışı).
+  Upload/TestFlight/cihaz denemesi yok.
+
+## 2026-12-02 — Alkış pilotu deneme günlüğü
+
+- Yerel CSV aracı yönerge bazında mevcut kural kabul oranlarını, normal
+  denemelerde tempo dağılımını ve %5/%10/%15 aşımını raporlar. Eksik oran
+  sıfıra çevrilmez. 20 denemeden az gözlenen koşullar sayılır; gözlenmeyen
+  koşullar doğrulanmış sayılmaz.
+- Sentetik günlük testleri fiziksel alkış veya yanlış tetikleme kanıtı
+  değildir; eşik, puan ve dedektör değişmedi.
+- 21 hedefli test, sentetik CLI denemesi, format ve statik analiz geçti.
+
 ## 2026-12-02 — LOGIN-05 Google girişi geliştirici hesabının projesine taşındı
 
 - Google Cloud (mennansevim@gmail.com, proje `vocalart`): Auth Platform
