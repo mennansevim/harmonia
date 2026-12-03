@@ -1,5 +1,18 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-04 · 1.0.51 (51) TestFlight'a yüklendi (PKG-03 dahil)
+
+- Kullanıcı "main'e merge et, ipa oluştur" ve "TestFlight'a yükle" dedi.
+  `uygulama-paketi-orbs` main'e ileri sarıldı (`040c000`, push yok).
+  IPA `040c000` üzerinden geçici worktree'de derlendi; dart define'lar
+  (beta kanalı, Supabase URL/publishable key) geçici JSON'dan, sonra silindi.
+- SHA-256 `173c169ef0afb724aa65d1180a825bba64df332d4993c48a8ce2568f43f3b6cf`
+  (44601162 bayt), `verify_ios_ipa.py` passed; kopyası
+  `build/ios/ipa-1.0.51+51/`.
+- `xcodebuild -exportArchive` (`destination=upload`) 01:13'te "Upload
+  succeeded"; App Store Connect'te işleniyor.
+- Sınır: cihazda kurulup denenmedi; dış test incelemesi gönderilmedi; push yok.
+
 ## 2026-12-04 · PKG-03: paket herkesin günlük dersi
 
 - Kullanıcı ekranda seviyeler yerine normal ses eğitimi adımını gördü;

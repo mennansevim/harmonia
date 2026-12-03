@@ -1,5 +1,9 @@
 # Resonia — Current Roadmap
 
+**2026-12-04 — 1.0.51 (51) TestFlight'a yüklendi (PKG-03 dahil):** Kaynak
+`040c000`, main ileri sarıldı. **Açık:** işlenme sonrası cihaz denemesi,
+dış test incelemesi, push.
+
 **2026-12-04 — PKG-03 paket herkese:** Kullanıcı kararı:
 "Müziğe Başlangıç" hedef/seviye fark etmeksizin herkesin günlük dersi; yalnız
 paketten çıkan (`packageChoice = none`) normal derse döner. Teklif kartı ve
