@@ -14,6 +14,7 @@ abstract final class Ic {
   static const IconData arrowRight = TablerIcons.arrow_right;
   static const IconData arrowUpDown = TablerIcons.arrows_up_down;
   static const IconData arrowUpRight = TablerIcons.arrow_up_right;
+  static const IconData arrowDownRight = TablerIcons.arrow_down_right;
   static const IconData arrowUpToLine = TablerIcons.arrow_bar_to_up;
   static const IconData audioLines = TablerIcons.wave_sine;
   static const IconData award = TablerIcons.award;
@@ -41,6 +42,7 @@ abstract final class Ic {
   static const IconData circlePlay = TablerIcons.player_play_filled;
   static const IconData circlePlus = TablerIcons.circle_plus;
   static const IconData circleStop = TablerIcons.player_stop;
+  static const IconData circleX = TablerIcons.circle_x;
   static const IconData circleXFilled = TablerIcons.circle_x_filled;
   static const IconData clipboardCheck = TablerIcons.clipboard_check;
   static const IconData clipboardList = TablerIcons.clipboard_list;
@@ -133,6 +135,7 @@ abstract final class Ic {
   static const IconData trash2 = TablerIcons.trash;
   static const IconData trashX = TablerIcons.trash_x;
   static const IconData trendingUp = TablerIcons.trending_up;
+  static const IconData trendingDown = TablerIcons.trending_down;
   static const IconData triangleAlert = TablerIcons.alert_triangle;
   static const IconData trophy = TablerIcons.trophy;
   static const IconData undo = TablerIcons.arrow_back_up;

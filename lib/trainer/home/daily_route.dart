@@ -45,8 +45,8 @@ extension PracticeGoalInfo on PracticeGoal {
 
   String get subtitle => switch (this) {
     PracticeGoal.beginner => tr(
-      'Nota adlarıyla başla; ön bilgi gerekmez',
-      'Start with note names; no prior knowledge needed',
+      'Sesin yönü ve temel vuruşla başla; ön bilgi gerekmez',
+      'Start with pitch direction and the beat; no prior knowledge needed',
     ),
     PracticeGoal.ear => tr(
       'Aralık, akor ve dizileri kulaktan tanı',

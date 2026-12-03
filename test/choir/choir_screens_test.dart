@@ -473,7 +473,12 @@ void main() {
       await tester.pump();
       expect(find.byKey(const Key('tab_koro')), findsNothing);
       expect(find.byKey(const Key('tab_2')), findsOneWidget);
-      expect(find.byKey(const Key('mode_choir')), findsOneWidget);
+      // The switch is in Settings now, not on top of Today.
+      expect(find.byKey(const Key('mode_choir')), findsNothing);
+      await tester.tap(
+        find.byKey(const Key('open_settings')).hitTestable().first,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('mode_choir')));
       await tester.pumpAndSettle();
       expect(t.appMode, 'choir');

@@ -184,12 +184,15 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
                     ],
                   ),
                   chips: [
-                    ExerciseChip(
-                      tr(
-                        'Seviye ${index + 1}/${patterns.length}',
-                        'Level ${index + 1}/${patterns.length}',
+                    // One pattern (a package step): no "level 1/1" and no
+                    // picker; the step title says what it is.
+                    if (patterns.length > 1)
+                      ExerciseChip(
+                        tr(
+                          'Seviye ${index + 1}/${patterns.length}',
+                          'Level ${index + 1}/${patterns.length}',
+                        ),
                       ),
-                    ),
                     if (c.pattern.review !=
                         ContentReviewStatus.educatorApproved)
                       ExerciseChip(
@@ -220,27 +223,28 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Center(
-                          child: LevelPicker(
-                            keyPrefix: 'rhythm',
-                            choices: [
-                              for (final p in patterns)
-                                LevelChoice(
-                                  id: p.exercise.exercise.id,
-                                  title: p.title,
-                                  subtitle: p.description,
-                                ),
-                            ],
-                            selectedId: c.pattern.exercise.exercise.id,
-                            onSelected: selectable
-                                ? (id) => c.selectPattern(
-                                    patterns.firstWhere(
-                                      (p) => p.exercise.exercise.id == id,
-                                    ),
-                                  )
-                                : null,
+                        if (patterns.length > 1)
+                          Center(
+                            child: LevelPicker(
+                              keyPrefix: 'rhythm',
+                              choices: [
+                                for (final p in patterns)
+                                  LevelChoice(
+                                    id: p.exercise.exercise.id,
+                                    title: p.title,
+                                    subtitle: p.description,
+                                  ),
+                              ],
+                              selectedId: c.pattern.exercise.exercise.id,
+                              onSelected: selectable
+                                  ? (id) => c.selectPattern(
+                                      patterns.firstWhere(
+                                        (p) => p.exercise.exercise.id == id,
+                                      ),
+                                    )
+                                  : null,
+                            ),
                           ),
-                        ),
                         const SizedBox(height: 12),
                         // The stage: tempo line, then the two-lane track.
                         AppCard(
@@ -257,8 +261,10 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
                                   Expanded(
                                     child: Text(
                                       tr(
-                                        '${c.expectedTaps} vuruş, ${protocol.tempoBpm.round()} BPM',
-                                        '${c.expectedTaps} beats, ${protocol.tempoBpm.round()} BPM',
+                                        // Tempo in words; BPM is jargon
+                                        // for a beginner (UX benchmark).
+                                        '${c.expectedTaps} vuruş · ${_tempoWord(protocol.tempoBpm)}',
+                                        '${c.expectedTaps} beats · ${_tempoWord(protocol.tempoBpm)}',
                                       ),
                                       style: TT.title.copyWith(
                                         fontSize: 13.5,
@@ -1463,3 +1469,10 @@ List<Widget> _divided(List<Widget> rows) => [
     rows[i],
   ],
 ];
+
+/// A tempo a beginner can read: slow / medium / fast.
+String _tempoWord(double bpm) => bpm <= 84
+    ? tr('yavaş tempo', 'slow tempo')
+    : bpm <= 112
+    ? tr('orta tempo', 'medium tempo')
+    : tr('hızlı tempo', 'fast tempo');

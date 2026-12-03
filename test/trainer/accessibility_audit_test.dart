@@ -139,6 +139,7 @@ void main() {
             ('tab_1', 'ses'),
             ('tab_2', 'ilerleme'),
             ('tab_0', 'bugun-geri'),
+            ('open_settings', 'ayarlar-mod'),
             ('mode_choir', 'koro'),
             ('mode_voice', 'ses-modu'),
             ('open_settings', 'ayarlar'),

@@ -1,0 +1,298 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+
+import '../domain/audio/audio_capture.dart';
+import '../domain/models/exercise_result.dart';
+import '../domain/perception/melodic_contour.dart';
+import '../domain/perception/pitch_comparison.dart';
+import '../infrastructure/audio/click_track.dart';
+import 'result_history.dart';
+
+/// One generated round of a "listen, then pick an answer" perception task.
+/// The answers are option indexes; results go through the task's own
+/// outcome type, so they land in the same cohort as before.
+abstract interface class ListenChoiceRound {
+  int get length;
+  int correctOf(int item);
+  List<int> wavOf(int item);
+
+  /// The item's tones in Hz, in order (drawn as its shape after answering).
+  List<double> notesOf(int item);
+  ExerciseResult toResult(
+    List<int?> answers,
+    List<int> plays, {
+    required String sessionId,
+    required DateTime createdAt,
+  });
+}
+
+/// PERC-01 pairs: option 0 = the second tone is higher ("got higher",
+/// İnceldi), option 1 = it is lower ("got lower", Kalınlaştı). Results are PitchComparisonOutcome
+/// results, so [PitchComparisonMeasuredExercise] finds them.
+class PitchPairRound implements ListenChoiceRound {
+  PitchPairRound(PitchComparisonLevel level, Random rng)
+    : round = PitchComparisonRound.generate(level, rng);
+  final PitchComparisonRound round;
+
+  @override
+  int get length => round.items.length;
+  @override
+  int correctOf(int item) =>
+      round.items[item].correct == PitchAnswer.second ? 0 : 1;
+  @override
+  List<int> wavOf(int item) {
+    final i = round.items[item];
+    return renderTonePair(i.firstHz, i.secondHz).encode();
+  }
+
+  @override
+  List<double> notesOf(int item) => [
+    round.items[item].firstHz,
+    round.items[item].secondHz,
+  ];
+
+  @override
+  ExerciseResult toResult(
+    List<int?> answers,
+    List<int> plays, {
+    required String sessionId,
+    required DateTime createdAt,
+  }) => PitchComparisonOutcome(
+    round: round,
+    answers: [
+      for (final a in answers)
+        a == null ? null : (a == 0 ? PitchAnswer.second : PitchAnswer.first),
+    ],
+    plays: plays,
+  ).toResult(sessionId: sessionId, createdAt: createdAt);
+}
+
+/// PKG-01 motif shapes: options are [ContourLevel.shapes] in order.
+class ContourChoiceRound implements ListenChoiceRound {
+  ContourChoiceRound(ContourLevel level, Random rng)
+    : round = ContourRound.generate(level, rng);
+  final ContourRound round;
+
+  @override
+  int get length => round.items.length;
+  @override
+  int correctOf(int item) =>
+      round.level.shapes.indexOf(round.items[item].shape);
+  @override
+  List<double> notesOf(int item) => round.items[item].hz;
+
+  @override
+  List<int> wavOf(int item) => renderToneSequence([
+    for (final hz in round.items[item].hz) (hz, 0.45),
+  ], gapsAfter: List.filled(round.items[item].hz.length, 0.12)).encode();
+
+  @override
+  ExerciseResult toResult(
+    List<int?> answers,
+    List<int> plays, {
+    required String sessionId,
+    required DateTime createdAt,
+  }) => ContourOutcome(
+    round: round,
+    answers: [
+      for (final a in answers) a == null ? null : round.level.shapes[a],
+    ],
+    plays: plays,
+  ).toResult(sessionId: sessionId, createdAt: createdAt);
+}
+
+enum ListenChoicePhase { idle, playing, answering, feedback, finished, closed }
+
+/// One round: play → answer → feedback → next; recorded once at the end.
+/// Answers open only after the item has been heard once. Leaving early
+/// records nothing (no success, no failure).
+class ListenChoiceController extends ChangeNotifier {
+  ListenChoiceController({
+    required this.player,
+    required this.newRound,
+    this.history,
+    Random? random,
+    DateTime Function()? clock,
+    String Function()? newAttemptId,
+  }) : _random = random ?? Random(),
+       _now = clock ?? DateTime.now,
+       _newAttemptId = newAttemptId ?? _randomId {
+    _start();
+  }
+
+  static String _randomId() =>
+      '${DateTime.now().microsecondsSinceEpoch}-'
+      '${Random.secure().nextInt(1 << 32).toRadixString(16)}';
+
+  final ReferenceClipPlayer player;
+  final ListenChoiceRound Function(Random rng) newRound;
+  final ResultHistoryRepository? history;
+  final Random _random;
+  final DateTime Function() _now;
+  final String Function() _newAttemptId;
+
+  late ListenChoiceRound round;
+  late List<int?> answers;
+  late List<int> plays;
+  int index = 0;
+  ListenChoicePhase phase = ListenChoicePhase.idle;
+  bool _heard = false;
+  bool playbackFailed = false;
+  int _epoch = 0;
+
+  /// Length of the sound started last (the listen ring fills over it).
+  Duration lastSoundLength = Duration.zero;
+
+  /// 16-bit mono WAV at 48 kHz, as `Pcm16Wav.encode` writes it.
+  static Duration _lengthOf(List<int> wav) => Duration(
+    microseconds: ((wav.length - 44).clamp(0, 1 << 30) / 96000 * 1e6).round(),
+  );
+
+  /// The finished round's result and what the history did with it.
+  ExerciseResult? result;
+  RecordOutcome? recordOutcome;
+  bool historyFailed = false;
+
+  bool get _closed => phase == ListenChoicePhase.closed;
+  bool get canPlay =>
+      !extraPlaying &&
+      (phase == ListenChoicePhase.idle || phase == ListenChoicePhase.answering);
+  bool get canAnswer =>
+      !extraPlaying && phase == ListenChoicePhase.answering && _heard;
+  int get correctCount => [
+    for (var i = 0; i < answers.length; i++)
+      if (answers[i] == round.correctOf(i)) i,
+  ].length;
+  bool get lastCorrect => answers[index] == round.correctOf(index);
+
+  void _set(ListenChoicePhase next) {
+    if (_closed) return;
+    phase = next;
+    notifyListeners();
+  }
+
+  void _start() {
+    round = newRound(_random);
+    answers = List.filled(round.length, null);
+    plays = List.filled(round.length, 0);
+    index = 0;
+    _heard = false;
+    result = null;
+    recordOutcome = null;
+    historyFailed = false;
+    playbackFailed = false;
+  }
+
+  /// A fresh round after a finished one.
+  void restart() {
+    if (phase != ListenChoicePhase.finished) return;
+    ++_epoch;
+    _start();
+    _set(ListenChoicePhase.idle);
+  }
+
+  Future<void> play() async {
+    if (!canPlay) return;
+    final epoch = ++_epoch;
+    plays[index]++;
+    playbackFailed = false;
+    _set(ListenChoicePhase.playing);
+    try {
+      final wav = round.wavOf(index);
+      lastSoundLength = _lengthOf(wav);
+      final handle = await player.playWav(wav);
+      if (epoch != _epoch || _closed) return;
+      await handle.completed;
+    } catch (_) {
+      if (epoch != _epoch || _closed) return;
+      playbackFailed = true;
+    }
+    if (epoch != _epoch || _closed) return;
+    if (!playbackFailed) _heard = true;
+    _set(_heard ? ListenChoicePhase.answering : ListenChoicePhase.idle);
+  }
+
+  /// Busy with a sound that is not a counted listen (an example, or the
+  /// item again after answering).
+  bool extraPlaying = false;
+
+  /// Plays the answered item once more. Not counted as a listen and not
+  /// part of the result: the answer is already given.
+  Future<void> replayAfterAnswer() =>
+      phase == ListenChoicePhase.feedback ? _extra(round.wavOf(index)) : _done;
+
+  /// Plays an unscored example before answering (the "listen first"
+  /// panel). Not counted and never in the result.
+  Future<void> playExample(List<int> wav) =>
+      phase == ListenChoicePhase.idle || phase == ListenChoicePhase.answering
+      ? _extra(wav)
+      : _done;
+
+  static final Future<void> _done = Future<void>.value();
+
+  Future<void> _extra(List<int> wav) async {
+    if (extraPlaying || _closed) return;
+    extraPlaying = true;
+    lastSoundLength = _lengthOf(wav);
+    notifyListeners();
+    try {
+      final handle = await player.playWav(wav);
+      await handle.completed;
+    } catch (_) {
+      // An extra listen failing changes nothing in the round.
+    }
+    if (_closed) return;
+    extraPlaying = false;
+    notifyListeners();
+  }
+
+  void answer(int option) {
+    if (!canAnswer) return;
+    answers[index] = option;
+    _set(ListenChoicePhase.feedback);
+  }
+
+  Future<void> next() async {
+    if (phase != ListenChoicePhase.feedback) return;
+    if (index < round.length - 1) {
+      index++;
+      _heard = false;
+      _set(ListenChoicePhase.idle);
+      return;
+    }
+    final epoch = ++_epoch;
+    final id = _newAttemptId();
+    final r = round.toResult(
+      answers,
+      plays,
+      sessionId: id,
+      createdAt: _now().toUtc(),
+    );
+    result = r;
+    _set(ListenChoicePhase.finished);
+    final store = history;
+    if (store == null) return;
+    try {
+      final saved = await store.record(
+        ResultHistoryEntry(attemptId: id, result: r),
+      );
+      if (epoch != _epoch || _closed) return;
+      recordOutcome = saved;
+    } catch (_) {
+      if (epoch != _epoch || _closed) return;
+      historyFailed = true;
+    }
+    notifyListeners();
+  }
+
+  /// Leaves the round: stops sound; an unfinished round records nothing.
+  Future<void> close() async {
+    ++_epoch;
+    phase = ListenChoicePhase.closed;
+    try {
+      await player.stop();
+    } catch (_) {}
+  }
+}

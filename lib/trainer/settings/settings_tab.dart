@@ -272,6 +272,11 @@ class SettingsTab extends StatelessWidget {
                     ],
                   ),
                 ),
+                // The voice/choir switch moved here from the top of Today.
+                if (ChoirScope.maybeOf(context) != null) ...[
+                  _Caption(tr('UYGULAMA MODU', 'APP MODE')),
+                  _ModeSwitch(store: store, pushed: pushed),
+                ],
                 _Caption(tr('SES', 'VOICE')),
                 _Group([
                   _Item(
@@ -1104,4 +1109,78 @@ class _Toggle extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// "Ses eğitimi / Koro": which app the learner is in. Switching from the
+/// pushed Settings page goes straight back to the switched home.
+class _ModeSwitch extends StatelessWidget {
+  const _ModeSwitch({required this.store, required this.pushed});
+  final TrainerStore store;
+  final bool pushed;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget segment(String mode, String label, IconData icon) {
+      final on = (mode == 'choir') == (store.appMode == 'choir');
+      return Expanded(
+        child: Semantics(
+          selected: on,
+          button: true,
+          label: label,
+          excludeSemantics: true,
+          child: Material(
+            color: on ? TC.sun : TC.card,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: BorderSide(color: on ? TC.sun : TC.line),
+            ),
+            child: InkWell(
+              key: Key('mode_$mode'),
+              borderRadius: BorderRadius.circular(14),
+              onTap: () {
+                tapHaptic(context);
+                if (store.appMode != mode) {
+                  store.appMode = mode;
+                  store.save();
+                }
+                if (pushed) Navigator.of(context).maybePop();
+              },
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(icon, size: 18, color: on ? TC.onSun : TC.muted),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          label,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: on ? TC.onSun : TC.ink,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      key: const Key('settings_mode'),
+      children: [
+        segment('voice', tr('Ses eğitimi', 'Voice training'), Ic.mic),
+        const SizedBox(width: 10),
+        segment('choir', tr('Koro', 'Choir'), Ic.users),
+      ],
+    );
+  }
 }

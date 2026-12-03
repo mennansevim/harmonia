@@ -527,7 +527,16 @@ class _Header extends StatelessWidget {
             children: [
               Text(trCaps(eyebrow), style: TT.crumb),
               const SizedBox(height: 6),
-              Semantics(header: true, child: Text(title, style: TT.h1)),
+              // One line, shrunk to fit: at large text sizes a long title
+              // ("Egzersizler") must not break inside the word.
+              Semantics(
+                header: true,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(title, maxLines: 1, style: TT.h1),
+                ),
+              ),
               if (subtitle.isNotEmpty) ...[
                 const SizedBox(height: 4),
                 Text(subtitle, style: TT.small),

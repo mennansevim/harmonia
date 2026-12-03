@@ -1,5 +1,16 @@
 # Resonia — Current Roadmap
 
+**2026-12-03 — Paket dalı `uygulama-paketi-orbs`'a birleşti (1.0.46+46):**
+Kullanıcı "birleştir" dedi. `claude/music-intro-package-64268f` (`2f99f8d`:
+Müziğe Başlangıç, mod anahtarı Ayarlar'da, Sentry stub'ını derlemeden çıkarma)
+Google ile giriş penceresiyle aynı dalda. Sentry için paket dalının çözümü
+tutuldu; `minos 100.0` istisnası ve testi doğrulama betiğinden kalktı,
+GoogleSignIn beyanı korundu. Kalite kapısı **2428 + 10 skip, 0 düşen**;
+doğrulama betiği testi 18/18. **Açık:** birleşik kaynaktan iOS derlemesi/IPA
+alınmadı (iki Sentry/Google beyanı gerçek pakette birlikte doğrulanmadı),
+simülatör ve cihaz denemesi yok. Paket klasöründeki commit'siz 9 dosya
+birleşmeye girmedi. Push yok.
+
 **2026-12-02 — LOGIN-05 Google girişi koro hesabından ayrıldı:** Kullanıcı
 kararı: Vocalart'ın Google girişi koro hesabıyla ilişkili olmamalı, geliştirici
 hesabına (mennansevim@gmail.com) bağlı olmalı. Bu hesapta yeni Google Cloud
@@ -74,6 +85,154 @@ mesajı çıkıyor.
 sayısını ve eksik etiketleri WAV açmadan listeler. Bu envanter, kayıt
 bütünlüğü veya pilot kabulü değildir.
 
+**2026-12-02 — Sentry iOS 100 düzeltmesi + IPA 1.0.45+45:** Neden:
+`sentry_flutter` SPM ile `Sentry-Static` (statik) bağlanıyor, ama Xcode
+xcframework'ün `Sentry.framework` kabuğunu da gömüyordu (49 KB, yalnız
+libSystem'e bağlı, kod yok; `MinimumOSVersion`/`minos` 100.0 — Sentry'nin
+statik dağıtımının bilinçli işareti). Hiçbir ikili ona bağlanmıyor. Çözüm:
+Runner'a "Drop Sentry Static Stub" derleme adımı (yalnız hiçbir ikili
+`Sentry.framework/Sentry`'ye bağlanmıyorsa kabuğu siler). Sentry'nin beyanları
+uygulama manifestine taşındı: Performance + OtherDiagnostic (bağlantısız) ve
+UserDefaults CA92.1 / SystemBootTime 35F9.1; doğrulama betiği buna göre
+güncellendi (17 test). **`verify_ios_ipa.py` geçti:** 1.0.45 (45), minimumOS
+15.0, Apple Distribution L3Z9U2B39K; 43859960 byte, SHA-256 `b705676b…6d6f`.
+Simülatör derlemesi kabuksuz açıldı. **Açık:** Sentry çökme raporlarının
+gerçek cihazda gittiği doğrulanmadı (DSN tanımı bu derlemede yok); upload yok.
+
+**2026-12-02 — IPA doğrulama betiği Sentry beyanına uyduruldu:** Kullanıcı
+kararı ("Betiği beyana uydur"). `verify_ios_ipa.py`: uygulama manifesti
+beklentisi = bağlantısız CrashData + mevcut 5 tür (sırası
+`ios/Runner/PrivacyInfo.xcprivacy` ile aynı); yalnız
+`Sentry.framework` manifesti CrashData/PerformanceData/OtherDiagnosticData
+(bağlantısız) beyan edebilir ve tracking anahtarlarını atlayabilir (Apple'da
+yok = takip yok). Diğer tüm eklentiler hâlâ veri toplamaz ve `NSPrivacyTracking
+= false` beyan etmek zorunda. Betik testi 17/17. 1.0.44 IPA'sında gizlilik
+kontrolleri geçti; **betik yine başarısız:** `Sentry.framework` `minos 100.0`
+(Info.plist MinimumOSVersion 100.0) ile paketlenmiş, uygulama 15.0. 1.0.42
+IPA'sında da aynı. App Store'da geçersiz paket olarak reddedilme riski var;
+düzeltilmedi, kullanıcı kararı bekliyor.
+
+**2026-12-02 — iOS IPA 1.0.44+44 (orbs + paket birleşik):** Kaynak `3323c05`
+(orbs işleri + Müziğe Başlangıç + mod anahtarı Ayarlar'da). Derleme öncesi
+tam kapı 2424 + 10 skip, 0 düşen. Tanımlar 1.0.42 `Generated.xcconfig`'inden
+(beta, SUPABASE_URL + publishable key); geçici JSON silindi.
+`build/ios/ipa/Vocalart.ipa` 43866921 byte, SHA-256 `8381ff46…51e8`; 1.0.44
+(44), ekip L3Z9U2B39K, `codesign --verify --deep --strict` geçti.
+**`verify_ios_ipa.py` başarısız:** "privacy manifest veri toplama beyanını
+ihlal ediyor" — orbs `cf39ff8` uygulama `PrivacyInfo.xcprivacy`'ye Sentry için
+çökme/performans verisi beyanı ekledi, betiğin `EXPECTED_COLLECTED_DATA` listesi
+güncellenmedi. Beyan/betik uyumu kullanıcı kararı; değiştirilmedi. Upload,
+TestFlight ve cihaz denemesi yok.
+
+**2026-12-02 — Orbs + paket birleşmesi, mod anahtarı Ayarlar'da (1.0.44+44):**
+Kullanıcı "birleştir" dedi. `uygulama-paketi-orbs` dalındaki commit'siz iş
+(`e664d84`, kaynak/test/doküman; tasarım dışa aktarımları ve geçici klasörler
+hariç) commit'lendi ve paket dalına birleştirildi (`214439f`). Orbs tasarımı
+esas alındı (Bugün panosu, Egzersizler alanları/arama, ritim sahnesi, yeni
+açılış, plan ekranında tek ana düğme); paket parçaları üstüne eklendi (Bugün
+"Başla" + teklif kartı, Egzersizler paket kartı / serbest pratik / başlatma
+kartı, ritimde tek desen + tempo sözcüğü). Ses eğitimi/Koro anahtarı ses
+modunda üstte görünmez; Ayarlar → "Uygulama modu"nda (kullanıcı isteği). Koro
+modunda üst çubuk kalır (koro seçici ve dönüş). Plan ekranında ders nefesten
+önce yazılır. Tam kapı **2424 + 10 skip, 0 düşen** (birleşme sonrası).
+Simülatörde kurulum → Bugün → Ayarlar → Koro geçişi görüldü. **Açık:**
+eski açılış kartı düzeltmesi orbs'un yeni açılışıyla düştü (yeni açılış büyük
+yazıda kontrol edilmedi); cihaz/sessiz mod/VoiceOver kontrolü yok.
+
+**2026-12-02 — iOS IPA 1.0.43+43 (paket dalı):** Kullanıcı "ipa" dedi ve
+kaynak olarak bu dalı seçti. `pubspec.yaml` 1.0.34+34 → 1.0.43+43 (ana
+checkout'taki `uygulama-paketi-orbs` 1.0.42+42'de). Kaynak `54d00b8` +
+commit'siz PKG-01…01d; `uygulama-paketi-orbs`'taki 12 commit ve oradaki
+commit'siz işler (DESIGN-46/47 vb.) bu IPA'da **yok**. Tanımlar 1.0.42
+derlemesinin `Generated.xcconfig`'inden (kanal beta, SUPABASE_URL +
+publishable key); geçici JSON silindi. `flutter build ipa --release` exit 0;
+`build/ios/ipa/Vocalart.ipa` 42371039 byte, SHA-256 `5a1acbd0…05ef`;
+`verify_ios_ipa.py` geçti (1.0.43 (43), Apple Distribution L3Z9U2B39K).
+Derleme öncesi son tam kapı 2192 + 10 skip, 1 düşen (`online_choir_test`,
+önceden var). Upload, TestFlight ve fiziksel cihaz denemesi yok. **Dikkat:**
+ana checkout'tan alınacak bir sonraki IPA 1.0.44+44 olmalı.
+
+**2026-12-02 — PKG-01d dinleme ekranı tasarımı:** Kullanıcı ekran
+görüntüsüyle istedi. Soru ekranı ders sorularının diline taşındı: üstte soru
+ve tek durum satırı (ne yapılacağı / Doğru! / Doğrusu: …), ortada derslerdeki
+`ListenDisc` (dinlerken halka dolar, doğruda yeşil tik), başparmak bölgesinde
+büyük cevap kartları (2 seçenek yan yana, 4 seçenek 2×2), aynı yükseklikte
+"Sonraki" alanı (zıplama yok). Cevaptan sonra sesin şekli noktalarla çizilir
+(inen/çıkan/tepe/çukur) ve diske dokunmak sayılmadan tekrar çalar. Örnekler
+diskin altında küçük çipler; ses ipucu ilk durum satırında; taslak dipnotu
+altta. Ölçüm, sonuç ve kayıt değişmedi. 43 paket testi; tam kapı 2192 + 10
+skip, 1 düşen (aynı `online_choir_test`). Simülatörde görüldü.
+
+**2026-12-02 — PKG-01c erişilebilirlik (P2):** Büyük yazıda (a11y XL)
+Bugün'ün ana düğmesi adım listesinin üstüne alınır ve kat altına düşmez; adım
+açıklamaları kesilmek yerine 3 satıra kadar sarar; sekme başlığı tek satırda
+sığdırılır ("Egzersizle / r" bölünmesi yok); açılıştaki bilgi kartı yazısı 1.3x
+ile sınırlanır (logonun üstüne binmiyordu). Dinleme ekranında ilk dinlemeden
+önce "Sesin açık olsun; mümkünse kulaklık tak." ipucu; "Taslak içerik" etiketi
+dipnota indi (dürüstlük korunur); cevap ve örnek ikonları yazıyla büyür.
+2 yeni test (43 paket testi); tam kapı **2192 + 10 skip, 1 düşen** (aynı
+`online_choir_test`). Simülatörde a11y XL ile Bugün, Egzersizler ve dinleme
+ekranı görüldü. **Açık:** iOS sessiz modunda sesin çalıp çalmadığı gerçek
+cihazda doğrulanmadı (ipucu yalnız hatırlatır); VoiceOver turu yapılmadı.
+
+**2026-12-02 — PKG-01b UX benchmark düzeltmeleri (P0 + P1):** Üç persona
+(yeni başlayan çocuk/yetişkin, deneyimli müzisyen, büyük yazılı yaşlı kullanıcı)
+simülatörde denendi; kullanıcı P0+P1'i onayladı. Yön sorusu "İnceldi /
+Kalınlaştı" (günlük dilde "yükseldi" = sesi açıldı karışıklığı); her pratik
+turunun başında puanlanmayan "Önce örnekleri dinle" paneli (kontrolde yok);
+cevaptan sonra "Bir daha dinle" (sayılmaz, sonuçta yok). **Kural değişikliği
+(kullanıcı kararı):** pratik adımı yalnız kendi ölçütünü karşılayan bir turla
+geçilir (dinleme ≥7/8, ritim `isClean`); altında kalan tur denendi olarak
+yazılır, günün dersini tikler, ama sıradaki adım aynı kalır ve sonuçta ana
+eylem "Bir tur daha". Başlatma kartı yalnız "Biraz biliyorum/Tecrübeliyim"
+demeyenlere görünür, onay ister ve bilinçli seçimde paket her gün Bugün'ün
+dersi olur ("Paketi bırak" geri alır). Plan ekranında tek ana düğme: paket →
+ilk çalışma, bilen → seviye testi, ses/koro → ses aralığı, diğerleri → ilk
+ders. Yeni başlayan, kulak ve paket günlerinde ders nefesten önce gelir. Ritim
+ekranında tek desende seviye etiketi/seçici yok; BPM yerine "yavaş/orta/hızlı
+tempo". 41 paket testi; tam kapı **2190 + 10 skip, 1 düşen** (aynı
+`online_choir_test`, temiz HEAD'de de düşüyor). Simülatörde örnek paneli ve
+yeni etiketler görüldü. **Açık:** P2 (büyük yazıda Bugün düğmesinin kat altına
+düşmesi, "Egzersizle-r" bölünmesi, ses kapalı ipucu, "Taslak" etiketinin
+dipnota taşınması); gerçek cihazda ses/dokunma; ritim ölçütü yeni başlayan
+için katı olabilir, cihazda gözlenmeli.
+
+**2026-12-02 — PKG-01 seviyeli paketler: "Müziğe Başlangıç" iki seviye
+(Model 1):** Kullanıcı Model 1'i seçti: önce tek beceri, sonra karışık, en
+sonda kontrol. Paket ücretsiz; Premium yetkisi seviye açılışından ayrı.
+Paket ilerlemesi `TrainerStore`'da kendi defterinde (`packages`, `package`
+anahtarları) tutulur; `nodes`/`completeNode`, XP ve toplam doğru sayısı
+paket başarısına dönüşmez. Bugün'deki ders adımı (beginner günü) ve
+Egzersizler kartı aynı `PackageCursor`'dan okur. Seviye 1: iki sesin yönü
+(PERC-01 200 ve 100 cent), dört eşit vuruş, sekizlik çifti, 6 vuruşluk
+ritim; kontrol = 100 cent yön + sekizlik çifti ritmi. Seviye 2: 3 notalık
+kontur (yeni, taslak), 7 vuruş, 4 notalık kontur (yeni, taslak), 8 vuruş,
+9 vuruş; kontrol = 4 notalık kontur + 8 vuruş. Geçiş: kontrolün iki bölümü
+de aynı akışta geçerli bir turla bitmeli ve her biri mevcut ölçütünü
+karşılamalı (dinleme ≥7/8, ritim `RhythmNextStepPolicy.isClean`). Erken
+geçiş yapılmayan çalışmaları işaretlemez; başarısız kontrol ilgili tekrarı
+önerir; yarıda kalan kontrol hiçbir şey yazmaz. Ayarlanabilir geçme
+yüzdesi ve ritim merdiveni seviyesi kullanılmaz/değişmez. Yerleştirme
+sonrası paket gününde paket adımı açılır; tikli Bugün satırı "Bugünkü paket
+çalışması tamam · Sıradaki: …" der; içe aktarılan eski sonuçlar günü
+tiklemez. 36 yeni test; tam kapı **2185 + 10 skip, 1 düşen** (`online_choir_test` davet QR testi,
+temiz HEAD'de de düşüyor; bu değişiklikle ilgisiz). Format ve analyze
+temiz. iPhone 17 Pro simülatöründe (iOS 26.5) yeni kurulumla denendi:
+kurulum → nefes → "İki sesin yönünü bul" turu (ses çalıyor, cevap dinledikten
+sonra açılıyor, 8 soru, sonuç) → Bugün satırı tikli + "Sıradaki: Daha yakın
+iki ses" → Egzersizler aynı adım → seviye listesi → ritim adımı tek desen
+→ kontrol tanıtımı → ilk bölümden çıkış "ne başarı ne başarısızlık". Bulunan
+üç küçük sorun düzeltildi: Türkçe büyük harf ("SESİN"), plan özetindeki
+"Nota Eğitimi" → paket adı ve ana düğme "İlk çalışmaya başla", beginner hedef
+açıklaması. **Açık:** gerçek cihazda ses/dokunma doğrulaması yok (ritim turu
+simülatörde oynanmadı); kontur içeriği ve
+seviye sırası eğitimci onaysız; Model 1'deki "karışık" adım için oynanabilir
+karışık egzersiz olmadığından beşinci adımlar tek beceri; koro/sınav
+öğrencisi paketi seçerse Bugün'deki ders adımı yine kendi rotasından gelir;
+Bugün'deki "Kaldığın yerden" kartı hâlâ beceri yolu dersini gösterebilir;
+beginner hedefinde "Biraz biliyorum/Tecrübeliyim" yerleştirmesi nota yolunu
+doldurmaya devam eder (paketi açmaz); kontrol ritim bölümü tek temiz deneme
+ister (ustalık serisi 2 değil).
 **2026-12-02 — BENCH-01 etiket uyumu:** Cohen κ ayrı ayrı insan
 holdout ve geliştirme kayıtları için raporlanıyor. Birincil ikilisi
 belirtilmeyen üç veya daha çok etiketli kayıtlar uyum hesabına alınmıyor;

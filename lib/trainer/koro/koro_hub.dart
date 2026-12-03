@@ -7,6 +7,8 @@ import '../ui/kit.dart';
 import '../ui/study_page_header.dart';
 import '../ui/mascot_catalog.dart';
 import 'exercise_catalog.dart';
+import '../domain/learning_package.dart';
+import '../learn/package_flow.dart';
 import 'exercise_tab_parts.dart';
 
 /// Exercise library ("Egzersizler" tab, for every learner — ADR-035): ear
@@ -17,10 +19,14 @@ import 'exercise_tab_parts.dart';
 /// MOBILE-IA-01: compact shared title over DESIGN-EX10's category squares
 /// and list rows; scheduling belongs to Today and its plan detail page.
 class KoroHub extends StatefulWidget {
-  const KoroHub({super.key, this.asTab = false});
+  const KoroHub({super.key, this.asTab = false, this.freePractice = false});
 
   /// Shown as the home "Egzersizler" tab: no back button, a profile button.
   final bool asTab;
+
+  /// The whole catalog ("Serbest pratik"), opened from the package card.
+  /// With an active package the tab itself shows the package first.
+  final bool freePractice;
 
   @override
   State<KoroHub> createState() => _KoroHubState();
@@ -145,6 +151,11 @@ class _KoroHubState extends State<KoroHub> {
 
   @override
   Widget build(BuildContext context) {
+    final store = TrainerScope.of(context).store;
+    final cursor = store.packageCursor;
+    if (!widget.freePractice && cursor != null) {
+      return _PackageHome(cursor: cursor, asTab: widget.asTab);
+    }
     final rows = _rows(context);
     final query = _fold(_query.trim());
     final found = query.isEmpty
@@ -169,7 +180,9 @@ class _KoroHubState extends State<KoroHub> {
           padding: EdgeInsets.zero,
           children: [
             SoftPageHeader(
-              title: tr('Egzersizler', 'Exercises'),
+              title: widget.freePractice
+                  ? tr('Serbest pratik', 'Free practice')
+                  : tr('Egzersizler', 'Exercises'),
               subtitle: tr(
                 'Bir alan seç, çalışmaya başla.',
                 'Pick an area and start practising.',
@@ -184,6 +197,14 @@ class _KoroHubState extends State<KoroHub> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // PKG-01: learners who did not say they know music can
+                  // start the package here (with a confirmation).
+                  if (cursor == null &&
+                      store.offersPackageStart &&
+                      query.isEmpty) ...[
+                    const SizedBox(height: 8),
+                    const PackageStartCard(),
+                  ],
                   _SearchField(
                     controller: _search,
                     onChanged: (v) => setState(() => _query = v),
@@ -420,6 +441,40 @@ class _SoonRow extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Tag(tr('YAKINDA', 'COMING SOON'), color: TC.muted),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Exercises with an active package (PKG-01): the package's one next step
+/// first, then its level and free practice; the catalog sits behind
+/// "Serbest pratik".
+class _PackageHome extends StatelessWidget {
+  const _PackageHome({required this.cursor, required this.asTab});
+  final PackageCursor cursor;
+  final bool asTab;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: TC.canvas,
+    body: DecoratedBox(
+      decoration: BoxDecoration(gradient: softStageGradient()),
+      child: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          SoftPageHeader(
+            title: tr('Egzersizler', 'Exercises'),
+            subtitle: tr('Programın', 'Your programme'),
+            leading: asTab
+                ? null
+                : BackSquare(onTap: () => Navigator.of(context).maybePop()),
+            actions: asTab ? const [ProfileButton()] : const [],
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+            child: PackageHero(cursor: cursor),
+          ),
         ],
       ),
     ),

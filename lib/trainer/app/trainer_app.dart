@@ -170,11 +170,17 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    if (!_store.loaded) {
-      _store.load().then((_) => _audio.timbre = _store.timbre);
-    } else {
-      _audio.timbre = _store.timbre;
-    }
+    final storeReady = _store.loaded ? Future<void>.value() : _store.load();
+    storeReady.then((_) => _audio.timbre = _store.timbre);
+    // PKG-01: earlier results of exactly a package step's exercise count
+    // once (a save from before packages). A history that cannot be read is
+    // skipped and tried again on the next start.
+    storeReady.then((_) async {
+      try {
+        final entries = await _history.load();
+        if (mounted && _store.loaded) _store.importPackageHistory(entries);
+      } catch (_) {}
+    });
     if (!_choir.loaded) _choir.load();
     void watch() => _research.observe(_store);
     _store.addListener(watch);

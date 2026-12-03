@@ -25,10 +25,10 @@ FILE_TIMESTAMP_API = "NSPrivacyAccessedAPICategoryFileTimestamp"
 FILE_TIMESTAMP_REASON = "C617.1"
 
 
-def _collected(kind: str) -> dict:
+def _collected(kind: str, linked: bool = True) -> dict:
     return {
         "NSPrivacyCollectedDataType": f"NSPrivacyCollectedDataType{kind}",
-        "NSPrivacyCollectedDataTypeLinked": True,
+        "NSPrivacyCollectedDataTypeLinked": linked,
         "NSPrivacyCollectedDataTypeTracking": False,
         "NSPrivacyCollectedDataTypePurposes": [
             "NSPrivacyCollectedDataTypePurposeAppFunctionality"
@@ -37,13 +37,40 @@ def _collected(kind: str) -> dict:
 
 
 # The online choir (ADR-041) keeps these on the server, linked to the
-# account, for app functionality only. Plugins still declare nothing.
-# Sentry crash reports (unlinked, no user id) lead the list since 2026-11-22.
+# account, for app functionality only. Sentry (cf39ff8) is linked statically,
+# so its crash/performance/diagnostic data is declared by the app, not linked
+# to the account. Order as in
+# ios/Runner/PrivacyInfo.xcprivacy.
 EXPECTED_COLLECTED_DATA = [
-    {**_collected("CrashData"), "NSPrivacyCollectedDataTypeLinked": False},
+    _collected(kind, linked=False)
+    for kind in ("CrashData", "PerformanceData", "OtherDiagnosticData")
 ] + [
     _collected(kind)
     for kind in ("EmailAddress", "Name", "UserID", "AudioData", "OtherUserContent")
+]
+
+# Sentry's own bundled manifest: crash, performance and other diagnostic
+# data, not linked, no tracking. Every other plugin still declares nothing.
+SENTRY_MANIFEST_SUFFIX = "/Frameworks/Sentry.framework/PrivacyInfo.xcprivacy"
+SENTRY_COLLECTED_DATA = [
+    _collected(kind, linked=False)
+    for kind in ("CrashData", "PerformanceData", "OtherDiagnosticData")
+]
+# The app's required-reason APIs: its own FileTimestamp, plus statically
+# linked Sentry's UserDefaults and SystemBootTime.
+EXPECTED_ACCESSED_APIS = [
+    {
+        "NSPrivacyAccessedAPIType": FILE_TIMESTAMP_API,
+        "NSPrivacyAccessedAPITypeReasons": [FILE_TIMESTAMP_REASON],
+    },
+    {
+        "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+        "NSPrivacyAccessedAPITypeReasons": ["CA92.1"],
+    },
+    {
+        "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategorySystemBootTime",
+        "NSPrivacyAccessedAPITypeReasons": ["35F9.1"],
+    },
 ]
 MICROPHONE_DESCRIPTIONS = {
     "en": (
@@ -115,23 +142,9 @@ def verify_app_privacy_manifest(archive: zipfile.ZipFile, app_root: str) -> None
     if manifest.get("NSPrivacyCollectedDataTypes") != EXPECTED_COLLECTED_DATA:
         raise VerificationError("privacy manifest veri toplama beyanini ihlal ediyor")
     accessed = manifest.get("NSPrivacyAccessedAPITypes")
-    expected_accessed = [
-        {
-            "NSPrivacyAccessedAPIType": FILE_TIMESTAMP_API,
-            "NSPrivacyAccessedAPITypeReasons": [FILE_TIMESTAMP_REASON],
-        }
-    ]
+    expected_accessed = EXPECTED_ACCESSED_APIS
     if accessed != expected_accessed:
         raise VerificationError("privacy manifest FileTimestamp/C617.1 sozlesmesi bozuk")
-
-
-# Sentry (added 2026-11-22) ships its own manifest: crash, performance and
-# diagnostic data, unlinked, no tracking, app functionality only.
-SENTRY_MANIFEST = "Frameworks/Sentry.framework/PrivacyInfo.xcprivacy"
-EXPECTED_SENTRY_COLLECTED_DATA = [
-    {**_collected(kind), "NSPrivacyCollectedDataTypeLinked": False}
-    for kind in ("CrashData", "PerformanceData", "OtherDiagnosticData")
-]
 
 
 # GoogleSignIn (in-app Google sign-in, LOGIN-03) ships this manifest. Accepted
@@ -159,12 +172,6 @@ EXPECTED_GOOGLE_SIGN_IN_COLLECTED_DATA = [
 ]
 
 
-# Sentry 9.35.0's static xcframework says MinimumOSVersion 100.0; Xcode embeds
-# an empty, unlinked stub with that value. Apple's Validate App passed it for
-# 1.0.44 (44) on 2026-12-02, so only this exact pair is let through.
-SENTRY_STUB_MINIMUM_OS = ("Frameworks/Sentry.framework", "100.0")
-
-
 def verify_all_privacy_manifests(
     archive: zipfile.ZipFile, app_root: str
 ) -> int:
@@ -187,23 +194,24 @@ def verify_all_privacy_manifests(
             raise VerificationError("paketlenmis privacy manifest okunamadi") from error
         if not isinstance(manifest, dict):
             raise VerificationError("paketlenmis privacy manifest sozluk degil")
-        is_sentry = path == f"{app_root}/{SENTRY_MANIFEST}"
-        # Sentry's own manifest leaves the tracking keys out; Apple reads a
-        # missing key as "no tracking". Only Sentry gets that reading.
-        tracking = manifest.get("NSPrivacyTracking", False if is_sentry else None)
+        # Sentry's manifest omits the tracking keys; absent means no
+        # tracking in Apple's format. Only that bundle may leave them out.
+        sentry = path.endswith(SENTRY_MANIFEST_SUFFIX)
+        tracking = manifest.get("NSPrivacyTracking", False if sentry else None)
+        domains = manifest.get("NSPrivacyTrackingDomains", [] if sentry else None)
         if tracking is not False:
             raise VerificationError("paketlenmis privacy manifest tracking iceriyor")
-        domains = manifest.get("NSPrivacyTrackingDomains", [] if is_sentry else None)
         if domains != []:
             raise VerificationError("paketlenmis privacy manifest tracking domain iceriyor")
-        if path == root_path:
-            expected = EXPECTED_COLLECTED_DATA
-        elif is_sentry:
-            expected = EXPECTED_SENTRY_COLLECTED_DATA
-        elif path == f"{app_root}/{GOOGLE_SIGN_IN_MANIFEST}":
-            expected = EXPECTED_GOOGLE_SIGN_IN_COLLECTED_DATA
-        else:
-            expected = []
+        expected = (
+            EXPECTED_COLLECTED_DATA
+            if path == root_path
+            else SENTRY_COLLECTED_DATA
+            if path.endswith(SENTRY_MANIFEST_SUFFIX)
+            else EXPECTED_GOOGLE_SIGN_IN_COLLECTED_DATA
+            if path == f"{app_root}/{GOOGLE_SIGN_IN_MANIFEST}"
+            else []
+        )
         if manifest.get("NSPrivacyCollectedDataTypes") != expected:
             raise VerificationError("paketlenmis privacy manifest veri topluyor")
         accessed = manifest.get("NSPrivacyAccessedAPITypes", [])
@@ -628,8 +636,6 @@ def verify_ipa(
                 raise VerificationError("Mach-O minimum OS bilgisi eksik")
             if key == "." and _version_tuple(bundle_minimum) != app_minimum:
                 raise VerificationError("ana Mach-O minimum OS plist ile uyusmuyor")
-            if (key, bundle_minimum) == SENTRY_STUB_MINIMUM_OS:
-                continue
             if _version_tuple(bundle_minimum) > app_minimum:
                 raise VerificationError("embedded Mach-O uygulamadan daha yeni OS istiyor")
 

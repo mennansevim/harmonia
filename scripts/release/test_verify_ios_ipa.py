@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import copy
 import importlib.util
 import plistlib
 import tempfile
@@ -71,14 +72,10 @@ class VerifyIosIpaTest(unittest.TestCase):
             "NSPrivacyTracking": False,
             "NSPrivacyTrackingDomains": [],
             "NSPrivacyCollectedDataTypes": MODULE.EXPECTED_COLLECTED_DATA,
-            "NSPrivacyAccessedAPITypes": [
-                {
-                    "NSPrivacyAccessedAPIType": (
-                        "NSPrivacyAccessedAPICategoryFileTimestamp"
-                    ),
-                    "NSPrivacyAccessedAPITypeReasons": ["C617.1"],
-                }
-            ],
+            # Deep copy: some tests edit the reasons in place.
+            "NSPrivacyAccessedAPITypes": copy.deepcopy(
+                MODULE.EXPECTED_ACCESSED_APIS
+            ),
         }
 
     def _write_ipa(
@@ -277,39 +274,6 @@ class VerifyIosIpaTest(unittest.TestCase):
             signature_verifier=lambda *_: self._signature(),
         )
 
-    def test_accepts_only_sentrys_exact_unlinked_diagnostics(self):
-        # Sentry's real manifest leaves out the tracking keys.
-        sentry = {
-            "NSPrivacyCollectedDataTypes": MODULE.EXPECTED_SENTRY_COLLECTED_DATA,
-            "NSPrivacyAccessedAPITypes": [],
-        }
-        self._write_ipa(
-            embedded_privacy_manifest=sentry, embedded_path=MODULE.SENTRY_MANIFEST
-        )
-        self._verify()
-
-        # The same leniency is not given to any other bundle.
-        self._write_ipa(embedded_privacy_manifest=sentry)
-        with self.assertRaisesRegex(MODULE.VerificationError, "tracking iceriyor"):
-            self._verify()
-
-        # Sentry still may not track or link data to the user.
-        for change in (
-            {"NSPrivacyTracking": True},
-            {"NSPrivacyTrackingDomains": ["o1.ingest.sentry.io"]},
-            {
-                "NSPrivacyCollectedDataTypes": [
-                    MODULE._collected("CrashData")
-                ]
-            },
-        ):
-            self._write_ipa(
-                embedded_privacy_manifest=sentry | change,
-                embedded_path=MODULE.SENTRY_MANIFEST,
-            )
-            with self.assertRaises(MODULE.VerificationError):
-                self._verify()
-
     def test_accepts_google_sign_in_manifest_only_verbatim(self):
         google = self._privacy_manifest() | {
             "NSPrivacyCollectedDataTypes": MODULE.EXPECTED_GOOGLE_SIGN_IN_COLLECTED_DATA
@@ -405,52 +369,6 @@ class VerifyIosIpaTest(unittest.TestCase):
                 signature_verifier=lambda *_: incompatible,
             )
 
-    def test_allows_only_sentrys_exact_stub_minimum_os(self):
-        self._write_ipa()
-        stub = self._signature()
-        stub["architectures"] = {
-            ".": ["arm64"],
-            "Frameworks/Sentry.framework": ["arm64"],
-        }
-        stub["platforms"] = {
-            ".": {"platform": "IOS", "minimumOS": "15.0"},
-            "Frameworks/Sentry.framework": {"platform": "IOS", "minimumOS": "100.0"},
-        }
-        self.assertEqual(
-            MODULE.verify_ipa(
-                self.ipa,
-                expected_app_id="com.mennansevim.vocalart",
-                expected_name="Vocalart",
-                expected_version="1.0.0",
-                expected_build="2",
-                expected_team_id="L3Z9U2B39K",
-                provision_decoder=lambda _: self._profile(),
-                signature_verifier=lambda *_: stub,
-            )["status"],
-            "passed",
-        )
-        for key, minimum in (
-            ("Frameworks/Sentry.framework", "16.0"),
-            ("Frameworks/Other.framework", "100.0"),
-        ):
-            other = self._signature()
-            other["architectures"] = {".": ["arm64"], key: ["arm64"]}
-            other["platforms"] = {
-                ".": {"platform": "IOS", "minimumOS": "15.0"},
-                key: {"platform": "IOS", "minimumOS": minimum},
-            }
-            with self.assertRaisesRegex(MODULE.VerificationError, "daha yeni OS"):
-                MODULE.verify_ipa(
-                    self.ipa,
-                    expected_app_id="com.mennansevim.vocalart",
-                    expected_name="Vocalart",
-                    expected_version="1.0.0",
-                    expected_build="2",
-                    expected_team_id="L3Z9U2B39K",
-                    provision_decoder=lambda _: self._profile(),
-                    signature_verifier=lambda *_: other,
-                )
-
     def test_rejects_missing_or_tracking_privacy_manifest(self):
         self._write_ipa(privacy_manifest=None)
         with self.assertRaisesRegex(MODULE.VerificationError, "PrivacyInfo"):
@@ -478,6 +396,45 @@ class VerifyIosIpaTest(unittest.TestCase):
                 provision_decoder=lambda _: self._profile(),
                 signature_verifier=lambda *_: self._signature(),
             )
+
+    def _manifest_zip(self, extra):
+        """In-memory archive: the app manifest plus [extra] {path: dict}."""
+        path = Path(self.temp.name) / "manifests.zip"
+        with zipfile.ZipFile(path, "w") as z:
+            z.writestr(
+                "Payload/Runner.app/PrivacyInfo.xcprivacy",
+                plistlib.dumps(self._privacy_manifest()),
+            )
+            for name, manifest in extra.items():
+                z.writestr(name, plistlib.dumps(manifest))
+        return zipfile.ZipFile(path)
+
+    def test_sentry_manifest_is_the_only_declared_collector(self):
+        sentry = {
+            # Sentry's real manifest omits the tracking keys.
+            "NSPrivacyCollectedDataTypes": MODULE.SENTRY_COLLECTED_DATA,
+            "NSPrivacyAccessedAPITypes": [],
+        }
+        sentry_path = (
+            "Payload/Runner.app/Frameworks/Sentry.framework/PrivacyInfo.xcprivacy"
+        )
+        with self._manifest_zip({sentry_path: sentry}) as z:
+            self.assertEqual(
+                MODULE.verify_all_privacy_manifests(z, "Payload/Runner.app"), 2
+            )
+        # Sentry declaring more than its known list is refused.
+        more = sentry | {
+            "NSPrivacyCollectedDataTypes": MODULE.SENTRY_COLLECTED_DATA
+            + [MODULE._collected("EmailAddress")]
+        }
+        with self._manifest_zip({sentry_path: more}) as z:
+            with self.assertRaisesRegex(MODULE.VerificationError, "veri topluyor"):
+                MODULE.verify_all_privacy_manifests(z, "Payload/Runner.app")
+        # Another plugin may neither collect nor omit the tracking keys.
+        other = "Payload/Runner.app/Frameworks/Other.framework/PrivacyInfo.xcprivacy"
+        with self._manifest_zip({other: sentry}) as z:
+            with self.assertRaisesRegex(MODULE.VerificationError, "tracking"):
+                MODULE.verify_all_privacy_manifests(z, "Payload/Runner.app")
 
     def test_rejects_collected_data_or_wrong_required_reason(self):
         collected = self._privacy_manifest() | {

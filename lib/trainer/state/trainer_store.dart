@@ -10,6 +10,8 @@ import '../audio/synth.dart';
 import '../domain/badges.dart' show bestStreakOf;
 import '../domain/curriculum.dart';
 import '../domain/daily_goals.dart';
+import '../domain/learning_package.dart';
+import '../../application/result_history.dart';
 import '../domain/music.dart';
 import '../domain/pro_plan.dart';
 import '../domain/review_memory.dart';
@@ -376,6 +378,181 @@ class TrainerStore extends ChangeNotifier {
   /// the original rule (every event right, nothing extra). Practice only.
   int passPercent = 100;
 
+  // ---- Learning packages (PKG-01) ----
+
+  /// The learner's package choice: a package id, [noPackage] (declined),
+  /// or null (never decided). See [activePackage].
+  String? packageChoice;
+  static const noPackage = 'none';
+
+  /// Each package's own ledger, apart from [nodes]: a level check passed
+  /// here never marks a practice step or a skill-path lesson done.
+  final Map<String, PackageLedger> packageLedgers = {};
+
+  PackageLedger ledgerOf(String packageId) =>
+      packageLedgers.putIfAbsent(packageId, PackageLedger.new);
+
+  bool get _beginnerGoal => goalsFrom(answers).contains(PracticeGoal.beginner);
+
+  /// The package this learner follows; null = none. A beginner with no
+  /// skill-path progress starts Müziğe Başlangıç; a beginner who already
+  /// has lessons is offered it once ([packageOfferDue]) instead of having
+  /// the daily lesson swapped silently. Choir, exam, voice, stage and ear
+  /// learners only get it when they pick it.
+  LearningPackage? get activePackage {
+    final choice = packageChoice;
+    if (choice == noPackage) return null;
+    if (choice != null) return packageById(choice);
+    if (_beginnerGoal && nodes.isEmpty) return packageById(musicIntroId);
+    return null;
+  }
+
+  /// Pins an automatic start, so a later free-practice lesson (which fills
+  /// [nodes]) cannot switch the package off again.
+  void _pinAutoPackage() {
+    if (packageChoice == null && activePackage != null) {
+      packageChoice = activePackage!.id;
+    }
+  }
+
+  /// A beginner with earlier lesson progress who has not decided yet.
+  bool get packageOfferDue =>
+      packageChoice == null && _beginnerGoal && nodes.isNotEmpty;
+
+  /// [everyDay]: the learner picked the package on purpose (from the start
+  /// card, after a confirmation), so it is today's lesson on every day,
+  /// whatever the goal. Declining or leaving turns it off.
+  void choosePackage(String? packageId, {bool everyDay = false}) {
+    packageChoice = packageId ?? noPackage;
+    if (packageId == null) {
+      answers.remove('packageEveryDay');
+    } else if (everyDay) {
+      answers['packageEveryDay'] = true;
+    }
+    save();
+  }
+
+  /// Whether free practice offers the package start card: to learners who
+  /// did not say they know music ("Biraz biliyorum" / "Tecrübeliyim" get
+  /// their own track and placement instead).
+  bool get offersPackageStart {
+    final level = answers['level'];
+    return level != 'some' && level != 'experienced';
+  }
+
+  /// The one "what next" for the active package; null without one.
+  PackageCursor? get packageCursor {
+    final p = activePackage;
+    return p == null ? null : PackageCursor.of(p, ledgerOf(p.id));
+  }
+
+  /// Whether today's route lesson is the package step: on days that belong
+  /// to the beginner goal (or, without goals, when a package was picked).
+  /// Other goals keep their own lesson track.
+  bool get packageInToday {
+    if (activePackage == null) return false;
+    final r = route;
+    if (!r.lesson) return false;
+    return r.goal == PracticeGoal.beginner ||
+        answers['packageEveryDay'] == true ||
+        (r.goal == null && packageChoice != null);
+  }
+
+  /// Whether a package step was finished today (the route's lesson tick).
+  bool get packageDoneToday {
+    final p = activePackage;
+    return p != null && ledgerOf(p.id).activeOn(dayKey(now));
+  }
+
+  /// A practice attempt from the package's own step page. Only a valid
+  /// result of exactly this step's exercise counts; anything else is
+  /// ignored. Returns whether the ledger changed.
+  bool recordPackagePractice(
+    LearningPackage package,
+    PackageStep step,
+    ResultHistoryEntry entry,
+  ) {
+    final task = step.task;
+    if (task == null || !entry.result.isValid || !task.matches(entry.result)) {
+      return false;
+    }
+    _pinAutoPackage();
+    final changed = ledgerOf(package.id).addPractice(
+      step.id,
+      attemptId: entry.attemptId,
+      day: dayKey(now),
+      clean: task.isClean(entry.result),
+    );
+    if (changed) save();
+    return changed;
+  }
+
+  /// A finished level check from the package's own check flow: one valid
+  /// result per part, in the check's order. Anything missing or invalid
+  /// records nothing (an unfinished check is neither a pass nor a fail).
+  /// Returns the recorded mark, or null.
+  CheckMark? recordPackageCheck(
+    LearningPackage package,
+    PackageStep check,
+    List<ResultHistoryEntry> entries,
+  ) {
+    if (!check.isCheck || entries.length != check.parts.length) return null;
+    for (var i = 0; i < entries.length; i++) {
+      final r = entries[i].result;
+      if (!r.isValid || !check.parts[i].task.matches(r)) return null;
+    }
+    final ledger = ledgerOf(package.id);
+    final ok = ledger.addCheck(
+      check.id,
+      attemptIds: [for (final e in entries) e.attemptId],
+      day: dayKey(now),
+      partsPassed: [
+        for (var i = 0; i < entries.length; i++)
+          check.parts[i].task.isClean(entries[i].result),
+      ],
+    );
+    if (!ok) return null;
+    save();
+    return ledger.lastCheck(check.id);
+  }
+
+  /// One-time reuse of earlier results (saves from before PKG-01): a valid
+  /// result of exactly a practice step's exercise, same cohort, counts as
+  /// that step's attempt. Level checks are never imported: only the
+  /// package's own check flow can pass one.
+  void importPackageHistory(List<ResultHistoryEntry> entries) {
+    if (loadFailed) return;
+    var changed = false;
+    if (packageChoice == null && activePackage != null) {
+      _pinAutoPackage();
+      changed = true;
+    }
+    for (final package in learningPackages) {
+      final ledger = ledgerOf(package.id);
+      if (ledger.imported) continue;
+      final sorted = [...entries]
+        ..sort((a, b) => a.result.createdAt.compareTo(b.result.createdAt));
+      for (final level in package.levels) {
+        for (final step in level.practice) {
+          final task = step.task!;
+          for (final e in sorted) {
+            if (!e.result.isValid || !task.matches(e.result)) continue;
+            ledger.addPractice(
+              step.id,
+              attemptId: e.attemptId,
+              day: dayKey(e.result.createdAt.toLocal()),
+              clean: task.isClean(e.result),
+              imported: true,
+            );
+          }
+        }
+      }
+      ledger.imported = true;
+      changed = true;
+    }
+    if (changed) save();
+  }
+
   /// App language picked in Settings: one of [Lang.supported], or null for
   /// the device's.
   String? language;
@@ -572,6 +749,8 @@ class TrainerStore extends ChangeNotifier {
     quietDays.clear();
     practiceMinutes.clear();
     reminderPlan.clear();
+    packageChoice = null;
+    packageLedgers.clear();
     notifyListeners();
   }
 
@@ -770,6 +949,7 @@ class TrainerStore extends ChangeNotifier {
     int? correct,
     int? total,
   }) {
+    _pinAutoPackage();
     final path = trainerPaths[node.trainer]!;
     final passed = node.isGate ? accuracy >= 0.8 : true;
     if (node.isGate && correct != null && total != null && total > 0) {
@@ -1079,6 +1259,10 @@ class TrainerStore extends ChangeNotifier {
     'clapLevel': clapLevel,
     'clapLook': clapLook,
     'passPercent': passPercent,
+    'package': packageChoice,
+    'packages': {
+      for (final e in packageLedgers.entries) e.key: e.value.toJson(),
+    },
     'breathDay': breathDay,
     'sessionDay': sessionDay,
     'lastRangeDay': lastRangeDay,
@@ -1254,6 +1438,11 @@ class TrainerStore extends ChangeNotifier {
     passPercent = passPercentChoices.contains(get<int>(doc, 'passPercent'))
         ? get<int>(doc, 'passPercent')!
         : 100;
+    packageChoice = get<String>(doc, 'package');
+    packageLedgers.clear();
+    (get<Map<String, Object?>>(doc, 'packages') ?? const {}).forEach((k, v) {
+      packageLedgers[k] = PackageLedger.fromJson(v);
+    });
     breathDay = get<String>(doc, 'breathDay');
     sessionDay = get<String>(doc, 'sessionDay');
     lastRangeDay = get<String>(doc, 'lastRangeDay');
