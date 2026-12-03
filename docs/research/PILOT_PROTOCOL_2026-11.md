@@ -133,10 +133,20 @@ için yetmez ve öyle sunulmaz.
   Testli yerel disk adaptörü, dört haftalık pencereyi oturumlar arasında
   korumak için mutlak izin anını yalnız iç dosyada tutar; dışa aktarıma
   eklemez. İzin geri çekilince ana ve geçici dosyaları kaldırır.
-- **Açık:** Adaptör uygulamaya bağlı değil. Yedeklemeye girmeyen özel cihaz
-  dizini, izin ekranı, olay bağlantıları, uygulamadaki veri silme ve dışa
-  aktarma akışı gerekli. Şu an pilot verisi toplanmıyor; en az 8 izinli
-  katılımcıyla dört hafta hâlâ gerekli.
+- Mobil dizin kodu Android'de [noBackupFilesDir](https://developer.android.com/identity/data/autobackup),
+  iOS'ta uygulama desteği altında [yedekleme hariç tutma işareti](https://developer.apple.com/documentation/foundation/optimizing-your-app-s-data-for-icloud-backup)
+  kullanır; işaret mutlak garanti değildir. Özel dizin hazırlanamazsa
+  normal uygulama dizinine geçilmez.
+- **Açık:** Adaptör pilot akışına bağlı değil. Gerçek cihazda yeniden
+  açma, silme ve yedekleme/geri yükleme kontrolü; izin ekranı, olay
+  bağlantıları, uygulamadaki veri silme ve dışa aktarma akışı gerekli.
+  Şu an pilot verisi toplanmıyor; en az 8 izinli katılımcıyla dört hafta
+  hâlâ gerekli.
+- Cihaz kapısı (katılımcı alımından önce): Her iki platformda test kodlu
+  sentetik olayla uygulamayı kapat/aç ve aynı günlüğü doğrula. Platform
+  yedekleme/geri yükleme denemesinde günlük geri dönmemeli. Ayrı bir
+  denemede izni geri çek, kapat/aç ve önceki olayların dışa
+  aktarılamadığını kontrol et. Gerçek katılımcı kaydını bu testte kullanma.
 
 ## 4. Başarı ölçütleri (önceden kayıtlı) ve dondurma
 

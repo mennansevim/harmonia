@@ -17,5 +17,39 @@ import UserNotifications
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "VocalartAudioCodec") {
       AudioCodec.register(with: registrar)
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "VocalartReviewPilotStorage") {
+      let channel = FlutterMethodChannel(
+        name: "vocalart/review_pilot_storage", binaryMessenger: registrar.messenger())
+      channel.setMethodCallHandler { call, result in
+        guard call.method == "getPrivateDirectory" else {
+          result(FlutterMethodNotImplemented)
+          return
+        }
+        do {
+          result(try Self.reviewPilotDirectory().path)
+        } catch {
+          result(FlutterError(
+            code: "pilot_storage_unavailable",
+            message: "Private pilot storage unavailable", details: nil))
+        }
+      }
+    }
+  }
+
+  private static func reviewPilotDirectory() throws -> URL {
+    let manager = FileManager.default
+    let support = try manager.url(
+      for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+    var directory = support.appendingPathComponent("review_pilot_v1", isDirectory: true)
+    try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    try directory.setResourceValues(values)
+    directory.removeAllCachedResourceValues()
+    guard try directory.resourceValues(forKeys: [.isExcludedFromBackupKey])
+      .isExcludedFromBackup == true else {
+      throw CocoaError(.fileWriteUnknown)
+    }
+    return directory
   }
 }

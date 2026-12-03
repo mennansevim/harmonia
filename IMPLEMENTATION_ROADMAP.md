@@ -6,10 +6,10 @@
 
 ## 1. Hedef ve kapsam yönetimi
 
-Tekrar kartı pilotu (§3d): yerel olay, dışa aktarma ve disk kontrol
-noktası hazır. Gerçek veri toplama için yedekleme dışı uygulama dizini,
-izin/silme ve olay bağlantısı; öğrenme kapısı için dört hafta ve en az
-8 izinli katılımcı gerekli.
+Tekrar kartı pilotu (§3d): yerel olay, dışa aktarma, disk kontrol noktası
+ve özel mobil dizin adaptörü kodda. Gerçek veri toplama için yedekleme/
+geri yükleme cihaz kontrolü, izin/silme ve olay bağlantısı; öğrenme
+kapısı için dört hafta ve en az 8 izinli katılımcı gerekli.
 
 İlk yayın: Türkçe, iOS/Android, konservatuvar işitsel hazırlığı. Koro ayrı alt rotadır. Core evde kısa ve açıklanabilir çalışmayı sağlar; tam çalgı/şan eğitimi, resmî sınav eşdeğerliği, kesin SATB ataması, sağlık teşhisi ve kabul garantisi vaat etmez.
 
