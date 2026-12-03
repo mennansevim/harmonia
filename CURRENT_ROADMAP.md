@@ -1,5 +1,9 @@
 # Resonia — Current Roadmap
 
+**2026-12-03 — iOS IPA 1.0.48+48 (DESIGN-25 yankı halkaları dahil):** Kaynak
+`92dcb3d`; `verify_ios_ipa.py` **passed**, SHA-256 `9152c90a…8cf2`.
+**Açık:** App Store Connect'e yükleme, TestFlight ve cihaz denemesi yok.
+
 **2026-12-03 — DESIGN-25 dinleme diski “yankı halkaları” (kullanıcı seçimi):**
 `ListenDisc` cam küre yerine düz renkli disk: çalarken diskten 3 halka dışa
 yayılır, ilk dinlemeden önce 3 kez yumuşak nefes alır (sonra durur), çalma

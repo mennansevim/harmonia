@@ -1,5 +1,18 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-03 · IPA 1.0.48+48 (yankı halkalı dinleme diski)
+
+- Kaynak `92dcb3d`. Sürüm 1.0.47+47 → 1.0.48+48 (1.0.47 yalnız yerelde
+  derlenmişti, yüklenmedi; `build/ios/ipa-1.0.47+47/` altında).
+- Dart define'ları (beta kanalı, SUPABASE_URL, publishable key) önceki
+  `Generated.xcconfig`'ten geçici JSON'a alındı, derleme sonrası silindi;
+  ExportOptions 1.0.47'den.
+- `build/ios/ipa/Vocalart.ipa` 44589326 bayt, SHA-256
+  `9152c90a2c394edd3b7555a8474942333dac60f71b36bed9d5777ceff05e8cf2`.
+  `verify_ios_ipa.py` passed (Apple Distribution, profil 2027-09-25'e kadar,
+  24 privacy manifest, minimumOS 15.0).
+- Sınır: upload/TestFlight yapılmadı, fiziksel cihazda denenmedi.
+
 ## 2026-12-03 — DESIGN-25: ListenDisc “yankı halkaları” uygulandı
 
 - Kullanıcı `play-tusu-2026-12-03` seçenek 04'ü seçti. `lib/trainer/quiz/listen_disc.dart`:
