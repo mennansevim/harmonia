@@ -7,6 +7,7 @@ import '../models/measurement_provenance.dart';
 import '../perception/interval_identification.dart';
 import '../perception/melodic_contour.dart';
 import '../perception/pitch_comparison.dart';
+import '../perception/step_size.dart';
 import 'rhythm_next_step.dart';
 
 /// An in-app exercise that can produce comparable evidence for a skill.
@@ -145,6 +146,38 @@ class ContourMeasuredExercise implements MeasuredExercise {
   ResultCohort get cohort => ResultCohort(
     exerciseId: exerciseId,
     skill: Skill.melody,
+    mode: ExerciseMode.learning,
+    difficulty: 1,
+    contentVersion: contentVersion,
+    scoringVersion: '2',
+    source: MeasurementSource.touch,
+    analyzerVersion: analyzerVersion,
+  );
+  @override
+  int get draftMinutes => 2;
+  @override
+  bool isClean(ExerciseResult r) => PerceptionCriterion.met(r);
+}
+
+/// PKG-02 whole tone or semitone (draft content). Same shared one-mistake
+/// criterion: 3 of 4 in a package round; with two options P(≥3/4 |
+/// guessing) ≈ 31 %, so a pass is a step, not proof. Not in
+/// [defaultMeasuredCatalog]: only reachable from a learning package.
+class StepSizeMeasuredExercise implements MeasuredExercise {
+  StepSizeMeasuredExercise(this.level);
+  final StepSizeLevel level;
+  @override
+  String get exerciseId => level.exerciseId;
+  @override
+  String get title => level.exerciseId;
+  @override
+  String get contentVersion => level.contentVersion;
+  @override
+  String get analyzerVersion => StepSizeOutcome.version;
+  @override
+  ResultCohort get cohort => ResultCohort(
+    exerciseId: exerciseId,
+    skill: Skill.interval,
     mode: ExerciseMode.learning,
     difficulty: 1,
     contentVersion: contentVersion,

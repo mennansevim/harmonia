@@ -4,6 +4,7 @@ import '../../domain/learning/measured_exercise.dart';
 import '../../domain/models/exercise_result.dart';
 import '../../domain/perception/melodic_contour.dart';
 import '../../domain/perception/pitch_comparison.dart';
+import '../../domain/perception/step_size.dart';
 
 /// PKG-01 levelled learning packages. A package is a short programme of
 /// levels; each level has a few practice steps and one level check. Every
@@ -17,16 +18,18 @@ import '../../domain/perception/pitch_comparison.dart';
 /// educator-approved.
 
 /// What a step's exercise trains; a check part names the skill it measures.
-enum PackageSkill { direction, beat }
+enum PackageSkill { direction, beat, interval }
 
 extension PackageSkillInfo on PackageSkill {
   String get title => switch (this) {
     PackageSkill.direction => tr('Sesin yönü', 'Pitch direction'),
     PackageSkill.beat => tr('Vuruş', 'Beat'),
+    PackageSkill.interval => tr('Aralık', 'Interval'),
   };
 }
 
-enum PackageTaskKind { pitchPair, contour, rhythm }
+/// [stepSize]: PKG-02 whole tone or semitone ([draftStepSizeLevel]).
+enum PackageTaskKind { pitchPair, contour, rhythm, stepSize }
 
 /// One concrete exercise: the kind and the exercise id of the content.
 class PackageTask {
@@ -34,9 +37,12 @@ class PackageTask {
   final PackageTaskKind kind;
   final String exerciseId;
 
-  PackageSkill get skill => kind == PackageTaskKind.rhythm
-      ? PackageSkill.beat
-      : PackageSkill.direction;
+  PackageSkill get skill => switch (kind) {
+    PackageTaskKind.rhythm => PackageSkill.beat,
+    PackageTaskKind.stepSize => PackageSkill.interval,
+    PackageTaskKind.pitchPair ||
+    PackageTaskKind.contour => PackageSkill.direction,
+  };
 
   /// The app's existing evaluation rule for this content (cohort and the
   /// "clean attempt" criterion). The package adds no rubric of its own.
@@ -48,7 +54,11 @@ class PackageTask {
       contourLevel(exerciseId),
     ),
     PackageTaskKind.rhythm => RhythmMeasuredExercise(rhythmPattern),
+    PackageTaskKind.stepSize => StepSizeMeasuredExercise(stepSizeLevel),
   };
+
+  StepSizeLevel get stepSizeLevel =>
+      [draftStepSizeLevel].firstWhere((l) => l.exerciseId == exerciseId);
 
   RhythmPattern get rhythmPattern => [
     ...draftRhythmPatterns,
@@ -76,6 +86,7 @@ class PackageStep {
     required this.title,
     required this.subtitle,
     required PackageTask this.task,
+    this.optional = false,
   }) : kind = PackageStepKind.practice,
        parts = const [];
 
@@ -85,7 +96,8 @@ class PackageStep {
     required this.subtitle,
     required this.parts,
   }) : kind = PackageStepKind.check,
-       task = null;
+       task = null,
+       optional = false;
 
   /// Stable id ("music-intro.l1.s1"); stored in the ledger.
   final String id;
@@ -98,6 +110,9 @@ class PackageStep {
 
   /// The check's parts, each run once per check attempt; empty on practice.
   final List<CheckPart> parts;
+
+  /// A warm-up the level does not wait for: never next, never in a check.
+  final bool optional;
 
   bool get isCheck => kind == PackageStepKind.check;
 }
@@ -127,6 +142,12 @@ class PackageLevel {
       if (!s.isCheck) s,
   ];
   PackageStep get check => steps.lastWhere((s) => s.isCheck);
+
+  /// Practice steps the level waits for (optional warm-ups left out).
+  List<PackageStep> get required => [
+    for (final s in practice)
+      if (!s.optional) s,
+  ];
 }
 
 class LearningPackage {
@@ -135,10 +156,20 @@ class LearningPackage {
     required this.title,
     required this.levels,
     this.premium = false,
+    this.startLabel,
+    this.moreLevelsLater = false,
   });
   final String id;
   final String title;
   final List<PackageLevel> levels;
+
+  /// The button that starts this package from the previous one's end
+  /// ("Tam ses ve yarım sese başla"); null = a plain "start".
+  final String? startLabel;
+
+  /// A pilot slice: its last level is not the package's end, so finishing
+  /// it never says the package is complete.
+  final bool moreLevelsLater;
 
   /// Whether the package belongs to Premium. Kept apart from level
   /// unlocking: a passed check opens the next level whatever this says, and
@@ -163,6 +194,7 @@ class LearningPackage {
 }
 
 const musicIntroId = 'music-intro';
+const stepsLeapsId = 'steps-leaps';
 
 /// Built once per wording language: titles are part of the data.
 final _packages = <String, List<LearningPackage>>{};
@@ -170,7 +202,15 @@ final _packages = <String, List<LearningPackage>>{};
 /// Packages learners can see: empty ones are never listed.
 List<LearningPackage> get learningPackages => (_packages[Lang.code] ??= [
   _musicIntro(),
+  _stepsLeaps(),
 ]).where((p) => !p.isEmpty).toList();
+
+/// The package after [package] in the programme, if any.
+LearningPackage? nextPackageAfter(LearningPackage package) {
+  final all = learningPackages;
+  final i = all.indexWhere((p) => p.id == package.id);
+  return i >= 0 && i + 1 < all.length ? all[i + 1] : null;
+}
 
 LearningPackage? packageById(String? id) =>
     learningPackages.where((p) => p.id == id).firstOrNull;
@@ -334,6 +374,85 @@ LearningPackage _musicIntro() {
               CheckPart(
                 PackageTask(r, 'ladder-rhythm-8'),
                 reviewStepId: 'music-intro.l2.s4',
+              ),
+            ],
+          ),
+        ],
+      ),
+    ],
+  );
+}
+
+/// "Adımlar ve Atlamalar" (PKG-02 pilot, docs/product/PAKET_PROGRAMI_2026-12-03.md):
+/// only Level 1 for now. The free pilot asks whether a learner who finished
+/// Müziğe Başlangıç finds this package and, in a later session, tells a
+/// whole tone from a semitone starting on other notes. The 50-cent warm-up
+/// is optional; melodic dictation waits for its own task kind.
+LearningPackage _stepsLeaps() {
+  const p = PackageTaskKind.pitchPair;
+  const st = PackageTaskKind.stepSize;
+  const r = PackageTaskKind.rhythm;
+  return LearningPackage(
+    id: stepsLeapsId,
+    title: tr('Adımlar ve Atlamalar', 'Steps and Leaps'),
+    startLabel: tr('Tam ses ve yarım sese başla', 'Start whole and half steps'),
+    moreLevelsLater: true,
+    levels: [
+      PackageLevel(
+        id: 'steps-leaps.l1',
+        number: 1,
+        title: tr('Tam ses, yarım ses', 'Whole step, half step'),
+        goal: tr(
+          'En küçük iki adımı, tam sesi ve yarım sesi, birbirinden ayır.',
+          'Tell the two smallest steps, a whole step and a half step, apart.',
+        ),
+        steps: [
+          PackageStep.practice(
+            id: 'steps-leaps.l1.s1',
+            title: tr(
+              'Isınma: inceldi mi, kalınlaştı mı?',
+              'Warm-up: higher or lower?',
+            ),
+            subtitle: tr(
+              'İsteğe bağlı · iki ses çok yakın, çeyrek ton farkla.',
+              'Optional · two very close tones, a quarter tone apart.',
+            ),
+            task: const PackageTask(p, 'draft-perc-highlow-50'),
+            optional: true,
+          ),
+          PackageStep.practice(
+            id: 'steps-leaps.l1.s2',
+            title: tr('Tam ses mi, yarım ses mi?', 'Whole step or half step?'),
+            subtitle: tr(
+              'Önce Do–Re♭ ve Do–Re örneklerini dinle; sonra başlangıç notası değişir.',
+              'First hear Do–Re♭ and Do–Re; then the starting note changes.',
+            ),
+            task: const PackageTask(st, 'draft-step-size-12'),
+          ),
+          PackageStep.practice(
+            id: 'steps-leaps.l1.s3',
+            title: tr('On vuruşluk ritim', 'A ten-beat rhythm'),
+            subtitle: tr(
+              'Noktalı yardımla son uzun motif.',
+              'The last long motif with the dot guide.',
+            ),
+            task: const PackageTask(r, 'ladder-rhythm-10'),
+          ),
+          PackageStep.check(
+            id: 'steps-leaps.l1.check',
+            title: tr('Seviye 1 kontrolü', 'Level 1 check'),
+            subtitle: tr(
+              'İki bölüm: tam ses mi yarım ses mi, ardından on vuruşluk ritim.',
+              'Two parts: whole or half step, then the ten-beat rhythm.',
+            ),
+            parts: [
+              CheckPart(
+                PackageTask(st, 'draft-step-size-12'),
+                reviewStepId: 'steps-leaps.l1.s2',
+              ),
+              CheckPart(
+                PackageTask(r, 'ladder-rhythm-10'),
+                reviewStepId: 'steps-leaps.l1.s3',
               ),
             ],
           ),
@@ -577,8 +696,8 @@ class PackageCursor {
   /// - Level 1 is open; level n+1 opens once level n's check has a passed
   ///   attempt. Nothing else opens a level.
   /// - The current level is the first open one whose check is not passed.
-  /// - Next is the first practice step not passed (no clean attempt yet),
-  ///   then the check.
+  /// - Next is the first required practice step not passed (no clean
+  ///   attempt yet), then the check; an optional warm-up is never next.
   /// - After a failed check, the review step of a failed part comes first,
   ///   until it has an attempt newer than that check; then the check again.
   factory PackageCursor.of(LearningPackage package, PackageLedger ledger) {
@@ -622,7 +741,7 @@ class PackageCursor {
     }
     final step =
         review ??
-        current.practice.where((s) => !ledger.passed(s.id)).firstOrNull ??
+        current.required.where((s) => !ledger.passed(s.id)).firstOrNull ??
         check;
     return PackageCursor._(
       package: package,

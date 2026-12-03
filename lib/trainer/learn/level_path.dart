@@ -194,7 +194,7 @@ class _Steps extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final practice = cursor.level.practice;
+    final practice = cursor.level.required;
     final done = practice.where((s) => ledger.passed(s.id)).length;
     final words = tr(
       '$done/${practice.length} çalışma geçildi · sonunda kontrol',

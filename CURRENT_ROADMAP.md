@@ -1,5 +1,40 @@
 # Resonia — Current Roadmap
 
+**2026-12-03 — PKG-02 pilotu kodda (P1 → P2 Seviye 1):** Yeni "tam ses mi,
+yarım ses mi?" alıştırması (başlangıç notası değişir, örnekler Do'dan),
+"Adımlar ve Atlamalar" yalnız Seviye 1, P1 sonunda "Tam ses ve yarım sese
+başla". Kalite kontrolü: 2461 test geçti, 10 atlandı. **Açık:** commit, cihaz
+denemesi, öğrenci pilotu, aralık ölçütü ve P2 erişim kararı, dikte görev türü.
+
+**2026-12-03 — PKG-02 öneriler programa işlendi:** Belge ve ekran güncel
+(P6 "Karma Prova", P3 derece dili, P5 son seviye hafif, P1 → P2 pilotu).
+23/70 adım tek mevcut alıştırmayla oynatılabilir. **Açık:** P2 S1 için aralık
+görev türü ve sabit kök kontrolü, geçme ölçütü, P2 erişimi, eğitimci incelemesi.
+
+**2026-12-03 — PKG-02 paket incelemesi.** Uygulamada P1'in 10 çalışma
+adımı ve iki kontrolü var. Taslaktaki 23 adayın 21'i tek mevcut alıştırma
+kimliğine karşılık geliyor. P6'daki iki birleşik ritim satırı ayrıca tasarım
+gerektiriyor. Önerilen ilk pilot P1 sonundan P2'nin ilk seviyesine geçiş.
+Aralık kontrolünün ölçütü, diktenin rolü ve P2 erişimi karar bekliyor.
+Ayrıntı ve diğer paket önerileri IMPLEMENTATION_LOG.md'deki PKG-02 incelemesinde.
+Yerel kalite kontrolünde biçim ve analiz temiz, 2455 test geçti, 10 test atlandı.
+
+**2026-12-03 — PKG-02 paket programı taslağı (6 paket, 17 seviye):**
+`docs/product/PAKET_PROGRAMI_2026-12-03.md` ve
+`design-exports/paket-programi-2026-12-03/index.html`. Tekrar yok, havuzlar
+yalnız büyüyor (betik kontrolü geçti); 23/70 adım bugünkü motorla
+oynatılabilir. **Açık:** yeni görev türleri, geçme ölçütü kararı, eğitimci
+incelemesi, Ücretsiz/Premium kararı, uygulama.
+
+**2026-12-03 — 1.0.49 (49) TestFlight'ta (DESIGN-25 yankı halkaları dahil):**
+Kaynak `3aa9f20`; dahili grupta, "Ready to Submit". **Açık:** cihaz denemesi,
+dış test incelemesi.
+
+**2026-12-03 — Tekrar kartı pilotu cihaz dizini:** Android yedekleme dışı
+özel dizini ve iOS yedekleme hariç tutma işareti için platform adaptörü
+koda eklendi. İzin/olay/silme ekranı bağlantısı ve gerçek cihazda
+yedekleme/geri yükleme kontrolü açık; veri toplama kapalı.
+
 **2026-12-03 — iOS IPA 1.0.48+48 (DESIGN-25 yankı halkaları dahil):** Kaynak
 `92dcb3d`; `verify_ios_ipa.py` **passed**, SHA-256 `9152c90a…8cf2`.
 **Açık:** App Store Connect'e yükleme, TestFlight ve cihaz denemesi yok.

@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vocalart — Paket programı: 6 paket, 17 seviye</title>
+<style>
+:root{
+  --bg:#F2F4F8;--cell:#FFFFFF;--ink:#0F1A33;--sec:#5F6B82;--ter:#9AA3B5;--sep:rgba(60,72,100,.14);--fill:rgba(60,72,100,.08);
+  --tint:#2458BB;--tintSoft:rgba(36,88,187,.10);--green:#1F7A4E;--greenSoft:rgba(31,122,78,.12);--amber:#A8650C;--amberSoft:rgba(168,101,12,.12);
+  --red:#B0343A;--redSoft:rgba(176,52,58,.10);--page:#E4E9F1;--eo:cubic-bezier(.23,1,.32,1);
+  --p1:#2458BB;--p2:#2F7FA8;--p3:#5A55C8;--p4:#B4507A;--p5:#C07A1C;--p6:#1F7A4E;
+}
+:root[data-theme="dark"]{
+  --bg:#000;--cell:#1C1C1F;--ink:#F4F6FB;--sec:#A3ABBC;--ter:#6C7385;--sep:rgba(255,255,255,.12);--fill:rgba(255,255,255,.09);
+  --tint:#5B8EF0;--tintSoft:rgba(91,142,240,.16);--green:#3FAE78;--greenSoft:rgba(63,174,120,.16);--amber:#E0A04A;--amberSoft:rgba(224,160,74,.16);
+  --red:#E06A70;--redSoft:rgba(224,106,112,.14);--page:#0B0F18;
+  --p1:#5B8EF0;--p2:#4FB0D8;--p3:#8C86F2;--p4:#E07CA6;--p5:#E6A24A;--p6:#3FAE78;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font-family:-apple-system,"SF Pro Text",Inter,"Segoe UI",sans-serif;line-height:1.4;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1480px;margin:0 auto;padding:28px 20px 70px}
+header.top{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-end;margin-bottom:22px}
+h1{font-size:28px;letter-spacing:-.5px;margin:0}
+h2{font-size:20px;letter-spacing:-.3px;margin:44px 0 6px}
+.lead{max-width:860px;color:var(--sec);font-size:14px;margin:6px 0 0}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.tools button{border:1px solid var(--sep);background:var(--cell);color:var(--ink);border-radius:20px;padding:7px 14px;font:inherit;font-size:13px;cursor:pointer}
+.tools .on{background:var(--ink);color:var(--cell)}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:10px;white-space:nowrap}
+.b-today{background:var(--greenSoft);color:var(--green)}
+.b-new{background:var(--amberSoft);color:var(--amber)}
+.b-blocked{background:var(--redSoft);color:var(--red)}
+.b-tint{background:var(--tintSoft);color:var(--tint)}
+.b-opt{background:var(--fill);color:var(--sec)}
+.node.opt .dot{border-style:dashed}
+.st.opt{opacity:.8}
+.unlock .alt{margin-top:8px;text-align:center;font-size:13px;font-weight:600;opacity:.85}
+
+/* summary strip */
+.strip{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.pk{background:var(--cell);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:8px;cursor:pointer;border:2px solid transparent;transition:transform 140ms var(--eo),border-color 160ms ease}
+.pk:active{transform:scale(.98)}
+.pk.sel{border-color:var(--c)}
+.pk .n{font-size:12px;font-weight:700;color:var(--c);letter-spacing:.4px}
+.pk h3{margin:0;font-size:16px;letter-spacing:-.2px}
+.pk p{margin:0;font-size:12.5px;color:var(--sec)}
+.pk .lv{display:flex;gap:4px;margin-top:auto}
+.pk .lv span{flex:1;height:5px;border-radius:3px;background:var(--c);opacity:.85}
+.pk .meta{display:flex;justify-content:space-between;font-size:11.5px;color:var(--ter)}
+@media(max-width:1100px){.strip{grid-template-columns:repeat(3,1fr)}}
+
+/* matrix */
+.mx{background:var(--cell);border-radius:18px;padding:6px 0;overflow:auto}
+.mx table{border-collapse:collapse;width:100%;font-size:12.5px}
+.mx th,.mx td{padding:9px 12px;border-bottom:1px solid var(--sep);text-align:left;vertical-align:top}
+.mx tr:last-child td{border-bottom:0}
+.mx th{font-size:11.5px;color:var(--sec);font-weight:600}
+.mx td.sk{font-weight:600;white-space:nowrap}
+.chip{display:inline-block;margin:1px 3px 1px 0;padding:2px 7px;border-radius:8px;font-size:11.5px;background:var(--fill)}
+.chip.new{background:var(--tintSoft);color:var(--tint);font-weight:600}
+.chip.lock{background:var(--redSoft);color:var(--red)}
+
+/* phones */
+.phones{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:30px 20px;margin-top:14px}
+.item{display:flex;flex-direction:column;align-items:center;gap:12px}
+.cap{width:340px}
+.cap h3{margin:0;font-size:15px}
+.cap p{margin:4px 0 0;font-size:12.5px;color:var(--sec)}
+.ph{position:relative;width:340px;height:728px;border-radius:46px;border:9px solid #0B1426;background:var(--bg);overflow:hidden;display:flex;flex-direction:column;box-shadow:0 26px 50px rgba(8,19,42,.22)}
+.sb{display:flex;justify-content:space-between;font-size:12.5px;font-weight:600;padding:12px 28px 0;height:34px;flex:none}
+.scr{flex:1;overflow-y:auto;padding:4px 16px 20px;scrollbar-width:none}
+.scr::-webkit-scrollbar{display:none}
+.nav{display:flex;align-items:center;justify-content:space-between;height:40px}
+.nav .back{color:var(--tint);font-size:15px}
+.nav .mid{font-size:14px;font-weight:600}
+.lt{font-size:30px;font-weight:700;letter-spacing:-.7px;margin:4px 0 2px}
+.sub{font-size:13.5px;color:var(--sec);margin:0 0 14px}
+.tabbar{flex:none;height:70px;border-top:1px solid var(--sep);background:var(--cell);display:flex;justify-content:space-around;padding-top:9px;font-size:10.5px;color:var(--ter)}
+.tabbar div{display:flex;flex-direction:column;align-items:center;gap:3px}
+.tabbar i{width:22px;height:22px;border-radius:7px;background:var(--fill)}
+.tabbar .on{color:var(--tint)}.tabbar .on i{background:var(--tint)}
+
+/* screen 1: program list */
+.prow{background:var(--cell);border-radius:16px;padding:14px;display:flex;gap:12px;align-items:center;margin-bottom:10px;cursor:pointer;transition:transform 140ms var(--eo)}
+.prow:active{transform:scale(.98)}
+.prow .ic{width:46px;height:46px;border-radius:14px;flex:none;display:grid;place-items:center;color:#fff;font-weight:800;font-size:17px;background:var(--c)}
+.prow.locked .ic{background:var(--fill);color:var(--ter)}
+.prow .tx{flex:1;min-width:0}
+.prow .tx b{display:block;font-size:15px}
+.prow .tx span{font-size:12px;color:var(--sec)}
+.prow .bar{height:4px;border-radius:2px;background:var(--fill);margin-top:7px;overflow:hidden}
+.prow .bar i{display:block;height:100%;background:var(--c);border-radius:2px}
+.prow .rt{font-size:12px;color:var(--ter);text-align:right;flex:none}
+.hero{background:var(--c);color:#fff;border-radius:20px;padding:16px;margin-bottom:14px}
+.hero small{opacity:.8;font-size:12px;font-weight:600}
+.hero b{display:block;font-size:20px;letter-spacing:-.3px;margin:2px 0}
+.hero p{margin:0;font-size:12.5px;opacity:.9}
+.hero .go{margin-top:12px;background:#fff;color:var(--c);border-radius:12px;padding:10px;text-align:center;font-weight:700;font-size:14px}
+.sect{font-size:12px;font-weight:600;color:var(--sec);text-transform:uppercase;letter-spacing:.4px;margin:16px 4px 8px}
+
+/* screen 2: winding level map */
+.map{position:relative;margin:0 -4px}
+.map svg.path{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.node{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
+.node .dot{width:30px;height:30px;border-radius:50%;background:var(--cell);border:3px solid var(--c);display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--c);transition:transform 140ms var(--eo)}
+.node:active .dot{transform:scale(.94)}
+.node.done .dot{background:var(--c);color:#fff}
+.node.cur .dot{width:44px;height:44px;box-shadow:0 0 0 6px color-mix(in srgb,var(--c) 22%,transparent);background:var(--c);color:#fff;font-size:13px}
+.node.lock .dot{border-color:var(--ter);color:var(--ter)}
+.node.chk .dot{border-radius:12px;width:38px;height:38px}
+.node .lb{font-size:10.5px;color:var(--sec);white-space:nowrap;max-width:110px;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.lvhead{position:absolute;left:0;right:0;display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--sec)}
+.lvhead::before,.lvhead::after{content:"";flex:1;height:1px;background:var(--sep)}
+
+/* screen 3: level steps */
+.st{background:var(--cell);border-radius:14px;padding:12px 13px;margin-bottom:8px;display:flex;gap:11px;align-items:flex-start}
+.st .num{width:26px;height:26px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--fill);color:var(--sec)}
+.st.done .num{background:var(--c);color:#fff}
+.st.cur{box-shadow:inset 0 0 0 2px var(--c)}
+.st .tx{flex:1;min-width:0}
+.st .tx b{display:block;font-size:14px}
+.st .tx span{display:block;font-size:11.5px;color:var(--sec);margin-top:2px}
+.st .tx .ax{display:inline-block;margin-top:6px;font-size:10.5px;font-weight:600;padding:2px 7px;border-radius:7px;background:var(--fill);color:var(--sec)}
+.chkcard{border-radius:16px;padding:13px;border:1.5px dashed var(--c);margin-top:6px}
+.chkcard b{font-size:14px}
+.chkcard p{margin:4px 0 0;font-size:12px;color:var(--sec)}
+.pill{display:inline-block;padding:4px 10px;border-radius:12px;font-size:12px;font-weight:600;background:var(--tintSoft);color:var(--tint);margin:0 4px 6px 0}
+
+/* screen 4: completion */
+.done-wrap{display:flex;flex-direction:column;align-items:center;text-align:center;padding-top:30px}
+.medal{width:120px;height:120px;border-radius:50%;background:var(--c);display:grid;place-items:center;color:#fff;font-size:44px;box-shadow:0 0 0 12px color-mix(in srgb,var(--c) 18%,transparent);animation:pop 700ms var(--eo) both}
+@keyframes pop{from{transform:scale(.85);opacity:0}to{transform:scale(1);opacity:1}}
+.done-wrap h4{font-size:24px;margin:24px 0 4px;letter-spacing:-.4px}
+.done-wrap p{margin:0;color:var(--sec);font-size:13.5px}
+.gained{background:var(--cell);border-radius:16px;padding:12px 14px;margin:20px 0 12px;text-align:left;width:100%}
+.gained div{font-size:13px;padding:5px 0;display:flex;gap:8px}
+.gained div::before{content:"✓";color:var(--green);font-weight:800}
+.unlock{width:100%;border-radius:18px;padding:14px;color:#fff;background:color-mix(in srgb,var(--c2) 78%,#08122a);text-align:left;animation:slide 600ms 400ms var(--eo) both}
+@keyframes slide{from{transform:translateY(16px);opacity:0}to{transform:none;opacity:1}}
+.unlock small{font-size:11.5px;opacity:.85;font-weight:700;letter-spacing:.3px}
+.unlock b{display:block;font-size:19px;margin:2px 0 4px}
+.unlock p{margin:0;font-size:12.5px;opacity:.92}
+.unlock .go{margin-top:12px;background:#fff;color:var(--c2);border-radius:12px;padding:10px;text-align:center;font-weight:700;font-size:14px}
+@media (prefers-reduced-motion:reduce){.medal,.unlock{animation:none}}
+
+/* full table */
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 12px}
+.filters button{border:1px solid var(--sep);background:var(--cell);color:var(--ink);border-radius:16px;padding:5px 12px;font:inherit;font-size:12.5px;cursor:pointer}
+.filters button.on{background:var(--ink);color:var(--cell)}
+.lvblock{background:var(--cell);border-radius:18px;margin-bottom:14px;overflow:hidden}
+.lvblock header{padding:14px 16px 10px;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;border-bottom:1px solid var(--sep)}
+.lvblock header b{font-size:15px}
+.lvblock header span{font-size:12.5px;color:var(--sec)}
+.lvblock header .tag{font-size:11px;font-weight:700;color:var(--c)}
+.lvblock table{width:100%;border-collapse:collapse;font-size:12.5px}
+.lvblock td,.lvblock th{padding:8px 12px;border-bottom:1px solid var(--sep);text-align:left;vertical-align:top}
+.lvblock th{font-size:11px;color:var(--sec);font-weight:600}
+.lvblock .note{display:block;margin-top:3px;font-size:11.5px;color:var(--amber)}
+.lvblock .chkrow td{background:color-mix(in srgb,var(--c) 7%,transparent);font-weight:600}
+.box{background:var(--cell);border-radius:18px;padding:16px 18px;font-size:13.5px}
+.box ul{margin:6px 0 0;padding-left:18px}.box li{margin:4px 0}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:900px){.cols{grid-template-columns:1fr}}
+.ok{color:var(--green);font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <div>
+    <h1>Paket programı · 6 paket, 17 seviye</h1>
+    <p class="lead">Müziğe Başlangıç'tan Karma Prova'ya kadar kademeli yol. PKG-02 incelemesinin önerileri işlendi. Her adım tek bir şeyi zorlaştırır, aynı çalışma iki kez yok, cevap havuzları yalnız büyür. Belge: <code>docs/product/PAKET_PROGRAMI_2026-12-03.md</code>. Geliştirici taslağı, eğitimci onayı yok.</p>
+  </div>
+  <div class="tools">
+    <button id="tLight" class="on">Açık</button>
+    <button id="tDark">Koyu</button>
+  </div>
+</header>
+
+<div class="strip" id="strip"></div>
+
+<h2>Uygulamada nasıl görünür</h2>
+<p class="lead">Üstteki paketlerden birine dokununca dört ekran o paketle yenilenir. Düzenler Envato hesabındaki kitlerin önizlemelerinden uyarlandı (dosya indirilmedi): <b>Gamification level map</b> → kıvrımlı seviye yolu, <b>Missions</b> kartları → adım listesi, <b>Online Course / Course Detail</b> → paket listesi, kilit ve süre. Renk, kart ve yazı uygulamanın kendi dili.</p>
+<div class="phones" id="phones"></div>
+
+<h2>Becerilerin paketlere dağılımı</h2>
+<p class="lead">Mavi çip: o pakette ilk kez tanıtılan öğe. Gri çip: aynı öğe yeni bir eksende (yön, bölge, süre, dinleme hakkı, uzunluk).</p>
+<div class="mx" id="matrix"></div>
+
+<h2>Tüm seviyeler ve adımlar</h2>
+<p class="lead"><span class="badge b-today">Bugün</span> mevcut paket motoruyla oynatılır · <span class="badge b-new">Yeni görev türü</span> motor uygulamada var, pakete bağlamak gerekir · <span class="badge b-blocked">Kayıt bekliyor</span> kapalı.</p>
+<div class="filters" id="filters"></div>
+<div id="levels"></div>
+
+<h2>Kurallar ve açık kararlar</h2>
+<div class="cols">
+  <div class="box"><b>Kurallar</b><ul>
+    <li>Bir adım, bir eksen: yeni öğe, yeni görev, uzunluk, incelik, yön, bölge, görsel yardım, dinleme hakkı, süre, karma, yeni figür.</li>
+    <li>Yeni öğe bir kez tanıtılır; sonra yalnız başka bir eksende geri gelir.</li>
+    <li>Kontrol iki bölümdür, ikisi de o seviyenin adımlarından. Başarısız bölüm ilgili adımı tekrar önerir.</li>
+    <li>Mikrofonlu söyleme adımları kontrole girmez; isteğe bağlı şerit, cihazda doğrulanmadı.</li>
+    <li>Dinleme kontrolü 4'te 3, ritim <code>isClean</code> (mevcut kurallar).</li>
+    <li>Kontrol seviyenin yeni öğesini sorar; dikte pratiktir, kontrole girmez.</li>
+    <li>Derece dili: ton her soruda değişir, hedef "1. derece" (Sol majörde 1-3-5 = Sol–Si–Re).</li>
+    <li>Yeni akor önce aynı kökte, tek sesi değişen eski akorla karşılaştırılır.</li>
+    <li>Bir seviyede en fazla üç havuz büyür.</li>
+  </ul></div>
+  <div class="box"><b>Karar ve geliştirme gerekenler</b><ul>
+    <li>Yeni <code>PackageTaskKind</code>: aralık, derece, akor, dizi, yürüyüş, ezgi diktesi, ritim diktesi.</li>
+    <li>Bu türlerin geçme ölçütü: <b>karar gerekli</b> (öneri 4'te 3).</li>
+    <li>Ritimde 10 vuruşun noktasız varyantı; diktede dinleme sınırı; karma beceri turu (önce süresiz).</li>
+    <li>Sayaç ses bittikten sonra başlasın (bugün sesle birlikte başlıyor).</li>
+    <li>Aynı kökte akor karşılaştırması; sabit başlangıç notalı aralık girişi (doğrulanmadı).</li>
+    <li>"Kaç ses?" kayıt bekliyor, zorunlu sırada değil; gelince söyleme şeridinde sesler alttan üste tek tek söylenir.</li>
+    <li>Ücretsiz/Premium ayrımı öneri: P1–P2 ücretsiz, P3–P6 Premium.</li>
+    <li>Bulgu: "Birlikte çalınan" aralık dersi aslında yön karışık (<code>mixed</code>), armonik değil.</li>
+  </ul></div>
+</div>
+<div class="cols" style="margin-top:14px">
+  <div class="box"><b>İlk pilot: P1 → P2 Seviye 1</b><ul>
+    <li>P1 bitişinde ana düğme "Tam ses ve yarım sese başla"; P1'i tekrar etme seçeneği kalır.</li>
+    <li>P2 S1 ücretsiz deneme; mevcut ölçütler korunur.</li>
+    <li>Karar sorusu: öğrenci P2'yi kendi başına buluyor mu, ertesi oturumda farklı başlangıç notasından tam ses / yarım sesi ayırt ediyor mu?</li>
+    <li>Açık: aralık kontrolünün ölçütü, P2'nin kalıcı ücretsiz erişimi.</li>
+  </ul></div>
+  <div class="box"><b>Zorunlu yolun dışında</b><ul id="extras"></ul></div>
+</div>
+<p class="lead" id="checks" style="margin-top:14px"></p>
+</div>
+
+<script id="program-data">window.PROGRAM = {"kinds": {"pitchPair": {"label": "Sesin yönü", "skill": "Yükseklik", "today": true, "engine": "PERC-01 iki ses karşılaştırma"}, "contour": {"label": "Ezginin şekli", "skill": "Ezgi", "today": true, "engine": "Kontur sorusu"}, "rhythm": {"label": "Ritim tekrarı", "skill": "Ritim", "today": true, "engine": "Ritim merdiveni / taslak desenler"}, "interval": {"label": "Aralık", "skill": "Aralık", "today": false, "engine": "Aralık Eğitimi sorusu (quiz)"}, "degree": {"label": "Nota derecesi", "skill": "Tonal", "today": false, "engine": "Nota Eğitimi, kadans + derece (tonalKey)"}, "chord": {"label": "Akor", "skill": "Akor", "today": false, "engine": "Akor Tanıma sorusu (sentez)"}, "scale": {"label": "Dizi", "skill": "Dizi", "today": false, "engine": "Dizi Tanıma sorusu"}, "progression": {"label": "Yürüyüş", "skill": "Yürüyüş", "today": false, "engine": "Akor Yürüyüşleri sorusu"}, "mdict": {"label": "Ezgi diktesi (pratik)", "skill": "Ezgi", "today": false, "engine": "Ezgi diktesi (3–7 nota, Do majör); duyduğun notaları klavyeden sıralama pratiği, kontrole girmez"}, "rdict": {"label": "Ritim diktesi", "skill": "Ritim", "today": false, "engine": "Ritim diktesi (üç çizimden seç)"}, "voices": {"label": "Kaç ses?", "skill": "Çok ses", "today": false, "engine": "Hazır 2/3/4 sesli piyano kayıtları"}}, "axes": {"yeni-oge": "Yeni öğe", "yeni-gorev": "Yeni görev türü", "uzunluk": "Uzunluk", "incelik": "İncelik (daha yakın sesler)", "yon": "Yön", "bolge": "Bölge (pes/tiz)", "rehber": "Görsel yardım kalkar", "dinleme": "Dinleme hakkı azalır", "sure": "Süre sınırı", "karma": "Karma havuz", "figur": "Yeni ritim figürü"}, "packages": [{"id": "music-intro", "n": 1, "title": "Müziğe Başlangıç", "existing": true, "start": "Müziğe başla", "tier": "Ücretsiz", "weeks": "1", "promise": "İki sesin yönünü ve düzenli vuruşu duyar, kısa bir motifin şeklini söylersin.", "levels": [{"id": "music-intro.l1", "n": 1, "title": "Yön ve vuruş", "goal": "İki sesin yönünü ve temel vuruşu kısa örnekte duymak.", "steps": [{"id": "music-intro.l1.s1", "kind": "pitchPair", "title": "İki sesin yönünü bul", "axis": "yeni-gorev", "content": {"exercise": "draft-perc-highlow-200", "cents": 200}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "draft-perc-highlow-200 · 200 cent", "status": "today"}, {"id": "music-intro.l1.s2", "kind": "pitchPair", "title": "Daha yakın iki ses", "axis": "incelik", "content": {"exercise": "draft-perc-highlow-100", "cents": 100}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "draft-perc-highlow-100 · 100 cent", "status": "today"}, {"id": "music-intro.l1.s3", "kind": "rhythm", "title": "Vuruşu duy ve dokun", "axis": "yeni-gorev", "content": {"exercise": "draft-rhythm-quarters", "beats": 4}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "draft-rhythm-quarters · 4 vuruş", "status": "today"}, {"id": "music-intro.l1.s4", "kind": "rhythm", "title": "Vuruşu sürdür", "axis": "figur", "content": {"exercise": "draft-rhythm-eighths", "beats": 5}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "draft-rhythm-eighths · 5 vuruş", "status": "today"}, {"id": "music-intro.l1.s5", "kind": "rhythm", "title": "Altı vuruşluk ritim", "axis": "uzunluk", "content": {"exercise": "ladder-rhythm-6", "beats": 6}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "ladder-rhythm-6 · 6 vuruş", "status": "today"}], "check": {"id": "music-intro.l1.check", "title": "Seviye 1 kontrolü", "parts": [{"of": "music-intro.l1.s2", "review": "music-intro.l1.s2"}, {"of": "music-intro.l1.s4", "review": "music-intro.l1.s4"}]}}, {"id": "music-intro.l2", "n": 2, "title": "Kısa motifler", "goal": "Yön ve vuruşu kısa bir motifte birlikte kullanmak.", "steps": [{"id": "music-intro.l2.s1", "kind": "contour", "title": "Üç notalık ezgi", "axis": "yeni-gorev", "content": {"exercise": "draft-contour-3", "notes": 3}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "draft-contour-3 · 3 nota", "status": "today"}, {"id": "music-intro.l2.s2", "kind": "rhythm", "title": "Yedi vuruşluk ritim", "axis": "uzunluk", "content": {"exercise": "ladder-rhythm-7", "beats": 7}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "ladder-rhythm-7 · 7 vuruş", "status": "today"}, {"id": "music-intro.l2.s3", "kind": "contour", "title": "Dört notalık ezgi", "axis": "uzunluk", "content": {"exercise": "draft-contour-4", "notes": 4}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "draft-contour-4 · 4 nota", "status": "today"}, {"id": "music-intro.l2.s4", "kind": "rhythm", "title": "Sekiz vuruşluk ritim", "axis": "uzunluk", "content": {"exercise": "ladder-rhythm-8", "beats": 8}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "ladder-rhythm-8 · 8 vuruş", "status": "today"}, {"id": "music-intro.l2.s5", "kind": "rhythm", "title": "Dokuz vuruşluk ritim", "axis": "uzunluk", "content": {"exercise": "ladder-rhythm-9", "beats": 9}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "ladder-rhythm-9 · 9 vuruş", "status": "today"}], "check": {"id": "music-intro.l2.check", "title": "Seviye 2 kontrolü", "parts": [{"of": "music-intro.l2.s3", "review": "music-intro.l2.s3"}, {"of": "music-intro.l2.s4", "review": "music-intro.l2.s4"}]}}]}, {"id": "steps-leaps", "n": 2, "title": "Adımlar ve Atlamalar", "tier": "Ücretsiz (öneri)", "weeks": "1–2", "start": "Tam ses ve yarım sese başla", "promise": "Tam ses ile yarım sesi, üçlüleri, dörtlü ve beşliyi ayırır; üç-dört notalık ezgiyi yazarsın.", "levels": [{"id": "steps-leaps.l1", "n": 1, "title": "Tam ses, yarım ses", "goal": "En küçük iki adımı ve çok yakın iki sesi ayırmak.", "steps": [{"id": "steps-leaps.l1.s1", "kind": "pitchPair", "title": "Isınma: inceldi mi, kalınlaştı mı?", "axis": "incelik", "content": {"exercise": "draft-perc-highlow-50", "cents": 50}, "new": [], "note": "İsteğe bağlı ısınma; seviyeyi geçmek için gerekmez.", "mic": false, "blocked": null, "optional": true, "contentText": "draft-perc-highlow-50 · 50 cent", "status": "today"}, {"id": "steps-leaps.l1.s2", "kind": "interval", "title": "Yeni: tam ses ve yarım ses", "axis": "yeni-gorev", "content": {"pool": ["M2", "m2"], "direction": "up", "register": "orta"}, "new": ["M2", "m2"], "note": "Önce aynı başlangıç notasından iki örnek: Do–Re♭ ve Do–Re. Sonra başlangıç notası değişir. Sabit başlangıç notası modu kodda doğrulanmadı (yeni geliştirme olabilir).", "mic": false, "blocked": null, "optional": false, "contentText": "2 aralık (M2, m2) · çıkan · orta bölge", "status": "new-kind"}, {"id": "steps-leaps.l1.s3", "kind": "rhythm", "title": "On vuruşluk ritim", "axis": "uzunluk", "content": {"exercise": "ladder-rhythm-10", "beats": 10}, "new": [], "note": "Merdivende noktalı yardımın son basamağı.", "mic": false, "blocked": null, "optional": false, "contentText": "ladder-rhythm-10 · 10 vuruş", "status": "today"}, {"id": "steps-leaps.l1.s4", "kind": "mdict", "title": "İlk dikte: üç nota", "axis": "yeni-gorev", "content": {"length": 3}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "3 nota, Do majör, Do'dan başlar", "status": "new-kind"}], "check": {"id": "steps-leaps.l1.check", "title": "Seviye 1 kontrolü", "parts": [{"of": "steps-leaps.l1.s2", "review": "steps-leaps.l1.s2"}, {"of": "steps-leaps.l1.s3", "review": "steps-leaps.l1.s3"}]}}, {"id": "steps-leaps.l2", "n": 2, "title": "Üçlüler", "goal": "Majör ve minör renginin çekirdeğini, iki üçlüyü tanımak.", "steps": [{"id": "steps-leaps.l2.s1", "kind": "interval", "title": "Yeni: büyük ve küçük 3'lü", "axis": "yeni-oge", "content": {"pool": ["M2", "m2", "M3", "m3"], "direction": "up", "register": "orta"}, "new": ["M3", "m3"], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "4 aralık (M2, m2, M3, m3) · çıkan · orta bölge", "status": "new-kind"}, {"id": "steps-leaps.l2.s2", "kind": "rhythm", "title": "Vuruş arasına düşen giriş", "axis": "figur", "content": {"exercise": "draft-rhythm-syncopation", "beats": 4}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "draft-rhythm-syncopation · 4 vuruş", "status": "today"}, {"id": "steps-leaps.l2.s3", "kind": "rdict", "title": "Ritim diktesi: üç çizimden seç", "axis": "yeni-gorev", "content": {"level": 1}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "Basamak 1", "status": "new-kind"}, {"id": "steps-leaps.l2.s4", "kind": "rhythm", "title": "On bir vuruş, noktasız", "axis": "rehber", "content": {"exercise": "ladder-rhythm-11", "beats": 11}, "new": [], "note": "Merdivende 11 vuruşta nokta kalkar ve vuruş 1 artar: iki eksen. Bu yüzden ayrı adım ve kontrolde yok. Öneri: 10 vuruşun noktasız varyantı (yeni geliştirme).", "mic": false, "blocked": null, "optional": false, "contentText": "ladder-rhythm-11 · 11 vuruş", "status": "today"}], "check": {"id": "steps-leaps.l2.check", "title": "Seviye 2 kontrolü", "parts": [{"of": "steps-leaps.l2.s1", "review": "steps-leaps.l2.s1"}, {"of": "steps-leaps.l2.s2", "review": "steps-leaps.l2.s2"}]}}, {"id": "steps-leaps.l3", "n": 3, "title": "Beşli ve dörtlü", "goal": "Ezgilerin en sık sıçramalarını tanımak ve dört notayı yazmak.", "steps": [{"id": "steps-leaps.l3.s1", "kind": "interval", "title": "Yeni: tam 5'li", "axis": "yeni-oge", "content": {"pool": ["M2", "m2", "M3", "m3", "P5"], "direction": "up", "register": "orta"}, "new": ["P5"], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "5 aralık (M2, m2, M3, m3, P5) · çıkan · orta bölge", "status": "new-kind"}, {"id": "steps-leaps.l3.s2", "kind": "interval", "title": "Yeni: tam 4'lü", "axis": "yeni-oge", "content": {"pool": ["M2", "m2", "M3", "m3", "P5", "P4"], "direction": "up", "register": "orta"}, "new": ["P4"], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "6 aralık (M2, m2, M3, m3, P5, P4) · çıkan · orta bölge", "status": "new-kind"}, {"id": "steps-leaps.l3.s3", "kind": "mdict", "title": "Dikte: dört nota", "axis": "uzunluk", "content": {"length": 4}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "4 nota, Do majör, Do'dan başlar", "status": "new-kind"}, {"id": "steps-leaps.l3.s4", "kind": "rhythm", "title": "On iki vuruşluk ritim", "axis": "uzunluk", "content": {"exercise": "ladder-rhythm-12", "beats": 12}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "ladder-rhythm-12 · 12 vuruş", "status": "today"}], "check": {"id": "steps-leaps.l3.check", "title": "Seviye 3 kontrolü", "parts": [{"of": "steps-leaps.l3.s2", "review": "steps-leaps.l3.s2"}, {"of": "steps-leaps.l3.s4", "review": "steps-leaps.l3.s4"}]}}]}, {"id": "tonal-centre", "n": 3, "title": "Tonal Merkez", "tier": "Premium (öneri)", "weeks": "2", "promise": "Kadanstan sonra tonun merkezini ve yedi derecesini bulur; aralıkları inerken de tanır, majör/minör akoru ayırırsın.", "levels": [{"id": "tonal-centre.l1", "n": 1, "title": "1., 3. ve 5. derece", "goal": "Tonal merkezi duyup üçlünün seslerini derece olarak bulmak.", "steps": [{"id": "tonal-centre.l1.s1", "kind": "degree", "title": "Tonun 1., 3. ve 5. derecesi", "axis": "yeni-gorev", "content": {"pool": [0, 4, 7], "cadence": true}, "new": [0, 4, 7], "note": "Ton her soruda değişir: Sol majörde 1-3-5 = Sol–Si–Re. Uygulamadaki cevap etiketlerinin derece mi solfej mi gösterileceği ayrı karar.", "mic": false, "blocked": null, "optional": false, "contentText": "Kadans + 3 derece (1, 3, 5) · ton her soruda değişir", "status": "new-kind"}, {"id": "tonal-centre.l1.s2", "kind": "interval", "title": "Altı aralık, bu kez inerek", "axis": "yon", "content": {"pool": ["M2", "m2", "M3", "m3", "P5", "P4"], "direction": "down", "register": "orta"}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "6 aralık (M2, m2, M3, m3, P5, P4) · inen · orta bölge", "status": "new-kind"}, {"id": "tonal-centre.l1.s3", "kind": "mdict", "title": "Dikte: beş nota", "axis": "uzunluk", "content": {"length": 5}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "5 nota, Do majör, Do'dan başlar", "status": "new-kind"}, {"id": "tonal-centre.l1.s4", "kind": "rhythm", "title": "On üç vuruşluk ritim", "axis": "uzunluk", "content": {"exercise": "ladder-rhythm-13", "beats": 13}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "ladder-rhythm-13 · 13 vuruş", "status": "today"}], "check": {"id": "tonal-centre.l1.check", "title": "Seviye 1 kontrolü", "parts": [{"of": "tonal-centre.l1.s1", "review": "tonal-centre.l1.s1"}, {"of": "tonal-centre.l1.s2", "review": "tonal-centre.l1.s2"}]}}, {"id": "tonal-centre.l2", "n": 2, "title": "Dizinin basamakları", "goal": "Majör dizinin altı basamağını ve oktavı tanımak.", "steps": [{"id": "tonal-centre.l2.s1", "kind": "degree", "title": "Yeni dereceler: 2., 4. ve 6.", "axis": "yeni-oge", "content": {"pool": [0, 4, 7, 2, 5, 9], "cadence": true}, "new": [2, 5, 9], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "Kadans + 6 derece (1, 3, 5, 2, 4, 6) · ton her soruda değişir", "status": "new-kind"}, {"id": "tonal-centre.l2.s2", "kind": "interval", "title": "Yeni: oktav", "axis": "yeni-oge", "content": {"pool": ["M2", "m2", "M3", "m3", "P5", "P4", "P8"], "direction": "up", "register": "orta"}, "new": ["P8"], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "7 aralık (M2, m2, M3, m3, P5, P4, P8) · çıkan · orta bölge", "status": "new-kind"}, {"id": "tonal-centre.l2.s3", "kind": "rdict", "title": "Ritim diktesi: daha yoğun", "axis": "uzunluk", "content": {"level": 2}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "Basamak 2", "status": "new-kind"}, {"id": "tonal-centre.l2.s4", "kind": "rhythm", "title": "On dört vuruşluk ritim", "axis": "uzunluk", "content": {"exercise": "ladder-rhythm-14", "beats": 14}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "ladder-rhythm-14 · 14 vuruş", "status": "today"}], "check": {"id": "tonal-centre.l2.check", "title": "Seviye 2 kontrolü", "parts": [{"of": "tonal-centre.l2.s1", "review": "tonal-centre.l2.s1"}, {"of": "tonal-centre.l2.s4", "review": "tonal-centre.l2.s4"}]}}, {"id": "tonal-centre.l3", "n": 3, "title": "Yeden ses ve ilk akorlar", "goal": "Dizinin yedi derecesini tamamlamak, majörü minörden ayırmak.", "steps": [{"id": "tonal-centre.l3.s1", "kind": "degree", "title": "Yeden ses: 7. derece", "axis": "yeni-oge", "content": {"pool": [0, 4, 7, 2, 5, 9, 11], "cadence": true}, "new": [11], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "Kadans + 7 derece (1, 3, 5, 2, 4, 6, 7) · ton her soruda değişir", "status": "new-kind"}, {"id": "tonal-centre.l3.s2", "kind": "chord", "title": "Akor: majör mü minör mü?", "axis": "yeni-gorev", "content": {"pool": ["maj", "min"]}, "new": ["maj", "min"], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "2 öğe (maj, min)", "status": "new-kind"}, {"id": "tonal-centre.l3.s3", "kind": "interval", "title": "Yedi aralık, yön karışık", "axis": "yon", "content": {"pool": ["M2", "m2", "M3", "m3", "P5", "P4", "P8"], "direction": "mixed", "register": "orta"}, "new": [], "note": "Kodda `mixed` her soruda rastgele yukarı/aşağı demek; armonik değil.", "mic": false, "blocked": null, "optional": false, "contentText": "7 aralık (M2, m2, M3, m3, P5, P4, P8) · yön karışık · orta bölge", "status": "new-kind"}, {"id": "tonal-centre.l3.s4", "kind": "mdict", "title": "Dikte: altı nota", "axis": "uzunluk", "content": {"length": 6}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "6 nota, Do majör, Do'dan başlar", "status": "new-kind"}], "check": {"id": "tonal-centre.l3.check", "title": "Seviye 3 kontrolü", "parts": [{"of": "tonal-centre.l3.s1", "review": "tonal-centre.l3.s1"}, {"of": "tonal-centre.l3.s2", "review": "tonal-centre.l3.s2"}]}}]}, {"id": "colours", "n": 4, "title": "Renkler", "tier": "Premium (öneri)", "weeks": "2", "promise": "Altılı ve yedili aralıkları, yedili akorları ve ilk dizileri tanırsın; ritim merdivenini bitirirsin.", "levels": [{"id": "colours.l1", "n": 1, "title": "Altılılar ve diziler", "goal": "Geniş aralıkları ve majör/minör diziyi duymak.", "steps": [{"id": "colours.l1.s1", "kind": "interval", "title": "Yeni: büyük ve küçük 6'lı", "axis": "yeni-oge", "content": {"pool": ["M2", "m2", "M3", "m3", "P5", "P4", "P8", "M6", "m6"], "direction": "up", "register": "orta"}, "new": ["M6", "m6"], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "9 aralık (M2, m2, M3, m3, P5, P4, P8, M6, m6) · çıkan · orta bölge", "status": "new-kind"}, {"id": "colours.l1.s2", "kind": "scale", "title": "Dizi: majör mü doğal minör mü?", "axis": "yeni-gorev", "content": {"pool": ["major", "natural_minor"]}, "new": ["major", "natural_minor"], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "2 öğe (major, natural_minor)", "status": "new-kind"}, {"id": "colours.l1.s3", "kind": "chord", "title": "Yeni akor: dominant 7'li", "axis": "yeni-oge", "content": {"pool": ["maj", "min", "dom7"]}, "new": ["dom7"], "note": "Önce aynı kökte: Do majör (Do–Mi–Sol) ↔ Do7 (+Si♭). Farkı duyduktan sonra minör seçeneklere döner. Aynı kökte karşılaştırma yeni geliştirme.", "mic": false, "blocked": null, "optional": false, "contentText": "3 öğe (maj, min, dom7)", "status": "new-kind"}, {"id": "colours.l1.s4", "kind": "rhythm", "title": "On beş vuruşluk ritim", "axis": "uzunluk", "content": {"exercise": "ladder-rhythm-15", "beats": 15}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "ladder-rhythm-15 · 15 vuruş", "status": "today"}], "check": {"id": "colours.l1.check", "title": "Seviye 1 kontrolü", "parts": [{"of": "colours.l1.s1", "review": "colours.l1.s1"}, {"of": "colours.l1.s2", "review": "colours.l1.s2"}]}}, {"id": "colours.l2", "n": 2, "title": "Gerilim", "goal": "Simetrik akorları ve armonik minörün rengini tanımak.", "steps": [{"id": "colours.l2.s1", "kind": "chord", "title": "Yeni akorlar: eksik ve artık", "axis": "yeni-oge", "content": {"pool": ["maj", "min", "dom7", "dim", "aug"]}, "new": ["dim", "aug"], "note": "Önce aynı kökte: Do majör ↔ Do artık (Sol → Sol♯), Do minör ↔ Do eksik (Sol → Sol♭); sonra önceki akorlar geri gelir.", "mic": false, "blocked": null, "optional": false, "contentText": "5 öğe (maj, min, dom7, dim, aug)", "status": "new-kind"}, {"id": "colours.l2.s2", "kind": "scale", "title": "Yeni dizi: armonik minör", "axis": "yeni-oge", "content": {"pool": ["major", "natural_minor", "harmonic_minor"]}, "new": ["harmonic_minor"], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "3 öğe (major, natural_minor, harmonic_minor)", "status": "new-kind"}, {"id": "colours.l2.s3", "kind": "interval", "title": "Dokuz aralık, pes ve tiz bölgede", "axis": "bolge", "content": {"pool": ["M2", "m2", "M3", "m3", "P5", "P4", "P8", "M6", "m6"], "direction": "up", "register": "pes+tiz"}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "9 aralık (M2, m2, M3, m3, P5, P4, P8, M6, m6) · çıkan · pes+tiz bölge", "status": "new-kind"}, {"id": "colours.l2.s4", "kind": "rdict", "title": "Ritim diktesi: senkoplu", "axis": "figur", "content": {"level": 3}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "Basamak 3", "status": "new-kind"}], "check": {"id": "colours.l2.check", "title": "Seviye 2 kontrolü", "parts": [{"of": "colours.l2.s1", "review": "colours.l2.s1"}, {"of": "colours.l2.s2", "review": "colours.l2.s2"}]}}, {"id": "colours.l3", "n": 3, "title": "Yedililer", "goal": "Yedili aralık ve akorları, pentatonik dizileri tanımak.", "steps": [{"id": "colours.l3.s1", "kind": "interval", "title": "Yeni: küçük ve büyük 7'li", "axis": "yeni-oge", "content": {"pool": ["M2", "m2", "M3", "m3", "P5", "P4", "P8", "M6", "m6", "m7", "M7"], "direction": "up", "register": "orta"}, "new": ["m7", "M7"], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "11 aralık (M2, m2, M3, m3, P5, P4, P8, M6, m6, m7, M7) · çıkan · orta bölge", "status": "new-kind"}, {"id": "colours.l3.s2", "kind": "chord", "title": "Yeni akorlar: minör 7 ve majör 7", "axis": "yeni-oge", "content": {"pool": ["maj", "min", "dom7", "dim", "aug", "min7", "maj7"]}, "new": ["min7", "maj7"], "note": "Önce aynı kökte: Do maj7 ↔ Do7 (yalnız Si ↔ Si♭), Do min7 ↔ Do7 (Mi ↔ Mi♭); sonra önceki akorlar seçeneklere döner.", "mic": false, "blocked": null, "optional": false, "contentText": "7 öğe (maj, min, dom7, dim, aug, min7, maj7)", "status": "new-kind"}, {"id": "colours.l3.s3", "kind": "scale", "title": "Yeni diziler: iki pentatonik", "axis": "yeni-oge", "content": {"pool": ["major", "natural_minor", "harmonic_minor", "pentatonic_major", "pentatonic_minor"]}, "new": ["pentatonic_major", "pentatonic_minor"], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "5 öğe (major, natural_minor, harmonic_minor, pentatonic_major, pentatonic_minor)", "status": "new-kind"}, {"id": "colours.l3.s4", "kind": "rhythm", "title": "On altı vuruş: merdivenin sonu", "axis": "uzunluk", "content": {"exercise": "ladder-rhythm-16", "beats": 16}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "ladder-rhythm-16 · 16 vuruş", "status": "today"}], "check": {"id": "colours.l3.check", "title": "Seviye 3 kontrolü", "parts": [{"of": "colours.l3.s1", "review": "colours.l3.s1"}, {"of": "colours.l3.s4", "review": "colours.l3.s4"}]}}]}, {"id": "progressions-modes", "n": 5, "title": "Yürüyüşler ve Modlar", "tier": "Premium (öneri)", "weeks": "2–3", "promise": "Pop ve klasik akor yürüyüşlerini, modları ve değiştirilmiş dereceleri tanırsın; ritmi tek dinlemede yakalarsın.", "levels": [{"id": "progressions-modes.l1", "n": 1, "title": "Kadans", "goal": "İki temel yürüyüşü ayırmak; aralıkları tamamlamak.", "steps": [{"id": "progressions-modes.l1.s1", "kind": "progression", "title": "Yürüyüş: I-IV-V-I ve I-V-vi-IV", "axis": "yeni-gorev", "content": {"pool": ["I-IV-V-I", "I-V-vi-IV"]}, "new": ["I-IV-V-I", "I-V-vi-IV"], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "2 öğe (I-IV-V-I, I-V-vi-IV)", "status": "new-kind"}, {"id": "progressions-modes.l1.s2", "kind": "interval", "title": "Yeni: triton, 12 aralık tamam", "axis": "yeni-oge", "content": {"pool": ["M2", "m2", "M3", "m3", "P5", "P4", "P8", "M6", "m6", "m7", "M7", "A4"], "direction": "up", "register": "orta"}, "new": ["A4"], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "12 aralık (M2, m2, M3, m3, P5, P4, P8, M6, m6, m7, M7, A4) · çıkan · orta bölge", "status": "new-kind"}, {"id": "progressions-modes.l1.s3", "kind": "scale", "title": "Yeni modlar: Dor ve Miksolidya", "axis": "yeni-oge", "content": {"pool": ["major", "natural_minor", "harmonic_minor", "pentatonic_major", "pentatonic_minor", "dorian", "mixolydian"]}, "new": ["dorian", "mixolydian"], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "7 öğe (major, natural_minor, harmonic_minor, pentatonic_major, pentatonic_minor, dorian, mixolydian)", "status": "new-kind"}, {"id": "progressions-modes.l1.s4", "kind": "mdict", "title": "Dikte: yedi nota", "axis": "uzunluk", "content": {"length": 7}, "new": [], "note": "Dikte merdiveninin son basamağı.", "mic": false, "blocked": null, "optional": false, "contentText": "7 nota, Do majör, Do'dan başlar", "status": "new-kind"}], "check": {"id": "progressions-modes.l1.check", "title": "Seviye 1 kontrolü", "parts": [{"of": "progressions-modes.l1.s1", "review": "progressions-modes.l1.s1"}, {"of": "progressions-modes.l1.s2", "review": "progressions-modes.l1.s2"}]}}, {"id": "progressions-modes.l2", "n": 2, "title": "Pop yürüyüşleri", "goal": "Dört yürüyüşü, değiştirilmiş sesleri ve iki modu daha tanımak.", "steps": [{"id": "progressions-modes.l2.s1", "kind": "progression", "title": "Yeni: I-vi-IV-V ve I-iii-IV-V", "axis": "yeni-oge", "content": {"pool": ["I-IV-V-I", "I-V-vi-IV", "I-vi-IV-V", "I-iii-IV-V"]}, "new": ["I-vi-IV-V", "I-iii-IV-V"], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "4 öğe (I-IV-V-I, I-V-vi-IV, I-vi-IV-V, I-iii-IV-V)", "status": "new-kind"}, {"id": "progressions-modes.l2.s2", "kind": "degree", "title": "Değiştirilmiş dereceler: ♭7, ♯4, ♭3", "axis": "yeni-oge", "content": {"pool": [0, 4, 7, 2, 5, 9, 11, 10, 6, 3], "cadence": true}, "new": [10, 6, 3], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "Kadans + 10 derece (1, 3, 5, 2, 4, 6, 7, ♭7, ♯4, ♭3) · ton her soruda değişir", "status": "new-kind"}, {"id": "progressions-modes.l2.s3", "kind": "scale", "title": "Yeni modlar: Lidya ve Frig", "axis": "yeni-oge", "content": {"pool": ["major", "natural_minor", "harmonic_minor", "pentatonic_major", "pentatonic_minor", "dorian", "mixolydian", "lydian", "phrygian"]}, "new": ["lydian", "phrygian"], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "9 öğe (major, natural_minor, harmonic_minor, pentatonic_major, pentatonic_minor, dorian, mixolydian, lydian, phrygian)", "status": "new-kind"}, {"id": "progressions-modes.l2.s4", "kind": "rhythm", "title": "Usta: on vuruş, tek dinleme", "axis": "dinleme", "content": {"exercise": "ladder-rhythm-master-10", "beats": 10, "listens": 1}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "ladder-rhythm-master-10 · 10 vuruş · tek dinleme", "status": "today"}], "check": {"id": "progressions-modes.l2.check", "title": "Seviye 2 kontrolü", "parts": [{"of": "progressions-modes.l2.s1", "review": "progressions-modes.l2.s1"}, {"of": "progressions-modes.l2.s4", "review": "progressions-modes.l2.s4"}]}}, {"id": "progressions-modes.l3", "n": 3, "title": "Minör renk", "goal": "İki minör yürüyüşü karşılaştırmak; önceki dereceleri ve dizileri yeni bölgelerde yeniden duymak.", "steps": [{"id": "progressions-modes.l3.s1", "kind": "progression", "title": "Yeni: vi-IV-I-V ve i-VI-III-VII", "axis": "yeni-oge", "content": {"pool": ["I-IV-V-I", "I-V-vi-IV", "I-vi-IV-V", "I-iii-IV-V", "vi-IV-I-V", "i-VI-III-VII"]}, "new": ["vi-IV-I-V", "i-VI-III-VII"], "note": "Seviyenin merkezi: aynı akorlarla minörden başlayan iki yürüyüşü karşılaştır.", "mic": false, "blocked": null, "optional": false, "contentText": "6 öğe (I-IV-V-I, I-V-vi-IV, I-vi-IV-V, I-iii-IV-V, vi-IV-I-V, i-VI-III-VII)", "status": "new-kind"}, {"id": "progressions-modes.l3.s2", "kind": "chord", "title": "Minör renk akorları: yarım eksik ve eksik 7'li", "axis": "yeni-oge", "content": {"pool": ["maj", "min", "dom7", "dim", "aug", "min7", "maj7", "hdim7", "dim7"]}, "new": ["hdim7", "dim7"], "note": "Önce aynı kökte: Do min7 ↔ Do ø7 (Sol → Sol♭) ↔ Do °7.", "mic": false, "blocked": null, "optional": false, "contentText": "9 öğe (maj, min, dom7, dim, aug, min7, maj7, hdim7, dim7)", "status": "new-kind"}, {"id": "progressions-modes.l3.s3", "kind": "degree", "title": "On derece, pes ve tiz bölgede", "axis": "bolge", "content": {"pool": [0, 4, 7, 2, 5, 9, 11, 10, 6, 3], "cadence": true, "register": "pes+tiz"}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "Kadans + 10 derece (1, 3, 5, 2, 4, 6, 7, ♭7, ♯4, ♭3) · ton her soruda değişir · pes+tiz bölge", "status": "new-kind"}, {"id": "progressions-modes.l3.s4", "kind": "scale", "title": "Dokuz dizi, pes ve tiz bölgede", "axis": "bolge", "content": {"pool": ["major", "natural_minor", "harmonic_minor", "pentatonic_major", "pentatonic_minor", "dorian", "mixolydian", "lydian", "phrygian"], "register": "pes+tiz"}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "9 öğe (major, natural_minor, harmonic_minor, pentatonic_major, pentatonic_minor, dorian, mixolydian, lydian, phrygian) · pes+tiz bölge", "status": "new-kind"}], "check": {"id": "progressions-modes.l3.check", "title": "Seviye 3 kontrolü", "parts": [{"of": "progressions-modes.l3.s1", "review": "progressions-modes.l3.s1"}, {"of": "progressions-modes.l3.s2", "review": "progressions-modes.l3.s2"}]}}]}, {"id": "mixed-rehearsal", "n": 6, "title": "Karma Prova", "tier": "Premium (öneri)", "weeks": "2–3", "start": "Karma provaya başla", "promise": "Yeni öğe yok: öğrendiklerini önce süresiz, sonra süreli ve tek dinlemeyle karışık kullanırsın.", "levels": [{"id": "mixed-rehearsal.l1", "n": 1, "title": "Karışık havuz", "goal": "Tüm aralık ve akorları her bölgede, karışık yönde, süresiz ayırmak.", "steps": [{"id": "mixed-rehearsal.l1.s1", "kind": "interval", "title": "12 aralık, her bölgede", "axis": "bolge", "content": {"pool": ["M2", "m2", "M3", "m3", "P5", "P4", "P8", "M6", "m6", "m7", "M7", "A4"], "direction": "mixed", "register": "tüm"}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "12 aralık (M2, m2, M3, m3, P5, P4, P8, M6, m6, m7, M7, A4) · yön karışık · tüm bölge", "status": "new-kind"}, {"id": "mixed-rehearsal.l1.s2", "kind": "chord", "title": "9 akor, her bölgede", "axis": "bolge", "content": {"pool": ["maj", "min", "dom7", "dim", "aug", "min7", "maj7", "hdim7", "dim7"], "register": "tüm"}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "9 öğe (maj, min, dom7, dim, aug, min7, maj7, hdim7, dim7) · tüm bölge", "status": "new-kind"}, {"id": "mixed-rehearsal.l1.s3", "kind": "rhythm", "title": "Usta: on bir vuruş", "axis": "uzunluk", "content": {"exercise": "ladder-rhythm-master-11", "beats": 11, "listens": 1}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "ladder-rhythm-master-11 · 11 vuruş · tek dinleme", "status": "today"}, {"id": "mixed-rehearsal.l1.s4", "kind": "mdict", "title": "Dikte: yedi nota, iki dinleme", "axis": "dinleme", "content": {"length": 7, "listens": 2}, "new": [], "note": "Diktede dinleme sınırı kodda yok (yeni geliştirme).", "mic": false, "blocked": null, "optional": false, "contentText": "7 nota, Do majör, Do'dan başlar · 2 dinleme", "status": "new-kind"}], "check": {"id": "mixed-rehearsal.l1.check", "title": "Seviye 1 kontrolü", "parts": [{"of": "mixed-rehearsal.l1.s1", "review": "mixed-rehearsal.l1.s1"}, {"of": "mixed-rehearsal.l1.s2", "review": "mixed-rehearsal.l1.s2"}]}}, {"id": "mixed-rehearsal.l2", "n": 2, "title": "Süreli", "goal": "Aynı havuzları her soru için 15 saniyede cevaplamak.", "steps": [{"id": "mixed-rehearsal.l2.s1", "kind": "degree", "title": "On derece, soru başı 15 sn", "axis": "sure", "content": {"pool": [0, 4, 7, 2, 5, 9, 11, 10, 6, 3], "cadence": true, "seconds": 15}, "new": [], "note": "Sayaç ses bittikten sonra başlar. Bugün sesle birlikte başlıyor (quiz_view.dart `_startTimer`); yeni geliştirme.", "mic": false, "blocked": null, "optional": false, "contentText": "Kadans + 10 derece (1, 3, 5, 2, 4, 6, 7, ♭7, ♯4, ♭3) · ton her soruda değişir · 15 sn", "status": "new-kind"}, {"id": "mixed-rehearsal.l2.s2", "kind": "scale", "title": "Dokuz dizi, soru başı 15 sn", "axis": "sure", "content": {"pool": ["all-9"], "seconds": 15}, "new": [], "note": "Sayaç ses bittikten sonra başlar. Bugün sesle birlikte başlıyor (quiz_view.dart `_startTimer`); yeni geliştirme.", "mic": false, "blocked": null, "optional": false, "contentText": "Tüm havuz (9) · 15 sn", "status": "new-kind"}, {"id": "mixed-rehearsal.l2.s3", "kind": "progression", "title": "Altı yürüyüş, soru başı 15 sn", "axis": "sure", "content": {"pool": ["all-6"], "seconds": 15}, "new": [], "note": "Sayaç ses bittikten sonra başlar. Bugün sesle birlikte başlıyor (quiz_view.dart `_startTimer`); yeni geliştirme.", "mic": false, "blocked": null, "optional": false, "contentText": "Tüm havuz (6) · 15 sn", "status": "new-kind"}, {"id": "mixed-rehearsal.l2.s4", "kind": "rhythm", "title": "Usta: on üç vuruş", "axis": "uzunluk", "content": {"exercise": "ladder-rhythm-master-13", "beats": 13, "listens": 1}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "ladder-rhythm-master-13 · 13 vuruş · tek dinleme", "status": "today"}], "check": {"id": "mixed-rehearsal.l2.check", "title": "Seviye 2 kontrolü", "parts": [{"of": "mixed-rehearsal.l2.s1", "review": "mixed-rehearsal.l2.s1"}, {"of": "mixed-rehearsal.l2.s3", "review": "mixed-rehearsal.l2.s3"}]}}, {"id": "mixed-rehearsal.l3", "n": 3, "title": "Karma işitme denemesi", "goal": "Farklı becerileri tek turda, önce süresiz sonra süreli kullanmak.", "steps": [{"id": "mixed-rehearsal.l3.s1", "kind": "interval", "title": "Karma tur: aralık + akor + dizi, süresiz", "axis": "karma", "content": {"pool": ["IV12", "CH9", "SC9"]}, "new": [], "note": "Tek turda farklı beceri karışımı kodda yok (yeni geliştirme).", "mic": false, "blocked": null, "optional": false, "contentText": "12 aralık + 9 akor + 9 dizi karışık · süresiz", "status": "new-kind"}, {"id": "mixed-rehearsal.l3.s2", "kind": "interval", "title": "Karma tur, soru başı 15 sn", "axis": "sure", "content": {"pool": ["IV12", "CH9", "SC9"], "seconds": 15}, "new": [], "note": "Sayaç ses bittikten sonra başlar. Bugün sesle birlikte başlıyor (quiz_view.dart `_startTimer`); yeni geliştirme.", "mic": false, "blocked": null, "optional": false, "contentText": "12 aralık + 9 akor + 9 dizi karışık · 15 sn", "status": "new-kind"}, {"id": "mixed-rehearsal.l3.s3", "kind": "rhythm", "title": "Usta: on altı vuruş", "axis": "uzunluk", "content": {"exercise": "ladder-rhythm-master-16", "beats": 16, "listens": 1}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "ladder-rhythm-master-16 · 16 vuruş · tek dinleme", "status": "today"}, {"id": "mixed-rehearsal.l3.s4", "kind": "rdict", "title": "Ritim diktesi: en üst basamak", "axis": "uzunluk", "content": {"level": "son"}, "new": [], "note": null, "mic": false, "blocked": null, "optional": false, "contentText": "Basamak son", "status": "new-kind"}], "check": {"id": "mixed-rehearsal.l3.check", "title": "Karma işitme denemesi", "parts": [{"of": "mixed-rehearsal.l3.s2", "review": "mixed-rehearsal.l3.s2"}, {"of": "mixed-rehearsal.l3.s3", "review": "mixed-rehearsal.l3.s3"}]}}]}], "sing": [{"after": 2, "title": "Tek notayı söyle", "engine": "Tek ses istasyonu", "mic": true}, {"after": 2, "title": "Ezgi tekrarı 1–4 (3–4 nota)", "engine": "Ezgi tekrarı merdiveni", "mic": true}, {"after": 3, "title": "Ezgi tekrarı 5–9 (5–6 nota)", "engine": "Ezgi tekrarı merdiveni", "mic": true}, {"after": 4, "title": "Alkışla ritim (aksak dahil)", "engine": "Alkış ritmi", "mic": true}, {"after": 5, "title": "Ezgi tekrarı 10–14 (7–8 nota)", "engine": "Ezgi tekrarı merdiveni", "mic": true}, {"after": 6, "title": "Kaç ses? Hazır 2/3/4 sesli piyano kaydını dinle, sesleri alttan üste tek tek söyle", "engine": "Hazır piyano kayıtları", "mic": true, "blocked": "Kayıtlar bekleniyor; kapalı (AGENTS.md). Zorunlu sırada değil."}], "extra": [{"after": 5, "kind": "scale", "title": "Ek diziler: melodik minör ve blues", "content": "11 dizi (9 + melodic_minor, blues)"}, {"after": 5, "kind": "degree", "title": "Son iki kromatik derece: ♭6 ve ♭2", "content": "Kadans + 12 derece"}], "checks": {"problems": [], "notes": ["6 paket, 17 seviye, 70 çalışma adımı; 70 farklı içerik imzası.", "Bugün paket adımı olarak oynatılabilen: 23/70."]}, "intervalNames": {"M2": "büyük 2'li", "m2": "küçük 2'li", "M3": "büyük 3'lü", "m3": "küçük 3'lü", "P5": "tam 5'li", "P4": "tam 4'lü", "P8": "oktav", "M6": "büyük 6'lı", "m6": "küçük 6'lı", "m7": "küçük 7'li", "M7": "büyük 7'li", "A4": "triton"}, "degreeNames": {"0": "1", "2": "2", "4": "3", "5": "4", "7": "5", "9": "6", "11": "7", "10": "♭7", "6": "♯4", "3": "♭3", "8": "♭6", "1": "♭2"}};</script>
+<script>
+const P = window.PROGRAM;
+const PK = P.packages;
+let sel = 0;
+const col = i => `var(--p${i+1})`;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const stepCount = p => p.levels.reduce((a,l)=>a+l.steps.length+1,0);
+const opt = s => s.optional ? ' <span class="badge b-opt">İsteğe bağlı</span>' : '';
+const badge = s => (s.status==='today' ? '<span class="badge b-today">Bugün</span>'
+  : s.status==='blocked' ? '<span class="badge b-blocked">Kayıt bekliyor</span>'
+  : '<span class="badge b-new">Yeni görev türü</span>') + opt(s);
+
+function strip(){
+  $('#strip').innerHTML = PK.map((p,i)=>`
+    <div class="pk ${i===sel?'sel':''}" style="--c:${col(i)}" data-i="${i}">
+      <div class="n">PAKET ${p.n}${p.existing?' · KODDA VAR':''}</div>
+      <h3>${esc(p.title)}</h3>
+      <p>${esc(p.promise)}</p>
+      <div class="lv">${p.levels.map(()=>'<span></span>').join('')}</div>
+      <div class="meta"><span>${p.levels.length} seviye · ${stepCount(p)} adım</span><span>${esc(p.tier.replace(' (öneri)',''))}</span></div>
+    </div>`).join('');
+  document.querySelectorAll('.pk').forEach(el=>el.onclick=()=>{sel=+el.dataset.i;render();});
+}
+
+const sb = '<div class="sb"><span>9:41</span><span>●●● ▮</span></div>';
+const tabs = '<div class="tabbar"><div><i></i>Bugün</div><div class="on"><i></i>Egzersizler</div><div><i></i>İlerleme</div><div><i></i>Profil</div></div>';
+
+function screenList(){
+  // Kullanıcı seçili paketin 1. seviyesinde; öncekiler bitti, sonrakiler kilitli.
+  const p = PK[sel];
+  return `${sb}<div class="scr">
+    <div class="lt">Paketler</div><p class="sub">Altı paket, adım adım. Biri bitince sıradaki açılır.</p>
+    <div class="hero" style="--c:${col(sel)}"><small>DEVAM ET · PAKET ${p.n}</small><b>${esc(p.title)}</b>
+      <p>Seviye 1 · ${esc(p.levels[0].title)} · 2/${p.levels[0].steps.length+1} adım</p><div class="go">Devam et</div></div>
+    <div class="sect">Program</div>
+    ${PK.map((q,i)=>{
+      const st = i<sel?'done':i===sel?'cur':'locked';
+      const pct = st==='done'?100:st==='cur'?Math.round(100*2/stepCount(q)):0;
+      const rt = st==='done'?'✓':st==='locked'?'🔒':`%${pct}`;
+      return `<div class="prow ${st==='locked'?'locked':''}" style="--c:${col(i)}" data-i="${i}">
+        <div class="ic">${q.n}</div>
+        <div class="tx"><b>${esc(q.title)}</b><span>${q.levels.length} seviye · ${q.weeks} hafta · ${esc(q.tier.replace(' (öneri)',''))}</span>
+        <div class="bar"><i style="width:${pct}%"></i></div></div>
+        <div class="rt">${rt}</div></div>`;}).join('')}
+  </div>${tabs}`;
+}
+
+function screenMap(){
+  const p = PK[sel];
+  const W = 306, rowH = 74, nodes = [];
+  let y = 40, k = 0;
+  const heads = [];
+  p.levels.forEach((l,li)=>{
+    heads.push({y, t:`Seviye ${l.n} · ${l.title}`}); y += 46;
+    const items = [...l.steps.map((s,si)=>({lab:s.title,num:si+1,chk:false,opt:s.optional})), {lab:l.check.title,num:'★',chk:true}];
+    items.forEach(it=>{
+      const x = W/2 + Math.sin(k*0.9)*86;
+      const st = li===0 && it.num===1 ? 'done' : li===0 && it.num===2 ? 'cur' : li===0 ? '' : 'lock';
+      nodes.push({...it,x,y,st}); y += rowH; k++;
+    });
+    y += 6;
+  });
+  const H = y;
+  const d = nodes.map((n,i)=> i===0?`M${n.x},${n.y}`:`Q${(nodes[i-1].x+n.x)/2 + (i%2?30:-30)},${(nodes[i-1].y+n.y)/2} ${n.x},${n.y}`).join(' ');
+  return `${sb}<div class="scr" style="--c:${col(sel)}">
+    <div class="nav"><span class="back">‹ Paketler</span><span class="mid">Paket ${p.n}</span><span style="width:60px"></span></div>
+    <div class="lt" style="font-size:25px">${esc(p.title)}</div><p class="sub">${esc(p.promise)}</p>
+    <div class="map" style="height:${H}px">
+      <svg class="path" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><path d="${d}" fill="none" stroke="var(--c)" stroke-opacity=".28" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 10"/></svg>
+      ${heads.map(h=>`<div class="lvhead" style="top:${h.y-10}px">${esc(h.t)}</div>`).join('')}
+      ${nodes.map(n=>`<div class="node ${n.st} ${n.chk?'chk':''} ${n.opt?'opt':''}" style="left:${n.x}px;top:${n.y}px"><div class="dot">${n.st==='done'?'✓':n.num}</div><div class="lb">${esc(n.lab)}</div></div>`).join('')}
+    </div></div>${tabs}`;
+}
+
+function screenLevel(){
+  const p = PK[sel], l = p.levels[0];
+  const parts = l.check.parts.map(pt=>l.steps.find(s=>s.id===pt.of).title);
+  return `${sb}<div class="scr" style="--c:${col(sel)}">
+    <div class="nav"><span class="back">‹ ${esc(p.title)}</span><span class="mid"></span><span style="width:40px"></span></div>
+    <div class="lt" style="font-size:25px">Seviye 1 · ${esc(l.title)}</div><p class="sub">${esc(l.goal)}</p>
+    ${l.steps.map((s,i)=>`<div class="st ${i===0?'done':i===1?'cur':''} ${s.optional?'opt':''}"><div class="num">${i===0?'✓':i+1}</div>
+      <div class="tx"><b>${esc(s.title)}</b><span>${esc(P.kinds[s.kind].label)} · ${esc(s.contentText)}</span>
+      <span class="ax">Zorlaşan: ${esc(P.axes[s.axis])}</span>${s.optional?' <span class="ax">İsteğe bağlı</span>':''}${s.new.length?` <span class="ax" style="background:var(--tintSoft);color:var(--tint)">Yeni öğe</span>`:''}</div></div>`).join('')}
+    <div class="chkcard"><b>★ ${esc(l.check.title)}</b><p>İki bölüm: ${parts.map(esc).join(' + ')}. Geçemezsen ilgili adım tekrar önerilir.</p></div>
+  </div>${tabs}`;
+}
+
+function screenDone(){
+  const i = Math.max(0, sel===0?0:sel-1), p = PK[i], n = PK[i+1];
+  const gained = p.levels.flatMap(l=>l.steps.filter(s=>s.new.length).map(s=>s.title)).slice(0,4);
+  const fallback = p.levels.map(l=>l.goal);
+  const list = (gained.length?gained:fallback).slice(0,4);
+  return `${sb}<div class="scr" style="--c:${col(i)};--c2:${col(i+1)}">
+    <div class="done-wrap"><div class="medal">★</div>
+      <h4>${esc(p.title)} tamamlandı</h4><p>${p.levels.length} seviye, ${stepCount(p)} adım.</p>
+      <div class="gained">${list.map(t=>`<div>${esc(t)}</div>`).join('')}</div>
+      <div class="unlock"><small>SIRADAKİ PAKET AÇILDI · PAKET ${n.n}</small><b>${esc(n.title)}</b><p>${esc(n.promise)}</p><div class="go">${esc(n.start||'Başla')}</div><div class="alt">${esc(p.title)} paketini tekrar et</div></div>
+    </div></div>${tabs}`;
+}
+
+function phones(){
+  const prev = PK[Math.max(0, sel===0?0:sel-1)];
+  const items = [
+    ['Program listesi', 'Course kitlerindeki numaralı liste + kilit. Tamamlanan paketler işaretli, sıradaki kilitli; üstte "devam et" kartı.', screenList()],
+    ['Paket içi seviye yolu', 'Level map kitlerindeki kıvrımlı yol: her adım bir düğüm, kontroller ★ kare düğüm. Tüm seviyeler tek kaydırmada görünür.', screenMap()],
+    ['Seviye adımları', 'Missions kartları: her adımın türü, içeriği ve zorlaşan ekseni yazar. Altta kontrolün iki bölümü.', screenLevel()],
+    [`Paket bitti → sıradaki açıldı`, `"${prev.title}" bitince kazanılanlar ve açılan paket. Bugünkü "Paket tamamlandı" kartının yerine.`, screenDone()],
+  ];
+  $('#phones').innerHTML = items.map(([t,d,h])=>`<div class="item"><div class="ph">${h}</div><div class="cap"><h3>${esc(t)}</h3><p>${esc(d)}</p></div></div>`).join('');
+  document.querySelectorAll('.prow').forEach(el=>el.onclick=()=>{sel=+el.dataset.i;render();});
+}
+
+function matrix(){
+  const rows = {};
+  PK.forEach((p,pi)=>p.levels.forEach(l=>l.steps.forEach(s=>{
+    const lab = P.kinds[s.kind].label;
+    (rows[lab] ??= PK.map(()=>[]));
+    let txt, cls;
+    if (s.status==='blocked'){txt='2/3/4 ses';cls='lock';}
+    else if (s.new.length){txt = s.kind==='degree'? s.new.map(x=>P.degreeNames[x]).join('/') : s.new.join('/'); cls='new';}
+    else {txt = P.axes[s.axis].split(' (')[0].toLowerCase(); if(s.kind==='rhythm'||s.kind==='mdict') txt = s.kind==='rhythm' ? s.contentText.split(' · ')[1] : s.contentText.split(',')[0]; cls='';}
+    rows[lab][pi].push(`<span class="chip ${cls}">${esc(txt)}</span>`);
+  })));
+  $('#matrix').innerHTML = `<table><tr><th>Beceri</th>${PK.map((p,i)=>`<th style="color:${col(i)}">P${p.n} · ${esc(p.title)}</th>`).join('')}</tr>
+    ${Object.entries(rows).map(([k,v])=>`<tr><td class="sk">${esc(k)}</td>${v.map(c=>`<td>${c.join('')||'<span style="color:var(--ter)">—</span>'}</td>`).join('')}</tr>`).join('')}</table>`;
+}
+
+let filt = -1;
+function levels(){
+  $('#filters').innerHTML = `<button data-f="-1" class="${filt<0?'on':''}">Hepsi</button>` + PK.map((p,i)=>`<button data-f="${i}" class="${filt===i?'on':''}">P${p.n} · ${esc(p.title)}</button>`).join('');
+  document.querySelectorAll('#filters button').forEach(b=>b.onclick=()=>{filt=+b.dataset.f;levels();});
+  $('#levels').innerHTML = PK.map((p,pi)=> (filt>=0&&filt!==pi)?'' : p.levels.map(l=>`
+    <div class="lvblock" style="--c:${col(pi)}"><header><span class="tag">P${p.n} · ${esc(p.title)}</span><b>Seviye ${l.n} · ${esc(l.title)}</b><span>${esc(l.goal)}</span></header>
+    <table><tr><th>#</th><th>Adım</th><th>Tür</th><th>İçerik</th><th>Zorlaşan eksen</th><th>Durum</th></tr>
+    ${l.steps.map((s,i)=>`<tr><td>${i+1}</td><td><b>${esc(s.title)}</b>${(s.blocked||s.note)?`<span class="note">${esc(s.blocked||s.note)}</span>`:''}</td><td>${esc(P.kinds[s.kind].label)}</td><td>${esc(s.contentText)}</td><td>${esc(P.axes[s.axis])}</td><td>${badge(s)}</td></tr>`).join('')}
+    <tr class="chkrow"><td>★</td><td colspan="5">${esc(l.check.title)}: ${l.check.parts.map(pt=>esc(l.steps.find(s=>s.id===pt.of).title)).join(' + ')}</td></tr>
+    </table></div>`).join('')).join('');
+}
+
+function render(){strip();phones();}
+$('#tLight').onclick=()=>{document.documentElement.removeAttribute('data-theme');$('#tLight').classList.add('on');$('#tDark').classList.remove('on');};
+$('#tDark').onclick=()=>{document.documentElement.dataset.theme='dark';$('#tDark').classList.add('on');$('#tLight').classList.remove('on');};
+render();matrix();levels();
+$('#extras').innerHTML = [...P.extra.map(e=>`<li><b>P${e.after} sonrası · ek pratik:</b> ${esc(e.title)} <span style="color:var(--sec)">(${esc(e.content)})</span></li>`),
+  ...P.sing.map(e=>`<li><b>P${e.after} sonrası · söyleme (mikrofon, cihazda doğrulanmadı):</b> ${esc(e.title)}${e.blocked?` <span class="badge b-blocked">Kayıt bekliyor</span>`:''}</li>`)].join('');
+$('#checks').innerHTML = `<span class="ok">Mekanik kontrol:</span> ${P.checks.notes.map(esc).join(' ')} ${P.checks.problems.length?('Sorunlar: '+P.checks.problems.map(esc).join('; ')):'Tekrarlanan içerik yok, havuzlar yalnız büyüyor, her yeni öğe bir kez tanıtılıyor.'}`;
+</script>
+</body>
+</html>

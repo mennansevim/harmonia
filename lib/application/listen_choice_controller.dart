@@ -7,6 +7,7 @@ import '../domain/audio/audio_capture.dart';
 import '../domain/models/exercise_result.dart';
 import '../domain/perception/melodic_contour.dart';
 import '../domain/perception/pitch_comparison.dart';
+import '../domain/perception/step_size.dart';
 import '../infrastructure/audio/click_track.dart';
 import 'result_history.dart';
 
@@ -107,6 +108,45 @@ class ContourChoiceRound implements ListenChoiceRound {
     answers: [
       for (final a in answers) a == null ? null : round.level.shapes[a],
     ],
+    plays: plays,
+  ).toResult(sessionId: sessionId, createdAt: createdAt);
+}
+
+/// PKG-02 whole tone or semitone: options are [StepSizeLevel.steps] in order.
+class StepSizeChoiceRound implements ListenChoiceRound {
+  StepSizeChoiceRound(StepSizeLevel level, Random rng)
+    : round = StepSizeRound.generate(
+        level,
+        rng,
+        count: ListenChoiceRound.items,
+      );
+  final StepSizeRound round;
+
+  @override
+  int get length => round.items.length;
+  @override
+  int correctOf(int item) => round.level.steps.indexOf(round.items[item].step);
+  @override
+  List<double> notesOf(int item) => [
+    round.items[item].firstHz,
+    round.items[item].secondHz,
+  ];
+
+  @override
+  List<int> wavOf(int item) => renderTonePair(
+    round.items[item].firstHz,
+    round.items[item].secondHz,
+  ).encode();
+
+  @override
+  ExerciseResult toResult(
+    List<int?> answers,
+    List<int> plays, {
+    required String sessionId,
+    required DateTime createdAt,
+  }) => StepSizeOutcome(
+    round: round,
+    answers: [for (final a in answers) a == null ? null : round.level.steps[a]],
     plays: plays,
   ).toResult(sessionId: sessionId, createdAt: createdAt);
 }

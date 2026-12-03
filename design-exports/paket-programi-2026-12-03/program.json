@@ -1,0 +1,2130 @@
+{
+ "kinds": {
+  "pitchPair": {
+   "label": "Sesin yönü",
+   "skill": "Yükseklik",
+   "today": true,
+   "engine": "PERC-01 iki ses karşılaştırma"
+  },
+  "contour": {
+   "label": "Ezginin şekli",
+   "skill": "Ezgi",
+   "today": true,
+   "engine": "Kontur sorusu"
+  },
+  "rhythm": {
+   "label": "Ritim tekrarı",
+   "skill": "Ritim",
+   "today": true,
+   "engine": "Ritim merdiveni / taslak desenler"
+  },
+  "interval": {
+   "label": "Aralık",
+   "skill": "Aralık",
+   "today": false,
+   "engine": "Aralık Eğitimi sorusu (quiz)"
+  },
+  "degree": {
+   "label": "Nota derecesi",
+   "skill": "Tonal",
+   "today": false,
+   "engine": "Nota Eğitimi, kadans + derece (tonalKey)"
+  },
+  "chord": {
+   "label": "Akor",
+   "skill": "Akor",
+   "today": false,
+   "engine": "Akor Tanıma sorusu (sentez)"
+  },
+  "scale": {
+   "label": "Dizi",
+   "skill": "Dizi",
+   "today": false,
+   "engine": "Dizi Tanıma sorusu"
+  },
+  "progression": {
+   "label": "Yürüyüş",
+   "skill": "Yürüyüş",
+   "today": false,
+   "engine": "Akor Yürüyüşleri sorusu"
+  },
+  "mdict": {
+   "label": "Ezgi diktesi (pratik)",
+   "skill": "Ezgi",
+   "today": false,
+   "engine": "Ezgi diktesi (3–7 nota, Do majör); duyduğun notaları klavyeden sıralama pratiği, kontrole girmez"
+  },
+  "rdict": {
+   "label": "Ritim diktesi",
+   "skill": "Ritim",
+   "today": false,
+   "engine": "Ritim diktesi (üç çizimden seç)"
+  },
+  "voices": {
+   "label": "Kaç ses?",
+   "skill": "Çok ses",
+   "today": false,
+   "engine": "Hazır 2/3/4 sesli piyano kayıtları"
+  }
+ },
+ "axes": {
+  "yeni-oge": "Yeni öğe",
+  "yeni-gorev": "Yeni görev türü",
+  "uzunluk": "Uzunluk",
+  "incelik": "İncelik (daha yakın sesler)",
+  "yon": "Yön",
+  "bolge": "Bölge (pes/tiz)",
+  "rehber": "Görsel yardım kalkar",
+  "dinleme": "Dinleme hakkı azalır",
+  "sure": "Süre sınırı",
+  "karma": "Karma havuz",
+  "figur": "Yeni ritim figürü"
+ },
+ "packages": [
+  {
+   "id": "music-intro",
+   "n": 1,
+   "title": "Müziğe Başlangıç",
+   "existing": true,
+   "start": "Müziğe başla",
+   "tier": "Ücretsiz",
+   "weeks": "1",
+   "promise": "İki sesin yönünü ve düzenli vuruşu duyar, kısa bir motifin şeklini söylersin.",
+   "levels": [
+    {
+     "id": "music-intro.l1",
+     "n": 1,
+     "title": "Yön ve vuruş",
+     "goal": "İki sesin yönünü ve temel vuruşu kısa örnekte duymak.",
+     "steps": [
+      {
+       "id": "music-intro.l1.s1",
+       "kind": "pitchPair",
+       "title": "İki sesin yönünü bul",
+       "axis": "yeni-gorev",
+       "content": {
+        "exercise": "draft-perc-highlow-200",
+        "cents": 200
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "draft-perc-highlow-200 · 200 cent",
+       "status": "today"
+      },
+      {
+       "id": "music-intro.l1.s2",
+       "kind": "pitchPair",
+       "title": "Daha yakın iki ses",
+       "axis": "incelik",
+       "content": {
+        "exercise": "draft-perc-highlow-100",
+        "cents": 100
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "draft-perc-highlow-100 · 100 cent",
+       "status": "today"
+      },
+      {
+       "id": "music-intro.l1.s3",
+       "kind": "rhythm",
+       "title": "Vuruşu duy ve dokun",
+       "axis": "yeni-gorev",
+       "content": {
+        "exercise": "draft-rhythm-quarters",
+        "beats": 4
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "draft-rhythm-quarters · 4 vuruş",
+       "status": "today"
+      },
+      {
+       "id": "music-intro.l1.s4",
+       "kind": "rhythm",
+       "title": "Vuruşu sürdür",
+       "axis": "figur",
+       "content": {
+        "exercise": "draft-rhythm-eighths",
+        "beats": 5
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "draft-rhythm-eighths · 5 vuruş",
+       "status": "today"
+      },
+      {
+       "id": "music-intro.l1.s5",
+       "kind": "rhythm",
+       "title": "Altı vuruşluk ritim",
+       "axis": "uzunluk",
+       "content": {
+        "exercise": "ladder-rhythm-6",
+        "beats": 6
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "ladder-rhythm-6 · 6 vuruş",
+       "status": "today"
+      }
+     ],
+     "check": {
+      "id": "music-intro.l1.check",
+      "title": "Seviye 1 kontrolü",
+      "parts": [
+       {
+        "of": "music-intro.l1.s2",
+        "review": "music-intro.l1.s2"
+       },
+       {
+        "of": "music-intro.l1.s4",
+        "review": "music-intro.l1.s4"
+       }
+      ]
+     }
+    },
+    {
+     "id": "music-intro.l2",
+     "n": 2,
+     "title": "Kısa motifler",
+     "goal": "Yön ve vuruşu kısa bir motifte birlikte kullanmak.",
+     "steps": [
+      {
+       "id": "music-intro.l2.s1",
+       "kind": "contour",
+       "title": "Üç notalık ezgi",
+       "axis": "yeni-gorev",
+       "content": {
+        "exercise": "draft-contour-3",
+        "notes": 3
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "draft-contour-3 · 3 nota",
+       "status": "today"
+      },
+      {
+       "id": "music-intro.l2.s2",
+       "kind": "rhythm",
+       "title": "Yedi vuruşluk ritim",
+       "axis": "uzunluk",
+       "content": {
+        "exercise": "ladder-rhythm-7",
+        "beats": 7
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "ladder-rhythm-7 · 7 vuruş",
+       "status": "today"
+      },
+      {
+       "id": "music-intro.l2.s3",
+       "kind": "contour",
+       "title": "Dört notalık ezgi",
+       "axis": "uzunluk",
+       "content": {
+        "exercise": "draft-contour-4",
+        "notes": 4
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "draft-contour-4 · 4 nota",
+       "status": "today"
+      },
+      {
+       "id": "music-intro.l2.s4",
+       "kind": "rhythm",
+       "title": "Sekiz vuruşluk ritim",
+       "axis": "uzunluk",
+       "content": {
+        "exercise": "ladder-rhythm-8",
+        "beats": 8
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "ladder-rhythm-8 · 8 vuruş",
+       "status": "today"
+      },
+      {
+       "id": "music-intro.l2.s5",
+       "kind": "rhythm",
+       "title": "Dokuz vuruşluk ritim",
+       "axis": "uzunluk",
+       "content": {
+        "exercise": "ladder-rhythm-9",
+        "beats": 9
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "ladder-rhythm-9 · 9 vuruş",
+       "status": "today"
+      }
+     ],
+     "check": {
+      "id": "music-intro.l2.check",
+      "title": "Seviye 2 kontrolü",
+      "parts": [
+       {
+        "of": "music-intro.l2.s3",
+        "review": "music-intro.l2.s3"
+       },
+       {
+        "of": "music-intro.l2.s4",
+        "review": "music-intro.l2.s4"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "steps-leaps",
+   "n": 2,
+   "title": "Adımlar ve Atlamalar",
+   "tier": "Ücretsiz (öneri)",
+   "weeks": "1–2",
+   "start": "Tam ses ve yarım sese başla",
+   "promise": "Tam ses ile yarım sesi, üçlüleri, dörtlü ve beşliyi ayırır; üç-dört notalık ezgiyi yazarsın.",
+   "levels": [
+    {
+     "id": "steps-leaps.l1",
+     "n": 1,
+     "title": "Tam ses, yarım ses",
+     "goal": "En küçük iki adımı ve çok yakın iki sesi ayırmak.",
+     "steps": [
+      {
+       "id": "steps-leaps.l1.s1",
+       "kind": "pitchPair",
+       "title": "Isınma: inceldi mi, kalınlaştı mı?",
+       "axis": "incelik",
+       "content": {
+        "exercise": "draft-perc-highlow-50",
+        "cents": 50
+       },
+       "new": [],
+       "note": "İsteğe bağlı ısınma; seviyeyi geçmek için gerekmez.",
+       "mic": false,
+       "blocked": null,
+       "optional": true,
+       "contentText": "draft-perc-highlow-50 · 50 cent",
+       "status": "today"
+      },
+      {
+       "id": "steps-leaps.l1.s2",
+       "kind": "interval",
+       "title": "Yeni: tam ses ve yarım ses",
+       "axis": "yeni-gorev",
+       "content": {
+        "pool": [
+         "M2",
+         "m2"
+        ],
+        "direction": "up",
+        "register": "orta"
+       },
+       "new": [
+        "M2",
+        "m2"
+       ],
+       "note": "Önce aynı başlangıç notasından iki örnek: Do–Re♭ ve Do–Re. Sonra başlangıç notası değişir. Sabit başlangıç notası modu kodda doğrulanmadı (yeni geliştirme olabilir).",
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "2 aralık (M2, m2) · çıkan · orta bölge",
+       "status": "new-kind"
+      },
+      {
+       "id": "steps-leaps.l1.s3",
+       "kind": "rhythm",
+       "title": "On vuruşluk ritim",
+       "axis": "uzunluk",
+       "content": {
+        "exercise": "ladder-rhythm-10",
+        "beats": 10
+       },
+       "new": [],
+       "note": "Merdivende noktalı yardımın son basamağı.",
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "ladder-rhythm-10 · 10 vuruş",
+       "status": "today"
+      },
+      {
+       "id": "steps-leaps.l1.s4",
+       "kind": "mdict",
+       "title": "İlk dikte: üç nota",
+       "axis": "yeni-gorev",
+       "content": {
+        "length": 3
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "3 nota, Do majör, Do'dan başlar",
+       "status": "new-kind"
+      }
+     ],
+     "check": {
+      "id": "steps-leaps.l1.check",
+      "title": "Seviye 1 kontrolü",
+      "parts": [
+       {
+        "of": "steps-leaps.l1.s2",
+        "review": "steps-leaps.l1.s2"
+       },
+       {
+        "of": "steps-leaps.l1.s3",
+        "review": "steps-leaps.l1.s3"
+       }
+      ]
+     }
+    },
+    {
+     "id": "steps-leaps.l2",
+     "n": 2,
+     "title": "Üçlüler",
+     "goal": "Majör ve minör renginin çekirdeğini, iki üçlüyü tanımak.",
+     "steps": [
+      {
+       "id": "steps-leaps.l2.s1",
+       "kind": "interval",
+       "title": "Yeni: büyük ve küçük 3'lü",
+       "axis": "yeni-oge",
+       "content": {
+        "pool": [
+         "M2",
+         "m2",
+         "M3",
+         "m3"
+        ],
+        "direction": "up",
+        "register": "orta"
+       },
+       "new": [
+        "M3",
+        "m3"
+       ],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "4 aralık (M2, m2, M3, m3) · çıkan · orta bölge",
+       "status": "new-kind"
+      },
+      {
+       "id": "steps-leaps.l2.s2",
+       "kind": "rhythm",
+       "title": "Vuruş arasına düşen giriş",
+       "axis": "figur",
+       "content": {
+        "exercise": "draft-rhythm-syncopation",
+        "beats": 4
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "draft-rhythm-syncopation · 4 vuruş",
+       "status": "today"
+      },
+      {
+       "id": "steps-leaps.l2.s3",
+       "kind": "rdict",
+       "title": "Ritim diktesi: üç çizimden seç",
+       "axis": "yeni-gorev",
+       "content": {
+        "level": 1
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "Basamak 1",
+       "status": "new-kind"
+      },
+      {
+       "id": "steps-leaps.l2.s4",
+       "kind": "rhythm",
+       "title": "On bir vuruş, noktasız",
+       "axis": "rehber",
+       "content": {
+        "exercise": "ladder-rhythm-11",
+        "beats": 11
+       },
+       "new": [],
+       "note": "Merdivende 11 vuruşta nokta kalkar ve vuruş 1 artar: iki eksen. Bu yüzden ayrı adım ve kontrolde yok. Öneri: 10 vuruşun noktasız varyantı (yeni geliştirme).",
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "ladder-rhythm-11 · 11 vuruş",
+       "status": "today"
+      }
+     ],
+     "check": {
+      "id": "steps-leaps.l2.check",
+      "title": "Seviye 2 kontrolü",
+      "parts": [
+       {
+        "of": "steps-leaps.l2.s1",
+        "review": "steps-leaps.l2.s1"
+       },
+       {
+        "of": "steps-leaps.l2.s2",
+        "review": "steps-leaps.l2.s2"
+       }
+      ]
+     }
+    },
+    {
+     "id": "steps-leaps.l3",
+     "n": 3,
+     "title": "Beşli ve dörtlü",
+     "goal": "Ezgilerin en sık sıçramalarını tanımak ve dört notayı yazmak.",
+     "steps": [
+      {
+       "id": "steps-leaps.l3.s1",
+       "kind": "interval",
+       "title": "Yeni: tam 5'li",
+       "axis": "yeni-oge",
+       "content": {
+        "pool": [
+         "M2",
+         "m2",
+         "M3",
+         "m3",
+         "P5"
+        ],
+        "direction": "up",
+        "register": "orta"
+       },
+       "new": [
+        "P5"
+       ],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "5 aralık (M2, m2, M3, m3, P5) · çıkan · orta bölge",
+       "status": "new-kind"
+      },
+      {
+       "id": "steps-leaps.l3.s2",
+       "kind": "interval",
+       "title": "Yeni: tam 4'lü",
+       "axis": "yeni-oge",
+       "content": {
+        "pool": [
+         "M2",
+         "m2",
+         "M3",
+         "m3",
+         "P5",
+         "P4"
+        ],
+        "direction": "up",
+        "register": "orta"
+       },
+       "new": [
+        "P4"
+       ],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "6 aralık (M2, m2, M3, m3, P5, P4) · çıkan · orta bölge",
+       "status": "new-kind"
+      },
+      {
+       "id": "steps-leaps.l3.s3",
+       "kind": "mdict",
+       "title": "Dikte: dört nota",
+       "axis": "uzunluk",
+       "content": {
+        "length": 4
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "4 nota, Do majör, Do'dan başlar",
+       "status": "new-kind"
+      },
+      {
+       "id": "steps-leaps.l3.s4",
+       "kind": "rhythm",
+       "title": "On iki vuruşluk ritim",
+       "axis": "uzunluk",
+       "content": {
+        "exercise": "ladder-rhythm-12",
+        "beats": 12
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "ladder-rhythm-12 · 12 vuruş",
+       "status": "today"
+      }
+     ],
+     "check": {
+      "id": "steps-leaps.l3.check",
+      "title": "Seviye 3 kontrolü",
+      "parts": [
+       {
+        "of": "steps-leaps.l3.s2",
+        "review": "steps-leaps.l3.s2"
+       },
+       {
+        "of": "steps-leaps.l3.s4",
+        "review": "steps-leaps.l3.s4"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "tonal-centre",
+   "n": 3,
+   "title": "Tonal Merkez",
+   "tier": "Premium (öneri)",
+   "weeks": "2",
+   "promise": "Kadanstan sonra tonun merkezini ve yedi derecesini bulur; aralıkları inerken de tanır, majör/minör akoru ayırırsın.",
+   "levels": [
+    {
+     "id": "tonal-centre.l1",
+     "n": 1,
+     "title": "1., 3. ve 5. derece",
+     "goal": "Tonal merkezi duyup üçlünün seslerini derece olarak bulmak.",
+     "steps": [
+      {
+       "id": "tonal-centre.l1.s1",
+       "kind": "degree",
+       "title": "Tonun 1., 3. ve 5. derecesi",
+       "axis": "yeni-gorev",
+       "content": {
+        "pool": [
+         0,
+         4,
+         7
+        ],
+        "cadence": true
+       },
+       "new": [
+        0,
+        4,
+        7
+       ],
+       "note": "Ton her soruda değişir: Sol majörde 1-3-5 = Sol–Si–Re. Uygulamadaki cevap etiketlerinin derece mi solfej mi gösterileceği ayrı karar.",
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "Kadans + 3 derece (1, 3, 5) · ton her soruda değişir",
+       "status": "new-kind"
+      },
+      {
+       "id": "tonal-centre.l1.s2",
+       "kind": "interval",
+       "title": "Altı aralık, bu kez inerek",
+       "axis": "yon",
+       "content": {
+        "pool": [
+         "M2",
+         "m2",
+         "M3",
+         "m3",
+         "P5",
+         "P4"
+        ],
+        "direction": "down",
+        "register": "orta"
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "6 aralık (M2, m2, M3, m3, P5, P4) · inen · orta bölge",
+       "status": "new-kind"
+      },
+      {
+       "id": "tonal-centre.l1.s3",
+       "kind": "mdict",
+       "title": "Dikte: beş nota",
+       "axis": "uzunluk",
+       "content": {
+        "length": 5
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "5 nota, Do majör, Do'dan başlar",
+       "status": "new-kind"
+      },
+      {
+       "id": "tonal-centre.l1.s4",
+       "kind": "rhythm",
+       "title": "On üç vuruşluk ritim",
+       "axis": "uzunluk",
+       "content": {
+        "exercise": "ladder-rhythm-13",
+        "beats": 13
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "ladder-rhythm-13 · 13 vuruş",
+       "status": "today"
+      }
+     ],
+     "check": {
+      "id": "tonal-centre.l1.check",
+      "title": "Seviye 1 kontrolü",
+      "parts": [
+       {
+        "of": "tonal-centre.l1.s1",
+        "review": "tonal-centre.l1.s1"
+       },
+       {
+        "of": "tonal-centre.l1.s2",
+        "review": "tonal-centre.l1.s2"
+       }
+      ]
+     }
+    },
+    {
+     "id": "tonal-centre.l2",
+     "n": 2,
+     "title": "Dizinin basamakları",
+     "goal": "Majör dizinin altı basamağını ve oktavı tanımak.",
+     "steps": [
+      {
+       "id": "tonal-centre.l2.s1",
+       "kind": "degree",
+       "title": "Yeni dereceler: 2., 4. ve 6.",
+       "axis": "yeni-oge",
+       "content": {
+        "pool": [
+         0,
+         4,
+         7,
+         2,
+         5,
+         9
+        ],
+        "cadence": true
+       },
+       "new": [
+        2,
+        5,
+        9
+       ],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "Kadans + 6 derece (1, 3, 5, 2, 4, 6) · ton her soruda değişir",
+       "status": "new-kind"
+      },
+      {
+       "id": "tonal-centre.l2.s2",
+       "kind": "interval",
+       "title": "Yeni: oktav",
+       "axis": "yeni-oge",
+       "content": {
+        "pool": [
+         "M2",
+         "m2",
+         "M3",
+         "m3",
+         "P5",
+         "P4",
+         "P8"
+        ],
+        "direction": "up",
+        "register": "orta"
+       },
+       "new": [
+        "P8"
+       ],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "7 aralık (M2, m2, M3, m3, P5, P4, P8) · çıkan · orta bölge",
+       "status": "new-kind"
+      },
+      {
+       "id": "tonal-centre.l2.s3",
+       "kind": "rdict",
+       "title": "Ritim diktesi: daha yoğun",
+       "axis": "uzunluk",
+       "content": {
+        "level": 2
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "Basamak 2",
+       "status": "new-kind"
+      },
+      {
+       "id": "tonal-centre.l2.s4",
+       "kind": "rhythm",
+       "title": "On dört vuruşluk ritim",
+       "axis": "uzunluk",
+       "content": {
+        "exercise": "ladder-rhythm-14",
+        "beats": 14
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "ladder-rhythm-14 · 14 vuruş",
+       "status": "today"
+      }
+     ],
+     "check": {
+      "id": "tonal-centre.l2.check",
+      "title": "Seviye 2 kontrolü",
+      "parts": [
+       {
+        "of": "tonal-centre.l2.s1",
+        "review": "tonal-centre.l2.s1"
+       },
+       {
+        "of": "tonal-centre.l2.s4",
+        "review": "tonal-centre.l2.s4"
+       }
+      ]
+     }
+    },
+    {
+     "id": "tonal-centre.l3",
+     "n": 3,
+     "title": "Yeden ses ve ilk akorlar",
+     "goal": "Dizinin yedi derecesini tamamlamak, majörü minörden ayırmak.",
+     "steps": [
+      {
+       "id": "tonal-centre.l3.s1",
+       "kind": "degree",
+       "title": "Yeden ses: 7. derece",
+       "axis": "yeni-oge",
+       "content": {
+        "pool": [
+         0,
+         4,
+         7,
+         2,
+         5,
+         9,
+         11
+        ],
+        "cadence": true
+       },
+       "new": [
+        11
+       ],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "Kadans + 7 derece (1, 3, 5, 2, 4, 6, 7) · ton her soruda değişir",
+       "status": "new-kind"
+      },
+      {
+       "id": "tonal-centre.l3.s2",
+       "kind": "chord",
+       "title": "Akor: majör mü minör mü?",
+       "axis": "yeni-gorev",
+       "content": {
+        "pool": [
+         "maj",
+         "min"
+        ]
+       },
+       "new": [
+        "maj",
+        "min"
+       ],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "2 öğe (maj, min)",
+       "status": "new-kind"
+      },
+      {
+       "id": "tonal-centre.l3.s3",
+       "kind": "interval",
+       "title": "Yedi aralık, yön karışık",
+       "axis": "yon",
+       "content": {
+        "pool": [
+         "M2",
+         "m2",
+         "M3",
+         "m3",
+         "P5",
+         "P4",
+         "P8"
+        ],
+        "direction": "mixed",
+        "register": "orta"
+       },
+       "new": [],
+       "note": "Kodda `mixed` her soruda rastgele yukarı/aşağı demek; armonik değil.",
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "7 aralık (M2, m2, M3, m3, P5, P4, P8) · yön karışık · orta bölge",
+       "status": "new-kind"
+      },
+      {
+       "id": "tonal-centre.l3.s4",
+       "kind": "mdict",
+       "title": "Dikte: altı nota",
+       "axis": "uzunluk",
+       "content": {
+        "length": 6
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "6 nota, Do majör, Do'dan başlar",
+       "status": "new-kind"
+      }
+     ],
+     "check": {
+      "id": "tonal-centre.l3.check",
+      "title": "Seviye 3 kontrolü",
+      "parts": [
+       {
+        "of": "tonal-centre.l3.s1",
+        "review": "tonal-centre.l3.s1"
+       },
+       {
+        "of": "tonal-centre.l3.s2",
+        "review": "tonal-centre.l3.s2"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "colours",
+   "n": 4,
+   "title": "Renkler",
+   "tier": "Premium (öneri)",
+   "weeks": "2",
+   "promise": "Altılı ve yedili aralıkları, yedili akorları ve ilk dizileri tanırsın; ritim merdivenini bitirirsin.",
+   "levels": [
+    {
+     "id": "colours.l1",
+     "n": 1,
+     "title": "Altılılar ve diziler",
+     "goal": "Geniş aralıkları ve majör/minör diziyi duymak.",
+     "steps": [
+      {
+       "id": "colours.l1.s1",
+       "kind": "interval",
+       "title": "Yeni: büyük ve küçük 6'lı",
+       "axis": "yeni-oge",
+       "content": {
+        "pool": [
+         "M2",
+         "m2",
+         "M3",
+         "m3",
+         "P5",
+         "P4",
+         "P8",
+         "M6",
+         "m6"
+        ],
+        "direction": "up",
+        "register": "orta"
+       },
+       "new": [
+        "M6",
+        "m6"
+       ],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "9 aralık (M2, m2, M3, m3, P5, P4, P8, M6, m6) · çıkan · orta bölge",
+       "status": "new-kind"
+      },
+      {
+       "id": "colours.l1.s2",
+       "kind": "scale",
+       "title": "Dizi: majör mü doğal minör mü?",
+       "axis": "yeni-gorev",
+       "content": {
+        "pool": [
+         "major",
+         "natural_minor"
+        ]
+       },
+       "new": [
+        "major",
+        "natural_minor"
+       ],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "2 öğe (major, natural_minor)",
+       "status": "new-kind"
+      },
+      {
+       "id": "colours.l1.s3",
+       "kind": "chord",
+       "title": "Yeni akor: dominant 7'li",
+       "axis": "yeni-oge",
+       "content": {
+        "pool": [
+         "maj",
+         "min",
+         "dom7"
+        ]
+       },
+       "new": [
+        "dom7"
+       ],
+       "note": "Önce aynı kökte: Do majör (Do–Mi–Sol) ↔ Do7 (+Si♭). Farkı duyduktan sonra minör seçeneklere döner. Aynı kökte karşılaştırma yeni geliştirme.",
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "3 öğe (maj, min, dom7)",
+       "status": "new-kind"
+      },
+      {
+       "id": "colours.l1.s4",
+       "kind": "rhythm",
+       "title": "On beş vuruşluk ritim",
+       "axis": "uzunluk",
+       "content": {
+        "exercise": "ladder-rhythm-15",
+        "beats": 15
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "ladder-rhythm-15 · 15 vuruş",
+       "status": "today"
+      }
+     ],
+     "check": {
+      "id": "colours.l1.check",
+      "title": "Seviye 1 kontrolü",
+      "parts": [
+       {
+        "of": "colours.l1.s1",
+        "review": "colours.l1.s1"
+       },
+       {
+        "of": "colours.l1.s2",
+        "review": "colours.l1.s2"
+       }
+      ]
+     }
+    },
+    {
+     "id": "colours.l2",
+     "n": 2,
+     "title": "Gerilim",
+     "goal": "Simetrik akorları ve armonik minörün rengini tanımak.",
+     "steps": [
+      {
+       "id": "colours.l2.s1",
+       "kind": "chord",
+       "title": "Yeni akorlar: eksik ve artık",
+       "axis": "yeni-oge",
+       "content": {
+        "pool": [
+         "maj",
+         "min",
+         "dom7",
+         "dim",
+         "aug"
+        ]
+       },
+       "new": [
+        "dim",
+        "aug"
+       ],
+       "note": "Önce aynı kökte: Do majör ↔ Do artık (Sol → Sol♯), Do minör ↔ Do eksik (Sol → Sol♭); sonra önceki akorlar geri gelir.",
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "5 öğe (maj, min, dom7, dim, aug)",
+       "status": "new-kind"
+      },
+      {
+       "id": "colours.l2.s2",
+       "kind": "scale",
+       "title": "Yeni dizi: armonik minör",
+       "axis": "yeni-oge",
+       "content": {
+        "pool": [
+         "major",
+         "natural_minor",
+         "harmonic_minor"
+        ]
+       },
+       "new": [
+        "harmonic_minor"
+       ],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "3 öğe (major, natural_minor, harmonic_minor)",
+       "status": "new-kind"
+      },
+      {
+       "id": "colours.l2.s3",
+       "kind": "interval",
+       "title": "Dokuz aralık, pes ve tiz bölgede",
+       "axis": "bolge",
+       "content": {
+        "pool": [
+         "M2",
+         "m2",
+         "M3",
+         "m3",
+         "P5",
+         "P4",
+         "P8",
+         "M6",
+         "m6"
+        ],
+        "direction": "up",
+        "register": "pes+tiz"
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "9 aralık (M2, m2, M3, m3, P5, P4, P8, M6, m6) · çıkan · pes+tiz bölge",
+       "status": "new-kind"
+      },
+      {
+       "id": "colours.l2.s4",
+       "kind": "rdict",
+       "title": "Ritim diktesi: senkoplu",
+       "axis": "figur",
+       "content": {
+        "level": 3
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "Basamak 3",
+       "status": "new-kind"
+      }
+     ],
+     "check": {
+      "id": "colours.l2.check",
+      "title": "Seviye 2 kontrolü",
+      "parts": [
+       {
+        "of": "colours.l2.s1",
+        "review": "colours.l2.s1"
+       },
+       {
+        "of": "colours.l2.s2",
+        "review": "colours.l2.s2"
+       }
+      ]
+     }
+    },
+    {
+     "id": "colours.l3",
+     "n": 3,
+     "title": "Yedililer",
+     "goal": "Yedili aralık ve akorları, pentatonik dizileri tanımak.",
+     "steps": [
+      {
+       "id": "colours.l3.s1",
+       "kind": "interval",
+       "title": "Yeni: küçük ve büyük 7'li",
+       "axis": "yeni-oge",
+       "content": {
+        "pool": [
+         "M2",
+         "m2",
+         "M3",
+         "m3",
+         "P5",
+         "P4",
+         "P8",
+         "M6",
+         "m6",
+         "m7",
+         "M7"
+        ],
+        "direction": "up",
+        "register": "orta"
+       },
+       "new": [
+        "m7",
+        "M7"
+       ],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "11 aralık (M2, m2, M3, m3, P5, P4, P8, M6, m6, m7, M7) · çıkan · orta bölge",
+       "status": "new-kind"
+      },
+      {
+       "id": "colours.l3.s2",
+       "kind": "chord",
+       "title": "Yeni akorlar: minör 7 ve majör 7",
+       "axis": "yeni-oge",
+       "content": {
+        "pool": [
+         "maj",
+         "min",
+         "dom7",
+         "dim",
+         "aug",
+         "min7",
+         "maj7"
+        ]
+       },
+       "new": [
+        "min7",
+        "maj7"
+       ],
+       "note": "Önce aynı kökte: Do maj7 ↔ Do7 (yalnız Si ↔ Si♭), Do min7 ↔ Do7 (Mi ↔ Mi♭); sonra önceki akorlar seçeneklere döner.",
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "7 öğe (maj, min, dom7, dim, aug, min7, maj7)",
+       "status": "new-kind"
+      },
+      {
+       "id": "colours.l3.s3",
+       "kind": "scale",
+       "title": "Yeni diziler: iki pentatonik",
+       "axis": "yeni-oge",
+       "content": {
+        "pool": [
+         "major",
+         "natural_minor",
+         "harmonic_minor",
+         "pentatonic_major",
+         "pentatonic_minor"
+        ]
+       },
+       "new": [
+        "pentatonic_major",
+        "pentatonic_minor"
+       ],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "5 öğe (major, natural_minor, harmonic_minor, pentatonic_major, pentatonic_minor)",
+       "status": "new-kind"
+      },
+      {
+       "id": "colours.l3.s4",
+       "kind": "rhythm",
+       "title": "On altı vuruş: merdivenin sonu",
+       "axis": "uzunluk",
+       "content": {
+        "exercise": "ladder-rhythm-16",
+        "beats": 16
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "ladder-rhythm-16 · 16 vuruş",
+       "status": "today"
+      }
+     ],
+     "check": {
+      "id": "colours.l3.check",
+      "title": "Seviye 3 kontrolü",
+      "parts": [
+       {
+        "of": "colours.l3.s1",
+        "review": "colours.l3.s1"
+       },
+       {
+        "of": "colours.l3.s4",
+        "review": "colours.l3.s4"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "progressions-modes",
+   "n": 5,
+   "title": "Yürüyüşler ve Modlar",
+   "tier": "Premium (öneri)",
+   "weeks": "2–3",
+   "promise": "Pop ve klasik akor yürüyüşlerini, modları ve değiştirilmiş dereceleri tanırsın; ritmi tek dinlemede yakalarsın.",
+   "levels": [
+    {
+     "id": "progressions-modes.l1",
+     "n": 1,
+     "title": "Kadans",
+     "goal": "İki temel yürüyüşü ayırmak; aralıkları tamamlamak.",
+     "steps": [
+      {
+       "id": "progressions-modes.l1.s1",
+       "kind": "progression",
+       "title": "Yürüyüş: I-IV-V-I ve I-V-vi-IV",
+       "axis": "yeni-gorev",
+       "content": {
+        "pool": [
+         "I-IV-V-I",
+         "I-V-vi-IV"
+        ]
+       },
+       "new": [
+        "I-IV-V-I",
+        "I-V-vi-IV"
+       ],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "2 öğe (I-IV-V-I, I-V-vi-IV)",
+       "status": "new-kind"
+      },
+      {
+       "id": "progressions-modes.l1.s2",
+       "kind": "interval",
+       "title": "Yeni: triton, 12 aralık tamam",
+       "axis": "yeni-oge",
+       "content": {
+        "pool": [
+         "M2",
+         "m2",
+         "M3",
+         "m3",
+         "P5",
+         "P4",
+         "P8",
+         "M6",
+         "m6",
+         "m7",
+         "M7",
+         "A4"
+        ],
+        "direction": "up",
+        "register": "orta"
+       },
+       "new": [
+        "A4"
+       ],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "12 aralık (M2, m2, M3, m3, P5, P4, P8, M6, m6, m7, M7, A4) · çıkan · orta bölge",
+       "status": "new-kind"
+      },
+      {
+       "id": "progressions-modes.l1.s3",
+       "kind": "scale",
+       "title": "Yeni modlar: Dor ve Miksolidya",
+       "axis": "yeni-oge",
+       "content": {
+        "pool": [
+         "major",
+         "natural_minor",
+         "harmonic_minor",
+         "pentatonic_major",
+         "pentatonic_minor",
+         "dorian",
+         "mixolydian"
+        ]
+       },
+       "new": [
+        "dorian",
+        "mixolydian"
+       ],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "7 öğe (major, natural_minor, harmonic_minor, pentatonic_major, pentatonic_minor, dorian, mixolydian)",
+       "status": "new-kind"
+      },
+      {
+       "id": "progressions-modes.l1.s4",
+       "kind": "mdict",
+       "title": "Dikte: yedi nota",
+       "axis": "uzunluk",
+       "content": {
+        "length": 7
+       },
+       "new": [],
+       "note": "Dikte merdiveninin son basamağı.",
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "7 nota, Do majör, Do'dan başlar",
+       "status": "new-kind"
+      }
+     ],
+     "check": {
+      "id": "progressions-modes.l1.check",
+      "title": "Seviye 1 kontrolü",
+      "parts": [
+       {
+        "of": "progressions-modes.l1.s1",
+        "review": "progressions-modes.l1.s1"
+       },
+       {
+        "of": "progressions-modes.l1.s2",
+        "review": "progressions-modes.l1.s2"
+       }
+      ]
+     }
+    },
+    {
+     "id": "progressions-modes.l2",
+     "n": 2,
+     "title": "Pop yürüyüşleri",
+     "goal": "Dört yürüyüşü, değiştirilmiş sesleri ve iki modu daha tanımak.",
+     "steps": [
+      {
+       "id": "progressions-modes.l2.s1",
+       "kind": "progression",
+       "title": "Yeni: I-vi-IV-V ve I-iii-IV-V",
+       "axis": "yeni-oge",
+       "content": {
+        "pool": [
+         "I-IV-V-I",
+         "I-V-vi-IV",
+         "I-vi-IV-V",
+         "I-iii-IV-V"
+        ]
+       },
+       "new": [
+        "I-vi-IV-V",
+        "I-iii-IV-V"
+       ],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "4 öğe (I-IV-V-I, I-V-vi-IV, I-vi-IV-V, I-iii-IV-V)",
+       "status": "new-kind"
+      },
+      {
+       "id": "progressions-modes.l2.s2",
+       "kind": "degree",
+       "title": "Değiştirilmiş dereceler: ♭7, ♯4, ♭3",
+       "axis": "yeni-oge",
+       "content": {
+        "pool": [
+         0,
+         4,
+         7,
+         2,
+         5,
+         9,
+         11,
+         10,
+         6,
+         3
+        ],
+        "cadence": true
+       },
+       "new": [
+        10,
+        6,
+        3
+       ],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "Kadans + 10 derece (1, 3, 5, 2, 4, 6, 7, ♭7, ♯4, ♭3) · ton her soruda değişir",
+       "status": "new-kind"
+      },
+      {
+       "id": "progressions-modes.l2.s3",
+       "kind": "scale",
+       "title": "Yeni modlar: Lidya ve Frig",
+       "axis": "yeni-oge",
+       "content": {
+        "pool": [
+         "major",
+         "natural_minor",
+         "harmonic_minor",
+         "pentatonic_major",
+         "pentatonic_minor",
+         "dorian",
+         "mixolydian",
+         "lydian",
+         "phrygian"
+        ]
+       },
+       "new": [
+        "lydian",
+        "phrygian"
+       ],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "9 öğe (major, natural_minor, harmonic_minor, pentatonic_major, pentatonic_minor, dorian, mixolydian, lydian, phrygian)",
+       "status": "new-kind"
+      },
+      {
+       "id": "progressions-modes.l2.s4",
+       "kind": "rhythm",
+       "title": "Usta: on vuruş, tek dinleme",
+       "axis": "dinleme",
+       "content": {
+        "exercise": "ladder-rhythm-master-10",
+        "beats": 10,
+        "listens": 1
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "ladder-rhythm-master-10 · 10 vuruş · tek dinleme",
+       "status": "today"
+      }
+     ],
+     "check": {
+      "id": "progressions-modes.l2.check",
+      "title": "Seviye 2 kontrolü",
+      "parts": [
+       {
+        "of": "progressions-modes.l2.s1",
+        "review": "progressions-modes.l2.s1"
+       },
+       {
+        "of": "progressions-modes.l2.s4",
+        "review": "progressions-modes.l2.s4"
+       }
+      ]
+     }
+    },
+    {
+     "id": "progressions-modes.l3",
+     "n": 3,
+     "title": "Minör renk",
+     "goal": "İki minör yürüyüşü karşılaştırmak; önceki dereceleri ve dizileri yeni bölgelerde yeniden duymak.",
+     "steps": [
+      {
+       "id": "progressions-modes.l3.s1",
+       "kind": "progression",
+       "title": "Yeni: vi-IV-I-V ve i-VI-III-VII",
+       "axis": "yeni-oge",
+       "content": {
+        "pool": [
+         "I-IV-V-I",
+         "I-V-vi-IV",
+         "I-vi-IV-V",
+         "I-iii-IV-V",
+         "vi-IV-I-V",
+         "i-VI-III-VII"
+        ]
+       },
+       "new": [
+        "vi-IV-I-V",
+        "i-VI-III-VII"
+       ],
+       "note": "Seviyenin merkezi: aynı akorlarla minörden başlayan iki yürüyüşü karşılaştır.",
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "6 öğe (I-IV-V-I, I-V-vi-IV, I-vi-IV-V, I-iii-IV-V, vi-IV-I-V, i-VI-III-VII)",
+       "status": "new-kind"
+      },
+      {
+       "id": "progressions-modes.l3.s2",
+       "kind": "chord",
+       "title": "Minör renk akorları: yarım eksik ve eksik 7'li",
+       "axis": "yeni-oge",
+       "content": {
+        "pool": [
+         "maj",
+         "min",
+         "dom7",
+         "dim",
+         "aug",
+         "min7",
+         "maj7",
+         "hdim7",
+         "dim7"
+        ]
+       },
+       "new": [
+        "hdim7",
+        "dim7"
+       ],
+       "note": "Önce aynı kökte: Do min7 ↔ Do ø7 (Sol → Sol♭) ↔ Do °7.",
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "9 öğe (maj, min, dom7, dim, aug, min7, maj7, hdim7, dim7)",
+       "status": "new-kind"
+      },
+      {
+       "id": "progressions-modes.l3.s3",
+       "kind": "degree",
+       "title": "On derece, pes ve tiz bölgede",
+       "axis": "bolge",
+       "content": {
+        "pool": [
+         0,
+         4,
+         7,
+         2,
+         5,
+         9,
+         11,
+         10,
+         6,
+         3
+        ],
+        "cadence": true,
+        "register": "pes+tiz"
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "Kadans + 10 derece (1, 3, 5, 2, 4, 6, 7, ♭7, ♯4, ♭3) · ton her soruda değişir · pes+tiz bölge",
+       "status": "new-kind"
+      },
+      {
+       "id": "progressions-modes.l3.s4",
+       "kind": "scale",
+       "title": "Dokuz dizi, pes ve tiz bölgede",
+       "axis": "bolge",
+       "content": {
+        "pool": [
+         "major",
+         "natural_minor",
+         "harmonic_minor",
+         "pentatonic_major",
+         "pentatonic_minor",
+         "dorian",
+         "mixolydian",
+         "lydian",
+         "phrygian"
+        ],
+        "register": "pes+tiz"
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "9 öğe (major, natural_minor, harmonic_minor, pentatonic_major, pentatonic_minor, dorian, mixolydian, lydian, phrygian) · pes+tiz bölge",
+       "status": "new-kind"
+      }
+     ],
+     "check": {
+      "id": "progressions-modes.l3.check",
+      "title": "Seviye 3 kontrolü",
+      "parts": [
+       {
+        "of": "progressions-modes.l3.s1",
+        "review": "progressions-modes.l3.s1"
+       },
+       {
+        "of": "progressions-modes.l3.s2",
+        "review": "progressions-modes.l3.s2"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "mixed-rehearsal",
+   "n": 6,
+   "title": "Karma Prova",
+   "tier": "Premium (öneri)",
+   "weeks": "2–3",
+   "start": "Karma provaya başla",
+   "promise": "Yeni öğe yok: öğrendiklerini önce süresiz, sonra süreli ve tek dinlemeyle karışık kullanırsın.",
+   "levels": [
+    {
+     "id": "mixed-rehearsal.l1",
+     "n": 1,
+     "title": "Karışık havuz",
+     "goal": "Tüm aralık ve akorları her bölgede, karışık yönde, süresiz ayırmak.",
+     "steps": [
+      {
+       "id": "mixed-rehearsal.l1.s1",
+       "kind": "interval",
+       "title": "12 aralık, her bölgede",
+       "axis": "bolge",
+       "content": {
+        "pool": [
+         "M2",
+         "m2",
+         "M3",
+         "m3",
+         "P5",
+         "P4",
+         "P8",
+         "M6",
+         "m6",
+         "m7",
+         "M7",
+         "A4"
+        ],
+        "direction": "mixed",
+        "register": "tüm"
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "12 aralık (M2, m2, M3, m3, P5, P4, P8, M6, m6, m7, M7, A4) · yön karışık · tüm bölge",
+       "status": "new-kind"
+      },
+      {
+       "id": "mixed-rehearsal.l1.s2",
+       "kind": "chord",
+       "title": "9 akor, her bölgede",
+       "axis": "bolge",
+       "content": {
+        "pool": [
+         "maj",
+         "min",
+         "dom7",
+         "dim",
+         "aug",
+         "min7",
+         "maj7",
+         "hdim7",
+         "dim7"
+        ],
+        "register": "tüm"
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "9 öğe (maj, min, dom7, dim, aug, min7, maj7, hdim7, dim7) · tüm bölge",
+       "status": "new-kind"
+      },
+      {
+       "id": "mixed-rehearsal.l1.s3",
+       "kind": "rhythm",
+       "title": "Usta: on bir vuruş",
+       "axis": "uzunluk",
+       "content": {
+        "exercise": "ladder-rhythm-master-11",
+        "beats": 11,
+        "listens": 1
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "ladder-rhythm-master-11 · 11 vuruş · tek dinleme",
+       "status": "today"
+      },
+      {
+       "id": "mixed-rehearsal.l1.s4",
+       "kind": "mdict",
+       "title": "Dikte: yedi nota, iki dinleme",
+       "axis": "dinleme",
+       "content": {
+        "length": 7,
+        "listens": 2
+       },
+       "new": [],
+       "note": "Diktede dinleme sınırı kodda yok (yeni geliştirme).",
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "7 nota, Do majör, Do'dan başlar · 2 dinleme",
+       "status": "new-kind"
+      }
+     ],
+     "check": {
+      "id": "mixed-rehearsal.l1.check",
+      "title": "Seviye 1 kontrolü",
+      "parts": [
+       {
+        "of": "mixed-rehearsal.l1.s1",
+        "review": "mixed-rehearsal.l1.s1"
+       },
+       {
+        "of": "mixed-rehearsal.l1.s2",
+        "review": "mixed-rehearsal.l1.s2"
+       }
+      ]
+     }
+    },
+    {
+     "id": "mixed-rehearsal.l2",
+     "n": 2,
+     "title": "Süreli",
+     "goal": "Aynı havuzları her soru için 15 saniyede cevaplamak.",
+     "steps": [
+      {
+       "id": "mixed-rehearsal.l2.s1",
+       "kind": "degree",
+       "title": "On derece, soru başı 15 sn",
+       "axis": "sure",
+       "content": {
+        "pool": [
+         0,
+         4,
+         7,
+         2,
+         5,
+         9,
+         11,
+         10,
+         6,
+         3
+        ],
+        "cadence": true,
+        "seconds": 15
+       },
+       "new": [],
+       "note": "Sayaç ses bittikten sonra başlar. Bugün sesle birlikte başlıyor (quiz_view.dart `_startTimer`); yeni geliştirme.",
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "Kadans + 10 derece (1, 3, 5, 2, 4, 6, 7, ♭7, ♯4, ♭3) · ton her soruda değişir · 15 sn",
+       "status": "new-kind"
+      },
+      {
+       "id": "mixed-rehearsal.l2.s2",
+       "kind": "scale",
+       "title": "Dokuz dizi, soru başı 15 sn",
+       "axis": "sure",
+       "content": {
+        "pool": [
+         "all-9"
+        ],
+        "seconds": 15
+       },
+       "new": [],
+       "note": "Sayaç ses bittikten sonra başlar. Bugün sesle birlikte başlıyor (quiz_view.dart `_startTimer`); yeni geliştirme.",
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "Tüm havuz (9) · 15 sn",
+       "status": "new-kind"
+      },
+      {
+       "id": "mixed-rehearsal.l2.s3",
+       "kind": "progression",
+       "title": "Altı yürüyüş, soru başı 15 sn",
+       "axis": "sure",
+       "content": {
+        "pool": [
+         "all-6"
+        ],
+        "seconds": 15
+       },
+       "new": [],
+       "note": "Sayaç ses bittikten sonra başlar. Bugün sesle birlikte başlıyor (quiz_view.dart `_startTimer`); yeni geliştirme.",
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "Tüm havuz (6) · 15 sn",
+       "status": "new-kind"
+      },
+      {
+       "id": "mixed-rehearsal.l2.s4",
+       "kind": "rhythm",
+       "title": "Usta: on üç vuruş",
+       "axis": "uzunluk",
+       "content": {
+        "exercise": "ladder-rhythm-master-13",
+        "beats": 13,
+        "listens": 1
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "ladder-rhythm-master-13 · 13 vuruş · tek dinleme",
+       "status": "today"
+      }
+     ],
+     "check": {
+      "id": "mixed-rehearsal.l2.check",
+      "title": "Seviye 2 kontrolü",
+      "parts": [
+       {
+        "of": "mixed-rehearsal.l2.s1",
+        "review": "mixed-rehearsal.l2.s1"
+       },
+       {
+        "of": "mixed-rehearsal.l2.s3",
+        "review": "mixed-rehearsal.l2.s3"
+       }
+      ]
+     }
+    },
+    {
+     "id": "mixed-rehearsal.l3",
+     "n": 3,
+     "title": "Karma işitme denemesi",
+     "goal": "Farklı becerileri tek turda, önce süresiz sonra süreli kullanmak.",
+     "steps": [
+      {
+       "id": "mixed-rehearsal.l3.s1",
+       "kind": "interval",
+       "title": "Karma tur: aralık + akor + dizi, süresiz",
+       "axis": "karma",
+       "content": {
+        "pool": [
+         "IV12",
+         "CH9",
+         "SC9"
+        ]
+       },
+       "new": [],
+       "note": "Tek turda farklı beceri karışımı kodda yok (yeni geliştirme).",
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "12 aralık + 9 akor + 9 dizi karışık · süresiz",
+       "status": "new-kind"
+      },
+      {
+       "id": "mixed-rehearsal.l3.s2",
+       "kind": "interval",
+       "title": "Karma tur, soru başı 15 sn",
+       "axis": "sure",
+       "content": {
+        "pool": [
+         "IV12",
+         "CH9",
+         "SC9"
+        ],
+        "seconds": 15
+       },
+       "new": [],
+       "note": "Sayaç ses bittikten sonra başlar. Bugün sesle birlikte başlıyor (quiz_view.dart `_startTimer`); yeni geliştirme.",
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "12 aralık + 9 akor + 9 dizi karışık · 15 sn",
+       "status": "new-kind"
+      },
+      {
+       "id": "mixed-rehearsal.l3.s3",
+       "kind": "rhythm",
+       "title": "Usta: on altı vuruş",
+       "axis": "uzunluk",
+       "content": {
+        "exercise": "ladder-rhythm-master-16",
+        "beats": 16,
+        "listens": 1
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "ladder-rhythm-master-16 · 16 vuruş · tek dinleme",
+       "status": "today"
+      },
+      {
+       "id": "mixed-rehearsal.l3.s4",
+       "kind": "rdict",
+       "title": "Ritim diktesi: en üst basamak",
+       "axis": "uzunluk",
+       "content": {
+        "level": "son"
+       },
+       "new": [],
+       "note": null,
+       "mic": false,
+       "blocked": null,
+       "optional": false,
+       "contentText": "Basamak son",
+       "status": "new-kind"
+      }
+     ],
+     "check": {
+      "id": "mixed-rehearsal.l3.check",
+      "title": "Karma işitme denemesi",
+      "parts": [
+       {
+        "of": "mixed-rehearsal.l3.s2",
+        "review": "mixed-rehearsal.l3.s2"
+       },
+       {
+        "of": "mixed-rehearsal.l3.s3",
+        "review": "mixed-rehearsal.l3.s3"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "sing": [
+  {
+   "after": 2,
+   "title": "Tek notayı söyle",
+   "engine": "Tek ses istasyonu",
+   "mic": true
+  },
+  {
+   "after": 2,
+   "title": "Ezgi tekrarı 1–4 (3–4 nota)",
+   "engine": "Ezgi tekrarı merdiveni",
+   "mic": true
+  },
+  {
+   "after": 3,
+   "title": "Ezgi tekrarı 5–9 (5–6 nota)",
+   "engine": "Ezgi tekrarı merdiveni",
+   "mic": true
+  },
+  {
+   "after": 4,
+   "title": "Alkışla ritim (aksak dahil)",
+   "engine": "Alkış ritmi",
+   "mic": true
+  },
+  {
+   "after": 5,
+   "title": "Ezgi tekrarı 10–14 (7–8 nota)",
+   "engine": "Ezgi tekrarı merdiveni",
+   "mic": true
+  },
+  {
+   "after": 6,
+   "title": "Kaç ses? Hazır 2/3/4 sesli piyano kaydını dinle, sesleri alttan üste tek tek söyle",
+   "engine": "Hazır piyano kayıtları",
+   "mic": true,
+   "blocked": "Kayıtlar bekleniyor; kapalı (AGENTS.md). Zorunlu sırada değil."
+  }
+ ],
+ "extra": [
+  {
+   "after": 5,
+   "kind": "scale",
+   "title": "Ek diziler: melodik minör ve blues",
+   "content": "11 dizi (9 + melodic_minor, blues)"
+  },
+  {
+   "after": 5,
+   "kind": "degree",
+   "title": "Son iki kromatik derece: ♭6 ve ♭2",
+   "content": "Kadans + 12 derece"
+  }
+ ],
+ "checks": {
+  "problems": [],
+  "notes": [
+   "6 paket, 17 seviye, 70 çalışma adımı; 70 farklı içerik imzası.",
+   "Bugün paket adımı olarak oynatılabilen: 23/70."
+  ]
+ },
+ "intervalNames": {
+  "M2": "büyük 2'li",
+  "m2": "küçük 2'li",
+  "M3": "büyük 3'lü",
+  "m3": "küçük 3'lü",
+  "P5": "tam 5'li",
+  "P4": "tam 4'lü",
+  "P8": "oktav",
+  "M6": "büyük 6'lı",
+  "m6": "küçük 6'lı",
+  "m7": "küçük 7'li",
+  "M7": "büyük 7'li",
+  "A4": "triton"
+ },
+ "degreeNames": {
+  "0": "1",
+  "2": "2",
+  "4": "3",
+  "5": "4",
+  "7": "5",
+  "9": "6",
+  "11": "7",
+  "10": "♭7",
+  "6": "♯4",
+  "3": "♭3",
+  "8": "♭6",
+  "1": "♭2"
+ }
+}

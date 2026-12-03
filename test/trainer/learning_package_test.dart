@@ -14,6 +14,7 @@ import 'package:resonia/domain/models/exercise_result.dart';
 import 'package:resonia/domain/models/measurement_provenance.dart';
 import 'package:resonia/domain/perception/melodic_contour.dart';
 import 'package:resonia/domain/perception/pitch_comparison.dart';
+import 'package:resonia/domain/perception/step_size.dart';
 import 'package:resonia/trainer/domain/curriculum.dart';
 import 'package:resonia/trainer/domain/learning_package.dart';
 import 'package:resonia/trainer/domain/pro_plan.dart';
@@ -111,7 +112,26 @@ ResultHistoryEntry _resultFor(PackageTask task, {bool clean = true}) =>
       PackageTaskKind.pitchPair => _pitch(task.exerciseId, clean: clean),
       PackageTaskKind.contour => _contour(task.exerciseId, clean: clean),
       PackageTaskKind.rhythm => _rhythm(task.exerciseId, clean: clean),
+      PackageTaskKind.stepSize => _stepSize(task.exerciseId, clean: clean),
     };
+
+ResultHistoryEntry _stepSize(String exerciseId, {bool clean = true}) {
+  final round = StepSizeChoiceRound(draftStepSizeLevel, Random(_n));
+  expect(exerciseId, draftStepSizeLevel.exerciseId);
+  final id = _id();
+  return ResultHistoryEntry(
+    attemptId: id,
+    result: round.toResult(
+      [
+        for (var i = 0; i < round.length; i++)
+          clean || i > 1 ? round.correctOf(i) : 1 - round.correctOf(i),
+      ],
+      List.filled(round.length, 1),
+      sessionId: id,
+      createdAt: DateTime.utc(2026, 10, 29, 8),
+    ),
+  );
+}
 
 /// An incomplete (invalid) pitch round: unanswered items.
 ResultHistoryEntry _invalidPitch(String exerciseId) {
@@ -683,8 +703,11 @@ void main() {
 
       await tapKey(tester, 'tab_1');
       expect(find.text('Paket tamamlandı'), findsOneWidget);
-      await tapKey(tester, 'pkg_continue');
+      // PKG-02: the hero's main button starts the next package; the end
+      // is one link below it.
+      await tapKey(tester, 'pkg_see_end');
       expect(find.byKey(const Key('pkg_complete')), findsOneWidget);
+      expect(find.text('Tam ses ve yarım sese başla'), findsOneWidget);
       await tapKey(tester, 'pkg_complete_review');
       expect(
         find.byKey(const Key('pkg_step_music-intro.l1.s1')),
@@ -699,6 +722,74 @@ void main() {
         find.byKey(const Key('pkg_step_music-intro.l2.s5')),
         findsOneWidget,
       );
+    });
+
+    testWidgets('PKG-02: after Müziğe Başlangıç the hero starts whole and '
+        'half steps, and a clean round passes that step', (tester) async {
+      player = FakeClipPlayer();
+      final store = await _store();
+      for (final l in musicIntro.levels) {
+        _check(store, l);
+      }
+      final history = InMemoryResultHistory();
+      await tester.pumpWidget(app(store, history: history));
+      await settle(tester);
+
+      await tapKey(tester, 'tab_1');
+      expect(find.text('Tam ses ve yarım sese başla'), findsOneWidget);
+      await tapKey(tester, 'pkg_continue');
+      expect(store.packageChoice, stepsLeapsId);
+      expect(store.activePackage!.id, stepsLeapsId);
+      // The optional warm-up is skipped: the first step is the new one.
+      expect(find.byType(ListenChoiceScreen), findsOneWidget);
+      expect(
+        find.text('İkinci ses tam ses mi, yarım ses mi yukarıda?'),
+        findsOneWidget,
+      );
+      expect(find.text('Örnek: Do–Re♭ (yarım ses)'), findsOneWidget);
+      expect(find.text('Örnek: Do–Re (tam ses)'), findsOneWidget);
+
+      if (!player.end.isCompleted) player.end.complete();
+      final expected = StepSizeChoiceRound(draftStepSizeLevel, Random(seed));
+      for (var i = 0; i < ListenChoiceRound.items; i++) {
+        await tapKey(tester, 'listen_play', settleMs: 200);
+        await tapKey(
+          tester,
+          'listen_option_${expected.correctOf(i)}',
+          settleMs: 200,
+        );
+        await tapKey(tester, 'listen_next', settleMs: 300);
+      }
+      final ledger = store.ledgerOf(stepsLeapsId);
+      expect(ledger.passed('steps-leaps.l1.s2'), isTrue);
+      expect(ledger.practiced('steps-leaps.l1.s1'), isFalse);
+      final cursor = store.packageCursor!;
+      expect(cursor.step!.id, 'steps-leaps.l1.s3');
+      // Music basics stays as it was.
+      expect(
+        store.ledgerOf(musicIntroId).checkPassed('music-intro.l2.check'),
+        isTrue,
+      );
+    });
+
+    testWidgets('PKG-02 pilot: passing level 1 never says the package is '
+        'complete', (tester) async {
+      player = FakeClipPlayer();
+      final store = await _store();
+      store.choosePackage(stepsLeapsId, everyDay: true);
+      final p2 = packageById(stepsLeapsId)!;
+      final l1 = p2.levels.single;
+      final mark = store.recordPackageCheck(p2, l1.check, [
+        for (final part in l1.check.parts) _resultFor(part.task),
+      ]);
+      expect(mark!.passed, isTrue);
+      await tester.pumpWidget(app(store));
+      await settle(tester);
+      await tapKey(tester, 'tab_1');
+      await tapKey(tester, 'pkg_continue');
+      expect(find.text('Seviye 1 tamamlandı'), findsOneWidget);
+      expect(find.text('Adımlar ve Atlamalar tamamlandı'), findsNothing);
+      expect(find.byKey(const Key('pkg_complete_next')), findsNothing);
     });
 
     testWidgets('default 10 minutes: the package step first, then breath', (
@@ -1015,5 +1106,107 @@ void main() {
         }
       }
     }
+  });
+
+  group('PKG-02 Adımlar ve Atlamalar pilot', () {
+    test('level 1: optional warm-up, the new step, rhythm, a check of the '
+        'new step and the rhythm', () {
+      final p = packageById(stepsLeapsId)!;
+      expect(p.premium, isFalse);
+      expect(p.moreLevelsLater, isTrue);
+      expect(nextPackageAfter(musicIntro)!.id, stepsLeapsId);
+      expect(nextPackageAfter(p), isNull);
+      final l1 = p.levels.single;
+      expect(
+        [for (final s in l1.practice) s.id],
+        ['steps-leaps.l1.s1', 'steps-leaps.l1.s2', 'steps-leaps.l1.s3'],
+      );
+      expect(l1.practice.first.optional, isTrue);
+      expect(
+        [for (final s in l1.required) s.id],
+        ['steps-leaps.l1.s2', 'steps-leaps.l1.s3'],
+      );
+      expect(
+        [for (final c in l1.check.parts) c.task.kind],
+        [PackageTaskKind.stepSize, PackageTaskKind.rhythm],
+      );
+      for (final c in l1.check.parts) {
+        expect(p.stepById(c.reviewStepId)!.optional, isFalse);
+      }
+      // Every task resolves to real content.
+      for (final s in l1.practice) {
+        expect(s.task!.measured.exerciseId, s.task!.exerciseId);
+      }
+    });
+
+    test('the cursor never waits for the optional warm-up', () {
+      final p = packageById(stepsLeapsId)!;
+      final l1 = p.levels.single;
+      final ledger = PackageLedger();
+      expect(PackageCursor.of(p, ledger).step!.id, 'steps-leaps.l1.s2');
+      ledger.addPractice(
+        'steps-leaps.l1.s2',
+        attemptId: 'a',
+        day: '2026-12-03',
+        clean: true,
+      );
+      ledger.addPractice(
+        'steps-leaps.l1.s3',
+        attemptId: 'b',
+        day: '2026-12-03',
+        clean: true,
+      );
+      expect(PackageCursor.of(p, ledger).step, l1.check);
+    });
+
+    test('rounds: each step equally often, start notes change, examples '
+        'start on Do', () {
+      final starts = <double>{};
+      for (var seed = 0; seed < 20; seed++) {
+        final r = StepSizeRound.generate(draftStepSizeLevel, Random(seed));
+        expect(r.items, hasLength(4));
+        expect(r.items.where((i) => i.step == StepSize.semitone), hasLength(2));
+        for (final i in r.items) {
+          starts.add(i.firstHz);
+          expect(i.secondHz, greaterThan(i.firstHz));
+          final cents = 1200 * log(i.secondHz / i.firstHz) / ln2;
+          expect(cents, closeTo(100.0 * i.step.semitones, 0.01));
+        }
+      }
+      expect(starts.length, greaterThan(3));
+      for (final st in StepSize.values) {
+        final ex = stepSizeExample(st);
+        expect(ex.first, stepSizeExampleRoot);
+        final cents = 1200 * log(ex.last / ex.first) / ln2;
+        expect(cents, closeTo(100.0 * st.semitones, 0.01));
+      }
+    });
+
+    test('3 of 4 is clean, 2 of 4 is not, an unfinished round is invalid', () {
+      const task = PackageTask(PackageTaskKind.stepSize, 'draft-step-size-12');
+      final round = StepSizeChoiceRound(draftStepSizeLevel, Random(1));
+      ExerciseResult result(int wrong, {bool finish = true}) => round.toResult(
+        [
+          for (var i = 0; i < round.length; i++)
+            !finish && i == 3
+                ? null
+                : i < wrong
+                ? 1 - round.correctOf(i)
+                : round.correctOf(i),
+        ],
+        List.filled(round.length, 1),
+        sessionId: 's',
+        createdAt: DateTime.utc(2026, 12, 3),
+      );
+      expect(task.matches(result(1)), isTrue);
+      expect(task.isClean(result(1)), isTrue);
+      expect(task.isClean(result(2)), isFalse);
+      final open = result(0, finish: false);
+      expect(open.isValid, isFalse);
+      expect(open.measurements['correct'], isNull);
+      expect(task.isClean(open), isFalse);
+      // A different exercise never counts for this step.
+      expect(task.matches(_pitch('draft-perc-highlow-50').result), isFalse);
+    });
   });
 }

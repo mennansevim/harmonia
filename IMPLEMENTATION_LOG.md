@@ -1,5 +1,160 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-03 · PKG-02 pilot: P1 → P2 Seviye 1 kodda
+
+- Kullanıcı "Evet, koda geçir" dedi. Yeni algı alıştırması
+  `lib/domain/perception/step_size.dart` (`draft-step-size-12`): iki ses,
+  ikincisi yukarıda; öğrenci "tam ses mi, yarım ses mi?" seçer. Turda her
+  adım eşit sayıda, başlangıç notası soruya göre değişir (La3–Sol4); yalnız
+  puansız örnekler Do'dan başlar (Do–Re♭, Do–Re). Sonuç `Skill.interval`,
+  analizör `step-size-1`; `StepSizeMeasuredExercise` ortak ölçütü kullanır
+  (paket turunda 4'te 3), serbest pratik kataloğuna girmez.
+- `PackageTaskKind.stepSize`, `PackageSkill.interval`, isteğe bağlı adım
+  (`PackageStep.optional`; imleç beklemez, `PackageLevel.required`),
+  `LearningPackage.startLabel` / `moreLevelsLater`, `nextPackageAfter`.
+- "Adımlar ve Atlamalar" (`steps-leaps`, ücretsiz) yalnız Seviye 1: isteğe
+  bağlı 50 cent ısınma, tam ses / yarım ses, 10 vuruşluk ritim; kontrol =
+  tam ses / yarım ses + 10 vuruş. Ezgi diktesi kendi görev türü olmadığı
+  için bu dilimde yok (programdaki S1.4).
+- P1 bitince: Egzersizler kartının ana düğmesi ve paket sonu ekranı "Tam ses
+  ve yarım sese başla" (paketi seçer, ilk adımı açar); "Paket sonunu gör"
+  ve "Müziğe Başlangıç paketini tekrar et" kalır. Bugün'deki bitmiş paket
+  satırı artık paket sonunu açar. P2 Seviye 1 bitince "Seviye 1 tamamlandı",
+  paket tamamlandı denmez.
+- Testler: 7 yeni (içerik, imleç, tur dengesi/başlangıç notası/örnekler,
+  4'te 3 ölçütü ve geçersiz tur, P1 → P2 ekran akışı, pilot sonu); paket
+  sonu testi yeni düğmeye göre güncellendi. `dart tool/quality_check.dart`:
+  biçim ve analiz temiz, 2461 test geçti, 10 atlandı.
+- Sınır: cihazda ve öğrenciyle denenmedi; 4'te 3 ölçütü aralık için
+  kullanıcı/eğitimci kararı bekliyor; P2'nin kalıcı ücretsiz erişimi açık.
+  Commit yok.
+
+## 2026-12-03 · PKG-02 inceleme önerileri programa işlendi
+
+- Kullanıcı "Evet, işle" dedi. Değişiklikler tek veri kaynağında
+  (`build_program.py`); belge, `program.json` ve `index.html` yeniden üretildi.
+- P2: S1 aynı başlangıç notasından Do–Re♭ / Do–Re ile açılır (sabit kök modu
+  kodda doğrulanmadı); 50 cent isteğe bağlı ısınma, kontrole girmez. Dikte
+  her yerde "klavyeden sıralama" pratiği, kontrole girmez.
+- P3: derece dili (1-3-5, ton her soruda değişir; `quiz.dart` `_questionKey`).
+- P4/P5 akor adımları: yeni akor önce aynı kökte karşılaştırılır (yeni geliştirme).
+- P5 S3 "Minör renk": iki minör yürüyüş + ø7/°7; dereceler ve 9 dizi pes/tiz
+  bölgede tekrar. Melodik minör, blues ve ♭6/♭2 zorunlu yoldan ek pratiğe
+  taşındı; P6 havuzları 9 dizi / 10 derece.
+- P6 "Karma Prova" (id `mixed-rehearsal`): S3 "Karma işitme denemesi", ilk
+  karma tur süresiz, sonra 15 sn; süreli adımlara "sayaç ses bitince başlar"
+  notu (bugün `quiz_view.dart` sesle birlikte başlatıyor). Birleşik ritim
+  satırları tek desene indi (`master-11`, `master-13`, `master-16`). "Kaç
+  ses?" zorunlu sıradan çıktı, söyleme şeridinde kayıt bekliyor.
+- P1 → P2 pilotu belgede ve ekranda: bitiş düğmesi "Tam ses ve yarım sese
+  başla", P1'i tekrar etme seçeneği.
+- Betiğe yeni kontroller: isteğe bağlı/dikte adımı kontrolde olamaz, yeni öğe
+  tanıtan seviyenin kontrolü bir yeni öğe adımı içerir, adım başına tek ritim
+  deseni, seviyede en fazla üç havuz büyür. Hatalı veriyle denendi, yakalıyor.
+  Sonuç: 70 adım, 70 farklı imza, 23/70 bugün oynatılabilir (artık hepsi tek
+  alıştırma kimliği); kontroller geçti. Ekran tarayıcıda açıldı, konsol hatası yok.
+- Sınır: uygulama kodu değişmedi; eğitimci onayı, geçme ölçütü ve P2 erişim
+  kararı açık.
+
+## 2026-12-03 · PKG-02 paket incelemesi ve pilot önerisi
+
+Ürün incelemesi. Aşağıdaki öneriler müfredat, erişim ve geçme kuralı için
+karar taslağıdır.
+
+- **P1.** Son kontrolden sonra P2'nin ilk oynanabilir seviyesine doğrudan
+  giriş öner. Öğrenci isterse P1'i tekrar açabilsin. Bugün ve Egzersizler
+  aynı paket ve adımdan devam etsin. Mevcut bitiş ekranında seviye tekrarı
+  ve serbest pratik var.
+- **P2.** İlk oturumu aynı başlangıç notasından iki örnekle (Do–Re♭ ve
+  Do–Re) aç. 50 centlik yön sorusunu isteğe bağlı ısınmaya al. Üç kontrol
+  de aralık ve ritim üzerine. Dikte için ilk pilotta “duyduğun ezginin
+  notalarını klavyeden sırala” çalışma hedefini kullan. Dikteyi yeterlik
+  olarak sunmak için önce son kontrolde yerini ve ölçütünü belirle.
+- **P3.** Kadans sorusunda ton değiştiğinden “Do–Mi–Sol” hedefini “1., 3.
+  ve 5. dereceyi duy” olarak anlat. Örneğin Sol majörde beklenen üç ses
+  Sol–Si–Re. Bu ayrım P2'nin sabit Do'dan başlayan diktesinden geçerken önemli.
+- **P4–P5.** P4'te altılı/yedili aralık, akor ve diziler için, P5'te yürüyüş,
+  mod ve kromatik dereceler için önce o seviyenin hedef seslerini karşılaştır.
+  Önceki öğeleri kısa bir karma turda yeniden sor. P5'in son seviyesindeki
+  dört ayrı havuz genişlemesinin bir kısmını bu tekrara ayır. Kontrolde
+  hedeflenen yeni öğenin gerçekten sorulduğunu doğrula.
+- **P6.** İlk karma turu süresiz tanıt. Süreli turda sayacı ses bittikten
+  sonra başlat. Kayıt bekleyen 2/3/4 sesi zorunlu sıradan çıkar. Hazır piyano
+  kayıtları geldiğinde söyleme şeridinde öğrenci sesleri alttan üste tek tek
+  tekrar eder. Kuruma özgü format doğrulanana kadar “karma işitme denemesi”
+  adını kullan.
+- **Uygulanabilirlik.** Üretici betiğinin salt okunur kontrolü 6 paket, 17
+  seviye ve 70 benzersiz çalışma satırı saydı. 23 satırı yalnız türüne göre
+  hazır sayıyor. Paket yürütücüsü tek kimlik alırken P6'daki iki satır
+  `ladder-rhythm-master-12/13` ve `ladder-rhythm-master-14/15/16` kullanıyor.
+  Böylece 10 adım P1'de, 11 ek satır mevcut tekil içerikle eşleşiyor.
+  P6 için birer gerçek desen seçilmeli veya çok desenli görevin tamamlama
+  kuralı tanımlanmalı.
+- **Pilot.** İlk dilim için P2 S1'i ücretsiz deneme önerisiyle ele al.
+  Mevcut dinleme ve ritim ölçütlerini koru. Yeni türlerde geçme ve
+  Ücretsiz/Premium sınırı ayrı kararlar. Pilot sırasında P1'den devam etmeyi
+  bulanları, ilk aralık sorusunda isteneni anlayanları ve oturum süresini
+  gözle. Öğrenmeyi sonraki oturumda yeni ses örnekleriyle ayrıca incele.
+- **Yerel kontrol.** `dart tool/quality_check.dart` ile 694 dosyanın biçimi
+  ve statik analiz temiz, 2455 test geçti, 10 test atlandı. Bu incelemede
+  uygulama kodu değişmedi. Öğrenci pilotu ve eğitimci incelemesi açık.
+
+## 2026-12-03 · PKG-02 taslağı: 6 paket, 17 seviye programı
+
+- Kullanıcı "Paket tamamlandı" kartından sonra açılacak paket olmadığını
+  sordu; kodda tek paket var (Müziğe Başlangıç, 2 seviye). Profesyonel,
+  kademeli bir program istendi.
+- Tek veri kaynağı: `design-exports/paket-programi-2026-12-03/build_program.py`.
+  Aynı tablodan `program.json`, `index.html` içine gömülü veri ve
+  `docs/product/PAKET_PROGRAMI_2026-12-03.md` üretiliyor.
+- P1 kodla birebir aynı (id'ler, adımlar ve kontrol bölümleri
+  `learning_package.dart` ile karşılaştırıldı). P2 Adımlar ve Atlamalar,
+  P3 Tonal Merkez, P4 Renkler, P5 Yürüyüşler ve Modlar, P6 Sınav Provası:
+  her biri 3 seviye, seviye başına 4 adım + 2 bölümlü kontrol.
+- Mekanik kontrol (betikte): 70 adım, 70 farklı (tür, içerik) imzası;
+  her yeni öğe bir kez tanıtılıyor; aralık/derece/akor/dizi/yürüyüş
+  havuzları hiç küçülmüyor; kontrollerde kapalı veya iki eksenli adım yok.
+  Geçti.
+- Bugün paket adımı olarak oynatılabilen 23/70. Diğerleri için yeni
+  `PackageTaskKind` türleri (aralık, derece, akor, dizi, yürüyüş, ezgi ve
+  ritim diktesi) ve geçme ölçütü kararı gerekli. "Kaç ses?" kayıt bekliyor,
+  kapalı. Söyleme adımları isteğe bağlı şerit, kontrole girmez.
+- Bulgu: beceri yolundaki "Birlikte çalınan" aralık dersi
+  `IntervalDirection.mixed` kullanıyor (rastgele yukarı/aşağı); armonik
+  değil.
+- Ekran tasarımı Envato kitlerinin önizlemelerinden uyarlandı (indirme yok):
+  program listesi, kıvrımlı seviye yolu, seviye adımları, paket bitti →
+  sıradaki açıldı. Açık/koyu temada tarayıcıda kontrol edildi; konsol hatası
+  yok.
+- Sınır: geliştirici taslağı; eğitimci onayı, Ücretsiz/Premium kararı ve
+  kod yok.
+
+## 2026-12-03 · 1.0.49 (49) TestFlight'ta
+
+- Kullanıcı "Evet, yükle" dedi. 48 numarası App Store Connect'te daha önce
+  kullanılmıştı (yükleme reddedildi); sürüm 1.0.49+49 (`3aa9f20`). IPA,
+  Codex'in commit'lenmemiş pilot depolama değişiklikleri karışmasın diye
+  `e15e7b6` üzerinden geçici worktree'de derlendi. SHA-256
+  `e36090ab82e307944837b5369b8170601386df81a1245a66d2996a7b3ea96a11`,
+  `verify_ios_ipa.py` passed; kopyası `build/ios/ipa-1.0.49+49/`.
+- `xcodebuild -exportArchive` (`destination=upload`) 20:15'te "Upload
+  succeeded". App Store Connect TestFlight: Version 1.0.49 / build 49,
+  durum "Ready to Submit", dahili grup (IN) atanmış, 1 davet.
+- Sınır: cihazda kurulup denenmedi; dış test incelemesi gönderilmedi.
+
+## 2026-12-03 — Tekrar kartı pilotu için özel mobil dizin
+
+- Android pilot alt dizinini `noBackupFilesDir` altında oluşturur. iOS
+  uygulama desteği altında yalnız pilot dizinini işaretler ve değeri
+  kontrol eder. Başarısızlıkta Dart başka bir dizine yazmaz.
+- İzin/olay/silme ve dışa aktarma akışı uygulamaya bağlanmadı. Cihaz
+  yedekleme/geri yükleme kontrolü ve gerçek pilot henüz yok.
+- 31 hedefli Flutter testi (platform kanalı taklitli), Dart formatı,
+  statik analiz ve Git boşluk kontrolü geçti. Swift dosyası ayrıştırıldı;
+  dizin yordamı iOS simülatör SDK'sıyla tür denetiminden geçti. Android
+  `:app:compileDebugKotlin` geçti. Tam iOS derlemesi ve cihaz denemesi
+  yapılmadı.
+
 ## 2026-12-03 · IPA 1.0.48+48 (yankı halkalı dinleme diski)
 
 - Kaynak `92dcb3d`. Sürüm 1.0.47+47 → 1.0.48+48 (1.0.47 yalnız yerelde

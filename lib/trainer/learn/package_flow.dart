@@ -9,6 +9,7 @@ import '../../domain/lang.dart';
 import '../../domain/learning/rhythm_next_step.dart';
 import '../../domain/perception/melodic_contour.dart';
 import '../../domain/perception/pitch_comparison.dart';
+import '../../domain/perception/step_size.dart';
 import '../../features/rhythm_imitation/rhythm_imitation_screen.dart';
 import '../../infrastructure/audio/click_track.dart';
 import '../../infrastructure/audio/just_audio_clip_player.dart';
@@ -166,6 +167,50 @@ Widget packageExercise(
         criterion: criterion34,
         allowRestart: !inCheck,
       );
+    case PackageTaskKind.stepSize:
+      final level = task.stepSizeLevel;
+      return ListenChoiceScreen(
+        title: title,
+        stepLabel: stepLabel,
+        prompt: tr(
+          'İkinci ses tam ses mi, yarım ses mi yukarıda?',
+          'Is the second tone a whole step or a half step higher?',
+        ),
+        options: [
+          for (final st in level.steps)
+            (label: _stepLabel(st), icon: _stepIcon(st), shape: null),
+        ],
+        // Unscored, both from Do: the one place the start note stays put.
+        examples: inCheck
+            ? const []
+            : [
+                for (final st in level.steps)
+                  (
+                    label: st == StepSize.semitone
+                        ? tr(
+                            'Örnek: Do–Re♭ (yarım ses)',
+                            'Example: Do–Re♭ (half)',
+                          )
+                        : tr(
+                            'Örnek: Do–Re (tam ses)',
+                            'Example: Do–Re (whole)',
+                          ),
+                    icon: _stepIcon(st),
+                    shape: null,
+                    wav: () {
+                      final hz = stepSizeExample(st);
+                      return renderTonePair(hz[0], hz[1]).encode();
+                    },
+                  ),
+              ],
+        random: packageRandomOverride?.call(),
+        newRound: (rng) => StepSizeChoiceRound(level, rng),
+        player: _player(),
+        history: history,
+        isClean: task.isClean,
+        criterion: criterion34,
+        allowRestart: !inCheck,
+      );
     case PackageTaskKind.rhythm:
       // Not ladder mode: the rhythm echo's own clean rule decides
       // (RhythmNextStepPolicy.isClean), not the adjustable pass percent;
@@ -180,6 +225,22 @@ Widget packageExercise(
       );
   }
 }
+
+String _stepLabel(StepSize s) => switch (s) {
+  StepSize.semitone => tr('Yarım ses', 'Half step'),
+  StepSize.wholeTone => tr('Tam ses', 'Whole step'),
+};
+
+IconData _stepIcon(StepSize s) => switch (s) {
+  StepSize.semitone => Ic.arrowUpRight,
+  StepSize.wholeTone => Ic.trendingUp,
+};
+
+IconData _skillIcon(PackageSkill s) => switch (s) {
+  PackageSkill.beat => Ic.hand,
+  PackageSkill.interval => Ic.arrowUpDown,
+  PackageSkill.direction => Ic.trendingUp,
+};
 
 String _shapeLabel(ContourShape s) => switch (s) {
   ContourShape.up => tr('İnceliyor (çıkıyor)', 'Goes up'),
@@ -366,9 +427,7 @@ class _PackageCheckFlowState extends State<PackageCheckFlow> {
       AppCard(
         child: Row(
           children: [
-            TintIcon(
-              part.task.skill == PackageSkill.beat ? Ic.hand : Ic.trendingUp,
-            ),
+            TintIcon(_skillIcon(part.task.skill)),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -486,10 +545,15 @@ class _PackageCheckFlowState extends State<PackageCheckFlow> {
       const SizedBox(height: 14),
       if (mark.passed && cursor.finished) ...[
         Text(
-          tr(
-            '${widget.package.title} paketini bitirdin.',
-            'You finished ${widget.package.title}.',
-          ),
+          widget.package.moreLevelsLater
+              ? tr(
+                  'Şimdilik açık olan son seviyeyi bitirdin.',
+                  'You finished the last level open for now.',
+                )
+              : tr(
+                  '${widget.package.title} paketini bitirdin.',
+                  'You finished ${widget.package.title}.',
+                ),
           style: TT.body,
         ),
         const SizedBox(height: 14),
@@ -750,87 +814,155 @@ class PackageCompleteScreen extends StatelessWidget {
   final LearningPackage package;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: TC.canvas,
-    body: SafeArea(
-      child: Column(
-        children: [
-          TopBar(title: package.title),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-              children: [
-                Icon(Ic.partyPopper, size: 56, color: TC.primary),
-                const SizedBox(height: 12),
-                Semantics(
-                  header: true,
-                  child: Text(
-                    tr(
-                      '${package.title} tamamlandı',
-                      '${package.title} complete',
+  Widget build(BuildContext context) {
+    final next = nextPackageAfter(package);
+    final partial = package.moreLevelsLater;
+    return Scaffold(
+      backgroundColor: TC.canvas,
+      body: SafeArea(
+        child: Column(
+          children: [
+            TopBar(title: package.title),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+                children: [
+                  Icon(Ic.partyPopper, size: 56, color: TC.primary),
+                  const SizedBox(height: 12),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      partial
+                          ? tr(
+                              'Seviye ${package.levels.length} tamamlandı',
+                              'Level ${package.levels.length} complete',
+                            )
+                          : tr(
+                              '${package.title} tamamlandı',
+                              '${package.title} complete',
+                            ),
+                      key: const Key('pkg_complete'),
+                      style: TT.h1,
+                      textAlign: TextAlign.center,
                     ),
-                    key: const Key('pkg_complete'),
-                    style: TT.h1,
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    partial
+                        ? tr(
+                            '${package.title}: şimdilik açık olan seviyeleri '
+                                'bitirdin. Sonraki seviyeler hazırlanıyor; '
+                                'çalışmaların açık kalır.',
+                            '${package.title}: you finished the levels open '
+                                'for now. More levels are on the way; every '
+                                'step stays open for review.',
+                          )
+                        : tr(
+                            '${package.levels.length} seviyenin kontrolünü geçtin. '
+                                'Çalışmaların açık kalır; istediğini tekrar edebilirsin.',
+                            'You passed all ${package.levels.length} level checks. '
+                                'Every step stays open for review.',
+                          ),
+                    style: TT.body,
                     textAlign: TextAlign.center,
                   ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  tr(
-                    '${package.levels.length} seviyenin kontrolünü geçtin. '
-                        'Çalışmaların açık kalır; istediğini tekrar edebilirsin.',
-                    'You passed all ${package.levels.length} level checks. '
-                        'Every step stays open for review.',
-                  ),
-                  style: TT.body,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 16),
-                for (final l in package.levels)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Row(
-                      children: [
-                        Icon(Ic.circleCheck, color: TC.green),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            tr(
-                              'Seviye ${l.number} · ${l.title}',
-                              'Level ${l.number} · ${l.title}',
+                  const SizedBox(height: 16),
+                  for (final l in package.levels)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Row(
+                        children: [
+                          Icon(Ic.circleCheck, color: TC.green),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              tr(
+                                'Seviye ${l.number} · ${l.title}',
+                                'Level ${l.number} · ${l.title}',
+                              ),
+                              style: TT.body,
                             ),
-                            style: TT.body,
                           ),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 18),
+                  if (next != null && !partial) ...[
+                    BigButton(
+                      key: const Key('pkg_complete_next'),
+                      label:
+                          next.startLabel ??
+                          tr(
+                            '${next.title} paketine başla',
+                            'Start ${next.title}',
+                          ),
+                      icon: Ic.play,
+                      onPressed: () => startNextPackage(context, next),
+                    ),
+                    const SizedBox(height: 8),
+                    SoftButton(
+                      key: const Key('pkg_complete_review'),
+                      label: tr(
+                        '${package.title} paketini tekrar et',
+                        'Review ${package.title}',
+                      ),
+                      onPressed: () => Navigator.of(context).pushReplacement(
+                        MaterialPageRoute<void>(
+                          builder: (_) => PackageLevelsScreen(package: package),
                         ),
-                      ],
+                      ),
+                    ),
+                  ] else
+                    BigButton(
+                      key: const Key('pkg_complete_review'),
+                      label: tr(
+                        'Önceki çalışmalara dön',
+                        'Back to earlier steps',
+                      ),
+                      onPressed: () => Navigator.of(context).pushReplacement(
+                        MaterialPageRoute<void>(
+                          builder: (_) => PackageLevelsScreen(package: package),
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 8),
+                  TextLink(
+                    tr('Serbest pratik', 'Free practice'),
+                    onTap: () => Navigator.of(context).pushReplacement(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const KoroHub(freePractice: true),
+                      ),
                     ),
                   ),
-                const SizedBox(height: 18),
-                BigButton(
-                  key: const Key('pkg_complete_review'),
-                  label: tr('Önceki çalışmalara dön', 'Back to earlier steps'),
-                  onPressed: () => Navigator.of(context).pushReplacement(
-                    MaterialPageRoute<void>(
-                      builder: (_) => PackageLevelsScreen(package: package),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SoftButton(
-                  label: tr('Serbest pratik', 'Free practice'),
-                  onPressed: () => Navigator.of(context).pushReplacement(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const KoroHub(freePractice: true),
-                    ),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
+    );
+  }
+}
+
+/// PKG-02: moves the learner on to [next] (the daily lesson follows it)
+/// and opens its one next step in place of the current page.
+/// [replace]: the current page is a package end, not a tab.
+Future<void> startNextPackage(
+  BuildContext context,
+  LearningPackage next, {
+  bool replace = true,
+}) async {
+  final store = TrainerScope.read(context).store;
+  store.choosePackage(next.id, everyDay: true);
+  final cursor = PackageCursor.of(next, store.ledgerOf(next.id));
+  final step = cursor.step;
+  final route = MaterialPageRoute<Object?>(
+    builder: (_) => step == null
+        ? PackageLevelsScreen(package: next)
+        : packageStepPage(next, step),
   );
+  final nav = Navigator.of(context);
+  await (replace ? nav.pushReplacement(route) : nav.push(route));
 }
 
 /// The package on top of Exercises: package and level, the one next step
@@ -847,6 +979,10 @@ class PackageHero extends StatelessWidget {
     final level = cursor.level;
     final next = cursor.nextLevel;
     final store = TrainerScope.of(context).store;
+    // PKG-02: at a finished package's end the hero offers the next one.
+    final nextPackage = cursor.finished && !package.moreLevelsLater
+        ? nextPackageAfter(package)
+        : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -912,11 +1048,19 @@ class PackageHero extends StatelessWidget {
               const SizedBox(height: 14),
               BigButton(
                 key: const Key('pkg_continue'),
-                label: cursor.finished
+                label: nextPackage != null
+                    ? (nextPackage.startLabel ??
+                          tr(
+                            '${nextPackage.title} paketine başla',
+                            'Start ${nextPackage.title}',
+                          ))
+                    : cursor.finished
                     ? tr('Paket sonunu gör', 'See the package end')
                     : tr('Devam et', 'Continue'),
                 icon: Ic.play,
-                onPressed: () => cursor.finished
+                onPressed: () => nextPackage != null
+                    ? startNextPackage(context, nextPackage, replace: false)
+                    : cursor.finished
                     ? Navigator.of(context).push<void>(
                         MaterialPageRoute(
                           builder: (_) =>
@@ -925,6 +1069,26 @@ class PackageHero extends StatelessWidget {
                       )
                     : openPackageStep(context, package, step!),
               ),
+              if (nextPackage != null)
+                Align(
+                  alignment: Alignment.center,
+                  child: TextButton(
+                    key: const Key('pkg_see_end'),
+                    style: TextButton.styleFrom(foregroundColor: TC.onHero),
+                    onPressed: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute(
+                        builder: (_) => PackageCompleteScreen(package: package),
+                      ),
+                    ),
+                    child: Text(
+                      tr('Paket sonunu gör', 'See the package end'),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14.5,
+                      ),
+                    ),
+                  ),
+                ),
               if (!cursor.finished && step?.isCheck != true)
                 Align(
                   alignment: Alignment.center,

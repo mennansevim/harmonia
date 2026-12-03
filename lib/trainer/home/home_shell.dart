@@ -736,7 +736,7 @@ Future<void> startTodaySession(TrainerStore store, NavigatorState nav) async {
     await nav.push<Object?>(
       MaterialPageRoute(
         builder: (_) => step == null
-            ? PackageLevelsScreen(package: cursor.package)
+            ? PackageCompleteScreen(package: cursor.package)
             : packageStepPage(cursor.package, step),
       ),
     );
@@ -1007,8 +1007,9 @@ TodayStep _packageStep(TrainerStore store) {
       final now = store.packageCursor;
       if (now == null) return null;
       final next = now.step;
+      // A finished package opens its end, where the next one starts.
       return next == null
-          ? PackageLevelsScreen(package: now.package)
+          ? PackageCompleteScreen(package: now.package)
           : packageStepPage(now.package, next);
     },
   );
