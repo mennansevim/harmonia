@@ -396,19 +396,14 @@ class TrainerStore extends ChangeNotifier {
   PackageLedger ledgerOf(String packageId) =>
       packageLedgers.putIfAbsent(packageId, PackageLedger.new);
 
-  bool get _beginnerGoal => goalsFrom(answers).contains(PracticeGoal.beginner);
-
-  /// The package this learner follows; null = none. A beginner with no
-  /// skill-path progress starts Müziğe Başlangıç; a beginner who already
-  /// has lessons is offered it once ([packageOfferDue]) instead of having
-  /// the daily lesson swapped silently. Choir, exam, voice, stage and ear
-  /// learners only get it when they pick it.
+  /// The package this learner follows; null = none. Every learner starts
+  /// Müziğe Başlangıç, whatever the goal or level (user decision,
+  /// 2026-12-04); only leaving the package ([noPackage]) turns it off.
   LearningPackage? get activePackage {
     final choice = packageChoice;
     if (choice == noPackage) return null;
     if (choice != null) return packageById(choice);
-    if (_beginnerGoal && nodes.isEmpty) return packageById(musicIntroId);
-    return null;
+    return packageById(musicIntroId);
   }
 
   /// Pins an automatic start, so a later free-practice lesson (which fills
@@ -418,10 +413,6 @@ class TrainerStore extends ChangeNotifier {
       packageChoice = activePackage!.id;
     }
   }
-
-  /// A beginner with earlier lesson progress who has not decided yet.
-  bool get packageOfferDue =>
-      packageChoice == null && _beginnerGoal && nodes.isNotEmpty;
 
   /// [everyDay]: the learner picked the package on purpose (from the start
   /// card, after a confirmation), so it is today's lesson on every day,
@@ -436,31 +427,15 @@ class TrainerStore extends ChangeNotifier {
     save();
   }
 
-  /// Whether free practice offers the package start card: to learners who
-  /// did not say they know music ("Biraz biliyorum" / "Tecrübeliyim" get
-  /// their own track and placement instead).
-  bool get offersPackageStart {
-    final level = answers['level'];
-    return level != 'some' && level != 'experienced';
-  }
-
   /// The one "what next" for the active package; null without one.
   PackageCursor? get packageCursor {
     final p = activePackage;
     return p == null ? null : PackageCursor.of(p, ledgerOf(p.id));
   }
 
-  /// Whether today's route lesson is the package step: on days that belong
-  /// to the beginner goal (or, without goals, when a package was picked).
-  /// Other goals keep their own lesson track.
-  bool get packageInToday {
-    if (activePackage == null) return false;
-    final r = route;
-    if (!r.lesson) return false;
-    return r.goal == PracticeGoal.beginner ||
-        answers['packageEveryDay'] == true ||
-        (r.goal == null && packageChoice != null);
-  }
+  /// Whether today's route lesson is the package step: for every learner
+  /// with an active package, on every day whose route has a lesson.
+  bool get packageInToday => activePackage != null && route.lesson;
 
   /// Whether a package step was finished today (the route's lesson tick).
   bool get packageDoneToday {

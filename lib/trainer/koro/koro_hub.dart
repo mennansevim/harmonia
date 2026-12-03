@@ -197,11 +197,9 @@ class _KoroHubState extends State<KoroHub> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // PKG-01: learners who did not say they know music can
-                  // start the package here (with a confirmation).
-                  if (cursor == null &&
-                      store.offersPackageStart &&
-                      query.isEmpty) ...[
+                  // PKG-01: a learner who left the package can start it
+                  // again here (with a confirmation).
+                  if (cursor == null && query.isEmpty) ...[
                     const SizedBox(height: 8),
                     const PackageStartCard(),
                   ],

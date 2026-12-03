@@ -29,7 +29,7 @@ import 'package:resonia/trainer/state/trainer_store.dart';
 import 'package:resonia/trainer/ui/kit.dart' show BigButton;
 
 import '../support/fake_clip_player.dart';
-import 'trainer_app_test.dart' show app, memoryStore, settle, tapKey;
+import 'trainer_app_test.dart' show app, packageStore, settle, tapKey;
 
 // ---- Result builders (the same shapes the real screens record) ----
 
@@ -161,7 +161,7 @@ Map<String, Object?> _beginner({int minutes = 3, String goal = 'beginner'}) => {
 };
 
 Future<TrainerStore> _store([Map<String, Object?>? doc]) async {
-  final s = memoryStore(doc ?? _beginner());
+  final s = packageStore(doc ?? _beginner());
   await s.load();
   return s;
 }
@@ -458,14 +458,10 @@ void main() {
         },
         'xp': 900,
       });
-      // A beginner with lessons is asked, not switched silently.
-      expect(s.activePackage, isNull);
-      expect(s.packageOfferDue, isTrue);
-      expect(s.packageInToday, isFalse);
+      // Earlier lessons do not keep the package away.
+      expect(s.activePackage?.id, musicIntroId);
       // XP or lesson progress never becomes package progress.
-      s.choosePackage(musicIntroId);
       expect(s.packageCursor!.step!.id, 'music-intro.l1.s1');
-      expect(s.packageOfferDue, isFalse);
     });
 
     test('an automatic start is kept after a free-practice lesson', () async {
@@ -475,25 +471,25 @@ void main() {
       final intro = trainerPaths[TrainerKind.pitch]!.nodes.first;
       s.completeNode(intro, 1);
       expect(s.activePackage?.id, musicIntroId);
-      expect(s.packageOfferDue, isFalse);
     });
 
     for (final goal in ['choir', 'exam', 'voice', 'ear', 'stage']) {
-      test('$goal learners keep their route and see no package', () async {
+      test('$goal learners get the package as their lesson', () async {
         final s = await _store(_beginner(minutes: 10, goal: goal));
-        expect(s.activePackage, isNull);
-        expect(s.packageInToday, isFalse);
-        expect(s.packageOfferDue, isFalse);
+        expect(s.activePackage?.id, musicIntroId);
         final steps = todaySteps(s, liveAudio: false);
         final route = s.route;
         expect(route.goal, PracticeGoalInfo.fromId(goal));
+        expect(s.packageInToday, route.lesson);
         if (route.lesson) {
           final lesson = steps.singleWhere((t) => t.id == 'lesson');
-          final kind = focusTrainer(s);
-          expect(lesson.title, contains(kind.shortTitle));
+          expect(lesson.title, 'İki sesin yönünü bul');
         } else {
           expect(steps.where((t) => t.id == 'lesson'), isEmpty);
         }
+        // Leaving the package gives the route its own lesson back.
+        s.choosePackage(null);
+        expect(s.packageInToday, isFalse);
       });
     }
 
@@ -931,11 +927,14 @@ void main() {
       expect(find.byKey(const Key('listen_next')), findsOneWidget);
     });
 
-    testWidgets('picking the package on purpose asks first, then leads Today', (
+    testWidgets('picking the package again asks first, then leads Today', (
       tester,
     ) async {
       player = FakeClipPlayer();
-      final store = await _store(_beginner(minutes: 10, goal: 'choir'));
+      final store = await _store({
+        ..._beginner(minutes: 10, goal: 'choir'),
+        'package': TrainerStore.noPackage,
+      });
       await tester.pumpWidget(app(store));
       await settle(tester);
       await tapKey(tester, 'tab_1');
@@ -956,7 +955,7 @@ void main() {
       expect(store.packageInToday, isFalse);
     });
 
-    testWidgets('no start card for learners who know music', (tester) async {
+    testWidgets('learners who know music get the package too', (tester) async {
       player = FakeClipPlayer();
       final store = await _store({
         ..._beginner(minutes: 10, goal: 'ear'),
@@ -969,9 +968,10 @@ void main() {
       });
       await tester.pumpWidget(app(store));
       await settle(tester);
+      expect(store.activePackage?.id, musicIntroId);
+      expect(store.packageInToday, store.route.lesson);
       await tapKey(tester, 'tab_1');
       expect(find.byKey(const Key('pkg_start_card')), findsNothing);
-      expect(find.byKey(const Key('lib_categories')), findsOneWidget);
     });
 
     testWidgets('a rhythm step shows no level picker or BPM', (tester) async {
@@ -1035,18 +1035,15 @@ void main() {
       expect(find.byKey(const Key('listen_volume_hint')), findsNothing);
     });
 
-    testWidgets('a choir learner sees the catalog with an opt-in card', (
-      tester,
-    ) async {
+    testWidgets('a choir learner follows the package too', (tester) async {
       player = FakeClipPlayer();
       final store = await _store(_beginner(minutes: 10, goal: 'choir'));
       await tester.pumpWidget(app(store));
       await settle(tester);
 
       await tapKey(tester, 'tab_1');
-      expect(find.byKey(const Key('pkg_hero')), findsNothing);
-      expect(find.byKey(const Key('lib_categories')), findsOneWidget);
-      expect(find.byKey(const Key('pkg_start_card')), findsOneWidget);
+      expect(store.activePackage?.id, musicIntroId);
+      expect(find.byKey(const Key('pkg_start_card')), findsNothing);
     });
 
     testWidgets('English wording', (tester) async {

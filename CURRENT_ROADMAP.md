@@ -1,5 +1,15 @@
 # Resonia — Current Roadmap
 
+**2026-12-04 — PKG-03 paket herkese:** Kullanıcı kararı:
+"Müziğe Başlangıç" hedef/seviye fark etmeksizin herkesin günlük dersi; yalnız
+paketten çıkan (`packageChoice = none`) normal derse döner. Teklif kartı ve
+"müzik bilen başlatamaz" kısıtı kaldırıldı. **Açık:** cihaz denemesi, yeni
+IPA; önceden paketi bırakmış hesapta paket otomatik geri gelmez.
+
+**2026-12-04 — 1.0.50 (50) TestFlight'ta (PKG-02 pilotu dahil):** Kaynak
+`fd1c3e5`; dahili grupta, "Ready to Submit". **Açık:** cihaz denemesi, dış
+test incelemesi, push.
+
 **2026-12-03 — PKG-02 pilotu kodda (P1 → P2 Seviye 1):** Yeni "tam ses mi,
 yarım ses mi?" alıştırması (başlangıç notası değişir, örnekler Do'dan),
 "Adımlar ve Atlamalar" yalnız Seviye 1, P1 sonunda "Tam ses ve yarım sese

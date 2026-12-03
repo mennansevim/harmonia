@@ -10,7 +10,7 @@ import 'package:resonia/trainer/state/trainer_store.dart';
 import 'package:resonia/trainer/ui/kit.dart';
 
 import 'trainer_app_test.dart'
-    show app, memoryStore, passWelcomeWords, settle, tapKey;
+    show app, memoryStore, packageStore, passWelcomeWords, settle, tapKey;
 
 /// Texts of the steps that moved out of onboarding.
 const _movedOut = [
@@ -33,8 +33,9 @@ Future<TrainerStore> _onboard(
   bool toggleChoir = false,
   int minutes = 10,
   String level = 'beginner',
+  bool package = false,
 }) async {
-  final store = memoryStore();
+  final store = package ? packageStore() : memoryStore();
   await store.load();
   await tester.pumpWidget(app(store));
   await settle(tester);
@@ -414,7 +415,7 @@ void main() {
   testWidgets('a beginner starts Müziğe Başlangıç, no microphone step', (
     tester,
   ) async {
-    final store = await _onboard(tester, 'beginner', minutes: 3);
+    final store = await _onboard(tester, 'beginner', minutes: 3, package: true);
     // PKG-01: the plan names the package and the first step is the main
     // action; the range test stays a link.
     expect(find.text('Nota Eğitimi'), findsNothing);

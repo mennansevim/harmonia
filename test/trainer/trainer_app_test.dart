@@ -22,7 +22,17 @@ import 'package:resonia/trainer/ui/kit.dart';
 
 import '../choir/support/fake_consent_backend.dart';
 
+/// Most trainer tests exercise the skill-path lessons, so their learner
+/// has left the package ('package': 'none') unless the doc says otherwise.
+/// Package behaviour itself is covered by [packageStore] and
+/// learning_package_test.dart.
 TrainerStore memoryStore([Map<String, Object?>? doc]) => TrainerStore(
+  MemoryTrainerPersistence({'package': TrainerStore.noPackage, ...?doc}),
+  clock: () => DateTime(2026, 10, 29, 9),
+);
+
+/// A store with no package decision: everyone starts Müziğe Başlangıç.
+TrainerStore packageStore([Map<String, Object?>? doc]) => TrainerStore(
   MemoryTrainerPersistence(doc),
   clock: () => DateTime(2026, 10, 29, 9),
 );

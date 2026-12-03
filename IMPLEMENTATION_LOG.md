@@ -1,5 +1,32 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-04 · PKG-03: paket herkesin günlük dersi
+
+- Kullanıcı ekranda seviyeler yerine normal ses eğitimi adımını gördü;
+  neden kuraldı: paket yalnız "yeni başlayan" hedefli ve dersi olmayan
+  kullanıcıya otomatik geliyordu. Kullanıcı "herkese gelsin" dedi.
+- `TrainerStore.activePackage` seçim yoksa her zaman Müziğe Başlangıç;
+  `packageInToday` = aktif paket + rotada ders günü. `packageOfferDue`,
+  `offersPackageStart` ve ana ekrandaki teklif kartı kaldırıldı; Egzersizler
+  başlangıç kartı yalnız paketten çıkana görünür.
+- Testler: paket dışı akışları sınayan testlerin deposu varsayılan olarak
+  "paketi bırakmış" (`memoryStore`); paket davranışı `packageStore` ile.
+  `dart tool/quality_check.dart` geçti (2464 test).
+- Sınır: cihazda denenmedi; paketi daha önce bırakmış kayıt `none` olarak
+  kalır (otomatik geri gelmez).
+
+## 2026-12-04 · 1.0.50 (50) TestFlight'ta (PKG-02 pilotu dahil)
+
+- Kullanıcı "IPA oluştur ve TestFlight'a yükle" dedi. Kaynak `f733d3e`,
+  sürüm 1.0.50+50 (`fd1c3e5`); geçici worktree'de derlendi. SHA-256
+  `45e86d9502f7ed12396df34b33f5738a0bd7cd261e6f3e8dba7600f79253d9c3`
+  (44595389 bayt), `verify_ios_ipa.py` passed; kopyası
+  `build/ios/ipa-1.0.50+50/`.
+- `xcodebuild -exportArchive` (`destination=upload`) 21:53'te "Upload
+  succeeded". TestFlight: Version 1.0.50 / build 50, "Ready to Submit",
+  dahili grup (IN).
+- Sınır: cihazda kurulup denenmedi; dış test incelemesi gönderilmedi.
+
 ## 2026-12-03 · PKG-02 pilot: P1 → P2 Seviye 1 kodda
 
 - Kullanıcı "Evet, koda geçir" dedi. Yeni algı alıştırması

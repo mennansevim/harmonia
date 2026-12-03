@@ -26,7 +26,11 @@ void main() {
     void Function(TrainerStore)? seed,
   }) async {
     final store = TrainerStore(
-      MemoryTrainerPersistence({'onboardingDone': true, 'setupDone': true}),
+      MemoryTrainerPersistence({
+        'onboardingDone': true,
+        'setupDone': true,
+        'package': TrainerStore.noPackage,
+      }),
       clock: clock,
     );
     await store.load();

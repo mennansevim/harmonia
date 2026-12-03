@@ -28,7 +28,6 @@ import '../learn/review_cards.dart';
 import '../prepare/breath_screen.dart';
 import '../learn/lesson_flow.dart';
 import '../learn/package_flow.dart';
-import '../domain/learning_package.dart';
 import '../learn/placement_flow.dart';
 import '../practice/practice_setup.dart';
 import '../settings/settings_tab.dart';
@@ -1187,62 +1186,6 @@ class _RoundAction extends StatelessWidget {
   );
 }
 
-/// PKG-01: a beginner who already has lessons is asked once before the
-/// daily lesson becomes the package.
-class _PackageOffer extends StatelessWidget {
-  const _PackageOffer();
-
-  @override
-  Widget build(BuildContext context) {
-    final store = TrainerScope.of(context).store;
-    return AppCard(
-      key: const Key('pkg_offer'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            tr('Yeni: Müziğe Başlangıç', 'New: Music Basics'),
-            style: TT.title,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            tr(
-              'İki seviyelik kısa bir program: sesin yönü ve temel vuruş. '
-                  'Geçersen günlük dersin bu paketten gelir; nota dersleri '
-                  'serbest pratikte açık kalır.',
-              'A short two-level programme: pitch direction and the basic '
-                  'beat. If you switch, your daily lesson comes from it; note '
-                  'lessons stay open in free practice.',
-            ),
-            style: TT.small,
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: SoftButton(
-                  key: const Key('pkg_offer_yes'),
-                  label: tr(
-                    'Müziğe Başlangıç\'a geç',
-                    'Switch to Music Basics',
-                  ),
-                  onPressed: () => store.choosePackage(musicIntroId),
-                ),
-              ),
-              const SizedBox(width: 8),
-              TextLink(
-                tr('Şimdilik değil', 'Not now'),
-                key: const Key('pkg_offer_no'),
-                onTap: () => store.choosePackage(null),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// What the Today button says for the open step.
 String _todayAction(
   TrainerStore store,
@@ -1327,10 +1270,6 @@ class _TodayBoard extends StatelessWidget {
           action: _todayAction(store, steps, done),
           onOpen: current < 0 ? null : () => open(current),
         ),
-        if (store.packageOfferDue) ...[
-          const SizedBox(height: 12),
-          const _PackageOffer(),
-        ],
         const SizedBox(height: 18),
         Semantics(
           header: true,
