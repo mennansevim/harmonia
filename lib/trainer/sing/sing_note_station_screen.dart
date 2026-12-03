@@ -208,33 +208,14 @@ class _SingNoteStationScreenState extends State<SingNoteStationScreen>
               'Kaynak: ${singSourceLabel(outcome!.evidence!.provenance.source)}',
               'Source: ${singSourceLabel(outcome.evidence!.provenance.source)}',
             ),
-      action: active
-          ? OutlinedButton.icon(
-              key: const Key('sing_cancel'),
-              onPressed: () => session.cancel(),
-              icon: const Icon(Ic.circleStop),
-              label: Text(tr('Durdur', 'Stop')),
-            )
-          : !calibrated
-          ? OutlinedButton.icon(
-              key: const Key('sing_calibrate'),
-              onPressed: () => unawaited(session.calibrate()),
-              icon: const Icon(Ic.settings2),
-              label: Text(
-                tr('Ortamı ölç ve hazırla', 'Measure the room and get ready'),
-              ),
-            )
-          : FilledButton.icon(
-              key: const Key('sing_start'),
-              style: FilledButton.styleFrom(backgroundColor: color),
-              onPressed: () => unawaited(session.startAttempt()),
-              icon: const Icon(Ic.mic),
-              label: Text(
-                outcome == null
-                    ? tr('Dinle ve söyle', 'Listen and sing')
-                    : tr('Tekrar dene', 'Try again'),
-              ),
-            ),
+      action: SingRingAction.forState(
+        active: active,
+        calibrated: calibrated,
+        tried: outcome != null,
+        onCancel: () => session.cancel(),
+        onCalibrate: () => unawaited(session.calibrate()),
+        onStart: () => unawaited(session.startAttempt()),
+      ),
     );
   }
 }

@@ -6,6 +6,11 @@
 
 ## 1. Hedef ve kapsam yönetimi
 
+Tekrar kartı pilotu (§3d): yerel olay, dışa aktarma ve disk kontrol
+noktası hazır. Gerçek veri toplama için yedekleme dışı uygulama dizini,
+izin/silme ve olay bağlantısı; öğrenme kapısı için dört hafta ve en az
+8 izinli katılımcı gerekli.
+
 İlk yayın: Türkçe, iOS/Android, konservatuvar işitsel hazırlığı. Koro ayrı alt rotadır. Core evde kısa ve açıklanabilir çalışmayı sağlar; tam çalgı/şan eğitimi, resmî sınav eşdeğerliği, kesin SATB ataması, sağlık teşhisi ve kabul garantisi vaat etmez.
 
 Mükemmellik tamamlanmış bir özellik listesi değil: güvenilir ölçüm, anlaşılır sonuç, gerçek öğrenme, akıcı/erişilebilir deneyim, güvenli veri ve sürdürülebilir hizmet kapılarından geçmek. Yeni özellik, bu kapıları bozuyorsa sonraya bırakılır.
@@ -326,6 +331,9 @@ Kullanıcının A–Q modül listesi mevcut ID'lerle eşlendi; eksik kalanlar i�
 | CORE-01 | P0 | Gerçek tek ses sonucu (nota/oktav/tiz-pes açıklaması, öğrenme/sınav) | SESSION-01, VAD-01, CAL-02 | Holdout kabul eşikleri; yanlış oktav asla başarı | Cihaz + benchmark | Yanlış başarı | M | B | P |
 | CORE-02a | P0 | Dinle → tekrar et ritim taklidi: pointer engine timestamp, ilk dokunuş çapası (zamanlaması ölçülmez/puanlanmaz), sentetik klik, dinleme kotası, vuruş zaman çizelgesi, tempo ipucu, `ExerciseResult` | REL-04 | 21 domain/controller/widget/click testi: aynı vuruş sayısı başarı değil; eksik/fazla/erken/geç; geri giden timestamp düşer; referans sırasında dokunuşlar değerlendirilmez | Eğitimci desen/tolerans onayı; fiziksel dokunma örnekleme ölçümü | Dokunma örnekleme gecikmesi | M | B | K |
 | CORE-02b | P1 | Eşzamanlı (count-in) ritim: referansla birlikte vuruş | CAL-03 | Ölçülmüş gecikme yoksa mod kapalı; otomatik kaydırma yok | Cihaz gecikmesi | Çıkış gecikmesi | M | Ü | P |
+| Alkış pilotu yerel günlük | P1 | Yönerge bazlı kural kabul oranı ve normal tempo sapması | Pilot protokolü §3b | Sentetik CSV, eksik oran ve bozuk satır testleri | İzinli fiziksel denemeler ve gerçek yanlış tetikleme kontrolleri | Tanısal; eşik/puan değişmez | S | B | K/D |
+| Alkış kontrol günlüğü | P1 | Yanlış tetiklenen kontrol olayı oranını ve onset toplamını ayrı raporla | Pilot protokolü §3b | Çift saymama, açık sıfır, boş ve bozuk veri testleri | Dört uyaran için fiziksel olay ve dedektör günlüğü | Yalnız tanı; eşik ve puan değişmez | S | B | K/D |
+| Aralık pilotu yerel günlük | P1 | Aynı cihaz ve ≥24 saat test–tekrar, sürüme bağlı puan ve eğitimci sınırı farkları | Pilot protokolü §3c | Sentetik çiftleme ve bozuk veri testleri | İzinli gerçek tekrarlar ve eğitimci ölçümü | Betimleyici; puan ve kabul değişmez | S | B | K/D |
 | CORE-05 / HIST-01 | P1 | Yerel sonuç geçmişi, attempt dedup, silme, kaynak ayrımı, cohort içi gelişim | REL-01 | 19 test: katı round-trip (7 mock senaryo + ritim), aynı attempt duplicate/conflict, kapasite, seri yazma, bozuk dosya korunur, ekran boş/bilinmiyor/trend/silme | Export (DATA-03) | Migration | M | B | K |
 | INT-01a | P1 | Hareketli do derece duyma (tonik bağlamı, soru başına ton, hece + aralık adı, karışma çifti) | ADR-024, PERC-01 | 12 test: dengeli seçenek, ton değişimi, tam yarım ton, tohumlu, sonuç/round-trip, eksik tur, beceri durumu, etiketler, ton dizisi, seçenek dışı cevap, kalıcılık, seviye kilidi/iptal, ekran + geçmiş, planlayıcı rotası | Eğitimci terminoloji/içerik onayı | Terminoloji karışması | M | B | K |
 | DATA-03a | P1 | Yerel ses-siz sürümlü dışa/içe aktarma (pano), strict doğrulama, geçmiş kurallarıyla import | CORE-05 | 7 birim + 4 widget testi | Gerçek cihazlar arası deneme | Bozuk belge | S | B | K |

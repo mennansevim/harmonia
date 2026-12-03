@@ -13,9 +13,7 @@ import '../../domain/audio/recording_pitch_analyzer.dart';
 import '../../domain/audio/yin_pitch_frame_analyzer.dart';
 import '../../domain/lang.dart';
 import '../sing/trainer_pitch_sing_session.dart';
-import '../ui/audio_reactive_orb.dart';
 import '../ui/kit.dart';
-import '../ui/mascot_catalog.dart';
 
 /// The optional, unscored "sing it back" card of a pitch lesson.
 ///
@@ -55,8 +53,8 @@ class PitchSingCard extends StatefulWidget {
   final String status;
   final String statusSemantics;
 
-  /// Calibrate / start / stop button.
-  final Widget action;
+  /// What tapping the ring does: calibrate, start or stop.
+  final SingRingAction action;
 
   /// Neutral not-counted box or the diagnostic scale, after an attempt.
   final Widget? result;
@@ -212,7 +210,6 @@ class _PitchSingCardState extends State<PitchSingCard> {
     final session = widget.session;
     final phase = session?.phase;
     final celebrate = singMeasuredInOctave(session);
-    final ms = _reduced ? 0 : 260;
     return AppCard(
       key: const Key('sing_card'),
       child: Column(
@@ -247,28 +244,26 @@ class _PitchSingCardState extends State<PitchSingCard> {
               Tag(tr('PUANSIZ', 'UNSCORED'), color: TC.muted),
             ],
           ),
-          const SizedBox(height: 14),
-          _Hero(
+          const SizedBox(height: 18),
+          SingRing(
             phase: phase,
-            celebrate: celebrate,
-            cheer: _cheer,
-            level: _level,
-            color: widget.color,
+            action: widget.action,
+            status: widget.status,
+            statusSemantics: widget.statusSemantics,
             targetLabel: widget.targetLabel,
+            color: widget.color,
+            level: _level,
+            celebrate: celebrate,
             reduced: _reduced,
           ),
           if (widget.octaveShift != 0) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Text(
               singOctaveNote(widget.octaveShift),
               key: const Key('sing_octave_note'),
               textAlign: TextAlign.center,
               style: TT.small,
             ),
-          ],
-          if (session != null) ...[
-            const SizedBox(height: 14),
-            SingStepper(phase: session.phase, color: widget.color),
           ],
           if (phase == SingleToneSessionPhase.responding) ...[
             const SizedBox(height: 12),
@@ -282,16 +277,6 @@ class _PitchSingCardState extends State<PitchSingCard> {
               ),
             ),
           ],
-          const SizedBox(height: 10),
-          AnimatedSwitcher(
-            duration: Duration(milliseconds: ms),
-            child: Text(
-              widget.status,
-              key: const Key('sing_diagnostic_status'),
-              style: TT.small.copyWith(color: TC.body),
-              semanticsLabel: widget.statusSemantics,
-            ),
-          ),
           if (celebrate) ...[
             const SizedBox(height: 12),
             SingCelebration(
@@ -333,8 +318,6 @@ class _PitchSingCardState extends State<PitchSingCard> {
               style: TT.small,
             ),
           ],
-          const SizedBox(height: 12),
-          widget.action,
         ],
       ),
     );
@@ -343,186 +326,40 @@ class _PitchSingCardState extends State<PitchSingCard> {
 
 double _centsToRatio(double cents) => math.pow(2, cents / 1200).toDouble();
 
-/// The big visual in the middle of the card: the live orb while the
-/// microphone or reference runs, a still glyph at rest, and a lime tick
-/// that pops in after a measured in-octave attempt. Only finite animations
-/// run at rest, so the card never keeps the frame clock busy.
-class _Hero extends StatelessWidget {
-  const _Hero({
+/// The one control of the sing card, after the reference ring design: a
+/// white disc inside a thin track whose gradient arc walks
+/// Dinle → Bekle → Söyle → Kontrol. The current message sits in the
+/// middle, the tap action in a small pill under it, and tapping anywhere on
+/// the ring runs that action. The glow follows the live input level only
+/// while the microphone listens; nothing here is a score.
+class SingRing extends StatelessWidget {
+  const SingRing({
+    super.key,
     required this.phase,
-    required this.celebrate,
-    required this.cheer,
-    required this.level,
-    required this.color,
+    required this.action,
+    required this.status,
+    required this.statusSemantics,
     required this.targetLabel,
+    required this.color,
+    required this.level,
+    required this.celebrate,
     required this.reduced,
   });
 
   final SingleToneSessionPhase? phase;
-  final bool celebrate;
-  final int cheer;
-  final ValueListenable<double> level;
-  final Color color;
+  final SingRingAction action;
+  final String status;
+  final String statusSemantics;
   final String targetLabel;
+  final Color color;
+  final ValueListenable<double> level;
+  final bool celebrate;
   final bool reduced;
 
-  static const _live = {
-    SingleToneSessionPhase.calibrating,
-    SingleToneSessionPhase.preparing,
-    SingleToneSessionPhase.referencePlaying,
-    SingleToneSessionPhase.waiting,
-    SingleToneSessionPhase.responding,
-    SingleToneSessionPhase.assessing,
-    SingleToneSessionPhase.analyzing,
-  };
+  static const double size = 260;
+  static const _steps = 4;
 
-  IconData get _icon => switch (phase) {
-    SingleToneSessionPhase.referencePlaying => Ic.volume2,
-    SingleToneSessionPhase.waiting => Ic.hourglass,
-    SingleToneSessionPhase.assessing ||
-    SingleToneSessionPhase.analyzing => Ic.audioLines,
-    _ => Ic.mic,
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final Widget visual;
-    final mascotOn = mascotEnabled(context);
-    if (phase == SingleToneSessionPhase.referencePlaying && mascotOn) {
-      // The bird listens to the reference with the learner; the microphone
-      // is not recording yet, so there is no level to react to.
-      visual = const MascotView(
-        MascotState.listening,
-        key: Key('sing_listen_clip'),
-        size: 132,
-        playClip: true,
-      );
-    } else if (_live.contains(phase)) {
-      final hearing =
-          phase == SingleToneSessionPhase.responding ||
-          phase == SingleToneSessionPhase.calibrating;
-      visual = ValueListenableBuilder<double>(
-        key: const Key('sing_orb'),
-        valueListenable: level,
-        builder: (context, db, _) => AudioReactiveOrb(
-          phase: hearing ? OrbPhase.listening : OrbPhase.idle,
-          levelDb: db,
-          size: 132,
-          rings: 4,
-          style: OrbStyle.dots,
-          icon: _icon,
-        ),
-      );
-    } else if (celebrate && !mascotOn) {
-      // No helper: the tick alone says the note was matched.
-      visual = _Disc(
-        key: Key('sing_done_badge'),
-        fill: TC.sun,
-        ring: TC.limeShadow,
-        icon: Ic.check,
-        iconColor: TC.onSun,
-      );
-    } else if (celebrate) {
-      visual = TweenAnimationBuilder<double>(
-        key: ValueKey('sing_done_$cheer'),
-        tween: Tween(begin: reduced ? 1 : 0.85, end: 1),
-        duration: reduced ? Duration.zero : ResoniaMotion.celebrate,
-        curve: Curves.easeOutBack,
-        builder: (context, t, child) => Transform.scale(scale: t, child: child),
-        // Measured in the target octave only (singMeasuredInOctave): the
-        // calm good-note clip, with the tick on its corner.
-        child: SizedBox.square(
-          key: Key('sing_done_badge'),
-          dimension: 132,
-          child: Stack(
-            children: [
-              MascotView(MascotState.correct, size: 132, playClip: true),
-              Positioned(
-                right: 4,
-                bottom: 4,
-                child: SizedBox.square(
-                  dimension: 40,
-                  child: FittedBox(
-                    child: _Disc(
-                      fill: TC.sun,
-                      ring: TC.limeShadow,
-                      icon: Ic.check,
-                      iconColor: TC.onSun,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    } else {
-      visual = _Disc(
-        fill: soft(color),
-        ring: color.withValues(alpha: 0.35),
-        icon: Ic.mic,
-        iconColor: color,
-      );
-    }
-    return ExcludeSemantics(
-      child: SizedBox(
-        height: 132,
-        child: Row(
-          children: [
-            SizedBox.square(dimension: 132, child: Center(child: visual)),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(tr('Hedef nota', 'Target note'), style: TT.small),
-                  Text(
-                    targetLabel,
-                    key: const Key('sing_target'),
-                    style: TT.display.copyWith(color: TC.ink),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Disc extends StatelessWidget {
-  const _Disc({
-    super.key,
-    required this.fill,
-    required this.ring,
-    required this.icon,
-    required this.iconColor,
-  });
-  final Color fill, ring;
-  final IconData icon;
-  final Color iconColor;
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 84,
-    height: 84,
-    decoration: BoxDecoration(
-      color: fill,
-      shape: BoxShape.circle,
-      border: Border.all(color: ring, width: 3),
-    ),
-    child: Icon(icon, color: iconColor, size: 34),
-  );
-}
-
-/// Dinle → Bekle → Söyle → Kontrol with an icon per step; the current one
-/// is filled in the lesson colour, finished ones carry a tick.
-class SingStepper extends StatelessWidget {
-  const SingStepper({super.key, required this.phase, required this.color});
-  final SingleToneSessionPhase phase;
-  final Color color;
-
+  /// Index of the current step (0 Dinle … 3 Kontrol, 4 finished); -1 at rest.
   int get _at => switch (phase) {
     SingleToneSessionPhase.referencePlaying => 0,
     SingleToneSessionPhase.waiting => 1,
@@ -532,70 +369,350 @@ class SingStepper extends StatelessWidget {
     _ => -1,
   };
 
+  bool get _hearing =>
+      phase == SingleToneSessionPhase.responding ||
+      phase == SingleToneSessionPhase.calibrating;
+
+  IconData get _icon => switch (phase) {
+    SingleToneSessionPhase.calibrating => Ic.settings2,
+    SingleToneSessionPhase.referencePlaying => Ic.ear,
+    SingleToneSessionPhase.waiting => Ic.hourglass,
+    SingleToneSessionPhase.responding => Ic.mic,
+    SingleToneSessionPhase.assessing ||
+    SingleToneSessionPhase.analyzing => Ic.audioLines,
+    _ => Ic.music,
+  };
+
   @override
   Widget build(BuildContext context) {
-    final reduced = ResoniaMotion.reduced(context);
-    final steps = [
-      (tr('Dinle', 'Listen'), Ic.ear),
-      (tr('Bekle', 'Wait'), Ic.hourglass),
-      (tr('Söyle', 'Sing'), Ic.mic),
-      (tr('Kontrol', 'Check'), Ic.audioLines),
-    ];
     final at = _at;
-    return ExcludeSemantics(
-      child: Row(
-        children: [
-          for (var i = 0; i < steps.length; i++) ...[
-            Expanded(
-              child: Column(
-                children: [
-                  AnimatedContainer(
-                    key: Key('sing_step_$i${i == at ? '_current' : ''}'),
-                    duration: reduced ? Duration.zero : ResoniaMotion.enter,
-                    curve: Curves.easeOutBack,
-                    width: i == at ? 40 : 30,
-                    height: i == at ? 40 : 30,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: i < at
-                          ? TC.ink
-                          : i == at
-                          ? color
-                          : TC.canvas,
-                      border: Border.all(
-                        color: i <= at ? Colors.transparent : TC.line,
+    final progress = at < 0 ? 0.0 : at / _steps;
+    final ms = reduced ? Duration.zero : ResoniaMotion.enter;
+    final ring = TweenAnimationBuilder<double>(
+      tween: Tween(end: progress),
+      duration: ms,
+      curve: Curves.easeOutCubic,
+      builder: (context, p, _) => CustomPaint(
+        size: const Size.square(size),
+        painter: _RingPainter(
+          progress: p,
+          track: TC.line,
+          from: color,
+          to: TC.coral,
+        ),
+      ),
+    );
+    return Center(
+      child: SizedBox.square(
+        dimension: size,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            // Soft glow behind the disc; breathes with the input level only
+            // while the microphone listens.
+            ValueListenableBuilder<double>(
+              key: const Key('sing_orb'),
+              valueListenable: level,
+              builder: (context, db, _) {
+                final lift = _hearing
+                    ? ((db + 60) / 60).clamp(0.0, 1.0).toDouble()
+                    : 0.0;
+                return Container(
+                  width: size - 52,
+                  height: size - 52,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: TC.card,
+                    boxShadow: [
+                      BoxShadow(
+                        color: (celebrate ? TC.limeShadow : TC.coral)
+                            .withValues(alpha: 0.10 + 0.30 * lift),
+                        blurRadius: 18 + 22 * lift,
+                        offset: const Offset(0, 6),
                       ),
-                      boxShadow: i == at
-                          ? [
-                              BoxShadow(
-                                color: color.withValues(alpha: 0.35),
-                                blurRadius: 10,
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: Icon(
-                      i < at ? Ic.check : steps[i].$2,
-                      size: i == at ? 20 : 15,
-                      color: i <= at ? Colors.white : TC.faint,
+                    ],
+                  ),
+                );
+              },
+            ),
+            ring,
+            for (var i = 0; i < _steps; i++) _tick(i, at),
+            _disc(context, at),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// A small step mark on the track, like the minute ticks of the
+  /// reference; the current one is larger and in the lesson colour.
+  Widget _tick(int i, int at) {
+    final angle = -math.pi / 2 + 2 * math.pi * i / _steps;
+    const r = size / 2 - 12;
+    final current = i == at;
+    final done = i < at;
+    final d = current ? 12.0 : 7.0;
+    return Positioned(
+      left: size / 2 + r * math.cos(angle) - d / 2,
+      top: size / 2 + r * math.sin(angle) - d / 2,
+      child: AnimatedContainer(
+        key: Key('sing_step_$i${current ? '_current' : ''}'),
+        duration: reduced ? Duration.zero : ResoniaMotion.enter,
+        width: d,
+        height: d,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: current
+              ? color
+              : done
+              ? TC.coral
+              : TC.card,
+          border: Border.all(
+            color: current || done ? TC.card : TC.line,
+            width: 2,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _disc(BuildContext context, int at) {
+    const inner = size - 52;
+    final enabled = action.onPressed != null;
+    final pillFill = action.primary ? color : TC.canvas;
+    final pillInk = action.primary ? TC.contrastOn(color) : TC.ink;
+    final Widget mark = celebrate
+        ? TweenAnimationBuilder<double>(
+            key: const Key('sing_done_badge'),
+            tween: Tween(begin: reduced ? 1 : 0.6, end: 1),
+            duration: reduced ? Duration.zero : ResoniaMotion.celebrate,
+            curve: Curves.easeOutBack,
+            builder: (context, t, child) =>
+                Transform.scale(scale: t, child: child),
+            child: Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: TC.sun,
+                shape: BoxShape.circle,
+                border: Border.all(color: TC.limeShadow, width: 2),
+              ),
+              child: Icon(Ic.check, color: TC.onSun, size: 20),
+            ),
+          )
+        : Icon(_icon, color: color, size: 26);
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: action.label,
+      child: Material(
+        key: action.key,
+        color: TC.card,
+        shape: const CircleBorder(),
+        elevation: 0,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: action.onPressed,
+          customBorder: const CircleBorder(),
+          child: SizedBox.square(
+            dimension: inner,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  ExcludeSemantics(child: mark),
+                  const SizedBox(height: 6),
+                  ExcludeSemantics(
+                    child: Text(
+                      targetLabel,
+                      key: const Key('sing_target'),
+                      style: TT.title.copyWith(color: TC.ink),
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Text(
-                    steps[i].$1,
-                    style: TT.small.copyWith(
-                      color: i == at ? color : TC.muted,
-                      fontWeight: i == at ? FontWeight.w800 : FontWeight.w500,
+                  Flexible(
+                    child: AnimatedSwitcher(
+                      duration: reduced
+                          ? Duration.zero
+                          : const Duration(milliseconds: 260),
+                      child: Semantics(
+                        key: ValueKey(status),
+                        liveRegion: true,
+                        label: statusSemantics,
+                        child: ExcludeSemantics(
+                          child: Text(
+                            status,
+                            key: const Key('sing_diagnostic_status'),
+                            textAlign: TextAlign.center,
+                            maxLines: 4,
+                            overflow: TextOverflow.ellipsis,
+                            style: TT.small.copyWith(
+                              color: TC.body,
+                              height: 1.25,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  ExcludeSemantics(
+                    child: AnimatedOpacity(
+                      opacity: enabled ? 1 : 0.4,
+                      duration: reduced
+                          ? Duration.zero
+                          : const Duration(milliseconds: 200),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: pillFill,
+                          borderRadius: BorderRadius.circular(99),
+                          border: action.primary
+                              ? null
+                              : Border.all(color: TC.line),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(action.icon, size: 16, color: pillInk),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                action.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TT.small.copyWith(
+                                  color: pillInk,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
-          ],
-        ],
+          ),
+        ),
       ),
     );
   }
+}
+
+/// What tapping the sing ring does right now: measure the room, start an
+/// attempt or stop the running one.
+class SingRingAction {
+  const SingRingAction({
+    required this.key,
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+    this.primary = false,
+  });
+
+  /// The one tap action for a session state, shared by the lesson step
+  /// and the mock exam station so both read the same.
+  factory SingRingAction.forState({
+    required bool active,
+    required bool calibrated,
+    required bool tried,
+    required VoidCallback onCancel,
+    required VoidCallback onCalibrate,
+    required VoidCallback onStart,
+  }) {
+    if (active) {
+      return SingRingAction(
+        key: const Key('sing_cancel'),
+        label: tr('Durdur', 'Stop'),
+        icon: Ic.circleStop,
+        onPressed: onCancel,
+      );
+    }
+    if (!calibrated) {
+      return SingRingAction(
+        key: const Key('sing_calibrate'),
+        label: tr('Ortamı ölç', 'Measure the room'),
+        icon: Ic.settings2,
+        onPressed: onCalibrate,
+        primary: true,
+      );
+    }
+    return SingRingAction(
+      key: const Key('sing_start'),
+      label: tried
+          ? tr('Tekrar dene', 'Try again')
+          : tr('Dinle ve söyle', 'Listen and sing'),
+      icon: Ic.mic,
+      onPressed: onStart,
+      primary: true,
+    );
+  }
+
+  final Key key;
+  final String label;
+  final IconData icon;
+  final VoidCallback? onPressed;
+  final bool primary;
+}
+
+class _RingPainter extends CustomPainter {
+  _RingPainter({
+    required this.progress,
+    required this.track,
+    required this.from,
+    required this.to,
+  });
+
+  final double progress;
+  final Color track, from, to;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const stroke = 5.0;
+    final c = size.center(Offset.zero);
+    final r = size.width / 2 - 12;
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..color = track,
+    );
+    if (progress <= 0) return;
+    final sweep = 2 * math.pi * progress.clamp(0.0, 1.0);
+    final rect = Rect.fromCircle(center: c, radius: r);
+    canvas.drawArc(
+      rect,
+      -math.pi / 2,
+      sweep,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke
+        ..strokeCap = StrokeCap.round
+        ..shader = SweepGradient(
+          startAngle: 0,
+          endAngle: 2 * math.pi,
+          colors: [from, to],
+          transform: const GradientRotation(-math.pi / 2),
+        ).createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) =>
+      old.progress != progress ||
+      old.track != track ||
+      old.from != from ||
+      old.to != to;
 }
 
 /// Live, display-only pitch hint while singing: a marker on a Pes–Tiz line

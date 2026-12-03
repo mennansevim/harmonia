@@ -54,18 +54,23 @@ void main() {
   final lang = Lang.en;
   tearDown(() => Lang.en = lang);
 
-  testWidgets('the title is centred and the disc has a ring', (tester) async {
+  testWidgets('the title is centred; an untimed echo disc has no ring', (
+    tester,
+  ) async {
     Lang.en = false;
     await _open(tester, lesson: true);
     final title = tester.widget<Text>(find.byKey(const Key('quiz_status')));
     expect(title.data, 'Duyduğun bu mu?');
     expect(title.textAlign, TextAlign.center);
+    // DESIGN-25 echo rings: only a timed question or a right answer
+    // draws the thin ring.
+    expect(find.byKey(const Key('listen_disc_echo')), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(ListenDisc),
         matching: find.byType(CircularProgressIndicator),
       ),
-      findsOneWidget,
+      findsNothing,
     );
   });
 
@@ -86,7 +91,30 @@ void main() {
     );
     await tester.pump();
     expect(tester.takeException(), isNull);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    // A sound already playing ripples the echo rings from the first frame.
+    expect(find.byKey(const Key('listen_disc_ripples')), findsOneWidget);
+    playing.value = false;
+    await tester.pump();
+    expect(find.byKey(const Key('listen_disc_ripples')), findsNothing);
+  });
+
+  testWidgets('the first-listen halo breathes three times, then rests', (
+    tester,
+  ) async {
+    final playing = ValueNotifier<bool>(false);
+    addTearDown(playing.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: ListenDisc(color: Colors.blue, playing: playing, onTap: () {}),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(tester.hasRunningAnimations, isTrue);
+    // Settles on its own: a cue, not an endless loop.
+    await tester.pumpAndSettle();
+    expect(tester.hasRunningAnimations, isFalse);
   });
 
   testWidgets('a lesson lets the named sound be heard, a test does not', (

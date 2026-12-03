@@ -44,7 +44,7 @@ ResultHistoryEntry _pitch(String exerciseId, {bool clean = true}) {
     result: round.toResult(
       [
         for (var i = 0; i < round.length; i++)
-          clean || i > 2 ? round.correctOf(i) : 1 - round.correctOf(i),
+          clean || i > 1 ? round.correctOf(i) : 1 - round.correctOf(i),
       ],
       List.filled(round.length, 1),
       sessionId: id,
@@ -62,7 +62,7 @@ ResultHistoryEntry _contour(String exerciseId, {bool clean = true}) {
     result: round.toResult(
       [
         for (var i = 0; i < round.length; i++)
-          clean || i > 2
+          clean || i > 1
               ? round.correctOf(i)
               : (round.correctOf(i) + 1) % shapes,
       ],
@@ -520,7 +520,7 @@ void main() {
         (l) => l.exerciseId == exerciseId,
       );
       final expected = PitchPairRound(level, Random(seed));
-      for (var i = 0; i < 8; i++) {
+      for (var i = 0; i < ListenChoiceRound.items; i++) {
         await tapKey(tester, 'listen_play', settleMs: 200);
         final pick = clean ? expected.correctOf(i) : 1;
         await tapKey(tester, 'listen_option_$pick', settleMs: 200);
@@ -649,7 +649,14 @@ void main() {
         find.byKey(const Key('pkg_step_music-intro.l1.s1')),
         findsOneWidget,
       );
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('pkg_locked_2')),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       expect(find.byKey(const Key('pkg_locked_2')), findsOneWidget);
+      await tester.drag(find.byType(Scrollable).last, const Offset(0, 900));
+      await settle(tester);
       expect(find.byKey(const Key('pkg_step_music-intro.l2.s1')), findsNothing);
       await tapKey(tester, 'pkg_know_1');
       expect(find.byKey(const Key('check_start')), findsOneWidget);
@@ -682,6 +689,11 @@ void main() {
       expect(
         find.byKey(const Key('pkg_step_music-intro.l1.s1')),
         findsOneWidget,
+      );
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('pkg_step_music-intro.l2.s5')),
+        200,
+        scrollable: find.byType(Scrollable).last,
       );
       expect(
         find.byKey(const Key('pkg_step_music-intro.l2.s5')),
@@ -791,6 +803,40 @@ void main() {
       await tapKey(tester, 'listen_play', settleMs: 200);
       expect(player.calls.where((c) => c == 'play').length, before + 1);
       // Still on the feedback of the same item.
+      expect(find.byKey(const Key('listen_next')), findsOneWidget);
+    });
+
+    testWidgets('"Otomatik çal" makes Sonraki start the next sound', (
+      tester,
+    ) async {
+      player = FakeClipPlayer();
+      final store = await _store();
+      await tester.pumpWidget(app(store));
+      await settle(tester);
+      await tapKey(tester, 'today_begin');
+      player.end.complete();
+      int plays() => player.calls.where((c) => c == 'play').length;
+      Future<void> answer() async {
+        await tapKey(tester, 'listen_option_0', settleMs: 200);
+      }
+
+      // Off until ticked: Sonraki only moves on.
+      expect(store.listenAutoPlay, isFalse);
+      await tapKey(tester, 'listen_play', settleMs: 200);
+      await answer();
+      await tapKey(tester, 'listen_next', settleMs: 300);
+      expect(plays(), 1);
+
+      await tapKey(tester, 'listen_autoplay', settleMs: 200);
+      expect(store.listenAutoPlay, isTrue);
+      // Ticking plays nothing by itself.
+      expect(plays(), 1);
+      await tapKey(tester, 'listen_play', settleMs: 200);
+      await answer();
+      await tapKey(tester, 'listen_next', settleMs: 300);
+      // The third item sounded and can be answered without a disc tap.
+      expect(plays(), 3);
+      await answer();
       expect(find.byKey(const Key('listen_next')), findsOneWidget);
     });
 

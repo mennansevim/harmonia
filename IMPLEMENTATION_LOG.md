@@ -1,5 +1,183 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-03 — DESIGN-25: ListenDisc “yankı halkaları” uygulandı
+
+- Kullanıcı `play-tusu-2026-12-03` seçenek 04'ü seçti. `lib/trainer/quiz/listen_disc.dart`:
+  cam kabarcık, cam küre ve ışık boyacısı kaldırıldı; 108 pt düz renkli disk
+  (gölge, ikon play → ses çizgileri → tik). Çalarken `_EchoPainter` üç halkayı
+  1800 ms döngüde 1.0 → 1.72× büyütüp söndürür. İlk dokunuştan önce halo 3
+  nefes alır ve durur (sonsuz döngü yok). Çalma uzunluğuyla dolan halka
+  kaldırıldı; `playLength` parametresi çağıranlar için duruyor ama okunmuyor.
+  Süreli soruda 4 pt süre halkası, doğru cevapta yeşil kapanış, pop ve
+  kıvılcım aynı. Azaltılmış harekette halo/halka çizilmez. Kutu 164 pt
+  kaldı; yerleşim kaymaz.
+- `test/trainer/yes_no_disc_test.dart`: süresiz soruda halka yok, çalarken
+  halkalar var/bitince yok, nefes kendiliğinden durur testleri.
+
+## 2026-12-03 — Dinleme ekranı: Apple sadeliğinde 10 düzen (yalnız HTML)
+
+- `design-exports/dinleme-sade-2026-12-03/index.html`: play efekti zorunlu
+  değil; iOS başlık düzeni (sola yaslı büyük başlık, ince ilerleme) ve beyaz
+  hücre seçeneklerle: yalnız dalga simgesi, halka içinde hoparlör, renkli
+  kapsül, dinamik ada, etkinlik halkası, gruplu liste, büyük yazı, halka
+  içinde nabız, Sesli Notlar araç çubuğu, Kontrol Merkezi kutusu + bildirim.
+- Apple'a benzeyen öğeler (ada, Kontrol Merkezi) uygulama içi çizimdir;
+  sistem API'si değildir. Flutter kodu değişmedi; seçim bekleniyor.
+
+## 2026-12-03 — Söyle kartı: tek halka buton
+
+- Kullanıcı isteği: Dinle/Bekle/Söyle adımları ve buton tek butonda; Voice
+  Recorder kitindeki zamanlayıcı halkası; bildirimler halkanın ortasında.
+- `pitch_sing_card.dart`: `_Hero`, `_Disc`, `SingStepper` yerine `SingRing`
+  (beyaz disk, ince iz, renk→mercan gradyan yay, 4 adım noktası; parıltı
+  yalnız mikrofon dinlerken giriş seviyesiyle büyür) ve `SingRingAction`
+  (`forState`: Durdur / Ortamı ölç / Dinle ve söyle / Tekrar dene). Ortada
+  ikon, hedef nota, durum metni (canlı bölge semantiği) ve eylem hapı.
+  Kutlamada ortadaki ikon tik rozetine döner; ölçüm/skor/oturum aynı.
+- `lesson_flow.dart` ve `sing_note_station_screen.dart` aynı eylemi kullanır;
+  test anahtarları (`sing_start`, `sing_calibrate`, `sing_cancel`,
+  `sing_step_N_current`, `sing_orb`, `sing_done_badge`, `sing_target`) korundu.
+- Önizleme PNG'leri: `design-exports/halka-buton-2026-12-03/` (test
+  çiziminde gölge bulanıklığı görünmez).
+- `dart tool/quality_check.dart`: format, analyze ve 2451 test geçti.
+  Cihaz denemesi ve kullanıcı kabulü yok.
+
+## 2026-12-03 — Dinleme ekranı: 10 yeni düzen, tam ekran (yalnız HTML)
+
+- Kullanıcı isteği: tuş play olmak zorunda değil; Envato UX kalıplarıyla 10
+  yeni seçenek, hepsi ekranın içinde. `design-exports/dinleme-ekrani-2026-12-03/`:
+  ses kartı, alt dock, kayan zaman çizgisi, kadran, dalga yayı, nota
+  boncukları, bölüm kartı (seçenekler çizili eğri), mini oynatıcı, maskot
+  dinletir, önce dinle sonra seç (alttan sayfa). Kaynak kitler sayfada
+  yazılı (Language Learning, müzik quiz, Voice Recorder, Podcast, Music App);
+  yalnız önizlemelere bakıldı, indirme yok. Maskot görselleri `img/` altına
+  kopyalandı (uygulamanın kendi varlıkları).
+- Önceki 12 tuş sayfasına “Hepsi ekranda” görünümü eklendi (`?ekran=1`).
+- Flutter kodu değişmedi; seçim bekleniyor.
+
+## 2026-12-03 — Dinle tuşu (ListenDisc) için 12 seçenek (yalnız HTML)
+
+- `design-exports/play-tusu-2026-12-03/index.html`: mevcut cam küre + 11
+  alternatif (sade: düz mavi, beyaz halka, yumuşak kare, kapsül + dalga,
+  basık tuş, nokta halkası; animasyonlu: yankı halkaları, dalga halkası,
+  dolan su, plak, nefes alan küre). Her biri bekliyor / çalıyor / doğru
+  durumunda; açık/koyu tema; telefonda “Seviye 2 kontrolü” ekranında dene.
+- Envato hesabında “play button / audio wave” aramasında uygun hazır tuş
+  bulunmadı (statik ikon setleri), indirme yapılmadı. Yerel Music App UI
+  kitindeki çalınan/çalınmayan dalga çubukları 05 ve 09'a uyarlandı.
+- Flutter kodu ve testler değişmedi; seçim bekleniyor.
+
+## 2026-12-03 — Alt bar B seçeneği (Envato Fundexa kalıbı)
+
+- Kullanıcı kararı: yüzen kapsül + cam küre yerine B. `_NavBar` artık ekran
+  genişliğinde düz bar (`TC.navBar`, üstte `TC.line`), sekmeler ikon üstte +
+  etiket; ses modunda barın tam ortasında 24 pt yükselen düz mavi oynat
+  butonu (`Key('nav_orb')`, aynı `_practiseNow` davranışı). Ortalamak için
+  sağa "Profil" (`Key('nav_profile')`) eklendi; avatar gibi Ayarlar'ı açar,
+  sekme değildir. Butonun tamamı
+  dokunulabilir alan içinde. Koro modunda buton yok.
+- `GlassOrb` alt barda artık kullanılmıyor. Seçenek karşılaştırması
+  `design-exports/alt-bar-2026-12-03/`.
+- Format, analyze ve tam test paketi (2451) geçti; 390/320 pt ve 2× yazı
+  boyutunda test görüntüsüyle bakıldı. Cihazda doğrulanmadı.
+
+## 2026-12-03 — Tekrar kartı pilotu oturumlar arası yerel saklama
+
+- `FileReviewPilotLog` açık izinle başlar, olayları sırayla atomik dosyaya
+  yazar ve aynı başlangıçla geri yükler. Bozuk veya uyumsuz geçmişi sessizce
+  sıfırlamaz. İzin geri çekilince ana ve geçici dosyaları siler.
+- Mutlak izin anı yalnız özel kontrol noktasında bulunur. Katılımcı JSON'u
+  ayrı onay ve göreli süre kullanır. Uygulamada toplama açılmadı; önce
+  yedekleme dışı cihaz dizini, izin/silme arayüzü ve olay bağlantısı gerekli.
+- 28 hedefli test, Dart formatı, Flutter statik analizi ve Git boşluk
+  kontrolü geçti. Dosya testleri sentetik olaylarla geçici dizinde çalıştı.
+
+## 2026-12-03 — Bugün adımlarında ikon güncellemesi; Envato palet araştırması
+
+- 5 konseptin hiçbiri seçilmedi; mevcut tasarım korunuyor.
+- Bugün adım ikonları (Tabler): Nefes `wind` → `lungs` (katalog, karşılama,
+  haftalık planda da), tekrar kartları `repeat` → `cards`, paket dersi
+  `music` → `notes`, melodi yankısı `music` → `repeat_once`, ses aralığı testi
+  `microphone` → `microphone_2`, kaç ses duyuyorsun `stack_2` → `stack_3`.
+  Yeni adlar `Ic` içinde; beceri ikonları (`trainerIcon`) değişmedi.
+- `design-exports/ux-palet-2026-12-03/index.html`: Envato popüler mobil UI
+  kitlerinden çıkarılan paletler. Sonuç: mevcut mavi palet popüler
+  “lacivert + mavi” ailesiyle örtüşüyor; renk değişikliği yapılmadı.
+
+## 2026-12-03 — Yeniden tasarım: 5 konsept (yalnız HTML prototip)
+
+- `design-exports/bes-konsept-2026-12-03/index.html`: Bugün, Egzersizler ve egzersiz anı,
+  5 görsel dünyada (Kaset, Plak Kapağı, Ses Adası Haritası, Sıcak Koç,
+  Konservatuvar Biletleri) ve rakip tablosu (Simply Sing, Yousician, Melodics,
+  Riyaz, Perfect Ear, EarMaster, Tone; ABD puanları). Kullanıcı kararı: maskot ve mavi dahil kimlik serbest; oyunlaştırma
+  düzeyi konsepte göre değişiyor.
+- Envato: müzik eğitimi kiti bulunmadı; Beatly Music Player Figma kitinin
+  yalnız önizlemelerine bakıldı, paket indirilmedi.
+- Değerler örnek veridir. Flutter kodu, DESIGN.md ve testler değişmedi;
+  yön seçimi bekleniyor.
+
+## 2026-12-03 — Bugün adımları liste; ses aralığı işareti ve kayma
+
+- Bugün: 3 dar sütunlu adım kartları (üstü çizili 3 satır başlık, yeşil
+  paragraf) tek kartta satır listesine döndü: ikon, tek satır başlık + alt
+  satır, sağda tik / "Şimdi" / ok. Metinler ve anahtarlar aynı.
+- Ses aralığı: canlı işaret izden ayrıldı. İz 150 noktada durunca
+  `pitchSerial` artmıyor, işaret nota tutulurken sönüyordu; artık her tahmin
+  işareti besler, iz sınırı yalnız izi keser.
+- Kayma: akış + zincir/zamanlayıcı toplam yüksekliği sabit (230+106), başlık
+  yuvası en az 84 px; "Dinle" ↔ "Şimdi sen söyle" geçişi sayfayı oynatmıyor.
+- İlgili testler, format ve analyze geçti; tam pakette `range_ladder_test`
+  bir kez zaman aşımıyla düştü, tek başına geçti. Cihazda doğrulanmadı;
+  işaret için regresyon testi yok.
+
+## 2026-12-03 — TestFlight yüklemesi 1.0.46 (46)
+
+- `xcodebuild -exportArchive -allowProvisioningUpdates`, ExportOptions kopyasında
+  `destination=upload`; EXPORT SUCCEEDED. API anahtarı/Issuer ID gerekmedi.
+- Yüklenen paket aynı arşivden yeniden dışa aktarıldı; doğrulanan yerel IPA ile
+  byte düzeyinde karşılaştırılmadı.
+- İşleme sonucu, test grubu ve cihaz doğrulanmadı.
+
+## 2026-12-03 — iOS IPA 1.0.46+46
+
+- Kullanıcı: "Evet, derle". Kaynak `8380124`; derleme sırasında commit'siz
+  `review_pilot_log.dart` vardı, hiçbir yerden içe aktarılmadığı için pakete girmez.
+- Tanımlar 1.0.44 `Generated.xcconfig`'inden (beta, SUPABASE_URL, publishable
+  key); geçici JSON silindi. ExportOptions 1.0.44'ünkü.
+- 44582672 byte, SHA-256
+  80049dcf5a3fe434cb1782f755e21f0321097211dd3dd8c655a4f73249e7ab8a;
+  `verify_ios_ipa.py` passed, codesign geçti.
+- Eski 1.0.44 IPA'sı `build/ios/ipa-1.0.44/` altında. Upload/cihaz yok.
+
+## 2026-12-03 — Tekrar kartı pilotu yerel günlük sözleşmesi
+
+- İzin anından başlayan 28 günlük, en çok 4096 olaylık bellek içi günlük
+  eklendi. İlk görülme, ilk deneme ve önceki/sonraki yarı ömür, kapı sayıları
+  ayrı taşınır. Sıra geriye gitmez; kaydedilmemiş ilk görülme türetilmez.
+- JSON v1 ayrı onay ister; mutlak saat içermez. İzin geri çekilince günlük
+  temizlenir ve yeniden kullanılamaz. Uygulama olayları/izin ekranı,
+  oturumlar arası saklama ve gerçek pilot henüz bağlı değil.
+- 25 hedefli test, Dart formatı, Flutter statik analizi ve Git boşluk
+  kontrolü geçti; gerçek katılımcı verisi kullanılmadı.
+
+## 2026-12-03 — Aralık pilotu test–tekrar günlüğü
+
+- Yerel CSV aracı aynı cihaz kodu ve ≥24 saat aralığını doğrular.
+  Eksik, farklı cihazlı ve erken/ters denemeler ayrı sayılır. Aralık
+  farkları, `match-1` puan farkı ve beyan edilen eğitimci sınırlarıyla
+  farklar ayrı paydalarla raporlanır. Puan hesaplanmaz veya uydurulmaz.
+- Sentetik kod testi gerçek kayıt, cihaz veya pedagojik kabul değildir.
+- 26 hedefli test, format ve statik analiz geçti.
+
+## 2026-12-02 — Alkış yanlış tetikleme kontrol raporu
+
+- `clap_pilot_analysis.dart --controls` dört kontrol uyaranını ayrı
+  raporlar. Tetiklenen olay oranı ve toplam onset sayısı ayrıdır.
+  Gözlenmeyen sınıfa oran verilmez; 20 olay kapsamı yalnız gösterilir.
+- Sıfır onset açıkça `none` olmalı; boş, tekrarlı ve sırası bozuk veri
+  reddedilir. Sentetik günlük gerçek fiziksel kontrol değildir.
+- 23 hedefli test geçti; statik analiz, format ve Git diff kontrolü temiz.
+
 ## 2026-12-03 — Paket dalı birleştirmesi (1.0.46+46)
 
 - Çakışmalar: `pubspec.yaml` (1.0.46+46), `verify_ios_ipa.py` (paket dalının
@@ -10044,3 +10222,31 @@ Sentry DSN yok); geçici JSON derlemeden sonra silindi.
 öncesi tam kapı: 2374 test geçti, 1 test (`flutter_practice_reminder_platform_test`
 iOS initialize) paket koşusunda düştü, tek başına geçiyor. Upload, TestFlight
 ve fiziksel cihaz denemesi yok.
+
+
+## 2026-12-03 — Paket dinleme turu, otomatik çal, seviye yolu
+
+- `ListenChoiceRound.items = 4`; `PerceptionCriterion.met`: doğru ≥ toplam−1
+  (toplam ≥ 4). Kullanıcı 4'te 3'ü seçti.
+- `comparableResults` 8'den kısa ses yönü turlarını beceri kanıtından çıkarır.
+- "Otomatik çal": `next(autoPlay:)`; sayılan bir dinleme olur, ilk soruda ve
+  tur sonunda çalmaz; süren sayılmayan tekrar yeni sesi engellemez.
+- `RhythmImitationScreen(packageStep, inCheck)`: bitince "Devam et" (geçmiş
+  yazılmadan açılmaz); kontrolde tekrar, hedefli tekrar ve "sonraki adım" yok.
+- `ContourGlyph`, `LevelPath`; seviye listesinde durum etiketi ve kilit.
+- Kanıt: `dart tool/quality_check.dart` exit 0, 2448 test geçti (10 atlanan);
+  geçici widget render görüntüleri (402×874, güvenli alan boşluksuz) incelendi.
+  Simülatör/cihaz, gerçek ses ve ekran okuyucu denemesi yapılmadı.
+
+- Alt çubuktaki "Hemen çalış" orb'unda mikrofon yerine oynat (▶) ikonu
+  (kullanıcı onayı): açılan adım çoğu zaman mikrofon istemiyor.
+  Kalite kontrolü 2447 geçti, 1 düştü (range_ladder "play-and-listen run";
+  dosyaları ayrıca çalıştırınca geçmişti). O sırada bu işe ait olmayan
+  `range_test.dart` değişikliği checkout'ta sürüyordu. Cihazda denenmedi.
+
+## 2026-12-03 · IPA 1.0.47+47 (ortada oynat butonlu alt bar)
+
+- Sürüm 1.0.46+46 → 1.0.47+47. Dart define'ları (beta kanalı, SUPABASE_URL, publishable key) 1.0.46 `Generated.xcconfig`'ten geçici JSON'a alındı, derleme sonrası silindi; ExportOptions 1.0.46'dan.
+- Çıktı `build/ios/ipa/Vocalart.ipa` (44,596,553 bayt), SHA-256 `bf4ec9ec076b208c6799d396ddc81a80cfa764d78616eb7901e2b8ce16b5bd90`. Önceki IPA `build/ios/ipa-1.0.46+46/`.
+- `verify_ios_ipa.py` passed (Apple Distribution, App Store profili 2027-09-25'e kadar, 24 privacy manifest); `codesign --verify --deep --strict` geçti.
+- Sınır: upload/TestFlight yapılmadı, fiziksel cihazda denenmedi.

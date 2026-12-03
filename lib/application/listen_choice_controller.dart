@@ -14,6 +14,10 @@ import 'result_history.dart';
 /// The answers are option indexes; results go through the task's own
 /// outcome type, so they land in the same cohort as before.
 abstract interface class ListenChoiceRound {
+  /// Questions in a package listening round (user decision 2026-12-03:
+  /// eight was too long). Free practice keeps its own length.
+  static const items = 4;
+
   int get length;
   int correctOf(int item);
   List<int> wavOf(int item);
@@ -33,7 +37,11 @@ abstract interface class ListenChoiceRound {
 /// results, so [PitchComparisonMeasuredExercise] finds them.
 class PitchPairRound implements ListenChoiceRound {
   PitchPairRound(PitchComparisonLevel level, Random rng)
-    : round = PitchComparisonRound.generate(level, rng);
+    : round = PitchComparisonRound.generate(
+        level,
+        rng,
+        count: ListenChoiceRound.items,
+      );
   final PitchComparisonRound round;
 
   @override
@@ -72,7 +80,7 @@ class PitchPairRound implements ListenChoiceRound {
 /// PKG-01 motif shapes: options are [ContourLevel.shapes] in order.
 class ContourChoiceRound implements ListenChoiceRound {
   ContourChoiceRound(ContourLevel level, Random rng)
-    : round = ContourRound.generate(level, rng);
+    : round = ContourRound.generate(level, rng, count: ListenChoiceRound.items);
   final ContourRound round;
 
   @override
@@ -218,6 +226,9 @@ class ListenChoiceController extends ChangeNotifier {
   /// item again after answering).
   bool extraPlaying = false;
 
+  /// Separates a cut extra sound's late completion from the current one.
+  int _extraEpoch = 0;
+
   /// Plays the answered item once more. Not counted as a listen and not
   /// part of the result: the answer is already given.
   Future<void> replayAfterAnswer() =>
@@ -234,6 +245,7 @@ class ListenChoiceController extends ChangeNotifier {
 
   Future<void> _extra(List<int> wav) async {
     if (extraPlaying || _closed) return;
+    final extra = ++_extraEpoch;
     extraPlaying = true;
     lastSoundLength = _lengthOf(wav);
     notifyListeners();
@@ -243,7 +255,7 @@ class ListenChoiceController extends ChangeNotifier {
     } catch (_) {
       // An extra listen failing changes nothing in the round.
     }
-    if (_closed) return;
+    if (_closed || extra != _extraEpoch) return;
     extraPlaying = false;
     notifyListeners();
   }
@@ -254,12 +266,21 @@ class ListenChoiceController extends ChangeNotifier {
     _set(ListenChoicePhase.feedback);
   }
 
-  Future<void> next() async {
+  /// Moves on. With [autoPlay] the next item starts sounding by itself, as
+  /// an ordinary counted listen; the last item only finishes the round.
+  Future<void> next({bool autoPlay = false}) async {
     if (phase != ListenChoicePhase.feedback) return;
     if (index < round.length - 1) {
       index++;
       _heard = false;
+      // An uncounted replay still sounding must not block the new item
+      // (the player cuts it when the new clip starts).
+      if (autoPlay && extraPlaying) {
+        ++_extraEpoch;
+        extraPlaying = false;
+      }
       _set(ListenChoicePhase.idle);
+      if (autoPlay) await play();
       return;
     }
     final epoch = ++_epoch;

@@ -113,7 +113,7 @@ class WeekPlanList extends StatelessWidget {
               ].join('\n'),
               subtitleMaxLines: null,
               leading: TintIcon(
-                d.lesson == null ? Ic.wind : trainerIcon(d.lesson!),
+                d.lesson == null ? Ic.lungs : trainerIcon(d.lesson!),
                 tint: i % TC.tints.length,
               ),
               trailing: i == 0 && todayComplete

@@ -48,9 +48,19 @@ class RhythmMeasuredExercise implements MeasuredExercise {
   bool isClean(ExerciseResult r) => RhythmNextStepPolicy.isClean(r);
 }
 
-/// Shared draft criterion for 8-item perception rounds (educator review).
+/// Shared draft criterion for perception rounds (educator review): at most
+/// one wrong answer, so 7 of 8 in free practice and 3 of 4 in a package
+/// round (user decision 2026-12-03). P(≥3/4 | guessing, two options) is
+/// about 31 %, against 3.5 % for 7/8.
 abstract final class PerceptionCriterion {
   static const minCorrect = 7;
+
+  static bool met(ExerciseResult r) {
+    final total = r.measurements['total'] as int? ?? 8;
+    return r.isValid &&
+        total >= 4 &&
+        (r.measurements['correct'] as int? ?? 0) >= total - 1;
+  }
 }
 
 class PitchComparisonMeasuredExercise implements MeasuredExercise {
@@ -82,8 +92,7 @@ class PitchComparisonMeasuredExercise implements MeasuredExercise {
   @override
   int get draftMinutes => 2;
   @override
-  bool isClean(ExerciseResult r) =>
-      r.isValid && (r.measurements['correct'] as int? ?? 0) >= minCorrect;
+  bool isClean(ExerciseResult r) => PerceptionCriterion.met(r);
 }
 
 /// Movable-do degree round; with ≥3 options P(≥7/8 | guessing) < 0.3 %.
@@ -118,8 +127,8 @@ class IntervalMeasuredExercise implements MeasuredExercise {
           PerceptionCriterion.minCorrect;
 }
 
-/// PKG-01 motif direction round (draft content). Same shared ≥7/8 criterion;
-/// with two shapes P(≥7/8 | guessing) ≈ 3.5 %, with four < 0.1 %. Not in
+/// PKG-01 motif direction round (draft content). Same shared one-mistake
+/// criterion; with four shapes P(≥3/4 | guessing) ≈ 5 %. Not in
 /// [defaultMeasuredCatalog]: it is only reachable from a learning package.
 class ContourMeasuredExercise implements MeasuredExercise {
   ContourMeasuredExercise(this.level);
@@ -146,11 +155,16 @@ class ContourMeasuredExercise implements MeasuredExercise {
   @override
   int get draftMinutes => 2;
   @override
-  bool isClean(ExerciseResult r) =>
-      r.isValid &&
-      (r.measurements['correct'] as int? ?? 0) >=
-          PerceptionCriterion.minCorrect;
+  bool isClean(ExerciseResult r) => PerceptionCriterion.met(r);
 }
+
+/// A short package pitch round shares its exercise's cohort (the package
+/// must find it) but is no evidence for free-practice skill claims: its
+/// 3-of-4 criterion is far easier to pass by guessing.
+bool _shortPitchRound(MeasuredExercise e, ExerciseResult r) =>
+    e is PitchComparisonMeasuredExercise &&
+    (r.measurements['total'] as int? ?? PitchComparisonRound.itemCount) <
+        PitchComparisonRound.itemCount;
 
 /// Full catalog cohort; unknown modes/versions cannot promote mastery.
 List<ExerciseResult> comparableResults(
@@ -160,7 +174,7 @@ List<ExerciseResult> comparableResults(
   final cohort = e.cohort;
   return [
     for (final r in results)
-      if (cohort.matches(r)) r,
+      if (cohort.matches(r) && !_shortPitchRound(e, r)) r,
   ]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
 }
 

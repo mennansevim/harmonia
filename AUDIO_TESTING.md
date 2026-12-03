@@ -2,6 +2,19 @@
 
 **Güncelleme:** 2026-10-11. Bu dosya uygulanmış altyapıyı ve henüz uygulanmamış cihaz işlerini ayırır.
 
+**2026-12-03 — Aralık pilotu:** Yerel günlük aracı aralık ve puan
+tekrarlanabilirliğini ayrı raporlar. Her katılımcı için aynı fiziksel
+cihazla ≥24 saat aralıklı iki izinli deneme ve eğitimci ölçümü gerekli.
+
+**2026-12-02 — Alkış kontrol günlüğü:** `--controls` yerel kayıttaki
+tetiklenen olay oranını hesaplar. Her uyaran için izinli, fiziksel
+cihazda en az 20 izole olay ve gerçek dedektör günlüğü bekleniyor.
+
+**2026-12-02 — Alkış pilotu yerel günlük:** CSV raporu WAV açmaz veya
+dedektör çalıştırmaz; sağlanan kural kararlarını ve tempo oranlarını
+betimler. Fiziksel cihazda gerçek alkış ve yanlış tetikleme kontrolleri
+ayrıca gerekli.
+
 **2026-12-02 — BENCH-01 ön inceleme:** `--preflight` yalnız manifest ve
 etiket dosyalarını okur, toplamları raporlar; WAV bütünlüğü, gerçek ses,
 rıza ve etiket bağımsızlığı bu adımda doğrulanmaz.

@@ -1,5 +1,67 @@
 # Resonia — Current Roadmap
 
+**2026-12-03 — DESIGN-25 dinleme diski “yankı halkaları” (kullanıcı seçimi):**
+`ListenDisc` cam küre yerine düz renkli disk: çalarken diskten 3 halka dışa
+yayılır, ilk dinlemeden önce 3 kez yumuşak nefes alır (sonra durur), çalma
+süresince dolan halka kaldırıldı. Süreli soruda ince süre halkası ve doğru
+cevaptaki yeşil kapanış + tik + kıvılcım korundu; azaltılmış harekette
+halkalar yok. Taslaklar `design-exports/play-tusu-2026-12-03` (seçenek 04).
+**Açık:** commit, cihaz denemesi ve kullanıcı kabulü yok.
+
+**2026-12-03 — Söyle kartı tek halka butona toplandı (kullanıcı isteği):**
+Ders "Söyle" adımı ve Deneme sınavı · Tek ses kartında maskot/orb, Dinle ·
+Bekle · Söyle · Kontrol adım çubuğu ve ayrı başlat/durdur butonu kaldırıldı;
+yerine referans görseldeki gibi tek `SingRing` var: gradyan yay adımı
+gösterir, bildirim (durum metni) halkanın ortasında, eylem (Ortamı ölç /
+Dinle ve söyle / Durdur / Tekrar dene) ortadaki hapta; halkaya dokunmak o
+eylemi yapar. Ölçüm, skor ve oturum akışı değişmedi.
+**Açık:** commit, cihaz denemesi ve kullanıcı kabulü yok.
+
+**2026-12-03 — Paket dinleme turu ve seviye akışı (kullanıcı isteği):**
+Paket dinleme turu 8 yerine **4 soru**, ölçüt **4'te 3** (kullanıcı kararı;
+iki seçenekte rastgele geçme ≈%31, 8'de 7'de ≈%3,5 idi). Serbest pratik 8
+soru kaldı. 4'lük ses yönü turu paket adımını geçirir ama serbest pratiğin
+beceri durumu/günlük plan kanıtına sayılmaz (`comparableResults`). "Sonraki"de **Otomatik çal** işareti
+(varsayılan kapalı, cihazda saklanır). Ritim adımı/kontrolü bitince "Devam
+et"; kontrolde tekrar butonu yok. Ezgi ikonları şekli çiziyor. Egzersizler'de
+seviye yolu, adım çubuğu ve "kontrol geçildi · seviye açıldı" satırı.
+**Açık:** commit, cihaz denemesi, kullanıcı ve eğitimci kabulü yok; 4 soruluk
+ölçüt pilotla doğrulanmadı.
+
+**2026-12-03 — 1.0.46 (46) App Store Connect'e yüklendi:** Kullanıcı "Evet,
+yükle" dedi. `build/ios/archive/Runner.xcarchive`'dan `xcodebuild
+-exportArchive` (`destination=upload`, Xcode hesabı); 10:27'de "Upload
+succeeded", Apple tarafında işleniyor. **Açık:** işlemenin bittiği, TestFlight
+grubuna dağıtım, cihaz denemesi ve gizlilik etiketleri doğrulanmadı.
+
+**2026-12-03 — iOS IPA 1.0.46+46 (paket + Google ile giriş):** Kaynak
+`8380124`. `flutter build ipa --release` exit 0; `build/ios/ipa/Vocalart.ipa`
+44582672 byte, SHA-256 `80049dcf…ab8a`. `verify_ios_ipa.py` **passed**
+(1.0.46 (46), minimumOS 15.0, 24 gizlilik manifesti, Apple Distribution
+L3Z9U2B39K). Pakette boş `Sentry.framework` yok. **Açık:** upload, TestFlight,
+simülatör ve cihaz denemesi yok; App Store Connect gizlilik etiketleri
+GoogleSignIn beyanına göre gözden geçirilmedi; Sentry DSN bu derlemede yok.
+
+**2026-12-03 — Tekrar kartı pilotu:** Dört haftalık olay günlüğü, ayrı
+onaylı JSON ve oturumlar arası yerel dosya adaptörü kodda. Uygulama
+bağlantısı (izin ve silme dahil), yedekleme dışı cihaz dizini ve en az 8
+izinli katılımcıyla dört haftalık gözlem açık.
+
+**2026-12-03 — Aralık pilotu yerel karşılaştırma:** Aynı cihaz koduyla
+en az 24 saat arayla yapılan iki denemenin alt/üst sınır ve genişlik
+farkları raporlanır. `match-1` puanları ayrı karşılaştırılır. İzinli
+fiziksel tekrarlar ve eğitimci ölçümleri henüz yok.
+
+**2026-12-02 — Alkış yanlış tetikleme günlüğü:** Konuşma, öksürük, masa
+vuruşu ve ayak sesi ayrı raporlanır. Bir kontrol olayı birden çok onset
+üretse de oran payına bir kez girer; eksik gözlem sıfır sayılmaz.
+Bu yerel günlük analizi gerçek cihaz testi değildir.
+
+**2026-12-02 — Alkış pilotu yerel analiz:** Pilot deneme günlüğü artık
+çevrimdışı raporlanabiliyor. Yönergeli yanlış ritimlerin kural kabul oranı
+ve normal denemelerin tempo sapması ayrı. Gerçek alkış ve yanlış
+tetikleme ölçümü yapılmadı.
+
 **2026-12-03 — Paket dalı `uygulama-paketi-orbs`'a birleşti (1.0.46+46):**
 Kullanıcı "birleştir" dedi. `claude/music-intro-package-64268f` (`2f99f8d`:
 Müziğe Başlangıç, mod anahtarı Ayarlar'da, Sentry stub'ını derlemeden çıkarma)

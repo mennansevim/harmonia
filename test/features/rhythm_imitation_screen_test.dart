@@ -305,4 +305,64 @@ void main() {
     expect(find.byKey(const Key('rhythm_blind')), findsOneWidget);
     expect(find.byKey(const Key('rhythm_track')), findsNothing);
   });
+
+  for (final inCheck in [true, false]) {
+    testWidgets(
+      'a finished package ${inCheck ? 'check part' : 'step'} offers "Devam et"',
+      (tester) async {
+        final player = FakeClipPlayer();
+        final history = InMemoryResultHistory();
+        Object? popped;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (context) => TextButton(
+                onPressed: () async =>
+                    popped = await Navigator.of(context).push<Object?>(
+                      MaterialPageRoute(
+                        builder: (_) => RhythmImitationScreen(
+                          player: player,
+                          history: history,
+                          patterns: [draftRhythmPatterns.first],
+                          packageStep: true,
+                          inCheck: inCheck,
+                        ),
+                      ),
+                    ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('rhythm_listen')));
+        await tester.pump();
+        player.end.complete();
+        await tester.pumpAndSettle();
+        final pad = tester.getCenter(find.byKey(const Key('rhythm_tap_pad')));
+        for (final ms in [0, 750, 1500, 2250]) {
+          final g = await tester.createGesture();
+          await g.down(pad, timeStamp: Duration(milliseconds: 10000 + ms));
+          await g.up(timeStamp: Duration(milliseconds: 10050 + ms));
+          await tester.pump();
+        }
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Ritmi yakaladın'), findsOneWidget);
+        expect(find.byKey(const Key('rhythm_step_done')), findsOneWidget);
+        // A check counts its first valid round; practice may repeat quietly.
+        expect(
+          find.byKey(const Key('rhythm_retry')),
+          inCheck ? findsNothing : findsOneWidget,
+        );
+        expect(find.byKey(const Key('rhythm_next_step')), findsNothing);
+        await tester.tap(find.byKey(const Key('rhythm_step_done')));
+        await tester.pumpAndSettle();
+        expect(popped, isTrue);
+        expect(await history.load(), hasLength(1));
+      },
+    );
+  }
 }

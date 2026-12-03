@@ -73,13 +73,13 @@ class PitchComparisonRound {
   /// higher, in seeded random order, so "always answer 2" scores 50 %.
   factory PitchComparisonRound.generate(
     PitchComparisonLevel level,
-    math.Random rng,
-  ) {
+    math.Random rng, {
+    int count = itemCount,
+  }) {
     const bases = [261.63, 293.66, 329.63, 349.23, 392.0, 440.0];
     final ratio = math.pow(2, level.centsStep / 1200).toDouble();
-    final secondHigher = [
-      for (var i = 0; i < itemCount; i++) i < itemCount ~/ 2,
-    ]..shuffle(rng);
+    final secondHigher = [for (var i = 0; i < count; i++) i < count ~/ 2]
+      ..shuffle(rng);
     return PitchComparisonRound._(level, [
       for (final up in secondHigher)
         () {

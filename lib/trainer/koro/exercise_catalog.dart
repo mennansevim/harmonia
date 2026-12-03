@@ -124,7 +124,7 @@ List<ExerciseEntry> exerciseEntries(BuildContext context) {
     ExerciseEntry(
       key: const Key('lib_breath'),
       category: ExerciseArea.voice,
-      icon: Ic.wind,
+      icon: Ic.lungs,
       title: tr('Nefes', 'Breath'),
       subtitle: tr('2 dk · mikrofonsuz', '2 min · no microphone'),
       onTap: () => push(const BreathScreen()),

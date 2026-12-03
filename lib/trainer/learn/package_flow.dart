@@ -17,6 +17,7 @@ import '../domain/learning_package.dart';
 import '../koro/koro_hub.dart';
 import '../state/trainer_store.dart';
 import '../ui/kit.dart';
+import 'level_path.dart';
 import 'listen_choice_screen.dart';
 
 /// Test hook: the player package exercises use. Null = the device player.
@@ -73,9 +74,9 @@ Widget packageExercise(
   String? stepLabel,
   bool inCheck = false,
 }) {
-  final criterion78 = tr(
-    'Ölçüt (taslak): 8 sorudan en az 7 doğru.',
-    'Criterion (draft): at least 7 of 8 correct.',
+  final criterion34 = tr(
+    'Ölçüt (taslak): 4 sorudan en az 3 doğru.',
+    'Criterion (draft): at least 3 of 4 correct.',
   );
   switch (task.kind) {
     case PackageTaskKind.pitchPair:
@@ -92,8 +93,16 @@ Widget packageExercise(
           'Did the second tone get higher or lower?',
         ),
         options: [
-          (label: tr('İnceldi', 'Got higher'), icon: Ic.trendingUp),
-          (label: tr('Kalınlaştı', 'Got lower'), icon: Ic.trendingDown),
+          (
+            label: tr('İnceldi', 'Got higher'),
+            icon: Ic.trendingUp,
+            shape: null,
+          ),
+          (
+            label: tr('Kalınlaştı', 'Got lower'),
+            icon: Ic.trendingDown,
+            shape: null,
+          ),
         ],
         examples: inCheck
             ? const []
@@ -104,6 +113,7 @@ Widget packageExercise(
                         ? tr('Örnek: inceldi', 'Example: higher')
                         : tr('Örnek: kalınlaştı', 'Example: lower'),
                     icon: up ? Ic.trendingUp : Ic.trendingDown,
+                    shape: null,
                     wav: () {
                       final a = 261.63;
                       final b = a * pow(2, level.centsStep / 1200);
@@ -117,7 +127,7 @@ Widget packageExercise(
         player: _player(),
         history: history,
         isClean: task.isClean,
-        criterion: criterion78,
+        criterion: criterion34,
         allowRestart: !inCheck,
       );
     case PackageTaskKind.contour:
@@ -133,7 +143,7 @@ Widget packageExercise(
             : tr('Ezginin şekli hangisi?', 'Which shape is the tune?'),
         options: [
           for (final s in level.shapes)
-            (label: _shapeLabel(s), icon: _shapeIcon(s)),
+            (label: _shapeLabel(s), icon: _shapeIcon(s), shape: s),
         ],
         examples: inCheck
             ? const []
@@ -142,6 +152,7 @@ Widget packageExercise(
                   (
                     label: tr('Örnek: ', 'Example: ') + _shapeLabel(s),
                     icon: _shapeIcon(s),
+                    shape: s,
                     wav: () => renderToneSequence([
                       for (final hz in contourExample(level, s)) (hz, 0.45),
                     ], gapsAfter: List.filled(level.noteCount, 0.12)).encode(),
@@ -152,7 +163,7 @@ Widget packageExercise(
         player: _player(),
         history: history,
         isClean: task.isClean,
-        criterion: criterion78,
+        criterion: criterion34,
         allowRestart: !inCheck,
       );
     case PackageTaskKind.rhythm:
@@ -164,6 +175,8 @@ Widget packageExercise(
         patterns: [task.rhythmPattern],
         history: history,
         player: packagePlayerOverride?.call(),
+        packageStep: true,
+        inCheck: inCheck,
       );
   }
 }
@@ -390,8 +403,8 @@ class _PackageCheckFlowState extends State<PackageCheckFlow> {
               '${RhythmNextStepPolicy.maxMeanAbsOffsetMs.round()} ms (draft criterion).',
         )
       : tr(
-          'Dinleme: 8 sorudan en az 7 doğru (taslak ölçüt).',
-          'Listening: at least 7 of 8 correct (draft criterion).',
+          'Dinleme: 4 sorudan en az 3 doğru (taslak ölçüt).',
+          'Listening: at least 3 of 4 correct (draft criterion).',
         );
 
   List<Widget> _aborted() => [
@@ -570,10 +583,18 @@ class PackageLevelsScreen extends StatelessWidget {
                     else
                       Padding(
                         padding: const EdgeInsets.only(top: 8),
-                        child: Text(
-                          nextLevelLine(cursor, level),
-                          key: Key('pkg_locked_${level.number}'),
-                          style: TT.small,
+                        child: Row(
+                          children: [
+                            Icon(Ic.lock, size: 16, color: TC.muted),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                nextLevelLine(cursor, level),
+                                key: Key('pkg_locked_${level.number}'),
+                                style: TT.small,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                   const SizedBox(height: 24),
@@ -632,6 +653,16 @@ class PackageLevelsScreen extends StatelessWidget {
     final passed = ledger.checkPassed(level.check.id);
     return [
       const SizedBox(height: 8),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: Tag(
+          levelStateWord(levelStateOf(cursor, level)),
+          color: levelStateOf(cursor, level) == LevelState.passed
+              ? TC.green
+              : TC.primary,
+        ),
+      ),
+      const SizedBox(height: 6),
       Semantics(
         header: true,
         child: Text(
@@ -815,9 +846,22 @@ class PackageHero extends StatelessWidget {
     final step = cursor.step;
     final level = cursor.level;
     final next = cursor.nextLevel;
+    final store = TrainerScope.of(context).store;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        AppCard(
+          child: LevelPath(
+            cursor: cursor,
+            ledger: store.ledgerOf(package.id),
+            onTap: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(
+                builder: (_) => PackageLevelsScreen(package: package),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
         HeroCard(
           key: const Key('pkg_hero'),
           child: Column(

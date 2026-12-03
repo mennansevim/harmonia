@@ -6,13 +6,17 @@ import '../../app/theme/resonia_theme.dart';
 import '../../domain/lang.dart';
 import '../ui/kit.dart';
 
-/// Round listen button (DESIGN-21, glass in DESIGN-24): a liquid-glass orb
-/// inside a clear bubble with the track ring.
+/// Round listen button, "echo rings" (DESIGN-25, user choice 2026-12-03,
+/// `design-exports/play-tusu-2026-12-03` option 04): a flat disc in the
+/// skill colour.
 ///
-/// While a sound plays the ring fills over its length; in a timed question
-/// it shows the time left instead. After a right answer ([celebrate]) the
-/// ring turns green and closes, the disc becomes a green tick and a few
-/// sparks fly out (DESIGN-23, user choice: option 2).
+/// Before the first listen one soft halo breathes out of the disc three
+/// times to say "tap me"; it never comes back after the first tap. While a sound plays,
+/// three rings ripple out of the disc like a sound wave. A timed question
+/// shows the time left as a thin ring. After a right answer ([celebrate])
+/// a green ring closes, the disc becomes a green tick with a short squash
+/// and a few sparks fly out (DESIGN-23, option 2). Reduced motion keeps
+/// the colours and icons and drops the halo, ripples and sparks.
 class ListenDisc extends StatefulWidget {
   const ListenDisc({
     super.key,
@@ -30,7 +34,9 @@ class ListenDisc extends StatefulWidget {
   final ValueNotifier<bool> playing;
   final VoidCallback? onTap;
 
-  /// How long the sound that just started lasts; the ring fills over it.
+  /// How long the sound that just started lasts. The echo design shows
+  /// that a sound is playing, not its length, so the disc no longer reads
+  /// it; callers may still pass it.
   final Duration Function()? playLength;
   final double? timeFraction;
   final int? secondsLeft;
@@ -50,7 +56,17 @@ class ListenDisc extends StatefulWidget {
 }
 
 class _ListenDiscState extends State<ListenDisc> with TickerProviderStateMixin {
-  late final AnimationController _fill = AnimationController(vsync: this);
+  /// One ripple cycle; three rings run a third of it apart.
+  late final AnimationController _echo = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  );
+
+  /// The "tap me" halo before the first listen.
+  late final AnimationController _breath = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2600),
+  );
   late final AnimationController _win = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 750),
@@ -58,59 +74,91 @@ class _ListenDiscState extends State<ListenDisc> with TickerProviderStateMixin {
 
   /// Ring value when the right answer came; the green ring closes from it.
   double _winFrom = 0;
+
+  /// The disc was tapped or played once; the halo is done.
+  var _heard = false;
+
+  /// The three breaths already ran on this disc.
+  var _breathed = false;
   var _dependenciesReady = false;
 
   static const _size = 164.0;
+  static const _core = 108.0;
 
   @override
   void initState() {
     super.initState();
-    widget.playing.addListener(_onPlaying);
+    widget.playing.addListener(_sync);
     if (widget.celebrate) _win.value = 1;
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_dependenciesReady) return;
     _dependenciesReady = true;
-    if (widget.playing.value) _onPlaying();
+    _sync();
   }
 
   @override
   void didUpdateWidget(ListenDisc old) {
     super.didUpdateWidget(old);
     if (old.playing != widget.playing) {
-      old.playing.removeListener(_onPlaying);
-      widget.playing.addListener(_onPlaying);
+      old.playing.removeListener(_sync);
+      widget.playing.addListener(_sync);
     }
     if (widget.celebrate && !old.celebrate) {
-      _winFrom = old.timeFraction ?? _fill.value;
+      _winFrom = old.timeFraction ?? 0;
       ResoniaMotion.reduced(context) ? _win.value = 1 : _win.forward(from: 0);
     } else if (!widget.celebrate && old.celebrate) {
       _win.value = 0;
     }
+    _sync();
   }
 
-  void _onPlaying() {
+  /// Runs the ripples while a sound plays and the halo until the first
+  /// listen; everything stands still under reduced motion.
+  void _sync() {
     if (!mounted || !_dependenciesReady) return;
-    if (!widget.playing.value) {
-      _fill.value = 0;
-      return;
+    final reduced = ResoniaMotion.reduced(context);
+    final playing = widget.playing.value && !widget.celebrate;
+    if (widget.playing.value) _heard = true;
+    if (playing && !reduced) {
+      if (!_echo.isAnimating) _echo.repeat();
+    } else {
+      _echo
+        ..stop()
+        ..value = 0;
     }
-    final length = widget.playLength?.call() ?? Duration.zero;
-    if (length <= Duration.zero || ResoniaMotion.reduced(context)) {
-      _fill.value = 1;
-      return;
+    final breathe =
+        !_heard &&
+        !playing &&
+        !reduced &&
+        !widget.celebrate &&
+        widget.onTap != null;
+    if (breathe) {
+      // Three breaths, then rest: a cue, not a loop on screen.
+      if (!_breath.isAnimating && !_breathed) {
+        _breathed = true;
+        _breath.repeat(count: 3);
+      }
+    } else {
+      _breath
+        ..stop()
+        ..value = 0;
     }
-    _fill.duration = length;
-    _fill.forward(from: 0);
+  }
+
+  void _tap() {
+    _heard = true;
+    widget.onTap?.call();
+    _sync();
   }
 
   @override
   void dispose() {
-    widget.playing.removeListener(_onPlaying);
-    _fill.dispose();
+    widget.playing.removeListener(_sync);
+    _echo.dispose();
+    _breath.dispose();
     _win.dispose();
     super.dispose();
   }
@@ -129,14 +177,14 @@ class _ListenDiscState extends State<ListenDisc> with TickerProviderStateMixin {
                     )
                   : tr('Tekrar dinle', 'Listen again')),
     child: GestureDetector(
-      onTap: widget.onTap,
+      onTap: widget.onTap == null ? null : _tap,
       child: ValueListenableBuilder<bool>(
         valueListenable: widget.playing,
         builder: (context, isPlaying, _) => Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             AnimatedBuilder(
-              animation: Listenable.merge([_fill, _win]),
+              animation: Listenable.merge([_echo, _breath, _win]),
               builder: (context, _) {
                 final size = widget.discSize;
                 final disc = _disc(isPlaying);
@@ -166,61 +214,43 @@ class _ListenDiscState extends State<ListenDisc> with TickerProviderStateMixin {
     final close = Curves.easeOutCubic.transform((t / 0.5).clamp(0.0, 1.0));
     final pop = _popScale(((t - 0.3) / 0.4).clamp(0.0, 1.0));
     final spark = ((t - 0.45) / 0.55).clamp(0.0, 1.0);
-    final ringValue = won
-        ? _winFrom + (1 - _winFrom) * close
-        : widget.timeFraction ?? _fill.value;
-    final ringColor = won ? TC.green : widget.color;
+    final tick = won && t >= 0.3;
+    final tint = tick ? TC.green : widget.color;
+    final timed = widget.timeFraction;
+    final showRing = won || timed != null;
+    final ringValue = won ? _winFrom + (1 - _winFrom) * close : timed ?? 0;
+    final rippling = isPlaying && !won && _echo.isAnimating;
     return SizedBox.square(
+      key: const Key('listen_disc_echo'),
       dimension: _size,
       child: Stack(
         alignment: Alignment.center,
         clipBehavior: Clip.none,
         children: [
-          // DESIGN-24 liquid glass: a clear bubble the ring sits in.
-          DecoratedBox(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(
-                center: const Alignment(-0.35, -0.45),
-                radius: 0.95,
-                colors: [
-                  Color.lerp(TC.card, Colors.white, 0.6)!,
-                  Color.lerp(TC.card, ringColor, 0.06)!,
-                  Color.lerp(TC.card, ringColor, 0.16)!,
-                ],
-                stops: const [0, 0.6, 1],
-              ),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: TC.isDark ? 0.18 : 0.9),
-                width: 1.5,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: ringColor.withValues(alpha: 0.18),
-                  offset: const Offset(0, 14),
-                  blurRadius: 30,
-                  spreadRadius: -6,
+          if (_breath.isAnimating || rippling)
+            IgnorePointer(
+              child: CustomPaint(
+                key: rippling ? const Key('listen_disc_ripples') : null,
+                size: const Size.square(_size),
+                painter: _EchoPainter(
+                  color: widget.color,
+                  coreRadius: _core / 2,
+                  echo: rippling ? _echo.value : null,
+                  breath: rippling ? null : _breath.value,
                 ),
-              ],
+              ),
             ),
-            child: const SizedBox.expand(),
-          ),
-          IgnorePointer(
-            child: CustomPaint(
-              size: const Size.square(_size),
-              painter: _GlassPainter(rim: true),
+          if (showRing)
+            SizedBox.square(
+              dimension: 146,
+              child: CircularProgressIndicator(
+                value: ringValue,
+                strokeWidth: 4,
+                strokeCap: StrokeCap.round,
+                color: won ? TC.green : widget.color,
+                backgroundColor: TC.orangeTrack,
+              ),
             ),
-          ),
-          SizedBox.square(
-            dimension: 146,
-            child: CircularProgressIndicator(
-              value: ringValue,
-              strokeWidth: 6,
-              strokeCap: StrokeCap.round,
-              color: ringColor,
-              backgroundColor: TC.orangeTrack,
-            ),
-          ),
           if (won && spark > 0 && spark < 1)
             IgnorePointer(
               child: CustomPaint(
@@ -228,15 +258,52 @@ class _ListenDiscState extends State<ListenDisc> with TickerProviderStateMixin {
                 painter: _SparkPainter(spark),
               ),
             ),
-          Transform.scale(
+          AnimatedScale(
             scale: won ? pop : (isPlaying ? 0.96 : 1),
-            child: _GlassOrb(
-              tint: won && t >= 0.3 ? TC.green : widget.color,
-              icon: won && t >= 0.3
-                  ? Ic.check
-                  : isPlaying
-                  ? Ic.audioLines
-                  : Ic.play,
+            duration: won ? Duration.zero : ResoniaMotion.press,
+            curve: Curves.easeOut,
+            child: AnimatedContainer(
+              duration: ResoniaMotion.quick,
+              width: _core,
+              height: _core,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: tint,
+                boxShadow: [
+                  BoxShadow(
+                    color: tint.withValues(alpha: TC.isDark ? 0.35 : 0.42),
+                    offset: const Offset(0, 12),
+                    blurRadius: 26,
+                    spreadRadius: -10,
+                  ),
+                ],
+              ),
+              child: AnimatedSwitcher(
+                duration: ResoniaMotion.quick,
+                transitionBuilder: (child, a) => FadeTransition(
+                  opacity: a,
+                  child: ScaleTransition(
+                    scale: Tween(begin: 0.7, end: 1.0).animate(a),
+                    child: child,
+                  ),
+                ),
+                child: Icon(
+                  tick
+                      ? Ic.check
+                      : isPlaying
+                      ? Ic.audioLines
+                      : Ic.play,
+                  key: ValueKey(
+                    tick
+                        ? 'check'
+                        : isPlaying
+                        ? 'lines'
+                        : 'play',
+                  ),
+                  size: 44,
+                  color: TC.contrastOn(tint),
+                ),
+              ),
             ),
           ),
         ],
@@ -273,147 +340,70 @@ class _ListenDiscState extends State<ListenDisc> with TickerProviderStateMixin {
   }
 }
 
-/// Eight small sparks, sun and green, flying out of the ring and fading.
-/// The tinted liquid-glass orb at the centre: lit from the top left, a
-/// soft coloured shadow under it, a specular highlight and a faint
-/// iridescent rim. The glyph is white on a deep tint, ink on a light one.
-class _GlassOrb extends StatelessWidget {
-  const _GlassOrb({required this.tint, required this.icon});
-  final Color tint;
-  final IconData icon;
+/// The rings around the disc: while playing, three rings a third of a
+/// cycle apart grow from the disc edge to 1.72× and fade; before the first
+/// listen, one filled halo swells to 1.22× and fades, then rests.
+class _EchoPainter extends CustomPainter {
+  _EchoPainter({
+    required this.color,
+    required this.coreRadius,
+    this.echo,
+    this.breath,
+  });
+  final Color color;
+  final double coreRadius;
+  final double? echo;
+  final double? breath;
 
-  static const _d = 100.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final light = tint.computeLuminance() > 0.45;
-    return SizedBox.square(
-      dimension: _d,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(
-                center: const Alignment(-0.35, -0.5),
-                radius: 0.95,
-                colors: [
-                  Color.lerp(tint, Colors.white, 0.6)!,
-                  Color.lerp(tint, Colors.white, 0.12)!,
-                  Color.lerp(tint, Colors.black, 0.18)!,
-                ],
-                stops: const [0, 0.5, 1],
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: tint.withValues(alpha: 0.45),
-                  offset: const Offset(0, 9),
-                  blurRadius: 18,
-                  spreadRadius: -3,
-                ),
-              ],
-            ),
-            child: const SizedBox.expand(),
-          ),
-          const IgnorePointer(
-            child: CustomPaint(
-              size: Size.square(_d),
-              painter: _GlassPainter(rim: false),
-            ),
-          ),
-          Icon(
-            icon,
-            size: 42,
-            color: TC.contrastOn(tint),
-            shadows: light
-                ? null
-                : [
-                    Shadow(
-                      color: Colors.black.withValues(alpha: 0.25),
-                      offset: const Offset(0, 1.5),
-                      blurRadius: 3,
-                    ),
-                  ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Light on glass: a specular highlight at the top left, a small caustic
-/// at the bottom right and, on the orb, a thin iridescent rim. Pure
-/// drawing; its colours are light, not palette tokens.
-class _GlassPainter extends CustomPainter {
-  const _GlassPainter({required this.rim});
-
-  /// The outer bubble: a wider, fainter highlight and no rainbow.
-  final bool rim;
+  /// Strong ease-out, as the web mock's cubic-bezier(.23, 1, .32, 1).
+  static const _out = Cubic(0.23, 1, 0.32, 1);
 
   @override
   void paint(Canvas canvas, Size size) {
-    final r = size.width / 2;
-    final c = Offset(r, r);
-    // Specular highlight: a tilted soft ellipse.
-    canvas.save();
-    canvas.translate(c.dx - r * 0.32, c.dy - r * 0.5);
-    canvas.rotate(-0.5);
-    final hl = Rect.fromCenter(
-      center: Offset.zero,
-      width: r * (rim ? 0.9 : 0.78),
-      height: r * (rim ? 0.36 : 0.34),
-    );
-    canvas.drawOval(
-      hl,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Colors.white.withValues(alpha: rim ? 0.75 : 0.85),
-            Colors.white.withValues(alpha: 0),
-          ],
-        ).createShader(hl),
-    );
-    canvas.restore();
-    // Caustic: light gathering at the bottom right inside the glass.
-    canvas.drawArc(
-      Rect.fromCircle(center: c, radius: r * 0.78),
-      0.25,
-      1.0,
-      false,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeWidth = r * 0.07
-        ..color = Colors.white.withValues(alpha: rim ? 0.35 : 0.4),
-    );
-    if (!rim) {
-      // A thin rainbow edge, as on a soap bubble.
+    final c = size.center(Offset.zero);
+    final e = echo;
+    if (e != null) {
+      for (var k = 0; k < 3; k++) {
+        final t = (e + k / 3) % 1;
+        final grow = _out.transform(t);
+        final r = coreRadius * (1 + 0.72 * grow);
+        final a = 0.55 * (1 - t);
+        canvas
+          ..drawCircle(
+            c,
+            r,
+            Paint()..color = color.withValues(alpha: 0.08 * (1 - t)),
+          )
+          ..drawCircle(
+            c,
+            r,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 2
+              ..color = color.withValues(alpha: a),
+          );
+      }
+    }
+    final b = breath;
+    if (b != null) {
+      // 0 → 0.5: swell and fade out; 0.5 → 1: come back in, unseen.
+      final swell = math.sin(b * math.pi);
+      final out = b < 0.5 ? b * 2 : 0.0;
+      final r = coreRadius * (1 + 0.22 * swell);
       canvas.drawCircle(
         c,
-        r - 1,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.6
-          ..shader = SweepGradient(
-            colors: [
-              Colors.white.withValues(alpha: 0.7),
-              const Color(0x66FF9ED8),
-              const Color(0x6699E8FF),
-              const Color(0x66C8FF9E),
-              Colors.white.withValues(alpha: 0.7),
-            ],
-          ).createShader(Rect.fromCircle(center: c, radius: r)),
+        r,
+        Paint()..color = color.withValues(alpha: 0.18 * (1 - out) * swell),
       );
     }
   }
 
   @override
-  bool shouldRepaint(_GlassPainter old) => old.rim != rim;
+  bool shouldRepaint(_EchoPainter old) =>
+      old.echo != echo || old.breath != breath || old.color != color;
 }
 
+/// Eight small sparks, sun and green, flying out of the ring and fading.
 class _SparkPainter extends CustomPainter {
   _SparkPainter(this.t);
   final double t;

@@ -8,17 +8,22 @@ import '../../application/result_history.dart';
 import '../../domain/audio/audio_capture.dart';
 import '../../domain/lang.dart';
 import '../../domain/models/exercise_result.dart';
+import '../../domain/perception/melodic_contour.dart';
+import '../app/scope.dart';
 import '../quiz/listen_disc.dart';
 import '../ui/kit.dart';
+import 'contour_glyph.dart';
 
-/// One answer button: its words and icon.
-typedef ListenOption = ({String label, IconData icon});
+/// One answer button: its words and icon. A melody answer also carries its
+/// [shape], drawn in place of the icon.
+typedef ListenOption = ({String label, IconData icon, ContourShape? shape});
 
 /// One unscored example in the "listen first" panel: what it shows and
 /// the sound. Never counted and never part of the result.
 typedef ListenExample = ({
   String label,
   IconData icon,
+  ContourShape? shape,
   List<int> Function() wav,
 });
 
@@ -81,6 +86,17 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
 
   /// Drives the listen disc's ring (a counted listen or an extra one).
   final _playing = ValueNotifier<bool>(false);
+
+  /// The "Otomatik çal" tick, kept in the store when there is one.
+  late bool _autoPlay =
+      TrainerScope.maybeRead(context)?.store.listenAutoPlay ?? false;
+
+  void _setAutoPlay(bool value) {
+    setState(() => _autoPlay = value);
+    TrainerScope.maybeRead(context)?.store
+      ?..listenAutoPlay = value
+      ..save();
+  }
 
   void _syncPlaying() =>
       _playing.value = c.phase == ListenChoicePhase.playing || c.extraPlaying;
@@ -280,11 +296,15 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
                   label: c.index == c.round.length - 1
                       ? tr('Sonucu gör', 'See the result')
                       : tr('Sonraki', 'Next'),
-                  onPressed: c.next,
+                  onPressed: () => c.next(autoPlay: _autoPlay),
                 )
               : null,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 4),
+        Center(
+          child: _AutoPlayTick(value: _autoPlay, onChanged: _setAutoPlay),
+        ),
+        const SizedBox(height: 4),
         // Honest, but out of the way: a footnote, not a badge on every
         // question (UX benchmark 2026-12-02).
         Text(
@@ -396,6 +416,54 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
   }
 }
 
+/// Small tick under "Sonraki": whether it also starts the next sound.
+class _AutoPlayTick extends StatelessWidget {
+  const _AutoPlayTick({required this.value, required this.onChanged});
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Semantics(
+      checked: value,
+      child: InkWell(
+        key: const Key('listen_autoplay'),
+        borderRadius: BorderRadius.circular(12),
+        onTap: () {
+          tapHaptic(context);
+          onChanged(!value);
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  value ? Ic.circleCheck : Ic.circle,
+                  size: MediaQuery.textScalerOf(context).scale(20),
+                  color: value ? TC.primary : TC.muted,
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    tr('Otomatik çal', 'Auto-play'),
+                    style: TT.small.copyWith(
+                      color: value ? TC.ink : TC.body,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 /// "Önce dinle": one small pill per answer that plays an example of it.
 class _Examples extends StatelessWidget {
   const _Examples({
@@ -429,11 +497,13 @@ class _Examples extends StatelessWidget {
             ActionChip(
               key: Key('listen_example_$i'),
               onPressed: busy ? null : () => onPlay(e),
-              avatar: Icon(
-                e.icon,
-                size: MediaQuery.textScalerOf(context).scale(16),
-                color: TC.primary,
-              ),
+              avatar: e.shape == null
+                  ? Icon(
+                      e.icon,
+                      size: MediaQuery.textScalerOf(context).scale(16),
+                      color: TC.primary,
+                    )
+                  : ContourGlyph(e.shape!, color: TC.primary, size: 13),
               label: Text(e.label),
               labelStyle: TextStyle(color: TC.ink, fontWeight: FontWeight.w600),
               backgroundColor: TC.card,
@@ -541,15 +611,24 @@ class _AnswerTile extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
-                    state == _Opt.correct
-                        ? Ic.circleCheck
-                        : state == _Opt.wrong
-                        ? Ic.circleX
-                        : option.icon,
-                    color: ink,
-                    size: scale.scale(30),
-                  ),
+                  if (option.shape != null &&
+                      state != _Opt.correct &&
+                      state != _Opt.wrong)
+                    ContourGlyph(
+                      option.shape!,
+                      color: ink,
+                      size: scale.scale(30),
+                    )
+                  else
+                    Icon(
+                      state == _Opt.correct
+                          ? Ic.circleCheck
+                          : state == _Opt.wrong
+                          ? Ic.circleX
+                          : option.icon,
+                      color: ink,
+                      size: scale.scale(30),
+                    ),
                   const SizedBox(height: 8),
                   Text(
                     option.label,

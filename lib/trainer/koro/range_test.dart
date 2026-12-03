@@ -247,6 +247,13 @@ class _RangeTestScreenState extends State<RangeTestScreen>
 
   /// Live display trace of the current take (MIDI, null = unpitched).
   final List<double?> _trace = [];
+
+  /// The newest live estimate and a count of all estimates this take. The
+  /// marker follows these, not [_trace]: the trace stops at
+  /// [rangeTracePoints], and a full trace once froze the marker and let it
+  /// fade while the singer was still holding the note.
+  double? _livePitch;
+  int _pitchSerial = 0;
   late final AnimationController _flash;
 
   @override
@@ -301,8 +308,12 @@ class _RangeTestScreenState extends State<RangeTestScreen>
     if (probe is LivePitchProbe) {
       _pitches ??= (probe as LivePitchProbe).livePitchHz.listen((hz) {
         if (!mounted || _stage != _Stage.listening) return;
-        if (_trace.length >= rangeTracePoints) return;
-        setState(() => _trace.add(hz == null ? null : hzToMidi(hz)));
+        final midi = hz == null ? null : hzToMidi(hz);
+        setState(() {
+          _livePitch = midi;
+          _pitchSerial++;
+          if (_trace.length < rangeTracePoints) _trace.add(midi);
+        });
       });
     }
     // "Başla" starts at once (user decision 2026-11-22): no second page
@@ -368,6 +379,7 @@ class _RangeTestScreenState extends State<RangeTestScreen>
       }
       setState(() {
         _trace.clear();
+        _livePitch = null;
         _stage = _Stage.listening;
       });
       final take = await _take(targetMidi: _ladder!.currentMidi);
@@ -579,7 +591,8 @@ class _RangeTestScreenState extends State<RangeTestScreen>
           last: _last,
           failure: _failure,
           level: _level,
-          trace: _trace,
+          livePitch: _livePitch,
+          pitchSerial: _pitchSerial,
           flash: _flash,
           notation: notation,
           onSkip: _stage == _Stage.playing || _stage == _Stage.listening
@@ -1070,7 +1083,8 @@ class _LadderView extends StatelessWidget {
     required this.last,
     required this.failure,
     required this.level,
-    required this.trace,
+    required this.livePitch,
+    required this.pitchSerial,
     required this.flash,
     required this.notation,
     required this.onSkip,
@@ -1081,7 +1095,8 @@ class _LadderView extends StatelessWidget {
   final RangeAttempt? last;
   final String? failure;
   final double level;
-  final List<double?> trace;
+  final double? livePitch;
+  final int pitchSerial;
   final Animation<double> flash;
   final NoteNotation notation;
   final VoidCallback? onSkip;
@@ -1174,41 +1189,48 @@ class _LadderView extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 10),
+                    // One slot as tall as the singer's cue, so "Listen",
+                    // the cue and the verdict swap without moving the page.
                     Semantics(
                       liveRegion: true,
-                      child: AnimatedSwitcher(
-                        duration: ResoniaMotion.medium,
-                        transitionBuilder: (child, a) => FadeTransition(
-                          opacity: a,
-                          child: ScaleTransition(
-                            scale: Tween(begin: 0.92, end: 1.0).animate(a),
-                            child: child,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 84),
+                        child: Center(
+                          child: AnimatedSwitcher(
+                            duration: ResoniaMotion.medium,
+                            transitionBuilder: (child, a) => FadeTransition(
+                              opacity: a,
+                              child: ScaleTransition(
+                                scale: Tween(begin: 0.92, end: 1.0).animate(a),
+                                child: child,
+                              ),
+                            ),
+                            child: stage == _Stage.listening
+                                ? _TurnCue(
+                                    key: const ValueKey('cue'),
+                                    note: PitchClass.midiName(
+                                      ladder.currentMidi,
+                                      notation,
+                                    ),
+                                  )
+                                : Row(
+                                    key: ValueKey(title),
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(icon, size: 22, color: TC.ink),
+                                      const SizedBox(width: 8),
+                                      Flexible(
+                                        child: Text(
+                                          title,
+                                          key: const Key('range_title'),
+                                          textAlign: TextAlign.center,
+                                          style: TT.h3,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                           ),
                         ),
-                        child: stage == _Stage.listening
-                            ? _TurnCue(
-                                key: const ValueKey('cue'),
-                                note: PitchClass.midiName(
-                                  ladder.currentMidi,
-                                  notation,
-                                ),
-                              )
-                            : Row(
-                                key: ValueKey(title),
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(icon, size: 22, color: TC.ink),
-                                  const SizedBox(width: 8),
-                                  Flexible(
-                                    child: Text(
-                                      title,
-                                      key: const Key('range_title'),
-                                      textAlign: TextAlign.center,
-                                      style: TT.h3,
-                                    ),
-                                  ),
-                                ],
-                              ),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -1230,21 +1252,21 @@ class _LadderView extends StatelessWidget {
                               target: judged,
                               notation: notation,
                               pitchMidi: stage == _Stage.listening
-                                  ? trace.lastOrNull
+                                  ? livePitch
                                   : null,
-                              pitchSerial: trace.length,
+                              pitchSerial: pitchSerial,
                               holdSeconds: _takeLength.inMilliseconds / 1000,
                               levelDb: level,
                               listening: stage == _Stage.listening,
                               reference: stage == _Stage.playing,
                               flash: shown,
-                              height: 230 + 110 * sing,
+                              height: 230 + 62 * sing,
                             ),
                             const SizedBox(height: 14),
                             // Chain and timer share one slot, so the screen
                             // never jumps between the two.
                             SizedBox(
-                              height: 106 * (1 - sing) + 44 * sing,
+                              height: 106 - 62 * sing,
                               child: Stack(
                                 clipBehavior: Clip.none,
                                 alignment: Alignment.topCenter,

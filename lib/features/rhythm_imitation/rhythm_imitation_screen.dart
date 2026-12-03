@@ -36,7 +36,17 @@ class RhythmImitationScreen extends StatefulWidget {
     this.title,
     this.passPercent,
     this.onLevelPassed,
+    this.packageStep = false,
+    this.inCheck = false,
   });
+
+  /// One step of a learning package: a finished step offers "Devam et"
+  /// (pops true) instead of the free-practice ways on.
+  final bool packageStep;
+
+  /// A part of a level check: the first valid round counts, so after one
+  /// there is nothing to retry.
+  final bool inCheck;
 
   /// Ladder mode when set (see [RhythmImitationController.ladderPassPercent]):
   /// the 4–16 beat ladder, one passing attempt opens the next level.
@@ -153,6 +163,18 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
         final index = patterns.indexOf(c.pattern);
         final protocol = c.pattern.exercise.protocol;
         final o = c.outcome;
+        // The package page is over once a round counts: any valid one in a
+        // check, a clean one in practice.
+        final stepDone =
+            widget.packageStep &&
+            finished &&
+            o != null &&
+            !c.isGuided &&
+            !c.historyFailed &&
+            (widget.inCheck ? o.isMeasured : _clean(o));
+        // A history still writing must finish before the page closes, or the
+        // package would not see the round.
+        final saved = widget.history == null || c.recordOutcome != null;
         return Scaffold(
           backgroundColor: TC.canvas,
           body: SafeArea(
@@ -355,7 +377,31 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
                 if (o != null && finished)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
-                    child: c.isGuided
+                    child: stepDone
+                        ? Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              BigButton(
+                                key: const Key('rhythm_step_done'),
+                                onPressed: saved
+                                    ? () => Navigator.of(context).pop(true)
+                                    : null,
+                                icon: Ic.arrowRight,
+                                label: tr('Devam et', 'Continue'),
+                              ),
+                              if (!widget.inCheck)
+                                TextLink(
+                                  tr(
+                                    'Tekrar dinle ve dene',
+                                    'Listen and try again',
+                                  ),
+                                  key: const Key('rhythm_retry'),
+                                  onTap: c.retry,
+                                ),
+                            ],
+                          )
+                        : c.isGuided
                         ? _GuidedActions(controller: c)
                         : c.passed && c.followingPattern != null
                         ? BigButton(
@@ -367,7 +413,8 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
                               'Next level: ${c.followingPattern!.title}',
                             ),
                           )
-                        : c.nextStep != null &&
+                        : !widget.packageStep &&
+                              c.nextStep != null &&
                               nextStepText(c.nextStep!).$3.isNotEmpty
                         ? BigButton(
                             key: const Key('rhythm_apply_next'),
@@ -485,7 +532,8 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
     RhythmImitationController c,
     RhythmImitationOutcome o,
   ) => [
-    if (c.nextStep != null) ...[
+    // Inside a package the package decides what comes next.
+    if (!widget.packageStep && c.nextStep != null) ...[
       const SizedBox(height: 10),
       _NextStepCard(controller: c),
     ],
@@ -502,7 +550,7 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
       ),
     ],
     // The other ways on, one quiet list instead of stacked buttons/links.
-    if (c.suggestedGuidedSegment != null ||
+    if ((!widget.inCheck && c.suggestedGuidedSegment != null) ||
         (c.nextStep == null && c.followingPattern != null) ||
         o.isMeasured) ...[
       const SizedBox(height: 10),
@@ -512,7 +560,7 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: _divided([
-            if (c.suggestedGuidedSegment != null)
+            if (!widget.inCheck && c.suggestedGuidedSegment != null)
               _OptionRow(
                 key: const Key('rhythm_start_guided'),
                 icon: Ic.crosshair,
@@ -529,7 +577,7 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
                 ),
                 onTap: c.advancePattern,
               ),
-            if (c.suggestedGuidedSegment != null)
+            if (!widget.inCheck && c.suggestedGuidedSegment != null)
               _OptionRow(
                 key: const Key('rhythm_concept_review'),
                 icon: Ic.bookOpen,

@@ -87,8 +87,18 @@ için yetmez ve öyle sunulmaz.
   yönergeyle yaptırır) — kuralın kabul oranı.
 - Veri sayfası (CSV, `clap_trials.csv`): `trialId, subjectGroup, device, route,
   room, distanceCm, rhythmId, instructed (normal|shifted150|missing|extra),
-  detectedOnsetsMs (| ile ayrılmış), spanRatio, passedByRule`. Bu sayfa için
-  analiz betiği bu görevde **yazılmadı**.
+  detectedOnsetsMs (| ile ayrılmış), spanRatio, passedByRule`. Yerel
+  betik: `dart tool/benchmark/clap_pilot_analysis.dart < clap_trials.csv`.
+  Başlıkta yalnız alan adları kullanılır. Kod alanları tırnaksız ASCII,
+  mesafe 30/60/100, sonuç `true` veya `false`, onset'ler artan tam
+  milisaniyeler; tempo oranı ölçülmediyse boş kalır. Betik günlüğü
+  betimler; yanlış tetiklemeler ayrı kontrol günlüğüdür.
+- Kontrol günlüğü: `eventId,device,route,room,stimulus,detectedOnsetsMs`.
+  Uyaran kodları `speech`, `cough`, `tableTap`, `footstep`.
+  Bir satır tek izole olayı temsil eder; algılama olmadıysa `none`,
+  olduysa artan tam ms değerleri `|` ile ayrılır. Boş alan ölçülmüş
+  sıfır sayılmaz. Yerel komut:
+  `dart tool/benchmark/clap_pilot_analysis.dart --controls < clap_controls.csv`.
 
 ### c) Aralık testi
 
@@ -97,9 +107,13 @@ için yetmez ve öyle sunulmaz.
 - Öğretmen etiketli "gerçek aralık": eğitimci aynı kişiyi piyanoyla çıkarıp
   rahat alt/üst sınırını yarım ses olarak yazar (`teacherLowMidi`,
   `teacherHighMidi`).
-- Veri sayfası (CSV, `range_trials.csv`): `subjectGroup, device, run (1|2),
-  measuredLowMidi, measuredHighMidi, points, accuracy, firstTry,
-  teacherLowMidi, teacherHighMidi`. Analiz betiği yazılmadı.
+- Veri sayfası (CSV, `range_trials.csv`): `subjectGroup,device,run,recordedAtUtc,measuredLowMidi,measuredHighMidi,scoreModel,points,accuracy,firstTry,teacherLowMidi,teacherHighMidi`.
+  `run` 1 veya 2; zaman UTC (ör. `2026-12-03T06:00:00.000Z`). Kimlikler
+  tırnaksız ASCII kod, MIDI ve puanlar tam sayı; doğruluk oranları 0–100.
+  Puan yoksa model ve üç puan alanı boş, eğitimci ölçümü yoksa iki sınır
+  alanı da boş. Yerel betik:
+  `dart tool/benchmark/range_pilot_analysis.dart < range_trials.csv`.
+  Beyan edilen cihaz kodu fiziksel cihaz kimliğini doğrulamaz.
 
 ### d) Tekrar kartı (4 hafta)
 
@@ -111,9 +125,18 @@ için yetmez ve öyle sunulmaz.
   denemeleri (`gateAttempts`) ve "pekişti" oranı.
 - HLR katsayı kalibrasyonu (×2/÷2, 0,5–60 gün, `reviewTarget`) bu veriyle
   **değerlendirilir**; değişiklik §7'ye göre karar ister.
-- Veri sayfası: uygulama dışa aktarma biçimi **henüz yok** (kod işi: izinli
-  yerel günlük dışa aktarma); o güne kadar bu bölüm toplanamaz. Bu bir açık
-  eksiktir.
+- Yerel veri sözleşmesi: `ReviewPilotLog` JSON v1, katılımcı kodunu,
+  bellek modeli sürümünü ve izin anına göre geçen süreyi taşır. İlk görülme,
+  ilk deneme doğruluğu ve önceki/sonraki yarı ömür, kapı denemesi ayrı
+  olaylardır. Daha önce görülmüş kartın ilk görülme zamanı uydurulmaz.
+  Dışa aktarma ayrı onay ister; önceden dışa aktarılmış kopya geri alınamaz.
+  Testli yerel disk adaptörü, dört haftalık pencereyi oturumlar arasında
+  korumak için mutlak izin anını yalnız iç dosyada tutar; dışa aktarıma
+  eklemez. İzin geri çekilince ana ve geçici dosyaları kaldırır.
+- **Açık:** Adaptör uygulamaya bağlı değil. Yedeklemeye girmeyen özel cihaz
+  dizini, izin ekranı, olay bağlantıları, uygulamadaki veri silme ve dışa
+  aktarma akışı gerekli. Şu an pilot verisi toplanmıyor; en az 8 izinli
+  katılımcıyla dört hafta hâlâ gerekli.
 
 ## 4. Başarı ölçütleri (önceden kayıtlı) ve dondurma
 
@@ -223,7 +246,7 @@ açar.
 | Ölçüt dondurma (§4) | **Kullanıcı + eğitimci** | yapılmadı |
 | Manifest ve meta doldurma (şablonlar) | Yönetici | şablonlar hazır |
 | `pilot_analysis.dart` çalıştırma | Geliştirici | araç hazır, veri yok |
-| Alkış/aralık/kart analiz betikleri, dışa aktarma | Geliştirici | **yazılmadı** |
+| Alkış/aralık/kart analiz betikleri, dışa aktarma | Geliştirici | Alkış deneme günlüğü betiği hazır; yanlış tetikleme/aralık/kart ve dışa aktarma açık |
 | Telefon CPU/frame süresi ölçümü | Geliştirici + cihazlar | yapılmadı |
 
 Ön inceleme (yalnız manifest ve etiket dosyaları):

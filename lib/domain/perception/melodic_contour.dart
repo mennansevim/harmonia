@@ -110,10 +110,14 @@ class ContourRound {
 
   /// Each offered shape the same number of times, in seeded random order,
   /// so always answering one shape scores at chance.
-  factory ContourRound.generate(ContourLevel level, math.Random rng) {
+  factory ContourRound.generate(
+    ContourLevel level,
+    math.Random rng, {
+    int count = itemCount,
+  }) {
     const bases = [220.0, 246.94, 261.63, 293.66, 329.63];
     final shapes = [
-      for (var i = 0; i < itemCount; i++) level.shapes[i % level.shapes.length],
+      for (var i = 0; i < count; i++) level.shapes[i % level.shapes.length],
     ]..shuffle(rng);
     return ContourRound._(level, [
       for (final shape in shapes)

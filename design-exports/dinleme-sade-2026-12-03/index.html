@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vocalart — Dinleme ekranı, Apple sadeliğinde 10 düzen</title>
+<style>
+:root{
+  --bg:#F2F4F8;--cell:#FFFFFF;--ink:#0F1A33;--sec:#5F6B82;--ter:#9AA3B5;--sep:rgba(60,72,100,.14);--fill:rgba(60,72,100,.08);
+  --tint:#2458BB;--tintSoft:rgba(36,88,187,.10);--green:#1F7A4E;--island:#0A0F1C;
+  --page:#E4E9F1;--eo:cubic-bezier(.23,1,.32,1);--spring:cubic-bezier(.32,.72,0,1);
+}
+:root[data-theme="dark"]{
+  --bg:#000000;--cell:#1C1C1F;--ink:#F4F6FB;--sec:#A3ABBC;--ter:#6C7385;--sep:rgba(255,255,255,.12);--fill:rgba(255,255,255,.09);
+  --tint:#5B8EF0;--tintSoft:rgba(91,142,240,.16);--green:#3FAE78;--island:#000;
+  --page:#0B0F18;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font-family:-apple-system,"SF Pro Text",Inter,"Segoe UI",sans-serif;line-height:1.4;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1480px;margin:0 auto;padding:28px 20px 60px}
+header.top{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-end;margin-bottom:26px}
+h1{font-size:28px;letter-spacing:-.5px;margin:0}
+.lead{max-width:820px;color:var(--sec);font-size:14px;margin:6px 0 0}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.tools button,.tools a{border:1px solid var(--sep);background:var(--cell);color:var(--ink);border-radius:20px;padding:7px 14px;font:inherit;font-size:13px;cursor:pointer;text-decoration:none}
+.tools .on{background:var(--ink);color:var(--cell)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:34px 20px}
+.item{display:flex;flex-direction:column;align-items:center;gap:12px}
+.meta{width:340px}
+.meta h3{margin:0;font-size:16px;display:flex;gap:8px;align-items:baseline}
+.meta h3 span{color:var(--ter);font-size:12px}
+.meta .kind{display:inline-block;margin:5px 0;font-size:11px;font-weight:700;padding:3px 8px;border-radius:10px;background:var(--tintSoft);color:var(--tint)}
+.meta p{margin:4px 0 0;font-size:13px;color:var(--sec)}
+.meta p.plus{color:var(--ink)}
+
+/* phone */
+.ph{--p:0;position:relative;width:340px;height:728px;border-radius:46px;border:9px solid #0B1426;background:var(--bg);overflow:hidden;display:flex;flex-direction:column;padding:10px 18px 16px;box-shadow:0 26px 50px rgba(8,19,42,.22)}
+.sb{display:flex;justify-content:space-between;font-size:12.5px;font-weight:600;padding:3px 12px 0;height:24px;position:relative;z-index:3}
+.nav{display:flex;align-items:center;justify-content:space-between;height:40px;margin-top:6px}
+.nav .back{color:var(--tint);font-size:16px;display:flex;align-items:center;gap:2px}
+.nav .back svg{width:20px;height:20px}
+.nav .mid{font-size:14px;font-weight:600}
+.nav .r{width:44px;text-align:right;color:var(--sec);font-size:14px;font-variant-numeric:tabular-nums}
+.hair{height:3px;border-radius:2px;background:var(--fill);margin:4px 0 0;position:relative;overflow:hidden}
+.hair::after{content:"";position:absolute;inset:0 75% 0 0;background:var(--tint);border-radius:2px}
+.eyebrow{font-size:12px;font-weight:600;color:var(--sec);text-transform:uppercase;letter-spacing:.4px;margin:18px 0 2px}
+.title{font-size:27px;font-weight:700;letter-spacing:-.6px;line-height:1.15;margin:0}
+.grow{flex:1}
+.center{display:flex;flex-direction:column;align-items:center;justify-content:center}
+[data-listen]{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform 140ms var(--eo),opacity 140ms ease}
+[data-listen]:active{transform:scale(.96)}
+
+/* options: iOS cells */
+.o4{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opt{background:var(--cell);border-radius:14px;height:74px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:12.5px;font-weight:500;color:var(--ink);cursor:pointer;position:relative;transition:transform 140ms var(--eo),box-shadow 160ms ease}
+.opt:active{transform:scale(.97)}
+.opt svg{width:24px;height:24px;fill:none;stroke:var(--tint);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.opt.sel{box-shadow:inset 0 0 0 2px var(--tint)}
+.grp{background:var(--cell);border-radius:14px;overflow:hidden}
+.grp .row{display:flex;align-items:center;gap:12px;height:48px;padding:0 14px;position:relative;font-size:15px;cursor:pointer}
+.grp .row+.row::before{content:"";position:absolute;left:50px;right:0;top:0;height:.5px;background:var(--sep)}
+.grp .row svg.a{width:22px;height:22px;fill:none;stroke:var(--tint);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.grp .row .ck{margin-left:auto;color:var(--tint);opacity:0;font-weight:700}
+.grp .row.sel .ck{opacity:1}
+.grp .row .trail{margin-left:auto;color:var(--sec);font-size:14px;font-variant-numeric:tabular-nums}
+.hdr{font-size:12.5px;color:var(--sec);text-transform:uppercase;letter-spacing:.3px;margin:18px 14px 6px}
+.ftr{font-size:12.5px;color:var(--sec);margin:6px 14px 0}
+.btn{height:50px;border-radius:14px;background:var(--tint);color:#fff;border:0;font:inherit;font-weight:600;font-size:16px;width:100%;margin-top:12px;transition:opacity 160ms ease}
+.btn:disabled{opacity:.35}
+
+/* shared glyphs */
+.wave{display:inline-flex;align-items:center;gap:var(--g,3px);height:var(--h,24px)}
+.wave i{display:block;width:var(--w,3px);border-radius:3px;background:currentColor;height:var(--bh)}
+.wave i:nth-child(1){--bh:35%}.wave i:nth-child(2){--bh:70%}.wave i:nth-child(3){--bh:100%}.wave i:nth-child(4){--bh:60%}.wave i:nth-child(5){--bh:30%}
+/* SF "variable color" style: bars light up in turn */
+.ph[data-state="playing"] .wave.vc i{animation:vc 1100ms ease-in-out infinite}
+.wave.vc i:nth-child(2){animation-delay:120ms!important}.wave.vc i:nth-child(3){animation-delay:240ms!important}.wave.vc i:nth-child(4){animation-delay:360ms!important}.wave.vc i:nth-child(5){animation-delay:480ms!important}
+@keyframes vc{0%,100%{opacity:.3}40%{opacity:1}}
+/* bounce style: bars move */
+.ph[data-state="playing"] .wave.bn i{animation:bn 900ms ease-in-out infinite alternate}
+.wave.bn i:nth-child(2){animation-delay:-300ms!important}.wave.bn i:nth-child(3){animation-delay:-600ms!important}.wave.bn i:nth-child(4){animation-delay:-150ms!important}.wave.bn i:nth-child(5){animation-delay:-450ms!important}
+@keyframes bn{from{transform:scaleY(.4)}to{transform:scaleY(1)}}
+.dots::after{content:"";display:inline-block;width:1.1em;text-align:left}
+.ph[data-state="playing"] .dots::after{animation:dots 1200ms steps(4) infinite}
+@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+.ring{position:absolute;inset:0;overflow:visible}
+.ring .t{fill:none;stroke:var(--fill)}
+.ring .p{fill:none;stroke:var(--tint);stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:calc(100 - var(--p)*100);opacity:0;transition:opacity 160ms ease}
+.ph[data-state="playing"] .ring .p{opacity:1}
+.swap{position:relative;display:grid;place-items:center}
+.swap>*{grid-area:1/1;transition:opacity 180ms ease,transform 220ms var(--eo),filter 180ms ease}
+.swap .on-play{opacity:0;transform:scale(.8);filter:blur(2px)}
+.ph[data-state="playing"] .swap .on-play{opacity:1;transform:none;filter:none}
+.ph[data-state="playing"] .swap .on-idle{opacity:0;transform:scale(.8);filter:blur(2px)}
+
+/* 01 waveform glyph only */
+.d1 .zone{height:200px;gap:10px;color:var(--tint)}
+.d1 .zone .wave{--h:56px;--w:6px;--g:6px}
+.d1 .zone b{font-size:15px;font-weight:600}
+.d1 .zone small{font-size:13px;color:var(--sec);font-variant-numeric:tabular-nums}
+
+/* 02 ring + spinner arc */
+.d2 .r2{position:relative;width:150px;height:150px;margin:28px auto 6px;display:grid;place-items:center;color:var(--tint)}
+.d2 .r2 .base{position:absolute;inset:0;border-radius:50%;border:2px solid var(--fill)}
+.d2 .r2 .comet{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 70%,var(--tint) 100%);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2.5px));mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2.5px));opacity:0;transition:opacity 200ms ease}
+.ph[data-state="playing"] .d2 .comet{opacity:1;animation:rot 1100ms linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+.d2 .r2 svg.sp{width:46px;height:46px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ph[data-state="playing"] .d2 .w1{animation:wv 900ms ease-in-out infinite}
+.ph[data-state="playing"] .d2 .w2{animation:wv 900ms ease-in-out 200ms infinite}
+@keyframes wv{0%,100%{opacity:.25}50%{opacity:1}}
+.d2 .lbl{text-align:center;font-size:14px;color:var(--sec);font-weight:500}
+
+/* 03 tinted capsule */
+.d3 .cap{margin:0 auto;height:50px;min-width:150px;padding:0 24px;border-radius:25px;background:var(--tintSoft);color:var(--tint);display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:17px}
+.d3 .cap .swap{width:20px;height:20px}
+.d3 .cap svg{width:16px;height:16px;fill:currentColor}
+.d3 .cap .wave{--h:16px;--w:2.5px;--g:2px}
+.d3 .meta3{text-align:center;font-size:13px;color:var(--sec);margin-top:10px;font-variant-numeric:tabular-nums}
+
+/* 04 island */
+.d4 .island{position:absolute;left:50%;top:12px;transform:translateX(-50%);width:120px;height:34px;border-radius:20px;background:var(--island);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 12px;z-index:4;transition:width 420ms var(--spring),height 420ms var(--spring),border-radius 420ms var(--spring);overflow:hidden}
+.ph[data-state="playing"] .d4 .island{width:290px;height:58px;border-radius:29px}
+.d4 .island .in{display:flex;align-items:center;gap:10px;width:100%;opacity:0;transition:opacity 200ms ease 120ms;white-space:nowrap}
+.ph[data-state="playing"] .d4 .island .in{opacity:1}
+.d4 .island .art{width:34px;height:34px;border-radius:9px;background:var(--tint);display:grid;place-items:center;flex:none}
+.d4 .island .art svg{width:18px;height:18px;stroke:#fff;fill:none;stroke-width:2}
+.d4 .island .tx{flex:1;line-height:1.2}
+.d4 .island .tx b{font-size:13.5px;display:block}
+.d4 .island .tx span{font-size:11px;opacity:.6;font-variant-numeric:tabular-nums}
+.d4 .island .wave{--h:18px;--w:3px;--g:2.5px;color:#7FA6F2}
+.d4 .tap{margin:0 auto;display:flex;align-items:center;gap:10px;background:var(--cell);border-radius:16px;padding:14px 18px;font-size:15px;font-weight:600}
+.d4 .tap svg{width:22px;height:22px;fill:none;stroke:var(--tint);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.d4 .tap span small{display:block;font-size:12px;font-weight:400;color:var(--sec)}
+
+/* 05 activity ring */
+.d5 .ar{position:relative;width:170px;height:170px;margin:18px auto 8px;display:grid;place-items:center}
+.d5 .ar .ring .t{stroke:var(--tintSoft)}
+.d5 .ar .ring .p{opacity:1}
+.d5 .ar strong{font-size:40px;font-weight:600;letter-spacing:-1px;font-variant-numeric:tabular-nums;line-height:1}
+.d5 .ar small{font-size:12.5px;color:var(--sec);font-weight:500;margin-top:4px}
+
+/* 06 grouped list */
+.d6 .row.play b{font-weight:400}
+.d6 .row.play .trail{color:var(--tint);font-weight:600}
+.d6 .sw{margin-left:auto;width:51px;height:31px;border-radius:16px;background:var(--fill);position:relative;transition:background-color 200ms ease}
+.d6 .sw::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.2);transition:transform 220ms var(--spring)}
+.d6 .sw.on{background:#34C759}.d6 .sw.on::after{transform:translateX(20px)}
+.d6 .row .ico{width:28px;height:28px;border-radius:7px;background:var(--tint);display:grid;place-items:center;color:#fff;flex:none}
+.d6 .row .ico.gr{background:#8E8E93}
+.d6 .row .ico svg{width:16px;height:16px}
+.d6 .pbar{position:absolute;left:0;bottom:0;height:2px;width:calc(var(--p)*100%);background:var(--tint)}
+
+/* 07 big type */
+.d7 .bt{text-align:center;color:var(--tint)}
+.d7 .bt .w{font-size:46px;font-weight:700;letter-spacing:-1.4px;line-height:1}
+.d7 .bt .line{width:120px;height:2px;border-radius:1px;background:var(--fill);margin:14px auto 8px;position:relative;overflow:hidden}
+.d7 .bt .line::after{content:"";position:absolute;inset:0;width:calc(var(--p)*100%);background:var(--tint)}
+.d7 .bt small{font-size:13px;color:var(--sec);font-variant-numeric:tabular-nums}
+
+/* 08 ring + pulsing dot */
+.d8 .rd{position:relative;width:128px;height:128px;margin:30px auto 10px;display:grid;place-items:center}
+.d8 .rd .ring .t{stroke-width:2}
+.d8 .rd .dot{width:22px;height:22px;border-radius:50%;background:var(--tint);transition:transform 120ms ease}
+.d8 .rd .lab{font-size:13px;font-weight:600;color:var(--tint)}
+.d8 .cap8{text-align:center;font-size:13px;color:var(--sec)}
+
+/* 09 toolbar */
+.d9 .status{text-align:center}
+.d9 .status b{display:block;font-size:22px;font-weight:600;letter-spacing:-.4px}
+.d9 .status>span{font-size:13px;color:var(--sec);font-variant-numeric:tabular-nums}
+.d9 .meter{display:flex;justify-content:center;align-items:center;gap:3px;height:44px;margin-top:12px;color:var(--tint)}
+.d9 .meter i{width:3px;border-radius:2px;background:currentColor;height:4px;opacity:.35;transition:height 90ms linear}
+.d9 .bar{margin:14px -18px -16px;padding:10px 26px 26px;border-top:.5px solid var(--sep);background:color-mix(in srgb,var(--cell) 80%,transparent);backdrop-filter:blur(18px);display:flex;justify-content:space-between;align-items:center}
+.d9 .bar .tb{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;color:var(--tint);font-weight:500;min-width:52px}
+.d9 .bar .tb svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.d9 .bar .main{width:58px;height:58px;border-radius:50%;border:3px solid var(--ink);display:grid;place-items:center}
+.d9 .bar .main span{width:44px;height:44px;border-radius:50%;background:var(--tint);display:grid;place-items:center;color:#fff;transition:border-radius 220ms var(--eo),width 220ms var(--eo),height 220ms var(--eo)}
+.ph[data-state="playing"] .d9 .bar .main span{width:24px;height:24px;border-radius:6px}
+.d9 .bar .main svg{width:18px;height:18px;fill:#fff}
+.ph[data-state="playing"] .d9 .bar .main svg{display:none}
+
+/* 10 control centre tile + banner */
+.d10 .banner{position:absolute;left:12px;right:12px;top:40px;background:color-mix(in srgb,var(--cell) 88%,transparent);backdrop-filter:blur(20px);border-radius:20px;padding:11px 13px;display:flex;align-items:center;gap:11px;box-shadow:0 10px 30px rgba(0,0,0,.16);transform:translateY(-130%);opacity:0;transition:transform 420ms var(--spring),opacity 200ms ease;z-index:5}
+.ph[data-state="playing"] .d10 .banner{transform:none;opacity:1}
+.d10 .banner .art{width:36px;height:36px;border-radius:9px;background:var(--tint);display:grid;place-items:center;flex:none;color:#fff}
+.d10 .banner .tx{flex:1;line-height:1.25}.d10 .banner .tx b{font-size:13.5px;display:block}.d10 .banner .tx span{font-size:12px;color:var(--sec)}
+.d10 .banner .wave{--h:16px;--w:2.5px;--g:2px;color:var(--tint)}
+.d10 .banner .pl{position:absolute;left:13px;right:13px;bottom:5px;height:2px;border-radius:1px;background:var(--fill);overflow:hidden}
+.d10 .banner .pl::after{content:"";position:absolute;inset:0;width:calc(var(--p)*100%);background:var(--tint)}
+.d10 .tile{width:150px;height:150px;border-radius:34px;background:var(--cell);margin:20px auto 8px;display:flex;flex-direction:column;justify-content:space-between;padding:18px;transition:background-color 220ms ease,color 220ms ease,transform 140ms var(--eo)}
+.ph[data-state="playing"] .d10 .tile{background:var(--tint);color:#fff}
+.d10 .tile .ic{width:44px;height:44px;border-radius:50%;background:var(--tint);display:grid;place-items:center;color:#fff;transition:background-color 220ms ease,color 220ms ease}
+.ph[data-state="playing"] .d10 .tile .ic{background:#fff;color:var(--tint)}
+.d10 .tile .ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.d10 .tile b{font-size:15px;display:block}.d10 .tile span{font-size:12.5px;opacity:.7}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.d4 .island,.d10 .banner{transition:opacity 150ms ease!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Dinleme ekranı — Apple sadeliğinde 10 düzen</h1>
+      <p class="lead">Play efekti yok ya da en aza indirilmiş: dalga simgesi, halka içinde hareket, “Çalıyor…” yazısı, durum bilgisi. Başlık iOS düzeninde (sola yaslı büyük başlık, ince ilerleme çizgisi), seçenekler beyaz hücre. Dinleme öğesine dokun (3 sn), bir seçenek seç.</p>
+    </div>
+    <div class="tools">
+      <button data-theme-btn="light" class="on">Açık</button>
+      <button data-theme-btn="dark">Koyu</button>
+      <button id="playAll">Hepsini çal</button>
+      <a href="../dinleme-ekrani-2026-12-03/index.html">Önceki 10 düzen →</a>
+    </div>
+  </header>
+  <div class="grid" id="grid"></div>
+</div>
+
+<script>
+const ic={
+ back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+ play:'<svg viewBox="0 0 24 24"><path d="M7 4.8v14.4c0 1 1.1 1.6 1.9 1l11-7.2c.8-.5.8-1.6 0-2.1l-11-7.2C8.1 3.2 7 3.8 7 4.8z"/></svg>',
+ note:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
+ speaker:'<svg class="sp" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path class="w1" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="w2" d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
+ sp:'<svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
+ back15:'<svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>',
+ slow:'<svg viewBox="0 0 24 24"><path d="M4 16c0-4 3-8 8-8s8 4 8 8"/><path d="M2 16h20"/><path d="M8 16v3M16 16v3"/><circle cx="20" cy="9" r="1.5"/></svg>',
+ bulb:'<svg viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>',
+ turtle:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M4 15c0-4 3.5-7 8-7s8 3 8 7z"/><path d="M7 15v3M17 15v3M20 12h2"/></svg>',
+ repeat:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>',
+};
+const wave=(cls='vc')=>`<span class="wave ${cls}"><i></i><i></i><i></i><i></i><i></i></span>`;
+const ARW={up:'<path d="M5 17L17 7M11 7h6v6"/>',down:'<path d="M5 7l12 10M17 11v6h-6"/>',peak:'<path d="M4 17l6-9 6 9M16 13v4h-4"/>',valley:'<path d="M4 7l6 9 6-9M12 7h4v4"/>'};
+const OPTS=[['up','İnceliyor (çıkıyor)'],['down','Kalınlaşıyor (iniyor)'],['peak','Çıkıp iniyor (tepe)'],['valley','İnip çıkıyor (çukur)']];
+const o4=()=>`<div class="o4">${OPTS.map(([k,t])=>`<div class="opt"><svg viewBox="0 0 24 24">${ARW[k]}</svg>${t}</div>`).join('')}</div>`;
+const grp=(h='Cevap')=>`<div class="hdr">${h}</div><div class="grp">${OPTS.map(([k,t])=>`<div class="row opt-row"><svg class="a" viewBox="0 0 24 24">${ARW[k]}</svg>${t}<span class="ck">✓</span></div>`).join('')}</div>`;
+const ring=(s,r,w)=>`<svg class="ring" viewBox="0 0 ${s} ${s}"><circle class="t" cx="${s/2}" cy="${s/2}" r="${r}" stroke-width="${w}"/><circle class="p" cx="${s/2}" cy="${s/2}" r="${r}" stroke-width="${w}" pathLength="100" transform="rotate(-90 ${s/2} ${s/2})"/></svg>`;
+const head=()=>`<div class="sb"><span>9:41</span><span>●●● ▮</span></div>
+ <div class="nav"><span class="back">${ic.back}Geri</span><span class="mid">Seviye 2 kontrolü</span><span class="r">1/4</span></div><div class="hair"></div>
+ <div class="eyebrow">Sesin yönü · 1/2</div><h2 class="title">Ezginin şekli hangisi?</h2>`;
+const btn=()=>`<button class="btn" disabled data-check>Kontrol et</button>`;
+
+const S=[
+ {n:'Yalnız dalga simgesi',k:'Simge',
+  plus:'Daire, buton, çerçeve yok: ortada dalga simgesi ve “Dinle” yazısı. Çalarken çubuklar sırayla yanar (SF Symbols “variable color” etkisi gibi).',
+  minus:'Dokunulabilir olduğu, yalnız renk ve yazıyla anlaşılır; ilk ekranda bir kez ipucu gerekir.',
+  html:()=>`<div class="d1" style="display:contents">${head()}<div class="zone center" data-listen>${wave('vc')}<b class="swap"><span class="on-idle">Dinle</span><span class="on-play dots">Çalıyor</span></b><small data-time>3 sn</small></div><div class="grow"></div>${o4()}${btn()}</div>`},
+ {n:'Halka içinde hoparlör',k:'Halka + animasyon',
+  plus:'İnce gri halka, içinde hoparlör simgesi. Çalarken halkada dönen bir parıltı, hoparlörün dalgaları sırayla yanar. Süre değil “çalıyor” bilgisi verir.',
+  minus:'İlerleme (kalan süre) göstermez; 3 sn ezgide sorun değil, uzun seslerde eksik kalır.',
+  html:()=>`<div class="d2" style="display:contents">${head()}<div data-listen><div class="r2"><span class="base"></span><span class="comet"></span>${ic.speaker}</div><div class="lbl swap"><span class="on-idle">Dinlemek için dokun</span><span class="on-play dots">Çalıyor</span></div></div><div class="grow"></div>${o4()}${btn()}</div>`},
+ {n:'Renkli kapsül',k:'iOS düğmesi',
+  plus:'iOS “tinted” düğmesi: açık mavi kapsülde “▶ Dinle”. Çalarken üçgen dalgaya, yazı “Çalıyor…”ya döner. En tanıdık, en az tasarımlı seçenek.',
+  minus:'Ekranın en önemli eylemi sıradan bir düğme gibi durur; vurgu tamamen yazıda.',
+  html:()=>`<div class="d3" style="display:contents">${head()}<div class="grow"></div><div><div class="cap" data-listen><span class="swap"><span class="on-idle">${ic.play}</span><span class="on-play">${wave('bn')}</span></span><span class="swap"><span class="on-idle">Dinle</span><span class="on-play dots">Çalıyor</span></span></div><div class="meta3" data-time>Piyano · 3 sn · 2 kez dinleyebilirsin</div></div><div class="grow"></div>${o4()}${btn()}</div>`},
+ {n:'Dinamik ada',k:'Durum bilgisi',
+  plus:'Çalarken üstteki siyah ada genişler: “Ezgi çalıyor”, kalan süre, canlı dalga. Ekranın ortası sakin bir satır: “Ezgiyi dinle”. Durum hep aynı yerde görünür.',
+  minus:'Gerçek Dynamic Island değil, ona benzeyen uygulama içi öğe; ada olmayan cihazlarda da aynı görünür.',
+  html:()=>`<div class="d4" style="display:contents"><div class="island"><div class="in"><span class="art">${ic.note}</span><span class="tx"><b>Ezgi çalıyor</b><span data-clock>3,0 sn kaldı</span></span>${wave('bn')}</div></div>${head()}<div class="grow"></div><div class="tap" data-listen>${ic.sp}<span>Ezgiyi dinle<small>Piyano · 3 sn</small></span></div><div class="grow"></div>${o4()}${btn()}</div>`},
+ {n:'Etkinlik halkası',k:'Halka + sayı',
+  plus:'Apple Watch halkası gibi kalın tek halka; ortada büyük kalan süre sayısı. Halka sesle dolar. Simge yok, bilgi rakamla.',
+  minus:'Sayı bir “sayaç” hissi verir; süre baskısı yokken bile acele ettiriyormuş gibi okunabilir.',
+  html:()=>`<div class="d5" style="display:contents">${head()}<div class="grow"></div><div class="ar center" data-listen>${ring(170,74,14)}<strong data-clock>3</strong><small class="swap"><span class="on-idle">sn · dokun ve dinle</span><span class="on-play dots">çalıyor</span></small></div><div class="grow"></div>${o4()}${btn()}</div>`},
+ {n:'Gruplu liste',k:'Ayarlar düzeni',
+  plus:'Tamamen iOS Ayarlar dili: “Ezgi 1 — Dinle” satırı, yavaş dinleme anahtarı, tekrar sayısı; cevaplar onay işaretli liste. Hiç özel grafik yok.',
+  minus:'Fazla “form” gibi; müzik uygulamasının sıcaklığını kaybeder.',
+  html:()=>`<div class="d6" style="display:contents">${head()}<div class="hdr">Ezgi</div><div class="grp"><div class="row play" data-listen><span class="ico">${ic.note}</span><b>Ezgi 1</b><span class="trail swap"><span class="on-idle">Dinle</span><span class="on-play dots">Çalıyor</span></span><span class="pbar"></span></div><div class="row"><span class="ico gr">${ic.turtle}</span>Yavaş dinle<span class="sw" data-toggle></span></div><div class="row"><span class="ico gr">${ic.repeat}</span>Dinleme<span class="trail" data-count>0 kez</span></div></div>${grp()}<div class="grow"></div>${btn()}</div>`},
+ {n:'Büyük yazı',k:'Yalnız tipografi',
+  plus:'Düğme bir kelime: büyük, kalın, mavi “Dinle”. Altında ince çizgi ilerler, yazı “Çalıyor…” olur. Apple’ın Müzik/Podcast başlık düğmeleri gibi.',
+  minus:'Yazıya bağlı: İngilizce ve diğer dillerde kelime uzunluğu düzeni etkiler.',
+  html:()=>`<div class="d7" style="display:contents">${head()}<div class="grow"></div><div class="bt" data-listen><div class="w swap"><span class="on-idle">Dinle</span><span class="on-play dots">Çalıyor</span></div><div class="line"></div><small data-time>Piyano · 3 sn</small></div><div class="grow"></div>${o4()}${btn()}</div>`},
+ {n:'Halka içinde nabız',k:'Halka + animasyon',
+  plus:'İnce halka, ortada küçük mavi nokta. Çalarken nokta sesin gürlüğüyle büyüyüp küçülür, halka süreyle dolar. Siri dalgasının en sade hali.',
+  minus:'Boşta durumda nokta “kayıt” gibi okunabilir; altındaki yazı bunu çözüyor.',
+  html:()=>`<div class="d8" style="display:contents">${head()}<div class="grow"></div><div data-listen><div class="rd">${ring(128,62,2)}<span class="swap"><span class="on-idle lab">Dinle</span><span class="on-play dot" data-pulse></span></span></div><div class="cap8 swap"><span class="on-idle">Halkaya dokun</span><span class="on-play dots">Ezgi çalıyor</span></div></div><div class="grow"></div>${o4()}${btn()}</div>`},
+ {n:'Sesli Notlar araç çubuğu',k:'Durum + alt çubuk',
+  plus:'Ortada büyük durum yazısı (“Hazır” → “Çalıyor 0,8”) ve canlı seviye çubukları; alttaki buzlu araç çubuğunda İpucu, ana düğme, Yavaş. Sesli Notlar uygulaması dili.',
+  minus:'Ana düğme durdurmaya dönüşür (kare); kontrol ekranında durdurmaya gerçekten gerek var mı karar gerekir.',
+  html:()=>`<div class="d9" style="display:contents">${head()}<div class="grow"></div><div class="status"><b class="swap"><span class="on-idle">Hazır</span><span class="on-play">Çalıyor</span></b><span data-clock>3,0 sn · piyano</span><div class="meter" data-meter>${'<i></i>'.repeat(32)}</div></div><div class="grow"></div>${o4()}<div class="bar"><span class="tb">${ic.bulb}İpucu</span><span class="main" data-listen><span>${ic.play}</span></span><span class="tb" data-toggle>${ic.slow}Yavaş</span></div></div>`},
+ {n:'Kontrol Merkezi kutusu',k:'Kutu + bildirim',
+  plus:'Kontrol Merkezi modülü gibi yuvarlak köşeli kutu: “Ezgi · Dinle”. Çalarken kutu maviye döner, üstten bildirim şeridi iner (ad, kalan süre, çizgi).',
+  minus:'İki öğe aynı bilgiyi verir (kutu + şerit); biri yeterli olabilir.',
+  html:()=>`<div class="d10" style="display:contents"><div class="banner"><span class="art">${ic.note}</span><span class="tx"><b>Ezgi çalıyor</b><span data-clock>3,0 sn</span></span>${wave('bn')}<span class="pl"></span></div>${head()}<div class="grow"></div><div class="tile" data-listen><span class="ic">${ic.sp}</span><span><b>Ezgi</b><span class="swap" style="justify-items:start"><span class="on-idle">Dinle · 3 sn</span><span class="on-play dots">Çalıyor</span></span></span></div><div class="grow"></div>${o4()}${btn()}</div>`},
+];
+
+const DUR=3000,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const grid=document.getElementById('grid'),phones=[];
+S.forEach((s,i)=>{
+  const it=document.createElement('div');it.className='item';
+  it.innerHTML=`<div class="ph">${s.html()}</div><div class="meta"><h3><span>${String(i+1).padStart(2,'0')}</span>${s.n}</h3><span class="kind">${s.k}</span><p class="plus">${s.plus}</p><p>− ${s.minus}</p></div>`;
+  grid.appendChild(it);
+  const ph=it.querySelector('.ph');let count=0;
+  const clocks=[...ph.querySelectorAll('[data-clock]')].map(e=>[e,e.textContent]);
+  const meter=[...ph.querySelectorAll('[data-meter] i')];const pulse=ph.querySelector('[data-pulse]');
+  const set=p=>{ph.style.setProperty('--p',p);
+    const left=DUR*(1-p)/1000;
+    clocks.forEach(([e,t])=>{if(p<=0){e.textContent=t;return}
+      if(e.closest('.d5'))e.textContent=Math.ceil(left);
+      else if(e.closest('.d9'))e.textContent=(DUR*p/1000).toFixed(1).replace('.',',')+' / 3,0 sn';
+      else e.textContent=left.toFixed(1).replace('.',',')+' sn kaldı'});
+    const lv=p>0&&p<1?Math.abs(Math.sin(p*31))*.6+Math.abs(Math.sin(p*13))*.4:0;
+    meter.forEach((m,k)=>{const v=p>0&&p<1?Math.max(.08,Math.abs(Math.sin(p*20+k*.7))*lv):0;m.style.height=(4+v*40)+'px';m.style.opacity=p>0&&p<1?1:.35});
+    if(pulse)pulse.style.transform=`scale(${1+lv*1.4})`;
+  };
+  const play=()=>{cancelAnimationFrame(ph._r);ph.dataset.state='playing';count++;ph.querySelectorAll('[data-count]').forEach(e=>e.textContent=count+' kez');
+    const t0=performance.now();const st=now=>{const p=Math.min(1,(now-t0)/DUR);set(reduce?Math.min(p,.999):p);if(p<1)ph._r=requestAnimationFrame(st);else{ph.dataset.state='idle';set(0)}};ph._r=requestAnimationFrame(st)};
+  ph._play=play;phones.push(ph);
+  ph.querySelectorAll('[data-listen]').forEach(e=>e.addEventListener('click',ev=>{if(ev.target.closest('[data-toggle]'))return;play()}));
+  ph.querySelectorAll('[data-toggle]').forEach(e=>e.addEventListener('click',()=>e.classList.toggle('on')));
+  const opts=ph.querySelectorAll('.opt,.opt-row');opts.forEach(o=>o.addEventListener('click',()=>{opts.forEach(x=>x.classList.toggle('sel',x===o));const c=ph.querySelector('[data-check]');if(c)c.disabled=false}));
+  set(0);
+});
+document.getElementById('playAll').onclick=()=>phones.forEach(p=>p._play());
+document.querySelectorAll('[data-theme-btn]').forEach(b=>b.onclick=()=>{document.documentElement.dataset.theme=b.dataset.themeBtn;document.querySelectorAll('[data-theme-btn]').forEach(x=>x.classList.toggle('on',x===b))});
+</script>
+</body>
+</html>

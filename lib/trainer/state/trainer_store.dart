@@ -208,6 +208,10 @@ class TrainerStore extends ChangeNotifier {
   /// Short interface sounds (taps, choices, steps). Never reference pitches.
   bool uiSounds = true;
 
+  /// "Sonraki" in a listening round starts the new item's sound by itself.
+  /// Off until the learner ticks it; saves without the key keep it off.
+  bool listenAutoPlay = false;
+
   /// Shows the helper character (the bird) in lessons and feedback. Off
   /// removes it everywhere; saves without the key keep it on. Separate from
   /// the system's reduce-motion choice.
@@ -712,6 +716,7 @@ class TrainerStore extends ChangeNotifier {
     hintsPromptShown = false;
     notifications = false;
     uiSounds = true;
+    listenAutoPlay = false;
     showMascot = true;
     mascotId = 'lovebird';
     nodes.clear();
@@ -1216,6 +1221,7 @@ class TrainerStore extends ChangeNotifier {
       'hintsPromptShown': hintsPromptShown,
       'notifications': notifications,
       'uiSounds': uiSounds,
+      'listenAutoPlay': listenAutoPlay,
       'showMascot': showMascot,
       'mascotId': mascotId,
     },
@@ -1314,6 +1320,7 @@ class TrainerStore extends ChangeNotifier {
     hintsPromptShown = get<bool>(prefs, 'hintsPromptShown') ?? false;
     notifications = get<bool>(prefs, 'notifications') ?? false;
     uiSounds = get<bool>(prefs, 'uiSounds') ?? true;
+    listenAutoPlay = get<bool>(prefs, 'listenAutoPlay') ?? false;
     showMascot = get<bool>(prefs, 'showMascot') ?? true;
     mascotId = get<String>(prefs, 'mascotId') ?? 'lovebird';
     nodes.clear();

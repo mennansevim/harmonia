@@ -271,14 +271,7 @@ class _HomeShellState extends State<HomeShell> {
                   items: items,
                   index: selected,
                   onTap: select,
-                  orb: choirMode
-                      ? null
-                      : GlassOrb(
-                          key: const Key('nav_orb'),
-                          icon: Ic.mic,
-                          label: tr('Hemen çalış', 'Practise now'),
-                          onTap: () => _practiseNow(store),
-                        ),
+                  onPlay: choirMode ? null : () => _practiseNow(store),
                 ),
         );
       },
@@ -517,122 +510,181 @@ class _ModeBar extends StatelessWidget {
 /// light one, where lime would not read on white (DESIGN-22).
 Color get _navOn => TC.primary;
 
+/// The bottom bar (NAV-B, after the Fundexa kit on Envato): a plain bar
+/// across the screen, icon-over-label tabs and, in voice mode, the
+/// "practise now" button raised in the middle of the bar, with a Profile
+/// slot on the right (it opens Settings, as the avatar does) so the button
+/// sits in the true centre.
 class _NavBar extends StatelessWidget {
   const _NavBar({
     required this.items,
     required this.index,
     required this.onTap,
-    this.orb,
+    this.onPlay,
   });
   final List<ShellTab> items;
   final int index;
   final ValueChanged<int> onTap;
 
-  /// DESIGN-47: the glass orb beside the bar (voice mode only).
-  final Widget? orb;
+  /// Opens today's next step (voice mode only); null hides the button and
+  /// the Profile slot.
+  final VoidCallback? onPlay;
 
-  static const _height = 64.0;
-  static const _dot = 52.0;
+  static const _height = 62.0;
+  static const _play = 56.0;
 
-  Widget _tab(BuildContext context, int i, {required bool roomy}) {
-    final on = i == index;
-    final item = items[i];
-    final glyph = Icon(item.icon, color: on ? _navOn : TC.muted, size: 22);
+  /// How far the play button rises above the bar.
+  static const _rise = 24.0;
+
+  Widget _slot(
+    BuildContext context, {
+    required Key key,
+    required IconData icon,
+    required String label,
+    required bool on,
+    required VoidCallback onTap,
+  }) {
+    final color = on ? _navOn : TC.muted;
     return Semantics(
       selected: on,
       button: true,
-      label: item.label,
+      label: label,
       excludeSemantics: true,
       child: InkWell(
-        key: Key(item.key),
-        borderRadius: BorderRadius.circular(99),
+        key: key,
+        borderRadius: BorderRadius.circular(16),
         onTap: () {
           tapHaptic(context);
-          onTap(i);
+          onTap();
         },
-        child: AnimatedContainer(
-          duration: ResoniaMotion.quick,
-          height: _dot,
-          width: on ? null : _dot,
-          padding: on ? const EdgeInsets.symmetric(horizontal: 12) : null,
-          decoration: BoxDecoration(
-            color: on
-                ? (TC.isDark ? TC.primary.withValues(alpha: 0.16) : TC.navPill)
-                : TC.canvas,
-            borderRadius: BorderRadius.circular(99),
-            border: on ? null : Border.all(color: TC.line),
-          ),
-          alignment: Alignment.center,
-          child: on && roomy
-              ? FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      glyph,
-                      const SizedBox(width: 8),
-                      Text(
-                        item.label,
-                        maxLines: 1,
-                        textScaler: TextScaler.noScaling,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: _navOn,
-                        ),
-                      ),
-                    ],
+        child: SizedBox(
+          height: _height,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: color, size: 24),
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  textScaler: TextScaler.noScaling,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: on ? FontWeight.w700 : FontWeight.w600,
+                    color: color,
                   ),
-                )
-              : glyph,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
+  Widget _tab(BuildContext context, int i) => _slot(
+    context,
+    key: Key(items[i].key),
+    icon: items[i].icon,
+    label: items[i].label,
+    on: i == index,
+    onTap: () => onTap(i),
+  );
+
+  Widget _profile(BuildContext context) => _slot(
+    context,
+    key: const Key('nav_profile'),
+    icon: Ic.user,
+    label: tr('Profil', 'Profile'),
+    on: false,
+    onTap: () => Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen())),
+  );
+
+  Widget _playButton(BuildContext context) => Semantics(
+    button: true,
+    label: tr('Hemen çalış', 'Practise now'),
+    excludeSemantics: true,
+    child: GestureDetector(
+      key: const Key('nav_orb'),
+      onTap: () {
+        tapHaptic(context);
+        onPlay!();
+      },
+      child: Container(
+        width: _play + 10,
+        height: _play + 10,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: TC.primary,
+          border: Border.all(color: TC.navBar, width: 5),
+          boxShadow: [
+            BoxShadow(
+              color: TC.ink.withValues(alpha: 0.12),
+              blurRadius: 12,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        alignment: Alignment.center,
+        child: Icon(Ic.circlePlay, size: 26, color: TC.contrastOn(TC.primary)),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
-    // DESIGN-41/47: a floating pill in the bottom-navigation slot, so page
-    // content never runs under it. The selected tab is a labelled pill, the
-    // others round buttons; the orb sits beside it at the same height.
-    return SafeArea(
-      top: false,
-      minimum: const EdgeInsets.only(bottom: 8),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 0),
-        child: Row(
-          children: [
-            Expanded(
-              child: Container(
-                height: _height,
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: TC.navBar,
-                  borderRadius: BorderRadius.circular(99),
-                  border: Border.all(color: TC.line),
-                ),
-                child: LayoutBuilder(
-                  builder: (context, box) {
-                    final others = (items.length - 1) * (_dot + 6);
-                    final roomy = box.maxWidth - others >= 76;
-                    return Row(
-                      children: [
-                        for (var i = 0; i < items.length; i++) ...[
-                          if (i > 0) const SizedBox(width: 6),
-                          if (i == index)
-                            Expanded(child: _tab(context, i, roomy: roomy))
-                          else
-                            _tab(context, i, roomy: roomy),
-                        ],
-                      ],
-                    );
-                  },
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    final inset = bottom > 4 ? bottom : 4.0;
+    final play = onPlay != null;
+    // Side slots: the tabs, plus Profile when the play button shows, split
+    // evenly around a centre slot that the raised button stands over.
+    final side = [
+      for (var i = 0; i < items.length; i++) _tab(context, i),
+      if (play) _profile(context),
+    ];
+    final half = side.length ~/ 2;
+    // The raised button needs its whole circle inside this box to take
+    // taps, so the box is taller than the bar by [_rise] when it shows.
+    final rise = play ? _rise : 0.0;
+    return SizedBox(
+      height: rise + _height + inset,
+      child: Stack(
+        children: [
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: _height + inset,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: TC.navBar,
+                border: Border(top: BorderSide(color: TC.line)),
+              ),
+              child: Padding(
+                padding: EdgeInsets.only(bottom: inset),
+                child: Row(
+                  children: [
+                    for (final (i, w) in side.indexed) ...[
+                      if (play && i == half) const Spacer(),
+                      Expanded(child: w),
+                    ],
+                  ],
                 ),
               ),
             ),
-            if (orb != null) ...[const SizedBox(width: 10), orb!],
-          ],
-        ),
+          ),
+          if (play)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: Center(child: _playButton(context)),
+            ),
+        ],
       ),
     );
   }
@@ -761,7 +813,7 @@ List<TodayStep> todaySteps(TrainerStore store, {required bool liveAudio}) {
           '${route.breathSeconds ~/ 60} dk · adım adım, mikrofonsuz',
           '${route.breathSeconds ~/ 60} min · guided, no microphone',
         ),
-        icon: Ic.wind,
+        icon: Ic.lungs,
         isDone: () => store.breathedToday,
         page: () => BreathScreen(
           totalSeconds: route.breathSeconds,
@@ -784,7 +836,7 @@ List<TodayStep> todaySteps(TrainerStore store, {required bool liveAudio}) {
                 '${due.length} kart · ~${(due.length * 15 / 60).ceil()} dk · karışık',
                 '${due.length} cards · ~${(due.length * 15 / 60).ceil()} min · mixed',
               ),
-        icon: Ic.repeat,
+        icon: Ic.cards,
         isDone: () => store.reviewedToday || store.dueReview.isEmpty,
         page: () => const ReviewSession(),
       ),
@@ -865,7 +917,7 @@ List<TodayStep> todaySteps(TrainerStore store, {required bool liveAudio}) {
                 'taslak ölçüm · mikrofon isteğe bağlı',
                 'draft measurement · microphone optional',
               ),
-        icon: echo == EchoStep.melody ? Ic.music2 : Ic.hand,
+        icon: echo == EchoStep.melody ? Ic.repeatOnce : Ic.hand,
         isDone: () => store.echoedToday,
         // Melody echo needs the real microphone pipeline, as in the lab.
         unavailable: echo == EchoStep.melody && !liveAudio
@@ -901,7 +953,7 @@ List<TodayStep> todaySteps(TrainerStore store, {required bool liveAudio}) {
                 'Ses · isteğe bağlı mikrofon, taslak ölçüm',
                 'Voice · optional microphone, draft measurement',
               ),
-        icon: hasRange ? Ic.layers : Ic.mic,
+        icon: hasRange ? Ic.layers3 : Ic.micVocal,
         isDone: () => store.voicedToday,
         page: () =>
             hasRange ? const VoiceCountScreen() : const RangeTestScreen(),
@@ -948,7 +1000,7 @@ TodayStep _packageStep(TrainerStore store) {
         : cursor.review != null
         ? tr('$level · tekrar', '$level · review')
         : level,
-    icon: step?.isCheck == true ? Ic.flag : Ic.music2,
+    icon: step?.isCheck == true ? Ic.flag : Ic.notes,
     isDone: () => store.packageDoneToday,
     page: () {
       // Read again: the walk may open it after another step changed it.
@@ -1613,6 +1665,9 @@ class _GhostPill extends StatelessWidget {
   );
 }
 
+/// Today's steps as one quiet checklist card: a row per step with its icon,
+/// a one-line title and meta, and its state on the right (check, "Now" or
+/// a chevron). Rows keep one line each so long titles never stack up.
 class _StepTiles extends StatelessWidget {
   const _StepTiles({
     required this.steps,
@@ -1626,42 +1681,28 @@ class _StepTiles extends StatelessWidget {
   final void Function(int i) onOpen;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
+  Widget build(BuildContext context) => Container(
     key: const Key('daily_plan'),
-    builder: (context, box) {
-      final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
-      final perRow = box.maxWidth < 330 || scale > 1.4 ? 2 : 3;
-      final rows = <Widget>[];
-      for (var r = 0; r < steps.length; r += perRow) {
-        rows.add(
-          Padding(
-            padding: EdgeInsets.only(top: r == 0 ? 0 : 8),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = r; i < r + perRow; i++) ...[
-                    if (i > r) const SizedBox(width: 8),
-                    Expanded(
-                      child: i < steps.length
-                          ? _StepTile(
-                              step: steps[i],
-                              number: i + 1,
-                              done: done[i],
-                              current: i == current,
-                              onTap: done[i] ? null : () => onOpen(i),
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                  ],
-                ],
-              ),
-            ),
+    decoration: BoxDecoration(
+      color: TC.card,
+      borderRadius: BorderRadius.circular(20),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: Column(
+      children: [
+        for (var i = 0; i < steps.length; i++) ...[
+          if (i > 0)
+            Divider(height: 1, thickness: 1, indent: 62, color: TC.line),
+          _StepTile(
+            step: steps[i],
+            number: i + 1,
+            done: done[i],
+            current: i == current,
+            onTap: done[i] ? null : () => onOpen(i),
           ),
-        );
-      }
-      return Column(children: rows);
-    },
+        ],
+      ],
+    ),
   );
 }
 
@@ -1686,16 +1727,9 @@ class _StepTile extends StatelessWidget {
     label: '${step.title}. ${step.subtitle}',
     excludeSemantics: true,
     child: Material(
-      color: TC.card,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: current
-            ? BorderSide(color: TC.primary, width: 1.5)
-            : BorderSide.none,
-      ),
+      color: current ? TC.primary.withValues(alpha: 0.06) : Colors.transparent,
       child: InkWell(
         key: Key('route_${step.id}'),
-        borderRadius: BorderRadius.circular(18),
         onTap: onTap == null
             ? null
             : () {
@@ -1707,85 +1741,77 @@ class _StepTile extends StatelessWidget {
           done: done,
           seed: number,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            child: Row(
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    done
-                        ? Container(
-                            width: 32,
-                            height: 32,
-                            decoration: BoxDecoration(
-                              color: TC.teal.withValues(alpha: 0.18),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Icon(Ic.check, size: 16, color: TC.teal),
-                          )
-                        : TintIcon(
-                            step.icon,
-                            tint: (number - 1) % TC.tints.length,
-                            size: 32,
-                          ),
-                    if (current) ...[
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Align(
-                          alignment: AlignmentDirectional.topEnd,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 7,
-                                vertical: 3,
-                              ),
-                              decoration: ShapeDecoration(
-                                color: TC.primary,
-                                shape: const StadiumBorder(),
-                              ),
-                              child: Text(
-                                tr('Şimdi', 'Now'),
-                                style: TextStyle(
-                                  color: TC.contrastOn(TC.primary),
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ),
+                done
+                    ? Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: TC.teal.withValues(alpha: 0.16),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(Ic.check, size: 17, color: TC.teal),
+                      )
+                    : TintIcon(
+                        step.icon,
+                        tint: (number - 1) % TC.tints.length,
+                        size: 34,
+                      ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        step.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: done ? TC.heroMuted : TC.ink,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14.5,
+                          height: 1.25,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        step.subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: TC.heroMuted,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          height: 1.3,
                         ),
                       ),
                     ],
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  step.title,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: done ? TC.heroMuted : TC.ink,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12.5,
-                    height: 1.25,
-                    decoration: done ? TextDecoration.lineThrough : null,
-                    decorationColor: TC.heroMuted,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  step.subtitle,
-                  maxLines: 4,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: done ? TC.teal : TC.heroMuted,
-                    fontSize: 11,
-                    fontWeight: done ? FontWeight.w700 : FontWeight.w500,
-                    height: 1.3,
-                  ),
-                ),
+                const SizedBox(width: 10),
+                if (current)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    decoration: ShapeDecoration(
+                      color: TC.primary,
+                      shape: const StadiumBorder(),
+                    ),
+                    child: Text(
+                      tr('Şimdi', 'Now'),
+                      style: TextStyle(
+                        color: TC.contrastOn(TC.primary),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  )
+                else if (!done)
+                  Icon(Ic.chevronRight, size: 18, color: TC.heroMuted),
               ],
             ),
           ),

@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vocalart — Dinle tuşu alternatifleri</title>
+<style>
+:root{
+  --canvas:#F1F5FC;--card:#FFFFFF;--ink:#121F3D;--body:#33415E;--muted:#5C6B88;--line:#DCE4F0;
+  --primary:#2458BB;--deep:#17449B;--sky:#6A90D7;--soft:#DCE9FF;--soft2:#EEF4FD;--green:#1F7A4E;
+  --page:#E6ECF5;--shadow:0 10px 28px rgba(18,31,61,.10);
+  --hi:rgba(255,255,255,.95);--lo:rgba(18,31,61,.16);
+  --eo:cubic-bezier(.23,1,.32,1);--eio:cubic-bezier(.77,0,.175,1);
+}
+:root[data-theme="dark"]{
+  --canvas:#0E1B33;--card:#16294A;--ink:#EEF3FF;--body:#C9D5EE;--muted:#93A5C8;--line:#2A4470;
+  --primary:#3C72D8;--deep:#2458BB;--sky:#6F9CF0;--soft:#22407A;--soft2:#1B3260;--green:#3FAE78;
+  --page:#08132A;--shadow:0 10px 28px rgba(0,0,0,.45);
+  --hi:rgba(255,255,255,.06);--lo:rgba(0,0,0,.5);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font-family:Inter,-apple-system,"SF Pro Text","Segoe UI",sans-serif;line-height:1.45}
+.wrap{max-width:1400px;margin:0 auto;padding:28px 20px 60px}
+header.top{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-end;margin-bottom:8px}
+h1{font-size:28px;letter-spacing:-.5px;margin:0}
+.lead{max-width:780px;color:var(--muted);font-size:14px;margin:6px 0 0}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.tools button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:20px;padding:7px 14px;font:inherit;font-size:13px;cursor:pointer}
+.tools button.on{background:var(--ink);color:var(--card)}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:18px 0 22px}
+.notes div{background:var(--card);border-radius:16px;padding:12px 14px;font-size:13px;color:var(--body);box-shadow:var(--shadow)}
+.notes b{color:var(--ink)}
+.layout{display:grid;grid-template-columns:1fr 380px;gap:24px;align-items:start}
+@media (max-width:1050px){.layout{grid-template-columns:1fr}.phone-col{position:static!important;order:-1}}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.card{background:var(--card);border-radius:22px;padding:16px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:10px;border:2px solid transparent}
+.card.sel{border-color:var(--primary)}
+.card h3{margin:0;font-size:16px;display:flex;gap:8px;align-items:center}
+.card h3 .n{font-size:12px;color:var(--muted);font-weight:600}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tag{font-size:11px;font-weight:700;letter-spacing:.3px;padding:3px 8px;border-radius:10px;background:var(--soft2);color:var(--primary)}
+.tag.anim{background:#FDEBD3;color:#8A4B00}
+.tag.env{background:#E2F3EA;color:#1F7A4E}
+.tag.cur{background:var(--line);color:var(--body)}
+:root[data-theme="dark"] .tag.anim{background:#43391C;color:#E2B451}
+:root[data-theme="dark"] .tag.env{background:#173F33;color:#5CC796}
+.card p{margin:0;font-size:13px;color:var(--body)}
+.stage{background:var(--canvas);border-radius:18px;height:230px;display:grid;place-items:center;overflow:hidden}
+.ctrl{display:flex;gap:6px;flex-wrap:wrap}
+.ctrl button{flex:1;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:8px 6px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.ctrl button.pri{background:var(--primary);color:#fff;border-color:var(--primary)}
+
+/* ---------- phone preview ---------- */
+.phone-col{position:sticky;top:16px}
+.phone{width:360px;margin:0 auto;background:var(--canvas);border-radius:44px;border:10px solid #0B1426;box-shadow:0 30px 60px rgba(8,19,42,.25);overflow:hidden;height:760px;display:flex;flex-direction:column;padding:16px 18px 18px}
+.ph-top{display:flex;align-items:center;gap:10px;margin-top:22px}
+.ph-back{width:44px;height:44px;border-radius:50%;background:var(--card);border:1px solid var(--line);display:grid;place-items:center}
+.ph-kicker{font-size:11px;font-weight:800;letter-spacing:2px;color:var(--primary)}
+.ph-prog{display:flex;align-items:center;gap:10px;margin:14px 0 12px}
+.ph-prog i{flex:1;height:7px;border-radius:4px;background:var(--line)}
+.ph-prog b{font-size:13px}
+.ph-chip{align-self:center;background:var(--soft2);color:var(--deep);font-size:12px;font-weight:700;padding:6px 12px;border-radius:14px}
+:root[data-theme="dark"] .ph-chip{color:var(--sky)}
+.ph-title{text-align:center;font-size:22px;font-weight:800;letter-spacing:-.5px;margin:12px 0 2px}
+.ph-sub{text-align:center;font-size:12.5px;color:var(--muted)}
+.ph-slot{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:230px}
+.ph-again{display:flex;gap:6px;align-items:center;font-size:13px;font-weight:700;color:var(--body)}
+.ph-opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ph-opts div{background:var(--card);border:1px solid var(--line);border-radius:18px;height:84px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;color:var(--body);font-weight:600}
+.ph-opts svg{width:26px;height:26px;stroke:var(--body);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ph-cap{text-align:center;font-size:12px;color:var(--muted);margin-top:10px}
+
+/* ---------- shared button parts ---------- */
+.pb{--a:var(--primary);--p:0;position:relative;width:190px;height:190px;display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;outline:none}
+.pb[data-done]{--a:var(--green)}
+.pb>*{grid-area:1/1}
+.core{position:relative;display:grid;place-items:center;transition:transform 150ms var(--eo),background-color 250ms ease,box-shadow 250ms ease}
+.pb:active .core{transform:scale(.95)}
+.pb[data-done] .core{animation:pop 420ms var(--eo)}
+@keyframes pop{0%{transform:scale(1)}30%{transform:scale(.88)}65%{transform:scale(1.08)}100%{transform:scale(1)}}
+.pb:focus-visible .core{outline:3px solid var(--sky);outline-offset:6px}
+
+.icons{position:relative;width:var(--is,44px);height:var(--is,44px);color:var(--ic,#fff)}
+.icons>*{position:absolute;inset:0;width:100%;height:100%;transition:opacity 180ms ease,transform 240ms var(--eo),filter 180ms ease}
+.icons .i-play{fill:currentColor}
+.icons .i-check{fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.icons .i-alt,.icons .i-check{opacity:0;transform:scale(.6);filter:blur(3px)}
+.pb[data-state="playing"]:not([data-done]) .i-play{opacity:0;transform:scale(.6);filter:blur(3px)}
+.pb[data-state="playing"]:not([data-done]) .i-alt{opacity:1;transform:none;filter:none}
+.pb[data-done] .i-play{opacity:0;transform:scale(.6);filter:blur(3px)}
+.pb[data-done] .i-check{opacity:1;transform:none;filter:none}
+.eq{display:flex;align-items:center;justify-content:center;gap:9%}
+.eq i{display:block;width:11%;height:70%;border-radius:4px;background:currentColor;transform:scaleY(.35);animation:eqb 900ms ease-in-out infinite alternate;animation-play-state:paused}
+.eq i:nth-child(2){animation-delay:-300ms}.eq i:nth-child(3){animation-delay:-600ms}.eq i:nth-child(4){animation-delay:-150ms}
+.pb[data-state="playing"] .eq i{animation-play-state:running}
+@keyframes eqb{from{transform:scaleY(.3)}to{transform:scaleY(1)}}
+
+.ring{display:block;overflow:visible}
+.ring .trk{fill:none;stroke:var(--line)}
+.ring .prg{fill:none;stroke:var(--a);stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:calc(100 - var(--p)*100);transition:stroke 250ms ease,opacity 150ms ease}
+.pb:not([data-state="playing"]):not([data-done]) .ring .prg{opacity:0}
+
+/* 01 mevcut cam */
+.v-glass .bubble{width:164px;height:164px;border-radius:50%;background:radial-gradient(circle at 32% 26%,#fff,color-mix(in srgb,var(--card) 94%,var(--a)) 60%,color-mix(in srgb,var(--card) 84%,var(--a)));border:1.5px solid var(--hi);box-shadow:0 14px 30px -6px color-mix(in srgb,var(--a) 22%,transparent)}
+:root[data-theme="dark"] .v-glass .bubble{background:radial-gradient(circle at 32% 26%,#2A4470,var(--card) 60%,color-mix(in srgb,var(--card) 80%,var(--a)))}
+.v-glass .core{width:100px;height:100px;border-radius:50%;background:radial-gradient(circle at 32% 25%,color-mix(in srgb,var(--a) 40%,#fff),color-mix(in srgb,var(--a) 88%,#fff) 50%,color-mix(in srgb,var(--a) 82%,#000));box-shadow:0 9px 18px -3px color-mix(in srgb,var(--a) 45%,transparent)}
+.v-glass .core::before{content:"";position:absolute;left:16%;top:12%;width:44%;height:22%;border-radius:50%;background:linear-gradient(#fffd,#fff0);transform:rotate(-28deg)}
+
+/* 02 düz mavi */
+.v-flat .core{width:112px;height:112px;border-radius:50%;background:var(--a);box-shadow:0 12px 24px -10px color-mix(in srgb,var(--a) 70%,transparent)}
+
+/* 03 beyaz halka */
+.v-ring .core{width:140px;height:140px;border-radius:50%;background:var(--card);box-shadow:0 10px 30px -10px rgba(18,31,61,.25),0 0 0 1px var(--line);--ic:var(--a);--is:50px}
+
+/* 04 yankı */
+.v-echo .core{width:108px;height:108px;border-radius:50%;background:var(--a);box-shadow:0 12px 26px -10px color-mix(in srgb,var(--a) 70%,transparent)}
+.v-echo .rip{width:108px;height:108px;border-radius:50%;border:2px solid var(--a);background:color-mix(in srgb,var(--a) 8%,transparent);opacity:0;pointer-events:none}
+.v-echo[data-state="playing"]:not([data-done]) .rip{animation:rip 1800ms var(--eo) infinite}
+.v-echo .rip:nth-child(2){animation-delay:600ms!important}.v-echo .rip:nth-child(3){animation-delay:1200ms!important}
+@keyframes rip{0%{opacity:.55;transform:scale(1)}100%{opacity:0;transform:scale(1.72)}}
+.v-echo[data-fresh]:not([data-state="playing"]) .halo{animation:breath 2600ms ease-in-out infinite}
+.v-echo .halo{width:108px;height:108px;border-radius:50%;background:color-mix(in srgb,var(--a) 18%,transparent);transform:scale(1)}
+@keyframes breath{0%,100%{transform:scale(1);opacity:.9}50%{transform:scale(1.22);opacity:0}}
+
+/* 05 dalga halkası */
+.v-wave .core{width:96px;height:96px;border-radius:50%;background:var(--a);box-shadow:0 10px 22px -10px color-mix(in srgb,var(--a) 70%,transparent);--is:40px}
+.v-wave .bars{width:190px;height:190px;position:relative;pointer-events:none}
+.v-wave .bars i{position:absolute;inset:0}
+.v-wave .bars b{position:absolute;left:calc(50% - 1.5px);bottom:calc(50% + 58px);width:3px;height:var(--h);border-radius:2px;background:var(--line);transform-origin:50% 100%;transition:background-color 200ms ease}
+.v-wave .bars b.on{background:var(--a)}
+.v-wave[data-state="playing"] .bars b{animation:bob 700ms ease-in-out infinite alternate}
+@keyframes bob{from{transform:scaleY(.55)}to{transform:scaleY(1.1)}}
+
+/* 06 dolan su */
+.v-fill .core{width:136px;height:136px;border-radius:50%;overflow:hidden;background:color-mix(in srgb,var(--a) 14%,var(--card));box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--a) 30%,transparent);--ic:var(--a);--is:50px}
+.v-fill .liq{position:absolute;inset:0;display:grid;place-items:center;background:var(--a);clip-path:inset(calc((1 - var(--p))*100%) 0 0 0);--ic:#fff}
+
+/* 07 plak */
+.v-vinyl .disc{width:156px;height:156px;border-radius:50%;background:repeating-radial-gradient(circle,#1E2C4C 0 1.2px,#121F3D 1.2px 3.6px);box-shadow:0 14px 28px -12px rgba(8,19,42,.6);position:relative;animation:spin 1800ms linear infinite;animation-play-state:paused}
+.v-vinyl .disc::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 20deg,transparent 0 30deg,rgba(255,255,255,.16) 50deg,transparent 70deg 200deg,rgba(255,255,255,.1) 220deg,transparent 240deg)}
+.v-vinyl .disc::before{content:"";position:absolute;inset:44px;border-radius:50%;background:var(--a);transition:background-color 250ms ease}
+.v-vinyl[data-state="playing"] .disc{animation-play-state:running}
+.v-vinyl .core{--is:34px;width:68px;height:68px;border-radius:50%}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* 08 yumuşak kare */
+.v-squircle .core{width:132px;height:132px;border-radius:40px;background:linear-gradient(160deg,color-mix(in srgb,var(--a) 78%,#fff),var(--a) 55%,color-mix(in srgb,var(--a) 85%,#000));box-shadow:0 16px 30px -14px color-mix(in srgb,var(--a) 80%,transparent),inset 0 1px 0 rgba(255,255,255,.35);--is:48px}
+
+/* 09 kapsül */
+.v-pill{width:250px;height:96px}
+.v-pill .core{width:246px;height:78px;border-radius:40px;background:var(--card);box-shadow:0 10px 26px -12px rgba(18,31,61,.3),0 0 0 1px var(--line);display:flex;align-items:center;gap:14px;padding:0 20px 0 9px;justify-content:flex-start}
+.v-pill .btn{width:60px;height:60px;border-radius:50%;background:var(--a);display:grid;place-items:center;flex:none;transition:background-color 250ms ease;--is:26px}
+.v-pill .wv{flex:1;display:flex;align-items:center;justify-content:space-between;height:44px}
+.v-pill .wv b{width:3.5px;border-radius:2px;height:var(--h);background:var(--line);transition:background-color 180ms ease}
+.v-pill .wv b.on{background:var(--a)}
+.v-pill[data-state="playing"] .wv b.on{animation:bob 600ms ease-in-out infinite alternate}
+
+/* 10 basık tuş */
+.v-neu .core{width:144px;height:144px;border-radius:50%;background:var(--canvas);box-shadow:-9px -9px 20px var(--hi),11px 11px 24px var(--lo);--ic:var(--a);--is:48px;transition:box-shadow 200ms var(--eo),transform 150ms var(--eo)}
+.v-neu[data-state="playing"] .core,.v-neu:active .core{box-shadow:inset -6px -6px 14px var(--hi),inset 8px 8px 16px var(--lo)}
+.v-neu .ring .trk{stroke:transparent}
+
+/* 11 nefes küre */
+.v-blob .glow{width:130px;height:130px;border-radius:50%;background:var(--a);filter:blur(22px);opacity:.35;transform:translateY(12px)}
+.v-blob .core{width:126px;height:126px;border-radius:50%;background:radial-gradient(circle at 30% 25%,color-mix(in srgb,var(--a) 45%,#9FC0FF),var(--a) 60%,color-mix(in srgb,var(--a) 80%,#0B1E4A));--is:46px;transition:border-radius 400ms var(--eio),transform 150ms var(--eo)}
+.v-blob[data-state="playing"]:not([data-done]) .core{animation:morph 2400ms ease-in-out infinite}
+.v-blob[data-state="playing"]:not([data-done]) .glow{animation:morph 2400ms ease-in-out infinite reverse}
+@keyframes morph{0%,100%{border-radius:50%}25%{border-radius:58% 42% 52% 48%/46% 56% 44% 54%}50%{border-radius:44% 56% 46% 54%/56% 44% 56% 44%}75%{border-radius:52% 48% 58% 42%/48% 52% 48% 52%}}
+
+/* 12 nokta halkası */
+.v-dots .core{width:104px;height:104px;border-radius:50%;background:var(--a);box-shadow:0 12px 24px -10px color-mix(in srgb,var(--a) 70%,transparent);--is:42px}
+.v-dots .dots{width:190px;height:190px;position:relative;pointer-events:none}
+.v-dots .dots i{position:absolute;inset:0}
+.v-dots .dots b{position:absolute;left:calc(50% - 3px);top:14px;width:6px;height:6px;border-radius:50%;background:var(--line);transition:background-color 160ms ease,transform 200ms var(--eo)}
+.v-dots .dots b.on{background:var(--a)}
+.v-dots .dots b.head{transform:scale(1.7)}
+
+@media (prefers-reduced-motion:reduce){
+  .eq i,.v-echo .rip,.v-echo .halo,.v-wave .bars b,.v-vinyl .disc,.v-pill .wv b,.v-blob .core,.v-blob .glow,  .pb[data-done] .core{animation:none}
+}
+.screens{display:none;grid-template-columns:repeat(auto-fill,minmax(370px,1fr));gap:30px 16px;margin-top:10px}
+body.all .screens{display:grid}body.all .layout{display:none}
+.screens .cell{display:flex;flex-direction:column;align-items:center;gap:8px}
+.screens .cell h3{margin:0;font-size:15px}.screens .phone{transform:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Dinle tuşu — 12 seçenek</h1>
+      <p class="lead">Kontrol ve dinleme ekranlarında en çok basılan tuş. Her kartta üç durum var: <b>bekliyor</b>, <b>çalıyor</b> (ses süresince ilerleme) ve <b>doğru</b> (yeşil tik). Tuşa ya da “Çal”a bas; “Ekranda dene” seçtiğini sağdaki telefona koyar.</p>
+    </div>
+    <div class="tools">
+      <button data-theme-btn="light" class="on">Açık</button>
+      <button data-theme-btn="dark">Koyu</button>
+      <button id="playAll">Hepsini çal</button>
+      <button id="allScreens">Hepsi ekranda</button>
+      <a href="../dinleme-ekrani-2026-12-03/index.html" style="border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:20px;padding:7px 14px;font-size:13px;text-decoration:none">10 yeni düzen →</a>
+    </div>
+  </header>
+
+  <div class="notes">
+    <div><b>Kullanım sıklığı:</b> tuşa her soruda birkaç kez basılıyor. Bu yüzden boşta duran tuş hareketsiz; hareket yalnız ses çalarken (durum göstergesi) ve doğru cevapta var. Basış 150 ms, küçülme 0.95.</div>
+    <div><b>Envato:</b> hesabındaki aramada (play button, audio wave) uygulamaya uygun hazır bir tuş çıkmadı; çoğu statik ikon seti. İndirilmiş <i>Music App UI Kit</i>'in “Now Playing” ekranındaki çalınan/çalınmayan dalga çubukları 05 ve 09'a uyarlandı.</div>
+    <div><b>Sınır:</b> yalnız HTML taslak. Flutter kodu değişmedi; seçimden sonra <code>ListenDisc</code>'e uygulanır. Erişilebilirlik: 10 (basık tuş) koyu/açık kontrastı en zayıf olan.</div>
+  </div>
+
+  <div class="screens" id="screens"></div>
+  <div class="layout">
+    <div class="grid" id="grid"></div>
+    <div class="phone-col">
+      <div class="phone">
+        <div class="ph-top">
+          <div class="ph-back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></div>
+          <div class="ph-kicker">SEVİYE 2 KONTROLÜ</div>
+        </div>
+        <div class="ph-prog"><i></i><b>1/4</b></div>
+        <div class="ph-chip">KONTROL 1/2 · SESİN YÖNÜ</div>
+        <div class="ph-title">Ezginin şekli hangisi?</div>
+        <div class="ph-sub">Diske dokun ve dinle · sesin açık olsun</div>
+        <div class="ph-slot">
+          <div id="phSlot"></div>
+          <div class="ph-again"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg>Tekrar dinle</div>
+        </div>
+        <div class="ph-opts">
+          <div><svg viewBox="0 0 24 24"><path d="M5 17L17 7M11 7h6v6"/></svg>İnceliyor (çıkıyor)</div>
+          <div><svg viewBox="0 0 24 24"><path d="M5 7l12 10M17 11v6h-6"/></svg>Kalınlaşıyor (iniyor)</div>
+          <div><svg viewBox="0 0 24 24"><path d="M4 17l6-9 6 9M16 13v4h-4" /></svg>Çıkıp iniyor (tepe)</div>
+          <div><svg viewBox="0 0 24 24"><path d="M4 7l6 9 6-9M12 7h4v4"/></svg>İnip çıkıyor (çukur)</div>
+        </div>
+        <div class="ph-cap" id="phName"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const PLAY='<svg class="i-play" viewBox="0 0 24 24"><path d="M8.6 5.9v12.2c0 .9 1 1.4 1.7.9l9.3-6.1c.7-.4.7-1.4 0-1.8l-9.3-6.1c-.7-.5-1.7 0-1.7.9z"/></svg>';
+const CHECK='<svg class="i-check" viewBox="0 0 24 24"><path d="M5 12.6l4.6 4.5L19 7.6"/></svg>';
+const EQ='<span class="i-alt eq"><i></i><i></i><i></i><i></i></span>';
+const ICONS=`<span class="icons">${PLAY}${EQ}${CHECK}</span>`;
+const ring=(s,r,w,extra='')=>`<svg class="ring" width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" style="pointer-events:none"><circle class="trk" cx="${s/2}" cy="${s/2}" r="${r}" stroke-width="${w}"${extra}/><circle class="prg" cx="${s/2}" cy="${s/2}" r="${r}" stroke-width="${w}" pathLength="100" transform="rotate(-90 ${s/2} ${s/2})"/></svg>`;
+// deterministic bar heights
+const hts=(n,min,max,seed)=>Array.from({length:n},(_,i)=>{const x=Math.sin(i*12.9898+seed)*43758.5453;const f=x-Math.floor(x);const env=0.55+0.45*Math.sin(i/n*Math.PI*3+seed);return Math.round(min+(max-min)*f*env)});
+function onBars(pb,sel,p){const b=pb.querySelectorAll(sel);const n=b.length;b.forEach((el,i)=>el.classList.toggle('on',p>0&&i/n<p));}
+
+const V=[
+ {id:'glass',name:'Mevcut cam küre',tags:[['cur','Şu an']],note:'Referans: cam kabarcık, iç küre ve ilerleme halkası. Parlak ama katmanlı; küçük ekranda kalabalık.',
+  html:()=>`<div class="bubble"></div>${ring(146,70,6)}<div class="core">${ICONS}</div>`},
+ {id:'flat',name:'Düz mavi',tags:[['','Sade']],note:'Tek renk daire, ince halka. En az görsel gürültü; seçeneklere dikkat kalır. Çalarken ikon ekolayzere döner.',
+  html:()=>`${ring(156,74,4)}<div class="core">${ICONS}</div>`},
+ {id:'ring',name:'Beyaz halka',tags:[['','Sade']],note:'Kart rengi disk, mavi ikon; ilerleme diskin kenarını çizer. Seçenek kartlarıyla aynı dili konuşur.',
+  html:()=>`<div class="core">${ICONS}</div>${ring(146,70,5,' style="stroke:transparent"')}`},
+ {id:'echo',name:'Yankı halkaları',tags:[['anim','Animasyonlu']],note:'Çalarken diskten dışa yayılan halkalar: ses dalgası. İlk dinlemeden önce tek bir yumuşak nefes (dokunulunca kapanır).',
+  html:()=>`<div class="halo"></div><div class="rip"></div><div class="rip"></div><div class="rip"></div><div class="core">${ICONS}</div>`,fresh:true},
+ {id:'wave',name:'Dalga halkası',tags:[['anim','Animasyonlu'],['env','Envato kalıbı']],note:'Diskin çevresinde ses dalgası çubukları; çalınan kısım maviye boyanır (Music App kitindeki çalınan/çalınmayan çubuklar).',
+  html:()=>{const h=hts(44,7,22,1.7);return `<div class="bars">${h.map((v,i)=>`<i style="transform:rotate(${i*360/44}deg)"><b style="--h:${v}px;animation-delay:${-(i*53%700)}ms"></b></i>`).join('')}</div><div class="core">${ICONS}</div>`},
+  tick:(pb,p)=>onBars(pb,'.bars b',p)},
+ {id:'fill',name:'Dolan su',tags:[['anim','Animasyonlu']],note:'İlerleme halka değil, diskin içinin dolması. Ses bitince boşalır; doğru cevapta yeşille dolu kalır.',
+  html:()=>`<div class="core">${ICONS}<div class="liq">${ICONS}</div></div>`},
+ {id:'vinyl',name:'Plak',tags:[['anim','Animasyonlu']],note:'Çalarken dönen plak, ortası mavi etiket. Müzik kimliği güçlü; koyu disk açık ekranda ağır durabilir.',
+  html:()=>`${ring(176,84,3)}<div class="disc"></div><div class="core">${ICONS}</div>`},
+ {id:'squircle',name:'Yumuşak kare',tags:[['','Sade']],note:'iOS ikon biçimi, hafif degrade; ilerleme köşeli çerçevede. Daire olmayan tek seçenek, uygulama ikonu gibi okunur.',
+  html:()=>`<svg class="ring" width="156" height="156" viewBox="0 0 156 156" style="pointer-events:none"><rect class="trk" x="4" y="4" width="148" height="148" rx="48" stroke-width="4" style="stroke:transparent"/><rect class="prg" x="4" y="4" width="148" height="148" rx="48" stroke-width="4" pathLength="100"/></svg><div class="core">${ICONS}</div>`},
+ {id:'pill',name:'Kapsül + dalga',tags:[['','Sade'],['env','Envato kalıbı']],note:'Yatay oynatıcı: solda tuş, sağda dalga formu ilerlemesi. ~90 pt dikey yer kazandırır; büyük yazıda seçeneklere yer açar.',
+  html:()=>{const h=hts(22,8,40,4.2);return `<div class="core"><span class="btn">${ICONS}</span><span class="wv">${h.map((v,i)=>`<b style="--h:${v}px;animation-delay:${-(i*61%600)}ms"></b>`).join('')}</span></div>`},
+  tick:(pb,p)=>onBars(pb,'.wv b',p)},
+ {id:'neu',name:'Basık tuş',tags:[['','Sade']],note:'Zeminle aynı renk, gölgeyle kabaran tuş; çalarken içeri basılı kalır. Dokunsal ama kontrastı en zayıf seçenek.',
+  html:()=>`<div class="core">${ICONS}</div>${ring(120,56,4)}`},
+ {id:'blob',name:'Nefes alan küre',tags:[['anim','Animasyonlu']],note:'Degrade küre çalarken organik biçimde şekil değiştirir, altında renkli ışık. Canlı ama dikkat çekici.',
+  html:()=>`<div class="glow"></div><div class="core">${ICONS}</div>`},
+ {id:'dots',name:'Nokta halkası',tags:[['','Sade'],['anim','Hafif hareket']],note:'Diskin çevresindeki 28 nokta sırayla yanar, öndeki nokta büyür. Halkadan daha hafif, saat gibi okunur.',
+  html:()=>`<div class="dots">${Array.from({length:28},(_,i)=>`<i style="transform:rotate(${i*360/28}deg)"><b></b></i>`).join('')}</div><div class="core">${ICONS}</div>`,
+  tick:(pb,p)=>{onBars(pb,'.dots b',p);const b=pb.querySelectorAll('.dots b');b.forEach(e=>e.classList.remove('head'));if(p>0&&p<1&&pb.dataset.state==='playing'){b[Math.min(b.length-1,Math.floor(p*b.length))].classList.add('head')}}},
+];
+
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const DUR=2600;
+function mount(host,v){
+  host.innerHTML=`<div class="pb v-${v.id}" role="button" tabindex="0" aria-label="Tekrar dinle">${v.html()}</div>`;
+  const pb=host.firstElementChild; if(v.fresh) pb.dataset.fresh='';
+  pb.addEventListener('click',()=>play(pb,v));
+  pb.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();play(pb,v)}});
+  return pb;
+}
+function setP(pb,v,p){pb.style.setProperty('--p',p);v.tick&&v.tick(pb,p)}
+function play(pb,v){
+  cancelAnimationFrame(pb._raf);delete pb.dataset.done;delete pb.dataset.fresh;
+  pb.dataset.state='playing';pb.setAttribute('aria-label','Çalıyor');
+  const t0=performance.now();
+  const step=now=>{const p=Math.min(1,(now-t0)/DUR);setP(pb,v,reduce?1:p);
+    if(p<1){pb._raf=requestAnimationFrame(step)}else{pb.dataset.state='idle';pb.setAttribute('aria-label','Tekrar dinle');setP(pb,v,0)}};
+  pb._raf=requestAnimationFrame(step);
+}
+function done(pb,v){
+  cancelAnimationFrame(pb._raf);
+  const from=parseFloat(pb.style.getPropertyValue('--p'))||0;
+  pb.dataset.state='idle';pb.dataset.done='';delete pb.dataset.fresh;pb.setAttribute('aria-label','Doğru');
+  const t0=performance.now();
+  const step=now=>{const k=Math.min(1,(now-t0)/380),e=1-Math.pow(1-k,3);setP(pb,v,reduce?1:from+(1-from)*e);if(k<1)pb._raf=requestAnimationFrame(step)};
+  pb._raf=requestAnimationFrame(step);
+}
+function reset(pb,v){cancelAnimationFrame(pb._raf);delete pb.dataset.done;pb.dataset.state='idle';if(v.fresh)pb.dataset.fresh='';setP(pb,v,0)}
+
+const grid=document.getElementById('grid'),slot=document.getElementById('phSlot'),phName=document.getElementById('phName');
+const pbs=[];let phonePb=null;
+function toPhone(v,card){
+  document.querySelectorAll('.card').forEach(c=>c.classList.remove('sel'));card.classList.add('sel');
+  phonePb=mount(slot,v);phonePb._v=v;phName.textContent=`Ekranda: ${v.name}`;
+}
+V.forEach((v,i)=>{
+  const card=document.createElement('div');card.className='card';
+  card.innerHTML=`<h3><span class="n">${String(i+1).padStart(2,'0')}</span>${v.name}</h3>
+   <div class="tags">${v.tags.map(([c,t])=>`<span class="tag ${c}">${t}</span>`).join('')}</div>
+   <p>${v.note}</p><div class="stage"></div>
+   <div class="ctrl"><button class="pri" data-a="play">Çal</button><button data-a="done">Doğru</button><button data-a="reset">Sıfırla</button><button data-a="phone">Ekranda</button></div>`;
+  grid.appendChild(card);
+  const pb=mount(card.querySelector('.stage'),v);pb._v=v;pbs.push(pb);
+  card.querySelector('.ctrl').addEventListener('click',e=>{const a=e.target.dataset.a;if(!a)return;
+    if(a==='play')play(pb,v);if(a==='done')done(pb,v);if(a==='reset')reset(pb,v);if(a==='phone')toPhone(v,card);});
+  if(i===0)toPhone(v,card);
+});
+const allBtn=document.getElementById('allScreens');let built=false;
+function showAll(on){document.body.classList.toggle('all',on);allBtn.classList.toggle('on',on);if(on&&!built){built=true;const tpl=document.querySelector('.phone');const box=document.getElementById('screens');
+  V.forEach((v,i)=>{const cell=document.createElement('div');cell.className='cell';const ph=tpl.cloneNode(true);ph.querySelector('#phSlot').removeAttribute('id');ph.querySelector('#phName').remove();
+   cell.innerHTML=`<h3>${String(i+1).padStart(2,'0')} · ${v.name}</h3>`;cell.appendChild(ph);box.appendChild(cell);const pb=mount(ph.querySelector('.ph-slot>div'),v);pb._v=v;pbs.push(pb);});}}
+allBtn.onclick=()=>showAll(!document.body.classList.contains('all'));
+if(new URLSearchParams(location.search).has('ekran'))showAll(true);
+document.getElementById('playAll').onclick=()=>pbs.forEach(pb=>play(pb,pb._v));
+document.querySelectorAll('[data-theme-btn]').forEach(b=>b.onclick=()=>{document.documentElement.dataset.theme=b.dataset.themeBtn;document.querySelectorAll('[data-theme-btn]').forEach(x=>x.classList.toggle('on',x===b))});
+</script>
+</body>
+</html>

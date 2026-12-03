@@ -1277,7 +1277,7 @@ class _ReadyState extends State<_Ready> {
             goal == PracticeGoal.ear ||
             store.packageInToday);
     final breathRow = (
-      Ic.wind,
+      Ic.lungs,
       lessonFirst ? tr('Sonra', 'Then') : tr('İlk adım', 'First step'),
       tr(
         'Nefes rehberi · ${route.breathSeconds ~/ 60} dk, mikrofonsuz',
