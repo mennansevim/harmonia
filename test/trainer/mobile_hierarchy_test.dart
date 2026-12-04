@@ -36,6 +36,13 @@ void main() {
       expect(find.byKey(const Key('plan_tabs')), findsOneWidget);
       await tester.tap(find.byTooltip('Geri').first);
       await settle(tester);
+      // RANK-01: something new every day sits on Today too.
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('daily_challenge_card')),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(find.byKey(const Key('daily_challenge_card')), findsOneWidget);
       await tapKey(tester, 'today_see_all');
       expect(find.byKey(const Key('lib_categories')), findsOneWidget);
       expect(find.byKey(const Key('lib_review')), findsNothing);

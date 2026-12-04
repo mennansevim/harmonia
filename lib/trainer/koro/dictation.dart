@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../domain/audio/audio_capture.dart';
 import '../../domain/lang.dart';
+import '../../domain/perception/melodic_dictation.dart';
 import '../../infrastructure/audio/just_audio_clip_player.dart';
 import '../app/scope.dart';
 import '../domain/music.dart';
@@ -55,10 +56,12 @@ SoundSpec dictationSound(List<int> pitchClasses) => SoundSpec([
     ToneEvent(i * 0.7, 0.55, [dictationTonic + pitchClasses[i]]),
 ]);
 
-/// Per-slot match of [answer] against [target]; missing slots are false.
+/// Per-slot match of [answer] against [target], aligned by longest common
+/// subsequence (K6): a skipped note no longer marks every later note
+/// wrong. Missing slots are false. Display only.
 List<bool> dictationMarks(List<int> answer, List<int> target) => [
-  for (var i = 0; i < target.length; i++)
-    i < answer.length && answer[i] == target[i],
+  for (final s in alignDictation(answer, target).slots)
+    s.mark == DictationMark.right,
 ];
 
 /// A rhythmic dictation question: [options] are distinct rhythms of the

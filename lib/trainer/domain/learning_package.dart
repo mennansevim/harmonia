@@ -3,8 +3,14 @@ import '../../domain/lang.dart';
 import '../../domain/learning/measured_exercise.dart';
 import '../../domain/models/exercise_result.dart';
 import '../../domain/perception/melodic_contour.dart';
+import '../../domain/perception/melodic_dictation.dart';
+import '../../domain/perception/mixed_round.dart';
 import '../../domain/perception/pitch_comparison.dart';
+import '../../domain/perception/rhythm_dictation.dart';
+import '../../domain/perception/scale_choice.dart';
+import '../../domain/perception/scale_degree.dart';
 import '../../domain/perception/step_size.dart';
+import 'step_review.dart';
 
 /// PKG-01 levelled learning packages. A package is a short programme of
 /// levels; each level has a few practice steps and one level check. Every
@@ -18,19 +24,44 @@ import '../../domain/perception/step_size.dart';
 /// educator-approved.
 
 /// What a step's exercise trains; a check part names the skill it measures.
-enum PackageSkill { direction, beat, interval }
+enum PackageSkill { direction, beat, interval, degree, scale, dictation, mixed }
 
 extension PackageSkillInfo on PackageSkill {
   String get title => switch (this) {
     PackageSkill.direction => tr('Sesin yönü', 'Pitch direction'),
     PackageSkill.beat => tr('Vuruş', 'Beat'),
     PackageSkill.interval => tr('Aralık', 'Interval'),
+    PackageSkill.degree => tr('Derece', 'Scale degree'),
+    PackageSkill.scale => tr('Dizi', 'Scale'),
+    PackageSkill.dictation => tr('Dikte', 'Dictation'),
+    PackageSkill.mixed => tr('Karma tur', 'Mixed round'),
   };
 }
 
 /// [stepSize]: PKG-02 interval choice ([stepSizeLevels]): whole or half
-/// step, then the thirds, the fifth and the fourth.
-enum PackageTaskKind { pitchPair, contour, rhythm, stepSize }
+/// step, then the thirds, the fifth and the fourth; from Seviye 6 also
+/// down, mixed, low/high and up to all twelve.
+/// [scaleDegree]: the degree after a melodic context ([scaleDegreeLevels]).
+/// [scaleChoice]: which scale was played ([scaleChoiceLevels]).
+/// [melodicDictation] / [rhythmDictation]: practice only, never a check
+/// part (D3). [mixed]: interval, degree and scale in one round (S17).
+enum PackageTaskKind {
+  pitchPair,
+  contour,
+  rhythm,
+  stepSize,
+  scaleDegree,
+  scaleChoice,
+  melodicDictation,
+  rhythmDictation,
+  mixed,
+}
+
+/// Task kinds a level check may never contain (D3).
+const practiceOnlyKinds = {
+  PackageTaskKind.melodicDictation,
+  PackageTaskKind.rhythmDictation,
+};
 
 /// One concrete exercise: the kind and the exercise id of the content.
 class PackageTask {
@@ -43,6 +74,11 @@ class PackageTask {
     PackageTaskKind.stepSize => PackageSkill.interval,
     PackageTaskKind.pitchPair ||
     PackageTaskKind.contour => PackageSkill.direction,
+    PackageTaskKind.scaleDegree => PackageSkill.degree,
+    PackageTaskKind.scaleChoice => PackageSkill.scale,
+    PackageTaskKind.melodicDictation ||
+    PackageTaskKind.rhythmDictation => PackageSkill.dictation,
+    PackageTaskKind.mixed => PackageSkill.mixed,
   };
 
   /// The app's existing evaluation rule for this content (cohort and the
@@ -56,10 +92,33 @@ class PackageTask {
     ),
     PackageTaskKind.rhythm => RhythmMeasuredExercise(rhythmPattern),
     PackageTaskKind.stepSize => StepSizeMeasuredExercise(stepSizeLevel),
+    PackageTaskKind.scaleDegree => ScaleDegreeMeasuredExercise(
+      scaleDegreeLevel,
+    ),
+    PackageTaskKind.scaleChoice => ScaleChoiceMeasuredExercise(
+      scaleChoiceLevel,
+    ),
+    PackageTaskKind.melodicDictation => MelodicDictationMeasuredExercise(
+      melodicDictationLevel,
+    ),
+    PackageTaskKind.rhythmDictation => RhythmDictationMeasuredExercise(
+      rhythmDictationLevel,
+    ),
+    PackageTaskKind.mixed => MixedMeasuredExercise(mixedLevel),
   };
 
   StepSizeLevel get stepSizeLevel =>
       stepSizeLevels.firstWhere((l) => l.exerciseId == exerciseId);
+  ScaleDegreeLevel get scaleDegreeLevel =>
+      scaleDegreeLevels.firstWhere((l) => l.exerciseId == exerciseId);
+  ScaleChoiceLevel get scaleChoiceLevel =>
+      scaleChoiceLevels.firstWhere((l) => l.exerciseId == exerciseId);
+  MelodicDictationLevel get melodicDictationLevel =>
+      melodicDictationLevels.firstWhere((l) => l.exerciseId == exerciseId);
+  RhythmDictationLevel get rhythmDictationLevel =>
+      rhythmDictationLevels.firstWhere((l) => l.exerciseId == exerciseId);
+  MixedLevel get mixedLevel =>
+      mixedLevels.firstWhere((l) => l.exerciseId == exerciseId);
 
   RhythmPattern get rhythmPattern => [
     ...draftRhythmPatterns,
@@ -225,6 +284,10 @@ class LearningPackage {
 
 const musicIntroId = 'music-intro';
 const stepsLeapsId = 'steps-leaps';
+const tonalCentreId = 'tonal-centre';
+const coloursId = 'colours';
+const progressionsModesId = 'progressions-modes';
+const mixedRehearsalId = 'mixed-rehearsal';
 
 /// Built once per wording language: titles are part of the data.
 final _packages = <String, List<LearningPackage>>{};
@@ -239,7 +302,11 @@ List<LearningPackage> get learningPackages =>
 List<LearningPackage> _buildProgramme() {
   final intro = _musicIntro(1);
   final stepsLeaps = _stepsLeaps(1 + intro.levels.length);
-  return [intro, stepsLeaps];
+  final tonal = _tonalCentre(stepsLeaps.levels.last.number + 1);
+  final colours = _colours(tonal.levels.last.number + 1);
+  final modes = _progressionsModes(colours.levels.last.number + 1);
+  final mixed = _mixedRehearsal(modes.levels.last.number + 1);
+  return [intro, stepsLeaps, tonal, colours, modes, mixed];
 }
 
 String _checkTitle(int n) => tr('Seviye $n kontrolü', 'Level $n check');
@@ -252,6 +319,44 @@ List<PackageLevel> get programmeLevels => [
 /// The number of the first level not built yet ("Seviye 4 hazırlanıyor").
 int get comingLevelNumber => programmeLevels.length + 1;
 
+/// Every level of the programme is built (the last package is not a
+/// pilot slice): after the last check nothing is "on the way".
+bool get programmeComplete => !learningPackages.last.moreLevelsLater;
+
+/// After the last open level: "Seviye 4 hazırlanıyor", or the end.
+String get comingLevelTitle => programmeComplete
+    ? tr('Bütün seviyeleri geçtin', 'You passed every level')
+    : tr(
+        'Seviye $comingLevelNumber hazırlanıyor',
+        'Level $comingLevelNumber is on the way',
+      );
+
+/// One short line for lists: "Seviye 4 · hazırlanıyor", or the end.
+String get comingLevelLine => programmeComplete
+    ? tr('Programın sonu', 'End of the programme')
+    : tr(
+        'Seviye $comingLevelNumber · hazırlanıyor',
+        'Level $comingLevelNumber · on the way',
+      );
+
+/// The paragraph after the last open level is passed.
+String get comingLevelParagraph => programmeComplete
+    ? tr(
+        'Programın ${programmeLevels.length} seviyesini de geçtin. Kayıtlı '
+            'akor çalışmaları, kayıtlar onaylanınca eklenecek. '
+            'Çalışmaların açık kalır, istediğini tekrar edebilirsin.',
+        'You passed all ${programmeLevels.length} levels of the programme. '
+            'Recorded chord steps join once the recordings are approved. '
+            'Every step stays open for review.',
+      )
+    : tr(
+        'Şimdilik açık olan tüm seviyeleri geçtin. Seviye '
+            '$comingLevelNumber hazırlanıyor; çalışmaların açık kalır, '
+            'istediğini tekrar edebilirsin.',
+        'You passed every level open for now. Level $comingLevelNumber '
+            'is on the way; every step stays open for review.',
+      );
+
 /// The package a programme level belongs to (packages are chapters).
 LearningPackage packageOfLevel(PackageLevel level) =>
     learningPackages.firstWhere((p) => p.levels.any((l) => l.id == level.id));
@@ -259,9 +364,17 @@ LearningPackage packageOfLevel(PackageLevel level) =>
 /// Where the learner stands on the whole ladder. Never goes back: the
 /// current level is the one after the highest passed level check, in
 /// whichever package it lies. Ledgers stay per package (ids unchanged).
+///
+/// With [reviews] and [today], a due spaced review of a finished step
+/// ([StepReviews]) comes before new work: at most [spacedPerDayInProgramme]
+/// a day while levels are open, after consolidation re-checks, failed-check
+/// reviews and two-day reviews; once every level is passed, today's
+/// [spacedPerDayAfterProgramme] review rounds (the weakest step when none
+/// is due).
 PackageCursor programmeCursor(
   PackageLedger Function(String) ledgerOf, {
   String? today,
+  StepReviews? reviews,
 }) {
   if (today != null) {
     // A due consolidation re-check in any package comes first.
@@ -280,7 +393,7 @@ PackageCursor programmeCursor(
   final package = next < levels.length
       ? packageOfLevel(levels[next])
       : learningPackages.last;
-  return PackageCursor.of(
+  final base = PackageCursor.of(
     package,
     ledgerOf(package.id),
     today: today,
@@ -288,6 +401,8 @@ PackageCursor programmeCursor(
         ? package.levels.indexWhere((l) => l.id == levels[next].id)
         : package.levels.length,
   );
+  if (today == null || reviews == null) return base;
+  return PackageCursor._spacedOn(base, ledgerOf, today, reviews) ?? base;
 }
 
 /// Whole days from day key [from] to day key [to] (yyyy-mm-dd).
@@ -680,6 +795,744 @@ LearningPackage _stepsLeaps(int first) {
   );
 }
 
+// ---- Seviye 6–17 (docs/product/SEVIYE_6_17_ARASTIRMA_TASARIM_2026-12-04.md
+// §5.2; decisions D1–D4, K1–K9, 2026-12-04) ----
+//
+// Recorded chord and progression steps wait for approved recordings
+// (K2a): they are left out of the levels entirely, never a placeholder,
+// and the level does not wait for them. Their step ids are kept free
+// (a level's missing "s3" is the chord step) so they can join later
+// without renumbering stored progress. No check part is a dictation, a
+// chord or a progression (D3, K2b). Timed rounds give 15 s per item once
+// the sound ended; a timeout counts as wrong. All content is a developer
+// draft awaiting educator review.
+
+PackageStep _step(
+  String id,
+  String title,
+  String subtitle,
+  PackageTaskKind kind,
+  String exerciseId,
+) => PackageStep.practice(
+  id: id,
+  title: title,
+  subtitle: subtitle,
+  task: PackageTask(kind, exerciseId),
+);
+
+PackageStep _check(
+  String id,
+  int number,
+  String subtitle,
+  List<(PackageTaskKind, String, String)> parts,
+) => PackageStep.check(
+  id: id,
+  title: _checkTitle(number),
+  subtitle: subtitle,
+  parts: [
+    for (final (kind, exerciseId, review) in parts)
+      CheckPart(PackageTask(kind, exerciseId), reviewStepId: review),
+  ],
+);
+
+const _deg = PackageTaskKind.scaleDegree;
+const _int = PackageTaskKind.stepSize;
+const _scale = PackageTaskKind.scaleChoice;
+const _mel = PackageTaskKind.melodicDictation;
+const _rd = PackageTaskKind.rhythmDictation;
+const _rhy = PackageTaskKind.rhythm;
+const _mix = PackageTaskKind.mixed;
+
+String _dictationTitle(int notes) =>
+    tr('Ezgi diktesi: $notes nota', 'Melodic dictation: $notes notes');
+String _dictationSubtitle(int notes) => tr(
+  'Do ile başlayan $notes notalık dört ezgiyi dinle ve klavyeden yaz.',
+  'Hear four $notes-note melodies from Do and write them on the keys.',
+);
+
+/// P3 "Tonal Merkez": degrees after a melodic context, intervals going
+/// down, the octave; dictation starts at three notes (D1).
+LearningPackage _tonalCentre(int first) => LearningPackage(
+  id: tonalCentreId,
+  title: tr('Tonal Merkez', 'Tonal Centre'),
+  levels: [
+    PackageLevel(
+      id: 'tonal-centre.l1',
+      number: first,
+      title: tr('Tonun 1., 3. ve 5. derecesi', 'Degrees 1, 3 and 5'),
+      goal: tr(
+        'Ton kurulduktan sonra tek bir notanın 1, 3 ya da 5 olduğunu duy; '
+            'aralıkları inerken de tanı.',
+        'After the key is set, hear whether one note is 1, 3 or 5; know '
+            'the intervals going down too.',
+      ),
+      steps: [
+        _step(
+          'tonal-centre.l1.s1',
+          tr('Yeni: derece 1, 3, 5', 'New: degrees 1, 3, 5'),
+          tr(
+            'Ton her soruda değişir; Do–Mi–Sol çıkıp iner, sonra tek nota.',
+            'The key changes every item; Do–Mi–Sol up and down, then one '
+                'note.',
+          ),
+          _deg,
+          'draft-degree-135',
+        ),
+        _step(
+          'tonal-centre.l1.s2',
+          tr('Altı aralık, bu kez inerek', 'Six intervals, now going down'),
+          tr(
+            'Tanıdığın altı aralık; ikinci ses aşağıda.',
+            'The six intervals you know; the second tone is lower.',
+          ),
+          _int,
+          'draft-interval-six-down',
+        ),
+        _step(
+          'tonal-centre.l1.s3',
+          _dictationTitle(3),
+          _dictationSubtitle(3),
+          _mel,
+          'draft-dictation-3',
+        ),
+        _step(
+          'tonal-centre.l1.s4',
+          tr('On üç vuruşluk ritim', 'A thirteen-beat rhythm'),
+          tr(
+            'Ritim merdiveninin sıradaki uzunluğu.',
+            'The next length on the rhythm ladder.',
+          ),
+          _rhy,
+          'ladder-rhythm-13',
+        ),
+        _check(
+          'tonal-centre.l1.check',
+          first,
+          tr(
+            'İki bölüm: derece 1, 3, 5, ardından inen altı aralık.',
+            'Two parts: degrees 1, 3, 5, then six intervals going down.',
+          ),
+          [
+            (_deg, 'draft-degree-135', 'tonal-centre.l1.s1'),
+            (_int, 'draft-interval-six-down', 'tonal-centre.l1.s2'),
+          ],
+        ),
+      ],
+    ),
+    PackageLevel(
+      id: 'tonal-centre.l2',
+      number: first + 1,
+      title: tr('Dizinin basamakları', 'The steps of the scale'),
+      goal: tr(
+        'Dizinin altı derecesini tanı; ilk ritim diktesini yaz.',
+        'Know six degrees of the scale; write your first rhythm '
+            'dictation.',
+      ),
+      steps: [
+        _step(
+          'tonal-centre.l2.s1',
+          tr('Yeni: derece 2, 4, 6', 'New: degrees 2, 4, 6'),
+          tr('Altı dereceden seç.', 'Choose from six degrees.'),
+          _deg,
+          'draft-degree-six',
+        ),
+        _step(
+          'tonal-centre.l2.s2',
+          tr('Ritim diktesi: hangi çizim?', 'Rhythm dictation: which one?'),
+          tr(
+            'Bir ölçü çalar; üç çizimden çalınanı seç.',
+            'One measure plays; pick it from three drawings.',
+          ),
+          _rd,
+          'draft-rhythm-dictation-b1',
+        ),
+        _step(
+          'tonal-centre.l2.s3',
+          _dictationTitle(4),
+          _dictationSubtitle(4),
+          _mel,
+          'draft-dictation-4',
+        ),
+        _step(
+          'tonal-centre.l2.s4',
+          tr('On dört vuruşluk ritim', 'A fourteen-beat rhythm'),
+          tr(
+            'Ritim merdiveninin sıradaki uzunluğu.',
+            'The next length on the rhythm ladder.',
+          ),
+          _rhy,
+          'ladder-rhythm-14',
+        ),
+        _check(
+          'tonal-centre.l2.check',
+          first + 1,
+          tr(
+            'İki bölüm: altı derece, ardından on dört vuruşluk ritim.',
+            'Two parts: six degrees, then the fourteen-beat rhythm.',
+          ),
+          [
+            (_deg, 'draft-degree-six', 'tonal-centre.l2.s1'),
+            (_rhy, 'ladder-rhythm-14', 'tonal-centre.l2.s4'),
+          ],
+        ),
+      ],
+    ),
+    PackageLevel(
+      id: 'tonal-centre.l3',
+      number: first + 2,
+      title: tr('Yeden ses ve oktav', 'Leading tone and octave'),
+      goal: tr(
+        'Yedi dereceyi ve oktavı tanı. Akor rengi kayıtlar onaylanınca '
+            'eklenecek.',
+        'Know all seven degrees and the octave. Chord colour joins once '
+            'the recordings are approved.',
+      ),
+      steps: [
+        _step(
+          'tonal-centre.l3.s1',
+          tr('Yeni: derece 7, yeden ses', 'New: degree 7, the leading tone'),
+          tr('Yedi dereceden seç.', 'Choose from seven degrees.'),
+          _deg,
+          'draft-degree-seven',
+        ),
+        _step(
+          'tonal-centre.l3.s2',
+          tr('Yeni: oktav', 'New: the octave'),
+          tr(
+            'Do–Do\' örneğini dinle; yedi aralıktan seç.',
+            "Hear Do–Do'; choose from seven intervals.",
+          ),
+          _int,
+          'draft-interval-octave',
+        ),
+        // s3: recorded chord colour (maj/min), closed until approved.
+        _step(
+          'tonal-centre.l3.s4',
+          _dictationTitle(5),
+          _dictationSubtitle(5),
+          _mel,
+          'draft-dictation-5',
+        ),
+        _check(
+          'tonal-centre.l3.check',
+          first + 2,
+          tr(
+            'İki bölüm: yedi derece, ardından oktavlı yedi aralık.',
+            'Two parts: seven degrees, then seven intervals with the '
+                'octave.',
+          ),
+          [
+            (_deg, 'draft-degree-seven', 'tonal-centre.l3.s1'),
+            (_int, 'draft-interval-octave', 'tonal-centre.l3.s2'),
+          ],
+        ),
+      ],
+    ),
+  ],
+);
+
+/// P4 "Renkler": sixths and sevenths, the first scales, mixed direction.
+LearningPackage _colours(int first) => LearningPackage(
+  id: coloursId,
+  title: tr('Renkler', 'Colours'),
+  levels: [
+    PackageLevel(
+      id: 'colours.l1',
+      number: first,
+      title: tr('Altılılar ve ilk diziler', 'Sixths and the first scales'),
+      goal: tr(
+        'Büyük ve küçük 6\'lıyı, majör ve doğal minör diziyi tanı.',
+        'Know the major and minor sixth, the major and natural minor '
+            'scale.',
+      ),
+      steps: [
+        _step(
+          'colours.l1.s1',
+          tr('Yeni: büyük ve küçük 6\'lı', 'New: major and minor sixth'),
+          tr('Dokuz aralıktan seç.', 'Choose from nine intervals.'),
+          _int,
+          'draft-interval-sixths',
+        ),
+        _step(
+          'colours.l1.s2',
+          tr('Majör mü, minör mü?', 'Major or minor?'),
+          tr(
+            'Dizi yukarı çıkar; majör mü doğal minör mü? Sekiz soru.',
+            'The scale goes up; major or natural minor? Eight items.',
+          ),
+          _scale,
+          'draft-scale-major-minor',
+        ),
+        // s3: recorded chord colour (+ dim, aug), closed until approved.
+        _step(
+          'colours.l1.s4',
+          tr('On beş vuruşluk ritim', 'A fifteen-beat rhythm'),
+          tr(
+            'Ritim merdiveninin sıradaki uzunluğu.',
+            'The next length on the rhythm ladder.',
+          ),
+          _rhy,
+          'ladder-rhythm-15',
+        ),
+        _check(
+          'colours.l1.check',
+          first,
+          tr(
+            'İki bölüm: dokuz aralık, ardından majör ya da minör dizi.',
+            'Two parts: nine intervals, then major or minor scale.',
+          ),
+          [
+            (_int, 'draft-interval-sixths', 'colours.l1.s1'),
+            (_scale, 'draft-scale-major-minor', 'colours.l1.s2'),
+          ],
+        ),
+      ],
+    ),
+    PackageLevel(
+      id: 'colours.l2',
+      number: first + 1,
+      title: tr('Armonik minör, iki yön', 'Harmonic minor, both ways'),
+      goal: tr(
+        'Armonik minörü ayır; aralığı yön her soruda değişirken tanı.',
+        'Tell harmonic minor apart; know the interval when the '
+            'direction changes every item.',
+      ),
+      steps: [
+        _step(
+          'colours.l2.s1',
+          tr('Yeni: armonik minör', 'New: harmonic minor'),
+          tr('Üç diziden seç.', 'Choose from three scales.'),
+          _scale,
+          'draft-scale-harmonic',
+        ),
+        _step(
+          'colours.l2.s2',
+          tr('Dokuz aralık, yön karışık', 'Nine intervals, either way'),
+          tr(
+            'İkinci ses bazen yukarıda, bazen aşağıda.',
+            'The second tone is sometimes higher, sometimes lower.',
+          ),
+          _int,
+          'draft-interval-nine-mixed',
+        ),
+        // s3: recorded major inversions, closed until approved.
+        _step(
+          'colours.l2.s4',
+          _dictationTitle(6),
+          _dictationSubtitle(6),
+          _mel,
+          'draft-dictation-6',
+        ),
+        _check(
+          'colours.l2.check',
+          first + 1,
+          tr(
+            'İki bölüm: üç dizi, ardından yön karışık dokuz aralık.',
+            'Two parts: three scales, then nine intervals either way.',
+          ),
+          [
+            (_scale, 'draft-scale-harmonic', 'colours.l2.s1'),
+            (_int, 'draft-interval-nine-mixed', 'colours.l2.s2'),
+          ],
+        ),
+      ],
+    ),
+    PackageLevel(
+      id: 'colours.l3',
+      number: first + 2,
+      title: tr('Yedililer', 'Sevenths'),
+      goal: tr(
+        'Küçük ve büyük 7\'liyi, iki pentatoniği tanı; ritim merdivenini '
+            'bitir.',
+        'Know the minor and major seventh and both pentatonics; finish '
+            'the rhythm ladder.',
+      ),
+      steps: [
+        _step(
+          'colours.l3.s1',
+          tr('Yeni: küçük ve büyük 7\'li', 'New: minor and major seventh'),
+          tr('On bir aralıktan seç.', 'Choose from eleven intervals.'),
+          _int,
+          'draft-interval-sevenths',
+        ),
+        _step(
+          'colours.l3.s2',
+          tr('Yeni: pentatonik diziler', 'New: pentatonic scales'),
+          tr('Beş diziden seç.', 'Choose from five scales.'),
+          _scale,
+          'draft-scale-pentatonic',
+        ),
+        // s3: recorded dominant 7th, closed until approved.
+        _step(
+          'colours.l3.s4',
+          tr('On altı vuruşluk ritim', 'A sixteen-beat rhythm'),
+          tr(
+            'Ritim merdiveninin son basamağı.',
+            'The last step of the rhythm ladder.',
+          ),
+          _rhy,
+          'ladder-rhythm-16',
+        ),
+        _check(
+          'colours.l3.check',
+          first + 2,
+          tr(
+            'İki bölüm: on bir aralık, ardından on altı vuruşluk ritim.',
+            'Two parts: eleven intervals, then the sixteen-beat rhythm.',
+          ),
+          [
+            (_int, 'draft-interval-sevenths', 'colours.l3.s1'),
+            (_rhy, 'ladder-rhythm-16', 'colours.l3.s4'),
+          ],
+        ),
+      ],
+    ),
+  ],
+);
+
+/// P5 "Yürüyüşler ve Modlar": the tritone, modes, altered degrees, low and
+/// high. Progression steps wait for recordings.
+LearningPackage _progressionsModes(int first) => LearningPackage(
+  id: progressionsModesId,
+  title: tr('Yürüyüşler ve Modlar', 'Progressions and Modes'),
+  levels: [
+    PackageLevel(
+      id: 'progressions-modes.l1',
+      number: first,
+      title: tr('Triton ve iki mod', 'The tritone and two modes'),
+      goal: tr(
+        'On iki aralığı tamamla; Dor ve Miksolidya\'yı tanı; ritmi kutulardan '
+            'kur.',
+        'Complete the twelve intervals; know Dorian and Mixolydian; build '
+            'a rhythm from boxes.',
+      ),
+      steps: [
+        _step(
+          'progressions-modes.l1.s1',
+          tr('Yeni: triton', 'New: the tritone'),
+          tr('On iki aralıktan seç.', 'Choose from twelve intervals.'),
+          _int,
+          'draft-interval-tritone',
+        ),
+        _step(
+          'progressions-modes.l1.s2',
+          tr('Yeni: Dor ve Miksolidya', 'New: Dorian and Mixolydian'),
+          tr('Yedi diziden seç.', 'Choose from seven scales.'),
+          _scale,
+          'draft-scale-modes',
+        ),
+        // s3: recorded progressions, closed until approved.
+        _step(
+          'progressions-modes.l1.s4',
+          tr('Ritim diktesi: kutulardan kur', 'Rhythm dictation: build it'),
+          tr(
+            'Dörtlük, sekizlik, ikilik ve sus kutularıyla ölçüyü kur.',
+            'Build the measure from quarter, eighth, half and rest boxes.',
+          ),
+          _rd,
+          'draft-rhythm-dictation-b2',
+        ),
+        _check(
+          'progressions-modes.l1.check',
+          first,
+          tr(
+            'İki bölüm: on iki aralık, ardından yedi dizi.',
+            'Two parts: twelve intervals, then seven scales.',
+          ),
+          [
+            (_int, 'draft-interval-tritone', 'progressions-modes.l1.s1'),
+            (_scale, 'draft-scale-modes', 'progressions-modes.l1.s2'),
+          ],
+        ),
+      ],
+    ),
+    PackageLevel(
+      id: 'progressions-modes.l2',
+      number: first + 1,
+      title: tr('Değiştirilmiş dereceler', 'Altered degrees'),
+      goal: tr(
+        '♭3, ♯4 ve ♭7 dereceleri ile Lidya ve Frig\'i tanı; ritmi tek '
+            'dinlemede yakala.',
+        'Know the ♭3, ♯4 and ♭7 degrees, Lydian and Phrygian; catch a '
+            'rhythm in one listen.',
+      ),
+      steps: [
+        _step(
+          'progressions-modes.l2.s1',
+          tr('Yeni: ♭3, ♯4, ♭7', 'New: ♭3, ♯4, ♭7'),
+          tr('On dereceden seç.', 'Choose from ten degrees.'),
+          _deg,
+          'draft-degree-altered',
+        ),
+        _step(
+          'progressions-modes.l2.s2',
+          tr('Yeni: Lidya ve Frig', 'New: Lydian and Phrygian'),
+          tr('Dokuz diziden seç.', 'Choose from nine scales.'),
+          _scale,
+          'draft-scale-nine',
+        ),
+        // s3: recorded maj7/min7, closed until approved.
+        _step(
+          'progressions-modes.l2.s4',
+          tr('Usta ritim: on vuruş', 'Master rhythm: ten beats'),
+          tr('Noktasız ve tek dinlemeyle.', 'No dots and a single listen.'),
+          _rhy,
+          'ladder-rhythm-master-10',
+        ),
+        _check(
+          'progressions-modes.l2.check',
+          first + 1,
+          tr(
+            'İki bölüm: on derece, ardından on vuruşluk usta ritim.',
+            'Two parts: ten degrees, then the ten-beat master rhythm.',
+          ),
+          [
+            (_deg, 'draft-degree-altered', 'progressions-modes.l2.s1'),
+            (_rhy, 'ladder-rhythm-master-10', 'progressions-modes.l2.s4'),
+          ],
+        ),
+      ],
+    ),
+    PackageLevel(
+      id: 'progressions-modes.l3',
+      number: first + 2,
+      title: tr('Pes ve tiz', 'Low and high'),
+      goal: tr(
+        'Dereceleri ve dizileri ton pes ya da tizken de tanı.',
+        'Know degrees and scales when the key is low or high.',
+      ),
+      steps: [
+        _step(
+          'progressions-modes.l3.s1',
+          tr('On derece, pes ve tiz', 'Ten degrees, low and high'),
+          tr(
+            'Ton bazen pes, bazen tiz bölgede.',
+            'The key is sometimes low, sometimes high.',
+          ),
+          _deg,
+          'draft-degree-register',
+        ),
+        _step(
+          'progressions-modes.l3.s2',
+          tr('Dokuz dizi, pes ve tiz', 'Nine scales, low and high'),
+          tr(
+            'Dizi bazen pes, bazen tiz bölgede.',
+            'The scale is sometimes low, sometimes high.',
+          ),
+          _scale,
+          'draft-scale-register',
+        ),
+        // s3: recorded ø7/°7, closed until approved.
+        _step(
+          'progressions-modes.l3.s4',
+          _dictationTitle(7),
+          _dictationSubtitle(7),
+          _mel,
+          'draft-dictation-7',
+        ),
+        _check(
+          'progressions-modes.l3.check',
+          first + 2,
+          tr(
+            'İki bölüm: pes ve tiz derece, ardından pes ve tiz dizi.',
+            'Two parts: degrees low and high, then scales low and high.',
+          ),
+          [
+            (_deg, 'draft-degree-register', 'progressions-modes.l3.s1'),
+            (_scale, 'draft-scale-register', 'progressions-modes.l3.s2'),
+          ],
+        ),
+      ],
+    ),
+  ],
+);
+
+/// P6 "Karma Prova": nothing new, everything mixed, then timed. The last
+/// package: after Seviye 17 the programme is complete.
+LearningPackage _mixedRehearsal(int first) => LearningPackage(
+  id: mixedRehearsalId,
+  title: tr('Karma Prova', 'Mixed Rehearsal'),
+  levels: [
+    PackageLevel(
+      id: 'mixed-rehearsal.l1',
+      number: first,
+      title: tr('Karışık havuz', 'The mixed pool'),
+      goal: tr(
+        'On iki aralığı her yönde ve her bölgede tanı; senkoplu ritmi kur.',
+        'Know all twelve intervals either way in every register; build a '
+            'syncopated rhythm.',
+      ),
+      steps: [
+        _step(
+          'mixed-rehearsal.l1.s1',
+          tr('On iki aralık, her yerde', 'Twelve intervals, everywhere'),
+          tr(
+            'Yön ve bölge her soruda değişir.',
+            'Direction and register change every item.',
+          ),
+          _int,
+          'draft-interval-twelve-mixed',
+        ),
+        // s2: recorded mixed chords, closed until approved.
+        _step(
+          'mixed-rehearsal.l1.s3',
+          tr('Usta ritim: on bir vuruş', 'Master rhythm: eleven beats'),
+          tr('Noktasız ve tek dinlemeyle.', 'No dots and a single listen.'),
+          _rhy,
+          'ladder-rhythm-master-11',
+        ),
+        _step(
+          'mixed-rehearsal.l1.s4',
+          tr(
+            'Ritim diktesi: senkop ve noktalı',
+            'Rhythm dictation: syncopation and dots',
+          ),
+          tr(
+            'Senkop ve noktalı dörtlük kutuları da var.',
+            'Syncopation and dotted-quarter boxes join.',
+          ),
+          _rd,
+          'draft-rhythm-dictation-b3',
+        ),
+        _check(
+          'mixed-rehearsal.l1.check',
+          first,
+          tr(
+            'İki bölüm: on iki aralık, ardından on bir vuruşluk usta ritim.',
+            'Two parts: twelve intervals, then the eleven-beat master '
+                'rhythm.',
+          ),
+          [
+            (_int, 'draft-interval-twelve-mixed', 'mixed-rehearsal.l1.s1'),
+            (_rhy, 'ladder-rhythm-master-11', 'mixed-rehearsal.l1.s3'),
+          ],
+        ),
+      ],
+    ),
+    PackageLevel(
+      id: 'mixed-rehearsal.l2',
+      number: first + 1,
+      title: tr('Süreli', 'Against the clock'),
+      goal: tr(
+        'Dereceyi ve diziyi ses bittikten sonra 15 saniyede bul.',
+        'Name the degree and the scale within 15 seconds of the sound.',
+      ),
+      steps: [
+        _step(
+          'mixed-rehearsal.l2.s1',
+          tr('On derece, süreli', 'Ten degrees, timed'),
+          tr(
+            'Ses bittikten sonra her soruda 15 saniye.',
+            '15 seconds per item once the sound ends.',
+          ),
+          _deg,
+          'draft-degree-timed',
+        ),
+        _step(
+          'mixed-rehearsal.l2.s2',
+          tr('Dokuz dizi, süreli', 'Nine scales, timed'),
+          tr(
+            'Ses bittikten sonra her soruda 15 saniye.',
+            '15 seconds per item once the sound ends.',
+          ),
+          _scale,
+          'draft-scale-timed',
+        ),
+        // s3: recorded progressions, timed; closed until approved.
+        _step(
+          'mixed-rehearsal.l2.s4',
+          tr('Usta ritim: on üç vuruş', 'Master rhythm: thirteen beats'),
+          tr('Noktasız ve tek dinlemeyle.', 'No dots and a single listen.'),
+          _rhy,
+          'ladder-rhythm-master-13',
+        ),
+        _check(
+          'mixed-rehearsal.l2.check',
+          first + 1,
+          tr(
+            'İki bölüm: süreli derece, ardından süreli dizi.',
+            'Two parts: timed degrees, then timed scales.',
+          ),
+          [
+            (_deg, 'draft-degree-timed', 'mixed-rehearsal.l2.s1'),
+            (_scale, 'draft-scale-timed', 'mixed-rehearsal.l2.s2'),
+          ],
+        ),
+      ],
+    ),
+    PackageLevel(
+      id: 'mixed-rehearsal.l3',
+      number: first + 2,
+      title: tr('Karma işitme denemesi', 'Mixed hearing trial'),
+      goal: tr(
+        'Aralık, derece ve diziyi tek turda karışık tanı; önce süresiz, '
+            'sonra süreli.',
+        'Know intervals, degrees and scales mixed in one round; first '
+            'untimed, then timed.',
+      ),
+      steps: [
+        _step(
+          'mixed-rehearsal.l3.s1',
+          tr('Karma tur', 'Mixed round'),
+          tr(
+            'Aralık, derece ve dizi soruları karışık; süre yok.',
+            'Interval, degree and scale items mixed; no time limit.',
+          ),
+          _mix,
+          'draft-mixed',
+        ),
+        _step(
+          'mixed-rehearsal.l3.s2',
+          tr('Karma tur, süreli', 'Mixed round, timed'),
+          tr(
+            'Aynı tur; ses bittikten sonra her soruda 15 saniye.',
+            'The same round; 15 seconds per item once the sound ends.',
+          ),
+          _mix,
+          'draft-mixed-timed',
+        ),
+        _step(
+          'mixed-rehearsal.l3.s3',
+          tr('Usta ritim: on altı vuruş', 'Master rhythm: sixteen beats'),
+          tr(
+            'Merdivenin en uzun ritmi, tek dinlemeyle.',
+            'The longest rhythm of the ladder, one listen.',
+          ),
+          _rhy,
+          'ladder-rhythm-master-16',
+        ),
+        _step(
+          'mixed-rehearsal.l3.s4',
+          tr(
+            'Ezgi diktesi: 7 nota, iki dinleme',
+            'Melodic dictation: 7 notes, two listens',
+          ),
+          tr(
+            'Her ezgiyi en fazla iki kez dinleyebilirsin.',
+            'You can hear each melody at most twice.',
+          ),
+          _mel,
+          'draft-dictation-7-two-listens',
+        ),
+        _check(
+          'mixed-rehearsal.l3.check',
+          first + 2,
+          tr(
+            'İki bölüm: süreli karma tur, ardından on altı vuruşluk usta '
+                'ritim.',
+            'Two parts: the timed mixed round, then the sixteen-beat master '
+                'rhythm.',
+          ),
+          [
+            (_mix, 'draft-mixed-timed', 'mixed-rehearsal.l3.s2'),
+            (_rhy, 'ladder-rhythm-master-16', 'mixed-rehearsal.l3.s3'),
+          ],
+        ),
+      ],
+    ),
+  ],
+);
+
 // ---- Ledger ----
 
 /// One finished practice attempt: a valid result of the step's exercise.
@@ -802,8 +1655,24 @@ class PackageLedger {
         imported: imported,
       ),
     );
-    if (list.length > maxMarksPerStep) list.removeAt(0);
+    if (list.length > maxMarksPerStep) _trim(list);
     return true;
+  }
+
+  /// Drops the oldest mark that is not the first clean mark of one of the
+  /// step's first two clean days, so many later misses never undo
+  /// "learned" or "finished" (two-day rule).
+  static void _trim(List<PracticeMark> list) {
+    final keep = <PracticeMark>{};
+    final days = <String>{};
+    for (final m in list) {
+      if (!m.clean || days.contains(m.day)) continue;
+      days.add(m.day);
+      keep.add(m);
+      if (days.length == 2) break;
+    }
+    final i = list.indexWhere((m) => !keep.contains(m));
+    list.removeAt(i < 0 ? 0 : i);
   }
 
   /// Records a check attempt; false when any of its attempts was known.
@@ -871,6 +1740,15 @@ class PackageLedger {
       (checks[stepId] ?? const []).any((c) => c.passed);
   CheckMark? lastCheck(String stepId) => checks[stepId]?.lastOrNull;
 
+  /// Rounds finished in the package on [day]: practice attempts (not
+  /// imported) and level checks.
+  int roundsOn(String day) =>
+      practice.values.fold(
+        0,
+        (n, l) => n + l.where((m) => !m.imported && m.day == day).length,
+      ) +
+      checks.values.fold(0, (n, l) => n + l.where((m) => m.day == day).length);
+
   /// Whether anything was finished in the package on [day].
   bool activeOn(String day) =>
       practice.values.any((l) => l.any((m) => !m.imported && m.day == day)) ||
@@ -922,6 +1800,23 @@ class PackageLedger {
 
 // ---- The one "what next" decision ----
 
+/// Mastered steps a level check waits for (user decision K9, 2026-12-04):
+/// at least two required steps finished on a second day, so a level is
+/// never passed on the day it was started. A level with fewer required
+/// steps waits for all of them.
+const checkNeedsMastered = 2;
+
+/// Whether [level]'s check may be taken: already passed once (a passed
+/// level may be checked again), or enough required steps are mastered.
+bool levelCheckOpen(PackageLevel level, PackageLedger ledger) {
+  if (ledger.checkPassed(level.check.id)) return true;
+  final required = level.required;
+  final needed = required.length < checkNeedsMastered
+      ? required.length
+      : checkNeedsMastered;
+  return required.where((s) => ledger.mastered(s.id)).length >= needed;
+}
+
 /// Where the learner is in a package, computed from its ledger alone. Today
 /// and Exercises both read this; neither works out "next" on its own.
 class PackageCursor {
@@ -934,7 +1829,53 @@ class PackageCursor {
     required this.finished,
     required this.unlocked,
     this.dueReview = false,
+    this.checkOpen = true,
+    this.checkWaiting = false,
+    this.spaced,
+    this.programmeDone = false,
   });
+
+  /// [base] with a spaced review in its place when one is to be offered
+  /// today ([programmeCursor]); null otherwise.
+  static PackageCursor? _spacedOn(
+    PackageCursor base,
+    PackageLedger Function(String) ledgerOf,
+    String today,
+    StepReviews reviews,
+  ) {
+    final done = base.finished;
+    // Never before a failed check's review or a two-day review.
+    if (!done && (base.review != null || base.dueReview)) return null;
+    final limit = done ? spacedPerDayAfterProgramme : spacedPerDayInProgramme;
+    if (reviews.doneOn(today) >= limit) return null;
+    var kind = SpacedKind.due;
+    var step = nextSpacedStep(ledgerOf, today, reviews);
+    if (step == null && done) {
+      step = weakestStep(ledgerOf, today);
+      kind = SpacedKind.weakest;
+    }
+    if (step == null) return null;
+    final package = learningPackages.firstWhere(
+      (p) => p.stepById(step!.id) != null,
+    );
+    final ledger = ledgerOf(package.id);
+    final unlocked = <String>{};
+    for (final level in package.levels) {
+      unlocked.add(level.id);
+      if (!ledger.checkPassed(level.check.id)) break;
+    }
+    return PackageCursor._(
+      package: package,
+      level: package.levelOf(step.id),
+      step: step,
+      review: null,
+      failedParts: const [],
+      finished: false,
+      unlocked: unlocked,
+      spaced: kind,
+      programmeDone: done,
+    );
+  }
 
   /// Pure: the package's state for [ledger].
   ///
@@ -943,6 +1884,10 @@ class PackageCursor {
   /// - The current level is the first open one whose check is not passed.
   /// - Next is the first required practice step not passed (no clean
   ///   attempt yet), then the check; an optional warm-up is never next.
+  /// - The check opens only once [levelCheckOpen] holds (K9: two required
+  ///   steps mastered on a second day). Until then, with every required
+  ///   step learned, next is the first one not yet mastered and
+  ///   [checkWaiting] is set: never null, which would mean finished.
   /// - After a failed check, the review step of a failed part comes first,
   ///   until it has an attempt newer than that check; then the check again.
   /// - With [today]: a passed level's consolidation re-check is due
@@ -1007,11 +1952,14 @@ class PackageCursor {
             for (final l in package.levels)
               if (unlocked.contains(l.id)) ...l.required,
           ].where((s) => ledger.reviewDue(s.id, today)).firstOrNull;
-    final step =
-        review ??
-        due ??
-        current.required.where((s) => !ledger.passed(s.id)).firstOrNull ??
-        check;
+    final open = levelCheckOpen(current, ledger);
+    final fresh = current.required
+        .where((s) => !ledger.passed(s.id))
+        .firstOrNull;
+    final waitStep = open || fresh != null
+        ? null
+        : current.required.where((s) => !ledger.mastered(s.id)).firstOrNull;
+    final step = review ?? due ?? fresh ?? waitStep ?? check;
     return PackageCursor._(
       package: package,
       level: due == null ? current : package.levelOf(due.id),
@@ -1021,6 +1969,8 @@ class PackageCursor {
       finished: false,
       unlocked: unlocked,
       dueReview: due != null,
+      checkOpen: open,
+      checkWaiting: review == null && due == null && waitStep != null,
     );
   }
 
@@ -1096,8 +2046,22 @@ class PackageCursor {
   /// [step] is a two-day review: learned on an earlier day, due today.
   final bool dueReview;
 
+  /// The current level's check may be taken ([levelCheckOpen]).
+  final bool checkOpen;
+
+  /// Every required step of the level is learned but the check waits for a
+  /// second day (K9); [step] is then a not-yet-mastered step to repeat.
+  final bool checkWaiting;
+
   /// [step] is a passed level's consolidation re-check.
   bool get consolidation => step?.isConsolidation ?? false;
+
+  /// Set when [step] is a spaced review of a finished step.
+  final SpacedKind? spaced;
+
+  /// Every level check is passed and [step] is one of today's review
+  /// rounds ([finished] says the same once they are done).
+  final bool programmeDone;
 
   bool isUnlocked(PackageLevel l) => unlocked.contains(l.id);
 

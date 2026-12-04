@@ -11,6 +11,7 @@ import '../../domain/models/exercise_result.dart';
 import '../../domain/perception/melodic_contour.dart';
 import '../app/scope.dart';
 import '../quiz/listen_disc.dart';
+import '../ranking/rank_result_card.dart';
 import '../ui/kit.dart';
 import 'contour_glyph.dart';
 
@@ -45,7 +46,21 @@ class ListenChoiceScreen extends StatefulWidget {
     this.allowRestart = true,
     this.random,
     this.examples = const [],
+    this.optionsFor,
+    this.promptFor,
+    this.challengeId,
   });
+
+  /// The daily challenge this round is: it is compared, not graded, so the
+  /// result shows no pass/fail line; null for every other round.
+  final String? challengeId;
+
+  /// Per-item answers (the Seviye 17 mixed round: each item has its own
+  /// kind's options); null = [options] for every item.
+  final List<ListenOption> Function(int item)? optionsFor;
+
+  /// Per-item prompt; null = [prompt].
+  final String Function(int item)? promptFor;
 
   /// Played before the first answer to show what each answer sounds like
   /// (teach, then ask). Empty = no panel.
@@ -168,7 +183,21 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
     final feedback = c.phase == ListenChoicePhase.feedback;
     if (feedback) {
       final right = c.lastCorrect;
-      final answer = widget.options[c.round.correctOf(c.index)].label;
+      final answer = _options[c.round.correctOf(c.index)].label;
+      if (c.timedOut[c.index]) {
+        return Semantics(
+          liveRegion: true,
+          child: Text(
+            tr(
+              'Süre doldu. Doğrusu: $answer',
+              "Time's up. The answer: $answer",
+            ),
+            key: const Key('listen_timeout'),
+            textAlign: TextAlign.center,
+            style: TT.title.copyWith(color: TC.coralDeep),
+          ),
+        );
+      }
       return Semantics(
         liveRegion: true,
         child: Text(
@@ -215,7 +244,10 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
     );
   }
 
-  String _longestLabel() => widget.options
+  List<ListenOption> get _options =>
+      widget.optionsFor?.call(c.index) ?? widget.options;
+
+  String _longestLabel() => _options
       .map((o) => o.label)
       .reduce((a, b) => b.length > a.length ? b : a);
 
@@ -232,7 +264,11 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
         ],
         Semantics(
           header: true,
-          child: Text(widget.prompt, textAlign: TextAlign.center, style: TT.h2),
+          child: Text(
+            widget.promptFor?.call(c.index) ?? widget.prompt,
+            textAlign: TextAlign.center,
+            style: TT.h2,
+          ),
         ),
         const SizedBox(height: 8),
         // The status line changes size between states ("Dinle…" in small
@@ -304,8 +340,16 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
           ),
         const Spacer(),
         const SizedBox(height: 16),
+        if (c.round.answerTime != null) ...[
+          _AnswerClock(
+            key: ValueKey(c.deadline),
+            running: c.deadline != null && !feedback,
+            limit: c.round.answerTime!,
+          ),
+          const SizedBox(height: 8),
+        ],
         _Answers(
-          options: widget.options,
+          options: _options,
           stateOf: (i) => !feedback
               ? (c.canAnswer ? _Opt.open : _Opt.closed)
               : i == c.round.correctOf(c.index)
@@ -351,7 +395,8 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
 
   Widget _result(BuildContext context) {
     final r = c.result!;
-    final clean = widget.isClean(r);
+    final challenge = widget.challengeId != null;
+    final clean = challenge || widget.isClean(r);
     final total = c.round.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -371,22 +416,30 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
                 style: TT.h2,
               ),
               const SizedBox(height: 6),
-              Text(
-                clean
-                    ? tr(
-                        'Temiz tur: ölçüt karşılandı.',
-                        'Clean round: the criterion is met.',
-                      )
-                    : tr(
-                        'Ölçüt bu turda karşılanmadı.',
-                        'The criterion was not met this round.',
-                      ),
-                style: TT.body,
-              ),
+              if (!challenge)
+                Text(
+                  clean
+                      ? tr(
+                          'Temiz tur: ölçüt karşılandı.',
+                          'Clean round: the criterion is met.',
+                        )
+                      : tr(
+                          'Ölçüt bu turda karşılanmadı.',
+                          'The criterion was not met this round.',
+                        ),
+                  style: TT.body,
+                ),
               const SizedBox(height: 4),
               Text(widget.criterion, style: TT.small),
             ],
           ),
+        ),
+        // Accuracy and answer time beside the criterion (never instead of
+        // it): the learner's best and, once joined, their place.
+        RankResultCard(
+          key: ValueKey(r.sessionId),
+          result: r,
+          dailyChallengeId: widget.challengeId,
         ),
         if (c.historyFailed || c.recordOutcome == RecordOutcome.storageFull)
           Padding(
@@ -446,6 +499,52 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
 }
 
 /// Small tick under "Sonraki": whether it also starts the next sound.
+/// The answer time of a timed item: full before the item was heard, then
+/// running down; the controller's timer decides, this only shows it.
+class _AnswerClock extends StatelessWidget {
+  const _AnswerClock({super.key, required this.running, required this.limit});
+  final bool running;
+  final Duration limit;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 1, end: running ? 0 : 1),
+    duration: running ? limit : Duration.zero,
+    builder: (context, v, _) => Semantics(
+      label: tr(
+        'Süre: ${(v * limit.inSeconds).ceil()} saniye',
+        'Time: ${(v * limit.inSeconds).ceil()} seconds',
+      ),
+      child: Row(
+        children: [
+          Icon(Ic.clock, size: 16, color: TC.muted),
+          const SizedBox(width: 6),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                key: const Key('listen_clock'),
+                value: v,
+                minHeight: 6,
+                backgroundColor: TC.line,
+                color: v < 0.25 ? TC.coralDeep : TC.primary,
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            tr(
+              '${(v * limit.inSeconds).ceil()} sn',
+              '${(v * limit.inSeconds).ceil()} s',
+            ),
+            style: TT.small,
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class _AutoPlayTick extends StatelessWidget {
   const _AutoPlayTick({required this.value, required this.onChanged});
   final bool value;

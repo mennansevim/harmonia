@@ -1,5 +1,153 @@
 # Resonia — Current Roadmap
 
+**2026-12-05 — Kalıcı tekrar ve seviye yıldızları (program sonrası içerik):**
+Kullanıcı kararı (2026-12-05). Pekiştirmesi geçilen seviyenin zorunlu
+adımları aralıklı tekrara girer: 14 → 30 → 60 → 120 gün. Temiz tekrar bir
+sonraki aralığa geçirir; kaçırılan tekrar bir aralık geri düşer ve ertesi
+gün yeniden gelir, oradan temiz yapılınca aralık yükselmez. Program
+sürerken günde en çok 1 tekrar sunulur. Sıra: pekiştirme, kontrol sonrası
+tekrar ve iki gün tekrarı önce gelir, yeni işten önce tekrar. Tekrar
+günlerinde Bugün dersi "tekrar + 1 yeni tur" olunca tamam sayılır; tekrar
+yeni işin yerini almaz (ikinci karar). Bugün'deki "tamam" işareti gün
+içinde geri dönmez: son seviyenin ya da bitiş sonrası pekiştirmenin
+kontrolü o günün dersi sayılır. Program bitince Bugün dersi
+"Günün tekrarı" olur: 3 tur. Sırası gelen tekrar yoksa en zayıf adım
+gelir (son 6 turdaki kaçırma oranı); son 3 günde çalışılan adım sona
+bırakılır. Günün meydan okuması aynen kalır.
+Seviye başına 3 yıldız: geçti, pekiştirdi, geçişten en az 30 gün sonra
+tekrarda tüm adımlar temiz. Yıldız düşmez. Yıldızlar Seviyeler listesinde,
+program sonu ekranında ve kartta görünür.
+Düzeltmeler: Egzersizler'deki seviye yolu ve meydan okuma kademesi artık
+öğrencinin merdivendeki seviyesini okuyor. Önceden pekiştirme günü üst
+seviyeler "kilitli" görünüyor, kademe düşüyordu; regresyon testi var.
+Kayıt defterindeki adım başına 20 işaret sınırı artık "öğrenildi/bitti"
+işaretlerini silmiyor.
+Sentetik simülasyon (gerçek kullanıcı verisi değil; gerçek merdiven
+kuralları, varsayımsal doğruluk modeli; kanıt değil):
+- Program bitişi, düzenli 15 dk öğrenci: 64 → 71 gün.
+- Program bitişi, dağınık 10 dk öğrenci: 150 → 178 gün.
+- Program bitişi, günde 1 tur yapan öğrenci: 308 → 277 gün (150 koşu;
+  tekrar günlerinde 2+ tur yapıyor, günde ort. 7,0 → 8,4 dk).
+- Bitiş sonrası günlük süre ~4 dk'dan ~11,7 dk'ya çıkıyor.
+Ölçüt, tolerans ve seviye geçiş kuralları değişmedi. Tekrar seviye, adım
+veya kontrolü asla geri almıyor.
+Kalite kontrolü: 2615 test geçti, 10 atlandı.
+Mevcut kayıtlarda pekiştirmesi geçilmiş seviyelerin adımları ilk gün
+hemen "sırası gelmiş" olur (birikmiş tekrar: program sürerken günde 1,
+bitince günde 3 eriyerek gider).
+**Açık:**
+- Cihazda deneme ve gerçek öğrenciyle süre ölçümü yok.
+- Aralıklar (14/30/60/120) ve 3 tur taslak; eğitmen ve pilot görmedi.
+- Bildirim/hatırlatma metni "tekrarın var" demiyor.
+- Simülasyonda unutma modellenmedi.
+
+**2026-12-04 — RANK-01 sunucusu canlıda, bayrak açık:** Kullanıcı izniyle
+`supabase/migrations/20261204120000_rankings.sql` uzak projeye
+(`vocalart-koro`, Mumbai) uygulandı: kuru koşu yalnız bu dosyayı
+listeledi, `supabase db push` bitti, uzak migration listesinde
+20261204120000 var. Anonim duman testi: `rank_me`, `rank_board`,
+`rank_friend_list`, `rank_leave`, iç `_rank_ready` ve `rank_profiles`,
+`rank_scores`, `rank_weeks`, `rank_friends` tabloları anon anahtarla
+42501 (yetki yok) döndü; fonksiyonlar var, yalnız giriş yapmış hesaba
+açık. `rankingsServerEnabled` artık varsayılan açık
+(`RANKINGS_SERVER` tanımsızsa true): sunucu tanımlı sonraki derlemede
+giriş yapmış ve onay kapısından geçen hesaba paylaşılan tahta, katıl
+düğmesi, haftalık lig ve arkadaşlar görünür; migration'sız bir sunucuya
+giden derleme `--dart-define=RANKINGS_SERVER=false` ile kapatır. Yeni
+IPA/TestFlight yüklenmedi; mevcut 1.0.52 tahtaları göstermez. Kalite
+kontrolü: 2591 test geçti, 10 atlandı. **Hâlâ doğrulanmadı:** pgTAP
+(`supabase/tests/rankings_test.sql`, 32 test) hiç koşmadı; giriş yapmış
+gerçek hesapla uçtan uca (katıl, gönder, tahta, arkadaş, ayrıl) denenmedi;
+cihaz denemesi yok. Açık maddeler aynı: takma ad moderasyonu,
+KVKK/aydınlatma metni, 30 kişilik lig grupları.
+
+**2026-12-04 — RANK-01 sıralama, günün meydan okuması, arkadaşlar
+(istemci hazır, sunucu deploy edilmedi):** Her dinleme turu (aralık,
+derece, dizi, karma, yükseklik, kontur) bitişte doğruluk ve toplam cevap
+süresiyle ölçülür: süre, cevaplar açıldığı andan (ses bitince) cevaba
+kadar, süre dolan soru tam limit. Sonuç kartı "Bu tur / En iyin" ve
+katılan için "Deneyenler arasında 4. · 27 kişi" + arkadaşlar arasındaki
+yeri gösterir. Sıra: önce doğruluk, eşitlikte süre, sonra erken gönderen.
+Günün meydan okuması: 8 soru, aynı UTC gününde aynı kademedeki herkese
+aynı sorular (sabit mulberry32 tohumu, sürüm numaralı), kademe seviyeden
+(S1–5 aralık, S6–11 ve S12+ karma); ilk deneme sıralanır, tekrar
+pratik. Bugün ekranında ve program sonu kartında. Turları seri/XP'ye
+sayılır, paket defterine yazılmaz; geçti/kaldı satırı yok. Gelişim
+sekmesinde "Sıralama ve arkadaşlar": takma adla katılım (paylaşılan ve
+paylaşılmayan önce yazılı), arkadaş kodu, haftalık XP ligi
+(herkes/arkadaşlar), ayrılınca sunucudan her şey silinir. Hesap +
+onay kapısı (18 altı veli onayı) olmadan paylaşılan tahta yok; cihazdaki
+en iyiler her zaman. Sunucu: `supabase/migrations/20261204120000_rankings.sql`
++ pgTAP `supabase/tests/rankings_test.sql` (32 test) — **çalıştırılmadı**
+(yerelde Supabase/Postgres yok) ve **uzak projeye uygulanmadı** (ayrı
+izin). Paylaşılan tahta derleme bayrağıyla kapalı
+(`--dart-define=RANKINGS_SERVER=true` olmadan istemci sunucuya hiç
+sormaz): migration'sız canlı sunucuda "katıl" düğmesi görünmez, yalnız
+cihazdaki en iyiler. Bayrak, deploy ile aynı onaylı adımda açılır. Bilinen
+sınırlar: meydan okuma günü UTC (Türkiye'de 03:00'te yenilenir), seri
+yerel gün; uygulama arka plandayken cevap kronometresi işler (1 saati
+aşan tur sunucuda sıralanmaz). Ölçüt, tolerans, adım ve seviye mantığı
+değişmedi. Kalite kontrolü: 2590 test geçti, 10 atlandı. **Açık:** migration deploy izni, pgTAP
+koşusu, takma ad moderasyonu, KVKK/aydınlatma metni, Duolingo tarzı
+30 kişilik lig grupları/terfi (şimdi tek genel haftalık liste), cihaz
+denemesi.
+
+**2026-12-04 — Paket turları seriye ve XP'ye sayılıyor:** Seviye
+adımları ve kontrolleri artık günün sorusu olarak yazılıyor: seri, günlük
+XP hedefi, günün görevleri ve "serini koru" bildirimi ana yolu görüyor
+(önce yalnız quiz cevapları sayılıyordu; S1–17'de çalışan öğrencinin
+serisi düşüyordu). XP kuralı aynı (+10 doğru, +2 denendi); ritim yankısı
+turu 1 soru. Eğitmen bazlı istatistik, tekrar hafızası, ustalık ve
+tolerans değişmedi. Kalite kontrolü: 2563 test geçti, 10 atlandı.
+
+**2026-12-04 — Seviye 16–17: süre sayacı ve karma tur:** Program 17
+seviyede tamam (`programmeComplete`); "Seviye 16 hazırlanıyor" yerine
+"Bütün seviyeleri geçtin / Programın sonu". S16 "Süreli": derece (10) ve
+dizi (9) sorularında soru başına 15 sn; sayaç ses bittikten sonra başlar,
+süre dolunca "Süre doldu. Doğrusu: X", soru yanlış sayılır ama tur geçerli
+ölçüm kalır (`timedOut` ölçümde). Süreli seviyeler ayrı egzersiz kimliği
+(`draft-degree-timed`, `draft-scale-timed`), ayrı kohort; tolerans aynı
+(5/6). S17 "Karma işitme denemesi": aralık + derece + dizi tek turda (her
+türden 2, kendi seçenekleriyle), önce süresiz sonra 15 sn süreli; ritim
+ustalık 16 ve 7 notalı 2 dinlemeli dikte. Kontroller: S16 süreli derece +
+süreli dizi, S17 süreli karma + ritim. Kayıtlı akor/yürüyüş adımları yine
+yok. Kalite kontrolü: 2557 test geçti, 10 atlandı. **Açık:** kayıtlı akor
+görevleri (kayıt bekliyor); 15 sn'nin gerçek öğrenciyle denenmesi; cihaz ve
+kulak denemesi; eğitimci incelemesi; push.
+
+**2026-12-04 — Seviye 6–15 kodlandı, K9 kontrol kapısı:**
+K9: seviye kontrolü en az iki zorunlu adım "bitti" (ikinci ayrı günde temiz)
+olunca açılır; tek adımlı seviye o adımı bekler. Bütün adımlar öğrenilip
+kontrol beklerken imleç bitmemiş bir adımı ve "kontrol başka bir gün açılır"
+satırını gösterir. "Bu konuyu biliyorum · kontrole geç" bağlantıları ve
+seviye listesindeki kontrol satırı kapı kapalıyken gizli/kilitli (artık tek
+günde seviye geçilemez). Yeni görev türleri: aralık seçimi 12 aralık, yön
+(inen/karışık) ve bölge (pes/tiz/hepsi); derece turu (ezgisel bağlam
+1-3-5-8-5-3, son nota 1/3/5 sırayla, ~1 sn sessizlik, sonra tek nota; 12
+kromatik etiket); dizi turu (9 dizi); ezgi diktesi (4 ezgi, ilk nota
+kilitli, tuşlar Do Re Mi, hizalamalı işaretleme, geçme tam eşleşme 3/4,
+dinleme sayısı sonuçta, S17 için 2 dinleme sınırı hazır); ritim diktesi B1
+(üç çizimden seç, 6 soru 5/6) ve B2–B3 (kutulardan kur, 4 ölçü 3/4).
+Paketler: Tonal Merkez (S6–8), Renkler (S9–11), Yürüyüşler ve Modlar
+(S12–14), Karma Prova (S15). Kayıtlı akor/yürüyüş adımları seviyelerde
+yok (adım kimliği boş bırakıldı); hiçbir kontrolde dikte/akor yok.
+Serbest pratikteki ezgi diktesi de hizalamalı işaretliyor. Kalite kontrolü:
+2541 test geçti, 10 atlandı. **Açık:** S16–17 (süre sayacı, karma tur);
+kayıtlı akor görevleri ve `catalog.json` şeması (kayıt bekliyor); premium
+bayrağı (program "öneri" diyor, `false` bırakıldı); cihaz ve kulak denemesi
+(sentetik sinüs sesler, B1 çizimleri yeni şerit görünümünde, eski alkış
+havuzu değil); eğitimci incelemesi; push.
+
+**2026-12-04 — Seviye 6–17 araştırma ve tasarım (yalnız belge, kod yok):**
+`docs/product/SEVIYE_6_17_ARASTIRMA_TASARIM_2026-12-04.md` rakip dikte,
+akor ve derece eğitimini kaynaklı özetler; Seviye 6–17'yi seviye seviye
+önerir (dikte S6'da 3 notadan; 2 seçenekli adım 8 soru 7/8, diğerleri 6
+soru 5/6; kontrollerde kayıtlı akor/yürüyüş yok). Akor kayıt listesine
+15 ek (toplam 73). Mockup: `design-exports/dikte-ekranlari-2026-12-04/`.
+Kullanıcı D1–D4 ve K1–K9 önerilerinin hepsini onayladı (K9: kontrol en az iki adım "bitti" olunca açılır; bugün tek günde açılıyor). Tutma analizi §8.
+**Açık:** eğitimci incelemesi; S8–S9 kayıt paketi (16 dosya); kod; rakip eşikleri
+doğrulanamadı (EarMaster/FET kaynakları açılmadı).
+
 **2026-12-04 — 1.0.52 (52) TestFlight'a yüklendi (iki gün kuralı,
 pekiştirme, Seviye 4–5):** Kaynak `8b6440a`. **Açık:** işlenme sonrası cihaz
 denemesi, dış test incelemesi.

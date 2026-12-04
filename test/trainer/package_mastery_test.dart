@@ -89,6 +89,7 @@ void main() {
     test('without today the old order holds (no reviews)', () {
       final ledger = PackageLedger();
       cleanAll(ledger, l1, '2026-12-01');
+      cleanAll(ledger, l1, '2026-12-02');
       final c = PackageCursor.of(intro, ledger);
       expect(c.step, l1.check);
       expect(c.dueReview, isFalse);
@@ -111,6 +112,84 @@ void main() {
       expect(c.dueReview, isTrue);
       expect(c.level, l1);
       expect(c.step, l1.required.first);
+    });
+  });
+
+  group('K9: the check waits for two mastered steps', () {
+    test('everything learned on one day: the check stays closed', () {
+      final ledger = PackageLedger();
+      cleanAll(ledger, l1, '2026-12-04');
+      final c = PackageCursor.of(intro, ledger, today: '2026-12-04');
+      expect(levelCheckOpen(l1, ledger), isFalse);
+      expect(c.checkOpen, isFalse);
+      expect(c.checkWaiting, isTrue);
+      expect(c.finished, isFalse);
+      expect(c.step, isNotNull, reason: 'null would mean finished');
+      expect(c.step!.isCheck, isFalse);
+      expect(ledger.mastered(c.step!.id), isFalse);
+    });
+
+    test('one mastered step is not enough, two open the check', () {
+      final ledger = PackageLedger();
+      cleanAll(ledger, l1, '2026-12-04');
+      final [a, b, ...] = l1.required;
+      ledger.addPractice(a.id, attemptId: id(), day: '2026-12-05', clean: true);
+      expect(levelCheckOpen(l1, ledger), isFalse);
+      ledger.addPractice(b.id, attemptId: id(), day: '2026-12-05', clean: true);
+      expect(levelCheckOpen(l1, ledger), isTrue);
+      final c = PackageCursor.of(intro, ledger, today: '2026-12-05');
+      // Three steps learned yesterday are still due today, before the check.
+      expect(c.dueReview, isTrue);
+      expect(c.checkOpen, isTrue);
+      for (final s in l1.required.skip(2)) {
+        ledger.addPractice(
+          s.id,
+          attemptId: id(),
+          day: '2026-12-05',
+          clean: true,
+        );
+      }
+      final after = PackageCursor.of(intro, ledger, today: '2026-12-05');
+      expect(after.step, l1.check);
+      expect(after.checkWaiting, isFalse);
+    });
+
+    test('next day the waiting steps come back as reviews', () {
+      final ledger = PackageLedger();
+      cleanAll(ledger, l1, '2026-12-04');
+      final c = PackageCursor.of(intro, ledger, today: '2026-12-05');
+      expect(c.dueReview, isTrue);
+      expect(c.checkWaiting, isFalse);
+      expect(c.step, l1.required.first);
+    });
+
+    test('a passed check keeps its level open for a re-check', () {
+      final ledger = PackageLedger();
+      passCheck(ledger, l1, '2026-12-04');
+      expect(levelCheckOpen(l1, ledger), isTrue);
+    });
+
+    test('a level with one required step waits for that one', () {
+      final level = PackageLevel(
+        id: 'x.l1',
+        number: 1,
+        title: 'x',
+        goal: 'x',
+        steps: [
+          l1.required.first,
+          PackageStep.check(
+            id: 'x.l1.check',
+            title: 'x',
+            subtitle: 'x',
+            parts: l1.check.parts,
+          ),
+        ],
+      );
+      final ledger = PackageLedger();
+      cleanAll(ledger, level, '2026-12-04');
+      expect(levelCheckOpen(level, ledger), isFalse);
+      cleanAll(ledger, level, '2026-12-05');
+      expect(levelCheckOpen(level, ledger), isTrue);
     });
   });
 

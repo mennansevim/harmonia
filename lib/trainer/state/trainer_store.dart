@@ -13,7 +13,9 @@ import '../domain/badges.dart' show bestStreakOf;
 import '../domain/curriculum.dart';
 import '../domain/daily_goals.dart';
 import '../domain/learning_package.dart';
+import '../domain/step_review.dart';
 import '../../application/result_history.dart';
+import '../../domain/models/exercise_result.dart' show ExerciseResult;
 import '../domain/music.dart';
 import '../domain/pro_plan.dart';
 import '../domain/review_memory.dart';
@@ -404,6 +406,10 @@ class TrainerStore extends ChangeNotifier {
   PackageLedger ledgerOf(String packageId) =>
       packageLedgers.putIfAbsent(packageId, PackageLedger.new);
 
+  /// Spaced review of finished steps and today's review rounds (user
+  /// decision 2026-12-05); level stars read it too.
+  StepReviews stepReviews = StepReviews();
+
   /// The package this learner follows; null = none. Every learner starts
   /// Müziğe Başlangıç, whatever the goal or level (user decision,
   /// 2026-12-04); only leaving the package ([noPackage]) turns it off.
@@ -442,16 +448,42 @@ class TrainerStore extends ChangeNotifier {
   /// decision 2026-12-04).
   PackageCursor? get packageCursor => packageChoice == noPackage
       ? null
-      : programmeCursor(ledgerOf, today: dayKey(now));
+      : programmeCursor(ledgerOf, today: dayKey(now), reviews: stepReviews);
 
   /// Whether today's route lesson is the package step: for every learner
   /// with an active package, on every day whose route has a lesson.
   bool get packageInToday => activePackage != null && route.lesson;
 
-  /// Whether a package step was finished today (the route's lesson tick).
-  bool get packageDoneToday =>
-      activePackage != null &&
-      learningPackages.any((p) => ledgerOf(p.id).activeOn(dayKey(now)));
+  /// Whether today's package lesson is done (the route's lesson tick).
+  /// While levels are open: one round of new work, and the day's spaced
+  /// review first when one is offered, so a review never takes the place
+  /// of new work (user decision 2026-12-05). Once every level is passed:
+  /// today's review rounds ([spacedPerDayAfterProgramme]).
+  ///
+  /// Never goes back within a day: a level check finished today (the last
+  /// level, or a re-check after the programme) is a day's lesson on its
+  /// own, and a review hidden behind two-day reviews still counts as
+  /// pending before the first round.
+  bool get packageDoneToday {
+    final cursor = packageCursor;
+    if (cursor == null) return false;
+    final today = dayKey(now);
+    var rounds = 0;
+    var checked = false;
+    for (final p in learningPackages) {
+      final ledger = ledgerOf(p.id);
+      rounds += ledger.roundsOn(today);
+      checked =
+          checked ||
+          ledger.checks.values.any((l) => l.any((m) => m.day == today));
+    }
+    if (programmeCursor(ledgerOf).finished) return cursor.finished || checked;
+    final reviewed = stepReviews.doneOn(today);
+    final pending =
+        reviewed < spacedPerDayInProgramme &&
+        nextSpacedStep(ledgerOf, today, stepReviews) != null;
+    return !pending && rounds > reviewed;
+  }
 
   /// A practice attempt from the package's own step page. Only a valid
   /// result of exactly this step's exercise counts; anything else is
@@ -472,8 +504,64 @@ class TrainerStore extends ChangeNotifier {
       day: dayKey(now),
       clean: task.isClean(entry.result),
     );
-    if (changed) save();
+    if (changed) {
+      _creditPackageRound(entry.result, clean: task.isClean(entry.result));
+      stepReviews.record(
+        step.id,
+        today: dayKey(now),
+        clean: task.isClean(entry.result),
+        entryDay: spacedEntryDay(
+          package.levelOf(step.id),
+          ledgerOf(package.id),
+          step,
+        ),
+        programmeDone: programmeCursor(ledgerOf).finished,
+      );
+      save();
+    }
     return changed;
+  }
+
+  final Set<String> _creditedRounds = {};
+
+  /// A daily challenge round: it counts for the day (streak, XP, quests)
+  /// like a package round and touches nothing else. The same round again
+  /// (a history that reports a duplicate) counts once.
+  bool recordChallengeRound(ExerciseResult r) {
+    if (!r.isValid || !_creditedRounds.add(r.sessionId)) return false;
+    _creditPackageRound(r, clean: false);
+    save();
+    return true;
+  }
+
+  /// A new, valid package round counts for the day like answered quiz
+  /// questions: its items feed the streak, today's XP, the daily goal and
+  /// the quests (+10 right, +2 tried, `xpFor`). It never touches the
+  /// per-trainer stats, review memory or mastery. A round without an item
+  /// count (the rhythm echo) is one question, right when clean.
+  void _creditPackageRound(
+    ExerciseResult r, {
+    required bool clean,
+    bool newSession = true,
+  }) {
+    final (q, c) = switch ((
+      r.measurements['total'],
+      r.measurements['correct'],
+    )) {
+      (final int total, final int correct) when total > 0 && correct >= 0 => (
+        total,
+        correct > total ? total : correct,
+      ),
+      _ => (1, clean ? 1 : 0),
+    };
+    final day = days.putIfAbsent(dayKey(now), DayActivity.new);
+    day.questions += q;
+    day.correct += c;
+    if (newSession) {
+      day.sessions++;
+      _notePracticeTime();
+    }
+    xp += xpFor(questions: q, correct: c);
   }
 
   /// A finished level check from the package's own check flow: one valid
@@ -501,6 +589,14 @@ class TrainerStore extends ChangeNotifier {
       ],
     );
     if (!ok) return null;
+    for (var i = 0; i < entries.length; i++) {
+      _creditPackageRound(
+        entries[i].result,
+        clean: check.parts[i].task.isClean(entries[i].result),
+        // One check is one session, however many parts it has.
+        newSession: i == 0,
+      );
+    }
     save();
     return ledger.lastCheck(check.id);
   }
@@ -748,6 +844,7 @@ class TrainerStore extends ChangeNotifier {
     reminderPlan.clear();
     packageChoice = null;
     packageLedgers.clear();
+    stepReviews = StepReviews();
     notifyListeners();
   }
 
@@ -1301,6 +1398,7 @@ class TrainerStore extends ChangeNotifier {
     'packages': {
       for (final e in packageLedgers.entries) e.key: e.value.toJson(),
     },
+    'stepReviews': stepReviews.toJson(),
     'breathDay': breathDay,
     'sessionDay': sessionDay,
     'lastRangeDay': lastRangeDay,
@@ -1482,6 +1580,7 @@ class TrainerStore extends ChangeNotifier {
     (get<Map<String, Object?>>(doc, 'packages') ?? const {}).forEach((k, v) {
       packageLedgers[k] = PackageLedger.fromJson(v);
     });
+    stepReviews = StepReviews.fromJson(doc['stepReviews']);
     breathDay = get<String>(doc, 'breathDay');
     sessionDay = get<String>(doc, 'sessionDay');
     lastRangeDay = get<String>(doc, 'lastRangeDay');

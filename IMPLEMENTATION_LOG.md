@@ -1,5 +1,219 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-05 · Kalıcı tekrar ve seviye yıldızları
+
+- Önce simülasyon (geçici klasörde, repoda değil). 4 profil × 300 sentetik
+  öğrenci; ilerleme gerçek `PackageLedger` ve `programmeCursor` ile.
+  Bulgu: program bitince günlük iş ~4 dk'ya iniyordu (yalnız meydan
+  okuma). Kullanıcı "kalıcı tekrar + yıldız" ve "program sürerken de, günde
+  en çok 1" seçeneklerini seçti.
+- Simülasyon ikinci bir sorun gösterdi. Tekrar günün tek dersi
+  sayıldığında, günde 1 tur yapan öğrenci 640 günde bitiremiyordu (S12'ye
+  192 yerine 344. gün). "Tekrar + 1 yeni tur" ile 310 gün (tekrarsız 308,
+  80 koşu). Kullanıcı bunu seçti. Mağazadaki son kural (aşağıda, geri
+  dönmeyen işaret) ile yeniden koşu: 277 gün, 150 koşu.
+  Simülasyon defteri: bitiş günü yeni durma kuralında yazılmıyordu
+  (bitirmemiş görünüyordu); düzeltildi.
+- `lib/trainer/domain/step_review.dart` (yeni):
+  - Sabitler: `spacedIntervals` [14, 30, 60, 120], `spacedPerDayInProgramme`
+    1, `spacedPerDayAfterProgramme` 3, `starLateDays` 30, `fillRestDays` 3,
+    `weakWindow` 6.
+  - `StepReviewState`: box, due, relearn, lastReview, lastClean, lapses.
+  - `StepReviews`: `record`, `doneOn`, JSON.
+  - Yardımcılar: `spacedEntryDay`, `nextSpacedStep`, `weakestStep`,
+    `levelStars`, `programmeStars`, `addDays`.
+- `learning_package.dart`:
+  - `programmeCursor(..., reviews:)` isteğe bağlı; verilmezse imleç eskisi
+    gibi.
+  - `PackageCursor.spaced` (due/weakest) ve `programmeDone` eklendi.
+  - `PackageLedger.roundsOn` eklendi.
+  - 20 işaret kırpması (`_trim`): adımın ilk iki temiz gününün ilk temiz
+    işaretleri korunur.
+- `trainer_store.dart`:
+  - `stepReviews` alanı; `stepReviews` anahtarıyla kaydet/oku (yoksa boş);
+    sıfırlamada temizlenir.
+  - `packageCursor` tekrarları geçiriyor; `recordPackagePractice` turu
+    tekrar olarak işliyor.
+  - `packageDoneToday`, program sürerken: günün tekrarı bekliyorsa
+    (`nextSpacedStep`, imleç onu iki gün tekrarının arkasında gizlese
+    bile) tamam değil; yoksa "bugünkü tur sayısı > sayılan tekrar".
+  - Program bitince: günün 3 turu bitince ya da bugün bir kontrol (son
+    seviye veya pekiştirme) bitince tamam.
+  - İşaret gün içinde true'dan false'a dönmez; tur tur oynayan iki test
+    var.
+- `package_flow.dart`:
+  - Kart: "Seviye n · tekrar", `spacedLine` metni, "Günün tekrarı k/3".
+  - Program bitince yıldız satırı ve meydan okuma düğmesi; tekrar varken
+    "kontrole geç" kısayolu gizli.
+  - `LevelStars` Seviyeler listesinde ve program sonu ekranında.
+  - Kartın seviye yolu merdiven imlecini okuyor.
+- `home_shell.dart`: Bugün ders satırında "Tekrar: …", "aralıklı tekrar,
+  sonra yeni adım", "günün tekrarı k/3" ve "Bugünkü tekrar tamam".
+- `daily_challenge_view.dart` (`challengeTierOf`) ve `onboarding_flow.dart`
+  (ders satırı): merdiven seviyesi.
+- Testler:
+  - `test/trainer/step_review_test.dart`: takvim, sayaç, JSON, yıldızlar,
+    imleç sırası, program sonrası 3 tur, en zayıf adım dönüşü, 20 işaret
+    kırpması.
+  - `learning_package_test.dart`: kayıt/geri okuma, tekrar + 1 yeni tur,
+    program sonrası 3 tur, kart ekranları; pekiştirme günü yol ve kademe
+    regresyonu (eski kodda kırıldığı doğrulandı). Merdiveni okuyan 3 eski
+    test `programmeCursor(ledgerOf)`'a geçirildi; uçtaki ekran testi önce
+    günün 3 turunu yapıyor.
+- `dart tool/quality_check.dart`: format, analyze, 2615 test geçti,
+  10 atlandı.
+- Sınırlar:
+  - Cihaz denemesi yok; süreler sentetik.
+  - Aralıklar ve tur sayısı taslak.
+  - Hatırlatma metni değişmedi.
+- Commit yok, push yok.
+
+## 2026-12-04 · RANK-01 migration uzakta, bayrak varsayılan açık
+
+- Uzak proje `vocalart-koro`: `supabase migration list` yalnız
+  `20261204120000_rankings.sql` bekliyordu; `supabase db push --dry-run`
+  yalnız onu listeledi; `supabase db push` "Applying migration
+  20261204120000_rankings.sql... Finished". Uzak listede var.
+  `supabase config push` çalıştırılmadı (auth ayarlarına dokunulmadı).
+- Anon duman testi (publishable anahtar, PostgREST): `rank_me`,
+  `rank_friend_list`, `rank_leave`, `rank_board`, `_rank_ready` → 42501
+  "permission denied for function"; `rank_profiles`, `rank_scores`,
+  `rank_weeks`, `rank_friends` → 42501. İlk denemede parametresiz
+  fonksiyonlara `{"b":…}` gönderildiği için PGRST202 alındı; `{}` ile
+  tekrarında hepsi 42501 — deploy hatası değil, test hatasıydı.
+- `lib/application/ranking/ranking_backend.dart`:
+  `bool.fromEnvironment('RANKINGS_SERVER', defaultValue: true)`; yorum
+  güncellendi. `trainer_app.dart` kapısı aynı: backend yalnız
+  `widget.store == null && OnlineConfig.enabled && rankingsServerEnabled`.
+- `test/trainer/ranking_screens_test.dart`: bayrağın varsayılan açık
+  olduğu ayrı test; "backend yok" widget testi artık bayrağa değil
+  backend'siz denetleyiciye bakıyor.
+- `dart tool/quality_check.dart`: format, analyze, 2591 test geçti,
+  10 atlandı.
+- Doğrulanmayan: pgTAP (yerelde Postgres/Supabase yok), giriş yapmış
+  hesapla uçtan uca RPC akışı, cihaz. IPA üretilmedi/yüklenmedi; commit
+  yok, push yok.
+
+## 2026-12-04 · RANK-01 sıralama, günün meydan okuması, arkadaşlar
+
+- `ListenChoiceController`: `answerMs` (soru başına) ve
+  `totalAnswerMs`; süre ilk dinleme bitince başlar (uzun dizi sesi kısa
+  aralığa göre cezalanmaz), tekrar dinleme sıfırlamaz, cevapla durur,
+  süre dolunca limit. Ölçülmemiş turda süre yazılmaz.
+- `lib/domain/ranking/`: `SeededRandom` (mulberry32, referans değer
+  testli), `RankedAttempt` + `compareAttempts` (doğruluk çapraz çarpım,
+  süre, zaman; yalnız geçerli touch sonucu), `exerciseBoard`,
+  `daily_challenge.dart` (kademe, `challengeId` = `daily:YYYY-MM-DD:
+  <kademe>:v1`, tohum tamsayıdan, `String.hashCode` yok).
+  `MixedLevel` `kinds` ve `challengeId` aldı; S17 karma turunun RNG
+  tüketimi değişmedi.
+- `lib/application/ranking/`: `RankingBackend` arayüzü, `RankingController`
+  (cihazda en iyi + günün ilk denemesi, 60 gün; çevrimdışı kuyruk yok;
+  katılınca günün ilk denemesi sonradan gönderilir), hata kodları.
+  `SupabaseRankingBackend` `rank_*` RPC'leri; `FileRankingPersistence`.
+- Sunucu taslağı: `rank_profiles`, `rank_scores` (ex: en iyi, daily: ilk,
+  ±1 gün penceresi, soru başına ≥300 ms), `rank_weeks` (bu/geçen hafta),
+  `rank_friends` (karşılıklı). Tablolar doğrudan okunmaz; RPC'ler
+  `security definer`, `account_consent_ok` ve katılım şartı, yalnız takma
+  ad + skor döner. Yerelde Supabase imajı/Postgres sunucusu olmadığı için
+  pgTAP çalıştırılmadı; uzak projeye uygulanmadı.
+- UI: `RankResultCard` her dinleme turu sonunda (kapsam yoksa görünmez),
+  `DailyChallengePage/Card` (Bugün + program sonu), `RankingScreen`
+  (Gelişim sekmesi). `mixedChoiceScreen` paket akışından ayrıldı.
+  `TrainerStore.recordChallengeRound` günü sayar (oturum başına bir kez).
+- Paket kontrolü artık parça başına değil kontrol başına 1 oturum sayar;
+  geçmiş içe aktarmanın bugünün XP'sine yazmadığı testli.
+- Testler: `test/domain/ranking_test.dart`,
+  `test/application/ranking_controller_test.dart`,
+  `test/trainer/ranking_screens_test.dart`, cevap süresi testleri,
+  Bugün kartı, günlük soruların sabit tarih altın testi (havuz değişirse
+  sürüm artmalı), haftalık XP'nin her sıralı turda bildirilmesi.
+- `rankingsServerEnabled` (`RANKINGS_SERVER`, varsayılan kapalı): uzak
+  projede migration yokken istemci `rank_*` çağırmaz; bayrak kapalıyken
+  katıl düğmesi olmadığı testli. quality_check: 2590 geçti, 10 atlandı.
+
+## 2026-12-04 · Paket turları günün istatistiğine yazılıyor
+
+- `TrainerStore._creditPackageRound`: `recordPackagePractice` (yalnız
+  yeni deneme) ve `recordPackageCheck` (her parça) geçerli sonucun
+  `total`/`correct` değerini günün `questions`/`correct` alanına,
+  `sessions`'a ve `xp`'ye yazar; sayısı olmayan tur (ritim yankısı) 1
+  soru, temizse doğru. `byTrainer`, `memory`, `stats`, düğümler değişmez.
+- Eski test "erken geçilen kontrol XP vermez" beklentisi kullanıcı
+  kararıyla (2026-12-04, "bağla") "XP = bugünkü XP" oldu.
+- 4 yeni test (`learning_package_test.dart`); quality_check 2563 geçti.
+
+## 2026-12-04 · Seviye 16–17: süre sayacı ve karma tur
+
+- `ListenChoiceRound.answerTime` (null = süresiz) ve `toResult(timedOut:)`.
+  Controller sayacı ilk dinleme bitince başlatır; cevap, sonraki soru,
+  yeniden başlatma ve kapanış durdurur. Süre dolunca çalan ses kesilir,
+  soru geri bildirime geçer, cevap kapanır.
+- `ScaleDegreeLevel`/`ScaleChoiceLevel.secondsPerItem`; outcome'lar
+  `timedOut` alır: yalnız süreli seviyede ve cevapsız soruda izinli;
+  `measured` = her soru cevaplandı ya da süresi doldu. Hedefte
+  `secondsPerItem`, ölçümde `timedOut` sayısı.
+- `mixed_round.dart`: `MixedLevel` (aralık/derece/dizi havuzları, 6 soru),
+  `MixedRound` türleri `drawBalanced` ile dengeler, her türün soruları
+  kendi üreticisinden; `MixedOutcome` seçenek indeksi tutar
+  (`mixed-round-1`). `MixedMeasuredExercise` = `PerceptionCriterion.met`.
+- `learning_package.dart`: `PackageSkill.mixed`, `PackageTaskKind.mixed`,
+  Karma Prova l2 (Süreli) ve l3 (Karma işitme denemesi);
+  `moreLevelsLater` kalktı; `programmeComplete`, bitiş metinleri.
+  Ekranda `_AnswerClock` (dolu bekler, ses bitince akar) ve
+  `listen_timeout` satırı.
+- Testler: `test/domain/timed_mixed_round_test.dart`,
+  `test/application/listen_choice_timer_test.dart`, paket testleri 17
+  seviyeye. `dart tool/quality_check.dart`: 2557 geçti, 10 atlandı.
+- Sınır: 15 sn tasarım belgesinden; gerçek öğrenci/cihaz denemesi yok.
+
+## 2026-12-04 · Seviye 6–15 kodu ve K9 kontrol kapısı
+
+- K9 (`learning_package.dart`): `levelCheckOpen` = kontrol daha önce
+  geçildiyse ya da zorunlu adımların en az `min(2, n)` tanesi `mastered`.
+  `PackageCursor.checkOpen` / `checkWaiting`; bekleme durumunda `step`
+  null olmaz (null = bitti). Kahraman kartı, seviye listesi (kilit ikonu,
+  dokunma kapalı) ve Bugün satırı kapıyı okuyor. Mağaza katmanı kontrol
+  kaydını hâlâ kabul ediyor; kapı arayüzde. Pekiştirme (`.firm`) kapısız.
+- `step_size.dart`: +P8, m6, M6, m7, M7, A4; `StepDirection`
+  (up/down/mixed), `StepRegister` (middle/low/high/lowAndHigh/all).
+  PKG-02 seviyeleri `'direction': 'up'` yazmaya ve aynı tohumla aynı
+  soruları üretmeye devam ediyor (testli). Kısa turda yeni aralık hep
+  soruluyor (`balanced_draw.dart`).
+- Yeni alan dosyaları: `scale_degree.dart`, `scale_choice.dart`,
+  `melodic_dictation.dart` (LCS hizalama, tasarım belgesi örneği testli),
+  `rhythm_dictation.dart` (sürekli tonlu ölçü + 4 tık sayım; ikilik ile
+  dörtlük+sus ayrı duyulur). Hepsi `PerceptionCriterion.met` (total−1).
+- Ekranlar: derece ve dizi `ListenChoiceScreen` ile;
+  `lib/trainer/learn/dictation_pages.dart` ezgi ve ritim diktesi.
+- Paket verisi Seviye 6–15; S16–17 süre sayacı ve karma tur gerektirdiği
+  için yazılmadı (`mixed-rehearsal` `moreLevelsLater`).
+- Testler: `test/domain/seviye_6_17_perception_test.dart`,
+  `test/trainer/package_seviye_6_17_test.dart`,
+  `test/trainer/dictation_pages_test.dart`; K9 testleri
+  `package_mastery_test.dart`; S6–S15 her zorunlu adımın mağaza yolundan
+  geçtiği ve sonuçların JSON gidiş-dönüşü `learning_package_test.dart`.
+  Eski testlerdeki tek günlük kontrol yolları
+  iki günlük işaretle güncellendi; seviye sayısı 5→15.
+- `dart tool/quality_check.dart`: format, analyze temiz; 2541 test geçti.
+- Sınırlar: sesler sentetik sinüs; cihazda ve kulakla denenmedi; eğitimci
+  incelemesi yok; kayıtlı akor görevleri başlamadı. Yerel commit,
+  push yok.
+
+## 2026-12-04 · Seviye 6–17 araştırma ve tasarım belgesi (kod yok)
+
+- Belge: `docs/product/SEVIYE_6_17_ARASTIRMA_TASARIM_2026-12-04.md`;
+  mockup: `design-exports/dikte-ekranlari-2026-12-04/index.html`.
+- Kod incelemesi: `interval_identification` derece turu Do→X ezgisel
+  aralık çalıyor, cevaplarda 1 yok; `step_size` yalnız çıkan
+  (`'direction': 'up'` sabit); `dictationMarks` konuma göre işaretliyor;
+  ritim diktesi havuzu 2 basamak veriyor; Seviye 3–5'te dikte adımı yok.
+- Web araştırması: Auralia, EarMaster, GoodEar, Complete Ear Trainer,
+  Perfect Ear, Teoria, Tenuto, Melodics, Yousician, eğitim kaynakları.
+  EarMaster özellik sayfası 404, ToneDear TLS, iki ders kitabı 403;
+  geçme eşikleri ve FET derece sırası doğrulanamadı.
+- Test çalıştırılmadı (kod değişmedi). Commit yok.
+
 ## 2026-12-04 · 1.0.52 (52) TestFlight'a yüklendi (seviye işi dahil)
 
 - Kaynak `8b6440a`: iki gün kuralı, 7 günlük pekiştirme, Seviye 4–5,

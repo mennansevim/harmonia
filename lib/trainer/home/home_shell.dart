@@ -17,6 +17,7 @@ import '../../choir/app/events_screen.dart';
 import '../app/scope.dart';
 import '../domain/curriculum.dart';
 import '../domain/learning_package.dart';
+import '../domain/step_review.dart';
 import '../domain/placement.dart';
 import '../domain/trainers.dart';
 import '../domain/music.dart';
@@ -34,6 +35,7 @@ import '../practice/practice_setup.dart';
 import '../settings/settings_tab.dart';
 import '../state/trainer_store.dart';
 import '../stats/stats_tab.dart';
+import '../ranking/daily_challenge_view.dart';
 import '../stats/streak_screen.dart';
 import '../ui/glass.dart';
 import '../ui/guide_corner.dart';
@@ -976,32 +978,61 @@ TodayStep _packageStep(TrainerStore store) {
     'Seviye ${cursor.level.number} · ${cursor.level.title}',
     'Level ${cursor.level.number} · ${cursor.level.title}',
   );
-  final coming = tr(
-    'Seviye $comingLevelNumber hazırlanıyor',
-    'Level $comingLevelNumber is on the way',
-  );
+  final coming = comingLevelTitle;
   // Done today: the row says so and names the next step as next, never as
   // if it had been done.
   final doneToday = store.packageDoneToday;
+  final over = cursor.finished || cursor.programmeDone;
   return TodayStep(
     id: 'lesson',
     short: tr('Ders', 'Lesson'),
     title: doneToday
-        ? tr('Bugünkü paket çalışması tamam', 'Today\'s package step is done')
+        ? (over
+              ? tr('Bugünkü tekrar tamam', "Today's review is done")
+              : tr(
+                  'Bugünkü paket çalışması tamam',
+                  'Today\'s package step is done',
+                ))
         : step == null
         ? coming
+        : cursor.spaced != null
+        ? tr('Tekrar: ${step.title}', 'Review: ${step.title}')
         : step.title,
     subtitle: doneToday
         ? (step == null
-              ? coming
+              ? (over
+                    ? tr(
+                        '$coming · yarın yeni tekrarlar',
+                        '$coming · new reviews tomorrow',
+                      )
+                    : coming)
               : tr(
                   'Sıradaki: ${step.title} · $level',
                   'Next: ${step.title} · $level',
                 ))
         : step == null
         ? tr('Önceki çalışmalara dön', 'Back to earlier steps')
+        : cursor.spaced != null
+        ? (cursor.programmeDone
+              ? tr(
+                  '$level · günün tekrarı '
+                      '${store.stepReviews.doneOn(dayKey(store.now)) + 1}/'
+                      '$spacedPerDayAfterProgramme',
+                  "$level · today's review "
+                      '${store.stepReviews.doneOn(dayKey(store.now)) + 1}/'
+                      '$spacedPerDayAfterProgramme',
+                )
+              : tr(
+                  '$level · aralıklı tekrar, sonra yeni adım',
+                  '$level · spaced review, then a new step',
+                ))
         : cursor.review != null
         ? tr('$level · tekrar', '$level · review')
+        : cursor.checkWaiting
+        ? tr(
+            '$level · kontrol başka bir gün açılır',
+            '$level · the check opens on another day',
+          )
         : level,
     icon: step?.isCheck == true ? Ic.flag : Ic.notes,
     isDone: () => store.packageDoneToday,
@@ -1340,6 +1371,9 @@ class _TodayBoard extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: 12),
+        // Something new every day, the programme finished or not.
+        const DailyChallengeCard(),
         // The route already offers the test when it has a voice step.
         if (store.part == null && !(route.voiceStep && !hasRange))
           // Measured, not asked (ADR-040).
