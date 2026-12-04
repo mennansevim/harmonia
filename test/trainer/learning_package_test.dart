@@ -116,15 +116,17 @@ ResultHistoryEntry _resultFor(PackageTask task, {bool clean = true}) =>
     };
 
 ResultHistoryEntry _stepSize(String exerciseId, {bool clean = true}) {
-  final round = StepSizeChoiceRound(draftStepSizeLevel, Random(_n));
-  expect(exerciseId, draftStepSizeLevel.exerciseId);
+  final level = stepSizeLevels.firstWhere((l) => l.exerciseId == exerciseId);
+  final round = StepSizeChoiceRound(level, Random(_n));
   final id = _id();
   return ResultHistoryEntry(
     attemptId: id,
     result: round.toResult(
       [
         for (var i = 0; i < round.length; i++)
-          clean || i > 1 ? round.correctOf(i) : 1 - round.correctOf(i),
+          clean || i > 1
+              ? round.correctOf(i)
+              : (round.correctOf(i) + 1) % level.steps.length,
       ],
       List.filled(round.length, 1),
       sessionId: id,
@@ -173,7 +175,7 @@ void _practiceAll(TrainerStore s, PackageLevel level) {
 }
 
 CheckMark? _check(TrainerStore s, PackageLevel level, {List<bool>? clean}) =>
-    s.recordPackageCheck(musicIntro, level.check, [
+    s.recordPackageCheck(packageOfLevel(level), level.check, [
       for (final (i, p) in level.check.parts.indexed)
         _resultFor(p.task, clean: clean?[i] ?? true),
     ]);
@@ -380,19 +382,53 @@ void main() {
       expect(s.packageDoneToday, isFalse);
     });
 
+    test('one ladder: level numbers run on across packages', () {
+      expect([for (final l in programmeLevels) l.number], [1, 2, 3, 4, 5]);
+      expect(packageById(stepsLeapsId)!.levels.first.number, 3);
+      expect(
+        packageById(stepsLeapsId)!.levels.first.check.title,
+        'Seviye 3 kontrolü',
+      );
+      expect(comingLevelNumber, 6);
+    });
+
+    test('passing Seviye 2 moves on to Seviye 3 by itself', () async {
+      final s = await _store();
+      for (final l in musicIntro.levels) {
+        _check(s, l);
+      }
+      final c = s.packageCursor!;
+      expect(c.finished, isFalse);
+      expect(c.package.id, stepsLeapsId);
+      expect(c.level.number, 3);
+      expect(s.activePackage!.id, stepsLeapsId);
+      expect(musicIntro.levels.every(c.isUnlocked), isFalse);
+    });
+
     test(
-      'both levels passed: the package is finished, steps stay open',
+      'every built level passed: finished, the next one is coming',
       () async {
         final s = await _store();
-        for (final l in musicIntro.levels) {
+        for (final l in programmeLevels) {
           _check(s, l);
         }
         final c = s.packageCursor!;
         expect(c.finished, isTrue);
         expect(c.step, isNull);
-        expect(musicIntro.levels.every(c.isUnlocked), isTrue);
+        expect(c.level.number, 5);
       },
     );
+
+    test('the ladder never goes back below the highest passed level', () async {
+      final s = await _store();
+      // A save that passed the top level but not Seviye 1 (e.g. the PKG-02
+      // pilot chosen by hand) stays at the top, not back at Seviye 1.
+      final top = programmeLevels.last;
+      _check(s, top);
+      final c = s.packageCursor!;
+      expect(c.finished, isTrue);
+      expect(c.level.number, 5);
+    });
 
     test('the ledger survives a restart: same next step', () async {
       final persistence = MemoryTrainerPersistence(_beginner());
@@ -554,7 +590,7 @@ void main() {
       await settle(tester);
 
       expect(find.text('İki sesin yönünü bul'), findsWidgets);
-      expect(find.text('Müziğe Başlangıç · Seviye 1'), findsWidgets);
+      expect(find.text('Seviye 1 · Yön ve vuruş'), findsWidgets);
       expect(find.text('Başla'), findsOneWidget);
       await tapKey(tester, 'today_begin');
       expect(find.byType(ListenChoiceScreen), findsOneWidget);
@@ -629,7 +665,7 @@ void main() {
       // one is named as next, not as done.
       expect(find.text('Bugünkü paket çalışması tamam'), findsOneWidget);
       expect(
-        find.text('Sıradaki: Daha yakın iki ses · Müziğe Başlangıç · Seviye 1'),
+        find.text('Sıradaki: Daha yakın iki ses · Seviye 1 · Yön ve vuruş'),
         findsOneWidget,
       );
       expect(find.text('Daha yakın iki ses'), findsNothing);
@@ -686,25 +722,29 @@ void main() {
       expect(store.ledgerOf(musicIntroId).checks, isEmpty);
     });
 
-    testWidgets('a finished package shows its end and the way back', (
+    testWidgets('the end of the built ladder says the next level is coming', (
       tester,
     ) async {
       player = FakeClipPlayer();
       final store = await _store();
-      for (final l in musicIntro.levels) {
+      for (final l in programmeLevels) {
         _check(store, l);
       }
       await tester.pumpWidget(app(store));
       await settle(tester);
 
       await tapKey(tester, 'tab_1');
-      expect(find.text('Paket tamamlandı'), findsOneWidget);
-      // PKG-02: the hero's main button starts the next package; the end
-      // is one link below it.
-      await tapKey(tester, 'pkg_see_end');
-      expect(find.byKey(const Key('pkg_complete')), findsOneWidget);
-      expect(find.text('Tam ses ve yarım sese başla'), findsOneWidget);
-      await tapKey(tester, 'pkg_complete_review');
+      expect(find.text('Seviye 6 hazırlanıyor'), findsOneWidget);
+      expect(find.textContaining('tamamlandı'), findsNothing);
+      await tapKey(tester, 'pkg_continue');
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('pkg_coming')),
+        300,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(find.text('Seviye 6 · hazırlanıyor'), findsOneWidget);
+      await tester.drag(find.byType(Scrollable).last, const Offset(0, 3000));
+      await settle(tester);
       expect(
         find.byKey(const Key('pkg_step_music-intro.l1.s1')),
         findsOneWidget,
@@ -732,9 +772,10 @@ void main() {
       await settle(tester);
 
       await tapKey(tester, 'tab_1');
-      expect(find.text('Tam ses ve yarım sese başla'), findsOneWidget);
+      // One ladder: no "start the next package" step, Seviye 3 is next.
+      expect(find.text('SEVİYE 3 · TAM SES, YARIM SES'), findsOneWidget);
+      expect(find.byKey(const Key('pkg_opened')), findsOneWidget);
       await tapKey(tester, 'pkg_continue');
-      expect(store.packageChoice, stepsLeapsId);
       expect(store.activePackage!.id, stepsLeapsId);
       // The optional warm-up is skipped: the first step is the new one.
       expect(find.byType(ListenChoiceScreen), findsOneWidget);
@@ -742,8 +783,11 @@ void main() {
         find.text('İkinci ses tam ses mi, yarım ses mi yukarıda?'),
         findsOneWidget,
       );
-      expect(find.text('Örnek: Do–Re♭ (yarım ses)'), findsOneWidget);
-      expect(find.text('Örnek: Do–Re (tam ses)'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Örnek: Do–Re♭ (yarım ses)'),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel('Örnek: Do–Re (tam ses)'), findsOneWidget);
 
       if (!player.end.isCompleted) player.end.complete();
       final expected = StepSizeChoiceRound(draftStepSizeLevel, Random(seed));
@@ -768,13 +812,51 @@ void main() {
       );
     });
 
-    testWidgets('PKG-02 pilot: passing level 1 never says the package is '
-        'complete', (tester) async {
+    testWidgets('Seviye 5: six interval answers, two examples, 5 of 6 '
+        'passes the step', (tester) async {
+      player = FakeClipPlayer();
+      final store = await _store();
+      for (final l in programmeLevels.take(4)) {
+        _check(store, l);
+      }
+      final history = InMemoryResultHistory();
+      await tester.pumpWidget(app(store, history: history));
+      await settle(tester);
+      await tapKey(tester, 'tab_1');
+      expect(store.packageCursor!.level.number, 5);
+      await tapKey(tester, 'pkg_continue');
+      expect(find.text('İkinci ses ne kadar yukarıda?'), findsOneWidget);
+      expect(find.bySemanticsLabel("Örnek: Do–Sol (tam 5'li)"), findsOneWidget);
+      expect(find.byKey(const Key('listen_option_4')), findsOneWidget);
+
+      if (!player.end.isCompleted) player.end.complete();
+      final expected = StepSizeChoiceRound(
+        draftIntervalFifthLevel,
+        Random(seed),
+      );
+      expect(expected.length, 6);
+      for (var i = 0; i < expected.length; i++) {
+        await tapKey(tester, 'listen_play', settleMs: 200);
+        final answer = i == 0
+            ? (expected.correctOf(i) + 1) % 5
+            : expected.correctOf(i);
+        await tapKey(tester, 'listen_option_$answer', settleMs: 200);
+        await tapKey(tester, 'listen_next', settleMs: 300);
+      }
+      expect(find.textContaining('6 sorudan en az 5 doğru'), findsOneWidget);
+      final ledger = store.ledgerOf(stepsLeapsId);
+      expect(ledger.passed('steps-leaps.l3.s1'), isTrue);
+      expect(ledger.mastered('steps-leaps.l3.s1'), isFalse);
+    });
+
+    testWidgets('PKG-02: passing Seviye 3 opens Seviye 4, the thirds', (
+      tester,
+    ) async {
       player = FakeClipPlayer();
       final store = await _store();
       store.choosePackage(stepsLeapsId, everyDay: true);
       final p2 = packageById(stepsLeapsId)!;
-      final l1 = p2.levels.single;
+      final l1 = p2.levels.first;
       final mark = store.recordPackageCheck(p2, l1.check, [
         for (final part in l1.check.parts) _resultFor(part.task),
       ]);
@@ -782,10 +864,9 @@ void main() {
       await tester.pumpWidget(app(store));
       await settle(tester);
       await tapKey(tester, 'tab_1');
-      await tapKey(tester, 'pkg_continue');
-      expect(find.text('Seviye 1 tamamlandı'), findsOneWidget);
-      expect(find.text('Adımlar ve Atlamalar tamamlandı'), findsNothing);
-      expect(find.byKey(const Key('pkg_complete_next')), findsNothing);
+      expect(find.textContaining('tamamlandı'), findsNothing);
+      expect(store.packageCursor!.level.number, 4);
+      expect(find.text("Yeni: büyük ve küçük 3'lü"), findsOneWidget);
     });
 
     testWidgets('default 10 minutes: the package step first, then breath', (
@@ -1052,7 +1133,7 @@ void main() {
       await tester.pumpWidget(app(store));
       await settle(tester);
       expect(find.text('Find the direction of two tones'), findsWidgets);
-      expect(find.text('Music Basics · Level 1'), findsWidgets);
+      expect(find.text('Level 1 · Direction and beat'), findsWidgets);
     });
   });
 
@@ -1110,10 +1191,12 @@ void main() {
         'new step and the rhythm', () {
       final p = packageById(stepsLeapsId)!;
       expect(p.premium, isFalse);
-      expect(p.moreLevelsLater, isTrue);
+      // Its three planned levels are built; dictation steps still wait.
+      expect(p.moreLevelsLater, isFalse);
+      expect(p.levels, hasLength(3));
       expect(nextPackageAfter(musicIntro)!.id, stepsLeapsId);
       expect(nextPackageAfter(p), isNull);
-      final l1 = p.levels.single;
+      final l1 = p.levels.first;
       expect(
         [for (final s in l1.practice) s.id],
         ['steps-leaps.l1.s1', 'steps-leaps.l1.s2', 'steps-leaps.l1.s3'],
@@ -1138,7 +1221,7 @@ void main() {
 
     test('the cursor never waits for the optional warm-up', () {
       final p = packageById(stepsLeapsId)!;
-      final l1 = p.levels.single;
+      final l1 = p.levels.first;
       final ledger = PackageLedger();
       expect(PackageCursor.of(p, ledger).step!.id, 'steps-leaps.l1.s2');
       ledger.addPractice(

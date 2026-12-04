@@ -33,6 +33,7 @@ class QuizView extends StatefulWidget {
     required this.onFinished,
     this.color,
     this.record = true,
+    this.fromReviewCards = false,
     this.timeLimitSeconds,
     this.allowRetry = true,
     this.showCounter = true,
@@ -53,6 +54,7 @@ class QuizView extends StatefulWidget {
 
   /// Writes answers into the local practice evidence.
   final bool record;
+  final bool fromReviewCards;
   final int? timeLimitSeconds;
   final bool allowRetry;
   final bool showCounter;
@@ -251,7 +253,12 @@ class _QuizViewState extends State<QuizView> {
     _missRun = correct ? 0 : _missRun + 1;
     if (widget.record) {
       final key = _q.type == QuestionType.yesNo ? _q.target : _q.answer;
-      _scope.store.recordAnswer(_q.trainer, key, correct);
+      _scope.store.recordAnswer(
+        _q.trainer,
+        key,
+        correct,
+        fromReviewCard: widget.fromReviewCards,
+      );
     }
   }
 

@@ -5,37 +5,65 @@ import '../domain/learning_package.dart';
 import '../ui/kit.dart';
 
 /// Where a level stands for the learner.
-enum LevelState { passed, current, locked }
+/// [open]: below the current level but its check never passed (an older
+/// save that skipped ahead); it stays playable and is never called passed.
+enum LevelState { passed, open, current, locked }
 
-LevelState levelStateOf(PackageCursor cursor, PackageLevel level) {
-  if (!cursor.finished && cursor.level == level) return LevelState.current;
-  return cursor.isUnlocked(level) ? LevelState.passed : LevelState.locked;
+/// A level's place on the one ladder: above the current level locked;
+/// below it passed only when its own check was passed in the ledger.
+LevelState levelStateOf(
+  PackageCursor cursor,
+  PackageLevel level,
+  PackageLedger Function(String) ledgerOf,
+) {
+  final all = programmeLevels;
+  final i = all.indexWhere((l) => l.id == level.id);
+  final c = all.indexWhere((l) => l.id == cursor.level.id);
+  if (!cursor.finished && i == c) return LevelState.current;
+  if (i > c) return LevelState.locked;
+  return ledgerOf(packageOfLevel(level).id).checkPassed(level.check.id)
+      ? LevelState.passed
+      : LevelState.open;
 }
 
 String levelStateWord(LevelState s) => switch (s) {
   LevelState.passed => tr('Geçildi', 'Passed'),
+  LevelState.open => tr('Açık', 'Open'),
   LevelState.current => tr('Şu an', 'Now'),
   LevelState.locked => tr('Kilitli', 'Locked'),
 };
 
-/// The package as a road: one stop per level (ticked, current or locked),
+/// The ladder as a road: a window of at most five stops around the current
+/// level (ticked, current, locked, and the next level still being made),
 /// the current level's steps as segments, and, once a check was passed, a
 /// short line saying what it opened. The whole thing opens the level list.
 class LevelPath extends StatelessWidget {
   const LevelPath({
     super.key,
     required this.cursor,
-    required this.ledger,
+    required this.ledgerOf,
     required this.onTap,
   });
   final PackageCursor cursor;
-  final PackageLedger ledger;
+  final PackageLedger Function(String) ledgerOf;
   final VoidCallback onTap;
+
+  static const _window = 5;
 
   @override
   Widget build(BuildContext context) {
-    final levels = cursor.package.levels;
-    final current = levels.indexOf(cursor.level);
+    final levels = programmeLevels;
+    final stops = <_StopData>[
+      for (final l in levels)
+        (number: l.number, state: levelStateOf(cursor, l, ledgerOf)),
+      (number: comingLevelNumber, state: null),
+    ];
+    final current = levels.indexWhere((l) => l.id == cursor.level.id);
+    final start = (current - 2).clamp(0, (stops.length - _window).clamp(0, 99));
+    final shown = stops.sublist(
+      start,
+      (start + _window).clamp(0, stops.length),
+    );
     final opened = !cursor.finished && current > 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -47,10 +75,10 @@ class LevelPath extends StatelessWidget {
           child: Semantics(
             button: true,
             label: [
-              for (final l in levels)
+              for (final s in shown)
                 tr(
-                  'Seviye ${l.number}: ${levelStateWord(levelStateOf(cursor, l))}',
-                  'Level ${l.number}: ${levelStateWord(levelStateOf(cursor, l))}',
+                  'Seviye ${s.number}: ${_word(s.state)}',
+                  'Level ${s.number}: ${_word(s.state)}',
                 ),
             ].join(', '),
             excludeSemantics: true,
@@ -59,16 +87,15 @@ class LevelPath extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (final (i, l) in levels.indexed)
+                  for (final (i, s) in shown.indexed)
                     Expanded(
                       child: _Stop(
-                        level: l,
-                        state: levelStateOf(cursor, l),
+                        data: s,
                         // The road is green up to a level that is open.
-                        before: i == 0 ? null : cursor.isUnlocked(l),
-                        after: i == levels.length - 1
-                            ? null
-                            : cursor.isUnlocked(levels[i + 1]),
+                        before: i == 0 && start == 0 ? null : _open(s.state),
+                        after: i == shown.length - 1
+                            ? (start + i == stops.length - 1 ? null : false)
+                            : _open(shown[i + 1].state),
                       ),
                     ),
                 ],
@@ -78,7 +105,7 @@ class LevelPath extends StatelessWidget {
         ),
         if (!cursor.finished) ...[
           const SizedBox(height: 10),
-          _Steps(cursor: cursor, ledger: ledger),
+          _Steps(cursor: cursor, ledger: ledgerOf(cursor.package.id)),
         ],
         if (opened) ...[
           const SizedBox(height: 10),
@@ -112,17 +139,20 @@ class LevelPath extends StatelessWidget {
       ],
     );
   }
+
+  static bool _open(LevelState? s) =>
+      s == LevelState.passed || s == LevelState.open || s == LevelState.current;
+
+  static String _word(LevelState? s) =>
+      s == null ? tr('Hazırlanıyor', 'Coming') : levelStateWord(s);
 }
 
+/// One stop: a level number and its state; state null = not built yet.
+typedef _StopData = ({int number, LevelState? state});
+
 class _Stop extends StatelessWidget {
-  const _Stop({
-    required this.level,
-    required this.state,
-    required this.before,
-    required this.after,
-  });
-  final PackageLevel level;
-  final LevelState state;
+  const _Stop({required this.data, required this.before, required this.after});
+  final _StopData data;
 
   /// The road on each side: null = none, true = walked or open.
   final bool? before;
@@ -130,10 +160,12 @@ class _Stop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final state = data.state;
     final (fill, edge, ink) = switch (state) {
       LevelState.passed => (TC.green, TC.green, TC.contrastOn(TC.green)),
       LevelState.current => (TC.primary, TC.primary, TC.contrastOn(TC.primary)),
-      LevelState.locked => (TC.card, TC.line, TC.muted),
+      LevelState.open => (TC.card, TC.primary, TC.primary),
+      LevelState.locked || null => (TC.card, TC.line, TC.muted),
     };
     Widget road(bool? open) => Expanded(
       child: open == null
@@ -157,8 +189,8 @@ class _Stop extends StatelessWidget {
               child: switch (state) {
                 LevelState.passed => Icon(Ic.check, size: 18, color: ink),
                 LevelState.locked => Icon(Ic.lock, size: 16, color: ink),
-                LevelState.current => Text(
-                  '${level.number}',
+                LevelState.current || LevelState.open || null => Text(
+                  '${data.number}',
                   textScaler: TextScaler.noScaling,
                   style: TT.title.copyWith(color: ink, fontSize: 16),
                 ),
@@ -169,15 +201,17 @@ class _Stop extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          tr('Seviye ${level.number}', 'Level ${level.number}'),
+          tr('Seviye ${data.number}', 'Level ${data.number}'),
           textAlign: TextAlign.center,
           style: TT.small.copyWith(
-            color: state == LevelState.locked ? TC.muted : TC.ink,
+            color: state == LevelState.locked || state == null
+                ? TC.muted
+                : TC.ink,
             fontWeight: FontWeight.w800,
           ),
         ),
         Text(
-          levelStateWord(state),
+          LevelPath._word(state),
           textAlign: TextAlign.center,
           style: TT.small.copyWith(fontSize: 11.5),
         ),

@@ -28,7 +28,8 @@ extension PackageSkillInfo on PackageSkill {
   };
 }
 
-/// [stepSize]: PKG-02 whole tone or semitone ([draftStepSizeLevel]).
+/// [stepSize]: PKG-02 interval choice ([stepSizeLevels]): whole or half
+/// step, then the thirds, the fifth and the fourth.
 enum PackageTaskKind { pitchPair, contour, rhythm, stepSize }
 
 /// One concrete exercise: the kind and the exercise id of the content.
@@ -58,7 +59,7 @@ class PackageTask {
   };
 
   StepSizeLevel get stepSizeLevel =>
-      [draftStepSizeLevel].firstWhere((l) => l.exerciseId == exerciseId);
+      stepSizeLevels.firstWhere((l) => l.exerciseId == exerciseId);
 
   RhythmPattern get rhythmPattern => [
     ...draftRhythmPatterns,
@@ -115,7 +116,31 @@ class PackageStep {
   final bool optional;
 
   bool get isCheck => kind == PackageStepKind.check;
+
+  /// The consolidation re-check of a passed level ([consolidationOf]).
+  bool get isConsolidation => isCheck && id.endsWith(consolidationSuffix);
 }
+
+const consolidationSuffix = '.firm';
+
+/// Days between passing a level check and its consolidation re-check (user
+/// decision 2026-12-04; the 168-hour spacing of the review-card pilot).
+const consolidationDays = 7;
+
+/// The consolidation re-check of [level]: the same parts as its check,
+/// stored under its own id so it never changes whether the level is passed.
+PackageStep consolidationOf(PackageLevel level) => PackageStep.check(
+  id: '${level.check.id}$consolidationSuffix',
+  title: tr(
+    'Seviye ${level.number} pekiştirme',
+    'Level ${level.number} consolidation',
+  ),
+  subtitle: tr(
+    'Geçtiğin seviyeyi hatırlıyor musun? Kontrolün iki bölümü yeniden.',
+    'Do you still have this level? The two check parts again.',
+  ),
+  parts: level.check.parts,
+);
 
 class PackageLevel {
   const PackageLevel({
@@ -127,7 +152,8 @@ class PackageLevel {
   });
   final String id;
 
-  /// 1-based.
+  /// 1-based and continuous over the whole programme (one ladder): the
+  /// first level of the second package follows the last of the first.
   final int number;
   final String title;
 
@@ -189,8 +215,12 @@ class LearningPackage {
     return null;
   }
 
-  PackageLevel levelOf(String stepId) =>
-      levels.firstWhere((l) => l.steps.any((s) => s.id == stepId));
+  PackageLevel levelOf(String stepId) {
+    final id = stepId.endsWith(consolidationSuffix)
+        ? stepId.substring(0, stepId.length - consolidationSuffix.length)
+        : stepId;
+    return levels.firstWhere((l) => l.steps.any((s) => s.id == id));
+  }
 }
 
 const musicIntroId = 'music-intro';
@@ -199,11 +229,77 @@ const stepsLeapsId = 'steps-leaps';
 /// Built once per wording language: titles are part of the data.
 final _packages = <String, List<LearningPackage>>{};
 
-/// Packages learners can see: empty ones are never listed.
-List<LearningPackage> get learningPackages => (_packages[Lang.code] ??= [
-  _musicIntro(),
-  _stepsLeaps(),
-]).where((p) => !p.isEmpty).toList();
+/// Packages learners can see: empty ones are never listed. Level numbers
+/// run on from package to package (one ladder, user decision 2026-12-04).
+List<LearningPackage> get learningPackages =>
+    (_packages[Lang.code] ??= _buildProgramme())
+        .where((p) => !p.isEmpty)
+        .toList();
+
+List<LearningPackage> _buildProgramme() {
+  final intro = _musicIntro(1);
+  final stepsLeaps = _stepsLeaps(1 + intro.levels.length);
+  return [intro, stepsLeaps];
+}
+
+String _checkTitle(int n) => tr('Seviye $n kontrolü', 'Level $n check');
+
+/// Every built level in programme order: Seviye 1, 2, 3 …
+List<PackageLevel> get programmeLevels => [
+  for (final p in learningPackages) ...p.levels,
+];
+
+/// The number of the first level not built yet ("Seviye 4 hazırlanıyor").
+int get comingLevelNumber => programmeLevels.length + 1;
+
+/// The package a programme level belongs to (packages are chapters).
+LearningPackage packageOfLevel(PackageLevel level) =>
+    learningPackages.firstWhere((p) => p.levels.any((l) => l.id == level.id));
+
+/// Where the learner stands on the whole ladder. Never goes back: the
+/// current level is the one after the highest passed level check, in
+/// whichever package it lies. Ledgers stay per package (ids unchanged).
+PackageCursor programmeCursor(
+  PackageLedger Function(String) ledgerOf, {
+  String? today,
+}) {
+  if (today != null) {
+    // A due consolidation re-check in any package comes first.
+    for (final p in learningPackages) {
+      final firm = PackageCursor._dueConsolidation(p, ledgerOf(p.id), today);
+      if (firm != null) return firm;
+    }
+  }
+  final levels = programmeLevels;
+  var highest = -1;
+  for (var i = 0; i < levels.length; i++) {
+    final p = packageOfLevel(levels[i]);
+    if (ledgerOf(p.id).checkPassed(levels[i].check.id)) highest = i;
+  }
+  final next = highest + 1;
+  final package = next < levels.length
+      ? packageOfLevel(levels[next])
+      : learningPackages.last;
+  return PackageCursor.of(
+    package,
+    ledgerOf(package.id),
+    today: today,
+    skip: next < levels.length
+        ? package.levels.indexWhere((l) => l.id == levels[next].id)
+        : package.levels.length,
+  );
+}
+
+/// Whole days from day key [from] to day key [to] (yyyy-mm-dd).
+int daysBetween(String from, String to) {
+  final a = DateTime.tryParse(from), b = DateTime.tryParse(to);
+  if (a == null || b == null) return 0;
+  return DateTime.utc(
+    b.year,
+    b.month,
+    b.day,
+  ).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
+}
 
 /// The package after [package] in the programme, if any.
 LearningPackage? nextPackageAfter(LearningPackage package) {
@@ -220,7 +316,7 @@ LearningPackage get musicIntro => packageById(musicIntroId)!;
 /// "Müziğe Başlangıç" (PKG-01, Model 1: one skill at a time, then the
 /// check). Level 1: tell the direction of two tones and the basic beat in
 /// a short example. Level 2: use both on a short motif.
-LearningPackage _musicIntro() {
+LearningPackage _musicIntro(int first) {
   const p = PackageTaskKind.pitchPair;
   const c = PackageTaskKind.contour;
   const r = PackageTaskKind.rhythm;
@@ -230,7 +326,7 @@ LearningPackage _musicIntro() {
     levels: [
       PackageLevel(
         id: 'music-intro.l1',
-        number: 1,
+        number: first,
         title: tr('Yön ve vuruş', 'Direction and beat'),
         goal: tr(
           'Kısa bir örnekte sesin yönünü ve temel vuruşu ayırt et.',
@@ -287,7 +383,7 @@ LearningPackage _musicIntro() {
           ),
           PackageStep.check(
             id: 'music-intro.l1.check',
-            title: tr('Seviye 1 kontrolü', 'Level 1 check'),
+            title: _checkTitle(first),
             subtitle: tr(
               'İki bölüm: yarım ses farkta yön, ardından iki hızlı dokunuşlu ritim.',
               'Two parts: direction a semitone apart, then the rhythm with two quick taps.',
@@ -307,7 +403,7 @@ LearningPackage _musicIntro() {
       ),
       PackageLevel(
         id: 'music-intro.l2',
-        number: 2,
+        number: first + 1,
         title: tr('Kısa motifler', 'Short motifs'),
         goal: tr(
           'Yönü ve vuruşu kısa bir motifte kullan.',
@@ -361,7 +457,7 @@ LearningPackage _musicIntro() {
           ),
           PackageStep.check(
             id: 'music-intro.l2.check',
-            title: tr('Seviye 2 kontrolü', 'Level 2 check'),
+            title: _checkTitle(first + 1),
             subtitle: tr(
               'İki bölüm: dört notalık ezginin şekli, ardından sekiz vuruşluk ritim.',
               'Two parts: the shape of a four-note tune, then the eight-beat rhythm.',
@@ -383,12 +479,13 @@ LearningPackage _musicIntro() {
   );
 }
 
-/// "Adımlar ve Atlamalar" (PKG-02 pilot, docs/product/PAKET_PROGRAMI_2026-12-03.md):
-/// only Level 1 for now. The free pilot asks whether a learner who finished
-/// Müziğe Başlangıç finds this package and, in a later session, tells a
-/// whole tone from a semitone starting on other notes. The 50-cent warm-up
-/// is optional; melodic dictation waits for its own task kind.
-LearningPackage _stepsLeaps() {
+/// "Adımlar ve Atlamalar" (PKG-02, docs/product/PAKET_PROGRAMI_2026-12-03.md):
+/// whole and half steps, then the thirds, then the fifth and the fourth.
+/// The 50-cent warm-up is optional. Melodic and rhythm dictation wait for
+/// their own task kinds, so those planned steps are not in the levels yet.
+/// The wider interval rounds have 6 items and pass at 5 of 6 (user decision
+/// 2026-12-04); all content is a draft awaiting educator review.
+LearningPackage _stepsLeaps(int first) {
   const p = PackageTaskKind.pitchPair;
   const st = PackageTaskKind.stepSize;
   const r = PackageTaskKind.rhythm;
@@ -396,11 +493,10 @@ LearningPackage _stepsLeaps() {
     id: stepsLeapsId,
     title: tr('Adımlar ve Atlamalar', 'Steps and Leaps'),
     startLabel: tr('Tam ses ve yarım sese başla', 'Start whole and half steps'),
-    moreLevelsLater: true,
     levels: [
       PackageLevel(
         id: 'steps-leaps.l1',
-        number: 1,
+        number: first,
         title: tr('Tam ses, yarım ses', 'Whole step, half step'),
         goal: tr(
           'En küçük iki adımı, tam sesi ve yarım sesi, birbirinden ayır.',
@@ -440,7 +536,7 @@ LearningPackage _stepsLeaps() {
           ),
           PackageStep.check(
             id: 'steps-leaps.l1.check',
-            title: tr('Seviye 1 kontrolü', 'Level 1 check'),
+            title: _checkTitle(first),
             subtitle: tr(
               'İki bölüm: tam ses mi yarım ses mi, ardından on vuruşluk ritim.',
               'Two parts: whole or half step, then the ten-beat rhythm.',
@@ -453,6 +549,128 @@ LearningPackage _stepsLeaps() {
               CheckPart(
                 PackageTask(r, 'ladder-rhythm-10'),
                 reviewStepId: 'steps-leaps.l1.s3',
+              ),
+            ],
+          ),
+        ],
+      ),
+      PackageLevel(
+        id: 'steps-leaps.l2',
+        number: first + 1,
+        title: tr('Üçlüler', 'Thirds'),
+        goal: tr(
+          'Majör ve minör rengin çekirdeğini, büyük ve küçük 3\'lüyü tanı.',
+          'Hear the core of major and minor: the major and minor third.',
+        ),
+        steps: [
+          PackageStep.practice(
+            id: 'steps-leaps.l2.s1',
+            title: tr(
+              'Yeni: büyük ve küçük 3\'lü',
+              'New: major and minor third',
+            ),
+            subtitle: tr(
+              'Önce Do–Mi♭ ve Do–Mi örneklerini dinle; tam ve yarım ses de '
+                  'seçeneklerde.',
+              'First hear Do–Mi♭ and Do–Mi; whole and half steps are '
+                  'still among the answers.',
+            ),
+            task: const PackageTask(st, 'draft-interval-thirds'),
+          ),
+          PackageStep.practice(
+            id: 'steps-leaps.l2.s2',
+            title: tr('Vuruş arasına düşen giriş', 'An entry between beats'),
+            subtitle: tr(
+              'Dört vuruşluk motif; bir giriş vuruşun arasına düşer.',
+              'A four-beat motif with one entry between the beats.',
+            ),
+            task: const PackageTask(r, 'draft-rhythm-syncopation'),
+          ),
+          PackageStep.practice(
+            id: 'steps-leaps.l2.s3',
+            title: tr('On bir vuruşluk ritim', 'An eleven-beat rhythm'),
+            subtitle: tr(
+              'Noktalı yardım olmadan uzun bir motif; kontrolde yok.',
+              'A long motif without the dot guide; not in the check.',
+            ),
+            task: const PackageTask(r, 'ladder-rhythm-11'),
+          ),
+          PackageStep.check(
+            id: 'steps-leaps.l2.check',
+            title: _checkTitle(first + 1),
+            subtitle: tr(
+              'İki bölüm: büyük ve küçük 3\'lü, ardından vuruş arasına düşen '
+                  'giriş.',
+              'Two parts: major and minor third, then the entry between '
+                  'beats.',
+            ),
+            parts: [
+              CheckPart(
+                PackageTask(st, 'draft-interval-thirds'),
+                reviewStepId: 'steps-leaps.l2.s1',
+              ),
+              CheckPart(
+                PackageTask(r, 'draft-rhythm-syncopation'),
+                reviewStepId: 'steps-leaps.l2.s2',
+              ),
+            ],
+          ),
+        ],
+      ),
+      PackageLevel(
+        id: 'steps-leaps.l3',
+        number: first + 2,
+        title: tr('Beşli ve dörtlü', 'Fifth and fourth'),
+        goal: tr(
+          'Ezgilerin en sık iki sıçramasını, tam 5\'li ve tam 4\'lüyü tanı.',
+          'Hear the two most common leaps in tunes: the fifth and the '
+              'fourth.',
+        ),
+        steps: [
+          PackageStep.practice(
+            id: 'steps-leaps.l3.s1',
+            title: tr('Yeni: tam 5\'li', 'New: perfect fifth'),
+            subtitle: tr(
+              'Do–Sol örneğini dinle; önceki dört aralık da seçeneklerde.',
+              'Hear Do–Sol; the four earlier intervals are still answers.',
+            ),
+            task: const PackageTask(st, 'draft-interval-fifth'),
+          ),
+          PackageStep.practice(
+            id: 'steps-leaps.l3.s2',
+            title: tr('Yeni: tam 4\'lü', 'New: perfect fourth'),
+            subtitle: tr(
+              'Do–Fa ve Do–Sol\'ü karşılaştır; altı aralıktan seç.',
+              'Compare Do–Fa with Do–Sol; choose from six intervals.',
+            ),
+            task: const PackageTask(st, 'draft-interval-fourth'),
+          ),
+          PackageStep.practice(
+            id: 'steps-leaps.l3.s3',
+            title: tr('On iki vuruşluk ritim', 'A twelve-beat rhythm'),
+            subtitle: tr(
+              'Merdivenin bir sonraki uzunluğu.',
+              'The next length on the ladder.',
+            ),
+            task: const PackageTask(r, 'ladder-rhythm-12'),
+          ),
+          PackageStep.check(
+            id: 'steps-leaps.l3.check',
+            title: _checkTitle(first + 2),
+            subtitle: tr(
+              'İki bölüm: altı aralıktan seçim, ardından on iki vuruşluk '
+                  'ritim.',
+              'Two parts: choose from six intervals, then the twelve-beat '
+                  'rhythm.',
+            ),
+            parts: [
+              CheckPart(
+                PackageTask(st, 'draft-interval-fourth'),
+                reviewStepId: 'steps-leaps.l3.s2',
+              ),
+              CheckPart(
+                PackageTask(r, 'ladder-rhythm-12'),
+                reviewStepId: 'steps-leaps.l3.s3',
               ),
             ],
           ),
@@ -618,11 +836,37 @@ class PackageLedger {
   /// The step was tried with a valid result (any score).
   bool practiced(String stepId) => (practice[stepId] ?? const []).isNotEmpty;
 
-  /// The step is passed: one attempt met its exercise's own clean
+  /// The step is learned: one attempt met its exercise's own clean
   /// criterion (user decision 2026-12-02: a round below it, e.g. 4/8 at
-  /// chance, does not move the learner on).
+  /// chance, does not move the learner on). Learned is enough to move on
+  /// to the next step; [mastered] needs a second day.
   bool passed(String stepId) =>
       (practice[stepId] ?? const []).any((m) => m.clean);
+
+  /// Days with a clean attempt of the step, oldest first.
+  List<String> cleanDays(String stepId) {
+    final days = <String>{
+      for (final m in practice[stepId] ?? const <PracticeMark>[])
+        if (m.clean) m.day,
+    }.toList()..sort();
+    return days;
+  }
+
+  /// Two-day rule (user decision 2026-12-04): a step is finished only when
+  /// it was clean on two different days.
+  bool mastered(String stepId) => cleanDays(stepId).length >= 2;
+
+  /// Learned on an earlier day and not yet mastered: due today.
+  bool reviewDue(String stepId, String today) {
+    final days = cleanDays(stepId);
+    return days.length == 1 && days.single.compareTo(today) < 0;
+  }
+
+  /// The day the level check was first passed, or null.
+  String? passedOn(String checkId) => (checks[checkId] ?? const <CheckMark>[])
+      .where((c) => c.passed)
+      .firstOrNull
+      ?.day;
   bool checkPassed(String stepId) =>
       (checks[stepId] ?? const []).any((c) => c.passed);
   CheckMark? lastCheck(String stepId) => checks[stepId]?.lastOrNull;
@@ -689,6 +933,7 @@ class PackageCursor {
     required this.failedParts,
     required this.finished,
     required this.unlocked,
+    this.dueReview = false,
   });
 
   /// Pure: the package's state for [ledger].
@@ -700,12 +945,29 @@ class PackageCursor {
   ///   attempt yet), then the check; an optional warm-up is never next.
   /// - After a failed check, the review step of a failed part comes first,
   ///   until it has an attempt newer than that check; then the check again.
-  factory PackageCursor.of(LearningPackage package, PackageLedger ledger) {
+  /// - With [today]: a passed level's consolidation re-check is due
+  ///   [consolidationDays] after the check was passed and comes before
+  ///   new work; then steps learned on an earlier day and not yet mastered
+  ///   (two-day rule) come before the next new step.
+  ///
+  /// [skip]: the first [skip] levels count as passed (the programme ladder
+  /// never goes back below the highest passed level, whichever package
+  /// holds it).
+  factory PackageCursor.of(
+    LearningPackage package,
+    PackageLedger ledger, {
+    String? today,
+    int skip = 0,
+  }) {
+    if (today != null) {
+      final firm = _dueConsolidation(package, ledger, today);
+      if (firm != null) return firm;
+    }
     final unlocked = <String>{};
     PackageLevel? current;
-    for (final level in package.levels) {
+    for (final (i, level) in package.levels.indexed) {
       unlocked.add(level.id);
-      if (!ledger.checkPassed(level.check.id)) {
+      if (i >= skip && !ledger.checkPassed(level.check.id)) {
         current = level;
         break;
       }
@@ -739,19 +1001,76 @@ class PackageCursor {
         }
       }
     }
+    final due = review != null || today == null
+        ? null
+        : [
+            for (final l in package.levels)
+              if (unlocked.contains(l.id)) ...l.required,
+          ].where((s) => ledger.reviewDue(s.id, today)).firstOrNull;
     final step =
         review ??
+        due ??
         current.required.where((s) => !ledger.passed(s.id)).firstOrNull ??
         check;
     return PackageCursor._(
       package: package,
-      level: current,
+      level: due == null ? current : package.levelOf(due.id),
       step: step,
       review: review,
       failedParts: failed,
       finished: false,
       unlocked: unlocked,
+      dueReview: due != null,
     );
+  }
+
+  /// The oldest passed level whose consolidation re-check is due, as a
+  /// cursor on it; after a failed re-check, its failed part's review step
+  /// first. Null when none is due.
+  static PackageCursor? _dueConsolidation(
+    LearningPackage package,
+    PackageLedger ledger,
+    String today,
+  ) {
+    final unlocked = <String>{};
+    for (final level in package.levels) {
+      unlocked.add(level.id);
+      if (!ledger.checkPassed(level.check.id)) break;
+    }
+    for (final level in package.levels) {
+      final passedOn = ledger.passedOn(level.check.id);
+      if (passedOn == null) continue;
+      final firm = consolidationOf(level);
+      if (ledger.checkPassed(firm.id)) continue;
+      if (daysBetween(passedOn, today) < consolidationDays) continue;
+      final last = ledger.lastCheck(firm.id);
+      final failed = <CheckPart>[
+        if (last != null && !last.passed)
+          for (var i = 0; i < firm.parts.length; i++)
+            if (i >= last.partsPassed.length || !last.partsPassed[i])
+              firm.parts[i],
+      ];
+      PackageStep? review;
+      for (final part in failed) {
+        final marks = ledger.practice[part.reviewStepId] ?? const [];
+        if (!marks.any((m) => m.seq > last!.seq)) {
+          review = package.stepById(part.reviewStepId);
+          break;
+        }
+      }
+      // A failed re-check waits for the next day once its review is done.
+      if (review == null && last != null && last.day == today) continue;
+      return PackageCursor._(
+        package: package,
+        level: level,
+        step: review ?? firm,
+        review: review,
+        failedParts: failed,
+        finished: false,
+        unlocked: unlocked,
+      );
+    }
+    return null;
   }
 
   final LearningPackage package;
@@ -773,6 +1092,12 @@ class PackageCursor {
 
   /// Level ids the learner may open (passed levels stay open for review).
   final Set<String> unlocked;
+
+  /// [step] is a two-day review: learned on an earlier day, due today.
+  final bool dueReview;
+
+  /// [step] is a passed level's consolidation re-check.
+  bool get consolidation => step?.isConsolidation ?? false;
 
   bool isUnlocked(PackageLevel l) => unlocked.contains(l.id);
 

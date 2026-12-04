@@ -1,5 +1,90 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-04 · İki gün kuralı, pekiştirme kontrolü, Seviye 4–5
+
+- Kullanıcı: "Seviyeler çok hızlı geçiyor; öğrenci aylarca kullanmalı."
+  Kararlar: iki gün kuralı kodlansın; yeni aralık görevlerinde taslak ölçüt
+  6'da 5; iş ayrı worktree'de (`../vocalart-seviyeler`, dal
+  `seviye-icerigi`), çünkü ana checkout'ta paket dosyaları başka bir
+  oturumda düzenleniyordu.
+- `PackageLedger`: `cleanDays`, `mastered` (iki ayrı günde temiz),
+  `reviewDue`, `passedOn`. `passed` aynı kaldı (öğrenildi = sonraki adıma
+  geçmeye yeter).
+- `PackageCursor.of(today:)`: sıra kontrol sonrası tekrar → vadesi gelen
+  pekiştirme → dünden kalan tekrar (`dueReview`) → yeni adım → kontrol.
+  `today` verilmezse eski davranış. `TrainerStore.packageCursor` bugünü
+  verir.
+- Pekiştirme: `consolidationOf(level)` kontrolün aynı bölümleri,
+  kimlik `<check>.firm`; geçilen kontrolden `consolidationDays = 7` gün
+  sonra (tekrar kartı pilotunun 168 saati). Geçince "Seviye N pekişti";
+  kalınırsa bölümün çalışması önce, yeniden deneme ertesi gün. Seviyenin
+  geçilmiş olmasını değiştirmez. `programmeCursor` önce paketlerdeki vadesi
+  gelen pekiştirmeye bakar.
+- `programmeCursor` merdivende geri düşmüyordu ama paket içinde ilk
+  geçilmemiş seviyeye dönüyordu (çok seviyeli pakette görünür oldu);
+  `PackageCursor.of(skip:)` ile düzeltildi.
+- Aralık seçimi: `StepSize` küçük/büyük 3'lü, tam 4'lü, tam 5'li ile
+  genişledi; `StepSizeLevel.items` (6) ve `newSteps` (yalnız yeni
+  aralıkların puansız örnekleri). Ortak ölçüt "toplam−1" olduğu için 6'da 5.
+  Seviye 3 (4'te 3) değişmedi.
+- Seviye 4 Üçlüler: 3'lüler, vuruş arasına düşen giriş, on bir vuruş
+  (kontrolde yok); kontrol 3'lüler + senkop. Seviye 5 Beşli ve dörtlü: tam
+  5'li, tam 4'lü (altı aralık), on iki vuruş; kontrol altı aralık + on iki
+  vuruş. Dikte adımları yeni görev türü beklediği için yok.
+- Arayüz: hero "Bugünün tekrarı" ve pekiştirme metni; tekrar sırasında
+  "biliyorum, kontrole geç" gizli; seviye listesinde "Öğrenildi"/"Bitti";
+  6 seçenekli aralık ekranı.
+- Testler: `package_mastery_test.dart` (13), `package_intervals_test.dart`
+  (5), `learning_package_test.dart` seviye sayısı varsayımları bilerek
+  güncellendi + 6 soruluk ekran testi.
+- Sınır: cihazda ve gerçek sesle denenmedi; içerik ve ölçüt taslak,
+  eğitimci incelemesi yok; `goal_onboarding_test` "a beginner starts Müziğe
+  Başlangıç" ana checkout'ta da düşüyor (başka oturumun yarım işi).
+
+## 2026-12-04 — Tekrar ve kapı olayları için isteğe bağlı pilot bağlantısı
+
+- Tekrar ekranı ilk cevap yolunu işaretler; yalnız mevcut kart hafızası
+  varsa önceki ve sonraki yarı ömür pilot hedefe iletilir. Ölçülmüş kapı
+  sayıları mevcut pekişme kararıyla iletilir. Veri silme, bağlı pilot
+  dosyasını da kaldırır; hata varsa silme tamamlanmış sayılmaz.
+- Normal uygulama pilot hedefini oluşturmuyor. İlk gösterim geçmişten
+  türetilmedi; izin/dışa aktarma ekranı ve bu gerçek olay bağlantısı açık.
+- 44 hedefli test, format, statik analiz ve Git boşluk kontrolü geçti.
+  Entegrasyon testleri sentetik olayları geçici dizine yazdı.
+
+## 2026-12-04 · Tek seviye merdiveni
+
+- Kullanıcı: "Seviye 2'yi geçtim, 1'e döndü; seviyeler sürekli artsın."
+  Sebep: her paket kendi seviyelerini 1'den sayıyordu (Adımlar ve
+  Atlamalar "Seviye 1"); ayrıca yarım paket "Paket tamamlandı" diyordu.
+- `PackageLevel.number` artık program boyunca sürekli (paketler sırayla
+  kurulurken başlangıç numarası verilir); kontrol başlıkları numaradan
+  üretilir. `programmeLevels`, `packageOfLevel`, `programmeCursor`,
+  `comingLevelNumber` eklendi. `programmeCursor` geçilen en yüksek
+  kontrolün bir üstünü seçer (geri düşmez); `TrainerStore.activePackage`
+  ve `packageCursor` bunu okur, paket bitince sonraki paket kendiliğinden
+  açılır. `startNextPackage` ve paket sonu "başla" düğmesi kaldırıldı.
+- Ekranlar: seviye yolu programdan en çok 5 durak + "hazırlanıyor"
+  durağı gösterir; Seviyeler listesi tüm paketleri tek listede gösterir;
+  kart/Bugün "Seviye N · başlık" der; son açık seviye geçilince
+  "Seviye 4 hazırlanıyor". Ledger kimlikleri değişmedi.
+- Testler bilerek güncellendi (+4 yeni: sürekli numara, 2→3 geçiş, bitiş,
+  geri düşmeme). `dart tool/quality_check.dart`: 2467 geçti, 10 atlandı.
+- Sınır: cihazda denenmedi. Seviye 4+ içeriği yazılmadı: aralık/derece
+  görev türleri ve ölçütleri karar bekliyor (PAKET_PROGRAMI).
+
+## 2026-12-04 · Dinle-seç ekranı: kayma ve örnek satırı
+
+- Cevaptan sonra "Doğrusu: …" (title, bazen iki satır) durum satırını
+  büyütüp disk/şekil/cevapları kaydırıyordu. Durum satırı artık en uzun
+  "Doğrusu: <seçenek>" metninin görünmez kopyasıyla sabit yükseklik ayırıyor.
+- İlk sorudaki dört "Örnek: …" hapı cevap kartlarını tekrar edip ekranı
+  taşırıyordu. Örnekler tek satır, eşit genişlikli kutulara indi: şekil
+  örnekleri yalnız glif + oynat işareti, diğerleri kısa metin; tam etiket
+  erişilebilirlik etiketinde. Test semantics etiketine göre güncellendi.
+- `flutter analyze` temiz, tam `flutter test` geçti. Sınır: cihazda
+  görsel olarak doğrulanmadı.
+
 ## 2026-12-04 · 1.0.51 (51) TestFlight'a yüklendi (PKG-03 dahil)
 
 - Kullanıcı "main'e merge et, ipa oluştur" ve "TestFlight'a yükle" dedi.
@@ -12,6 +97,17 @@
 - `xcodebuild -exportArchive` (`destination=upload`) 01:13'te "Upload
   succeeded"; App Store Connect'te işleniyor.
 - Sınır: cihazda kurulup denenmedi; dış test incelemesi gönderilmedi; push yok.
+
+## 2026-12-04 — Tekrar kartı pilotu çevrimdışı özet
+
+- Yerel CLI tek katılımcı JSON v1'i doğrular. ≥168 saat sonrası ilk yanıt,
+  uygun ama yanıtsız ve henüz uygun olmayan kartlar ayrı. Kayıtlı günlük
+  yük, son gözlenen yarı ömürler, yanlış yanıtta azalma ve kapı denemeleri
+  raporlanır; katılımcı, kart ve kapı kodları çıktıya girmez.
+- Uygulama akışına dokunulmadı; veri toplanmadı ve gerçek öğretim kabulü
+  verilmedi.
+- 14 hedefli test, sentetik CLI denemesi, Dart formatı, Flutter statik
+  analizi ve Git boşluk kontrolü geçti.
 
 ## 2026-12-04 · PKG-03: paket herkesin günlük dersi
 

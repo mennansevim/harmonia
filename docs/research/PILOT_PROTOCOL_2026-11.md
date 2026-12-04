@@ -137,11 +137,26 @@ için yetmez ve öyle sunulmaz.
   iOS'ta uygulama desteği altında [yedekleme hariç tutma işareti](https://developer.apple.com/documentation/foundation/optimizing-your-app-s-data-for-icloud-backup)
   kullanır; işaret mutlak garanti değildir. Özel dizin hazırlanamazsa
   normal uygulama dizinine geçilmez.
-- **Açık:** Adaptör pilot akışına bağlı değil. Gerçek cihazda yeniden
-  açma, silme ve yedekleme/geri yükleme kontrolü; izin ekranı, olay
-  bağlantıları, uygulamadaki veri silme ve dışa aktarma akışı gerekli.
-  Şu an pilot verisi toplanmıyor; en az 8 izinli katılımcıyla dört hafta
-  hâlâ gerekli.
+- Tek bir izinli katılımcı dışa aktarımını yerel olarak özetlemek için:
+  `dart tool/benchmark/review_pilot_analysis.dart < export.json`. Araç
+  ilk görülmeden ≥168 saat sonraki ilk kaydedilmiş yanıtı alır; uygun
+  olup yanıtlanmamış kartları ve henüz 168 saate ulaşmamış kartları ayrı
+  sayar. Tam 24 saatlik dilimlerde kayıtlı tekrar sayıları ve açık uçtaki
+  kısmi dilim ayrı; sıfır tekrar yalnız günlükte olay olmadığını gösterir.
+  En son gözlenen yarı ömür dağılımı, yanlış yanıtta azalma sayısı ve
+  pekişmiş olarak kaydedilen kapı denemesi oranı betimleyicidir. Katılımcı,
+  kart ve kapı kodları raporda yoktur; azalma tam sıfırlanma sayılmaz.
+  Araç kabul sonucu vermez. Gerçek veri analizinden önce §4 uygulanır.
+- Uygulama kodunda isteğe bağlı bağlantı, bilinen kartın tekrar turundaki
+  ilk yanıtını ve soru sayısı ölçülmüş kapı denemesini alır. Kart/kapı
+  etiketleri yerine sabit kodlar kullanır. Bu bağlantı verilirse, genel
+  veri sıfırlaması pilot günlüğünü de siler. Normal uygulama bağlantıyı
+  oluşturmuyor; şu an pilot verisi toplanmıyor.
+- **Açık:** İlk gösterimi gerçek olay anında yakalama, izin ve dışa
+  aktarma ekranı ile bağlantının pilotta açılması ve gerçek cihazda
+  yeniden açma, silme ve yedekleme/geri yükleme kontrolü. İlk gösterim
+  yoksa uygulama yedinci gün doğruluğunu tahmin etmez. En az 8 izinli
+  katılımcıyla dört hafta hâlâ gerekli.
 - Cihaz kapısı (katılımcı alımından önce): Her iki platformda test kodlu
   sentetik olayla uygulamayı kapat/aç ve aynı günlüğü doğrula. Platform
   yedekleme/geri yükleme denemesinde günlük geri dönmemeli. Ayrı bir

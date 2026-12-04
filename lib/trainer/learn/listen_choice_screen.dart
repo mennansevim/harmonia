@@ -215,6 +215,10 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
     );
   }
 
+  String _longestLabel() => widget.options
+      .map((o) => o.label)
+      .reduce((a, b) => b.length > a.length ? b : a);
+
   Widget _question(BuildContext context) {
     final feedback = c.phase == ListenChoicePhase.feedback;
     final showExamples =
@@ -231,7 +235,32 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
           child: Text(widget.prompt, textAlign: TextAlign.center, style: TT.h2),
         ),
         const SizedBox(height: 8),
-        _status(),
+        // The status line changes size between states ("Dinle…" in small
+        // type, "Doğrusu: …" in title type, maybe two lines). An invisible
+        // copy of the longest feedback line reserves its room for the whole
+        // round, so the disc and answers never shift when it changes.
+        Stack(
+          alignment: Alignment.topCenter,
+          children: [
+            ExcludeSemantics(
+              child: Visibility(
+                visible: false,
+                maintainSize: true,
+                maintainAnimation: true,
+                maintainState: true,
+                child: Text(
+                  tr(
+                    'Doğrusu: ${_longestLabel()}',
+                    'The answer: ${_longestLabel()}',
+                  ),
+                  textAlign: TextAlign.center,
+                  style: TT.title,
+                ),
+              ),
+            ),
+            _status(),
+          ],
+        ),
         const Spacer(),
         const SizedBox(height: 16),
         Center(
@@ -475,46 +504,115 @@ class _Examples extends StatelessWidget {
   final bool busy;
   final void Function(ListenExample) onPlay;
 
+  /// The visible text: the "Örnek: " prefix is said once in the header.
+  static String _short(String label) {
+    for (final p in const ['Örnek: ', 'Example: ']) {
+      if (label.startsWith(p)) return label.substring(p.length);
+    }
+    return label;
+  }
+
   @override
-  Widget build(BuildContext context) => Column(
-    key: const Key('listen_examples'),
-    children: [
-      Text(
-        tr(
-          'Önce örnekleri dinle · puana sayılmaz',
-          'Hear the examples first · not scored',
+  Widget build(BuildContext context) {
+    // A shape is read from its glyph (the same one on the answer tiles
+    // below), so shape examples are glyph-only; others keep a short text.
+    final glyphOnly = examples.every((e) => e.shape != null);
+    return Column(
+      key: const Key('listen_examples'),
+      children: [
+        Text(
+          tr(
+            'Örnekleri dinle · puana sayılmaz',
+            'Hear the examples · not scored',
+          ),
+          textAlign: TextAlign.center,
+          style: TT.small,
         ),
-        textAlign: TextAlign.center,
-        style: TT.small,
-      ),
-      const SizedBox(height: 8),
-      Wrap(
-        alignment: WrapAlignment.center,
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final (i, e) in examples.indexed)
-            ActionChip(
-              key: Key('listen_example_$i'),
-              onPressed: busy ? null : () => onPlay(e),
-              avatar: e.shape == null
-                  ? Icon(
-                      e.icon,
-                      size: MediaQuery.textScalerOf(context).scale(16),
-                      color: TC.primary,
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            for (final (i, e) in examples.indexed) ...[
+              if (i > 0) const SizedBox(width: 8),
+              Expanded(
+                child: _ExampleTile(
+                  key: Key('listen_example_$i'),
+                  example: e,
+                  text: glyphOnly ? null : _short(e.label),
+                  onTap: busy ? null : () => onPlay(e),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// One example: a small play mark and the example's glyph (or short text).
+class _ExampleTile extends StatelessWidget {
+  const _ExampleTile({
+    super.key,
+    required this.example,
+    required this.text,
+    required this.onTap,
+  });
+  final ListenExample example;
+  final String? text;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context);
+    final ink = onTap == null ? TC.muted : TC.primary;
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: example.label,
+      excludeSemantics: true,
+      child: Material(
+        color: TC.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: TC.line),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Ic.play, size: scale.scale(14), color: ink),
+                  const SizedBox(width: 6),
+                  if (text == null)
+                    ContourGlyph(
+                      example.shape!,
+                      color: ink,
+                      size: scale.scale(20),
                     )
-                  : ContourGlyph(e.shape!, color: TC.primary, size: 13),
-              label: Text(e.label),
-              labelStyle: TextStyle(color: TC.ink, fontWeight: FontWeight.w600),
-              backgroundColor: TC.card,
-              side: BorderSide(color: TC.line),
-              shape: const StadiumBorder(),
-              materialTapTargetSize: MaterialTapTargetSize.padded,
+                  else
+                    Flexible(
+                      child: Text(
+                        text!,
+                        textAlign: TextAlign.center,
+                        style: TT.small.copyWith(
+                          color: TC.ink,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
-        ],
+          ),
+        ),
       ),
-    ],
-  );
+    );
+  }
 }
 
 enum _Opt { open, closed, correct, wrong }

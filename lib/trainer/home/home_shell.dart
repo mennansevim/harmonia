@@ -16,6 +16,7 @@ import '../../choir/app/choir_text.dart';
 import '../../choir/app/events_screen.dart';
 import '../app/scope.dart';
 import '../domain/curriculum.dart';
+import '../domain/learning_package.dart';
 import '../domain/placement.dart';
 import '../domain/trainers.dart';
 import '../domain/music.dart';
@@ -735,7 +736,7 @@ Future<void> startTodaySession(TrainerStore store, NavigatorState nav) async {
     await nav.push<Object?>(
       MaterialPageRoute(
         builder: (_) => step == null
-            ? PackageCompleteScreen(package: cursor.package)
+            ? const PackageCompleteScreen()
             : packageStepPage(cursor.package, step),
       ),
     );
@@ -970,11 +971,14 @@ List<TodayStep> todaySteps(TrainerStore store, {required bool liveAudio}) {
 /// walk, so the step is still there on return.
 TodayStep _packageStep(TrainerStore store) {
   final cursor = store.packageCursor!;
-  final package = cursor.package;
   final step = cursor.step;
   final level = tr(
-    '${package.title} · Seviye ${cursor.level.number}',
-    '${package.title} · Level ${cursor.level.number}',
+    'Seviye ${cursor.level.number} · ${cursor.level.title}',
+    'Level ${cursor.level.number} · ${cursor.level.title}',
+  );
+  final coming = tr(
+    'Seviye $comingLevelNumber hazırlanıyor',
+    'Level $comingLevelNumber is on the way',
   );
   // Done today: the row says so and names the next step as next, never as
   // if it had been done.
@@ -985,11 +989,11 @@ TodayStep _packageStep(TrainerStore store) {
     title: doneToday
         ? tr('Bugünkü paket çalışması tamam', 'Today\'s package step is done')
         : step == null
-        ? tr('${package.title} tamamlandı', '${package.title} complete')
+        ? coming
         : step.title,
     subtitle: doneToday
         ? (step == null
-              ? tr('Paket tamamlandı', 'Package complete')
+              ? coming
               : tr(
                   'Sıradaki: ${step.title} · $level',
                   'Next: ${step.title} · $level',
@@ -1008,7 +1012,7 @@ TodayStep _packageStep(TrainerStore store) {
       final next = now.step;
       // A finished package opens its end, where the next one starts.
       return next == null
-          ? PackageCompleteScreen(package: now.package)
+          ? const PackageCompleteScreen()
           : packageStepPage(now.package, next);
     },
   );

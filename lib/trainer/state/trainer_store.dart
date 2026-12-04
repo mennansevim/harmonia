@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 
 export '../domain/review_memory.dart' show ReviewCard;
@@ -15,6 +17,7 @@ import '../../application/result_history.dart';
 import '../domain/music.dart';
 import '../domain/pro_plan.dart';
 import '../domain/review_memory.dart';
+import '../domain/review_pilot_sink.dart';
 import '../domain/skill_level.dart';
 import '../domain/progress_insight.dart';
 import '../domain/skill_axes.dart';
@@ -147,10 +150,15 @@ String dayKey(DateTime d) =>
 /// The whole ear-trainer state: onboarding answers, preferences, lesson
 /// progress and practice evidence. Stored only on this device.
 class TrainerStore extends ChangeNotifier {
-  TrainerStore(this._persistence, {DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now;
+  TrainerStore(
+    this._persistence, {
+    DateTime Function()? clock,
+    this._reviewPilot,
+  }) : _clock = clock ?? DateTime.now;
 
   final TrainerPersistence _persistence;
+  final ReviewPilotSink? _reviewPilot;
+  bool _pilotCaptureStopped = false;
   final DateTime Function() _clock;
   DateTime get now => _clock();
 
@@ -399,11 +407,13 @@ class TrainerStore extends ChangeNotifier {
   /// The package this learner follows; null = none. Every learner starts
   /// Müziğe Başlangıç, whatever the goal or level (user decision,
   /// 2026-12-04); only leaving the package ([noPackage]) turns it off.
+  ///
+  /// The packages are one ladder of levels: the active package is the one
+  /// holding the learner's current level, so finishing a package moves on
+  /// by itself (no "start the next package" step).
   LearningPackage? get activePackage {
-    final choice = packageChoice;
-    if (choice == noPackage) return null;
-    if (choice != null) return packageById(choice);
-    return packageById(musicIntroId);
+    if (packageChoice == noPackage) return null;
+    return programmeCursor(ledgerOf).package;
   }
 
   /// Pins an automatic start, so a later free-practice lesson (which fills
@@ -428,20 +438,20 @@ class TrainerStore extends ChangeNotifier {
   }
 
   /// The one "what next" for the active package; null without one.
-  PackageCursor? get packageCursor {
-    final p = activePackage;
-    return p == null ? null : PackageCursor.of(p, ledgerOf(p.id));
-  }
+  /// Two-day reviews and due consolidation re-checks come first (user
+  /// decision 2026-12-04).
+  PackageCursor? get packageCursor => packageChoice == noPackage
+      ? null
+      : programmeCursor(ledgerOf, today: dayKey(now));
 
   /// Whether today's route lesson is the package step: for every learner
   /// with an active package, on every day whose route has a lesson.
   bool get packageInToday => activePackage != null && route.lesson;
 
   /// Whether a package step was finished today (the route's lesson tick).
-  bool get packageDoneToday {
-    final p = activePackage;
-    return p != null && ledgerOf(p.id).activeOn(dayKey(now));
-  }
+  bool get packageDoneToday =>
+      activePackage != null &&
+      learningPackages.any((p) => ledgerOf(p.id).activeOn(dayKey(now)));
 
   /// A practice attempt from the package's own step page. Only a valid
   /// result of exactly this step's exercise counts; anything else is
@@ -672,6 +682,13 @@ class TrainerStore extends ChangeNotifier {
   }
 
   Future<void> resetAll() async {
+    // Stop queuing observations immediately, then let the local sink revoke
+    // after any writes it already accepted. Surface deletion errors.
+    final pilot = _reviewPilot;
+    if (pilot != null) {
+      _pilotCaptureStopped = true;
+      await pilot.revoke();
+    }
     await flush();
     await _persistence.delete();
     loadFailed = false;
@@ -967,11 +984,21 @@ class TrainerStore extends ChangeNotifier {
   static const maxGateAttempts = 3;
 
   void _logGateAttempt(String nodeId, int correct, int total) {
+    final at = now;
     final list = gateAttempts.putIfAbsent(nodeId, () => []);
-    list.add(GateAttempt(correct: correct, total: total, day: dayKey(now)));
+    list.add(GateAttempt(correct: correct, total: total, day: dayKey(at)));
     if (list.length > maxGateAttempts) {
       list.removeRange(0, list.length - maxGateAttempts);
     }
+    _recordPilot(
+      (sink) => sink.recordGate(
+        at: at,
+        gateCode: _pilotCode(['gate', nodeId]),
+        correct: correct,
+        total: total,
+        consolidated: gateEvidence(nodeId)!.consolidated,
+      ),
+    );
   }
 
   /// Evidence over the logged attempts of a gate; null without any.
@@ -987,16 +1014,34 @@ class TrainerStore extends ChangeNotifier {
 
   // ---- Practice evidence ----
 
-  void recordAnswer(TrainerKind trainer, String itemId, bool correct) {
+  void recordAnswer(
+    TrainerKind trainer,
+    String itemId,
+    bool correct, {
+    bool fromReviewCard = false,
+  }) {
+    final at = now;
     final perTrainer = stats.putIfAbsent(trainer.id, () => {});
     final s = perTrainer.putIfAbsent(itemId, ItemStat.new);
     s.attempts++;
     if (correct) s.correct++;
     final mem = memory.putIfAbsent(trainer.id, () => {});
     final before = mem[itemId];
-    mem[itemId] =
-        before?.answered(correct, now) ?? ItemMemory.first(correct, now);
-    final day = days.putIfAbsent(dayKey(now), DayActivity.new);
+    final after =
+        before?.answered(correct, at) ?? ItemMemory.first(correct, at);
+    mem[itemId] = after;
+    if (fromReviewCard && before != null) {
+      _recordPilot(
+        (sink) => sink.recordReview(
+          at: at,
+          cardCode: _pilotCode(['card', trainer.id, itemId]),
+          firstAttemptCorrect: correct,
+          halfLifeDaysBefore: before.halfLifeDays,
+          halfLifeDaysAfter: after.halfLifeDays,
+        ),
+      );
+    }
+    final day = days.putIfAbsent(dayKey(at), DayActivity.new);
     day.questions++;
     if (correct) day.correct++;
     final t = day.byTrainer.putIfAbsent(trainer.id, () => [0, 0]);
@@ -1005,6 +1050,18 @@ class TrainerStore extends ChangeNotifier {
     xp += correct ? 10 : 2;
     lastTrainer = trainer.id;
     save();
+  }
+
+  static String _pilotCode(List<String> parts) => sha256
+      .convert(utf8.encode(jsonEncode(parts)))
+      .toString()
+      .substring(0, 32);
+
+  void _recordPilot(Future<void> Function(ReviewPilotSink) record) {
+    final sink = _reviewPilot;
+    if (sink == null || _pilotCaptureStopped) return;
+    // Optional research capture never changes grading or blocks practice.
+    unawaited(Future<void>.sync(() => record(sink)).catchError((Object _) {}));
   }
 
   /// ADR-049: one finished round of the clap rhythm ([SkillAxis.rhythm]) or

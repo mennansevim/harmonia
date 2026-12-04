@@ -1302,7 +1302,12 @@ class _ReadyState extends State<_Ready> {
         (
           Ic.flag,
           tr('Ders', 'Lesson'),
-          tr('${pkg.title} · Seviye 1', '${pkg.title} · Level 1'),
+          tr(
+            'Seviye ${store.packageCursor!.level.number} · '
+                '${store.packageCursor!.level.title}',
+            'Level ${store.packageCursor!.level.number} · '
+                '${store.packageCursor!.level.title}',
+          ),
         )
       else if (trainer != null)
         (trainerIcon(trainer), tr('Ders', 'Lesson'), trainer.title),

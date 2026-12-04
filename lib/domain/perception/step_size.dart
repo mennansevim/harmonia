@@ -13,12 +13,26 @@ import '../models/score_metric.dart';
 /// The round's start note changes per item, so naming the step never rests
 /// on a remembered pitch; only the unscored examples start on the same note
 /// (Do–Re♭, Do–Re) to show the difference once.
-enum StepSize { semitone, wholeTone }
+///
+/// PKG-02 levels 4–5 reuse it for wider ascending intervals (thirds, the
+/// fourth and the fifth): the same task, more answers, a longer round.
+enum StepSize {
+  semitone,
+  wholeTone,
+  minorThird,
+  majorThird,
+  perfectFourth,
+  perfectFifth,
+}
 
 extension StepSizeInfo on StepSize {
   int get semitones => switch (this) {
     StepSize.semitone => 1,
     StepSize.wholeTone => 2,
+    StepSize.minorThird => 3,
+    StepSize.majorThird => 4,
+    StepSize.perfectFourth => 5,
+    StepSize.perfectFifth => 7,
   };
 }
 
@@ -26,13 +40,26 @@ class StepSizeLevel {
   const StepSizeLevel({
     required this.exerciseId,
     required this.steps,
+    this.items = 4,
+    this.newSteps,
     this.contentVersion = 'draft-1',
     this.review = ContentReviewStatus.draftAwaitingEducator,
   });
   final String exerciseId;
 
-  /// The answers offered; every round uses each of them equally often.
+  /// The answers offered, smallest first; a round uses each of them as
+  /// evenly as its length allows.
   final List<StepSize> steps;
+
+  /// Questions per round. The shared criterion allows one mistake, so 6
+  /// items means 5 of 6 (user decision 2026-12-04 for the new interval
+  /// levels); the original whole/half-step level keeps 4.
+  final int items;
+
+  /// The steps this level introduces: the only unscored examples.
+  final List<StepSize>? newSteps;
+
+  List<StepSize> get exampleSteps => newSteps ?? steps;
   final String contentVersion;
   final ContentReviewStatus review;
 }
@@ -42,6 +69,56 @@ const draftStepSizeLevel = StepSizeLevel(
   exerciseId: 'draft-step-size-12',
   steps: [StepSize.semitone, StepSize.wholeTone],
 );
+
+/// Level 4 draft: the two seconds plus the two thirds; 5 of 6 to pass.
+const draftIntervalThirdsLevel = StepSizeLevel(
+  exerciseId: 'draft-interval-thirds',
+  steps: [
+    StepSize.semitone,
+    StepSize.wholeTone,
+    StepSize.minorThird,
+    StepSize.majorThird,
+  ],
+  items: 6,
+  newSteps: [StepSize.minorThird, StepSize.majorThird],
+);
+
+/// Level 5 draft, first step: the fifth joins the four; 5 of 6.
+const draftIntervalFifthLevel = StepSizeLevel(
+  exerciseId: 'draft-interval-fifth',
+  steps: [
+    StepSize.semitone,
+    StepSize.wholeTone,
+    StepSize.minorThird,
+    StepSize.majorThird,
+    StepSize.perfectFifth,
+  ],
+  items: 6,
+  newSteps: [StepSize.perfectFifth],
+);
+
+/// Level 5 draft, second step: the fourth joins as well; 5 of 6.
+const draftIntervalFourthLevel = StepSizeLevel(
+  exerciseId: 'draft-interval-fourth',
+  steps: [
+    StepSize.semitone,
+    StepSize.wholeTone,
+    StepSize.minorThird,
+    StepSize.majorThird,
+    StepSize.perfectFourth,
+    StepSize.perfectFifth,
+  ],
+  items: 6,
+  newSteps: [StepSize.perfectFourth, StepSize.perfectFifth],
+);
+
+/// Every interval-choice level a package can name.
+const stepSizeLevels = [
+  draftStepSizeLevel,
+  draftIntervalThirdsLevel,
+  draftIntervalFifthLevel,
+  draftIntervalFourthLevel,
+];
 
 /// Middle C, where both unscored examples start.
 const stepSizeExampleRoot = 261.63;

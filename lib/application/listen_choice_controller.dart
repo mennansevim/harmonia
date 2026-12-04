@@ -115,11 +115,7 @@ class ContourChoiceRound implements ListenChoiceRound {
 /// PKG-02 whole tone or semitone: options are [StepSizeLevel.steps] in order.
 class StepSizeChoiceRound implements ListenChoiceRound {
   StepSizeChoiceRound(StepSizeLevel level, Random rng)
-    : round = StepSizeRound.generate(
-        level,
-        rng,
-        count: ListenChoiceRound.items,
-      );
+    : round = StepSizeRound.generate(level, rng, count: level.items);
   final StepSizeRound round;
 
   @override

@@ -97,6 +97,7 @@ class _ReviewSessionState extends State<ReviewSession> {
     return QuizView(
       title: tr('Tekrar kartları', 'Review cards'),
       questions: _questions!,
+      fromReviewCards: true,
       allowRetry: false,
       onFinished: (summary) {
         TrainerScope.read(context).store.markReviewDone();

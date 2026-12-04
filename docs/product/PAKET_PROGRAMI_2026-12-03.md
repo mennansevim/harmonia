@@ -6,6 +6,14 @@ Görsel karşılığı: `design-exports/paket-programi-2026-12-03/index.html` (p
 
 **Revizyon (aynı gün):** PKG-02 ürün incelemesinin önerileri işlendi: P2 ilk dersi aynı notadan iki örnekle açılır ve 50 cent isteğe bağlı ısınmadır; dikte pratiktir; P3 derece dilini kullanır; P4 yeni akorları önce aynı kökte karşılaştırır; P5'in son seviyesi hafifledi (melodik minör, blues, ♭6/♭2 ek pratiğe taşındı); P6 "Karma Prova" oldu, ilk karma tur süresiz, birleşik ritim satırları tek desene indi, "Kaç ses?" zorunlu sıradan çıktı.
 
+**Tek merdiven (2026-12-04, kullanıcı kararı):** Seviyeler paket başına
+1'den başlamaz; tüm program tek sıradır: Seviye 1–17. Paketler yalnız bölüm
+adıdır. Uygulamada öğrencinin seviyesi geçtiği en yüksek kontrolün bir
+üstüdür, hiç geri düşmez; paket bitince sıradaki paket kendiliğinden açılır.
+Bugün kodda Seviye 1–3 var (P1 S1–S2, P2'nin ilk seviyesi); son açık seviye
+geçilince "Seviye 4 hazırlanıyor" denir. Kayıtlı adım kimlikleri
+(`steps-leaps.l1…`) değişmedi.
+
 ## 1. Neden
 
 Bugün kodda tek paket var: **Müziğe Başlangıç** (2 seviye). İkisini geçen öğrenci "Paket tamamlandı" kartında kalıyor; sıradaki paket tanımlı olmadığı için açılacak bir şey yok. Bu belge, uygulamada zaten çalışan içerikten (aralık/derece/akor/dizi/yürüyüş merdivenleri, ritim merdiveni, dikteler) ses kaydı gerektirmeden kurulabilen, birbirini tekrar etmeyen ve kademeli zorlaşan bir program önerir.
@@ -101,7 +109,7 @@ Amaç: Yön ve vuruşu kısa bir motifte birlikte kullanmak.
 
 *Tam ses ile yarım sesi, üçlüleri, dörtlü ve beşliyi ayırır; üç-dört notalık ezgiyi yazarsın.* · 1–2 hafta · Ücretsiz (öneri) · paket id `steps-leaps`
 
-#### Seviye 1 — Tam ses, yarım ses
+#### Seviye 3 — Tam ses, yarım ses
 
 Amaç: En küçük iki adımı ve çok yakın iki sesi ayırmak.
 
@@ -115,40 +123,40 @@ Amaç: En küçük iki adımı ve çok yakın iki sesi ayırmak.
 > **Yeni: tam ses ve yarım ses:** Önce aynı başlangıç notasından iki örnek: Do–Re♭ ve Do–Re. Sonra başlangıç notası değişir. Sabit başlangıç notası modu kodda doğrulanmadı (yeni geliştirme olabilir).
 > **On vuruşluk ritim:** Merdivende noktalı yardımın son basamağı.
 
-**Seviye 1 kontrolü:** Yeni: tam ses ve yarım ses (karar gerekli) + On vuruşluk ritim (isClean). Geçemezsen ilgili adım tekrar önerilir.
+**Seviye 3 kontrolü:** Yeni: tam ses ve yarım ses (karar gerekli) + On vuruşluk ritim (isClean). Geçemezsen ilgili adım tekrar önerilir.
 
-#### Seviye 2 — Üçlüler
+#### Seviye 4 — Üçlüler
 
 Amaç: Majör ve minör renginin çekirdeğini, iki üçlüyü tanımak.
 
 | Adım | Tür | İçerik | Zorlaşan eksen | Yeni | Durum |
 |---|---|---|---|---|---|
-| 1. Yeni: büyük ve küçük 3'lü | Aralık | 4 aralık (M2, m2, M3, m3) · çıkan · orta bölge | Yeni öğe | M3 (büyük 3'lü), m3 (küçük 3'lü) | 🔧 Yeni görev türü |
+| 1. Yeni: büyük ve küçük 3'lü | Aralık | 4 aralık (M2, m2, M3, m3) · çıkan · orta bölge · 6 soru, taslak 6'da 5 | Yeni öğe | M3 (büyük 3'lü), m3 (küçük 3'lü) | ✅ Kodda (`draft-interval-thirds`) |
 | 2. Vuruş arasına düşen giriş | Ritim tekrarı | `draft-rhythm-syncopation` · 4 vuruş | Yeni ritim figürü | — | ✅ Bugün |
 | 3. Ritim diktesi: üç çizimden seç | Ritim diktesi | Basamak 1 | Yeni görev türü | — | 🔧 Yeni görev türü |
 | 4. On bir vuruş, noktasız | Ritim tekrarı | `ladder-rhythm-11` · 11 vuruş | Görsel yardım kalkar | — | ✅ Bugün |
 > **On bir vuruş, noktasız:** Merdivende 11 vuruşta nokta kalkar ve vuruş 1 artar: iki eksen. Bu yüzden ayrı adım ve kontrolde yok. Öneri: 10 vuruşun noktasız varyantı (yeni geliştirme).
 
-**Seviye 2 kontrolü:** Yeni: büyük ve küçük 3'lü (karar gerekli) + Vuruş arasına düşen giriş (isClean). Geçemezsen ilgili adım tekrar önerilir.
+**Seviye 4 kontrolü:** Yeni: büyük ve küçük 3'lü (karar gerekli) + Vuruş arasına düşen giriş (isClean). Geçemezsen ilgili adım tekrar önerilir.
 
-#### Seviye 3 — Beşli ve dörtlü
+#### Seviye 5 — Beşli ve dörtlü
 
 Amaç: Ezgilerin en sık sıçramalarını tanımak ve dört notayı yazmak.
 
 | Adım | Tür | İçerik | Zorlaşan eksen | Yeni | Durum |
 |---|---|---|---|---|---|
-| 1. Yeni: tam 5'li | Aralık | 5 aralık (M2, m2, M3, m3, P5) · çıkan · orta bölge | Yeni öğe | P5 (tam 5'li) | 🔧 Yeni görev türü |
-| 2. Yeni: tam 4'lü | Aralık | 6 aralık (M2, m2, M3, m3, P5, P4) · çıkan · orta bölge | Yeni öğe | P4 (tam 4'lü) | 🔧 Yeni görev türü |
+| 1. Yeni: tam 5'li | Aralık | 5 aralık (M2, m2, M3, m3, P5) · çıkan · orta bölge · 6'da 5 | Yeni öğe | P5 (tam 5'li) | ✅ Kodda (`draft-interval-fifth`) |
+| 2. Yeni: tam 4'lü | Aralık | 6 aralık (M2, m2, M3, m3, P5, P4) · çıkan · orta bölge · 6'da 5 | Yeni öğe | P4 (tam 4'lü) | ✅ Kodda (`draft-interval-fourth`) |
 | 3. Dikte: dört nota | Ezgi diktesi (pratik) | 4 nota, Do majör, Do'dan başlar | Uzunluk | — | 🔧 Yeni görev türü |
 | 4. On iki vuruşluk ritim | Ritim tekrarı | `ladder-rhythm-12` · 12 vuruş | Uzunluk | — | ✅ Bugün |
 
-**Seviye 3 kontrolü:** Yeni: tam 4'lü (karar gerekli) + On iki vuruşluk ritim (isClean). Geçemezsen ilgili adım tekrar önerilir.
+**Seviye 5 kontrolü:** Yeni: tam 4'lü (karar gerekli) + On iki vuruşluk ritim (isClean). Geçemezsen ilgili adım tekrar önerilir.
 
 ### P3 · Tonal Merkez
 
 *Kadanstan sonra tonun merkezini ve yedi derecesini bulur; aralıkları inerken de tanır, majör/minör akoru ayırırsın.* · 2 hafta · Premium (öneri) · paket id `tonal-centre`
 
-#### Seviye 1 — 1., 3. ve 5. derece
+#### Seviye 6 — 1., 3. ve 5. derece
 
 Amaç: Tonal merkezi duyup üçlünün seslerini derece olarak bulmak.
 
@@ -160,9 +168,9 @@ Amaç: Tonal merkezi duyup üçlünün seslerini derece olarak bulmak.
 | 4. On üç vuruşluk ritim | Ritim tekrarı | `ladder-rhythm-13` · 13 vuruş | Uzunluk | — | ✅ Bugün |
 > **Tonun 1., 3. ve 5. derecesi:** Ton her soruda değişir: Sol majörde 1-3-5 = Sol–Si–Re. Uygulamadaki cevap etiketlerinin derece mi solfej mi gösterileceği ayrı karar.
 
-**Seviye 1 kontrolü:** Tonun 1., 3. ve 5. derecesi (karar gerekli) + Altı aralık, bu kez inerek (karar gerekli). Geçemezsen ilgili adım tekrar önerilir.
+**Seviye 6 kontrolü:** Tonun 1., 3. ve 5. derecesi (karar gerekli) + Altı aralık, bu kez inerek (karar gerekli). Geçemezsen ilgili adım tekrar önerilir.
 
-#### Seviye 2 — Dizinin basamakları
+#### Seviye 7 — Dizinin basamakları
 
 Amaç: Majör dizinin altı basamağını ve oktavı tanımak.
 
@@ -173,9 +181,9 @@ Amaç: Majör dizinin altı basamağını ve oktavı tanımak.
 | 3. Ritim diktesi: daha yoğun | Ritim diktesi | Basamak 2 | Uzunluk | — | 🔧 Yeni görev türü |
 | 4. On dört vuruşluk ritim | Ritim tekrarı | `ladder-rhythm-14` · 14 vuruş | Uzunluk | — | ✅ Bugün |
 
-**Seviye 2 kontrolü:** Yeni dereceler: 2., 4. ve 6. (karar gerekli) + On dört vuruşluk ritim (isClean). Geçemezsen ilgili adım tekrar önerilir.
+**Seviye 7 kontrolü:** Yeni dereceler: 2., 4. ve 6. (karar gerekli) + On dört vuruşluk ritim (isClean). Geçemezsen ilgili adım tekrar önerilir.
 
-#### Seviye 3 — Yeden ses ve ilk akorlar
+#### Seviye 8 — Yeden ses ve ilk akorlar
 
 Amaç: Dizinin yedi derecesini tamamlamak, majörü minörden ayırmak.
 
@@ -187,13 +195,13 @@ Amaç: Dizinin yedi derecesini tamamlamak, majörü minörden ayırmak.
 | 4. Dikte: altı nota | Ezgi diktesi (pratik) | 6 nota, Do majör, Do'dan başlar | Uzunluk | — | 🔧 Yeni görev türü |
 > **Yedi aralık, yön karışık:** Kodda `mixed` her soruda rastgele yukarı/aşağı demek; armonik değil.
 
-**Seviye 3 kontrolü:** Yeden ses: 7. derece (karar gerekli) + Akor: majör mü minör mü? (karar gerekli). Geçemezsen ilgili adım tekrar önerilir.
+**Seviye 8 kontrolü:** Yeden ses: 7. derece (karar gerekli) + Akor: majör mü minör mü? (karar gerekli). Geçemezsen ilgili adım tekrar önerilir.
 
 ### P4 · Renkler
 
 *Altılı ve yedili aralıkları, yedili akorları ve ilk dizileri tanırsın; ritim merdivenini bitirirsin.* · 2 hafta · Premium (öneri) · paket id `colours`
 
-#### Seviye 1 — Altılılar ve diziler
+#### Seviye 9 — Altılılar ve diziler
 
 Amaç: Geniş aralıkları ve majör/minör diziyi duymak.
 
@@ -205,9 +213,9 @@ Amaç: Geniş aralıkları ve majör/minör diziyi duymak.
 | 4. On beş vuruşluk ritim | Ritim tekrarı | `ladder-rhythm-15` · 15 vuruş | Uzunluk | — | ✅ Bugün |
 > **Yeni akor: dominant 7'li:** Önce aynı kökte: Do majör (Do–Mi–Sol) ↔ Do7 (+Si♭). Farkı duyduktan sonra minör seçeneklere döner. Aynı kökte karşılaştırma yeni geliştirme.
 
-**Seviye 1 kontrolü:** Yeni: büyük ve küçük 6'lı (karar gerekli) + Dizi: majör mü doğal minör mü? (karar gerekli). Geçemezsen ilgili adım tekrar önerilir.
+**Seviye 9 kontrolü:** Yeni: büyük ve küçük 6'lı (karar gerekli) + Dizi: majör mü doğal minör mü? (karar gerekli). Geçemezsen ilgili adım tekrar önerilir.
 
-#### Seviye 2 — Gerilim
+#### Seviye 10 — Gerilim
 
 Amaç: Simetrik akorları ve armonik minörün rengini tanımak.
 
@@ -219,9 +227,9 @@ Amaç: Simetrik akorları ve armonik minörün rengini tanımak.
 | 4. Ritim diktesi: senkoplu | Ritim diktesi | Basamak 3 | Yeni ritim figürü | — | 🔧 Yeni görev türü |
 > **Yeni akorlar: eksik ve artık:** Önce aynı kökte: Do majör ↔ Do artık (Sol → Sol♯), Do minör ↔ Do eksik (Sol → Sol♭); sonra önceki akorlar geri gelir.
 
-**Seviye 2 kontrolü:** Yeni akorlar: eksik ve artık (karar gerekli) + Yeni dizi: armonik minör (karar gerekli). Geçemezsen ilgili adım tekrar önerilir.
+**Seviye 10 kontrolü:** Yeni akorlar: eksik ve artık (karar gerekli) + Yeni dizi: armonik minör (karar gerekli). Geçemezsen ilgili adım tekrar önerilir.
 
-#### Seviye 3 — Yedililer
+#### Seviye 11 — Yedililer
 
 Amaç: Yedili aralık ve akorları, pentatonik dizileri tanımak.
 
@@ -233,13 +241,13 @@ Amaç: Yedili aralık ve akorları, pentatonik dizileri tanımak.
 | 4. On altı vuruş: merdivenin sonu | Ritim tekrarı | `ladder-rhythm-16` · 16 vuruş | Uzunluk | — | ✅ Bugün |
 > **Yeni akorlar: minör 7 ve majör 7:** Önce aynı kökte: Do maj7 ↔ Do7 (yalnız Si ↔ Si♭), Do min7 ↔ Do7 (Mi ↔ Mi♭); sonra önceki akorlar seçeneklere döner.
 
-**Seviye 3 kontrolü:** Yeni: küçük ve büyük 7'li (karar gerekli) + On altı vuruş: merdivenin sonu (isClean). Geçemezsen ilgili adım tekrar önerilir.
+**Seviye 11 kontrolü:** Yeni: küçük ve büyük 7'li (karar gerekli) + On altı vuruş: merdivenin sonu (isClean). Geçemezsen ilgili adım tekrar önerilir.
 
 ### P5 · Yürüyüşler ve Modlar
 
 *Pop ve klasik akor yürüyüşlerini, modları ve değiştirilmiş dereceleri tanırsın; ritmi tek dinlemede yakalarsın.* · 2–3 hafta · Premium (öneri) · paket id `progressions-modes`
 
-#### Seviye 1 — Kadans
+#### Seviye 12 — Kadans
 
 Amaç: İki temel yürüyüşü ayırmak; aralıkları tamamlamak.
 
@@ -251,9 +259,9 @@ Amaç: İki temel yürüyüşü ayırmak; aralıkları tamamlamak.
 | 4. Dikte: yedi nota | Ezgi diktesi (pratik) | 7 nota, Do majör, Do'dan başlar | Uzunluk | — | 🔧 Yeni görev türü |
 > **Dikte: yedi nota:** Dikte merdiveninin son basamağı.
 
-**Seviye 1 kontrolü:** Yürüyüş: I-IV-V-I ve I-V-vi-IV (karar gerekli) + Yeni: triton, 12 aralık tamam (karar gerekli). Geçemezsen ilgili adım tekrar önerilir.
+**Seviye 12 kontrolü:** Yürüyüş: I-IV-V-I ve I-V-vi-IV (karar gerekli) + Yeni: triton, 12 aralık tamam (karar gerekli). Geçemezsen ilgili adım tekrar önerilir.
 
-#### Seviye 2 — Pop yürüyüşleri
+#### Seviye 13 — Pop yürüyüşleri
 
 Amaç: Dört yürüyüşü, değiştirilmiş sesleri ve iki modu daha tanımak.
 
@@ -264,9 +272,9 @@ Amaç: Dört yürüyüşü, değiştirilmiş sesleri ve iki modu daha tanımak.
 | 3. Yeni modlar: Lidya ve Frig | Dizi | 9 öğe (major, natural_minor, harmonic_minor, pentatonic_major, pentatonic_minor, dorian, mixolydian, lydian, phrygian) | Yeni öğe | lydian, phrygian | 🔧 Yeni görev türü |
 | 4. Usta: on vuruş, tek dinleme | Ritim tekrarı | `ladder-rhythm-master-10` · 10 vuruş · tek dinleme | Dinleme hakkı azalır | — | ✅ Bugün |
 
-**Seviye 2 kontrolü:** Yeni: I-vi-IV-V ve I-iii-IV-V (karar gerekli) + Usta: on vuruş, tek dinleme (isClean). Geçemezsen ilgili adım tekrar önerilir.
+**Seviye 13 kontrolü:** Yeni: I-vi-IV-V ve I-iii-IV-V (karar gerekli) + Usta: on vuruş, tek dinleme (isClean). Geçemezsen ilgili adım tekrar önerilir.
 
-#### Seviye 3 — Minör renk
+#### Seviye 14 — Minör renk
 
 Amaç: İki minör yürüyüşü karşılaştırmak; önceki dereceleri ve dizileri yeni bölgelerde yeniden duymak.
 
@@ -279,13 +287,13 @@ Amaç: İki minör yürüyüşü karşılaştırmak; önceki dereceleri ve dizil
 > **Yeni: vi-IV-I-V ve i-VI-III-VII:** Seviyenin merkezi: aynı akorlarla minörden başlayan iki yürüyüşü karşılaştır.
 > **Minör renk akorları: yarım eksik ve eksik 7'li:** Önce aynı kökte: Do min7 ↔ Do ø7 (Sol → Sol♭) ↔ Do °7.
 
-**Seviye 3 kontrolü:** Yeni: vi-IV-I-V ve i-VI-III-VII (karar gerekli) + Minör renk akorları: yarım eksik ve eksik 7'li (karar gerekli). Geçemezsen ilgili adım tekrar önerilir.
+**Seviye 14 kontrolü:** Yeni: vi-IV-I-V ve i-VI-III-VII (karar gerekli) + Minör renk akorları: yarım eksik ve eksik 7'li (karar gerekli). Geçemezsen ilgili adım tekrar önerilir.
 
 ### P6 · Karma Prova
 
 *Yeni öğe yok: öğrendiklerini önce süresiz, sonra süreli ve tek dinlemeyle karışık kullanırsın.* · 2–3 hafta · Premium (öneri) · paket id `mixed-rehearsal`
 
-#### Seviye 1 — Karışık havuz
+#### Seviye 15 — Karışık havuz
 
 Amaç: Tüm aralık ve akorları her bölgede, karışık yönde, süresiz ayırmak.
 
@@ -297,9 +305,9 @@ Amaç: Tüm aralık ve akorları her bölgede, karışık yönde, süresiz ayır
 | 4. Dikte: yedi nota, iki dinleme | Ezgi diktesi (pratik) | 7 nota, Do majör, Do'dan başlar · 2 dinleme | Dinleme hakkı azalır | — | 🔧 Yeni görev türü |
 > **Dikte: yedi nota, iki dinleme:** Diktede dinleme sınırı kodda yok (yeni geliştirme).
 
-**Seviye 1 kontrolü:** 12 aralık, her bölgede (karar gerekli) + 9 akor, her bölgede (karar gerekli). Geçemezsen ilgili adım tekrar önerilir.
+**Seviye 15 kontrolü:** 12 aralık, her bölgede (karar gerekli) + 9 akor, her bölgede (karar gerekli). Geçemezsen ilgili adım tekrar önerilir.
 
-#### Seviye 2 — Süreli
+#### Seviye 16 — Süreli
 
 Amaç: Aynı havuzları her soru için 15 saniyede cevaplamak.
 
@@ -313,9 +321,9 @@ Amaç: Aynı havuzları her soru için 15 saniyede cevaplamak.
 > **Dokuz dizi, soru başı 15 sn:** Sayaç ses bittikten sonra başlar. Bugün sesle birlikte başlıyor (quiz_view.dart `_startTimer`); yeni geliştirme.
 > **Altı yürüyüş, soru başı 15 sn:** Sayaç ses bittikten sonra başlar. Bugün sesle birlikte başlıyor (quiz_view.dart `_startTimer`); yeni geliştirme.
 
-**Seviye 2 kontrolü:** On derece, soru başı 15 sn (karar gerekli) + Altı yürüyüş, soru başı 15 sn (karar gerekli). Geçemezsen ilgili adım tekrar önerilir.
+**Seviye 16 kontrolü:** On derece, soru başı 15 sn (karar gerekli) + Altı yürüyüş, soru başı 15 sn (karar gerekli). Geçemezsen ilgili adım tekrar önerilir.
 
-#### Seviye 3 — Karma işitme denemesi
+#### Seviye 17 — Karma işitme denemesi
 
 Amaç: Farklı becerileri tek turda, önce süresiz sonra süreli kullanmak.
 

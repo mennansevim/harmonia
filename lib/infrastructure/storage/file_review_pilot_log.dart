@@ -1,12 +1,13 @@
 import 'dart:io';
 
 import '../../trainer/domain/review_pilot_log.dart';
+import '../../trainer/domain/review_pilot_sink.dart';
 import 'json_file_store.dart';
 
 /// One explicitly enrolled pilot per app-private directory. Use a single
 /// instance for that directory. The caller must choose a location excluded
 /// from platform backup before connecting this adapter to the app.
-class FileReviewPilotLog {
+class FileReviewPilotLog implements ReviewPilotSink {
   FileReviewPilotLog(Future<Directory> Function() directory)
     : _store = JsonFileStore(directory, 'review_pilot_checkpoint');
 
@@ -36,6 +37,7 @@ class FileReviewPilotLog {
     required String cardCode,
   }) => _record((log) => log.recordIntroduction(at: at, cardCode: cardCode));
 
+  @override
   Future<void> recordReview({
     required DateTime at,
     required String cardCode,
@@ -52,6 +54,7 @@ class FileReviewPilotLog {
     ),
   );
 
+  @override
   Future<void> recordGate({
     required DateTime at,
     required String gateCode,
@@ -82,6 +85,7 @@ class FileReviewPilotLog {
       });
 
   /// Also removes temp files, even if the main document cannot be decoded.
+  @override
   Future<void> revoke() => _serial(_store.delete);
 
   Future<ReviewPilotLog> _requireEnrollment() async {

@@ -1,8 +1,43 @@
 # Resonia — Current Roadmap
 
+**2026-12-04 — İki gün kuralı, pekiştirme, Seviye 4–5 (kullanıcı kararları, `seviye-icerigi` dalı/worktree):**
+Bir çalışma ilk temiz denemede "öğrenildi", başka bir günde ikinci temiz
+denemeyle "bitti" olur; ertesi gün öğrenilen ama bitmemiş adım yeni işten
+önce gelir. Geçilen seviyeye 7 gün sonra aynı iki bölümlük "pekiştirme"
+kontrolü gelir (ayrı defter kimliği `….check.firm`; seviyenin geçilmiş
+olmasını değiştirmez); kalınan bölümün çalışması önce, yeniden deneme ertesi
+gün. Seviye 4 (Üçlüler) ve 5 (Beşli ve dörtlü) yazıldı: aralık seçimi mevcut
+tam/yarım ses görevinin genişlemesi, 6 soru, taslak ölçüt 6'da 5. Ritim ve
+ezgi diktesi adımları yeni görev türü beklediği için seviyelerde yok.
+Merdivenin paket içinde geri düşmesi düzeltildi. **Açık:** cihaz denemesi,
+eğitimci incelemesi, dikte görev türleri, Seviye 6–17 (akor içeren
+seviyeler kullanıcı piyano kayıtlarını bekliyor), commit. Ana checkout'a 2026-12-04'te
+üç yollu birleştirildi (commit yok).
+
+**2026-12-04 — Tekrar kartı pilotu olay bağlantısı:** İsteğe bağlı yerel
+bağlantı, tekrar turundaki bilinen kartın ilk yanıtını ve ölçülen kapı
+denemesini aktarır. Normal uygulama bu bağlantıyı kullanmıyor. İzin ve
+dışa aktarma ekranı, ilk gösterim olayı, cihaz kontrolü ve pilot açık.
+
+**2026-12-04 — Tek seviye merdiveni (kullanıcı kararı):** Seviyeler artık
+paket başına 1'den başlamıyor: Müziğe Başlangıç = Seviye 1–2, Adımlar ve
+Atlamalar'ın ilk seviyesi = Seviye 3; program belgesi Seviye 1–17 olarak
+numaralandı. Öğrencinin seviyesi geçtiği en yüksek kontrolün bir üstüdür,
+geri düşmez; paket sonunda "sıradaki pakete başla" adımı yok, sonraki
+seviye kendiliğinden açılır. Son açık seviyeden sonra "Seviye 4
+hazırlanıyor" (hiçbir yerde "Paket tamamlandı" yok). Ledger kimlikleri
+değişmedi, göç yok. Kalite kontrolü: 2467 test geçti, 10 atlandı.
+**Açık:** cihaz denemesi; Seviye 4 (üçlüler) için aralık görev türü ve
+geçme ölçütü kararı; Seviye 4–17 içeriği yok.
+
 **2026-12-04 — 1.0.51 (51) TestFlight'a yüklendi (PKG-03 dahil):** Kaynak
 `040c000`, main ileri sarıldı. **Açık:** işlenme sonrası cihaz denemesi,
 dış test incelemesi, push.
+
+**2026-12-04 — Tekrar kartı pilotu yerel raporu:** İzinli JSON biçiminden
+168 saat ve sonrasındaki ilk yanıtı, günlük tekrar sayısını, yarı ömür
+değişimini ve kapı denemelerini kimlik kodlarını yazmadan raporlayan araç
+eklendi. Uygulamada veri toplama kapalı; gerçek pilot yapılmadı.
 
 **2026-12-04 — PKG-03 paket herkese:** Kullanıcı kararı:
 "Müziğe Başlangıç" hedef/seviye fark etmeksizin herkesin günlük dersi; yalnız
