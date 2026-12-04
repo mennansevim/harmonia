@@ -1,5 +1,9 @@
 # Resonia — Current Roadmap
 
+**2026-12-04 — 1.0.52 (52) TestFlight'a yüklendi (iki gün kuralı,
+pekiştirme, Seviye 4–5):** Kaynak `8b6440a`. **Açık:** işlenme sonrası cihaz
+denemesi, dış test incelemesi.
+
 **2026-12-04 — İki gün kuralı, pekiştirme, Seviye 4–5 (kullanıcı kararları, `seviye-icerigi` dalı/worktree):**
 Bir çalışma ilk temiz denemede "öğrenildi", başka bir günde ikinci temiz
 denemeyle "bitti" olur; ertesi gün öğrenilen ama bitmemiş adım yeni işten

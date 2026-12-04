@@ -1,5 +1,20 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-04 · 1.0.52 (52) TestFlight'a yüklendi (seviye işi dahil)
+
+- Kaynak `8b6440a`: iki gün kuralı, 7 günlük pekiştirme, Seviye 4–5,
+  tekrar kartı pilot bağlantısı ve `goal_onboarding_test` düzeltmesi
+  (onboarding planı artık "Seviye 1 · Yön ve vuruş" yazıyor). Tam test
+  takımı geçti (2491).
+- IPA geçici worktree'de derlendi; dart define'lar (beta kanalı, Supabase
+  URL/publishable key) geçici JSON'dan, sonra silindi.
+- SHA-256 `d10443cfbd9b10e962811fbcc407e3173616f03f5d397a12df43c8cdce7cbb03`
+  (44609472 bayt), `verify_ios_ipa.py` passed; kopyası
+  `build/ios/ipa-1.0.52+52/`.
+- `xcodebuild -exportArchive` (`destination=upload`) 11:51'de "Upload
+  succeeded"; App Store Connect'te işleniyor.
+- Sınır: cihazda kurulup denenmedi; dış test incelemesi gönderilmedi.
+
 ## 2026-12-04 · İki gün kuralı, pekiştirme kontrolü, Seviye 4–5
 
 - Kullanıcı: "Seviyeler çok hızlı geçiyor; öğrenci aylarca kullanmalı."
