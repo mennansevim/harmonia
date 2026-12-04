@@ -58,6 +58,10 @@ dependencies:
   # Premium subscription: StoreKit 2 (iOS) / Play Billing (Android), ported
   # from Rotori (PAY-03). Versions pinned to what Rotori main locks.
   in_app_purchase: 3.3.0
+  # RevenueCat observer mode only: reads transactions for analytics, never
+  # completes purchases or decides entitlement. See
+  # lib/infrastructure/purchases/revenuecat_observer.dart.
+  purchases_flutter: ^12.1.0
   # StoreKit 2 trial eligibility (isIntroductoryOfferEligible) and
   # unfinished/all transactions.
   in_app_purchase_platform_interface: 1.4.1
