@@ -419,7 +419,7 @@ void main() {
     // PKG-01: the plan names the package and the first step is the main
     // action; the range test stays a link.
     expect(find.text('Nota Eğitimi'), findsNothing);
-    expect(find.text('Müziğe Başlangıç · Seviye 1'), findsOneWidget);
+    expect(find.text('Seviye 1 · Yön ve vuruş'), findsOneWidget);
     expect(
       tester.widget(find.byKey(const Key('today_session_begin'))),
       isA<BigButton>(),
