@@ -1,5 +1,13 @@
 # Resonia — Current Roadmap
 
+**2026-12-04 — Paket turları seriye ve XP'ye sayılıyor:** Seviye
+adımları ve kontrolleri artık günün sorusu olarak yazılıyor: seri, günlük
+XP hedefi, günün görevleri ve "serini koru" bildirimi ana yolu görüyor
+(önce yalnız quiz cevapları sayılıyordu; S1–17'de çalışan öğrencinin
+serisi düşüyordu). XP kuralı aynı (+10 doğru, +2 denendi); ritim yankısı
+turu 1 soru. Eğitmen bazlı istatistik, tekrar hafızası, ustalık ve
+tolerans değişmedi. Kalite kontrolü: 2563 test geçti, 10 atlandı.
+
 **2026-12-04 — Seviye 16–17: süre sayacı ve karma tur:** Program 17
 seviyede tamam (`programmeComplete`); "Seviye 16 hazırlanıyor" yerine
 "Bütün seviyeleri geçtin / Programın sonu". S16 "Süreli": derece (10) ve

@@ -1,5 +1,16 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-04 · Paket turları günün istatistiğine yazılıyor
+
+- `TrainerStore._creditPackageRound`: `recordPackagePractice` (yalnız
+  yeni deneme) ve `recordPackageCheck` (her parça) geçerli sonucun
+  `total`/`correct` değerini günün `questions`/`correct` alanına,
+  `sessions`'a ve `xp`'ye yazar; sayısı olmayan tur (ritim yankısı) 1
+  soru, temizse doğru. `byTrainer`, `memory`, `stats`, düğümler değişmez.
+- Eski test "erken geçilen kontrol XP vermez" beklentisi kullanıcı
+  kararıyla (2026-12-04, "bağla") "XP = bugünkü XP" oldu.
+- 4 yeni test (`learning_package_test.dart`); quality_check 2563 geçti.
+
 ## 2026-12-04 · Seviye 16–17: süre sayacı ve karma tur
 
 - `ListenChoiceRound.answerTime` (null = süresiz) ve `toResult(timedOut:)`.

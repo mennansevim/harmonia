@@ -503,7 +503,9 @@ void main() {
           expect(s.ledgerOf(musicIntroId).practiced(step.id), isFalse);
         }
         expect(s.nodes, isEmpty);
-        expect(s.xp, 0);
+        // The check's rounds count for the day (streak, XP), nothing more.
+        expect(s.xp, s.todayXp);
+        expect(s.xp, greaterThan(0));
       },
     );
 
@@ -666,6 +668,9 @@ void main() {
         expect(s.packageCursor!.level.number, 1);
         // Old results dated today do not tick today's package lesson.
         expect(s.packageDoneToday, isFalse);
+        // Nor today's XP or streak: imported rounds are not today's practice.
+        expect(s.todayXp, 0);
+        expect(s.practicedToday, isFalse);
         // Importing again changes nothing.
         s.importPackageHistory([...old, _rhythm('draft-rhythm-quarters')]);
         expect(ledger.practiced('music-intro.l1.s3'), isFalse);
@@ -1514,6 +1519,72 @@ void main() {
       expect(task.isClean(open), isFalse);
       // A different exercise never counts for this step.
       expect(task.matches(_pitch('draft-perc-highlow-50').result), isFalse);
+    });
+  });
+
+  group('package rounds count for the day (streak, XP, quests)', () {
+    test('a new valid round adds its items, once', () async {
+      final s = await _store();
+      expect(s.practicedToday, isFalse);
+      expect(s.streak, 0);
+      final step = musicIntro.levels.first.practice.firstWhere(
+        (x) => x.task!.kind != PackageTaskKind.rhythm,
+      );
+      final e = _resultFor(step.task!, clean: false);
+      final total = e.result.measurements['total']! as int;
+      final correct = e.result.measurements['correct']! as int;
+      final xpBefore = s.xp;
+      expect(s.recordPackagePractice(musicIntro, step, e), isTrue);
+      expect(s.practicedToday, isTrue);
+      expect(s.streak, 1);
+      final today = s.days[dayKey(s.now)]!;
+      expect(today.questions, total);
+      expect(today.correct, correct);
+      expect(today.sessions, 1);
+      expect(s.todayXp, correct * 10 + (total - correct) * 2);
+      expect(s.xp - xpBefore, s.todayXp);
+      // Per-trainer stats and review memory stay quiz-only.
+      expect(today.byTrainer, isEmpty);
+      expect(s.memory, isEmpty);
+      // The same attempt again changes nothing.
+      expect(s.recordPackagePractice(musicIntro, step, e), isFalse);
+      expect(s.days[dayKey(s.now)]!.questions, total);
+    });
+
+    test('a rhythm echo round is one question, right when clean', () async {
+      final s = await _store();
+      final step = musicIntro.levels.first.practice.firstWhere(
+        (x) => x.task!.kind == PackageTaskKind.rhythm,
+      );
+      s.recordPackagePractice(musicIntro, step, _resultFor(step.task!));
+      expect(s.days[dayKey(s.now)]!.questions, 1);
+      expect(s.todayXp, 10);
+    });
+
+    test('invalid results add nothing to the day', () async {
+      final s = await _store();
+      final step = musicIntro.levels.first.practice.firstWhere(
+        (x) => x.task!.kind == PackageTaskKind.pitchPair,
+      );
+      s.recordPackagePractice(
+        musicIntro,
+        step,
+        _invalidPitch(step.task!.exerciseId),
+      );
+      expect(s.practicedToday, isFalse);
+      expect(s.todayXp, 0);
+    });
+
+    test('a recorded check counts each part', () async {
+      final s = await _store();
+      final l1 = musicIntro.levels.first;
+      _masterTwo(s, l1);
+      final mark = _check(s, l1);
+      expect(mark, isNotNull);
+      final today = s.days[dayKey(s.now)]!;
+      expect(today.sessions, 1);
+      expect(today.questions, greaterThan(0));
+      expect(s.streak, 1);
     });
   });
 }

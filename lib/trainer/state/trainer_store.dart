@@ -14,6 +14,7 @@ import '../domain/curriculum.dart';
 import '../domain/daily_goals.dart';
 import '../domain/learning_package.dart';
 import '../../application/result_history.dart';
+import '../../domain/models/exercise_result.dart' show ExerciseResult;
 import '../domain/music.dart';
 import '../domain/pro_plan.dart';
 import '../domain/review_memory.dart';
@@ -472,8 +473,41 @@ class TrainerStore extends ChangeNotifier {
       day: dayKey(now),
       clean: task.isClean(entry.result),
     );
-    if (changed) save();
+    if (changed) {
+      _creditPackageRound(entry.result, clean: task.isClean(entry.result));
+      save();
+    }
     return changed;
+  }
+
+  /// A new, valid package round counts for the day like answered quiz
+  /// questions: its items feed the streak, today's XP, the daily goal and
+  /// the quests (+10 right, +2 tried, `xpFor`). It never touches the
+  /// per-trainer stats, review memory or mastery. A round without an item
+  /// count (the rhythm echo) is one question, right when clean.
+  void _creditPackageRound(
+    ExerciseResult r, {
+    required bool clean,
+    bool newSession = true,
+  }) {
+    final (q, c) = switch ((
+      r.measurements['total'],
+      r.measurements['correct'],
+    )) {
+      (final int total, final int correct) when total > 0 && correct >= 0 => (
+        total,
+        correct > total ? total : correct,
+      ),
+      _ => (1, clean ? 1 : 0),
+    };
+    final day = days.putIfAbsent(dayKey(now), DayActivity.new);
+    day.questions += q;
+    day.correct += c;
+    if (newSession) {
+      day.sessions++;
+      _notePracticeTime();
+    }
+    xp += xpFor(questions: q, correct: c);
   }
 
   /// A finished level check from the package's own check flow: one valid
@@ -501,6 +535,14 @@ class TrainerStore extends ChangeNotifier {
       ],
     );
     if (!ok) return null;
+    for (var i = 0; i < entries.length; i++) {
+      _creditPackageRound(
+        entries[i].result,
+        clean: check.parts[i].task.isClean(entries[i].result),
+        // One check is one session, however many parts it has.
+        newSession: i == 0,
+      );
+    }
     save();
     return ledger.lastCheck(check.id);
   }
