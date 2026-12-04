@@ -7,6 +7,10 @@ import '../models/measurement_provenance.dart';
 import '../perception/interval_identification.dart';
 import '../perception/melodic_contour.dart';
 import '../perception/pitch_comparison.dart';
+import '../perception/melodic_dictation.dart';
+import '../perception/rhythm_dictation.dart';
+import '../perception/scale_choice.dart';
+import '../perception/scale_degree.dart';
 import '../perception/step_size.dart';
 import 'rhythm_next_step.dart';
 
@@ -187,6 +191,109 @@ class StepSizeMeasuredExercise implements MeasuredExercise {
   );
   @override
   int get draftMinutes => 2;
+  @override
+  bool isClean(ExerciseResult r) => PerceptionCriterion.met(r);
+}
+
+/// The cohort every Seviye 6+ tap round shares: its own exercise id,
+/// content and analyzer version, touch source.
+ResultCohort _tapCohort(
+  String exerciseId,
+  Skill skill,
+  String contentVersion,
+  String analyzerVersion,
+) => ResultCohort(
+  exerciseId: exerciseId,
+  skill: skill,
+  mode: ExerciseMode.learning,
+  difficulty: 1,
+  contentVersion: contentVersion,
+  scoringVersion: '2',
+  source: MeasurementSource.touch,
+  analyzerVersion: analyzerVersion,
+);
+
+/// Seviye 6+ scale degree round: 6 items, 5 of 6 (shared criterion; not
+/// INT-01a's fixed 7 of 8).
+class ScaleDegreeMeasuredExercise implements MeasuredExercise {
+  ScaleDegreeMeasuredExercise(this.level);
+  final ScaleDegreeLevel level;
+  @override
+  String get exerciseId => level.exerciseId;
+  @override
+  String get title => level.exerciseId;
+  @override
+  String get contentVersion => level.contentVersion;
+  @override
+  String get analyzerVersion => ScaleDegreeOutcome.version;
+  @override
+  ResultCohort get cohort =>
+      _tapCohort(exerciseId, Skill.interval, contentVersion, analyzerVersion);
+  @override
+  int get draftMinutes => 3;
+  @override
+  bool isClean(ExerciseResult r) => PerceptionCriterion.met(r);
+}
+
+/// Seviye 9+ scale round: 8 items with two scales, otherwise 6.
+class ScaleChoiceMeasuredExercise implements MeasuredExercise {
+  ScaleChoiceMeasuredExercise(this.level);
+  final ScaleChoiceLevel level;
+  @override
+  String get exerciseId => level.exerciseId;
+  @override
+  String get title => level.exerciseId;
+  @override
+  String get contentVersion => level.contentVersion;
+  @override
+  String get analyzerVersion => ScaleChoiceOutcome.version;
+  @override
+  ResultCohort get cohort =>
+      _tapCohort(exerciseId, Skill.melody, contentVersion, analyzerVersion);
+  @override
+  int get draftMinutes => 3;
+  @override
+  bool isClean(ExerciseResult r) => PerceptionCriterion.met(r);
+}
+
+/// Seviye 6+ melodic dictation: four melodies, three exactly right (D2).
+class MelodicDictationMeasuredExercise implements MeasuredExercise {
+  MelodicDictationMeasuredExercise(this.level);
+  final MelodicDictationLevel level;
+  @override
+  String get exerciseId => level.exerciseId;
+  @override
+  String get title => level.exerciseId;
+  @override
+  String get contentVersion => level.contentVersion;
+  @override
+  String get analyzerVersion => MelodicDictationOutcome.version;
+  @override
+  ResultCohort get cohort =>
+      _tapCohort(exerciseId, Skill.melody, contentVersion, analyzerVersion);
+  @override
+  int get draftMinutes => 4;
+  @override
+  bool isClean(ExerciseResult r) => PerceptionCriterion.met(r);
+}
+
+/// Seviye 7+ rhythm dictation: B1 5 of 6, B2–B3 3 of 4 measures.
+class RhythmDictationMeasuredExercise implements MeasuredExercise {
+  RhythmDictationMeasuredExercise(this.level);
+  final RhythmDictationLevel level;
+  @override
+  String get exerciseId => level.exerciseId;
+  @override
+  String get title => level.exerciseId;
+  @override
+  String get contentVersion => level.contentVersion;
+  @override
+  String get analyzerVersion => RhythmDictationOutcome.version;
+  @override
+  ResultCohort get cohort =>
+      _tapCohort(exerciseId, Skill.rhythm, contentVersion, analyzerVersion);
+  @override
+  int get draftMinutes => 3;
   @override
   bool isClean(ExerciseResult r) => PerceptionCriterion.met(r);
 }

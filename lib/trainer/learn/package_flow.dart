@@ -9,15 +9,20 @@ import '../../domain/lang.dart';
 import '../../domain/learning/rhythm_next_step.dart';
 import '../../domain/perception/melodic_contour.dart';
 import '../../domain/perception/pitch_comparison.dart';
+import '../../domain/perception/scale_choice.dart';
+import '../../domain/perception/scale_degree.dart';
 import '../../domain/perception/step_size.dart';
 import '../../features/rhythm_imitation/rhythm_imitation_screen.dart';
 import '../../infrastructure/audio/click_track.dart';
 import '../../infrastructure/audio/just_audio_clip_player.dart';
 import '../app/scope.dart';
 import '../domain/learning_package.dart';
+import '../domain/music.dart' show Scales;
+import '../domain/trainers.dart' show degreeLabel;
 import '../koro/koro_hub.dart';
 import '../state/trainer_store.dart';
 import '../ui/kit.dart';
+import 'dictation_pages.dart';
 import 'level_path.dart';
 import 'listen_choice_screen.dart';
 
@@ -177,10 +182,20 @@ Widget packageExercise(
                 'İkinci ses tam ses mi, yarım ses mi yukarıda?',
                 'Is the second tone a whole step or a half step higher?',
               )
-            : tr(
-                'İkinci ses ne kadar yukarıda?',
-                'How far up is the second tone?',
-              ),
+            : switch (level.direction) {
+                StepDirection.up => tr(
+                  'İkinci ses ne kadar yukarıda?',
+                  'How far up is the second tone?',
+                ),
+                StepDirection.down => tr(
+                  'İkinci ses ne kadar aşağıda?',
+                  'How far down is the second tone?',
+                ),
+                StepDirection.mixed => tr(
+                  'İki ses arasındaki aralık hangisi? Yön değişebilir.',
+                  'Which interval lies between the tones? Either way.',
+                ),
+              },
         options: [
           for (final st in level.steps)
             (label: _stepLabel(st), icon: _stepIcon(st), shape: null),
@@ -191,11 +206,17 @@ Widget packageExercise(
             : [
                 for (final st in level.exampleSteps)
                   (
-                    label: _stepExample(st),
+                    label: _stepExample(
+                      st,
+                      down: level.direction == StepDirection.down,
+                    ),
                     icon: _stepIcon(st),
                     shape: null,
                     wav: () {
-                      final hz = stepSizeExample(st);
+                      final hz = stepSizeExample(
+                        st,
+                        down: level.direction == StepDirection.down,
+                      );
                       return renderTonePair(hz[0], hz[1]).encode();
                     },
                   ),
@@ -205,15 +226,98 @@ Widget packageExercise(
         player: _player(),
         history: history,
         isClean: task.isClean,
-        criterion: level.items == 4
-            ? criterion34
-            : tr(
-                'Ölçüt (taslak): ${level.items} sorudan en az '
-                    '${level.items - 1} doğru.',
-                'Criterion (draft): at least ${level.items - 1} of '
-                    '${level.items} correct.',
-              ),
+        criterion: level.items == 4 ? criterion34 : _criterion(level.items),
         allowRestart: !inCheck,
+      );
+    case PackageTaskKind.scaleDegree:
+      final level = task.scaleDegreeLevel;
+      return ListenChoiceScreen(
+        title: title,
+        stepLabel: stepLabel,
+        prompt: tr(
+          'Önce ton kurulur, kısa bir sessizlikten sonra tek bir nota '
+              'çalar. O nota tonun kaçıncı derecesi?',
+          'First the key is set, then after a short silence one note '
+              'sounds. Which degree of the key is it?',
+        ),
+        options: [
+          for (final d in level.degrees)
+            (label: degreeLabel(d), icon: Ic.music2, shape: null),
+        ],
+        // Unscored, in Do: the context, then the degree.
+        examples: inCheck
+            ? const []
+            : [
+                for (final d in level.exampleDegrees)
+                  (
+                    label: tr('Örnek: ', 'Example: ') + degreeLabel(d),
+                    icon: Ic.music2,
+                    shape: null,
+                    wav: () => renderDegreeItem(
+                      ScaleDegreeItem(
+                        tonicHz: stepSizeExampleRoot,
+                        degree: d,
+                        contextEnd: 0,
+                      ),
+                    ),
+                  ),
+              ],
+        random: packageRandomOverride?.call(),
+        newRound: (rng) => ScaleDegreeChoiceRound(level, rng),
+        player: _player(),
+        history: history,
+        isClean: task.isClean,
+        criterion: _criterion(level.items),
+        allowRestart: !inCheck,
+      );
+    case PackageTaskKind.scaleChoice:
+      final level = task.scaleChoiceLevel;
+      return ListenChoiceScreen(
+        title: title,
+        stepLabel: stepLabel,
+        prompt: tr('Hangi dizi çaldı?', 'Which scale was played?'),
+        options: [
+          for (final k in level.scales)
+            (label: Scales.byId(k.id).name, icon: Ic.listMusic, shape: null),
+        ],
+        examples: inCheck
+            ? const []
+            : [
+                for (final k in level.exampleScales)
+                  (
+                    label: tr('Örnek: ', 'Example: ') + Scales.byId(k.id).name,
+                    icon: Ic.listMusic,
+                    shape: null,
+                    wav: () => renderScale(
+                      ScaleChoiceItem(rootHz: stepSizeExampleRoot, scale: k).hz,
+                    ),
+                  ),
+              ],
+        random: packageRandomOverride?.call(),
+        newRound: (rng) => ScaleChoiceChoiceRound(level, rng),
+        player: _player(),
+        history: history,
+        isClean: task.isClean,
+        criterion: _criterion(level.items),
+        allowRestart: !inCheck,
+      );
+    case PackageTaskKind.melodicDictation:
+      return MelodicDictationPage(
+        level: task.melodicDictationLevel,
+        title: title,
+        player: _player(),
+        history: history,
+        isClean: task.isClean,
+        random: packageRandomOverride?.call(),
+      );
+    case PackageTaskKind.rhythmDictation:
+      return RhythmDictationPage(
+        level: task.rhythmDictationLevel,
+        title: title,
+        player: _player(),
+        history: history,
+        isClean: task.isClean,
+        random: packageRandomOverride?.call(),
       );
     case PackageTaskKind.rhythm:
       // Not ladder mode: the rhythm echo's own clean rule decides
@@ -230,52 +334,69 @@ Widget packageExercise(
   }
 }
 
+/// The shared one-mistake rule in words.
+String _criterion(int items) => tr(
+  'Ölçüt (taslak): $items sorudan en az ${items - 1} doğru.',
+  'Criterion (draft): at least ${items - 1} of $items correct.',
+);
+
 String _stepLabel(StepSize s) => switch (s) {
   StepSize.semitone => tr('Yarım ses', 'Half step'),
   StepSize.wholeTone => tr('Tam ses', 'Whole step'),
   StepSize.minorThird => tr("Küçük 3'lü", 'Minor third'),
   StepSize.majorThird => tr("Büyük 3'lü", 'Major third'),
   StepSize.perfectFourth => tr("Tam 4'lü", 'Perfect fourth'),
+  StepSize.tritone => tr('Triton', 'Tritone'),
   StepSize.perfectFifth => tr("Tam 5'li", 'Perfect fifth'),
+  StepSize.minorSixth => tr("Küçük 6'lı", 'Minor sixth'),
+  StepSize.majorSixth => tr("Büyük 6'lı", 'Major sixth'),
+  StepSize.minorSeventh => tr("Küçük 7'li", 'Minor seventh'),
+  StepSize.majorSeventh => tr("Büyük 7'li", 'Major seventh'),
+  StepSize.octave => tr('Oktav', 'Octave'),
 };
 
-/// The unscored example from Do (stepSizeExampleRoot).
-String _stepExample(StepSize s) => switch (s) {
-  StepSize.semitone => tr(
-    'Örnek: Do–Re♭ (yarım ses)',
-    'Example: Do–Re♭ (half)',
-  ),
-  StepSize.wholeTone => tr('Örnek: Do–Re (tam ses)', 'Example: Do–Re (whole)'),
-  StepSize.minorThird => tr(
-    "Örnek: Do–Mi♭ (küçük 3'lü)",
-    'Example: Do–Mi♭ (minor third)',
-  ),
-  StepSize.majorThird => tr(
-    "Örnek: Do–Mi (büyük 3'lü)",
-    'Example: Do–Mi (major third)',
-  ),
-  StepSize.perfectFourth => tr(
-    "Örnek: Do–Fa (tam 4'lü)",
-    'Example: Do–Fa (perfect fourth)',
-  ),
-  StepSize.perfectFifth => tr(
-    "Örnek: Do–Sol (tam 5'li)",
-    'Example: Do–Sol (perfect fifth)',
-  ),
+/// The note [s] above Do, in the app's Do Re Mi names.
+String _upperNote(StepSize s) => switch (s) {
+  StepSize.semitone => 'Re♭',
+  StepSize.wholeTone => 'Re',
+  StepSize.minorThird => 'Mi♭',
+  StepSize.majorThird => 'Mi',
+  StepSize.perfectFourth => 'Fa',
+  StepSize.tritone => 'Fa♯',
+  StepSize.perfectFifth => 'Sol',
+  StepSize.minorSixth => 'La♭',
+  StepSize.majorSixth => 'La',
+  StepSize.minorSeventh => 'Si♭',
+  StepSize.majorSeventh => 'Si',
+  StepSize.octave => "Do'",
 };
 
-/// Small steps lean, thirds climb, the fourth and fifth leap.
+/// The unscored example from Do (stepSizeExampleRoot): "Örnek: Do–Mi
+/// (büyük 3'lü)"; going down the same pair the other way.
+String _stepExample(StepSize s, {bool down = false}) {
+  final pair = down ? '${_upperNote(s)}–Do' : 'Do–${_upperNote(s)}';
+  final name = _stepLabel(s);
+  return tr(
+    'Örnek: $pair (${name[0].toLowerCase()}${name.substring(1)})',
+    'Example: $pair (${name.toLowerCase()})',
+  );
+}
+
+/// Small steps lean, thirds climb, the wider intervals leap.
 IconData _stepIcon(StepSize s) => switch (s) {
   StepSize.semitone => Ic.arrowUpRight,
   StepSize.wholeTone => Ic.trendingUp,
   StepSize.minorThird || StepSize.majorThird => Ic.trendingUp,
-  StepSize.perfectFourth || StepSize.perfectFifth => Ic.arrowUpRight,
+  _ => Ic.arrowUpRight,
 };
 
 IconData _skillIcon(PackageSkill s) => switch (s) {
   PackageSkill.beat => Ic.hand,
   PackageSkill.interval => Ic.arrowUpDown,
   PackageSkill.direction => Ic.trendingUp,
+  PackageSkill.degree => Ic.music2,
+  PackageSkill.scale => Ic.listMusic,
+  PackageSkill.dictation => Ic.notes,
 };
 
 String _shapeLabel(ContourShape s) => switch (s) {
@@ -788,6 +909,7 @@ class PackageLevelsScreen extends StatelessWidget {
     final state = levelStateOf(cursor, level, store.ledgerOf);
     final current = state == LevelState.current;
     final passed = ledger.checkPassed(level.check.id);
+    final checkOpen = levelCheckOpen(level, ledger);
     return [
       const SizedBox(height: 8),
       Align(
@@ -820,6 +942,8 @@ class PackageLevelsScreen extends StatelessWidget {
               subtitle: s.isCheck
                   ? (ledger.checkPassed(s.id)
                         ? tr('Geçildi', 'Passed')
+                        : !checkOpen
+                        ? checkClosedLine()
                         : s.subtitle)
                   : !ledger.passed(s.id) && ledger.practiced(s.id)
                   ? tr(
@@ -853,12 +977,16 @@ class PackageLevelsScreen extends StatelessWidget {
                     ? tr('Sıradaki', 'Next')
                     : null,
               ),
-              trailing: Icon(Ic.chevronRight, color: TC.muted),
-              onTap: () => openPackageStep(context, package, s),
+              trailing: s.isCheck && !checkOpen
+                  ? Icon(Ic.lock, color: TC.muted)
+                  : Icon(Ic.chevronRight, color: TC.muted),
+              onTap: s.isCheck && !checkOpen
+                  ? null
+                  : () => openPackageStep(context, package, s),
             ),
         ],
       ),
-      if (current && !passed && cursor.step?.isCheck != true) ...[
+      if (current && !passed && checkOpen && cursor.step?.isCheck != true) ...[
         const SizedBox(height: 6),
         Align(
           alignment: Alignment.centerLeft,
@@ -876,6 +1004,20 @@ class PackageLevelsScreen extends StatelessWidget {
     ];
   }
 }
+
+/// A closed level check (K9), in the levels list.
+String checkClosedLine() => tr(
+  'En az iki çalışma ikinci bir günde de temiz olunca açılır.',
+  'Opens once at least two steps are clean on a second day too.',
+);
+
+/// The hero line while every step is learned but the check waits (K9).
+String checkWaitingLine() => tr(
+  'Kontrol, en az iki çalışma başka bir günde de temiz olunca açılır. '
+      'Bugün istersen bunu yeniden yap; yarın tekrarla.',
+  'The check opens once at least two steps are clean on another day too. '
+      'Repeat this today if you like; come back tomorrow.',
+);
 
 /// "Seviye 4 · Üçlüler — Seviye 3 kontrolünü geçince açılır".
 String nextLevelLine(PackageLevel level) {
@@ -1094,6 +1236,8 @@ class PackageHero extends StatelessWidget {
                         'A short review of what the check found hard; '
                             'then try the check again.',
                       )
+                    : cursor.checkWaiting
+                    ? checkWaitingLine()
                     : step!.subtitle,
                 style: TextStyle(
                   color: TC.heroMuted,
@@ -1112,7 +1256,9 @@ class PackageHero extends StatelessWidget {
                     ? openLevels()
                     : openPackageStep(context, package, step!),
               ),
+              // K9: no way round the gate while the check is closed.
               if (!cursor.finished &&
+                  cursor.checkOpen &&
                   step?.isCheck != true &&
                   !cursor.dueReview)
                 Align(

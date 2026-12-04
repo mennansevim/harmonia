@@ -5,6 +5,7 @@ import '../models/exercise.dart';
 import '../models/exercise_result.dart';
 import '../models/measurement_provenance.dart';
 import '../models/score_metric.dart';
+import 'balanced_draw.dart';
 
 /// PKG-02 "whole tone or semitone?" — two tones one after the other, the
 /// second higher; the learner names the step. A perception task answered by
@@ -16,6 +17,9 @@ import '../models/score_metric.dart';
 ///
 /// PKG-02 levels 4–5 reuse it for wider ascending intervals (thirds, the
 /// fourth and the fifth): the same task, more answers, a longer round.
+/// Seviye 6–17 (docs/product/SEVIYE_6_17_ARASTIRMA_TASARIM_2026-12-04.md)
+/// add the octave, the sixths, the sevenths and the tritone, a direction
+/// (down or mixed) and a register (low, high or all).
 enum StepSize {
   semitone,
   wholeTone,
@@ -23,6 +27,12 @@ enum StepSize {
   majorThird,
   perfectFourth,
   perfectFifth,
+  tritone,
+  minorSixth,
+  majorSixth,
+  minorSeventh,
+  majorSeventh,
+  octave,
 }
 
 extension StepSizeInfo on StepSize {
@@ -32,9 +42,43 @@ extension StepSizeInfo on StepSize {
     StepSize.minorThird => 3,
     StepSize.majorThird => 4,
     StepSize.perfectFourth => 5,
+    StepSize.tritone => 6,
     StepSize.perfectFifth => 7,
+    StepSize.minorSixth => 8,
+    StepSize.majorSixth => 9,
+    StepSize.minorSeventh => 10,
+    StepSize.majorSeventh => 11,
+    StepSize.octave => 12,
   };
 }
+
+/// Which way the second tone goes. [up] is every PKG-02 level; [mixed]
+/// draws the direction per item, half of the round each way.
+enum StepDirection { up, down, mixed }
+
+/// Where the lower tone of a pair lies. [middle] is the PKG-02 range.
+enum StepRegister { middle, low, high, lowAndHigh, all }
+
+extension StepRegisterInfo on StepRegister {
+  /// Lower tones of the register; every pair stays inside 80–1200 Hz up to
+  /// the octave.
+  List<double> get bases => switch (this) {
+    StepRegister.middle => _middle,
+    StepRegister.low => _low,
+    StepRegister.high => _high,
+    StepRegister.lowAndHigh => [..._low, ..._high],
+    StepRegister.all => [..._low, ..._middle, ..._high],
+  };
+}
+
+/// Comfortable A3–G4 start notes, so the pair never always starts on Do.
+const _middle = [220.0, 246.94, 261.63, 293.66, 329.63, 349.23, 392.0];
+
+/// A2–G3: one octave lower.
+const _low = [110.0, 123.47, 130.81, 146.83, 164.81, 174.61, 196.0];
+
+/// A4–D5: an octave above A4 still ends below 1200 Hz.
+const _high = [440.0, 493.88, 523.25, 587.33];
 
 class StepSizeLevel {
   const StepSizeLevel({
@@ -42,10 +86,18 @@ class StepSizeLevel {
     required this.steps,
     this.items = 4,
     this.newSteps,
+    this.direction = StepDirection.up,
+    this.register = StepRegister.middle,
     this.contentVersion = 'draft-1',
     this.review = ContentReviewStatus.draftAwaitingEducator,
   });
   final String exerciseId;
+
+  /// Which way the second tone goes; written to the result's target.
+  final StepDirection direction;
+
+  /// Where the pairs lie; written to the target when not [middle].
+  final StepRegister register;
 
   /// The answers offered, smallest first; a round uses each of them as
   /// evenly as its length allows.
@@ -112,53 +164,158 @@ const draftIntervalFourthLevel = StepSizeLevel(
   newSteps: [StepSize.perfectFourth, StepSize.perfectFifth],
 );
 
+const _sixSteps = [
+  StepSize.semitone,
+  StepSize.wholeTone,
+  StepSize.minorThird,
+  StepSize.majorThird,
+  StepSize.perfectFourth,
+  StepSize.perfectFifth,
+];
+const _sevenSteps = [..._sixSteps, StepSize.octave];
+const _nineSteps = [..._sevenSteps, StepSize.minorSixth, StepSize.majorSixth];
+const _elevenSteps = [
+  ..._nineSteps,
+  StepSize.minorSeventh,
+  StepSize.majorSeventh,
+];
+const _twelveSteps = [..._elevenSteps, StepSize.tritone];
+
+/// Seviye 6: the six known intervals, now going down.
+const draftIntervalSixDownLevel = StepSizeLevel(
+  exerciseId: 'draft-interval-six-down',
+  steps: _sixSteps,
+  items: 6,
+  direction: StepDirection.down,
+);
+
+/// Seviye 8: the octave joins (seven, up).
+const draftIntervalOctaveLevel = StepSizeLevel(
+  exerciseId: 'draft-interval-octave',
+  steps: _sevenSteps,
+  items: 6,
+  newSteps: [StepSize.octave],
+);
+
+/// Seviye 9: the two sixths join (nine, up).
+const draftIntervalSixthsLevel = StepSizeLevel(
+  exerciseId: 'draft-interval-sixths',
+  steps: _nineSteps,
+  items: 6,
+  newSteps: [StepSize.minorSixth, StepSize.majorSixth],
+);
+
+/// Seviye 10: nine intervals, each item up or down.
+const draftIntervalNineMixedLevel = StepSizeLevel(
+  exerciseId: 'draft-interval-nine-mixed',
+  steps: _nineSteps,
+  items: 6,
+  newSteps: [],
+  direction: StepDirection.mixed,
+);
+
+/// Seviye 11: the two sevenths join (eleven, up).
+const draftIntervalSeventhsLevel = StepSizeLevel(
+  exerciseId: 'draft-interval-sevenths',
+  steps: _elevenSteps,
+  items: 6,
+  newSteps: [StepSize.minorSeventh, StepSize.majorSeventh],
+);
+
+/// Seviye 12: the tritone completes the twelve (up).
+const draftIntervalTritoneLevel = StepSizeLevel(
+  exerciseId: 'draft-interval-tritone',
+  steps: _twelveSteps,
+  items: 6,
+  newSteps: [StepSize.tritone],
+);
+
+/// Seviye 15: all twelve, either direction, low, middle and high.
+const draftIntervalTwelveMixedLevel = StepSizeLevel(
+  exerciseId: 'draft-interval-twelve-mixed',
+  steps: _twelveSteps,
+  items: 6,
+  newSteps: [],
+  direction: StepDirection.mixed,
+  register: StepRegister.all,
+);
+
 /// Every interval-choice level a package can name.
 const stepSizeLevels = [
   draftStepSizeLevel,
   draftIntervalThirdsLevel,
   draftIntervalFifthLevel,
   draftIntervalFourthLevel,
+  draftIntervalSixDownLevel,
+  draftIntervalOctaveLevel,
+  draftIntervalSixthsLevel,
+  draftIntervalNineMixedLevel,
+  draftIntervalSeventhsLevel,
+  draftIntervalTritoneLevel,
+  draftIntervalTwelveMixedLevel,
 ];
 
 /// Middle C, where both unscored examples start.
 const stepSizeExampleRoot = 261.63;
 
-/// The example pair of [step] from [stepSizeExampleRoot]: Do–Re♭ or Do–Re.
-List<double> stepSizeExample(StepSize step) => [
-  stepSizeExampleRoot,
-  stepSizeExampleRoot * math.pow(2, step.semitones / 12).toDouble(),
-];
+/// The example pair of [step] from [stepSizeExampleRoot]: Do–Re♭ or Do–Re;
+/// with [down] the same pair the other way (Re♭–Do).
+List<double> stepSizeExample(StepSize step, {bool down = false}) {
+  final pair = [
+    stepSizeExampleRoot,
+    stepSizeExampleRoot * math.pow(2, step.semitones / 12).toDouble(),
+  ];
+  return down ? pair.reversed.toList() : pair;
+}
 
 class StepSizeItem {
-  StepSizeItem({required this.firstHz, required this.step}) {
-    if (!firstHz.isFinite || firstHz < 80 || secondHz > 1200) {
+  StepSizeItem({required this.lowHz, required this.step, this.down = false}) {
+    if (!lowHz.isFinite || lowHz < 80 || highHz > 1200) {
       throw ArgumentError('Tone outside 80–1200 Hz');
     }
   }
-  final double firstHz;
+
+  /// The lower tone of the pair.
+  final double lowHz;
   final StepSize step;
-  double get secondHz => firstHz * math.pow(2, step.semitones / 12).toDouble();
+
+  /// The second tone is the lower one.
+  final bool down;
+  double get highHz => lowHz * math.pow(2, step.semitones / 12).toDouble();
+  double get firstHz => down ? highHz : lowHz;
+  double get secondHz => down ? lowHz : highHz;
 }
 
 class StepSizeRound {
   StepSizeRound._(this.level, this.items);
 
-  /// Comfortable A3–A4 start notes, so the pair never always starts on Do.
-  static const bases = [220.0, 246.94, 261.63, 293.66, 329.63, 349.23, 392.0];
+  /// Comfortable A3–G4 start notes, so the pair never always starts on Do.
+  static const bases = _middle;
 
   /// Each offered step the same number of times, in seeded random order,
-  /// so always answering one step scores at chance.
+  /// so always answering one step scores at chance. A round shorter than
+  /// the answer list asks every new step, then others drawn at random.
   factory StepSizeRound.generate(
     StepSizeLevel level,
     math.Random rng, {
     int count = 4,
   }) {
-    final steps = [
-      for (var i = 0; i < count; i++) level.steps[i % level.steps.length],
-    ]..shuffle(rng);
+    final steps = drawBalanced(level.steps, count, rng, fresh: level.newSteps);
+    final downs = switch (level.direction) {
+      StepDirection.up => List.filled(count, false),
+      StepDirection.down => List.filled(count, true),
+      StepDirection.mixed => [
+        for (var i = 0; i < count; i++) i.isOdd,
+      ]..shuffle(rng),
+    };
+    final bases = level.register.bases;
     return StepSizeRound._(level, [
-      for (final step in steps)
-        StepSizeItem(firstHz: bases[rng.nextInt(bases.length)], step: step),
+      for (final (i, step) in steps.indexed)
+        StepSizeItem(
+          lowHz: bases[rng.nextInt(bases.length)],
+          step: step,
+          down: downs[i],
+        ),
     ]);
   }
 
@@ -203,7 +360,12 @@ class StepSizeOutcome {
       skill: Skill.interval,
       target: {
         'steps': [for (final s in round.level.steps) s.semitones],
-        'direction': 'up',
+        // PKG-02 levels keep exactly 'up', so their history stays one cohort.
+        'direction': round.level.direction.name,
+        if (round.level.direction == StepDirection.mixed)
+          'down': [for (final i in round.items) i.down],
+        if (round.level.register != StepRegister.middle)
+          'register': round.level.register.name,
         'items': total,
       },
       measurements: {

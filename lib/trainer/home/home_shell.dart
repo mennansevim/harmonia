@@ -1002,6 +1002,11 @@ TodayStep _packageStep(TrainerStore store) {
         ? tr('Önceki çalışmalara dön', 'Back to earlier steps')
         : cursor.review != null
         ? tr('$level · tekrar', '$level · review')
+        : cursor.checkWaiting
+        ? tr(
+            '$level · kontrol başka bir gün açılır',
+            '$level · the check opens on another day',
+          )
         : level,
     icon: step?.isCheck == true ? Ic.flag : Ic.notes,
     isDone: () => store.packageDoneToday,

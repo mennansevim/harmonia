@@ -1,5 +1,38 @@
 # Resonia — Current Roadmap
 
+**2026-12-04 — Seviye 6–15 kodlandı, K9 kontrol kapısı:**
+K9: seviye kontrolü en az iki zorunlu adım "bitti" (ikinci ayrı günde temiz)
+olunca açılır; tek adımlı seviye o adımı bekler. Bütün adımlar öğrenilip
+kontrol beklerken imleç bitmemiş bir adımı ve "kontrol başka bir gün açılır"
+satırını gösterir. "Bu konuyu biliyorum · kontrole geç" bağlantıları ve
+seviye listesindeki kontrol satırı kapı kapalıyken gizli/kilitli (artık tek
+günde seviye geçilemez). Yeni görev türleri: aralık seçimi 12 aralık, yön
+(inen/karışık) ve bölge (pes/tiz/hepsi); derece turu (ezgisel bağlam
+1-3-5-8-5-3, son nota 1/3/5 sırayla, ~1 sn sessizlik, sonra tek nota; 12
+kromatik etiket); dizi turu (9 dizi); ezgi diktesi (4 ezgi, ilk nota
+kilitli, tuşlar Do Re Mi, hizalamalı işaretleme, geçme tam eşleşme 3/4,
+dinleme sayısı sonuçta, S17 için 2 dinleme sınırı hazır); ritim diktesi B1
+(üç çizimden seç, 6 soru 5/6) ve B2–B3 (kutulardan kur, 4 ölçü 3/4).
+Paketler: Tonal Merkez (S6–8), Renkler (S9–11), Yürüyüşler ve Modlar
+(S12–14), Karma Prova (S15). Kayıtlı akor/yürüyüş adımları seviyelerde
+yok (adım kimliği boş bırakıldı); hiçbir kontrolde dikte/akor yok.
+Serbest pratikteki ezgi diktesi de hizalamalı işaretliyor. Kalite kontrolü:
+2541 test geçti, 10 atlandı. **Açık:** S16–17 (süre sayacı, karma tur);
+kayıtlı akor görevleri ve `catalog.json` şeması (kayıt bekliyor); premium
+bayrağı (program "öneri" diyor, `false` bırakıldı); cihaz ve kulak denemesi
+(sentetik sinüs sesler, B1 çizimleri yeni şerit görünümünde, eski alkış
+havuzu değil); eğitimci incelemesi; push.
+
+**2026-12-04 — Seviye 6–17 araştırma ve tasarım (yalnız belge, kod yok):**
+`docs/product/SEVIYE_6_17_ARASTIRMA_TASARIM_2026-12-04.md` rakip dikte,
+akor ve derece eğitimini kaynaklı özetler; Seviye 6–17'yi seviye seviye
+önerir (dikte S6'da 3 notadan; 2 seçenekli adım 8 soru 7/8, diğerleri 6
+soru 5/6; kontrollerde kayıtlı akor/yürüyüş yok). Akor kayıt listesine
+15 ek (toplam 73). Mockup: `design-exports/dikte-ekranlari-2026-12-04/`.
+Kullanıcı D1–D4 ve K1–K9 önerilerinin hepsini onayladı (K9: kontrol en az iki adım "bitti" olunca açılır; bugün tek günde açılıyor). Tutma analizi §8.
+**Açık:** eğitimci incelemesi; S8–S9 kayıt paketi (16 dosya); kod; rakip eşikleri
+doğrulanamadı (EarMaster/FET kaynakları açılmadı).
+
 **2026-12-04 — 1.0.52 (52) TestFlight'a yüklendi (iki gün kuralı,
 pekiştirme, Seviye 4–5):** Kaynak `8b6440a`. **Açık:** işlenme sonrası cihaz
 denemesi, dış test incelemesi.

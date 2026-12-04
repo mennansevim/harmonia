@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -13,7 +14,9 @@ import 'package:resonia/domain/models/exercise_protocol_fingerprint.dart';
 import 'package:resonia/domain/models/exercise_result.dart';
 import 'package:resonia/domain/models/measurement_provenance.dart';
 import 'package:resonia/domain/perception/melodic_contour.dart';
+import 'package:resonia/domain/perception/melodic_dictation.dart';
 import 'package:resonia/domain/perception/pitch_comparison.dart';
+import 'package:resonia/domain/perception/rhythm_dictation.dart';
 import 'package:resonia/domain/perception/step_size.dart';
 import 'package:resonia/trainer/domain/curriculum.dart';
 import 'package:resonia/trainer/domain/learning_package.dart';
@@ -113,7 +116,80 @@ ResultHistoryEntry _resultFor(PackageTask task, {bool clean = true}) =>
       PackageTaskKind.contour => _contour(task.exerciseId, clean: clean),
       PackageTaskKind.rhythm => _rhythm(task.exerciseId, clean: clean),
       PackageTaskKind.stepSize => _stepSize(task.exerciseId, clean: clean),
+      PackageTaskKind.scaleDegree => _choice(
+        ScaleDegreeChoiceRound(task.scaleDegreeLevel, Random(_n)),
+        task.scaleDegreeLevel.degrees.length,
+        clean: clean,
+      ),
+      PackageTaskKind.scaleChoice => _choice(
+        ScaleChoiceChoiceRound(task.scaleChoiceLevel, Random(_n)),
+        task.scaleChoiceLevel.scales.length,
+        clean: clean,
+      ),
+      PackageTaskKind.melodicDictation => _melodic(task, clean: clean),
+      PackageTaskKind.rhythmDictation => _rhythmDictation(task, clean: clean),
     };
+
+/// A finished choice round, two answers wrong unless [clean].
+ResultHistoryEntry _choice(
+  ListenChoiceRound round,
+  int options, {
+  bool clean = true,
+}) {
+  final id = _id();
+  return ResultHistoryEntry(
+    attemptId: id,
+    result: round.toResult(
+      [
+        for (var i = 0; i < round.length; i++)
+          clean || i > 1
+              ? round.correctOf(i)
+              : (round.correctOf(i) + 1) % options,
+      ],
+      List.filled(round.length, 1),
+      sessionId: id,
+      createdAt: DateTime.utc(2026, 10, 29, 8),
+    ),
+  );
+}
+
+ResultHistoryEntry _melodic(PackageTask task, {bool clean = true}) {
+  final round = MelodicDictationRound.generate(
+    task.melodicDictationLevel,
+    Random(_n),
+  );
+  final id = _id();
+  return ResultHistoryEntry(
+    attemptId: id,
+    result: MelodicDictationOutcome(
+      round: round,
+      answers: [
+        for (final (i, m) in round.melodies.indexed)
+          clean || i > 1 ? m : [m.first],
+      ],
+      plays: List.filled(round.melodies.length, 1),
+    ).toResult(sessionId: id, createdAt: DateTime.utc(2026, 10, 29, 8)),
+  );
+}
+
+ResultHistoryEntry _rhythmDictation(PackageTask task, {bool clean = true}) {
+  final round = RhythmDictationRound.generate(
+    task.rhythmDictationLevel,
+    Random(_n),
+  );
+  final id = _id();
+  return ResultHistoryEntry(
+    attemptId: id,
+    result: RhythmDictationOutcome(
+      round: round,
+      answers: [
+        for (final (i, item) in round.items.indexed)
+          clean || i > 1 ? item.measure : const [RhythmBox.quarterRest],
+      ],
+      plays: List.filled(round.items.length, 1),
+    ).toResult(sessionId: id, createdAt: DateTime.utc(2026, 10, 29, 8)),
+  );
+}
 
 ResultHistoryEntry _stepSize(String exerciseId, {bool clean = true}) {
   final level = stepSizeLevels.firstWhere((l) => l.exerciseId == exerciseId);
@@ -166,6 +242,23 @@ Future<TrainerStore> _store([Map<String, Object?>? doc]) async {
   final s = packageStore(doc ?? _beginner());
   await s.load();
   return s;
+}
+
+/// K9: the check opens once two required steps are clean on a second day.
+/// The store's clock is fixed, so the earlier day is written straight into
+/// the ledger.
+void _masterTwo(TrainerStore s, PackageLevel level) {
+  final ledger = s.ledgerOf(packageOfLevel(level).id);
+  for (final (i, step) in level.required.take(2).indexed) {
+    for (final day in ['2026-10-27', '2026-10-28']) {
+      ledger.addPractice(
+        step.id,
+        attemptId: 'earlier-${level.id}-$i-$day',
+        day: day,
+        clean: true,
+      );
+    }
+  }
 }
 
 void _practiceAll(TrainerStore s, PackageLevel level) {
@@ -263,8 +356,76 @@ void main() {
         expect(s.packageCursor!.step!.id, step.id, reason: 'step $i');
         s.recordPackagePractice(musicIntro, step, _resultFor(step.task!));
       }
-      expect(s.packageCursor!.step!.isCheck, isTrue);
+      // K9: all learned today, but the check waits for a second day.
+      var c = s.packageCursor!;
+      expect(c.checkWaiting, isTrue);
+      expect(c.checkOpen, isFalse);
+      expect(c.step!.isCheck, isFalse);
+      expect(c.finished, isFalse);
+      _masterTwo(s, l1);
+      c = s.packageCursor!;
+      expect(c.checkOpen, isTrue);
+      expect(c.step!.isCheck, isTrue);
     });
+
+    test('Seviye 6–15: every required step passes through the store; '
+        'a round below the criterion is recorded but does not pass', () async {
+      final s = await _store();
+      for (final l in programmeLevels.take(5)) {
+        _check(s, l);
+      }
+      for (final l in programmeLevels.skip(5)) {
+        final p = packageOfLevel(l);
+        for (final step in l.required) {
+          final miss = _resultFor(step.task!, clean: false);
+          expect(
+            s.recordPackagePractice(p, step, miss),
+            isTrue,
+            reason: step.id,
+          );
+          expect(s.ledgerOf(p.id).passed(step.id), isFalse, reason: step.id);
+          final hit = _resultFor(step.task!);
+          expect(
+            s.recordPackagePractice(p, step, hit),
+            isTrue,
+            reason: step.id,
+          );
+          expect(s.ledgerOf(p.id).passed(step.id), isTrue, reason: step.id);
+          // The production history keeps every new result shape.
+          final back = ResultHistoryEntry.fromJson(
+            jsonDecode(jsonEncode(hit.toJson())) as Map<String, Object?>,
+          );
+          expect(jsonEncode(back.toJson()), jsonEncode(hit.toJson()));
+          expect(step.task!.isClean(back.result), isTrue, reason: step.id);
+        }
+      }
+    });
+
+    test(
+      'Seviye 6 on the real path: steps, the K9 wait, then the check',
+      () async {
+        final s = await _store();
+        for (final l in programmeLevels.take(5)) {
+          _check(s, l);
+        }
+        final l6 = programmeLevels[5];
+        var c = s.packageCursor!;
+        expect(c.level, l6);
+        for (var i = 0; i < l6.required.length; i++) {
+          final step = c.step!;
+          expect(step.isCheck, isFalse);
+          s.recordPackagePractice(c.package, step, _resultFor(step.task!));
+          c = s.packageCursor!;
+        }
+        expect(c.checkWaiting, isTrue);
+        expect(c.level, l6);
+        _masterTwo(s, l6);
+        c = s.packageCursor!;
+        expect(c.step, l6.check);
+        expect(_check(s, l6)!.passed, isTrue);
+        expect(s.packageCursor!.level.number, 7);
+      },
+    );
 
     test('the same attempt delivered twice counts once', () async {
       final s = await _store();
@@ -349,6 +510,7 @@ void main() {
       final s = await _store();
       final l1 = musicIntro.levels.first;
       _practiceAll(s, l1);
+      _masterTwo(s, l1);
       final mark = _check(s, l1, clean: [true, false]);
       expect(mark!.passed, isFalse);
       var c = s.packageCursor!;
@@ -383,13 +545,16 @@ void main() {
     });
 
     test('one ladder: level numbers run on across packages', () {
-      expect([for (final l in programmeLevels) l.number], [1, 2, 3, 4, 5]);
+      expect(
+        [for (final l in programmeLevels) l.number],
+        [for (var n = 1; n <= 15; n++) n],
+      );
       expect(packageById(stepsLeapsId)!.levels.first.number, 3);
       expect(
         packageById(stepsLeapsId)!.levels.first.check.title,
         'Seviye 3 kontrolü',
       );
-      expect(comingLevelNumber, 6);
+      expect(comingLevelNumber, 16);
     });
 
     test('passing Seviye 2 moves on to Seviye 3 by itself', () async {
@@ -415,7 +580,7 @@ void main() {
         final c = s.packageCursor!;
         expect(c.finished, isTrue);
         expect(c.step, isNull);
-        expect(c.level.number, 5);
+        expect(c.level.number, 15);
       },
     );
 
@@ -427,7 +592,7 @@ void main() {
       _check(s, top);
       final c = s.packageCursor!;
       expect(c.finished, isTrue);
-      expect(c.level.number, 5);
+      expect(c.level.number, 15);
     });
 
     test('the ledger survives a restart: same next step', () async {
@@ -695,6 +860,22 @@ void main() {
       await tester.pumpWidget(app(store));
       await settle(tester);
 
+      // K9: the check is closed and there is no way round it yet.
+      await tapKey(tester, 'tab_1');
+      await tapKey(tester, 'pkg_see_level');
+      expect(find.byKey(const Key('pkg_know_1')), findsNothing);
+      await tester.tap(
+        find.byKey(const Key('pkg_step_music-intro.l1.check')),
+        warnIfMissed: false,
+      );
+      await settle(tester);
+      expect(find.byKey(const Key('check_start')), findsNothing);
+      await tester.tap(find.byTooltip('Geri').first);
+      await settle(tester);
+
+      _masterTwo(store, musicIntro.levels.first);
+      await tester.pumpWidget(app(store));
+      await settle(tester);
       await tapKey(tester, 'tab_1');
       await tapKey(tester, 'pkg_see_level');
       expect(
@@ -734,7 +915,7 @@ void main() {
       await settle(tester);
 
       await tapKey(tester, 'tab_1');
-      expect(find.text('Seviye 6 hazırlanıyor'), findsOneWidget);
+      expect(find.text('Seviye 16 hazırlanıyor'), findsOneWidget);
       expect(find.textContaining('tamamlandı'), findsNothing);
       await tapKey(tester, 'pkg_continue');
       await tester.scrollUntilVisible(
@@ -742,9 +923,13 @@ void main() {
         300,
         scrollable: find.byType(Scrollable).last,
       );
-      expect(find.text('Seviye 6 · hazırlanıyor'), findsOneWidget);
-      await tester.drag(find.byType(Scrollable).last, const Offset(0, 3000));
-      await settle(tester);
+      expect(find.text('Seviye 16 · hazırlanıyor'), findsOneWidget);
+      // Fifteen levels: scroll back up to the first one.
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('pkg_step_music-intro.l1.s1')),
+        -400,
+        scrollable: find.byType(Scrollable).last,
+      );
       expect(
         find.byKey(const Key('pkg_step_music-intro.l1.s1')),
         findsOneWidget,
@@ -911,6 +1096,12 @@ void main() {
     ) async {
       player = FakeClipPlayer();
       final store = await _store();
+      await tester.pumpWidget(app(store));
+      await settle(tester);
+      await tapKey(tester, 'tab_1');
+      // K9: hidden until two steps are mastered.
+      expect(find.byKey(const Key('pkg_know')), findsNothing);
+      _masterTwo(store, musicIntro.levels.first);
       await tester.pumpWidget(app(store));
       await settle(tester);
       await tapKey(tester, 'tab_1');
@@ -1195,7 +1386,7 @@ void main() {
       expect(p.moreLevelsLater, isFalse);
       expect(p.levels, hasLength(3));
       expect(nextPackageAfter(musicIntro)!.id, stepsLeapsId);
-      expect(nextPackageAfter(p), isNull);
+      expect(nextPackageAfter(p)!.id, tonalCentreId);
       final l1 = p.levels.first;
       expect(
         [for (final s in l1.practice) s.id],
@@ -1236,6 +1427,19 @@ void main() {
         day: '2026-12-03',
         clean: true,
       );
+      // K9: both required steps learned, the check waits for a second day.
+      expect(PackageCursor.of(p, ledger).checkWaiting, isTrue);
+      for (final (i, id) in [
+        'steps-leaps.l1.s2',
+        'steps-leaps.l1.s3',
+      ].indexed) {
+        ledger.addPractice(
+          id,
+          attemptId: 'c$i',
+          day: '2026-12-04',
+          clean: true,
+        );
+      }
       expect(PackageCursor.of(p, ledger).step, l1.check);
     });
 

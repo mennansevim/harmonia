@@ -1,5 +1,52 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-04 · Seviye 6–15 kodu ve K9 kontrol kapısı
+
+- K9 (`learning_package.dart`): `levelCheckOpen` = kontrol daha önce
+  geçildiyse ya da zorunlu adımların en az `min(2, n)` tanesi `mastered`.
+  `PackageCursor.checkOpen` / `checkWaiting`; bekleme durumunda `step`
+  null olmaz (null = bitti). Kahraman kartı, seviye listesi (kilit ikonu,
+  dokunma kapalı) ve Bugün satırı kapıyı okuyor. Mağaza katmanı kontrol
+  kaydını hâlâ kabul ediyor; kapı arayüzde. Pekiştirme (`.firm`) kapısız.
+- `step_size.dart`: +P8, m6, M6, m7, M7, A4; `StepDirection`
+  (up/down/mixed), `StepRegister` (middle/low/high/lowAndHigh/all).
+  PKG-02 seviyeleri `'direction': 'up'` yazmaya ve aynı tohumla aynı
+  soruları üretmeye devam ediyor (testli). Kısa turda yeni aralık hep
+  soruluyor (`balanced_draw.dart`).
+- Yeni alan dosyaları: `scale_degree.dart`, `scale_choice.dart`,
+  `melodic_dictation.dart` (LCS hizalama, tasarım belgesi örneği testli),
+  `rhythm_dictation.dart` (sürekli tonlu ölçü + 4 tık sayım; ikilik ile
+  dörtlük+sus ayrı duyulur). Hepsi `PerceptionCriterion.met` (total−1).
+- Ekranlar: derece ve dizi `ListenChoiceScreen` ile;
+  `lib/trainer/learn/dictation_pages.dart` ezgi ve ritim diktesi.
+- Paket verisi Seviye 6–15; S16–17 süre sayacı ve karma tur gerektirdiği
+  için yazılmadı (`mixed-rehearsal` `moreLevelsLater`).
+- Testler: `test/domain/seviye_6_17_perception_test.dart`,
+  `test/trainer/package_seviye_6_17_test.dart`,
+  `test/trainer/dictation_pages_test.dart`; K9 testleri
+  `package_mastery_test.dart`; S6–S15 her zorunlu adımın mağaza yolundan
+  geçtiği ve sonuçların JSON gidiş-dönüşü `learning_package_test.dart`.
+  Eski testlerdeki tek günlük kontrol yolları
+  iki günlük işaretle güncellendi; seviye sayısı 5→15.
+- `dart tool/quality_check.dart`: format, analyze temiz; 2541 test geçti.
+- Sınırlar: sesler sentetik sinüs; cihazda ve kulakla denenmedi; eğitimci
+  incelemesi yok; kayıtlı akor görevleri başlamadı. Yerel commit,
+  push yok.
+
+## 2026-12-04 · Seviye 6–17 araştırma ve tasarım belgesi (kod yok)
+
+- Belge: `docs/product/SEVIYE_6_17_ARASTIRMA_TASARIM_2026-12-04.md`;
+  mockup: `design-exports/dikte-ekranlari-2026-12-04/index.html`.
+- Kod incelemesi: `interval_identification` derece turu Do→X ezgisel
+  aralık çalıyor, cevaplarda 1 yok; `step_size` yalnız çıkan
+  (`'direction': 'up'` sabit); `dictationMarks` konuma göre işaretliyor;
+  ritim diktesi havuzu 2 basamak veriyor; Seviye 3–5'te dikte adımı yok.
+- Web araştırması: Auralia, EarMaster, GoodEar, Complete Ear Trainer,
+  Perfect Ear, Teoria, Tenuto, Melodics, Yousician, eğitim kaynakları.
+  EarMaster özellik sayfası 404, ToneDear TLS, iki ders kitabı 403;
+  geçme eşikleri ve FET derece sırası doğrulanamadı.
+- Test çalıştırılmadı (kod değişmedi). Commit yok.
+
 ## 2026-12-04 · 1.0.52 (52) TestFlight'a yüklendi (seviye işi dahil)
 
 - Kaynak `8b6440a`: iki gün kuralı, 7 günlük pekiştirme, Seviye 4–5,

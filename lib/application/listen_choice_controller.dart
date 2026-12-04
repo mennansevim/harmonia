@@ -7,6 +7,8 @@ import '../domain/audio/audio_capture.dart';
 import '../domain/models/exercise_result.dart';
 import '../domain/perception/melodic_contour.dart';
 import '../domain/perception/pitch_comparison.dart';
+import '../domain/perception/scale_choice.dart';
+import '../domain/perception/scale_degree.dart';
 import '../domain/perception/step_size.dart';
 import '../infrastructure/audio/click_track.dart';
 import 'result_history.dart';
@@ -146,6 +148,93 @@ class StepSizeChoiceRound implements ListenChoiceRound {
     plays: plays,
   ).toResult(sessionId: sessionId, createdAt: createdAt);
 }
+
+/// Seviye 6+ scale degree: options are [ScaleDegreeLevel.degrees] in order.
+/// Each item is the melodic context, about a second of silence, then the
+/// target note on its own (K3).
+class ScaleDegreeChoiceRound implements ListenChoiceRound {
+  ScaleDegreeChoiceRound(ScaleDegreeLevel level, Random rng)
+    : round = ScaleDegreeRound.generate(level, rng);
+  final ScaleDegreeRound round;
+
+  @override
+  int get length => round.items.length;
+  @override
+  int correctOf(int item) =>
+      round.level.degrees.indexOf(round.items[item].degree);
+  @override
+  List<double> notesOf(int item) => [
+    round.items[item].tonicHz,
+    round.items[item].targetHz,
+  ];
+
+  @override
+  List<int> wavOf(int item) => renderDegreeItem(round.items[item]);
+
+  @override
+  ExerciseResult toResult(
+    List<int?> answers,
+    List<int> plays, {
+    required String sessionId,
+    required DateTime createdAt,
+  }) => ScaleDegreeOutcome(
+    round: round,
+    answers: [
+      for (final a in answers) a == null ? null : round.level.degrees[a],
+    ],
+    plays: plays,
+  ).toResult(sessionId: sessionId, createdAt: createdAt);
+}
+
+/// The context (0.35 s notes), [degreeContextGap] of silence, the target.
+List<int> renderDegreeItem(ScaleDegreeItem item) {
+  final context = item.contextHz;
+  return renderToneSequence(
+    [for (final hz in context) (hz, 0.35), (item.targetHz, 0.9)],
+    gapsAfter: [
+      for (var i = 0; i < context.length - 1; i++) 0.05,
+      degreeContextGap,
+      0.1,
+    ],
+  ).encode();
+}
+
+/// Seviye 9+ scales: options are [ScaleChoiceLevel.scales] in order.
+class ScaleChoiceChoiceRound implements ListenChoiceRound {
+  ScaleChoiceChoiceRound(ScaleChoiceLevel level, Random rng)
+    : round = ScaleChoiceRound.generate(level, rng);
+  final ScaleChoiceRound round;
+
+  @override
+  int get length => round.items.length;
+  @override
+  int correctOf(int item) =>
+      round.level.scales.indexOf(round.items[item].scale);
+  @override
+  List<double> notesOf(int item) => round.items[item].hz;
+
+  @override
+  List<int> wavOf(int item) => renderScale(round.items[item].hz);
+
+  @override
+  ExerciseResult toResult(
+    List<int?> answers,
+    List<int> plays, {
+    required String sessionId,
+    required DateTime createdAt,
+  }) => ScaleChoiceOutcome(
+    round: round,
+    answers: [
+      for (final a in answers) a == null ? null : round.level.scales[a],
+    ],
+    plays: plays,
+  ).toResult(sessionId: sessionId, createdAt: createdAt);
+}
+
+/// A scale going up, 0.3 s a note.
+List<int> renderScale(List<double> hz) => renderToneSequence([
+  for (final f in hz) (f, 0.3),
+], gapsAfter: List.filled(hz.length, 0.04)).encode();
 
 enum ListenChoicePhase { idle, playing, answering, feedback, finished, closed }
 
