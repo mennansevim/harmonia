@@ -480,6 +480,18 @@ class TrainerStore extends ChangeNotifier {
     return changed;
   }
 
+  final Set<String> _creditedRounds = {};
+
+  /// A daily challenge round: it counts for the day (streak, XP, quests)
+  /// like a package round and touches nothing else. The same round again
+  /// (a history that reports a duplicate) counts once.
+  bool recordChallengeRound(ExerciseResult r) {
+    if (!r.isValid || !_creditedRounds.add(r.sessionId)) return false;
+    _creditPackageRound(r, clean: false);
+    save();
+    return true;
+  }
+
   /// A new, valid package round counts for the day like answered quiz
   /// questions: its items feed the streak, today's XP, the daily goal and
   /// the quests (+10 right, +2 tried, `xpFor`). It never touches the

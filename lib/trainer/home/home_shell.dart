@@ -34,6 +34,7 @@ import '../practice/practice_setup.dart';
 import '../settings/settings_tab.dart';
 import '../state/trainer_store.dart';
 import '../stats/stats_tab.dart';
+import '../ranking/daily_challenge_view.dart';
 import '../stats/streak_screen.dart';
 import '../ui/glass.dart';
 import '../ui/guide_corner.dart';
@@ -1342,6 +1343,9 @@ class _TodayBoard extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: 12),
+        // Something new every day, the programme finished or not.
+        const DailyChallengeCard(),
         // The route already offers the test when it has a voice step.
         if (store.part == null && !(route.voiceStep && !hasRange))
           // Measured, not asked (ADR-040).

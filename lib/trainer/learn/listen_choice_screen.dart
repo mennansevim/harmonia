@@ -11,6 +11,7 @@ import '../../domain/models/exercise_result.dart';
 import '../../domain/perception/melodic_contour.dart';
 import '../app/scope.dart';
 import '../quiz/listen_disc.dart';
+import '../ranking/rank_result_card.dart';
 import '../ui/kit.dart';
 import 'contour_glyph.dart';
 
@@ -47,7 +48,12 @@ class ListenChoiceScreen extends StatefulWidget {
     this.examples = const [],
     this.optionsFor,
     this.promptFor,
+    this.challengeId,
   });
+
+  /// The daily challenge this round is: it is compared, not graded, so the
+  /// result shows no pass/fail line; null for every other round.
+  final String? challengeId;
 
   /// Per-item answers (the Seviye 17 mixed round: each item has its own
   /// kind's options); null = [options] for every item.
@@ -389,7 +395,8 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
 
   Widget _result(BuildContext context) {
     final r = c.result!;
-    final clean = widget.isClean(r);
+    final challenge = widget.challengeId != null;
+    final clean = challenge || widget.isClean(r);
     final total = c.round.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -409,22 +416,30 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
                 style: TT.h2,
               ),
               const SizedBox(height: 6),
-              Text(
-                clean
-                    ? tr(
-                        'Temiz tur: ölçüt karşılandı.',
-                        'Clean round: the criterion is met.',
-                      )
-                    : tr(
-                        'Ölçüt bu turda karşılanmadı.',
-                        'The criterion was not met this round.',
-                      ),
-                style: TT.body,
-              ),
+              if (!challenge)
+                Text(
+                  clean
+                      ? tr(
+                          'Temiz tur: ölçüt karşılandı.',
+                          'Clean round: the criterion is met.',
+                        )
+                      : tr(
+                          'Ölçüt bu turda karşılanmadı.',
+                          'The criterion was not met this round.',
+                        ),
+                  style: TT.body,
+                ),
               const SizedBox(height: 4),
               Text(widget.criterion, style: TT.small),
             ],
           ),
+        ),
+        // Accuracy and answer time beside the criterion (never instead of
+        // it): the learner's best and, once joined, their place.
+        RankResultCard(
+          key: ValueKey(r.sessionId),
+          result: r,
+          dailyChallengeId: widget.challengeId,
         ),
         if (c.historyFailed || c.recordOutcome == RecordOutcome.storageFull)
           Padding(

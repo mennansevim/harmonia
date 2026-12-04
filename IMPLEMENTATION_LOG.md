@@ -1,5 +1,43 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-04 · RANK-01 sıralama, günün meydan okuması, arkadaşlar
+
+- `ListenChoiceController`: `answerMs` (soru başına) ve
+  `totalAnswerMs`; süre ilk dinleme bitince başlar (uzun dizi sesi kısa
+  aralığa göre cezalanmaz), tekrar dinleme sıfırlamaz, cevapla durur,
+  süre dolunca limit. Ölçülmemiş turda süre yazılmaz.
+- `lib/domain/ranking/`: `SeededRandom` (mulberry32, referans değer
+  testli), `RankedAttempt` + `compareAttempts` (doğruluk çapraz çarpım,
+  süre, zaman; yalnız geçerli touch sonucu), `exerciseBoard`,
+  `daily_challenge.dart` (kademe, `challengeId` = `daily:YYYY-MM-DD:
+  <kademe>:v1`, tohum tamsayıdan, `String.hashCode` yok).
+  `MixedLevel` `kinds` ve `challengeId` aldı; S17 karma turunun RNG
+  tüketimi değişmedi.
+- `lib/application/ranking/`: `RankingBackend` arayüzü, `RankingController`
+  (cihazda en iyi + günün ilk denemesi, 60 gün; çevrimdışı kuyruk yok;
+  katılınca günün ilk denemesi sonradan gönderilir), hata kodları.
+  `SupabaseRankingBackend` `rank_*` RPC'leri; `FileRankingPersistence`.
+- Sunucu taslağı: `rank_profiles`, `rank_scores` (ex: en iyi, daily: ilk,
+  ±1 gün penceresi, soru başına ≥300 ms), `rank_weeks` (bu/geçen hafta),
+  `rank_friends` (karşılıklı). Tablolar doğrudan okunmaz; RPC'ler
+  `security definer`, `account_consent_ok` ve katılım şartı, yalnız takma
+  ad + skor döner. Yerelde Supabase imajı/Postgres sunucusu olmadığı için
+  pgTAP çalıştırılmadı; uzak projeye uygulanmadı.
+- UI: `RankResultCard` her dinleme turu sonunda (kapsam yoksa görünmez),
+  `DailyChallengePage/Card` (Bugün + program sonu), `RankingScreen`
+  (Gelişim sekmesi). `mixedChoiceScreen` paket akışından ayrıldı.
+  `TrainerStore.recordChallengeRound` günü sayar (oturum başına bir kez).
+- Paket kontrolü artık parça başına değil kontrol başına 1 oturum sayar;
+  geçmiş içe aktarmanın bugünün XP'sine yazmadığı testli.
+- Testler: `test/domain/ranking_test.dart`,
+  `test/application/ranking_controller_test.dart`,
+  `test/trainer/ranking_screens_test.dart`, cevap süresi testleri,
+  Bugün kartı, günlük soruların sabit tarih altın testi (havuz değişirse
+  sürüm artmalı), haftalık XP'nin her sıralı turda bildirilmesi.
+- `rankingsServerEnabled` (`RANKINGS_SERVER`, varsayılan kapalı): uzak
+  projede migration yokken istemci `rank_*` çağırmaz; bayrak kapalıyken
+  katıl düğmesi olmadığı testli. quality_check: 2590 geçti, 10 atlandı.
+
 ## 2026-12-04 · Paket turları günün istatistiğine yazılıyor
 
 - `TrainerStore._creditPackageRound`: `recordPackagePractice` (yalnız

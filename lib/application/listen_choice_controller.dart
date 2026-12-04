@@ -358,6 +358,13 @@ class ListenChoiceController extends ChangeNotifier {
   /// Per item: the answer time ran out (timed rounds only).
   late List<bool> timedOut;
 
+  /// Per item: milliseconds from the moment answers opened (the item heard
+  /// to its end) to the answer; a timeout counts the whole limit. Measured
+  /// on every round, timed or not; it ranks attempts (time beside
+  /// accuracy) and never changes whether a round is clean.
+  late List<int?> answerMs;
+  DateTime? _answersOpenedAt;
+
   /// When the current item's answer time ends; null = not running.
   DateTime? deadline;
   Timer? _timer;
@@ -389,6 +396,7 @@ class ListenChoiceController extends ChangeNotifier {
     ++_extraEpoch;
     extraPlaying = false;
     timedOut[item] = true;
+    answerMs[item] = round.answerTime!.inMilliseconds;
     deadline = null;
     unawaited(player.stop().catchError((_) {}));
     _set(ListenChoicePhase.feedback);
@@ -439,6 +447,8 @@ class ListenChoiceController extends ChangeNotifier {
     answers = List.filled(round.length, null);
     plays = List.filled(round.length, 0);
     timedOut = List.filled(round.length, false);
+    answerMs = List.filled(round.length, null);
+    _answersOpenedAt = null;
     _stopTimer();
     index = 0;
     _heard = false;
@@ -474,8 +484,12 @@ class ListenChoiceController extends ChangeNotifier {
     }
     if (epoch != _epoch || _closed) return;
     if (!playbackFailed) _heard = true;
-    // The answer clock starts once the item was heard to its end.
-    if (_heard) _startTimer();
+    // The answer clock starts once the item was heard to its end; so does
+    // the answer stopwatch (a long scale is not slower than a short step).
+    if (_heard) {
+      _answersOpenedAt ??= _now();
+      _startTimer();
+    }
     _set(_heard ? ListenChoicePhase.answering : ListenChoicePhase.idle);
   }
 
@@ -521,6 +535,13 @@ class ListenChoiceController extends ChangeNotifier {
     if (!canAnswer) return;
     _stopTimer();
     answers[index] = option;
+    final opened = _answersOpenedAt;
+    if (opened != null) {
+      answerMs[index] = _now()
+          .difference(opened)
+          .inMilliseconds
+          .clamp(0, 1 << 30);
+    }
     _set(ListenChoicePhase.feedback);
   }
 
@@ -532,6 +553,7 @@ class ListenChoiceController extends ChangeNotifier {
     if (index < round.length - 1) {
       index++;
       _heard = false;
+      _answersOpenedAt = null;
       // An uncounted replay still sounding must not block the new item
       // (the player cuts it when the new clip starts).
       if (autoPlay && extraPlaying) {
@@ -544,12 +566,14 @@ class ListenChoiceController extends ChangeNotifier {
     }
     final epoch = ++_epoch;
     final id = _newAttemptId();
-    final r = round.toResult(
-      answers,
-      plays,
-      sessionId: id,
-      createdAt: _now().toUtc(),
-      timedOut: round.answerTime == null ? null : timedOut,
+    final r = _withAnswerTimes(
+      round.toResult(
+        answers,
+        plays,
+        sessionId: id,
+        createdAt: _now().toUtc(),
+        timedOut: round.answerTime == null ? null : timedOut,
+      ),
     );
     result = r;
     _set(ListenChoicePhase.finished);
@@ -566,6 +590,33 @@ class ListenChoiceController extends ChangeNotifier {
       historyFailed = true;
     }
     notifyListeners();
+  }
+
+  /// A measured round carries its answer times; an unmeasured one stays
+  /// as it was (no time without a whole round).
+  ExerciseResult _withAnswerTimes(ExerciseResult r) {
+    if (!r.isValid || answerMs.any((ms) => ms == null)) return r;
+    final times = [for (final ms in answerMs) ms!];
+    return ExerciseResult(
+      sessionId: r.sessionId,
+      exerciseId: r.exerciseId,
+      skill: r.skill,
+      target: r.target,
+      measurements: {
+        ...r.measurements,
+        'answerMs': times,
+        'totalAnswerMs': times.fold<int>(0, (a, b) => a + b),
+      },
+      scores: r.scores,
+      createdAt: r.createdAt,
+      errors: r.errors,
+      provenance: r.provenance,
+      measurementStatus: r.measurementStatus,
+      exerciseMode: r.exerciseMode,
+      difficulty: r.difficulty,
+      contentVersion: r.contentVersion,
+      scoringVersion: r.scoringVersion,
+    );
   }
 
   /// Leaves the round: stops sound; an unfinished round records nothing.

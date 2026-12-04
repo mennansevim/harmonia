@@ -22,6 +22,12 @@ import '../../choir/online/online_choir_controller.dart';
 import '../../choir/online/supabase_choir_backend.dart';
 import '../../choir/online/supabase_choir_remote.dart';
 import '../../infrastructure/account/supabase_consent_backend.dart';
+import '../../application/ranking/ranking_backend.dart'
+    show rankingsServerEnabled;
+import '../../application/ranking/ranking_controller.dart';
+import '../../infrastructure/ranking/supabase_ranking_backend.dart';
+import '../../infrastructure/storage/file_ranking_persistence.dart';
+import '../ranking/ranking_scope.dart';
 import '../../infrastructure/audio/orphan_audio_cleaner.dart';
 import '../../infrastructure/coach/http_coach_gateway.dart';
 import '../../infrastructure/notifications/flutter_practice_reminder_platform.dart';
@@ -134,6 +140,26 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
               ),
             )
           : null);
+  // Personal bests always (on the device); the shared boards only with a
+  // configured server, and only for an account the consent gate allows.
+  late final RankingController _ranking = RankingController(
+    persistence: widget.store == null
+        ? FileRankingPersistence()
+        : MemoryRankingPersistence(),
+    backend:
+        widget.store == null && OnlineConfig.enabled && rankingsServerEnabled
+        ? SupabaseRankingBackend(Supabase.instance.client)
+        : null,
+    canUseAccount: () => _consent?.gate == ConsentGate.allowed,
+    weeklyXp: () {
+      final now = _store.now;
+      final today = DateTime(now.year, now.month, now.day);
+      return (
+        monday: today.subtract(Duration(days: today.weekday - 1)),
+        xp: _store.weeklyXp(),
+      );
+    },
+  );
   late final PremiumEntitlement? _premium =
       widget.premium ??
       (widget.store == null && OnlineConfig.enabled && storePlatformSupported
@@ -182,6 +208,7 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
       } catch (_) {}
     });
     if (!_choir.loaded) _choir.load();
+    _ranking.load();
     void watch() => _research.observe(_store);
     _store.addListener(watch);
     _unwatch = () => _store.removeListener(watch);
@@ -423,9 +450,10 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
   Widget _withOnline(Widget app) {
     final premium = _premium;
     final consent = _consent;
+    final ranked = RankingScope(controller: _ranking, child: app);
     final withConsent = consent == null
-        ? app
-        : AccountConsentScope(controller: consent, child: app);
+        ? ranked
+        : AccountConsentScope(controller: consent, child: ranked);
     final withPremium = premium == null
         ? withConsent
         : PremiumScope(entitlement: premium, child: withConsent);

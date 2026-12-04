@@ -147,4 +147,44 @@ void main() {
     expect(find.byKey(const Key('listen_option_0')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  test('answer time runs from the moment answers open to the answer', () async {
+    var now = DateTime.utc(2026, 12, 4, 9);
+    final player = FakeClipPlayer()..end.complete();
+    final c = ListenChoiceController(
+      player: player,
+      newRound: (rng) => MixedChoiceRound(draftMixedLevel, rng),
+      random: Random(4),
+      clock: () => now,
+    );
+    for (var i = 0; i < c.round.length; i++) {
+      await c.play();
+      now = now.add(const Duration(seconds: 2));
+      // Hearing it again before answering keeps the first opening time.
+      await c.play();
+      now = now.add(const Duration(seconds: 1));
+      c.answer(c.round.correctOf(i));
+      expect(c.answerMs[i], 3000);
+      // Time after the answer is not counted.
+      now = now.add(const Duration(seconds: 30));
+      await c.next();
+    }
+    final r = c.result!;
+    expect(r.measurements['answerMs'], List.filled(c.round.length, 3000));
+    expect(r.measurements['totalAnswerMs'], 3000 * c.round.length);
+    c.dispose();
+  });
+
+  testWidgets('a timed-out item counts its whole limit', (tester) async {
+    final player = FakeClipPlayer()..end.complete();
+    final c = ListenChoiceController(
+      player: player,
+      newRound: (rng) => ScaleDegreeChoiceRound(draftDegreeTimedLevel, rng),
+      random: Random(5),
+    );
+    addTearDown(c.dispose);
+    await c.play();
+    await tester.pump(const Duration(seconds: 15));
+    expect(c.answerMs[0], 15000);
+  });
 }

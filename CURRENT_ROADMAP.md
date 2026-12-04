@@ -1,5 +1,36 @@
 # Resonia — Current Roadmap
 
+**2026-12-04 — RANK-01 sıralama, günün meydan okuması, arkadaşlar
+(istemci hazır, sunucu deploy edilmedi):** Her dinleme turu (aralık,
+derece, dizi, karma, yükseklik, kontur) bitişte doğruluk ve toplam cevap
+süresiyle ölçülür: süre, cevaplar açıldığı andan (ses bitince) cevaba
+kadar, süre dolan soru tam limit. Sonuç kartı "Bu tur / En iyin" ve
+katılan için "Deneyenler arasında 4. · 27 kişi" + arkadaşlar arasındaki
+yeri gösterir. Sıra: önce doğruluk, eşitlikte süre, sonra erken gönderen.
+Günün meydan okuması: 8 soru, aynı UTC gününde aynı kademedeki herkese
+aynı sorular (sabit mulberry32 tohumu, sürüm numaralı), kademe seviyeden
+(S1–5 aralık, S6–11 ve S12+ karma); ilk deneme sıralanır, tekrar
+pratik. Bugün ekranında ve program sonu kartında. Turları seri/XP'ye
+sayılır, paket defterine yazılmaz; geçti/kaldı satırı yok. Gelişim
+sekmesinde "Sıralama ve arkadaşlar": takma adla katılım (paylaşılan ve
+paylaşılmayan önce yazılı), arkadaş kodu, haftalık XP ligi
+(herkes/arkadaşlar), ayrılınca sunucudan her şey silinir. Hesap +
+onay kapısı (18 altı veli onayı) olmadan paylaşılan tahta yok; cihazdaki
+en iyiler her zaman. Sunucu: `supabase/migrations/20261204120000_rankings.sql`
++ pgTAP `supabase/tests/rankings_test.sql` (32 test) — **çalıştırılmadı**
+(yerelde Supabase/Postgres yok) ve **uzak projeye uygulanmadı** (ayrı
+izin). Paylaşılan tahta derleme bayrağıyla kapalı
+(`--dart-define=RANKINGS_SERVER=true` olmadan istemci sunucuya hiç
+sormaz): migration'sız canlı sunucuda "katıl" düğmesi görünmez, yalnız
+cihazdaki en iyiler. Bayrak, deploy ile aynı onaylı adımda açılır. Bilinen
+sınırlar: meydan okuma günü UTC (Türkiye'de 03:00'te yenilenir), seri
+yerel gün; uygulama arka plandayken cevap kronometresi işler (1 saati
+aşan tur sunucuda sıralanmaz). Ölçüt, tolerans, adım ve seviye mantığı
+değişmedi. Kalite kontrolü: 2590 test geçti, 10 atlandı. **Açık:** migration deploy izni, pgTAP
+koşusu, takma ad moderasyonu, KVKK/aydınlatma metni, Duolingo tarzı
+30 kişilik lig grupları/terfi (şimdi tek genel haftalık liste), cihaz
+denemesi.
+
 **2026-12-04 — Paket turları seriye ve XP'ye sayılıyor:** Seviye
 adımları ve kontrolleri artık günün sorusu olarak yazılıyor: seri, günlük
 XP hedefi, günün görevleri ve "serini koru" bildirimi ana yolu görüyor

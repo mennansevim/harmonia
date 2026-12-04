@@ -7,6 +7,7 @@ import '../../application/result_history.dart';
 import '../../domain/audio/audio_capture.dart';
 import '../../domain/lang.dart';
 import '../../domain/learning/rhythm_next_step.dart';
+import '../../domain/models/exercise_result.dart' show ExerciseResult;
 import '../../domain/perception/melodic_contour.dart';
 import '../../domain/perception/mixed_round.dart';
 import '../../domain/perception/pitch_comparison.dart';
@@ -23,6 +24,7 @@ import '../domain/trainers.dart' show degreeLabel;
 import '../koro/koro_hub.dart';
 import '../state/trainer_store.dart';
 import '../ui/kit.dart';
+import '../ranking/daily_challenge_view.dart';
 import 'dictation_pages.dart';
 import 'level_path.dart';
 import 'listen_choice_screen.dart';
@@ -68,10 +70,10 @@ class PackageHistoryTap implements ResultHistoryRepository {
 }
 
 /// Where results go when the app runs without a history (some tests).
-final _fallbackHistory = InMemoryResultHistory();
+final fallbackPackageHistory = InMemoryResultHistory();
 
 ResultHistoryRepository _historyOf(BuildContext context) =>
-    TrainerScope.read(context).history ?? _fallbackHistory;
+    TrainerScope.read(context).history ?? fallbackPackageHistory;
 
 /// The page that runs [task]: the exercise itself, no menu in between.
 Widget packageExercise(
@@ -304,47 +306,10 @@ Widget packageExercise(
       );
     case PackageTaskKind.mixed:
       final level = task.mixedLevel;
-      // Set by each new round (a restart draws a fresh one).
-      MixedChoiceRound? current;
-      final intervalOptions = [
-        for (final st in level.intervals.steps)
-          (label: _stepLabel(st), icon: _stepIcon(st), shape: null),
-      ];
-      final degreeOptions = [
-        for (final d in level.degrees.degrees)
-          (label: degreeLabel(d), icon: Ic.music2, shape: null),
-      ];
-      final scaleOptions = [
-        for (final k in level.scales.scales)
-          (label: Scales.byId(k.id).name, icon: Ic.listMusic, shape: null),
-      ];
-      return ListenChoiceScreen(
+      return mixedChoiceScreen(
+        level: level,
         title: title,
         stepLabel: stepLabel,
-        prompt: tr('Ne duydun?', 'What did you hear?'),
-        promptFor: (i) => switch (current!.kindOf(i)) {
-          MixedKind.interval => tr(
-            'Aralık: iki ses arasındaki aralık hangisi?',
-            'Interval: which interval lies between the tones?',
-          ),
-          MixedKind.degree => tr(
-            'Derece: ton kurulduktan sonra çalan nota kaçıncı derece?',
-            'Degree: after the key is set, which degree is the note?',
-          ),
-          MixedKind.scale => tr(
-            'Dizi: hangi dizi çaldı?',
-            'Scale: which scale was played?',
-          ),
-        },
-        options: intervalOptions,
-        optionsFor: (i) => switch (current!.kindOf(i)) {
-          MixedKind.interval => intervalOptions,
-          MixedKind.degree => degreeOptions,
-          MixedKind.scale => scaleOptions,
-        },
-        random: packageRandomOverride?.call(),
-        newRound: (rng) => current = MixedChoiceRound(level, rng),
-        player: _player(),
         history: history,
         isClean: task.isClean,
         criterion: _timedCriterion(level.items, level.secondsPerItem),
@@ -381,6 +346,69 @@ Widget packageExercise(
         inCheck: inCheck,
       );
   }
+}
+
+/// The mixed round's page (Seviye 17 steps and the daily challenge): each
+/// item asks with its own kind's prompt and options. [rngFor] replaces the
+/// round's random source (the daily challenge: the same items for all).
+Widget mixedChoiceScreen({
+  required MixedLevel level,
+  required String title,
+  String? stepLabel,
+  required ResultHistoryRepository history,
+  required bool Function(ExerciseResult) isClean,
+  required String criterion,
+  bool allowRestart = true,
+  Random Function(Random rng)? rngFor,
+}) {
+  // Set by each new round (a restart draws a fresh one).
+  MixedChoiceRound? current;
+  final intervalOptions = [
+    for (final st in level.intervals.steps)
+      (label: _stepLabel(st), icon: _stepIcon(st), shape: null),
+  ];
+  final degreeOptions = [
+    for (final d in level.degrees.degrees)
+      (label: degreeLabel(d), icon: Ic.music2, shape: null),
+  ];
+  final scaleOptions = [
+    for (final k in level.scales.scales)
+      (label: Scales.byId(k.id).name, icon: Ic.listMusic, shape: null),
+  ];
+  return ListenChoiceScreen(
+    title: title,
+    stepLabel: stepLabel,
+    prompt: tr('Ne duydun?', 'What did you hear?'),
+    promptFor: (i) => switch (current!.kindOf(i)) {
+      MixedKind.interval => tr(
+        'Aralık: iki ses arasındaki aralık hangisi?',
+        'Interval: which interval lies between the tones?',
+      ),
+      MixedKind.degree => tr(
+        'Derece: ton kurulduktan sonra çalan nota kaçıncı derece?',
+        'Degree: after the key is set, which degree is the note?',
+      ),
+      MixedKind.scale => tr(
+        'Dizi: hangi dizi çaldı?',
+        'Scale: which scale was played?',
+      ),
+    },
+    options: intervalOptions,
+    optionsFor: (i) => switch (current!.kindOf(i)) {
+      MixedKind.interval => intervalOptions,
+      MixedKind.degree => degreeOptions,
+      MixedKind.scale => scaleOptions,
+    },
+    random: packageRandomOverride?.call(),
+    newRound: (rng) =>
+        current = MixedChoiceRound(level, rngFor?.call(rng) ?? rng),
+    player: _player(),
+    history: history,
+    isClean: isClean,
+    criterion: criterion,
+    allowRestart: allowRestart,
+    challengeId: level.challengeId,
+  );
 }
 
 /// The shared one-mistake rule in words.
@@ -1248,10 +1276,11 @@ class PackageHero extends StatelessWidget {
                 cursor.finished
                     ? (programmeComplete
                           ? tr(
-                              'Programı bitirdin. İstediğin çalışmayı '
-                                  'tekrar et.',
-                              'You finished the programme. Review any step '
-                                  'you like.',
+                              'Programı bitirdin. Her gün yeni bir meydan '
+                                  'okuma var; istediğin çalışmayı da tekrar '
+                                  'edebilirsin.',
+                              'You finished the programme. A new challenge '
+                                  'comes every day; review any step too.',
                             )
                           : tr(
                               'Açık seviyelerin hepsini geçtin. O gelene '
@@ -1302,6 +1331,18 @@ class PackageHero extends StatelessWidget {
                     ? openLevels()
                     : openPackageStep(context, package, step!),
               ),
+              // After the last level something new still comes every day.
+              if (cursor.finished) ...[
+                const SizedBox(height: 10),
+                BigButton(
+                  key: const Key('pkg_daily_challenge'),
+                  label: tr('Günün meydan okuması', "Today's challenge"),
+                  icon: Ic.zap,
+                  color: TC.sun,
+                  foreground: TC.onSun,
+                  onPressed: () => openDailyChallenge(context),
+                ),
+              ],
               // K9: no way round the gate while the check is closed.
               if (!cursor.finished &&
                   cursor.checkOpen &&

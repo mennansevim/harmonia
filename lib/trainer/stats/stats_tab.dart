@@ -15,6 +15,7 @@ import '../state/trainer_store.dart';
 import '../settings/premium_sheet.dart';
 import '../settings/settings_tab.dart';
 import '../ui/glass.dart';
+import '../ranking/ranking_screen.dart';
 import '../ui/kit.dart';
 import 'badge_shelf.dart';
 import 'skill_radar.dart';
@@ -147,6 +148,45 @@ class StatsTab extends StatelessWidget {
                   _LevelCard(store: store),
                   const SizedBox(height: 16),
                   BadgeShelf(store: store),
+                  const SizedBox(height: 16),
+                  // 5. Others: rankings, the weekly league and friends.
+                  AppCard(
+                    key: const Key('stats_rankings'),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const RankingScreen(),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Ic.trophy, color: TC.primary, size: 26),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                tr(
+                                  'Sıralama ve arkadaşlar',
+                                  'Rankings and friends',
+                                ),
+                                style: TT.title,
+                              ),
+                              Text(
+                                tr(
+                                  'Haftalık lig, en iyi sonuçların, '
+                                      'arkadaş kodu',
+                                  'Weekly league, your bests, friend code',
+                                ),
+                                style: TT.small,
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Ic.chevronRight, color: TC.muted),
+                      ],
+                    ),
+                  ),
                   const SizedBox(height: 16),
                   Text(
                     tr(

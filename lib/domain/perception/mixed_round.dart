@@ -25,10 +25,20 @@ class MixedLevel {
     required this.scales,
     this.items = 6,
     this.secondsPerItem,
+    this.kinds = MixedKind.values,
+    this.challengeId,
     this.contentVersion = 'draft-1',
     this.review = ContentReviewStatus.draftAwaitingEducator,
   });
   final String exerciseId;
+
+  /// The kinds this round asks, balanced over it (the daily challenge's
+  /// first tier asks intervals only). Pools of other kinds stay unused.
+  final List<MixedKind> kinds;
+
+  /// The daily challenge this round is (same items for everyone that day);
+  /// null for a level step.
+  final String? challengeId;
 
   /// The pools the items are drawn from (their own answers, direction,
   /// register and key changes).
@@ -93,7 +103,7 @@ class MixedRound {
   /// Kinds balanced over the round; each kind's items come from its own
   /// generator, so they keep its balance rules and key changes.
   factory MixedRound.generate(MixedLevel level, math.Random rng) {
-    final kinds = drawBalanced(MixedKind.values, level.items, rng);
+    final kinds = drawBalanced(level.kinds, level.items, rng);
     int count(MixedKind k) => kinds.where((x) => x == k).length;
     final intervals = count(MixedKind.interval) == 0
         ? <StepSizeItem>[]
@@ -102,8 +112,12 @@ class MixedRound {
             rng,
             count: math.max(count(MixedKind.interval), 2),
           ).items;
-    final degrees = ScaleDegreeRound.generate(level.degrees, rng).items;
-    final scales = ScaleChoiceRound.generate(level.scales, rng).items;
+    final degrees = count(MixedKind.degree) == 0
+        ? <ScaleDegreeItem>[]
+        : ScaleDegreeRound.generate(level.degrees, rng).items;
+    final scales = count(MixedKind.scale) == 0
+        ? <ScaleChoiceItem>[]
+        : ScaleChoiceRound.generate(level.scales, rng).items;
     var a = 0, b = 0, c = 0;
     return MixedRound._(level, [
       for (final k in kinds)
@@ -190,10 +204,14 @@ class MixedOutcome {
       target: {
         'kinds': [for (final i in round.items) i.kind.name],
         'pools': {
-          'interval': level.intervals.exerciseId,
-          'degree': level.degrees.exerciseId,
-          'scale': level.scales.exerciseId,
+          if (level.kinds.contains(MixedKind.interval))
+            'interval': level.intervals.exerciseId,
+          if (level.kinds.contains(MixedKind.degree))
+            'degree': level.degrees.exerciseId,
+          if (level.kinds.contains(MixedKind.scale))
+            'scale': level.scales.exerciseId,
         },
+        if (level.challengeId != null) 'challengeId': level.challengeId,
         if (level.secondsPerItem != null)
           'secondsPerItem': level.secondsPerItem,
         'items': total,
