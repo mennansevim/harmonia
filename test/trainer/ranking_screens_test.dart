@@ -212,13 +212,16 @@ void main() {
     expect(find.byKey(const Key('rank_nickname')), findsNothing);
   });
 
-  testWidgets('without the rankings server (the default build) the card '
-      'shows the device best only, never a join button', (tester) async {
+  test('builds have the rankings server on unless turned off', () {
+    expect(rankingsServerEnabled, isTrue);
+  });
+
+  testWidgets('without a rankings backend (no server, or turned off) the '
+      'card shows the device best only, never a join button', (tester) async {
     ranking = RankingController(
       persistence: MemoryRankingPersistence(),
       canUseAccount: () => true,
     );
-    expect(rankingsServerEnabled, isFalse);
     await pump(
       tester,
       DailyChallengePage(day: store.now, tier: ChallengeTier.beginner),

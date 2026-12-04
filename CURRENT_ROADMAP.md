@@ -1,5 +1,25 @@
 # Resonia — Current Roadmap
 
+**2026-12-04 — RANK-01 sunucusu canlıda, bayrak açık:** Kullanıcı izniyle
+`supabase/migrations/20261204120000_rankings.sql` uzak projeye
+(`vocalart-koro`, Mumbai) uygulandı: kuru koşu yalnız bu dosyayı
+listeledi, `supabase db push` bitti, uzak migration listesinde
+20261204120000 var. Anonim duman testi: `rank_me`, `rank_board`,
+`rank_friend_list`, `rank_leave`, iç `_rank_ready` ve `rank_profiles`,
+`rank_scores`, `rank_weeks`, `rank_friends` tabloları anon anahtarla
+42501 (yetki yok) döndü; fonksiyonlar var, yalnız giriş yapmış hesaba
+açık. `rankingsServerEnabled` artık varsayılan açık
+(`RANKINGS_SERVER` tanımsızsa true): sunucu tanımlı sonraki derlemede
+giriş yapmış ve onay kapısından geçen hesaba paylaşılan tahta, katıl
+düğmesi, haftalık lig ve arkadaşlar görünür; migration'sız bir sunucuya
+giden derleme `--dart-define=RANKINGS_SERVER=false` ile kapatır. Yeni
+IPA/TestFlight yüklenmedi; mevcut 1.0.52 tahtaları göstermez. Kalite
+kontrolü: 2591 test geçti, 10 atlandı. **Hâlâ doğrulanmadı:** pgTAP
+(`supabase/tests/rankings_test.sql`, 32 test) hiç koşmadı; giriş yapmış
+gerçek hesapla uçtan uca (katıl, gönder, tahta, arkadaş, ayrıl) denenmedi;
+cihaz denemesi yok. Açık maddeler aynı: takma ad moderasyonu,
+KVKK/aydınlatma metni, 30 kişilik lig grupları.
+
 **2026-12-04 — RANK-01 sıralama, günün meydan okuması, arkadaşlar
 (istemci hazır, sunucu deploy edilmedi):** Her dinleme turu (aralık,
 derece, dizi, karma, yükseklik, kontur) bitişte doğruluk ve toplam cevap

@@ -1,5 +1,31 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-04 · RANK-01 migration uzakta, bayrak varsayılan açık
+
+- Uzak proje `vocalart-koro`: `supabase migration list` yalnız
+  `20261204120000_rankings.sql` bekliyordu; `supabase db push --dry-run`
+  yalnız onu listeledi; `supabase db push` "Applying migration
+  20261204120000_rankings.sql... Finished". Uzak listede var.
+  `supabase config push` çalıştırılmadı (auth ayarlarına dokunulmadı).
+- Anon duman testi (publishable anahtar, PostgREST): `rank_me`,
+  `rank_friend_list`, `rank_leave`, `rank_board`, `_rank_ready` → 42501
+  "permission denied for function"; `rank_profiles`, `rank_scores`,
+  `rank_weeks`, `rank_friends` → 42501. İlk denemede parametresiz
+  fonksiyonlara `{"b":…}` gönderildiği için PGRST202 alındı; `{}` ile
+  tekrarında hepsi 42501 — deploy hatası değil, test hatasıydı.
+- `lib/application/ranking/ranking_backend.dart`:
+  `bool.fromEnvironment('RANKINGS_SERVER', defaultValue: true)`; yorum
+  güncellendi. `trainer_app.dart` kapısı aynı: backend yalnız
+  `widget.store == null && OnlineConfig.enabled && rankingsServerEnabled`.
+- `test/trainer/ranking_screens_test.dart`: bayrağın varsayılan açık
+  olduğu ayrı test; "backend yok" widget testi artık bayrağa değil
+  backend'siz denetleyiciye bakıyor.
+- `dart tool/quality_check.dart`: format, analyze, 2591 test geçti,
+  10 atlandı.
+- Doğrulanmayan: pgTAP (yerelde Postgres/Supabase yok), giriş yapmış
+  hesapla uçtan uca RPC akışı, cihaz. IPA üretilmedi/yüklenmedi; commit
+  yok, push yok.
+
 ## 2026-12-04 · RANK-01 sıralama, günün meydan okuması, arkadaşlar
 
 - `ListenChoiceController`: `answerMs` (soru başına) ve

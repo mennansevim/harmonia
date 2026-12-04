@@ -1,11 +1,15 @@
 import '../../domain/ranking/ranked_attempt.dart';
 
 /// The shared boards need the `rank_*` functions on the server
-/// (supabase/migrations/20261204120000_rankings.sql). Until that migration
-/// is applied (a separate, approved step) builds leave this off, so a
-/// configured server without it never shows a join button that cannot
-/// work: `--dart-define=RANKINGS_SERVER=true` turns it on.
-const rankingsServerEnabled = bool.fromEnvironment('RANKINGS_SERVER');
+/// (supabase/migrations/20261204120000_rankings.sql, applied to the remote
+/// project on 2026-12-04). Builds have them on; a build pointed at a server
+/// without that migration turns them off with
+/// `--dart-define=RANKINGS_SERVER=false`, so it never shows a join button
+/// that cannot work. With no server configured the boards stay off anyway.
+const rankingsServerEnabled = bool.fromEnvironment(
+  'RANKINGS_SERVER',
+  defaultValue: true,
+);
 
 /// The learner's public face on the boards: a nickname they chose and a
 /// code friends add them with. Nothing else about them is shown.
