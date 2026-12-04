@@ -21,6 +21,9 @@ import 'package:resonia/domain/perception/step_size.dart';
 import 'package:resonia/trainer/domain/curriculum.dart';
 import 'package:resonia/trainer/domain/learning_package.dart';
 import 'package:resonia/trainer/domain/pro_plan.dart';
+import 'package:resonia/trainer/domain/step_review.dart';
+import 'package:resonia/domain/ranking/daily_challenge.dart';
+import 'package:resonia/trainer/ranking/daily_challenge_view.dart';
 import 'package:resonia/trainer/domain/trainers.dart';
 import 'package:resonia/trainer/home/daily_route.dart';
 import 'package:resonia/trainer/home/home_shell.dart';
@@ -285,6 +288,32 @@ void _masterTwo(TrainerStore s, PackageLevel level) {
 void _practiceAll(TrainerStore s, PackageLevel level) {
   for (final step in level.practice) {
     s.recordPackagePractice(musicIntro, step, _resultFor(step.task!));
+  }
+}
+
+/// [levels] learned, finished and passed nine days before the store's
+/// 2026-10-29: their consolidation re-checks are due.
+void _passEarly(TrainerStore s, Iterable<PackageLevel> levels) {
+  for (final l in levels) {
+    final ledger = s.ledgerOf(packageOfLevel(l).id);
+    for (final step in l.required) {
+      for (final day in ['2026-10-19', '2026-10-20']) {
+        ledger.addPractice(
+          step.id,
+          attemptId: 'early-${step.id}-$day',
+          day: day,
+          clean: true,
+        );
+      }
+    }
+    ledger.addCheck(
+      l.check.id,
+      attemptIds: [
+        for (final p in l.check.parts) 'early-${l.id}-${p.reviewStepId}',
+      ],
+      day: '2026-10-20',
+      partsPassed: [for (final _ in l.check.parts) true],
+    );
   }
 }
 
@@ -600,10 +629,15 @@ void main() {
         for (final l in programmeLevels) {
           _check(s, l);
         }
-        final c = s.packageCursor!;
+        // The ladder is finished; today's cursor offers the day's review
+        // rounds (spaced review, 2026-12-05).
+        final c = programmeCursor(s.ledgerOf);
         expect(c.finished, isTrue);
         expect(c.step, isNull);
         expect(c.level.number, 17);
+        final today = s.packageCursor!;
+        expect(today.programmeDone, isTrue);
+        expect(today.spaced, SpacedKind.weakest);
       },
     );
 
@@ -613,7 +647,7 @@ void main() {
       // pilot chosen by hand) stays at the top, not back at Seviye 1.
       final top = programmeLevels.last;
       _check(s, top);
-      final c = s.packageCursor!;
+      final c = programmeCursor(s.ledgerOf);
       expect(c.finished, isTrue);
       expect(c.level.number, 17);
     });
@@ -732,6 +766,280 @@ void main() {
         isTrue,
       );
       expect(ProPlan.isLocked(ProFeature.chordEcho, gate: false), isFalse);
+    });
+  });
+
+  group('spaced review in the store (2026-12-05)', () {
+    /// S1 learned, finished and passed in September, consolidated a week
+    /// later: its steps are due on the store's 2026-10-29.
+    void firmS1(TrainerStore s) {
+      final s1 = programmeLevels.first;
+      final ledger = s.ledgerOf(musicIntroId);
+      for (final step in s1.required) {
+        for (final day in ['2026-09-01', '2026-09-02']) {
+          ledger.addPractice(
+            step.id,
+            attemptId: 'old-${step.id}-$day',
+            day: day,
+            clean: true,
+          );
+        }
+      }
+      ledger.addCheck(
+        s1.check.id,
+        attemptIds: ['c1', 'c2'],
+        day: '2026-09-02',
+        partsPassed: [true, true],
+      );
+      ledger.addCheck(
+        consolidationOf(s1).id,
+        attemptIds: ['f1', 'f2'],
+        day: '2026-09-09',
+        partsPassed: [true, true],
+      );
+    }
+
+    test('a due review comes before new work once a day, is recorded and '
+        'read back', () async {
+      final persistence = MemoryTrainerPersistence(_beginner());
+      final store = TrainerStore(
+        persistence,
+        clock: () => DateTime(2026, 10, 29, 9),
+      );
+      await store.load();
+      firmS1(store);
+      final c = store.packageCursor!;
+      expect(c.spaced, SpacedKind.due);
+      expect(c.step, programmeLevels.first.required.first);
+      expect(
+        store.recordPackagePractice(
+          musicIntro,
+          c.step!,
+          _resultFor(c.step!.task!),
+        ),
+        isTrue,
+      );
+      final st = store.stepReviews.states[c.step!.id]!;
+      expect((st.box, st.due, st.lastClean), (1, '2026-11-28', '2026-10-29'));
+      expect(store.stepReviews.doneOn('2026-10-29'), 1);
+      final after = store.packageCursor!;
+      expect(after.spaced, isNull, reason: 'one review a day');
+      expect(after.level, programmeLevels[1]);
+      await store.flush();
+      final again = TrainerStore(
+        MemoryTrainerPersistence(persistence.document),
+        clock: () => DateTime(2026, 10, 29, 9),
+      );
+      await again.load();
+      expect(again.stepReviews.states[c.step!.id]!.due, '2026-11-28');
+      expect(again.stepReviews.doneOn('2026-10-29'), 1);
+      expect(
+        levelStars(
+          programmeLevels.first,
+          again.ledgerOf(musicIntroId),
+          again.stepReviews,
+        ),
+        2,
+      );
+    });
+
+    test(
+      'on a review day the lesson is the review plus one new round',
+      () async {
+        final store = await _store();
+        firmS1(store);
+        expect(store.packageDoneToday, isFalse);
+        final review = store.packageCursor!.step!;
+        store.recordPackagePractice(
+          musicIntro,
+          review,
+          _resultFor(review.task!),
+        );
+        expect(
+          store.packageDoneToday,
+          isFalse,
+          reason: 'a review never takes the place of new work',
+        );
+        final fresh = store.packageCursor!;
+        expect(fresh.spaced, isNull);
+        expect(fresh.level, programmeLevels[1]);
+        store.recordPackagePractice(
+          fresh.package,
+          fresh.step!,
+          _resultFor(fresh.step!.task!),
+        );
+        expect(store.packageDoneToday, isTrue);
+      },
+    );
+
+    test('after the programme the lesson is three review rounds', () async {
+      final store = await _store();
+      for (final l in programmeLevels) {
+        final ledger = store.ledgerOf(packageOfLevel(l).id);
+        for (final step in l.required) {
+          for (final day in ['2026-09-01', '2026-09-02']) {
+            ledger.addPractice(
+              step.id,
+              attemptId: 'old-${step.id}-$day',
+              day: day,
+              clean: true,
+            );
+          }
+        }
+        for (final (id, day) in [
+          (l.check.id, '2026-09-02'),
+          (consolidationOf(l).id, '2026-10-20'),
+        ]) {
+          ledger.addCheck(
+            id,
+            attemptIds: [
+              for (final p in l.check.parts) '$id-${p.reviewStepId}',
+            ],
+            day: day,
+            partsPassed: [for (final _ in l.check.parts) true],
+          );
+        }
+      }
+      // Consolidated nine days ago: nothing due yet, the weakest fill in.
+      for (var i = 0; i < spacedPerDayAfterProgramme; i++) {
+        final c = store.packageCursor!;
+        expect(c.programmeDone, isTrue);
+        expect(c.spaced, SpacedKind.weakest);
+        expect(store.packageDoneToday, isFalse);
+        expect(
+          store.recordPackagePractice(
+            c.package,
+            c.step!,
+            _resultFor(c.step!.task!),
+          ),
+          isTrue,
+        );
+      }
+      expect(store.packageCursor!.finished, isTrue);
+      expect(store.packageDoneToday, isTrue);
+      expect(
+        store.stepReviews.doneOn('2026-10-29'),
+        spacedPerDayAfterProgramme,
+      );
+      final stars = programmeStars(store.ledgerOf, store.stepReviews);
+      expect(stars.earned, programmeLevels.length * 2);
+    });
+
+    test(
+      'a re-check day keeps the ladder level for the challenge tier',
+      () async {
+        final store = await _store();
+        _passEarly(store, programmeLevels.take(5));
+        final today = store.packageCursor!;
+        expect(today.consolidation, isTrue);
+        expect(today.level.number, 1);
+        expect(programmeCursor(store.ledgerOf).level.number, 6);
+        expect(challengeTierOf(store), ChallengeTier.middle);
+      },
+    );
+
+    /// Plays up to [rounds] rounds of today's cursor (fewer once nothing is
+    /// left) and returns the lesson tick after each one.
+    List<bool> playDay(TrainerStore store, int rounds) {
+      final ticks = <bool>[];
+      for (var i = 0; i < rounds; i++) {
+        final c = store.packageCursor!;
+        final step = c.step;
+        if (step == null) break;
+        if (step.isCheck) {
+          store.recordPackageCheck(c.package, step, [
+            for (final p in step.parts) _resultFor(p.task),
+          ]);
+        } else {
+          store.recordPackagePractice(c.package, step, _resultFor(step.task!));
+        }
+        ticks.add(store.packageDoneToday);
+      }
+      return ticks;
+    }
+
+    test('the lesson tick never goes back: two-day reviews, then the '
+        'review, then done', () async {
+      final store = await _store();
+      firmS1(store);
+      // Two S2 steps learned yesterday: their two-day reviews come first.
+      final s2 = programmeLevels[1];
+      for (final step in s2.required.take(2)) {
+        store
+            .ledgerOf(musicIntroId)
+            .addPractice(
+              step.id,
+              attemptId: 'y-${step.id}',
+              day: '2026-10-28',
+              clean: true,
+            );
+      }
+      expect(store.packageDoneToday, isFalse);
+      final ticks = playDay(store, 4);
+      expect(ticks, [false, false, true, true]);
+      expect(store.stepReviews.doneOn('2026-10-29'), 1);
+    });
+
+    test(
+      'the day the last level is passed counts, reviews may follow',
+      () async {
+        final store = await _store();
+        final last = programmeLevels.last;
+        for (final l in programmeLevels) {
+          final ledger = store.ledgerOf(packageOfLevel(l).id);
+          for (final step in l.required) {
+            for (final day in ['2026-09-01', '2026-09-02']) {
+              ledger.addPractice(
+                step.id,
+                attemptId: 'old-${step.id}-$day',
+                day: day,
+                clean: true,
+              );
+            }
+          }
+          if (l == last) continue;
+          for (final (id, day) in [
+            (l.check.id, '2026-09-02'),
+            (consolidationOf(l).id, '2026-09-09'),
+          ]) {
+            ledger.addCheck(
+              id,
+              attemptIds: [
+                for (final p in l.check.parts) '$id-${p.reviewStepId}',
+              ],
+              day: day,
+              partsPassed: [for (final _ in l.check.parts) true],
+            );
+          }
+        }
+        // A review is due first, then the S17 check, then today's other
+        // review rounds; the tick holds once set.
+        final ticks = playDay(store, 8);
+        expect(ticks, [false, true, true, true]);
+        expect(
+          store.ledgerOf(packageOfLevel(last).id).checkPassed(last.check.id),
+          isTrue,
+        );
+        expect(ticks.skipWhile((t) => !t).every((t) => t), isTrue);
+        expect(ticks.last, isTrue);
+        expect(
+          store.packageCursor!.programmeDone || store.packageCursor!.finished,
+          isTrue,
+        );
+      },
+    );
+
+    test('a missed review comes back the next day', () async {
+      final store = await _store();
+      firmS1(store);
+      final step = store.packageCursor!.step!;
+      store.recordPackagePractice(
+        musicIntro,
+        step,
+        _resultFor(step.task!, clean: false),
+      );
+      final st = store.stepReviews.states[step.id]!;
+      expect((st.box, st.relearn, st.due), (0, true, '2026-10-30'));
     });
   });
 
@@ -937,6 +1245,15 @@ void main() {
       for (final l in programmeLevels) {
         _check(store, l);
       }
+      // Today's three review rounds first (spaced review, 2026-12-05).
+      for (var i = 0; i < spacedPerDayAfterProgramme; i++) {
+        final c = store.packageCursor!;
+        store.recordPackagePractice(
+          c.package,
+          c.step!,
+          _resultFor(c.step!.task!),
+        );
+      }
       await tester.pumpWidget(app(store));
       await settle(tester);
 
@@ -971,6 +1288,88 @@ void main() {
         find.byKey(const Key('pkg_step_music-intro.l2.s5')),
         findsOneWidget,
       );
+    });
+
+    testWidgets('after the programme: today\'s review, the stars and the '
+        'challenge', (tester) async {
+      player = FakeClipPlayer();
+      final store = await _store();
+      for (final l in programmeLevels) {
+        _check(store, l);
+      }
+      await tester.pumpWidget(app(store));
+      await settle(tester);
+      await tapKey(tester, 'tab_1');
+      expect(find.textContaining('Günün tekrarı 1/3'), findsOneWidget);
+      expect(find.text('Bütün seviyeleri geçtin'), findsNothing);
+      // Passed, not consolidated yet: one star a level.
+      expect(find.textContaining('Yıldızlar 17/51'), findsOneWidget);
+      expect(find.byKey(const Key('pkg_daily_challenge')), findsOneWidget);
+      expect(find.byKey(const Key('pkg_know')), findsNothing);
+      // The last check was passed today: the day's lesson already counts.
+      expect(store.packageDoneToday, isTrue);
+    });
+
+    testWidgets('a due review leads the hero before new work, no shortcut '
+        'to the check', (tester) async {
+      player = FakeClipPlayer();
+      final store = await _store();
+      final s1 = programmeLevels.first;
+      final ledger = store.ledgerOf(musicIntroId);
+      for (final step in s1.required) {
+        for (final day in ['2026-09-01', '2026-09-02']) {
+          ledger.addPractice(
+            step.id,
+            attemptId: 'sep-${step.id}-$day',
+            day: day,
+            clean: true,
+          );
+        }
+      }
+      for (final (id, day) in [
+        (s1.check.id, '2026-09-02'),
+        (consolidationOf(s1).id, '2026-09-09'),
+      ]) {
+        ledger.addCheck(
+          id,
+          attemptIds: [for (final p in s1.check.parts) '$id-${p.reviewStepId}'],
+          day: day,
+          partsPassed: [true, true],
+        );
+      }
+      await tester.pumpWidget(app(store));
+      await settle(tester);
+      await tapKey(tester, 'tab_1');
+      expect(find.text('SEVİYE 1 · TEKRAR'), findsOneWidget);
+      expect(find.textContaining('Aralıklı tekrar'), findsOneWidget);
+      expect(find.byKey(const Key('pkg_know')), findsNothing);
+      expect(find.byKey(const Key('pkg_daily_challenge')), findsNothing);
+      // Two stars: passed and consolidated.
+      await tapKey(tester, 'pkg_path');
+      expect(find.byKey(const Key('pkg_stars_1')), findsOneWidget);
+      expect(
+        tester.widget<LevelStars>(find.byKey(const Key('pkg_stars_1'))).stars,
+        2,
+      );
+    });
+
+    testWidgets('a re-check day keeps the path on the ladder level', (
+      tester,
+    ) async {
+      player = FakeClipPlayer();
+      final store = await _store();
+      _passEarly(store, programmeLevels.take(5));
+      expect(store.packageCursor!.consolidation, isTrue);
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(app(store));
+      await settle(tester);
+      await tapKey(tester, 'tab_1');
+      final label = tester
+          .getSemantics(find.byKey(const Key('pkg_path')))
+          .label;
+      expect(label, contains('Seviye 6: Şu an'));
+      expect(label, isNot(contains('Seviye 6: Kilitli')));
+      handle.dispose();
     });
 
     testWidgets('PKG-02: after Müziğe Başlangıç the hero starts whole and '

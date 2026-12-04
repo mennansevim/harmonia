@@ -19,6 +19,7 @@ import '../../infrastructure/audio/click_track.dart';
 import '../../infrastructure/audio/just_audio_clip_player.dart';
 import '../app/scope.dart';
 import '../domain/learning_package.dart';
+import '../domain/step_review.dart';
 import '../domain/music.dart' show Scales;
 import '../domain/trainers.dart' show degreeLabel;
 import '../koro/koro_hub.dart';
@@ -991,12 +992,20 @@ class PackageLevelsScreen extends StatelessWidget {
     final checkOpen = levelCheckOpen(level, ledger);
     return [
       const SizedBox(height: 8),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: Tag(
-          levelStateWord(state),
-          color: state == LevelState.passed ? TC.green : TC.primary,
-        ),
+      Row(
+        children: [
+          Tag(
+            levelStateWord(state),
+            color: state == LevelState.passed ? TC.green : TC.primary,
+          ),
+          if (passed) ...[
+            const SizedBox(width: 10),
+            LevelStars(
+              key: Key('pkg_stars_${level.number}'),
+              stars: levelStars(level, ledger, store.stepReviews),
+            ),
+          ],
+        ],
       ),
       const SizedBox(height: 6),
       Semantics(
@@ -1111,6 +1120,79 @@ String nextLevelLine(PackageLevel level) {
   );
 }
 
+/// The hero line for a spaced review ([PackageCursor.spaced]).
+String spacedLine(PackageCursor cursor, TrainerStore store) {
+  final step = cursor.step!;
+  final st = store.stepReviews.states[step.id];
+  final box = st == null
+      ? 1
+      : st.relearn
+      ? st.box
+      : (st.box + 1).clamp(0, spacedIntervals.length - 1);
+  final next = spacedIntervals[box];
+  final round = store.stepReviews.doneOn(dayKey(store.now)) + 1;
+  final head = cursor.programmeDone
+      ? tr(
+          'Günün tekrarı $round/$spacedPerDayAfterProgramme · ',
+          "Today's review $round/$spacedPerDayAfterProgramme · ",
+        )
+      : '';
+  return head +
+      (cursor.spaced == SpacedKind.weakest
+          ? tr(
+              'Bugün sırası gelen tekrar yok; en çok zorlandığın '
+                  'adımlardan biri.',
+              'No review is due today; one of the steps you found '
+                  'hardest.',
+            )
+          : cursor.programmeDone
+          ? tr(
+              'Bu adımı önce bitirdin. Temiz yaparsan bir sonraki '
+                  'tekrarı $next gün sonra.',
+              'You finished this step before. Clean, and its next '
+                  'review is in $next days.',
+            )
+          : tr(
+              'Aralıklı tekrar: bu adımı önce bitirdin. Temiz yaparsan '
+                  'bir sonraki tekrarı $next gün sonra; ardından yeni '
+                  'çalışma.',
+              'Spaced review: you finished this step before. Clean, and '
+                  'its next review is in $next days; then new work.',
+            ));
+}
+
+/// "Yıldızlar 23/51 · ..." with what each star means.
+String starsLine(({int earned, int total}) s) => tr(
+  'Yıldızlar ${s.earned}/${s.total} · geçtin, pekiştirdin, '
+      '$starLateDays gün sonra da temiz.',
+  'Stars ${s.earned}/${s.total} · passed, consolidated, '
+      'still clean after $starLateDays days.',
+);
+
+/// A level's three stars ([levelStars]): passed, consolidated, still clean
+/// in a review a month later.
+class LevelStars extends StatelessWidget {
+  const LevelStars({super.key, required this.stars});
+  final int stars;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: tr('3 yıldızdan $stars', '$stars of 3 stars'),
+    excludeSemantics: true,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < 3; i++)
+          Icon(
+            i < stars ? Ic.starFilled : Ic.star,
+            size: 16,
+            color: i < stars ? TC.sun : TC.muted,
+          ),
+      ],
+    ),
+  );
+}
+
 /// The end of the built ladder: every open level passed, the next one
 /// still being made. Honest: never "complete" while levels are planned.
 class PackageCompleteScreen extends StatelessWidget {
@@ -1153,6 +1235,15 @@ class PackageCompleteScreen extends StatelessWidget {
                     style: TT.body,
                     textAlign: TextAlign.center,
                   ),
+                  const SizedBox(height: 12),
+                  Text(
+                    starsLine(
+                      programmeStars(store.ledgerOf, store.stepReviews),
+                    ),
+                    key: const Key('pkg_stars_total'),
+                    style: TT.small,
+                    textAlign: TextAlign.center,
+                  ),
                   const SizedBox(height: 16),
                   for (final l in levels)
                     Padding(
@@ -1177,6 +1268,14 @@ class PackageCompleteScreen extends StatelessWidget {
                               style: TT.body,
                             ),
                           ),
+                          if (passed(l))
+                            LevelStars(
+                              stars: levelStars(
+                                l,
+                                store.ledgerOf(packageOfLevel(l).id),
+                                store.stepReviews,
+                              ),
+                            ),
                         ],
                       ),
                     ),
@@ -1231,12 +1330,16 @@ class PackageHero extends StatelessWidget {
     void openLevels() => Navigator.of(context).push<void>(
       MaterialPageRoute(builder: (_) => const PackageLevelsScreen()),
     );
+    // Every level passed: today's review rounds, then the challenge.
+    final over = cursor.finished || cursor.programmeDone;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AppCard(
+          // Where the learner is on the ladder: today's step may be a
+          // re-check or a review of an earlier level.
           child: LevelPath(
-            cursor: cursor,
+            cursor: programmeCursor(store.ledgerOf),
             ledgerOf: store.ledgerOf,
             onTap: openLevels,
           ),
@@ -1253,6 +1356,11 @@ class PackageHero extends StatelessWidget {
                       ? tr(
                           'Seviye ${level.number} geçildi',
                           'Level ${level.number} passed',
+                        )
+                      : cursor.spaced != null
+                      ? tr(
+                          'Seviye ${level.number} · tekrar',
+                          'Level ${level.number} · review',
                         )
                       : tr(
                           'Seviye ${level.number} · ${level.title}',
@@ -1276,11 +1384,12 @@ class PackageHero extends StatelessWidget {
                 cursor.finished
                     ? (programmeComplete
                           ? tr(
-                              'Programı bitirdin. Her gün yeni bir meydan '
-                                  'okuma var; istediğin çalışmayı da tekrar '
-                                  'edebilirsin.',
-                              'You finished the programme. A new challenge '
-                                  'comes every day; review any step too.',
+                              'Programı bitirdin; bugünkü tekrarların tamam. '
+                                  'Yarın yeni tekrarlar gelir; günün meydan '
+                                  'okuması her gün yeni.',
+                              'You finished the programme; today\'s reviews '
+                                  'are done. New ones come tomorrow, and a new '
+                                  'challenge every day.',
                             )
                           : tr(
                               'Açık seviyelerin hepsini geçtin. O gelene '
@@ -1288,6 +1397,8 @@ class PackageHero extends StatelessWidget {
                               'You passed every open level. Until it '
                                   'arrives, review any step you like.',
                             ))
+                    : cursor.spaced != null
+                    ? spacedLine(cursor, store)
                     : cursor.consolidation
                     ? tr(
                         'Bu seviyeyi geçeli $consolidationDays gün oldu. '
@@ -1320,6 +1431,14 @@ class PackageHero extends StatelessWidget {
                   height: 1.4,
                 ),
               ),
+              if (over) ...[
+                const SizedBox(height: 6),
+                Text(
+                  starsLine(programmeStars(store.ledgerOf, store.stepReviews)),
+                  key: const Key('pkg_hero_stars'),
+                  style: TextStyle(color: TC.heroMuted, fontSize: 13),
+                ),
+              ],
               const SizedBox(height: 14),
               BigButton(
                 key: const Key('pkg_continue'),
@@ -1332,7 +1451,7 @@ class PackageHero extends StatelessWidget {
                     : openPackageStep(context, package, step!),
               ),
               // After the last level something new still comes every day.
-              if (cursor.finished) ...[
+              if (over) ...[
                 const SizedBox(height: 10),
                 BigButton(
                   key: const Key('pkg_daily_challenge'),
@@ -1347,7 +1466,8 @@ class PackageHero extends StatelessWidget {
               if (!cursor.finished &&
                   cursor.checkOpen &&
                   step?.isCheck != true &&
-                  !cursor.dueReview)
+                  !cursor.dueReview &&
+                  cursor.spaced == null)
                 Align(
                   alignment: Alignment.center,
                   child: TextButton(

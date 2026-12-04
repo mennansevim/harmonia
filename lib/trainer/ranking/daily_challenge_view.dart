@@ -4,6 +4,7 @@ import '../../domain/lang.dart';
 import '../../domain/ranking/daily_challenge.dart';
 import '../../domain/ranking/seeded_random.dart';
 import '../app/scope.dart';
+import '../domain/learning_package.dart';
 import '../learn/package_flow.dart';
 import '../state/trainer_store.dart';
 import '../ui/kit.dart';
@@ -12,8 +13,13 @@ import 'ranking_scope.dart';
 
 /// The learner's tier: from the level they are on (the last one once the
 /// programme is done); a learner without a package starts at the first.
-ChallengeTier challengeTierOf(TrainerStore store) =>
-    ChallengeTierInfo.forLevel(store.packageCursor?.level.number ?? 1);
+/// The ladder, not today's step: a consolidation re-check or a review of an
+/// earlier level never lowers it.
+ChallengeTier challengeTierOf(TrainerStore store) => ChallengeTierInfo.forLevel(
+  store.packageCursor == null
+      ? 1
+      : programmeCursor(store.ledgerOf).level.number,
+);
 
 String challengeTierName(ChallengeTier t) => switch (t) {
   ChallengeTier.beginner => tr('Başlangıç', 'Beginner'),

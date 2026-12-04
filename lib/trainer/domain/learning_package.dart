@@ -10,6 +10,7 @@ import '../../domain/perception/rhythm_dictation.dart';
 import '../../domain/perception/scale_choice.dart';
 import '../../domain/perception/scale_degree.dart';
 import '../../domain/perception/step_size.dart';
+import 'step_review.dart';
 
 /// PKG-01 levelled learning packages. A package is a short programme of
 /// levels; each level has a few practice steps and one level check. Every
@@ -363,9 +364,17 @@ LearningPackage packageOfLevel(PackageLevel level) =>
 /// Where the learner stands on the whole ladder. Never goes back: the
 /// current level is the one after the highest passed level check, in
 /// whichever package it lies. Ledgers stay per package (ids unchanged).
+///
+/// With [reviews] and [today], a due spaced review of a finished step
+/// ([StepReviews]) comes before new work: at most [spacedPerDayInProgramme]
+/// a day while levels are open, after consolidation re-checks, failed-check
+/// reviews and two-day reviews; once every level is passed, today's
+/// [spacedPerDayAfterProgramme] review rounds (the weakest step when none
+/// is due).
 PackageCursor programmeCursor(
   PackageLedger Function(String) ledgerOf, {
   String? today,
+  StepReviews? reviews,
 }) {
   if (today != null) {
     // A due consolidation re-check in any package comes first.
@@ -384,7 +393,7 @@ PackageCursor programmeCursor(
   final package = next < levels.length
       ? packageOfLevel(levels[next])
       : learningPackages.last;
-  return PackageCursor.of(
+  final base = PackageCursor.of(
     package,
     ledgerOf(package.id),
     today: today,
@@ -392,6 +401,8 @@ PackageCursor programmeCursor(
         ? package.levels.indexWhere((l) => l.id == levels[next].id)
         : package.levels.length,
   );
+  if (today == null || reviews == null) return base;
+  return PackageCursor._spacedOn(base, ledgerOf, today, reviews) ?? base;
 }
 
 /// Whole days from day key [from] to day key [to] (yyyy-mm-dd).
@@ -1644,8 +1655,24 @@ class PackageLedger {
         imported: imported,
       ),
     );
-    if (list.length > maxMarksPerStep) list.removeAt(0);
+    if (list.length > maxMarksPerStep) _trim(list);
     return true;
+  }
+
+  /// Drops the oldest mark that is not the first clean mark of one of the
+  /// step's first two clean days, so many later misses never undo
+  /// "learned" or "finished" (two-day rule).
+  static void _trim(List<PracticeMark> list) {
+    final keep = <PracticeMark>{};
+    final days = <String>{};
+    for (final m in list) {
+      if (!m.clean || days.contains(m.day)) continue;
+      days.add(m.day);
+      keep.add(m);
+      if (days.length == 2) break;
+    }
+    final i = list.indexWhere((m) => !keep.contains(m));
+    list.removeAt(i < 0 ? 0 : i);
   }
 
   /// Records a check attempt; false when any of its attempts was known.
@@ -1712,6 +1739,15 @@ class PackageLedger {
   bool checkPassed(String stepId) =>
       (checks[stepId] ?? const []).any((c) => c.passed);
   CheckMark? lastCheck(String stepId) => checks[stepId]?.lastOrNull;
+
+  /// Rounds finished in the package on [day]: practice attempts (not
+  /// imported) and level checks.
+  int roundsOn(String day) =>
+      practice.values.fold(
+        0,
+        (n, l) => n + l.where((m) => !m.imported && m.day == day).length,
+      ) +
+      checks.values.fold(0, (n, l) => n + l.where((m) => m.day == day).length);
 
   /// Whether anything was finished in the package on [day].
   bool activeOn(String day) =>
@@ -1795,7 +1831,51 @@ class PackageCursor {
     this.dueReview = false,
     this.checkOpen = true,
     this.checkWaiting = false,
+    this.spaced,
+    this.programmeDone = false,
   });
+
+  /// [base] with a spaced review in its place when one is to be offered
+  /// today ([programmeCursor]); null otherwise.
+  static PackageCursor? _spacedOn(
+    PackageCursor base,
+    PackageLedger Function(String) ledgerOf,
+    String today,
+    StepReviews reviews,
+  ) {
+    final done = base.finished;
+    // Never before a failed check's review or a two-day review.
+    if (!done && (base.review != null || base.dueReview)) return null;
+    final limit = done ? spacedPerDayAfterProgramme : spacedPerDayInProgramme;
+    if (reviews.doneOn(today) >= limit) return null;
+    var kind = SpacedKind.due;
+    var step = nextSpacedStep(ledgerOf, today, reviews);
+    if (step == null && done) {
+      step = weakestStep(ledgerOf, today);
+      kind = SpacedKind.weakest;
+    }
+    if (step == null) return null;
+    final package = learningPackages.firstWhere(
+      (p) => p.stepById(step!.id) != null,
+    );
+    final ledger = ledgerOf(package.id);
+    final unlocked = <String>{};
+    for (final level in package.levels) {
+      unlocked.add(level.id);
+      if (!ledger.checkPassed(level.check.id)) break;
+    }
+    return PackageCursor._(
+      package: package,
+      level: package.levelOf(step.id),
+      step: step,
+      review: null,
+      failedParts: const [],
+      finished: false,
+      unlocked: unlocked,
+      spaced: kind,
+      programmeDone: done,
+    );
+  }
 
   /// Pure: the package's state for [ledger].
   ///
@@ -1975,6 +2055,13 @@ class PackageCursor {
 
   /// [step] is a passed level's consolidation re-check.
   bool get consolidation => step?.isConsolidation ?? false;
+
+  /// Set when [step] is a spaced review of a finished step.
+  final SpacedKind? spaced;
+
+  /// Every level check is passed and [step] is one of today's review
+  /// rounds ([finished] says the same once they are done).
+  final bool programmeDone;
 
   bool isUnlocked(PackageLevel l) => unlocked.contains(l.id);
 

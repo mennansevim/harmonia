@@ -8,6 +8,7 @@ import '../../app/theme/resonia_theme.dart';
 import '../app/scope.dart';
 import '../audio/ui_sounds.dart';
 import '../domain/daily_goals.dart';
+import '../domain/learning_package.dart';
 import '../domain/music.dart';
 import '../domain/placement.dart';
 import '../domain/trainers.dart';
@@ -1303,10 +1304,10 @@ class _ReadyState extends State<_Ready> {
           Ic.flag,
           tr('Ders', 'Lesson'),
           tr(
-            'Seviye ${store.packageCursor!.level.number} · '
-                '${store.packageCursor!.level.title}',
-            'Level ${store.packageCursor!.level.number} · '
-                '${store.packageCursor!.level.title}',
+            'Seviye ${programmeCursor(store.ledgerOf).level.number} · '
+                '${programmeCursor(store.ledgerOf).level.title}',
+            'Level ${programmeCursor(store.ledgerOf).level.number} · '
+                '${programmeCursor(store.ledgerOf).level.title}',
           ),
         )
       else if (trainer != null)

@@ -1,5 +1,73 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-05 · Kalıcı tekrar ve seviye yıldızları
+
+- Önce simülasyon (geçici klasörde, repoda değil). 4 profil × 300 sentetik
+  öğrenci; ilerleme gerçek `PackageLedger` ve `programmeCursor` ile.
+  Bulgu: program bitince günlük iş ~4 dk'ya iniyordu (yalnız meydan
+  okuma). Kullanıcı "kalıcı tekrar + yıldız" ve "program sürerken de, günde
+  en çok 1" seçeneklerini seçti.
+- Simülasyon ikinci bir sorun gösterdi. Tekrar günün tek dersi
+  sayıldığında, günde 1 tur yapan öğrenci 640 günde bitiremiyordu (S12'ye
+  192 yerine 344. gün). "Tekrar + 1 yeni tur" ile 310 gün (tekrarsız 308,
+  80 koşu). Kullanıcı bunu seçti. Mağazadaki son kural (aşağıda, geri
+  dönmeyen işaret) ile yeniden koşu: 277 gün, 150 koşu.
+  Simülasyon defteri: bitiş günü yeni durma kuralında yazılmıyordu
+  (bitirmemiş görünüyordu); düzeltildi.
+- `lib/trainer/domain/step_review.dart` (yeni):
+  - Sabitler: `spacedIntervals` [14, 30, 60, 120], `spacedPerDayInProgramme`
+    1, `spacedPerDayAfterProgramme` 3, `starLateDays` 30, `fillRestDays` 3,
+    `weakWindow` 6.
+  - `StepReviewState`: box, due, relearn, lastReview, lastClean, lapses.
+  - `StepReviews`: `record`, `doneOn`, JSON.
+  - Yardımcılar: `spacedEntryDay`, `nextSpacedStep`, `weakestStep`,
+    `levelStars`, `programmeStars`, `addDays`.
+- `learning_package.dart`:
+  - `programmeCursor(..., reviews:)` isteğe bağlı; verilmezse imleç eskisi
+    gibi.
+  - `PackageCursor.spaced` (due/weakest) ve `programmeDone` eklendi.
+  - `PackageLedger.roundsOn` eklendi.
+  - 20 işaret kırpması (`_trim`): adımın ilk iki temiz gününün ilk temiz
+    işaretleri korunur.
+- `trainer_store.dart`:
+  - `stepReviews` alanı; `stepReviews` anahtarıyla kaydet/oku (yoksa boş);
+    sıfırlamada temizlenir.
+  - `packageCursor` tekrarları geçiriyor; `recordPackagePractice` turu
+    tekrar olarak işliyor.
+  - `packageDoneToday`, program sürerken: günün tekrarı bekliyorsa
+    (`nextSpacedStep`, imleç onu iki gün tekrarının arkasında gizlese
+    bile) tamam değil; yoksa "bugünkü tur sayısı > sayılan tekrar".
+  - Program bitince: günün 3 turu bitince ya da bugün bir kontrol (son
+    seviye veya pekiştirme) bitince tamam.
+  - İşaret gün içinde true'dan false'a dönmez; tur tur oynayan iki test
+    var.
+- `package_flow.dart`:
+  - Kart: "Seviye n · tekrar", `spacedLine` metni, "Günün tekrarı k/3".
+  - Program bitince yıldız satırı ve meydan okuma düğmesi; tekrar varken
+    "kontrole geç" kısayolu gizli.
+  - `LevelStars` Seviyeler listesinde ve program sonu ekranında.
+  - Kartın seviye yolu merdiven imlecini okuyor.
+- `home_shell.dart`: Bugün ders satırında "Tekrar: …", "aralıklı tekrar,
+  sonra yeni adım", "günün tekrarı k/3" ve "Bugünkü tekrar tamam".
+- `daily_challenge_view.dart` (`challengeTierOf`) ve `onboarding_flow.dart`
+  (ders satırı): merdiven seviyesi.
+- Testler:
+  - `test/trainer/step_review_test.dart`: takvim, sayaç, JSON, yıldızlar,
+    imleç sırası, program sonrası 3 tur, en zayıf adım dönüşü, 20 işaret
+    kırpması.
+  - `learning_package_test.dart`: kayıt/geri okuma, tekrar + 1 yeni tur,
+    program sonrası 3 tur, kart ekranları; pekiştirme günü yol ve kademe
+    regresyonu (eski kodda kırıldığı doğrulandı). Merdiveni okuyan 3 eski
+    test `programmeCursor(ledgerOf)`'a geçirildi; uçtaki ekran testi önce
+    günün 3 turunu yapıyor.
+- `dart tool/quality_check.dart`: format, analyze, 2615 test geçti,
+  10 atlandı.
+- Sınırlar:
+  - Cihaz denemesi yok; süreler sentetik.
+  - Aralıklar ve tur sayısı taslak.
+  - Hatırlatma metni değişmedi.
+- Commit yok, push yok.
+
 ## 2026-12-04 · RANK-01 migration uzakta, bayrak varsayılan açık
 
 - Uzak proje `vocalart-koro`: `supabase migration list` yalnız

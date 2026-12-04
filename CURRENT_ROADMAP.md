@@ -1,5 +1,46 @@
 # Resonia — Current Roadmap
 
+**2026-12-05 — Kalıcı tekrar ve seviye yıldızları (program sonrası içerik):**
+Kullanıcı kararı (2026-12-05). Pekiştirmesi geçilen seviyenin zorunlu
+adımları aralıklı tekrara girer: 14 → 30 → 60 → 120 gün. Temiz tekrar bir
+sonraki aralığa geçirir; kaçırılan tekrar bir aralık geri düşer ve ertesi
+gün yeniden gelir, oradan temiz yapılınca aralık yükselmez. Program
+sürerken günde en çok 1 tekrar sunulur. Sıra: pekiştirme, kontrol sonrası
+tekrar ve iki gün tekrarı önce gelir, yeni işten önce tekrar. Tekrar
+günlerinde Bugün dersi "tekrar + 1 yeni tur" olunca tamam sayılır; tekrar
+yeni işin yerini almaz (ikinci karar). Bugün'deki "tamam" işareti gün
+içinde geri dönmez: son seviyenin ya da bitiş sonrası pekiştirmenin
+kontrolü o günün dersi sayılır. Program bitince Bugün dersi
+"Günün tekrarı" olur: 3 tur. Sırası gelen tekrar yoksa en zayıf adım
+gelir (son 6 turdaki kaçırma oranı); son 3 günde çalışılan adım sona
+bırakılır. Günün meydan okuması aynen kalır.
+Seviye başına 3 yıldız: geçti, pekiştirdi, geçişten en az 30 gün sonra
+tekrarda tüm adımlar temiz. Yıldız düşmez. Yıldızlar Seviyeler listesinde,
+program sonu ekranında ve kartta görünür.
+Düzeltmeler: Egzersizler'deki seviye yolu ve meydan okuma kademesi artık
+öğrencinin merdivendeki seviyesini okuyor. Önceden pekiştirme günü üst
+seviyeler "kilitli" görünüyor, kademe düşüyordu; regresyon testi var.
+Kayıt defterindeki adım başına 20 işaret sınırı artık "öğrenildi/bitti"
+işaretlerini silmiyor.
+Sentetik simülasyon (gerçek kullanıcı verisi değil; gerçek merdiven
+kuralları, varsayımsal doğruluk modeli; kanıt değil):
+- Program bitişi, düzenli 15 dk öğrenci: 64 → 71 gün.
+- Program bitişi, dağınık 10 dk öğrenci: 150 → 178 gün.
+- Program bitişi, günde 1 tur yapan öğrenci: 308 → 277 gün (150 koşu;
+  tekrar günlerinde 2+ tur yapıyor, günde ort. 7,0 → 8,4 dk).
+- Bitiş sonrası günlük süre ~4 dk'dan ~11,7 dk'ya çıkıyor.
+Ölçüt, tolerans ve seviye geçiş kuralları değişmedi. Tekrar seviye, adım
+veya kontrolü asla geri almıyor.
+Kalite kontrolü: 2615 test geçti, 10 atlandı.
+Mevcut kayıtlarda pekiştirmesi geçilmiş seviyelerin adımları ilk gün
+hemen "sırası gelmiş" olur (birikmiş tekrar: program sürerken günde 1,
+bitince günde 3 eriyerek gider).
+**Açık:**
+- Cihazda deneme ve gerçek öğrenciyle süre ölçümü yok.
+- Aralıklar (14/30/60/120) ve 3 tur taslak; eğitmen ve pilot görmedi.
+- Bildirim/hatırlatma metni "tekrarın var" demiyor.
+- Simülasyonda unutma modellenmedi.
+
 **2026-12-04 — RANK-01 sunucusu canlıda, bayrak açık:** Kullanıcı izniyle
 `supabase/migrations/20261204120000_rankings.sql` uzak projeye
 (`vocalart-koro`, Mumbai) uygulandı: kuru koşu yalnız bu dosyayı
