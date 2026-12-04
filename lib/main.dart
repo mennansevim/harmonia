@@ -5,6 +5,7 @@ import 'app/error_handling.dart';
 import 'application/error_log.dart';
 import 'choir/online/online_choir_controller.dart';
 import 'infrastructure/crash/crash_reporting.dart';
+import 'infrastructure/purchases/revenuecat_observer.dart';
 import 'trainer/app/trainer_app.dart';
 import 'trainer/ui/thinking_orb.dart';
 
@@ -22,6 +23,11 @@ Future<void> main() async {
         await Supabase.initialize(
           url: OnlineConfig.url,
           publishableKey: OnlineConfig.key,
+        );
+        final auth = Supabase.instance.client.auth;
+        await RevenueCatObserver.start(
+          currentUserId: auth.currentUser?.id,
+          userChanges: auth.onAuthStateChange.map((s) => s.session?.user.id),
         );
       } catch (error, stack) {
         // Without this the exception ended main() before runApp and the app

@@ -40,6 +40,7 @@ import 'package:in_app_purchase_storekit/store_kit_2_wrappers.dart'
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../domain/account_consent.dart' show kParentalConsentRequired;
+import 'revenuecat_observer.dart';
 
 /// App Store Connect subscription products (group "Vocalart Premium").
 const String kAppStoreMonthlyProductId = 'premium_monthly';
@@ -695,7 +696,11 @@ class PurchaseService {
             final failure = proof == null
                 ? _reportVerifyFailure('transaction_id_missing')
                 : await _verifyOnce(proof, productId: p.productID);
-            if (failure == null) onPurchased();
+            if (failure == null) {
+              onPurchased();
+              // Analytics only; never affects entitlement.
+              if (answersBuy) RevenueCatObserver.recordPurchase(p.productID);
+            }
             if (failure == kParentalConsentRequired) {
               _onConsentRequired?.call();
             }
