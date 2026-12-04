@@ -1,5 +1,29 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-05 · 1.0.53 (53) TestFlight'a yüklendi (RevenueCat + birleşme)
+
+- RevenueCat commit'leri (37fb4ec, a0234cb) main'e cherry-pick edildi,
+  `pubspec.lock` (purchases_flutter 12.1.0), sürüm 1.0.53+53; ardından
+  kullanıcı talebiyle `feat/revenuecat-observer` (RANK-01, Seviye 6–17,
+  kalıcı tekrar) main'e birleşti: `151badf`.
+- `dart tool/quality_check.dart`: format/analyze temiz, 2609 test geçti +
+  10 skip. (Cherry-pick aşamasındaki ilk koşuda `range_result_share_test`
+  bir kez pumpAndSettle zaman aşımı verdi; bilinen kararsız test, tekrar
+  koşu temiz.)
+- IPA geçici worktree'de derlendi; dart define'lar (beta, Supabase URL /
+  publishable key) önceki `Generated.xcconfig`'ten geçici JSON'a, sonra
+  silindi. SPM RevenueCat'i ekledi (`Package.resolved` ikisi de).
+- `verify_ios_ipa.py` ilk koşuda RevenueCat manifest'i yüzünden durdu
+  (tracking domain anahtarı yok, PurchaseHistory topluyor). Kullanıcı kararıyla
+  manifest yalnız kendi paket yolunda birebir kabul edildi; test eklendi
+  (19 test geçti). Sonra doğrulama passed, 25 manifest.
+- `build/ios/ipa/Vocalart.ipa` 51050683 bayt, SHA-256
+  `fa933a37f8d74907592554cb80a5d1d75c279f48b1ed01f1b4ef7e9fb3bb6005`;
+  kopyası ana checkout `build/ios/ipa-1.0.53+53/`.
+- `xcodebuild -exportArchive` (`destination=upload`) 01:51'de "Upload
+  succeeded"; App Store Connect'te işleniyor.
+- Sınır: cihazda denenmedi; App Privacy etiketleri güncellenmedi; push yok.
+
 ## 2026-12-05 · Kalıcı tekrar ve seviye yıldızları
 
 - Önce simülasyon (geçici klasörde, repoda değil). 4 profil × 300 sentetik

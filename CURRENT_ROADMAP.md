@@ -1,5 +1,14 @@
 # Resonia — Current Roadmap
 
+**2026-12-05 — 1.0.53 (53) TestFlight'a yüklendi (RevenueCat gözlemci,
+RANK-01, Seviye 6–17, kalıcı tekrar):** Kaynak `151badf`
+(`feat/revenuecat-observer` main'e birleşti). RevenueCat yalnız gözlemci;
+yetki hâlâ Supabase. `verify_ios_ipa.py` RevenueCat manifest'ini (satın alma
+geçmişi, bağlı değil, tracking yok) kullanıcı kararıyla birebir kabul ediyor.
+**Açık:** App Store Connect App Privacy'ye satın alma geçmişi (RevenueCat
+kullanıcı kimliği = Supabase id olduğundan bağlı), işlenme sonrası cihaz
+denemesi, dış test incelemesi, Android RevenueCat (Play Console bekliyor).
+
 **2026-12-05 — Kalıcı tekrar ve seviye yıldızları (program sonrası içerik):**
 Kullanıcı kararı (2026-12-05). Pekiştirmesi geçilen seviyenin zorunlu
 adımları aralıklı tekrara girer: 14 → 30 → 60 → 120 gün. Temiz tekrar bir
