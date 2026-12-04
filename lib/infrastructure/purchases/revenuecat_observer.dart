@@ -92,7 +92,7 @@ class RevenueCatObserver {
 
   static Future<void> _sync() async {
     try {
-      await Purchases.syncPurchases();
+      await Purchases.syncPurchasesForResult();
     } catch (e) {
       debugPrint('RevenueCat sync failed: $e');
     }
@@ -108,7 +108,7 @@ class RevenueCatObserver {
         if (Platform.isIOS) {
           await Purchases.recordPurchase(productId);
         } else {
-          await Purchases.syncPurchases();
+          await Purchases.syncPurchasesForResult();
         }
       } catch (e) {
         debugPrint('RevenueCat recordPurchase failed: $e');
