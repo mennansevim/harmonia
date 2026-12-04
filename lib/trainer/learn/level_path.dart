@@ -56,7 +56,7 @@ class LevelPath extends StatelessWidget {
     final stops = <_StopData>[
       for (final l in levels)
         (number: l.number, state: levelStateOf(cursor, l, ledgerOf)),
-      (number: comingLevelNumber, state: null),
+      if (!programmeComplete) (number: comingLevelNumber, state: null),
     ];
     final current = levels.indexWhere((l) => l.id == cursor.level.id);
     final start = (current - 2).clamp(0, (stops.length - _window).clamp(0, 99));

@@ -4,6 +4,7 @@ import '../../domain/learning/measured_exercise.dart';
 import '../../domain/models/exercise_result.dart';
 import '../../domain/perception/melodic_contour.dart';
 import '../../domain/perception/melodic_dictation.dart';
+import '../../domain/perception/mixed_round.dart';
 import '../../domain/perception/pitch_comparison.dart';
 import '../../domain/perception/rhythm_dictation.dart';
 import '../../domain/perception/scale_choice.dart';
@@ -22,7 +23,7 @@ import '../../domain/perception/step_size.dart';
 /// educator-approved.
 
 /// What a step's exercise trains; a check part names the skill it measures.
-enum PackageSkill { direction, beat, interval, degree, scale, dictation }
+enum PackageSkill { direction, beat, interval, degree, scale, dictation, mixed }
 
 extension PackageSkillInfo on PackageSkill {
   String get title => switch (this) {
@@ -32,6 +33,7 @@ extension PackageSkillInfo on PackageSkill {
     PackageSkill.degree => tr('Derece', 'Scale degree'),
     PackageSkill.scale => tr('Dizi', 'Scale'),
     PackageSkill.dictation => tr('Dikte', 'Dictation'),
+    PackageSkill.mixed => tr('Karma tur', 'Mixed round'),
   };
 }
 
@@ -41,7 +43,7 @@ extension PackageSkillInfo on PackageSkill {
 /// [scaleDegree]: the degree after a melodic context ([scaleDegreeLevels]).
 /// [scaleChoice]: which scale was played ([scaleChoiceLevels]).
 /// [melodicDictation] / [rhythmDictation]: practice only, never a check
-/// part (D3).
+/// part (D3). [mixed]: interval, degree and scale in one round (S17).
 enum PackageTaskKind {
   pitchPair,
   contour,
@@ -51,6 +53,7 @@ enum PackageTaskKind {
   scaleChoice,
   melodicDictation,
   rhythmDictation,
+  mixed,
 }
 
 /// Task kinds a level check may never contain (D3).
@@ -74,6 +77,7 @@ class PackageTask {
     PackageTaskKind.scaleChoice => PackageSkill.scale,
     PackageTaskKind.melodicDictation ||
     PackageTaskKind.rhythmDictation => PackageSkill.dictation,
+    PackageTaskKind.mixed => PackageSkill.mixed,
   };
 
   /// The app's existing evaluation rule for this content (cohort and the
@@ -99,6 +103,7 @@ class PackageTask {
     PackageTaskKind.rhythmDictation => RhythmDictationMeasuredExercise(
       rhythmDictationLevel,
     ),
+    PackageTaskKind.mixed => MixedMeasuredExercise(mixedLevel),
   };
 
   StepSizeLevel get stepSizeLevel =>
@@ -111,6 +116,8 @@ class PackageTask {
       melodicDictationLevels.firstWhere((l) => l.exerciseId == exerciseId);
   RhythmDictationLevel get rhythmDictationLevel =>
       rhythmDictationLevels.firstWhere((l) => l.exerciseId == exerciseId);
+  MixedLevel get mixedLevel =>
+      mixedLevels.firstWhere((l) => l.exerciseId == exerciseId);
 
   RhythmPattern get rhythmPattern => [
     ...draftRhythmPatterns,
@@ -310,6 +317,44 @@ List<PackageLevel> get programmeLevels => [
 
 /// The number of the first level not built yet ("Seviye 4 hazırlanıyor").
 int get comingLevelNumber => programmeLevels.length + 1;
+
+/// Every level of the programme is built (the last package is not a
+/// pilot slice): after the last check nothing is "on the way".
+bool get programmeComplete => !learningPackages.last.moreLevelsLater;
+
+/// After the last open level: "Seviye 4 hazırlanıyor", or the end.
+String get comingLevelTitle => programmeComplete
+    ? tr('Bütün seviyeleri geçtin', 'You passed every level')
+    : tr(
+        'Seviye $comingLevelNumber hazırlanıyor',
+        'Level $comingLevelNumber is on the way',
+      );
+
+/// One short line for lists: "Seviye 4 · hazırlanıyor", or the end.
+String get comingLevelLine => programmeComplete
+    ? tr('Programın sonu', 'End of the programme')
+    : tr(
+        'Seviye $comingLevelNumber · hazırlanıyor',
+        'Level $comingLevelNumber · on the way',
+      );
+
+/// The paragraph after the last open level is passed.
+String get comingLevelParagraph => programmeComplete
+    ? tr(
+        'Programın ${programmeLevels.length} seviyesini de geçtin. Kayıtlı '
+            'akor çalışmaları, kayıtlar onaylanınca eklenecek. '
+            'Çalışmaların açık kalır, istediğini tekrar edebilirsin.',
+        'You passed all ${programmeLevels.length} levels of the programme. '
+            'Recorded chord steps join once the recordings are approved. '
+            'Every step stays open for review.',
+      )
+    : tr(
+        'Şimdilik açık olan tüm seviyeleri geçtin. Seviye '
+            '$comingLevelNumber hazırlanıyor; çalışmaların açık kalır, '
+            'istediğini tekrar edebilirsin.',
+        'You passed every level open for now. Level $comingLevelNumber '
+            'is on the way; every step stays open for review.',
+      );
 
 /// The package a programme level belongs to (packages are chapters).
 LearningPackage packageOfLevel(PackageLevel level) =>
@@ -747,9 +792,9 @@ LearningPackage _stepsLeaps(int first) {
 // and the level does not wait for them. Their step ids are kept free
 // (a level's missing "s3" is the chord step) so they can join later
 // without renumbering stored progress. No check part is a dictation, a
-// chord or a progression (D3, K2b). Seviye 16–17 need a timer and a mixed
-// round that are not built yet, so the ladder stops at Seviye 15 for now.
-// All content is a developer draft awaiting educator review.
+// chord or a progression (D3, K2b). Timed rounds give 15 s per item once
+// the sound ended; a timeout counts as wrong. All content is a developer
+// draft awaiting educator review.
 
 PackageStep _step(
   String id,
@@ -785,6 +830,7 @@ const _scale = PackageTaskKind.scaleChoice;
 const _mel = PackageTaskKind.melodicDictation;
 const _rd = PackageTaskKind.rhythmDictation;
 const _rhy = PackageTaskKind.rhythm;
+const _mix = PackageTaskKind.mixed;
 
 String _dictationTitle(int notes) =>
     tr('Ezgi diktesi: $notes nota', 'Melodic dictation: $notes notes');
@@ -1290,12 +1336,11 @@ LearningPackage _progressionsModes(int first) => LearningPackage(
   ],
 );
 
-/// P6 "Karma Prova": nothing new, everything mixed. Only Seviye 15 is
-/// built; 16–17 need the timer and the mixed round.
+/// P6 "Karma Prova": nothing new, everything mixed, then timed. The last
+/// package: after Seviye 17 the programme is complete.
 LearningPackage _mixedRehearsal(int first) => LearningPackage(
   id: mixedRehearsalId,
   title: tr('Karma Prova', 'Mixed Rehearsal'),
-  moreLevelsLater: true,
   levels: [
     PackageLevel(
       id: 'mixed-rehearsal.l1',
@@ -1349,6 +1394,127 @@ LearningPackage _mixedRehearsal(int first) => LearningPackage(
           [
             (_int, 'draft-interval-twelve-mixed', 'mixed-rehearsal.l1.s1'),
             (_rhy, 'ladder-rhythm-master-11', 'mixed-rehearsal.l1.s3'),
+          ],
+        ),
+      ],
+    ),
+    PackageLevel(
+      id: 'mixed-rehearsal.l2',
+      number: first + 1,
+      title: tr('Süreli', 'Against the clock'),
+      goal: tr(
+        'Dereceyi ve diziyi ses bittikten sonra 15 saniyede bul.',
+        'Name the degree and the scale within 15 seconds of the sound.',
+      ),
+      steps: [
+        _step(
+          'mixed-rehearsal.l2.s1',
+          tr('On derece, süreli', 'Ten degrees, timed'),
+          tr(
+            'Ses bittikten sonra her soruda 15 saniye.',
+            '15 seconds per item once the sound ends.',
+          ),
+          _deg,
+          'draft-degree-timed',
+        ),
+        _step(
+          'mixed-rehearsal.l2.s2',
+          tr('Dokuz dizi, süreli', 'Nine scales, timed'),
+          tr(
+            'Ses bittikten sonra her soruda 15 saniye.',
+            '15 seconds per item once the sound ends.',
+          ),
+          _scale,
+          'draft-scale-timed',
+        ),
+        // s3: recorded progressions, timed; closed until approved.
+        _step(
+          'mixed-rehearsal.l2.s4',
+          tr('Usta ritim: on üç vuruş', 'Master rhythm: thirteen beats'),
+          tr('Noktasız ve tek dinlemeyle.', 'No dots and a single listen.'),
+          _rhy,
+          'ladder-rhythm-master-13',
+        ),
+        _check(
+          'mixed-rehearsal.l2.check',
+          first + 1,
+          tr(
+            'İki bölüm: süreli derece, ardından süreli dizi.',
+            'Two parts: timed degrees, then timed scales.',
+          ),
+          [
+            (_deg, 'draft-degree-timed', 'mixed-rehearsal.l2.s1'),
+            (_scale, 'draft-scale-timed', 'mixed-rehearsal.l2.s2'),
+          ],
+        ),
+      ],
+    ),
+    PackageLevel(
+      id: 'mixed-rehearsal.l3',
+      number: first + 2,
+      title: tr('Karma işitme denemesi', 'Mixed hearing trial'),
+      goal: tr(
+        'Aralık, derece ve diziyi tek turda karışık tanı; önce süresiz, '
+            'sonra süreli.',
+        'Know intervals, degrees and scales mixed in one round; first '
+            'untimed, then timed.',
+      ),
+      steps: [
+        _step(
+          'mixed-rehearsal.l3.s1',
+          tr('Karma tur', 'Mixed round'),
+          tr(
+            'Aralık, derece ve dizi soruları karışık; süre yok.',
+            'Interval, degree and scale items mixed; no time limit.',
+          ),
+          _mix,
+          'draft-mixed',
+        ),
+        _step(
+          'mixed-rehearsal.l3.s2',
+          tr('Karma tur, süreli', 'Mixed round, timed'),
+          tr(
+            'Aynı tur; ses bittikten sonra her soruda 15 saniye.',
+            'The same round; 15 seconds per item once the sound ends.',
+          ),
+          _mix,
+          'draft-mixed-timed',
+        ),
+        _step(
+          'mixed-rehearsal.l3.s3',
+          tr('Usta ritim: on altı vuruş', 'Master rhythm: sixteen beats'),
+          tr(
+            'Merdivenin en uzun ritmi, tek dinlemeyle.',
+            'The longest rhythm of the ladder, one listen.',
+          ),
+          _rhy,
+          'ladder-rhythm-master-16',
+        ),
+        _step(
+          'mixed-rehearsal.l3.s4',
+          tr(
+            'Ezgi diktesi: 7 nota, iki dinleme',
+            'Melodic dictation: 7 notes, two listens',
+          ),
+          tr(
+            'Her ezgiyi en fazla iki kez dinleyebilirsin.',
+            'You can hear each melody at most twice.',
+          ),
+          _mel,
+          'draft-dictation-7-two-listens',
+        ),
+        _check(
+          'mixed-rehearsal.l3.check',
+          first + 2,
+          tr(
+            'İki bölüm: süreli karma tur, ardından on altı vuruşluk usta '
+                'ritim.',
+            'Two parts: the timed mixed round, then the sixteen-beat master '
+                'rhythm.',
+          ),
+          [
+            (_mix, 'draft-mixed-timed', 'mixed-rehearsal.l3.s2'),
+            (_rhy, 'ladder-rhythm-master-16', 'mixed-rehearsal.l3.s3'),
           ],
         ),
       ],

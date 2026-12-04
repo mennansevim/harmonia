@@ -6,6 +6,7 @@ import '../models/exercise_result.dart';
 import '../models/measurement_provenance.dart';
 import '../models/score_metric.dart';
 import 'balanced_draw.dart';
+import 'scale_degree.dart' show timedSecondsPerItem;
 import 'step_size.dart' show StepRegister, StepRegisterInfo;
 
 /// Seviye 9+ scale recognition as a measured package round (the quiz
@@ -58,6 +59,7 @@ class ScaleChoiceLevel {
     required this.items,
     this.newScales,
     this.register = StepRegister.middle,
+    this.secondsPerItem,
     this.contentVersion = 'draft-1',
     this.review = ContentReviewStatus.draftAwaitingEducator,
   });
@@ -70,6 +72,10 @@ class ScaleChoiceLevel {
   final List<ScaleKind>? newScales;
   List<ScaleKind> get exampleScales => newScales ?? scales;
   final StepRegister register;
+
+  /// Seconds to answer once the item was heard (Seviye 16–17); null = no
+  /// limit. A timed level is its own exercise id, so its own cohort.
+  final int? secondsPerItem;
   final String contentVersion;
   final ContentReviewStatus review;
 }
@@ -148,6 +154,15 @@ const draftScaleRegisterLevel = ScaleChoiceLevel(
   register: StepRegister.lowAndHigh,
 );
 
+/// Seviye 16: the nine scales, 15 s each once heard.
+const draftScaleTimedLevel = ScaleChoiceLevel(
+  exerciseId: 'draft-scale-timed',
+  scales: _nine,
+  items: 6,
+  newScales: [],
+  secondsPerItem: timedSecondsPerItem,
+);
+
 const scaleChoiceLevels = [
   draftScaleMajorMinorLevel,
   draftScaleHarmonicLevel,
@@ -155,6 +170,7 @@ const scaleChoiceLevels = [
   draftScaleModesLevel,
   draftScaleNineLevel,
   draftScaleRegisterLevel,
+  draftScaleTimedLevel,
 ];
 
 class ScaleChoiceItem {
@@ -199,12 +215,23 @@ class ScaleChoiceOutcome {
     required this.round,
     required List<ScaleKind?> answers,
     required List<int> plays,
+    List<bool>? timedOut,
   }) : answers = List.unmodifiable(answers),
-       plays = List.unmodifiable(plays) {
+       plays = List.unmodifiable(plays),
+       timedOut = List.unmodifiable(
+         timedOut ?? List.filled(answers.length, false),
+       ) {
     if (answers.length != round.items.length ||
         plays.length != round.items.length ||
+        this.timedOut.length != round.items.length ||
         plays.any((p) => p < 0)) {
       throw ArgumentError('Answers/plays must match items');
+    }
+    for (var i = 0; i < answers.length; i++) {
+      if (this.timedOut[i] &&
+          (answers[i] != null || round.level.secondsPerItem == null)) {
+        throw ArgumentError('Only an unanswered timed item can time out');
+      }
     }
   }
 
@@ -214,7 +241,12 @@ class ScaleChoiceOutcome {
   final List<ScaleKind?> answers;
   final List<int> plays;
 
-  bool get measured => !answers.contains(null);
+  /// Items whose answer time ran out: counted wrong, never unmeasured.
+  final List<bool> timedOut;
+
+  bool get measured => [
+    for (var i = 0; i < answers.length; i++) answers[i] != null || timedOut[i],
+  ].every((x) => x);
   int get correctCount => [
     for (var i = 0; i < answers.length; i++)
       if (answers[i] == round.items[i].scale) i,
@@ -234,6 +266,8 @@ class ScaleChoiceOutcome {
         'direction': 'up',
         if (round.level.register != StepRegister.middle)
           'register': round.level.register.name,
+        if (round.level.secondsPerItem != null)
+          'secondsPerItem': round.level.secondsPerItem,
         'items': total,
       },
       measurements: {
@@ -241,6 +275,8 @@ class ScaleChoiceOutcome {
         'correct': measured ? correctCount : null,
         'total': total,
         'referencePlays': plays.fold<int>(0, math.max),
+        if (round.level.secondsPerItem != null)
+          'timedOut': timedOut.where((t) => t).length,
       },
       scores: measured
           ? ExerciseScores(

@@ -15,7 +15,7 @@ void main() {
     expect(steps.levels[1].title, "Üçlüler");
     expect(steps.levels[2].title, 'Beşli ve dörtlü');
     // Seviye 6–15 follow in later packages (2026-12-04).
-    expect(comingLevelNumber, 16);
+    expect(comingLevelNumber, 18);
   });
 
   test('every step resolves to playable content', () {

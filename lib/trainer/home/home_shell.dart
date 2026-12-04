@@ -976,10 +976,7 @@ TodayStep _packageStep(TrainerStore store) {
     'Seviye ${cursor.level.number} · ${cursor.level.title}',
     'Level ${cursor.level.number} · ${cursor.level.title}',
   );
-  final coming = tr(
-    'Seviye $comingLevelNumber hazırlanıyor',
-    'Level $comingLevelNumber is on the way',
-  );
+  final coming = comingLevelTitle;
   // Done today: the row says so and names the next step as next, never as
   // if it had been done.
   final doneToday = store.packageDoneToday;

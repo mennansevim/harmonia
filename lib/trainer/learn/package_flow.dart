@@ -8,6 +8,7 @@ import '../../domain/audio/audio_capture.dart';
 import '../../domain/lang.dart';
 import '../../domain/learning/rhythm_next_step.dart';
 import '../../domain/perception/melodic_contour.dart';
+import '../../domain/perception/mixed_round.dart';
 import '../../domain/perception/pitch_comparison.dart';
 import '../../domain/perception/scale_choice.dart';
 import '../../domain/perception/scale_degree.dart';
@@ -267,7 +268,7 @@ Widget packageExercise(
         player: _player(),
         history: history,
         isClean: task.isClean,
-        criterion: _criterion(level.items),
+        criterion: _timedCriterion(level.items, level.secondsPerItem),
         allowRestart: !inCheck,
       );
     case PackageTaskKind.scaleChoice:
@@ -298,7 +299,55 @@ Widget packageExercise(
         player: _player(),
         history: history,
         isClean: task.isClean,
-        criterion: _criterion(level.items),
+        criterion: _timedCriterion(level.items, level.secondsPerItem),
+        allowRestart: !inCheck,
+      );
+    case PackageTaskKind.mixed:
+      final level = task.mixedLevel;
+      // Set by each new round (a restart draws a fresh one).
+      MixedChoiceRound? current;
+      final intervalOptions = [
+        for (final st in level.intervals.steps)
+          (label: _stepLabel(st), icon: _stepIcon(st), shape: null),
+      ];
+      final degreeOptions = [
+        for (final d in level.degrees.degrees)
+          (label: degreeLabel(d), icon: Ic.music2, shape: null),
+      ];
+      final scaleOptions = [
+        for (final k in level.scales.scales)
+          (label: Scales.byId(k.id).name, icon: Ic.listMusic, shape: null),
+      ];
+      return ListenChoiceScreen(
+        title: title,
+        stepLabel: stepLabel,
+        prompt: tr('Ne duydun?', 'What did you hear?'),
+        promptFor: (i) => switch (current!.kindOf(i)) {
+          MixedKind.interval => tr(
+            'Aralık: iki ses arasındaki aralık hangisi?',
+            'Interval: which interval lies between the tones?',
+          ),
+          MixedKind.degree => tr(
+            'Derece: ton kurulduktan sonra çalan nota kaçıncı derece?',
+            'Degree: after the key is set, which degree is the note?',
+          ),
+          MixedKind.scale => tr(
+            'Dizi: hangi dizi çaldı?',
+            'Scale: which scale was played?',
+          ),
+        },
+        options: intervalOptions,
+        optionsFor: (i) => switch (current!.kindOf(i)) {
+          MixedKind.interval => intervalOptions,
+          MixedKind.degree => degreeOptions,
+          MixedKind.scale => scaleOptions,
+        },
+        random: packageRandomOverride?.call(),
+        newRound: (rng) => current = MixedChoiceRound(level, rng),
+        player: _player(),
+        history: history,
+        isClean: task.isClean,
+        criterion: _timedCriterion(level.items, level.secondsPerItem),
         allowRestart: !inCheck,
       );
     case PackageTaskKind.melodicDictation:
@@ -339,6 +388,18 @@ String _criterion(int items) => tr(
   'Ölçüt (taslak): $items sorudan en az ${items - 1} doğru.',
   'Criterion (draft): at least ${items - 1} of $items correct.',
 );
+
+/// The rule, plus the time limit of a timed round.
+String _timedCriterion(int items, int? seconds) =>
+    _criterion(items) +
+    (seconds == null
+        ? ''
+        : tr(
+            ' Her soruda ses bittikten sonra $seconds sn; süre dolarsa '
+                'yanlış sayılır.',
+            ' $seconds s per item after the sound ends; time running out '
+                'counts as wrong.',
+          ));
 
 String _stepLabel(StepSize s) => switch (s) {
   StepSize.semitone => tr('Yarım ses', 'Half step'),
@@ -397,6 +458,7 @@ IconData _skillIcon(PackageSkill s) => switch (s) {
   PackageSkill.degree => Ic.music2,
   PackageSkill.scale => Ic.listMusic,
   PackageSkill.dictation => Ic.notes,
+  PackageSkill.mixed => Ic.listMusic,
 };
 
 String _shapeLabel(ContourShape s) => switch (s) {
@@ -728,12 +790,7 @@ class _PackageCheckFlowState extends State<PackageCheckFlow> {
         ),
       ] else if (mark.passed && ladder.finished) ...[
         Text(
-          tr(
-            'Şimdilik açık olan son seviyeyi geçtin. Seviye $comingLevelNumber '
-                'hazırlanıyor; çalışmaların açık kalır.',
-            'You passed the last level open for now. Level $comingLevelNumber '
-                'is on the way; every step stays open.',
-          ),
+          comingLevelParagraph,
           key: const Key('check_coming'),
           style: TT.body,
         ),
@@ -832,13 +889,7 @@ class PackageLevelsScreen extends StatelessWidget {
                         nextLevelLine(level),
                         Key('pkg_locked_${level.number}'),
                       ),
-                  _lockedLine(
-                    tr(
-                      'Seviye $comingLevelNumber · hazırlanıyor',
-                      'Level $comingLevelNumber · on the way',
-                    ),
-                    const Key('pkg_coming'),
-                  ),
+                  _lockedLine(comingLevelLine, const Key('pkg_coming')),
                   const SizedBox(height: 24),
                   if (store.packageChoice != null ||
                       store.activePackage != null)
@@ -1070,14 +1121,7 @@ class PackageCompleteScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    tr(
-                      'Şimdilik açık olan tüm seviyeleri geçtin. Seviye '
-                          '$comingLevelNumber hazırlanıyor; çalışmaların açık '
-                          'kalır, istediğini tekrar edebilirsin.',
-                      'You passed every level open for now. Level '
-                          '$comingLevelNumber is on the way; every step stays '
-                          'open for review.',
-                    ),
+                    comingLevelParagraph,
                     style: TT.body,
                     textAlign: TextAlign.center,
                   ),
@@ -1191,12 +1235,7 @@ class PackageHero extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                cursor.finished
-                    ? tr(
-                        'Seviye $comingLevelNumber hazırlanıyor',
-                        'Level $comingLevelNumber is on the way',
-                      )
-                    : step!.title,
+                cursor.finished ? comingLevelTitle : step!.title,
                 key: const Key('pkg_hero_step'),
                 style: TT.title.copyWith(
                   color: TC.onHero,
@@ -1207,12 +1246,19 @@ class PackageHero extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 cursor.finished
-                    ? tr(
-                        'Açık seviyelerin hepsini geçtin. O gelene kadar '
-                            'istediğin çalışmayı tekrar et.',
-                        'You passed every open level. Until it arrives, '
-                            'review any step you like.',
-                      )
+                    ? (programmeComplete
+                          ? tr(
+                              'Programı bitirdin. İstediğin çalışmayı '
+                                  'tekrar et.',
+                              'You finished the programme. Review any step '
+                                  'you like.',
+                            )
+                          : tr(
+                              'Açık seviyelerin hepsini geçtin. O gelene '
+                                  'kadar istediğin çalışmayı tekrar et.',
+                              'You passed every open level. Until it '
+                                  'arrives, review any step you like.',
+                            ))
                     : cursor.consolidation
                     ? tr(
                         'Bu seviyeyi geçeli $consolidationDays gün oldu. '
@@ -1318,12 +1364,7 @@ class PackageHero extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             tr('Sonraki: ', 'Next: ') +
-                (next != null
-                    ? nextLevelLine(next)
-                    : tr(
-                        'Seviye $comingLevelNumber · hazırlanıyor',
-                        'Level $comingLevelNumber · on the way',
-                      )),
+                (next != null ? nextLevelLine(next) : comingLevelLine),
             key: const Key('pkg_next_level'),
             style: TT.small,
           ),

@@ -128,6 +128,7 @@ ResultHistoryEntry _resultFor(PackageTask task, {bool clean = true}) =>
       ),
       PackageTaskKind.melodicDictation => _melodic(task, clean: clean),
       PackageTaskKind.rhythmDictation => _rhythmDictation(task, clean: clean),
+      PackageTaskKind.mixed => _mixed(task, clean: clean),
     };
 
 /// A finished choice round, two answers wrong unless [clean].
@@ -145,6 +146,26 @@ ResultHistoryEntry _choice(
           clean || i > 1
               ? round.correctOf(i)
               : (round.correctOf(i) + 1) % options,
+      ],
+      List.filled(round.length, 1),
+      sessionId: id,
+      createdAt: DateTime.utc(2026, 10, 29, 8),
+    ),
+  );
+}
+
+ResultHistoryEntry _mixed(PackageTask task, {bool clean = true}) {
+  final round = MixedChoiceRound(task.mixedLevel, Random(_n));
+  final id = _id();
+  return ResultHistoryEntry(
+    attemptId: id,
+    result: round.toResult(
+      [
+        for (var i = 0; i < round.length; i++)
+          clean || i > 1
+              ? round.correctOf(i)
+              : (round.correctOf(i) + 1) %
+                    task.mixedLevel.optionCount(round.kindOf(i)),
       ],
       List.filled(round.length, 1),
       sessionId: id,
@@ -368,7 +389,7 @@ void main() {
       expect(c.step!.isCheck, isTrue);
     });
 
-    test('Seviye 6–15: every required step passes through the store; '
+    test('Seviye 6–17: every required step passes through the store; '
         'a round below the criterion is recorded but does not pass', () async {
       final s = await _store();
       for (final l in programmeLevels.take(5)) {
@@ -547,14 +568,14 @@ void main() {
     test('one ladder: level numbers run on across packages', () {
       expect(
         [for (final l in programmeLevels) l.number],
-        [for (var n = 1; n <= 15; n++) n],
+        [for (var n = 1; n <= 17; n++) n],
       );
       expect(packageById(stepsLeapsId)!.levels.first.number, 3);
       expect(
         packageById(stepsLeapsId)!.levels.first.check.title,
         'Seviye 3 kontrolü',
       );
-      expect(comingLevelNumber, 16);
+      expect(comingLevelNumber, 18);
     });
 
     test('passing Seviye 2 moves on to Seviye 3 by itself', () async {
@@ -580,7 +601,7 @@ void main() {
         final c = s.packageCursor!;
         expect(c.finished, isTrue);
         expect(c.step, isNull);
-        expect(c.level.number, 15);
+        expect(c.level.number, 17);
       },
     );
 
@@ -592,7 +613,7 @@ void main() {
       _check(s, top);
       final c = s.packageCursor!;
       expect(c.finished, isTrue);
-      expect(c.level.number, 15);
+      expect(c.level.number, 17);
     });
 
     test('the ledger survives a restart: same next step', () async {
@@ -915,7 +936,9 @@ void main() {
       await settle(tester);
 
       await tapKey(tester, 'tab_1');
-      expect(find.text('Seviye 16 hazırlanıyor'), findsOneWidget);
+      // Every level is built: the end says so, nothing is "on the way".
+      expect(find.text('Bütün seviyeleri geçtin'), findsOneWidget);
+      expect(find.textContaining('hazırlanıyor'), findsNothing);
       expect(find.textContaining('tamamlandı'), findsNothing);
       await tapKey(tester, 'pkg_continue');
       await tester.scrollUntilVisible(
@@ -923,7 +946,7 @@ void main() {
         300,
         scrollable: find.byType(Scrollable).last,
       );
-      expect(find.text('Seviye 16 · hazırlanıyor'), findsOneWidget);
+      expect(find.text('Programın sonu'), findsOneWidget);
       // Fifteen levels: scroll back up to the first one.
       await tester.scrollUntilVisible(
         find.byKey(const Key('pkg_step_music-intro.l1.s1')),

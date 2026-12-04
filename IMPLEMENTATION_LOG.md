@@ -1,5 +1,29 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-04 · Seviye 16–17: süre sayacı ve karma tur
+
+- `ListenChoiceRound.answerTime` (null = süresiz) ve `toResult(timedOut:)`.
+  Controller sayacı ilk dinleme bitince başlatır; cevap, sonraki soru,
+  yeniden başlatma ve kapanış durdurur. Süre dolunca çalan ses kesilir,
+  soru geri bildirime geçer, cevap kapanır.
+- `ScaleDegreeLevel`/`ScaleChoiceLevel.secondsPerItem`; outcome'lar
+  `timedOut` alır: yalnız süreli seviyede ve cevapsız soruda izinli;
+  `measured` = her soru cevaplandı ya da süresi doldu. Hedefte
+  `secondsPerItem`, ölçümde `timedOut` sayısı.
+- `mixed_round.dart`: `MixedLevel` (aralık/derece/dizi havuzları, 6 soru),
+  `MixedRound` türleri `drawBalanced` ile dengeler, her türün soruları
+  kendi üreticisinden; `MixedOutcome` seçenek indeksi tutar
+  (`mixed-round-1`). `MixedMeasuredExercise` = `PerceptionCriterion.met`.
+- `learning_package.dart`: `PackageSkill.mixed`, `PackageTaskKind.mixed`,
+  Karma Prova l2 (Süreli) ve l3 (Karma işitme denemesi);
+  `moreLevelsLater` kalktı; `programmeComplete`, bitiş metinleri.
+  Ekranda `_AnswerClock` (dolu bekler, ses bitince akar) ve
+  `listen_timeout` satırı.
+- Testler: `test/domain/timed_mixed_round_test.dart`,
+  `test/application/listen_choice_timer_test.dart`, paket testleri 17
+  seviyeye. `dart tool/quality_check.dart`: 2557 geçti, 10 atlandı.
+- Sınır: 15 sn tasarım belgesinden; gerçek öğrenci/cihaz denemesi yok.
+
 ## 2026-12-04 · Seviye 6–15 kodu ve K9 kontrol kapısı
 
 - K9 (`learning_package.dart`): `levelCheckOpen` = kontrol daha önce

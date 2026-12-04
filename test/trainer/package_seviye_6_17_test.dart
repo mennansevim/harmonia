@@ -7,16 +7,17 @@ import 'package:resonia/trainer/learn/package_flow.dart';
 
 import '../support/fake_clip_player.dart';
 
-/// Seviye 6–15 (design doc 2026-12-04 §5.2) as package data.
+/// Seviye 6–17 (design doc 2026-12-04 §5.2) as package data.
 void main() {
   setUp(() => Lang.en = false);
 
-  test('one ladder: levels 1 to 15, then the next one is coming', () {
+  test('one ladder: levels 1 to 17, the programme is complete', () {
     expect(
       [for (final l in programmeLevels) l.number],
-      [for (var n = 1; n <= 15; n++) n],
+      [for (var n = 1; n <= 17; n++) n],
     );
-    expect(comingLevelNumber, 16);
+    expect(programmeComplete, isTrue);
+    expect(comingLevelTitle, 'Bütün seviyeleri geçtin');
     expect(learningPackages.map((p) => p.id), [
       musicIntroId,
       stepsLeapsId,
@@ -25,7 +26,7 @@ void main() {
       progressionsModesId,
       mixedRehearsalId,
     ]);
-    expect(packageById(mixedRehearsalId)!.moreLevelsLater, isTrue);
+    expect(packageById(mixedRehearsalId)!.moreLevelsLater, isFalse);
   });
 
   test('step ids are unique and every task resolves to real content', () {
@@ -75,7 +76,11 @@ void main() {
           if (s.task!.kind == PackageTaskKind.melodicDictation)
             (l.number, s.task!.melodicDictationLevel.notes),
     ];
-    expect(dictations, [(6, 3), (7, 4), (8, 5), (10, 6), (14, 7)]);
+    expect(dictations, [(6, 3), (7, 4), (8, 5), (10, 6), (14, 7), (17, 7)]);
+    expect(
+      programmeLevels.last.practice.last.task!.melodicDictationLevel.maxListens,
+      2,
+    );
   });
 
   test('rhythm dictation: B1 at 7, B2 at 12, B3 at 15', () {
@@ -104,6 +109,8 @@ void main() {
           case PackageTaskKind.scaleChoice:
             final level = t.scaleChoiceLevel;
             expect(level.items, level.scales.length == 2 ? 8 : 6);
+          case PackageTaskKind.mixed:
+            expect(t.mixedLevel.items, 6);
           default:
             break;
         }
@@ -121,6 +128,7 @@ void main() {
       PackageTaskKind.melodicDictation,
       PackageTaskKind.rhythmDictation,
       PackageTaskKind.rhythm,
+      PackageTaskKind.mixed,
     };
     for (final l in programmeLevels.where((l) => l.number >= 6)) {
       for (final s in l.practice) {
@@ -136,6 +144,8 @@ void main() {
     ('draft-interval-six-down', PackageTaskKind.stepSize, 6, 'aşağıda'),
     ('draft-interval-twelve-mixed', PackageTaskKind.stepSize, 12, 'Yön'),
     ('draft-scale-nine', PackageTaskKind.scaleChoice, 9, 'Hangi dizi'),
+    ('draft-degree-timed', PackageTaskKind.scaleDegree, 10, 'derecesi'),
+    ('draft-scale-timed', PackageTaskKind.scaleChoice, 9, 'Hangi dizi'),
   ]) {
     testWidgets('$exerciseId opens with $options answers', (tester) async {
       tester.view.physicalSize = const Size(390 * 3, 844 * 3);
@@ -161,4 +171,29 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  test('Seviye 16–17: timed steps, the mixed round, timed checks', () {
+    final l16 = programmeLevels[15], l17 = programmeLevels[16];
+    expect(
+      [for (final s in l16.practice) s.task!.exerciseId],
+      ['draft-degree-timed', 'draft-scale-timed', 'ladder-rhythm-master-13'],
+    );
+    expect(l16.practice[0].task!.scaleDegreeLevel.secondsPerItem, 15);
+    expect(l16.practice[1].task!.scaleChoiceLevel.secondsPerItem, 15);
+    expect(
+      [for (final s in l17.practice) s.task!.exerciseId],
+      [
+        'draft-mixed',
+        'draft-mixed-timed',
+        'ladder-rhythm-master-16',
+        'draft-dictation-7-two-listens',
+      ],
+    );
+    expect(l17.practice[0].task!.mixedLevel.secondsPerItem, isNull);
+    expect(l17.practice[1].task!.mixedLevel.secondsPerItem, 15);
+    expect(
+      [for (final p in l17.check.parts) p.task.exerciseId],
+      ['draft-mixed-timed', 'ladder-rhythm-master-16'],
+    );
+  });
 }

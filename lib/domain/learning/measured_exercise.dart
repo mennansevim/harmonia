@@ -8,6 +8,7 @@ import '../perception/interval_identification.dart';
 import '../perception/melodic_contour.dart';
 import '../perception/pitch_comparison.dart';
 import '../perception/melodic_dictation.dart';
+import '../perception/mixed_round.dart';
 import '../perception/rhythm_dictation.dart';
 import '../perception/scale_choice.dart';
 import '../perception/scale_degree.dart';
@@ -294,6 +295,27 @@ class RhythmDictationMeasuredExercise implements MeasuredExercise {
       _tapCohort(exerciseId, Skill.rhythm, contentVersion, analyzerVersion);
   @override
   int get draftMinutes => 3;
+  @override
+  bool isClean(ExerciseResult r) => PerceptionCriterion.met(r);
+}
+
+/// Seviye 17 mixed round (interval, degree, scale): 6 items, 5 of 6.
+class MixedMeasuredExercise implements MeasuredExercise {
+  MixedMeasuredExercise(this.level);
+  final MixedLevel level;
+  @override
+  String get exerciseId => level.exerciseId;
+  @override
+  String get title => level.exerciseId;
+  @override
+  String get contentVersion => level.contentVersion;
+  @override
+  String get analyzerVersion => MixedOutcome.version;
+  @override
+  ResultCohort get cohort =>
+      _tapCohort(exerciseId, Skill.interval, contentVersion, analyzerVersion);
+  @override
+  int get draftMinutes => 4;
   @override
   bool isClean(ExerciseResult r) => PerceptionCriterion.met(r);
 }

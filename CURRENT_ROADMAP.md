@@ -1,5 +1,20 @@
 # Resonia — Current Roadmap
 
+**2026-12-04 — Seviye 16–17: süre sayacı ve karma tur:** Program 17
+seviyede tamam (`programmeComplete`); "Seviye 16 hazırlanıyor" yerine
+"Bütün seviyeleri geçtin / Programın sonu". S16 "Süreli": derece (10) ve
+dizi (9) sorularında soru başına 15 sn; sayaç ses bittikten sonra başlar,
+süre dolunca "Süre doldu. Doğrusu: X", soru yanlış sayılır ama tur geçerli
+ölçüm kalır (`timedOut` ölçümde). Süreli seviyeler ayrı egzersiz kimliği
+(`draft-degree-timed`, `draft-scale-timed`), ayrı kohort; tolerans aynı
+(5/6). S17 "Karma işitme denemesi": aralık + derece + dizi tek turda (her
+türden 2, kendi seçenekleriyle), önce süresiz sonra 15 sn süreli; ritim
+ustalık 16 ve 7 notalı 2 dinlemeli dikte. Kontroller: S16 süreli derece +
+süreli dizi, S17 süreli karma + ritim. Kayıtlı akor/yürüyüş adımları yine
+yok. Kalite kontrolü: 2557 test geçti, 10 atlandı. **Açık:** kayıtlı akor
+görevleri (kayıt bekliyor); 15 sn'nin gerçek öğrenciyle denenmesi; cihaz ve
+kulak denemesi; eğitimci incelemesi; push.
+
 **2026-12-04 — Seviye 6–15 kodlandı, K9 kontrol kapısı:**
 K9: seviye kontrolü en az iki zorunlu adım "bitti" (ikinci ayrı günde temiz)
 olunca açılır; tek adımlı seviye o adımı bekler. Bütün adımlar öğrenilip

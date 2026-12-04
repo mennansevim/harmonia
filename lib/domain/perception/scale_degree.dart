@@ -25,6 +25,7 @@ class ScaleDegreeLevel {
     this.items = 6,
     this.newDegrees,
     this.register = StepRegister.middle,
+    this.secondsPerItem,
     this.contentVersion = 'draft-1',
     this.review = ContentReviewStatus.draftAwaitingEducator,
   });
@@ -43,6 +44,10 @@ class ScaleDegreeLevel {
 
   /// Where the tonic lies.
   final StepRegister register;
+
+  /// Seconds to answer once the item was heard (Seviye 16–17); null = no
+  /// limit. A timed level is its own exercise id, so its own cohort.
+  final int? secondsPerItem;
   final String contentVersion;
   final ContentReviewStatus review;
 }
@@ -82,12 +87,24 @@ const draftDegreeRegisterLevel = ScaleDegreeLevel(
   register: StepRegister.lowAndHigh,
 );
 
+/// Seconds per item in the timed rounds (design doc §5.2, S16–S17).
+const timedSecondsPerItem = 15;
+
+/// Seviye 16: the ten degrees, 15 s each once heard.
+const draftDegreeTimedLevel = ScaleDegreeLevel(
+  exerciseId: 'draft-degree-timed',
+  degrees: [0, 2, 3, 4, 5, 6, 7, 9, 10, 11],
+  newDegrees: [],
+  secondsPerItem: timedSecondsPerItem,
+);
+
 const scaleDegreeLevels = [
   draftDegree135Level,
   draftDegreeSixLevel,
   draftDegreeSevenLevel,
   draftDegreeAlteredLevel,
   draftDegreeRegisterLevel,
+  draftDegreeTimedLevel,
 ];
 
 /// The melodic context, as degrees above the tonic: up the tonic triad to
@@ -163,12 +180,23 @@ class ScaleDegreeOutcome {
     required this.round,
     required List<int?> answers,
     required List<int> plays,
+    List<bool>? timedOut,
   }) : answers = List.unmodifiable(answers),
-       plays = List.unmodifiable(plays) {
+       plays = List.unmodifiable(plays),
+       timedOut = List.unmodifiable(
+         timedOut ?? List.filled(answers.length, false),
+       ) {
     if (answers.length != round.items.length ||
         plays.length != round.items.length ||
+        this.timedOut.length != round.items.length ||
         plays.any((p) => p < 0)) {
       throw ArgumentError('Answers/plays must match items');
+    }
+    for (var i = 0; i < answers.length; i++) {
+      if (this.timedOut[i] &&
+          (answers[i] != null || round.level.secondsPerItem == null)) {
+        throw ArgumentError('Only an unanswered timed item can time out');
+      }
     }
   }
 
@@ -178,7 +206,12 @@ class ScaleDegreeOutcome {
   final List<int?> answers;
   final List<int> plays;
 
-  bool get measured => !answers.contains(null);
+  /// Items whose answer time ran out: counted wrong, never unmeasured.
+  final List<bool> timedOut;
+
+  bool get measured => [
+    for (var i = 0; i < answers.length; i++) answers[i] != null || timedOut[i],
+  ].every((x) => x);
   int get correctCount => [
     for (var i = 0; i < answers.length; i++)
       if (answers[i] == round.items[i].degree) i,
@@ -200,6 +233,8 @@ class ScaleDegreeOutcome {
         'tonicsHz': [for (final i in round.items) i.tonicHz],
         if (round.level.register != StepRegister.middle)
           'register': round.level.register.name,
+        if (round.level.secondsPerItem != null)
+          'secondsPerItem': round.level.secondsPerItem,
         'items': total,
       },
       measurements: {
@@ -207,6 +242,8 @@ class ScaleDegreeOutcome {
         'correct': measured ? correctCount : null,
         'total': total,
         'referencePlays': plays.fold<int>(0, math.max),
+        if (round.level.secondsPerItem != null)
+          'timedOut': timedOut.where((t) => t).length,
       },
       scores: measured
           ? ExerciseScores(
