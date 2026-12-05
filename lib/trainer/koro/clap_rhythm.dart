@@ -535,7 +535,11 @@ class ClapRhythmScreen extends StatefulWidget {
     this.listener,
     this.random,
     this.onRoundFinished,
+    this.lessonRhythmId,
   });
+
+  /// A phrase lesson's step: this one rhythm; the clap level does not move.
+  final String? lessonRhythmId;
 
   /// Called once when a round ends with claps heard (a round was done, not
   /// necessarily passed). Used by the exam route's echo step.
@@ -591,6 +595,14 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
         context,
       ).store.clapLevel.clamp(0, _ladder.length - 1);
       _rhythm = _ladder[_level];
+      if (widget.lessonRhythmId case final id?) {
+        for (final (i, r) in _ladder.indexed) {
+          if (r.id == id) {
+            _level = i;
+            _rhythm = r;
+          }
+        }
+      }
     }
   }
 
@@ -803,7 +815,7 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
         ).store.recordMicRound(SkillAxis.rhythm, ratio);
       }
     }
-    if (passed && progressEligible) {
+    if (passed && progressEligible && widget.lessonRhythmId == null) {
       final store = TrainerScope.read(context).store;
       if (_level + 1 > store.clapLevel && _level + 1 < _ladder.length) {
         store.clapLevel = _level + 1;

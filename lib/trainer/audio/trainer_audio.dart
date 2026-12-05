@@ -125,6 +125,27 @@ class TrainerAudio {
     }
   }
 
+  /// Plays a recording (a kept take) on the same player, so [stop], a newer
+  /// sound and leaving the app end it like any other sound. Listening only.
+  Future<void> playRecording(Pcm16Wav wav) async {
+    final epoch = ++_epoch;
+    _timer?.cancel();
+    final ms = (wav.durationSeconds * 1000).round();
+    playLength = Duration(milliseconds: ms);
+    playing.value = true;
+    _timer = Timer(Duration(milliseconds: ms + 150), () {
+      if (epoch == _epoch) playing.value = false;
+    });
+    if (_silent) return;
+    try {
+      _player ??= JustAudioClipPlayer(fadeOnInterrupt: true);
+      if (epoch != _epoch) return;
+      await _player!.playWav(wav.encode());
+    } catch (_) {
+      if (epoch == _epoch) playing.value = false;
+    }
+  }
+
   Future<void> stop() async {
     _epoch++;
     _timer?.cancel();

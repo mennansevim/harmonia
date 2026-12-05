@@ -34,7 +34,9 @@ import '../../infrastructure/notifications/flutter_practice_reminder_platform.da
 import '../../infrastructure/purchases/purchase_service.dart'
     show storePlatformSupported;
 import '../../infrastructure/storage/file_practice_preferences.dart';
+import '../../infrastructure/storage/file_kept_takes.dart';
 import '../../infrastructure/storage/file_result_history.dart';
+import '../domain/kept_takes.dart';
 import '../audio/trainer_audio.dart';
 import '../../domain/lang.dart';
 import '../home/home_shell.dart';
@@ -65,8 +67,11 @@ class TrainerApp extends StatefulWidget {
     this.consent,
     this.research,
     this.coach,
+    this.keptTakes,
   });
 
+  /// Device-only store of kept melody-echo takes (P3).
+  final KeptTakeStore? keptTakes;
   final TrainerStore? store;
   final TrainerAudio? audio;
   final PracticeReminderCoordinator? reminders;
@@ -101,6 +106,12 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
   late final TrainerStore _store =
       widget.store ?? TrainerStore(FileTrainerPersistence());
   late final TrainerAudio _audio = widget.audio ?? TrainerAudio();
+
+  /// Kept takes live on the device only; without live audio (tests,
+  /// previews) there is no file store unless one is given.
+  late final KeptTakeStore? _keptTakes =
+      widget.keptTakes ?? (widget.liveAudio ? FileKeptTakeStore() : null);
+
   late final ResultHistoryRepository _history =
       widget.history ?? FileResultHistory();
   late final PracticeReminderCoordinator _reminders =
@@ -387,6 +398,7 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
         widget.purgeTempAudio ??
         OrphanAudioCleaner(getTemporaryDirectory).purge,
     coach: _coach,
+    keptTakes: _keptTakes,
     liveAudio: widget.liveAudio,
     child: AppServices(
       history: _history,

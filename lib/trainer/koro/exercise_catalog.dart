@@ -18,6 +18,7 @@ import '../prepare/breath_screen.dart';
 import '../prepare/warm_up_screen.dart';
 import '../settings/premium_sheet.dart';
 import '../state/trainer_store.dart';
+import '../learn/phrase_lesson_screen.dart';
 import '../ui/kit.dart';
 import 'clap_rhythm.dart';
 import 'dictation.dart';
@@ -212,6 +213,19 @@ List<ExerciseEntry> exerciseEntries(BuildContext context) {
         ),
         legacy: true,
       ),
+    ),
+    ExerciseEntry(
+      key: const Key('lib_phrase_lessons'),
+      category: ExerciseArea.exam,
+      icon: Ic.music2,
+      title: tr('Kısa cümle dersleri', 'Short phrase lessons'),
+      subtitle: tr(
+        '3 ders · çıkış-iniş, nefes, ritim',
+        '3 lessons · up-down, breath, rhythm',
+      ),
+      tag: draft,
+      lab: true,
+      onTap: () => push(const PhraseLessonsScreen()),
     ),
     ExerciseEntry(
       key: const Key('koro_clap'),

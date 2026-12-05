@@ -16,6 +16,7 @@ import '../settings/premium_sheet.dart';
 import '../settings/settings_tab.dart';
 import '../ui/glass.dart';
 import '../ranking/ranking_screen.dart';
+import '../koro/kept_takes_view.dart';
 import '../ui/kit.dart';
 import 'badge_shelf.dart';
 import 'skill_radar.dart';
@@ -140,6 +141,8 @@ class StatsTab extends StatelessWidget {
                     ProgressCoachCard(store: store),
                     const SizedBox(height: 24),
                   ],
+                  // P3: two kept takes, by ear. Shown once a take is kept.
+                  const TwoTakesCard(),
                   // 4. Effort: level and badges.
                   SectionHead(
                     eyebrow: tr('Emeklerin', 'Your effort'),

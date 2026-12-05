@@ -11,13 +11,18 @@ class MainActivity : FlutterActivity() {
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         AudioCodec.register(messenger)
         MethodChannel(messenger, "vocalart/review_pilot_storage").setMethodCallHandler { call, result ->
-            if (call.method != "getPrivateDirectory") {
-                result.notImplemented()
-                return@setMethodCallHandler
+            val folder = when (call.method) {
+                "getPrivateDirectory" -> "review_pilot_v1"
+                // Kept melody-echo takes (P3): on this device only, no backup.
+                "getKeptTakesDirectory" -> "kept_takes_v1"
+                else -> {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
             }
             try {
                 val parent = noBackupFilesDir ?: throw IllegalStateException()
-                val directory = File(parent, "review_pilot_v1")
+                val directory = File(parent, folder)
                 if (!directory.isDirectory && !directory.mkdirs() && !directory.isDirectory) {
                     throw IllegalStateException()
                 }
