@@ -8,6 +8,7 @@ import '../koro/clap_rhythm.dart';
 import '../koro/melody_echo.dart';
 import '../ui/kit.dart';
 import '../sing/sing_note_station_screen.dart';
+import 'exam_plan_view.dart';
 import 'mock_exam.dart';
 
 /// Conservatory aptitude mock exam: the stations a jury walks through, in
@@ -22,6 +23,9 @@ class MockExamScreen extends StatefulWidget {
 
 class _MockExamScreenState extends State<MockExamScreen> {
   final _sitting = MockExamSitting();
+
+  /// The melody station's melody, for "practise a hard step" afterwards.
+  EchoPlacement? _melody;
   bool _finished = false;
 
   void _done(ExamStation s) {
@@ -53,6 +57,7 @@ class _MockExamScreenState extends State<MockExamScreen> {
       ExamStation.melody => MelodyEchoScreen(
         examMode: true,
         onRoundFinished: () => _done(s),
+        onPlaced: (p) => _melody = p,
       ),
       ExamStation.rhythm => ClapRhythmScreen(onRoundFinished: () => _done(s)),
       _ => PieceStationScreen(onFinished: () => _done(s)),
@@ -106,6 +111,11 @@ class _MockExamScreenState extends State<MockExamScreen> {
                             : () => setState(() => _sitting.skip(s)),
                       ),
                     ),
+                  if (_finished) ...[
+                    const SizedBox(height: 6),
+                    MockExamAfterLinks(melody: _melody),
+                    const SizedBox(height: 12),
+                  ],
                   const SizedBox(height: 6),
                   Text(
                     tr(

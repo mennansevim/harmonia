@@ -17,10 +17,12 @@ import '../../domain/audio/recording_pitch_analyzer.dart';
 import '../../domain/lang.dart';
 import '../../domain/models/exercise.dart';
 import '../../domain/models/koro_round_result.dart';
+import '../../domain/models/measurement_provenance.dart';
 import '../../infrastructure/audio/isolate_recording_pitch_worker.dart';
 import '../../infrastructure/audio/synthetic_melody_backend.dart';
 import '../app/scope.dart';
 import '../audio/trainer_audio.dart';
+import '../domain/kept_takes.dart';
 import '../domain/music.dart';
 import '../domain/trainers.dart';
 import '../ui/exercise_header.dart';
@@ -29,7 +31,9 @@ import '../ui/motion.dart';
 import '../ui/round_streak.dart';
 import 'echo_end_detector.dart';
 import 'echo_trace_layout.dart';
+import 'kept_takes_view.dart';
 import 'melody_echo_levels.dart';
+import 'transition_drill.dart';
 import 'your_turn.dart';
 
 /// Melody echo: the reference plays first (notes light up), then the
@@ -45,7 +49,32 @@ class MelodyEchoScreen extends StatefulWidget {
     this.random,
     this.onRoundFinished,
     this.examMode = false,
+    this.again,
+    this.placement,
+    this.onPlaced,
+    this.lessonMelodyId,
+    this.drillFirst = false,
   });
+
+  /// A phrase lesson's step: this one melody in the learner's range, with
+  /// no level change and no "next melody" (the lesson leads on).
+  final String? lessonMelodyId;
+
+  /// Opens "practise two notes" as soon as the screen is up.
+  final bool drillFirst;
+
+  bool get _inLesson => lessonMelodyId != null;
+
+  /// "Sing the same melody again" from the two-takes card: this exact
+  /// melody, level and placed notes, so the new take shares its conditions.
+  final KeptTake? again;
+
+  /// This exact melody and placement (e.g. the mock exam's melody).
+  final EchoPlacement? placement;
+
+  /// Told which melody a finished round was sung on (the mock exam keeps
+  /// it for "practise a hard step" afterwards).
+  final ValueChanged<EchoPlacement>? onPlaced;
 
   /// Mock-exam station: no study aids (no slow listening).
   final bool examMode;
@@ -78,6 +107,33 @@ SoundSpec slowEchoSpec(List<int> notes) => SoundSpec([
       [notes[i]],
     ),
 ]);
+
+/// Two neighbouring notes of [notes] from [index], for the transition
+/// rehearsal ([TransitionDrillSheet]); at [echoSlowFactor] when [slow].
+/// Listening only, never a measured reference.
+SoundSpec transitionEchoSpec(List<int> notes, int index, {bool slow = false}) {
+  final f = slow ? echoSlowFactor : 1.0;
+  return SoundSpec([
+    for (var k = 0; k < 2; k++)
+      ToneEvent(k * _slotMs * f / 1000, _noteMs * f / 1000, [notes[index + k]]),
+  ]);
+}
+
+/// One echo melody exactly as it was placed: to sing or practise that very
+/// melody again (after the mock exam, from a kept take).
+class EchoPlacement {
+  const EchoPlacement({
+    required this.melodyId,
+    required this.notes,
+    required this.level,
+  });
+  final String melodyId;
+  final List<int> notes;
+  final int level;
+}
+
+/// Content version of the echo references (and of kept takes).
+const echoContentVersion = 'echo-1';
 
 /// Listening time: 8 s up to five notes, 9 s for six to eight (6.4 s of
 /// reference). Under the analyzer's 10 s recording limit either way.
@@ -151,7 +207,12 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
     if (_melody == null) {
       final store = TrainerScope.read(context).store;
       _level = store.melodyEchoLevel.clamp(0, store.playableMelodyLevel);
-      _pick();
+      if (!_pickAgain() && !_pickLesson()) _pick();
+      if (widget.drillFirst && !widget.examMode) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(_openDrill());
+        });
+      }
     }
   }
 
@@ -187,6 +248,53 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
     super.dispose();
   }
 
+  /// Places [MelodyEchoScreen.again] as it was kept; false when that
+  /// melody is no longer in the levels (the conditions then differ).
+  bool _pickAgain() {
+    final again =
+        widget.placement ??
+        switch (widget.again) {
+          final t? => EchoPlacement(
+            melodyId: t.melodyId,
+            notes: t.notes,
+            level: t.level,
+          ),
+          null => null,
+        };
+    if (again == null) return false;
+    for (final (i, level) in echoLevels.indexed) {
+      for (final m in level.melodies) {
+        if (m.id == again.melodyId) {
+          _level = i;
+          _melody = m;
+          _notes = List.of(again.notes);
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /// Places [MelodyEchoScreen.lessonMelodyId] in the learner's range,
+  /// unshifted, so every visit of the lesson sounds alike.
+  bool _pickLesson() {
+    final id = widget.lessonMelodyId;
+    if (id == null) return false;
+    for (final (i, level) in echoLevels.indexed) {
+      for (final m in level.melodies) {
+        if (m.id == id) {
+          final store = TrainerScope.read(context).store;
+          final (low, high) = echoRange(store.koroRange, store.part);
+          _level = i;
+          _melody = m;
+          _place(placeMelody(m, low, high, shift: 0));
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   void _pick() {
     final store = TrainerScope.read(context).store;
     final (low, high) = echoRange(store.koroRange, store.part);
@@ -220,7 +328,7 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
     await _closing;
     final reference = DiagnosticMelodyReference(
       id: 'echo-${_melody!.id}',
-      contentVersion: 'echo-1',
+      contentVersion: echoContentVersion,
       frequenciesHz: [for (final m in _notes) midiToHz(m)],
     );
     final backend =
@@ -274,6 +382,13 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
       if (outcome.isProgressEligible) {
         _streak.record(_passed(outcome));
         widget.onRoundFinished?.call();
+        widget.onPlaced?.call(
+          EchoPlacement(
+            melodyId: _melody!.id,
+            notes: List.unmodifiable(_notes),
+            level: _level,
+          ),
+        );
         final id = newKoroRoundId();
         unawaited(
           recordKoroRound(
@@ -305,6 +420,7 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
     }
     if (outcome != null &&
         !_counted &&
+        !widget._inLesson &&
         outcome.isProgressEligible &&
         _passed(outcome)) {
       _counted = true;
@@ -326,6 +442,117 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
     unawaited(audio.play(slowEchoSpec(_notes)));
   }
 
+  /// Plays one transition of the rehearsal sheet on the same player as the
+  /// slow listening, so leaving the screen or the app stops it too.
+  void _playTransition(int index, {required bool slow}) {
+    if (index < 0 || index + 1 >= _notes.length) return;
+    final audio = _slowAudio = TrainerScope.read(context).audio;
+    unawaited(audio.play(transitionEchoSpec(_notes, index, slow: slow)));
+  }
+
+  /// Opens the two-note rehearsal. Practice only; "back to the whole
+  /// melody" starts the normal round, which stops any study playback first.
+  Future<void> _openDrill() async {
+    final notation = TrainerScope.read(context).store.notation;
+    final outcome = _session?.phase == SingleToneSessionPhase.finished
+        ? _session?.outcome
+        : null;
+    final back = await showTrainerSheet<bool>(
+      context,
+      (_) => TransitionDrillSheet(
+        notes: _notes,
+        notation: notation,
+        onPlay: _playTransition,
+        suggested: transitionSuggestionEnabled && outcome != null
+            ? suggestTransition(_transitionNotes(outcome))
+            : null,
+      ),
+    );
+    _stopSlow();
+    if (back == true && mounted) await _go();
+  }
+
+  /// The take of this round was kept on the device.
+  bool _keptThisRound = false;
+
+  /// Keeps this round's take on the device, on the learner's explicit
+  /// choice, after saying where it stays. Never on the exam route.
+  Future<void> _keepTake() async {
+    final store = TrainerScope.read(context).keptTakes;
+    final take = _takes?.lastTake;
+    final melody = _melody;
+    if (store == null || take == null || melody == null || widget.examMode) {
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    List<KeptTake> kept;
+    try {
+      kept = await store.list();
+    } catch (_) {
+      kept = const [];
+    }
+    if (!mounted) return;
+    final plan = planKeep(
+      kept,
+      melodyId: melody.id,
+      contentVersion: echoContentVersion,
+      notes: _notes,
+    );
+    final ok = await showTrainerSheet<bool>(
+      context,
+      (context) => KeepTakeSheet(plan: plan, kept: kept),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      final now = DateTime.now();
+      await store.keep(
+        KeptTake(
+          id: 'take-${now.microsecondsSinceEpoch}',
+          melodyId: melody.id,
+          melodyName: melody.name,
+          contentVersion: echoContentVersion,
+          notes: List.unmodifiable(_notes),
+          level: _level,
+          recordedAt: now,
+          sampleRateHz: take.sampleRateHz,
+        ),
+        take.samples,
+      );
+      // Only after the new take is safely kept do the old ones go, so a
+      // full device never costs the learner a take they had.
+      if (plan is KeepOtherMelody) {
+        for (final t in kept) {
+          await store.delete(t.id);
+        }
+      } else if (plan case KeepAllowed(:final replaces?)) {
+        await store.delete(replaces);
+      }
+      if (!mounted) return;
+      setState(() => _keptThisRound = true);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            tr(
+              'Cihazında saklandı. Gelişim sekmesinde dinleyebilir ya da silebilirsin.',
+              'Kept on your device. Listen to it or delete it in Progress.',
+            ),
+          ),
+        ),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            tr(
+              'Kayıt saklanamadı; cihazda yer kalmamış olabilir. Dersin etkilenmedi.',
+              'The take could not be kept; the device may be full. Your lesson is not affected.',
+            ),
+          ),
+        ),
+      );
+    }
+  }
+
   Future<void> _go() async {
     // A study playback must never be heard by the microphone.
     await TrainerScope.read(context).audio.stop();
@@ -336,6 +563,7 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
     _takes?.forgetTake();
     setState(() {
       _started = true;
+      _keptThisRound = false;
       _counted = false;
       _reported = false;
       _octaveHint = null;
@@ -440,6 +668,10 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
                   tr(
                     'Önce ezgiyi dinle, sonra notaları aynı sırayla söyle. Mikrofon yalnız sıra sende iken açılır.',
                     'Listen to the melody first, then sing the notes in the same order. The microphone opens only on your turn.',
+                  ),
+                  tr(
+                    'Zorlandığın iki notayı “İki notayı çalış” ile ayrıca dinleyip söyleyebilirsin; bu prova ölçülmez ve seviyeyi etkilemez. Sınav istasyonunda kapalıdır.',
+                    'With “Practise two notes” you can hear and sing a hard step on its own; it is not measured and does not affect your level. It is off on the exam station.',
                   ),
                   tr(
                     'Sonuç, notaların sırasını karşılaştıran cihaz-doğrulanmamış bir göstergedir; genel puan, XP veya ustalık üretmez.',
@@ -565,7 +797,16 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-              child: Column(children: _buttons(s, phase, outcome)),
+              // Large text can make the actions taller than the room left
+              // under the stage: they scroll instead of overflowing.
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.42,
+                ),
+                child: SingleChildScrollView(
+                  child: Column(children: _buttons(s, phase, outcome)),
+                ),
+              ),
             ),
           ],
         ),
@@ -726,6 +967,22 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
     ];
   }
 
+  /// The last round per note for [suggestTransition]: only a measured,
+  /// aligned take; anything else is unclear.
+  List<TransitionNote> _transitionNotes(MelodySessionOutcome o) {
+    if (o.needsRetry || o.alignment?.status != PitchSequenceStatus.aligned) {
+      return [for (final _ in _notes) TransitionNote.unclear];
+    }
+    return [
+      for (final v in _verdicts(o))
+        switch (v.mark) {
+          _Mark.correct => TransitionNote.matched,
+          _Mark.sharp || _Mark.flat => TransitionNote.off,
+          _ => TransitionNote.unclear,
+        },
+    ];
+  }
+
   List<Widget> _comparison(MelodySessionOutcome o) {
     final alignment = o.alignment;
     final extra = alignment?.count(PitchSequenceStepKind.extra) ?? 0;
@@ -763,8 +1020,16 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
     if (!ready) return const [];
     return [
       ..._roundButtons(s, outcome),
-      ..._listenBackLink(outcome),
-      ..._slowLink(),
+      // Study aids share one row so the action column stays short.
+      Wrap(
+        alignment: WrapAlignment.center,
+        children: [
+          ..._listenBackLink(outcome),
+          ..._keepLink(outcome),
+          ..._slowLink(),
+          ..._drillLink(),
+        ],
+      ),
     ];
   }
 
@@ -781,6 +1046,29 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
           ),
         ];
 
+  /// After a measured microphone round: keep this take on the device for
+  /// "hear two takes". Practice only; hidden on the exam route.
+  List<Widget> _keepLink(MelodySessionOutcome? outcome) {
+    final take = _takes?.lastTake;
+    if (widget.examMode ||
+        _keptThisRound ||
+        outcome == null ||
+        outcome.needsRetry ||
+        outcome.alignment == null ||
+        take == null ||
+        take.source != MeasurementSource.microphone ||
+        TrainerScope.read(context).keptTakes == null) {
+      return const [];
+    }
+    return [
+      TextLink(
+        tr('Bu denemeyi cihazımda sakla', 'Keep this take on my device'),
+        key: const Key('echo_keep'),
+        onTap: () => unawaited(_keepTake()),
+      ),
+    ];
+  }
+
   /// Study aid only off the exam route; a measured round never uses it.
   List<Widget> _slowLink() => widget.examMode || _notes.isEmpty
       ? const []
@@ -789,6 +1077,17 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
             tr('Yavaş dinle', 'Listen slowly'),
             key: const Key('echo_slow'),
             onTap: _listenSlowly,
+          ),
+        ];
+
+  /// Two-note rehearsal: a study aid off the exam route only.
+  List<Widget> _drillLink() => widget.examMode || _notes.length < 2
+      ? const []
+      : [
+          TextLink(
+            tr('İki notayı çalış', 'Practise two notes'),
+            key: const Key('echo_drill'),
+            onTap: () => unawaited(_openDrill()),
           ),
         ];
 
@@ -804,6 +1103,32 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
           icon: Ic.volume2,
           onPressed: _go,
         ),
+      ];
+    }
+    // A lesson keeps the octave move; only "next melody" is left out.
+    if (widget._inLesson &&
+        (_octaveHint == null || (outcome != null && _passed(outcome)))) {
+      return [
+        if (outcome != null && _passed(outcome))
+          BigButton(
+            key: const Key('echo_lesson_back'),
+            label: tr('Derse dön', 'Back to the lesson'),
+            icon: Ic.arrowRight,
+            onPressed: () => Navigator.of(context).pop(),
+          )
+        else
+          BigButton(
+            key: const Key('echo_retry'),
+            label: tr('Tekrar dinle ve söyle', 'Listen and sing again'),
+            icon: Ic.rotateCcw,
+            onPressed: _go,
+          ),
+        if (outcome != null && _passed(outcome))
+          TextLink(
+            tr('Bunu tekrar söyle', 'Sing this again'),
+            key: const Key('echo_again'),
+            onTap: _go,
+          ),
       ];
     }
     if (outcome != null && _passed(outcome)) {

@@ -21,6 +21,7 @@ import '../domain/step_review.dart';
 import '../domain/placement.dart';
 import '../domain/trainers.dart';
 import '../domain/music.dart';
+import '../exam/exam_plan_view.dart';
 import '../koro/clap_rhythm.dart';
 import '../koro/koro_hub.dart';
 import '../koro/melody_echo.dart';
@@ -811,9 +812,14 @@ List<TodayStep> todaySteps(TrainerStore store, {required bool liveAudio}) {
         id: 'breath',
         short: tr('Nefes', 'Breath'),
         title: tr('Nefes', 'Breath'),
+        startWith: tr('Nefesle başla', 'Start with breath'),
+        // The guide runs exactly this long: the one step with a known time.
+        duration: Duration(seconds: route.breathSeconds),
         subtitle: tr(
-          '${route.breathSeconds ~/ 60} dk · adım adım, mikrofonsuz',
-          '${route.breathSeconds ~/ 60} min · guided, no microphone',
+          '${stepDurationLabel(Duration(seconds: route.breathSeconds))} · '
+              'adım adım, mikrofonsuz',
+          '${stepDurationLabel(Duration(seconds: route.breathSeconds))} · '
+              'guided, no microphone',
         ),
         icon: Ic.lungs,
         isDone: () => store.breathedToday,
@@ -831,6 +837,7 @@ List<TodayStep> todaySteps(TrainerStore store, {required bool liveAudio}) {
       TodayStep(
         id: 'review',
         short: tr('Tekrar', 'Review'),
+        startWith: tr('Tekrar kartlarıyla başla', 'Start with review cards'),
         title: tr('Tekrar kartları', 'Review cards'),
         subtitle: due.isEmpty
             ? tr('Bugünlük tamam', 'Done for today')
@@ -850,6 +857,9 @@ List<TodayStep> todaySteps(TrainerStore store, {required bool liveAudio}) {
       TodayStep(
         id: 'lesson',
         short: tr('Ders', 'Lesson'),
+        startWith: lesson == null
+            ? tr('Serbest pratikle başla', 'Start with free practice')
+            : tr('Dersle başla', 'Start with the lesson'),
         title: lesson == null
             ? tr('${trainer.title} tamam', '${trainer.title} done')
             : '${trainer.shortTitle}: ${lesson.title}',
@@ -882,6 +892,10 @@ List<TodayStep> todaySteps(TrainerStore store, {required bool liveAudio}) {
       TodayStep(
         id: 'weak',
         short: tr('Zayıf beceri', 'Weak skill'),
+        startWith: tr(
+          'Zayıf beceri pratiğiyle başla',
+          'Start with weak-skill practice',
+        ),
         title: tr(
           'Zayıf beceri · ${weak.shortTitle}',
           'Weak skill · ${weak.shortTitle}',
@@ -903,6 +917,10 @@ List<TodayStep> todaySteps(TrainerStore store, {required bool liveAudio}) {
       TodayStep(
         id: 'echo',
         short: tr('Yankı', 'Echo'),
+        startWith: tr(
+          'Tekrar alıştırmasıyla başla',
+          'Start with repeat practice',
+        ),
         title: switch (echo) {
           EchoStep.melody => tr(
             'Tekrar alıştırması · melodi yankısı',
@@ -943,6 +961,7 @@ List<TodayStep> todaySteps(TrainerStore store, {required bool liveAudio}) {
       TodayStep(
         id: 'voice',
         short: tr('Ses', 'Voice'),
+        startWith: tr('Ses adımıyla başla', 'Start with the voice step'),
         title: hasRange
             ? tr('Kaç ses duyuyorsun?', 'How many voices do you hear?')
             : tr('Ses aralığı testi', 'Vocal range test'),
@@ -986,6 +1005,19 @@ TodayStep _packageStep(TrainerStore store) {
   return TodayStep(
     id: 'lesson',
     short: tr('Ders', 'Lesson'),
+    // Read from the cursor: the same row can be a new step, a spaced review,
+    // a failed check's review or a level's consolidation re-check.
+    startWith: step == null
+        ? tr('Önceki çalışmalarla başla', 'Start with earlier steps')
+        : step.isConsolidation
+        ? tr('Pekiştirmeyle başla', 'Start with consolidation')
+        : cursor.spaced != null
+        ? tr('Aralıklı tekrarla başla', 'Start with spaced review')
+        : cursor.review != null
+        ? tr('Kontrol tekrarıyla başla', 'Start with the check review')
+        : step.isCheck
+        ? tr('Seviye kontrolüyle başla', 'Start with the level check')
+        : tr('Paket adımıyla başla', 'Start with the package step'),
     title: doneToday
         ? (over
               ? tr('Bugünkü tekrar tamam', "Today's review is done")
@@ -1249,6 +1281,36 @@ String _todayAction(
   );
 }
 
+/// The whole plan's length on today's card: the session the route was
+/// sized for (the learner's pick today, else the daily setting). It is the
+/// plan's budget, never the next step's time.
+String todayPlanLabel(int minutes) => tr(
+  'Bugünkü plan · yaklaşık $minutes dk',
+  "Today's plan · about $minutes min",
+);
+
+/// The line under the step on today's card, from the real order: how the
+/// day starts, what is next and how many steps remain, or that it is done.
+/// A time appears only for a step that knows its own ([TodayStep.duration]).
+String todayNextLine(List<TodayStep> steps, List<bool> done, int current) {
+  if (current < 0) {
+    return tr(
+      '${steps.length} adımın hepsi bitti',
+      'All ${steps.length} steps done',
+    );
+  }
+  final step = steps[current];
+  final time = step.duration == null || step.duration == Duration.zero
+      ? ''
+      : ' · ${stepDurationLabel(step.duration!)}';
+  if (!done.contains(true)) return '${step.startWith}$time';
+  final left = done.where((d) => !d).length;
+  return tr(
+    'Sırada: ${step.short}$time · $left adım kaldı',
+    'Up next: ${step.short}$time · $left ${left == 1 ? 'step' : 'steps'} left',
+  );
+}
+
 /// The bird that fits the open step; nothing measured, never a trophy.
 MascotState _stepMascot(String? id) => switch (id) {
   'breath' => MascotState.breath,
@@ -1302,9 +1364,12 @@ class _TodayBoard extends StatelessWidget {
           store: store,
           steps: steps,
           done: done,
+          current: current,
           action: _todayAction(store, steps, done),
           onOpen: current < 0 ? null : () => open(current),
         ),
+        // P5: the week's exam focus; a suggestion beside the route.
+        const ExamFocusCard(),
         const SizedBox(height: 18),
         Semantics(
           header: true,
@@ -1436,19 +1501,22 @@ class _TodayHero extends StatelessWidget {
     required this.store,
     required this.steps,
     required this.done,
+    required this.current,
     required this.action,
     required this.onOpen,
   });
   final TrainerStore store;
   final List<TodayStep> steps;
   final List<bool> done;
+
+  /// The step the button opens: the first one not done today; -1 = none.
+  final int current;
   final String action;
   final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
     final doneCount = done.where((d) => d).length;
-    final current = done.indexOf(false);
     final allDone = current < 0;
     final step = allDone ? null : steps[current];
     final total = steps.length;
@@ -1523,10 +1591,8 @@ class _TodayHero extends StatelessWidget {
                         const SizedBox(width: 5),
                         Flexible(
                           child: Text(
-                            tr(
-                              '${allDone ? 'Bugünün planı' : 'Sıradaki çalışma'} · ~${store.sessionMinutes} dk',
-                              '${allDone ? 'Today’s plan' : 'Up next'} · ~${store.sessionMinutes} min',
-                            ),
+                            todayPlanLabel(store.sessionMinutes),
+                            key: const Key('today_plan_total'),
                             style: TT.small.copyWith(
                               color: TC.primary,
                               fontWeight: FontWeight.w700,
@@ -1549,6 +1615,20 @@ class _TodayHero extends StatelessWidget {
                       fontSize: 24,
                       height: 1.15,
                       letterSpacing: -0.5,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Padding(
+                  padding: EdgeInsets.only(right: showBird ? 100 : 0),
+                  // Wraps rather than cut: the step's time must stay readable
+                  // with large text.
+                  child: Text(
+                    todayNextLine(steps, done, current),
+                    key: const Key('today_next_step'),
+                    style: TT.body.copyWith(
+                      color: TC.ink,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),

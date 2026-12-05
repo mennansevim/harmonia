@@ -1,5 +1,87 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-05 — Sınav içinde prova: P2 öneri, P3 iki kayıt, P4 dersler, P5 plan
+
+- P2: `koro/transition_drill.dart` → `TransitionNote`, `suggestTransition`,
+  `transitionSuggestionEnabled = false`; sayfaya `suggested` ipucu.
+  `MelodyEchoScreen._transitionNotes` hizalamayı yalnız `aligned` ve
+  yeniden deneme yokken eşler.
+- P3: `domain/kept_takes.dart` (`KeptTake`, `planKeep`, `KeptTakeStore`
+  ChangeNotifier, `InMemoryKeptTakeStore`),
+  `infrastructure/storage/file_kept_takes.dart` (destek klasörü, index +
+  WAV, seri işlemler, yarım kayıt bırakmaz, id yol denetimi),
+  `koro/kept_takes_view.dart` (`KeepTakeSheet`, `TwoTakesCard`).
+  `TrainerScope.keptTakes`, `TrainerApp.keptTakes` (canlı seste dosya
+  deposu). `TrainerAudio.playRecording`. Ezgi tekrarı: `again`,
+  `echoContentVersion`, `_keepLink` (yalnız mikrofon kaynağı, sınavda yok).
+  Ayarlar silme akışı kayıtları da siler.
+- P4: `domain/phrase_lessons.dart`, `learn/phrase_lesson_screen.dart`,
+  katalog girişi `lib_phrase_lessons`. Ezgi: `lessonMelodyId`,
+  `drillFirst`, ders modunda seviye yok, "Derse dön". Alkış:
+  `lessonRhythmId`. Nefes: `countsForToday` (dersde atla = false döner).
+- P5: `domain/exam_plan.dart` (`ExamFocus`, `pickWeeklyExamFocus`,
+  `weeklyExamFocus` haftalık sabit), `exam/exam_plan_view.dart`
+  (`ExamFocusCard`, `showExamPlanSheet`, `MockExamAfterLinks`). Bugün'de
+  kahraman kartın altına; Ayarlar hedef sayfasına bağlantı; deneme sonu.
+- Testler: `transition_drill_test` (7), `kept_takes_test` (17),
+  `phrase_lessons_test` (8), `exam_plan_test` (11), `melody_echo_test`
+  ders/kayıt eklemeleri, veri silme kayıtları da siler, büyük yazı
+  320×568 sonuç ekranı. `dart tool/quality_check.dart` temiz:
+  2674 test + 10 skip. Tümü sahte arka uç/sentetik ses; cihaz yok.
+- Gözden geçirme düzeltmeleri: kayıt klasörü yerel yedek dışı kanal
+  (`getKeptTakesDirectory`, AppDelegate.swift + MainActivity.kt), geri
+  dönüş yok; `EchoPlacement` + `onPlaced` ile deneme ezgisi provaya taşınır;
+  ders 1'e "Tepe" turu eklendi (`returnStep` 4); ders 3 ezgi adımı metni
+  zamanlama iddiasından arındırıldı; eylem sütunu kaydırılabilir.
+- P0 ve ilk P2 bu çalışma kopyasında birleşik; commit yok.
+
+## 2026-12-05 — Ezgi tekrarı: iki notalık geçiş provası
+
+- Karar: bağımsız Şarkı Stüdyosu yok; dış öneriden yalnız “iki notayı
+  çalış” sınav hazırlığı içinde, Ezgi tekrarının alıştırma rotasına girdi.
+- `koro/transition_drill.dart`: `TransitionDrillSheet` komşu nota
+  çiftlerini `ChoiceTile` satırları olarak sunar; seçim yavaş çalar.
+  `transitionEchoSpec` iki notayı normal ya da `echoSlowFactor` hızında
+  üretir. Ses, “Yavaş dinle” ile aynı oynatıcıda (`_slowAudio`) çalar;
+  sayfa kapanması, ekrandan çıkış ve arka plan onu durdurur.
+- Ölçüm yok: mikrofon oturumu açılmaz, geçmiş/XP/seviye/tekrar yazılmaz.
+  `examMode`'da bağlantı gösterilmez. Çalışma yardımları tek `Wrap`
+  satırına alındı; eylem sütunu kısaldı.
+- 4 yeni test (spec, alıştırma/sınav görünürlüğü, kayıt yazılmaması ve
+  ezgiye dönüş, sayfa kapanınca sesin durması). `dart tool/quality_check.dart`
+  temiz: 2633 test + 10 skip. Gerçek cihaz ve öğrenci denemesi yapılmadı;
+  testler sahte arka uçla.
+
+## 2026-12-05 · Bugün kartı: plan süresi ve adım süresi ayrımı
+
+- Sorun: `_TodayHero` çipi `store.sessionMinutes` değerini "Sıradaki
+  çalışma · ~N dk" olarak yazıyordu. Toplam plan süresi, sıradaki adımın
+  süresi gibi okunuyordu.
+- `TodayStep` iki yeni alan aldı:
+  - `startWith`: adım başına elle yazılmış TR/EN ifade. Türkçe ekler `short`
+    alanından türetilmiyor.
+  - `duration`: süre bilinmiyorsa null. Yalnız nefeste dolu, değeri
+    `route.breathSeconds`.
+- Biçimlendirme `stepDurationLabel`'da: saniyeler yuvarlanmıyor.
+- Nefes satırının alt metni de aynı alandan üretiliyor.
+- `todayPlanLabel` ve `todayNextLine` (home_shell) satırı gerçek sıradan
+  kuruyor; `current`, düğmenin açtığı indeksle aynı.
+- Paket adımının ifadesi imleçten seçiliyor, şu öncelikle: consolidation,
+  spaced, review, check.
+- Yeni anahtarlar: `today_plan_total`, `today_next_step`.
+- Testler:
+  - Yeni `today_plan_time_test.dart` (6 test): 10 dk plan / 2 dk nefes aynı
+    ekranda, kısmi gün (süre yok, düğme dersi açar), 3 dk (nefessiz) gün,
+    tamamlanmış gün (düğme kapalı), 320×640 ve 2.0 yazı ölçeği, EN.
+  - `learning_package_test.dart`: pekiştirme günü ve aralıklı tekrar günü.
+  - `trainer_route_test.dart`: eski çip metni güncellendi.
+- `dart tool/quality_check.dart`: format/analyze temiz, 2616 test geçti,
+  10 atlandı.
+- Sınırlar:
+  - Gerçek cihaz denemesi yok.
+  - Tekrar kartı alt metnindeki kart başı 15 sn tahmini olduğu gibi kaldı.
+  - Commit yok.
+
 ## 2026-12-05 · 1.0.53 (53) TestFlight'a yüklendi (RevenueCat + birleşme)
 
 - RevenueCat commit'leri (37fb4ec, a0234cb) main'e cherry-pick edildi,

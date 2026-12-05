@@ -1,3 +1,4 @@
+import '../exam/exam_plan_view.dart';
 import '../domain/daily_goals.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -750,6 +751,7 @@ class SettingsTab extends StatelessWidget {
       await scope.history?.clear();
       await scope.research?.clear();
       await choir?.clearAll();
+      await scope.keptTakes?.deleteAll();
       final temp = await scope.purgeTempAudio?.call();
       if (temp != null && !temp.clean) return false;
       await scope.store.resetAll();
@@ -895,6 +897,15 @@ class SettingsTab extends StatelessWidget {
                         store.save();
                         setState(() {});
                       },
+                    ),
+                  if (goals.contains(PracticeGoal.exam))
+                    TextLink(
+                      tr(
+                        'Sınav tarihi ve çalışma alanı',
+                        'Exam date and study area',
+                      ),
+                      key: const Key('settings_exam_plan'),
+                      onTap: () => showExamPlanSheet(context),
                     ),
                   const SizedBox(height: 8),
                   SoftButton(

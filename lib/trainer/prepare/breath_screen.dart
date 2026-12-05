@@ -61,7 +61,12 @@ class BreathScreen extends StatefulWidget {
     this.totalSeconds = 120,
     this.stepLabel,
     this.lessonNext = true,
+    this.countsForToday = true,
   });
+
+  /// False inside a phrase lesson: the guide is a lesson step there and
+  /// does not tick today's breath step.
+  final bool countsForToday;
 
   /// Whether an ear lesson follows in today's route; false when the route
   /// has no ready lesson (speech/stage goal), so the exits say "finish".
@@ -121,7 +126,9 @@ class _BreathScreenState extends State<BreathScreen>
 
   void _finish() {
     _timer?.cancel();
-    TrainerScope.read(context).store.markBreathDone();
+    if (widget.countsForToday) {
+      TrainerScope.read(context).store.markBreathDone();
+    }
     HapticFeedback.mediumImpact();
   }
 
@@ -376,7 +383,9 @@ class _BreathScreenState extends State<BreathScreen>
                                 )
                               : tr('Şimdilik bitir', 'Stop for now'),
                           key: const Key('breath_skip'),
-                          onTap: () => Navigator.of(context).pop(true),
+                          // In a lesson a skipped guide is not a done step.
+                          onTap: () =>
+                              Navigator.of(context).pop(widget.countsForToday),
                         ),
                       ],
                     ),
