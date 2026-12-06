@@ -10,7 +10,8 @@ yankı ezgisini kendi ses aralığında söyler; ilk ölçülen deneme sayılır
 yalnız "doğru nota/adım" paylaşılır, ses cihazdan çıkmaz. Sıralama,
 seviye, XP'ye girmez; cihazda doğrulanmamış gösterge. Migration
 `20261206120000_melody_duels.sql` kullanıcı onayıyla uzak projeye
-uygulandı (anon → 42501); `DUEL_SERVER` varsayılanı açık. IPA alınmadı.
+uygulandı (anon → 42501); `DUEL_SERVER` varsayılanı açık. 1.0.56 (56)
+TestFlight'a yüklendi.
 Sitedeki gizlilik metni sıralama/düelloyu henüz anmıyor. pgTAP çalıştırılmadı;
 gerçek cihaz/iki hesap uçtan uca test yok. Ezgiler 3–8 notalık taslak yankı
 ezgileri (≤6,4 sn), eğitimci onayı bekliyor; telifli eser parçası yok.

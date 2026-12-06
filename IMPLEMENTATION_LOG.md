@@ -1,6 +1,6 @@
 # Resonia — Uygulama kaydı
 
-## 2026-12-06 · 1.0.56 (56) IPA oluşturuldu (yüklenmedi)
+## 2026-12-06 · 1.0.56 (56) TestFlight'a yüklendi
 
 - Kullanıcı "ipa oluştur, pushla" dedi. İçerik: 1.0.55 + DUEL-01 ezgi
   düellosu (`5984505`, sunucu açık).
@@ -10,7 +10,9 @@
   `Vocalart.ipa` 51150697 bayt, SHA-256
   `ba33ebc498726ab652c9af0af30f688ce7fe4cbc65f2fe08d972f9b0e5cb151e`;
   kopyası `build/ios/ipa-1.0.56+56/`.
-- TestFlight'a yüklenmedi; cihazda denenmedi.
+- Kullanıcı "yükle" dedi: `xcodebuild -exportArchive
+  -allowProvisioningUpdates` (`destination=upload`) 17:52'de "Upload
+  succeeded"; App Store Connect'te işleniyor. Cihazda denenmedi.
 
 ## 2026-12-06 · 1.0.55 (55) TestFlight'a yüklendi
 
