@@ -496,9 +496,9 @@ void main() {
       expect(find.text(day), findsOneWidget);
     }
     await tapKey(tester, 'open_settings');
-    expect(find.text('SES'), findsOneWidget);
+    expect(find.text('SESİN'), findsOneWidget);
     expect(find.text('KORO'), findsNothing);
-    expect(find.text('Çalışma aralığı: Alto'), findsOneWidget);
+    expect(find.text('Alto'), findsWidgets);
     expect(find.text('Çalışma aralığım'), findsOneWidget);
   });
 
@@ -510,6 +510,7 @@ void main() {
     await tester.pumpWidget(app(store));
     await settle(tester);
     await tapKey(tester, 'open_settings');
+    await tapKey(tester, 'settings_exercise');
     final before = store.hints;
     final title = find.text('Cevap ipuçları');
     await tester.ensureVisible(title);

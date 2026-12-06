@@ -93,6 +93,7 @@ void main() {
     expect(research.events, isEmpty);
 
     await tapKey(tester, 'open_settings');
+    await tapKey(tester, 'settings_about');
     await tapKey(tester, 'research_log');
     expect(find.text('Kapalı'), findsWidgets);
     expect(find.textContaining('Hiçbir şey gönderilmez'), findsOneWidget);

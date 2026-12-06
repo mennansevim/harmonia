@@ -452,7 +452,6 @@ void main() {
       'settings_minutes',
       'settings_part',
       'settings_language',
-      'settings_pass_percent',
     ]) {
       await tap(key(k));
       await shotOnce(k);

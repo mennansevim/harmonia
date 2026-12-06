@@ -1,5 +1,26 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-06 — Profil sekmesi toparlandı
+
+- Kullanıcı: "profil çok karışık". Eski sayfa tek "Tercihler" kartında 15
+  satır, aynı sıfırlamayı yapan iki satır ("Baştan başla", "Verilerimi sil")
+  ve "Ayarlar" başlığıyla "Profil" sekmesi arasında ad karmaşası taşıyordu.
+- Yeni sıra: başlık "Profil"; profil kartı (dolu mavi avatar, ad, tek satır
+  "Bas · Sol2 – Si3", cihazda saklama notu); Uygulama modu; SESİN (mikrofon
+  testi, çalışma aralığı, ses aralığı); ÇALIŞMA PLANI (hedef, seviye,
+  seviyemi bul, günlük süre, XP hedefi, akşam hatırlatması); UYGULAMA
+  (görünüm, dil, nota adları, maskot, maskot karakteri, Egzersiz ayarları);
+  ÜYELİK; en altta "Yardım ve gizlilik" + tek "Verilerimi sil".
+- Az değişen ayarlar bir alt sayfaya indi: "Egzersiz ayarları" (enstrüman
+  sesi, başarı ölçüsü, transpozisyon, cevap ipuçları, klavye, arayüz
+  sesleri) ve "Yardım ve gizlilik" (nasıl çalışır, gizlilik, koşullar,
+  teşekkürler; varsa ARAŞTIRMA altında araştırma ölçümü ve tekrar kartı
+  pilotu). Ayar değerleri, anahtarlar ve davranış değişmedi; yalnız yer.
+- Yalnız değer gösteren satırda ("Ses aralığım") ok yok.
+- Testler alt sayfaya giden yola göre güncellendi; tam kalite kontrolü
+  geçti. Simülatör görüntüleri `design-exports/kullanilabilirlik-2026-12-06/`
+  20–22. Gerçek kullanıcıyla anlaşılırlık testi yapılmadı.
+
 ## 2026-12-06 — Ses kasları "Halka", ses aralığı sonucu "Hikâye" kartları, aralık puanı, "yaa"
 
 - Kullanıcı seçimi (5 HTML maketten B ve E; `design-exports/ses-kaslari-5-tasarim-2026-12-06/`):
@@ -7,6 +28,9 @@
   sayı), sonraki sayfa kenardan görünür; son sayfa tek "Genel yorum"
   (`overallReading`, sabit kural, en fazla üç cümle, AI çağrısı yok).
   Kas başına "Kısa yorum", sekmeler, oklar ve özet ızgarası kaldırıldı.
+  Sonra (kullanıcı kararı): dış çerçeve E "Hikâye" (mavi kart, üstte
+  hikâye çizgileri, "Sağa kaydır"), iç sayfalar B "Halka" kartları; kenar
+  önizlemesi yerine tam genişlik sayfa.
   Veri yetersizse "Yeterli veri yok" + kaç cevap/tur kaldığı; sıfır yok.
 - Ses aralığı sonucu kısaltıldı: küçük maskot, 210 px kadran, ardından
   sağa kaydırılan mavi "Hikâye" kartı (Aralık puanı → Sıralama → Yorum →

@@ -294,11 +294,7 @@ void main() {
     await tester.pumpWidget(app(store));
     await settle(tester);
     await tapKey(tester, 'open_settings');
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('settings_pass_percent')),
-      200,
-      scrollable: find.byType(Scrollable).last,
-    );
+    await tapKey(tester, 'settings_exercise');
     await tapKey(tester, 'settings_pass_percent');
     await tester.tap(find.text('%80'));
     await settle(tester);

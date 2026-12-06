@@ -12,7 +12,6 @@ import '../app/scope.dart';
 import '../audio/synth.dart';
 import '../domain/music.dart';
 import '../domain/placement.dart';
-import '../domain/trainers.dart';
 import '../home/home_shell.dart';
 import '../home/daily_route.dart';
 import '../state/trainer_store.dart';
@@ -214,6 +213,9 @@ class SettingsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = TrainerScope.of(context).store;
+    // The page keeps what a learner changes often; the rest sits one tap
+    // down ("Egzersiz ayarları", "Yardım ve gizlilik") so the list stays
+    // short (2026-12-06 tidy-up).
     return SafeArea(
       bottom: pushed,
       child: ListView(
@@ -226,67 +228,21 @@ class SettingsTab extends StatelessWidget {
             ),
           tabHeader(
             tr('Senin düzenin', 'Your setup'),
-            tr('Ayarlar', 'Settings'),
+            tr('Profil', 'Profile'),
             '',
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                AppCard(
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 46,
-                        height: 46,
-                        decoration: BoxDecoration(
-                          color: TC.primarySoft,
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Icon(Ic.userRound, color: TC.primary),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // The learner's own name, as Today greets
-                            // them; the app name only when none was given.
-                            Text(
-                              store.username.trim().isEmpty
-                                  ? tr('Profilin', 'Your profile')
-                                  : store.username.trim(),
-                              key: const Key('profile_name'),
-                              style: TT.title,
-                            ),
-                            if (store.part != null)
-                              Text(
-                                tr(
-                                  'Çalışma aralığı: ${store.part!.title}',
-                                  'Practice range: ${store.part!.title}',
-                                ),
-                                style: TT.small,
-                              ),
-                            Text(
-                              tr(
-                                'İlerlemen yalnız bu cihazda saklanıyor',
-                                'Your progress is kept only on this device',
-                              ),
-                              style: TT.small,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                _ProfileCard(store: store),
                 // The voice/choir switch moved here from the top of Today.
                 if (ChoirScope.maybeOf(context) != null) ...[
                   _Caption(tr('UYGULAMA MODU', 'APP MODE')),
                   _ModeSwitch(store: store, pushed: pushed),
                 ],
-                _Caption(tr('SES', 'VOICE')),
+                _Caption(tr('SESİN', 'YOUR VOICE')),
                 _Group([
                   _Item(
                     key: const Key('settings_mic_check'),
@@ -300,7 +256,7 @@ class SettingsTab extends StatelessWidget {
                   ),
                   _Item(
                     key: const Key('settings_part'),
-                    icon: Ic.mic,
+                    icon: Ic.users,
                     title: tr('Çalışma aralığım', 'My practice range'),
                     value: store.part?.title ?? tr('Seçilmedi', 'Not chosen'),
                     onTap: () => showVoicePartSheet(context),
@@ -312,7 +268,7 @@ class SettingsTab extends StatelessWidget {
                         _rangeLabel(store) ?? tr('Ölçülmedi', 'Not measured'),
                   ),
                 ]),
-                _Caption(tr('TERCİHLER', 'PREFERENCES')),
+                _Caption(tr('ÇALIŞMA PLANI', 'PRACTICE PLAN')),
                 _Group([
                   // WIDE-01: the goal and minutes picked in onboarding stay
                   // editable; changing them re-plans today's route only.
@@ -347,12 +303,9 @@ class SettingsTab extends StatelessWidget {
                   ),
                   _Item(
                     key: const Key('settings_placement'),
-                    icon: Ic.target,
+                    icon: Ic.crosshair,
                     title: tr('Seviyemi bul', 'Find my level'),
-                    subtitle: tr(
-                      '${focusTrainer(store).title} · kısa ve yaklaşık',
-                      '${focusTrainer(store).title} · short and approximate',
-                    ),
+                    subtitle: tr('Kısa bir yerleştirme', 'A short placement'),
                     onTap: () => beginPlacement(
                       store,
                       Navigator.of(context),
@@ -380,7 +333,7 @@ class SettingsTab extends StatelessWidget {
                   ),
                   _Item(
                     key: const Key('settings_xp_goal'),
-                    icon: Ic.target,
+                    icon: Ic.zap,
                     title: tr('Günlük XP hedefi', 'Daily XP goal'),
                     value: '${store.dailyXpGoal} XP',
                     onTap: () => _pick<int>(
@@ -394,27 +347,23 @@ class SettingsTab extends StatelessWidget {
                         ..save(),
                     ),
                   ),
-                  _Item(
-                    key: const Key('settings_pass_percent'),
-                    icon: Ic.percent,
-                    title: tr('Başarı ölçüsü', 'Success bar'),
-                    value: '%${store.passPercent}',
-                    onTap: () => _pick<int>(
-                      context,
-                      tr(
-                        'Başarı ölçüsü · egzersizlerde doğru oranı',
-                        'Success bar · share right in exercises',
-                      ),
-                      passPercentChoices,
-                      store.passPercent,
-                      (p) => p == 100
-                          ? tr('%100 · hepsi doğru', '100% · all right')
-                          : '%$p',
-                      (p) => store
-                        ..passPercent = p
-                        ..save(),
-                    ),
+                  _Toggle(
+                    key: const Key('notifications_toggle'),
+                    icon: Ic.bell,
+                    title: tr('Akşam hatırlatması', 'Evening reminder'),
+                    subtitle: tr('Her gün 19:00', 'Every day at 19:00'),
+                    value: store.notifications,
+                    onChanged: (v) async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      final error = await setReminder(context, v);
+                      if (error != null) {
+                        messenger.showSnackBar(SnackBar(content: Text(error)));
+                      }
+                    },
                   ),
+                ]),
+                _Caption(tr('UYGULAMA', 'APP')),
+                _Group([
                   _Item(
                     key: const Key('settings_appearance'),
                     icon: store.darkMode ? Ic.moon : Ic.sun,
@@ -455,13 +404,13 @@ class SettingsTab extends StatelessWidget {
                   ),
                   _Item(
                     icon: Ic.music2,
-                    title: tr('Nota gösterimi', 'Note names'),
+                    title: tr('Nota adları', 'Note names'),
                     value: store.notation == NoteNotation.solfege
-                        ? tr('Solfej (Do Re Mi)', 'Solfège (Do Re Mi)')
-                        : tr('Harf (C D E)', 'Letters (C D E)'),
+                        ? 'Do Re Mi'
+                        : 'C D E',
                     onTap: () => _pick<NoteNotation>(
                       context,
-                      tr('Nota gösterimi', 'Note names'),
+                      tr('Nota adları', 'Note names'),
                       NoteNotation.values,
                       store.notation,
                       (n) => n == NoteNotation.solfege
@@ -472,56 +421,10 @@ class SettingsTab extends StatelessWidget {
                         ..save(),
                     ),
                   ),
-                  _Item(
-                    icon: Ic.arrowLeftRight,
-                    title: tr('Transpozisyon', 'Transposition'),
-                    subtitle: tr('Yalnız pratik modu', 'Practice mode only'),
-                    value: PitchClass.name(store.transposition, store.notation),
-                    onTap: () => _pick<int>(
-                      context,
-                      tr(
-                        'Hangi notayı Do duyacaksın?',
-                        'Which note should sound as ${PitchClass.name(0, store.notation)}?',
-                      ),
-                      List.generate(12, (i) => i),
-                      store.transposition,
-                      (i) => PitchClass.name(i, store.notation),
-                      (i) => store
-                        ..transposition = i
-                        ..save(),
-                    ),
-                  ),
-                  _Item(
-                    icon: Ic.volume2,
-                    title: tr('Ses', 'Sound'),
-                    value: store.timbre.label,
-                    onTap: () => _pick<Timbre>(
-                      context,
-                      tr('Enstrüman sesi', 'Instrument sound'),
-                      Timbre.values,
-                      store.timbre,
-                      (t) => t.label,
-                      (t) {
-                        store
-                          ..timbre = t
-                          ..save();
-                        TrainerScope.of(context).audio.timbre = t;
-                      },
-                    ),
-                  ),
-                  _Toggle(
-                    key: const Key('ui_sounds_toggle'),
-                    icon: Ic.music2,
-                    title: tr('Arayüz sesleri', 'Interface sounds'),
-                    value: store.uiSounds,
-                    onChanged: (v) => store
-                      ..uiSounds = v
-                      ..save(),
-                  ),
                   _Toggle(
                     key: const Key('mascot_toggle'),
                     icon: Ic.sparkles,
-                    title: tr('Maskotu göster', 'Show mascot'),
+                    title: tr('Maskot', 'Mascot'),
                     value: store.showMascot,
                     onChanged: (v) => store
                       ..showMascot = v
@@ -545,43 +448,30 @@ class SettingsTab extends StatelessWidget {
                         ),
                       ),
                     ),
-                  _Toggle(
-                    icon: Ic.keyboard,
-                    title: tr('Klavye', 'Keyboard'),
-                    subtitle: tr('Yalnız nota eğitimi', 'Note training only'),
-                    value: store.keyboard,
-                    onChanged: (v) => store
-                      ..keyboard = v
-                      ..save(),
-                  ),
-                  _Toggle(
-                    icon: Ic.lightbulb,
-                    title: tr('Cevap ipuçları', 'Answer hints'),
-                    value: store.hints,
-                    onChanged: (v) => store
-                      ..hints = v
-                      ..save(),
-                  ),
-                  _Toggle(
-                    key: const Key('notifications_toggle'),
-                    icon: Ic.bell,
-                    title: tr('Bildirimler', 'Notifications'),
+                  _Item(
+                    key: const Key('settings_exercise'),
+                    icon: Ic.slidersHorizontal,
+                    title: tr('Egzersiz ayarları', 'Exercise settings'),
                     subtitle: tr(
-                      'Her akşam 19:00 hatırlatma',
-                      'A reminder at 19:00 each evening',
+                      'Enstrüman, başarı ölçüsü, ipuçları',
+                      'Instrument, success bar, hints',
                     ),
-                    value: store.notifications,
-                    onChanged: (v) async {
-                      final messenger = ScaffoldMessenger.of(context);
-                      final error = await setReminder(context, v);
-                      if (error != null) {
-                        messenger.showSnackBar(SnackBar(content: Text(error)));
-                      }
-                    },
+                    onTap: () => _openPage(
+                      context,
+                      tr('Egzersiz ayarları', 'Exercise settings'),
+                      _exerciseRows,
+                    ),
                   ),
                 ]),
                 _Caption(tr('ÜYELİK', 'MEMBERSHIP')),
                 _Group([
+                  _Item(
+                    key: const Key('settings_membership'),
+                    icon: Ic.gem,
+                    title: tr('Premium ve Plus', 'Premium and Plus'),
+                    value: tr('Yakında', 'Soon'),
+                    onTap: () => openMembership(context, source: 'settings'),
+                  ),
                   _Item(
                     key: const Key('settings_choir'),
                     icon: Ic.users,
@@ -592,121 +482,29 @@ class SettingsTab extends StatelessWidget {
                       ),
                     ),
                   ),
-                  _Item(
-                    key: const Key('settings_membership'),
-                    icon: Ic.gem,
-                    title: tr('Premium ve Plus', 'Premium and Plus'),
-                    value: tr('Yakında', 'Soon'),
-                    onTap: () => openMembership(context, source: 'settings'),
-                  ),
                 ]),
-                _Caption(tr('HAKKINDA', 'ABOUT')),
+                const SizedBox(height: 20),
                 _Group([
                   _Item(
+                    key: const Key('settings_about'),
                     icon: Ic.circleHelp,
-                    title: tr('Nasıl çalışır?', 'How does it work?'),
-                    onTap: () => _info(
+                    title: tr('Yardım ve gizlilik', 'Help and privacy'),
+                    onTap: () => _openPage(
                       context,
-                      tr('Nasıl çalışır?', 'How does it work?'),
-                      tr(
-                        'Her eğitmenin bir Öğren yolu (dersler, kontrol noktaları, final) ve bir Pratik modu vardır. '
-                            'Dersler yeni sesi tanıtır, hızlı kontrolle pekiştirir, sonra pratikte ölçer. '
-                            'Sesler cihazda sentezlenir. Ses Atölyesi mikrofonla ses aralığı ve tekrar çalışmaları sunar; '
-                            'bu ölçümler deneyseldir ve eğitimci değerlendirmesinin yerini tutmaz.',
-                        'Each trainer has a Learn path (lessons, checkpoints, a final) and a Practice mode. '
-                            'Lessons introduce a new sound, reinforce it with a quick check, then measure it in practice. '
-                            'Sounds are synthesised on the device. The Voice Lab offers range and repeat exercises with the microphone; '
-                            'these measurements are experimental and do not replace an educator\'s assessment.',
-                      ),
+                      tr('Yardım ve gizlilik', 'Help and privacy'),
+                      _aboutRows,
                     ),
                   ),
-                  _Item(
-                    icon: Ic.shield,
-                    title: tr('Gizlilik', 'Privacy'),
-                    onTap: () => _info(
-                      context,
-                      tr('Gizlilik', 'Privacy'),
-                      tr(
-                        'Cevapların, ilerlemen ve tercihlerin yalnız bu cihazda saklanır. Hesap, reklam ya da izleme yoktur. '
-                            'Mikrofon yalnız kaydı sen başlattığında kullanılır; kayıtlar yüklenmez. '
-                            'Derslerdeki son denemen, dinleyebilmen için cihazda geçici olarak tutulur ve dersten çıkınca silinir; uygulama beklenmedik kapanırsa bir sonraki açılışta silinir. '
-                            'Koro kayıtların yalnız sen paylaşırsan şefe gider.',
-                        'Your answers, progress and preferences are kept only on this device. There is no account, advertising or tracking. '
-                            'The microphone is used only when you start a recording; recordings are not uploaded. '
-                            'Your last lesson take is kept temporarily on this device so you can listen back, and is deleted when you leave the lesson; if the app closes unexpectedly, it is deleted at the next start. '
-                            'Your choir takes reach the conductor only if you share them.',
-                      ),
-                    ),
-                  ),
-                  if (TrainerScope.of(context).research case final research?)
-                    ListenableBuilder(
-                      listenable: research,
-                      builder: (context, _) => _Item(
-                        key: const Key('research_log'),
-                        icon: Ic.chartLine,
-                        title: tr('Araştırma ölçümü', 'Research log'),
-                        value: research.consent
-                            ? tr('Açık', 'On')
-                            : tr('Kapalı', 'Off'),
-                        onTap: () => _researchSheet(context, research),
-                      ),
-                    ),
-                  if (TrainerScope.of(context).reviewPilot case final log?
-                      when store.canOfferReviewPilotObservation)
-                    _Item(
-                      key: const Key('review_pilot_settings'),
-                      icon: Ic.chartLine,
-                      title: tr('Tekrar kartı pilotu', 'Review-card pilot'),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => ReviewPilotScreen(
-                            log: log,
-                            clock: () => store.now,
-                          ),
-                        ),
-                      ),
-                    ),
-                  _Item(
-                    icon: Ic.fileMusic,
-                    title: tr('Kullanım koşulları', 'Terms of use'),
-                    onTap: () => _info(
-                      context,
-                      tr('Kullanım koşulları', 'Terms of use'),
-                      tr(
-                        'Vocalart beta sürümündedir. İçerik taslaktır, eğitimci onayından geçmemiştir ve sınav başarısı garantisi vermez.',
-                        'Vocalart is in beta. The content is a draft, has not been approved by educators and does not guarantee exam success.',
-                      ),
-                    ),
-                  ),
-                  _Item(
-                    icon: Ic.heart,
-                    title: tr('Teşekkürler', 'Thanks'),
-                    onTap: () => _info(
-                      context,
-                      tr('Teşekkürler', 'Thanks'),
-                      tr(
-                        'Flutter, just_audio, record ve açık kaynak topluluğuna. Piyano notaları Vocalart için kaydedildi; akorlar ve diğer enstrümanlar uygulama içinde sentezlenir. Üçüncü taraf lisanslı kayıt kullanılmaz.',
-                        'To Flutter, just_audio, record and the open source community. Piano notes were recorded for Vocalart; chords and the other instruments are synthesised in the app. No third-party licensed recordings are used.',
-                      ),
-                    ),
-                  ),
-                ]),
-                const SizedBox(height: 16),
-                _Group([
-                  _Item(
-                    icon: Ic.logOut,
-                    title: tr('Baştan başla', 'Start over'),
-                    subtitle: tr(
-                      'Tanıtımı yeniden göster, ilerlemeyi sıfırla',
-                      'Show the introduction again, reset progress',
-                    ),
-                    onTap: () => _reset(context),
-                  ),
+                  // "Baştan başla" ran the same reset; one row is enough.
                   _Item(
                     key: const Key('delete_data'),
                     icon: Ic.trash2,
                     iconColor: TC.red,
                     title: tr('Verilerimi sil', 'Delete my data'),
+                    subtitle: tr(
+                      'İlerlemeyi sıfırla, baştan başla',
+                      'Reset progress and start over',
+                    ),
                     onTap: () => _reset(context),
                   ),
                 ]),
@@ -724,6 +522,209 @@ class SettingsTab extends StatelessWidget {
       ),
     );
   }
+
+  static void _openPage(
+    BuildContext context,
+    String title,
+    List<Widget> Function(BuildContext, TrainerStore) rows,
+  ) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => _SubPage(title: title, rows: rows),
+    ),
+  );
+
+  /// Rarely changed exercise options, one tap below the profile.
+  static List<Widget> _exerciseRows(
+    BuildContext context,
+    TrainerStore store,
+  ) => [
+    _Group([
+      _Item(
+        key: const Key('settings_timbre'),
+        icon: Ic.volume2,
+        title: tr('Enstrüman sesi', 'Instrument sound'),
+        value: store.timbre.label,
+        onTap: () => _pick<Timbre>(
+          context,
+          tr('Enstrüman sesi', 'Instrument sound'),
+          Timbre.values,
+          store.timbre,
+          (t) => t.label,
+          (t) {
+            store
+              ..timbre = t
+              ..save();
+            TrainerScope.of(context).audio.timbre = t;
+          },
+        ),
+      ),
+      _Item(
+        key: const Key('settings_pass_percent'),
+        icon: Ic.percent,
+        title: tr('Başarı ölçüsü', 'Success bar'),
+        value: '%${store.passPercent}',
+        onTap: () => _pick<int>(
+          context,
+          tr(
+            'Başarı ölçüsü · egzersizlerde doğru oranı',
+            'Success bar · share right in exercises',
+          ),
+          passPercentChoices,
+          store.passPercent,
+          (p) =>
+              p == 100 ? tr('%100 · hepsi doğru', '100% · all right') : '%$p',
+          (p) => store
+            ..passPercent = p
+            ..save(),
+        ),
+      ),
+      _Item(
+        icon: Ic.arrowLeftRight,
+        title: tr('Transpozisyon', 'Transposition'),
+        subtitle: tr('Yalnız pratik modu', 'Practice mode only'),
+        value: PitchClass.name(store.transposition, store.notation),
+        onTap: () => _pick<int>(
+          context,
+          tr(
+            'Hangi notayı Do duyacaksın?',
+            'Which note should sound as ${PitchClass.name(0, store.notation)}?',
+          ),
+          List.generate(12, (i) => i),
+          store.transposition,
+          (i) => PitchClass.name(i, store.notation),
+          (i) => store
+            ..transposition = i
+            ..save(),
+        ),
+      ),
+    ]),
+    const SizedBox(height: 16),
+    _Group([
+      _Toggle(
+        icon: Ic.lightbulb,
+        title: tr('Cevap ipuçları', 'Answer hints'),
+        value: store.hints,
+        onChanged: (v) => store
+          ..hints = v
+          ..save(),
+      ),
+      _Toggle(
+        icon: Ic.keyboard,
+        title: tr('Klavye', 'Keyboard'),
+        subtitle: tr('Yalnız nota eğitimi', 'Note training only'),
+        value: store.keyboard,
+        onChanged: (v) => store
+          ..keyboard = v
+          ..save(),
+      ),
+      _Toggle(
+        key: const Key('ui_sounds_toggle'),
+        icon: Ic.music2,
+        title: tr('Arayüz sesleri', 'Interface sounds'),
+        value: store.uiSounds,
+        onChanged: (v) => store
+          ..uiSounds = v
+          ..save(),
+      ),
+    ]),
+  ];
+
+  /// Help, privacy and the opt-in research tools.
+  static List<Widget> _aboutRows(BuildContext context, TrainerStore store) => [
+    _Group([
+      _Item(
+        icon: Ic.circleHelp,
+        title: tr('Nasıl çalışır?', 'How does it work?'),
+        onTap: () => _info(
+          context,
+          tr('Nasıl çalışır?', 'How does it work?'),
+          tr(
+            'Her eğitmenin bir Öğren yolu (dersler, kontrol noktaları, final) ve bir Pratik modu vardır. '
+                'Dersler yeni sesi tanıtır, hızlı kontrolle pekiştirir, sonra pratikte ölçer. '
+                'Sesler cihazda sentezlenir. Ses Atölyesi mikrofonla ses aralığı ve tekrar çalışmaları sunar; '
+                'bu ölçümler deneyseldir ve eğitimci değerlendirmesinin yerini tutmaz.',
+            'Each trainer has a Learn path (lessons, checkpoints, a final) and a Practice mode. '
+                'Lessons introduce a new sound, reinforce it with a quick check, then measure it in practice. '
+                'Sounds are synthesised on the device. The Voice Lab offers range and repeat exercises with the microphone; '
+                'these measurements are experimental and do not replace an educator\'s assessment.',
+          ),
+        ),
+      ),
+      _Item(
+        icon: Ic.shield,
+        title: tr('Gizlilik', 'Privacy'),
+        onTap: () => _info(
+          context,
+          tr('Gizlilik', 'Privacy'),
+          tr(
+            'Cevapların, ilerlemen ve tercihlerin yalnız bu cihazda saklanır. Hesap, reklam ya da izleme yoktur. '
+                'Mikrofon yalnız kaydı sen başlattığında kullanılır; kayıtlar yüklenmez. '
+                'Derslerdeki son denemen, dinleyebilmen için cihazda geçici olarak tutulur ve dersten çıkınca silinir; uygulama beklenmedik kapanırsa bir sonraki açılışta silinir. '
+                'Koro kayıtların yalnız sen paylaşırsan şefe gider.',
+            'Your answers, progress and preferences are kept only on this device. There is no account, advertising or tracking. '
+                'The microphone is used only when you start a recording; recordings are not uploaded. '
+                'Your last lesson take is kept temporarily on this device so you can listen back, and is deleted when you leave the lesson; if the app closes unexpectedly, it is deleted at the next start. '
+                'Your choir takes reach the conductor only if you share them.',
+          ),
+        ),
+      ),
+      _Item(
+        icon: Ic.fileMusic,
+        title: tr('Kullanım koşulları', 'Terms of use'),
+        onTap: () => _info(
+          context,
+          tr('Kullanım koşulları', 'Terms of use'),
+          tr(
+            'Vocalart beta sürümündedir. İçerik taslaktır, eğitimci onayından geçmemiştir ve sınav başarısı garantisi vermez.',
+            'Vocalart is in beta. The content is a draft, has not been approved by educators and does not guarantee exam success.',
+          ),
+        ),
+      ),
+      _Item(
+        icon: Ic.heart,
+        title: tr('Teşekkürler', 'Thanks'),
+        onTap: () => _info(
+          context,
+          tr('Teşekkürler', 'Thanks'),
+          tr(
+            'Flutter, just_audio, record ve açık kaynak topluluğuna. Piyano notaları Vocalart için kaydedildi; akorlar ve diğer enstrümanlar uygulama içinde sentezlenir. Üçüncü taraf lisanslı kayıt kullanılmaz.',
+            'To Flutter, just_audio, record and the open source community. Piano notes were recorded for Vocalart; chords and the other instruments are synthesised in the app. No third-party licensed recordings are used.',
+          ),
+        ),
+      ),
+    ]),
+    if (TrainerScope.of(context).research != null ||
+        (TrainerScope.of(context).reviewPilot != null &&
+            store.canOfferReviewPilotObservation)) ...[
+      _Caption(tr('ARAŞTIRMA', 'RESEARCH')),
+      _Group([
+        if (TrainerScope.of(context).research case final research?)
+          ListenableBuilder(
+            listenable: research,
+            builder: (context, _) => _Item(
+              key: const Key('research_log'),
+              icon: Ic.chartLine,
+              title: tr('Araştırma ölçümü', 'Research log'),
+              value: research.consent ? tr('Açık', 'On') : tr('Kapalı', 'Off'),
+              onTap: () => _researchSheet(context, research),
+            ),
+          ),
+        if (TrainerScope.of(context).reviewPilot case final log?
+            when store.canOfferReviewPilotObservation)
+          _Item(
+            key: const Key('review_pilot_settings'),
+            icon: Ic.chartLine,
+            title: tr('Tekrar kartı pilotu', 'Review-card pilot'),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) =>
+                    ReviewPilotScreen(log: log, clock: () => store.now),
+              ),
+            ),
+          ),
+      ]),
+    ],
+  ];
 
   static Future<void> _reset(BuildContext context) async {
     final ok = await confirmDialog(
@@ -1058,16 +1059,18 @@ class _Item extends StatelessWidget {
             ),
           ],
           const SizedBox(width: 4),
-          // Figma 31-33: the arrow sits in a small lavender tile.
-          Container(
-            width: 28,
-            height: 28,
-            decoration: BoxDecoration(
-              color: TC.primarySoft,
-              borderRadius: BorderRadius.circular(9),
+          // Figma 31-33: the arrow sits in a small lavender tile. A row
+          // that only shows a value has no arrow.
+          if (onTap != null)
+            Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: TC.primarySoft,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Icon(Ic.chevronRight, color: TC.primary, size: 16),
             ),
-            child: Icon(Ic.chevronRight, color: TC.primary, size: 16),
-          ),
         ],
       ),
     ),
@@ -1205,6 +1208,102 @@ class _ModeSwitch extends StatelessWidget {
         const SizedBox(width: 10),
         segment('choir', tr('Koro', 'Choir'), Ic.users),
       ],
+    );
+  }
+}
+
+/// The learner at a glance: initial, name and their voice in one line.
+class _ProfileCard extends StatelessWidget {
+  const _ProfileCard({required this.store});
+  final TrainerStore store;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = store.username.trim();
+    final voice = [?store.part?.title, ?_rangeLabel(store)].join(' · ');
+    return AppCard(
+      child: Row(
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: TC.primary,
+              shape: BoxShape.circle,
+            ),
+            child: name.isEmpty
+                ? Icon(Ic.userRound, color: Colors.white, size: 24)
+                : Text(
+                    trCaps(name.characters.first),
+                    style: const TextStyle(
+                      fontFamily: 'Manrope',
+                      color: Colors.white,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // The learner's own name, as Today greets them.
+                Text(
+                  name.isEmpty ? tr('Profilin', 'Your profile') : name,
+                  key: const Key('profile_name'),
+                  style: TT.title,
+                ),
+                const SizedBox(height: 2),
+                // One line for the voice: "Bas · Sol2 – Si3".
+                if (voice.isNotEmpty) Text(voice, style: TT.small),
+                Text(
+                  tr(
+                    'İlerlemen bu cihazda saklanıyor',
+                    'Your progress stays on this device',
+                  ),
+                  style: TextStyle(fontSize: 12, color: TC.muted),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A settings page one level below the profile. Rebuilds with the store.
+class _SubPage extends StatelessWidget {
+  const _SubPage({required this.title, required this.rows});
+  final String title;
+  final List<Widget> Function(BuildContext, TrainerStore) rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = TrainerScope.of(context).store;
+    return Scaffold(
+      backgroundColor: TC.canvas,
+      body: SafeArea(
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            CrumbBar(
+              crumb: trCaps(tr('Profil', 'Profile')),
+              onBack: () => Navigator.of(context).pop(),
+            ),
+            tabHeader('', title, ''),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: rows(context, store),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

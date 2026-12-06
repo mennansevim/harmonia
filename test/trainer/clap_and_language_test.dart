@@ -571,7 +571,7 @@ void main() {
         .position
         .jumpTo(0);
     await tester.pump();
-    expect(find.text('Settings'), findsWidgets);
+    expect(find.text('Profile'), findsWidgets);
     await tapKey(tester, 'settings_language');
     await tester.tap(find.text('Device language'));
     await settle(tester);

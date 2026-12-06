@@ -1,5 +1,10 @@
 # Resonia — Current Roadmap
 
+**2026-12-06 — Profil toparlandı:** 15 satırlık tek liste beş kısa gruba
+ayrıldı; az değişen ayarlar "Egzersiz ayarları" ve "Yardım ve gizlilik" alt
+sayfalarında, yinelenen sıfırlama satırı kaldırıldı. Davranış değişmedi;
+kullanıcı testi yok.
+
 **2026-12-06 — Ses kasları Halka + aralık sonucu Hikâye kartları:** Kısa,
 sağa kaydırmalı kartlar; tek genel yorum (kural tabanlı). Kendi testlerin
 "aralık puanı" (yarı genişlik, yarı eşleme) ile sıralanır. Kadın/erkek

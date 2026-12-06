@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../app/theme/resonia_theme.dart';
 import '../../domain/lang.dart';
 import '../domain/skill_axes.dart';
 import '../ui/kit.dart';
@@ -43,7 +44,7 @@ const _order = [
 ];
 
 class _SkillRadarCardState extends State<SkillRadarCard> {
-  final _pager = PageController(viewportFraction: 0.88);
+  final _pager = PageController();
   int _page = 0;
 
   @override
@@ -52,21 +53,70 @@ class _SkillRadarCardState extends State<SkillRadarCard> {
     super.dispose();
   }
 
+  void _next(int count) {
+    final to = (_page + 1).clamp(0, count - 1);
+    if (!widget.animate || ResoniaMotion.reduced(context)) {
+      _pager.jumpToPage(to);
+    } else {
+      _pager.animateToPage(
+        to,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final byAxis = {for (final a in widget.axes) a.axis: a};
     final axes = [for (final a in _order) ?byAxis[a]];
     final count = axes.length + 1;
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
-    return AppCard(
+    final on = TC.contrastOn(TC.primary);
+    // Outside: the story card (design E); inside: one ring card per muscle
+    // (design B), user choice 2026-12-06.
+    return Container(
       key: const Key('skill_radar'),
-      padding: const EdgeInsets.fromLTRB(0, 16, 0, 12),
+      padding: const EdgeInsets.fromLTRB(0, 14, 0, 4),
+      decoration: BoxDecoration(
+        color: TC.primary,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(color: TC.primaryDeep, offset: const Offset(0, 3)),
+        ],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(tr('Ses kasların', 'Your vocal muscles'), style: TT.h3),
+            child: ExcludeSemantics(
+              child: Row(
+                children: [
+                  for (var i = 0; i < count; i++) ...[
+                    if (i > 0) const SizedBox(width: 4),
+                    Expanded(
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        height: 3,
+                        decoration: BoxDecoration(
+                          color: on.withValues(alpha: i <= _page ? 1 : .3),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+              tr('Ses kasların', 'Your vocal muscles'),
+              style: TT.h3.copyWith(color: on),
+            ),
           ),
           const SizedBox(height: 10),
           Semantics(
@@ -79,63 +129,58 @@ class _SkillRadarCardState extends State<SkillRadarCard> {
               height: 124 * scale,
               child: PageView.builder(
                 controller: _pager,
-                padEnds: false,
                 itemCount: count,
                 onPageChanged: (i) => setState(() => _page = i),
-                itemBuilder: (context, i) {
-                  final Widget page = i < axes.length
-                      ? _RingPage(
-                          summary: axes[i],
-                          onTap: widget.onAxisTap?.call(axes[i].axis),
-                        )
-                      : _SummaryPage(axes: axes);
-                  // The peeking page is a hint, not a target: only the page
-                  // in front is read out and tappable.
-                  return Padding(
-                    padding: EdgeInsets.only(
-                      left: i == 0 ? 16 : 5,
-                      right: i == count - 1 ? 16 : 5,
-                    ),
-                    child: ExcludeSemantics(
-                      excluding: i != _page,
-                      child: IgnorePointer(ignoring: i != _page, child: page),
-                    ),
-                  );
-                },
+                itemBuilder: (context, i) => Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: ExcludeSemantics(
+                    excluding: i != _page,
+                    child: i < axes.length
+                        ? _RingPage(
+                            summary: axes[i],
+                            onTap: widget.onAxisTap?.call(axes[i].axis),
+                          )
+                        : _SummaryPage(axes: axes),
+                  ),
+                ),
               ),
             ),
           ),
-          const SizedBox(height: 10),
-          _Dots(count: count, index: _page),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 2, 8, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${_page + 1} / $count',
+                    style: TT.small.copyWith(
+                      color: on.withValues(alpha: .8),
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                if (_page < count - 1)
+                  TextButton(
+                    key: const Key('radar_next'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: on,
+                      minimumSize: const Size(48, 44),
+                    ),
+                    onPressed: () => _next(count),
+                    child: Text(
+                      tr('Sağa kaydır', 'Swipe'),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  )
+                else
+                  const SizedBox(height: 44),
+              ],
+            ),
+          ),
         ],
       ),
     );
   }
-}
-
-class _Dots extends StatelessWidget {
-  const _Dots({required this.count, required this.index});
-  final int count, index;
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        for (var i = 0; i < count; i++)
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            margin: const EdgeInsets.symmetric(horizontal: 2.5),
-            width: i == index ? 18 : 6,
-            height: 6,
-            decoration: BoxDecoration(
-              color: i == index ? TC.primary : TC.line,
-              borderRadius: BorderRadius.circular(3),
-            ),
-          ),
-      ],
-    ),
-  );
 }
 
 /// One muscle: a ring with its own value and up to three figures.
@@ -342,7 +387,7 @@ class _SummaryPage extends StatelessWidget {
     key: const Key('radar_summary'),
     padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
     decoration: BoxDecoration(
-      color: TC.canvas,
+      color: TC.card,
       borderRadius: BorderRadius.circular(18),
     ),
     child: Column(
