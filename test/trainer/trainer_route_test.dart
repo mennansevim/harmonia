@@ -74,7 +74,7 @@ void main() {
     expect(find.byKey(const Key('route_breath')), findsNothing);
     expect(find.byKey(const Key('route_voice')), findsNothing);
     expect(find.text('Derse başla'), findsOneWidget);
-    expect(find.text('Sıradaki çalışma · ~3 dk'), findsOneWidget);
+    expect(find.text('Bugünkü plan · yaklaşık 3 dk'), findsOneWidget);
   });
 
   testWidgets('a longer day is Nefes → lesson → Ses', (tester) async {

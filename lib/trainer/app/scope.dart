@@ -7,6 +7,7 @@ import '../../application/result_history.dart';
 import '../../infrastructure/audio/orphan_audio_cleaner.dart';
 import '../../infrastructure/storage/file_review_pilot_log.dart';
 import '../audio/trainer_audio.dart';
+import '../domain/kept_takes.dart';
 import '../state/trainer_store.dart';
 
 /// App-wide trainer services, placed above the navigator. Widgets using
@@ -22,6 +23,7 @@ class TrainerScope extends InheritedNotifier<TrainerStore> {
     this.reviewPilot,
     this.purgeTempAudio,
     this.coach,
+    this.keptTakes,
     this.liveAudio = true,
     required super.child,
   }) : super(notifier: store);
@@ -41,6 +43,10 @@ class TrainerScope extends InheritedNotifier<TrainerStore> {
   /// AI explanation of the progress card; null without a server (the card
   /// then shows only the app's own text).
   final CoachService? coach;
+
+  /// Melody-echo takes the learner chose to keep on this device (P3);
+  /// null hides "keep this take" and the two-takes card.
+  final KeptTakeStore? keptTakes;
 
   /// False in widget tests: choir screens must not open real microphones.
   final bool liveAudio;

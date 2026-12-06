@@ -21,12 +21,17 @@ import UserNotifications
       let channel = FlutterMethodChannel(
         name: "vocalart/review_pilot_storage", binaryMessenger: registrar.messenger())
       channel.setMethodCallHandler { call, result in
-        guard call.method == "getPrivateDirectory" else {
+        let folder: String
+        switch call.method {
+        case "getPrivateDirectory": folder = "review_pilot_v1"
+        // Kept melody-echo takes (P3): on this device only, out of backups.
+        case "getKeptTakesDirectory": folder = "kept_takes_v1"
+        default:
           result(FlutterMethodNotImplemented)
           return
         }
         do {
-          result(try Self.reviewPilotDirectory().path)
+          result(try Self.privateDirectory(folder).path)
         } catch {
           result(FlutterError(
             code: "pilot_storage_unavailable",
@@ -36,11 +41,11 @@ import UserNotifications
     }
   }
 
-  private static func reviewPilotDirectory() throws -> URL {
+  private static func privateDirectory(_ name: String) throws -> URL {
     let manager = FileManager.default
     let support = try manager.url(
       for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-    var directory = support.appendingPathComponent("review_pilot_v1", isDirectory: true)
+    var directory = support.appendingPathComponent(name, isDirectory: true)
     try manager.createDirectory(at: directory, withIntermediateDirectories: true)
     var values = URLResourceValues()
     values.isExcludedFromBackup = true

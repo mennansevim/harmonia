@@ -297,6 +297,40 @@ class VerifyIosIpaTest(unittest.TestCase):
             with self.assertRaisesRegex(MODULE.VerificationError, "veri topluyor"):
                 self._verify()
 
+    def test_accepts_revenuecat_manifest_only_verbatim(self):
+        revenuecat = {
+            "NSPrivacyTracking": False,
+            "NSPrivacyCollectedDataTypes": MODULE.EXPECTED_REVENUECAT_COLLECTED_DATA,
+            "NSPrivacyAccessedAPITypes": [
+                {
+                    "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+                    "NSPrivacyAccessedAPITypeReasons": ["CA92.1"],
+                }
+            ],
+        }
+        self._write_ipa(
+            embedded_privacy_manifest=revenuecat,
+            embedded_path=MODULE.REVENUECAT_MANIFEST,
+        )
+        self._verify()
+
+        extra = revenuecat | {
+            "NSPrivacyCollectedDataTypes": MODULE.EXPECTED_REVENUECAT_COLLECTED_DATA
+            + [MODULE._collected("UserID")]
+        }
+        for manifest, path, error in (
+            (extra, MODULE.REVENUECAT_MANIFEST, "veri topluyor"),
+            (revenuecat, "Example.bundle/PrivacyInfo.xcprivacy", "tracking domain"),
+            (
+                revenuecat | {"NSPrivacyTrackingDomains": ["t.example"]},
+                MODULE.REVENUECAT_MANIFEST,
+                "tracking domain",
+            ),
+        ):
+            self._write_ipa(embedded_privacy_manifest=manifest, embedded_path=path)
+            with self.assertRaisesRegex(MODULE.VerificationError, error):
+                self._verify()
+
     def test_rejects_missing_or_simulator_architecture_evidence(self):
         self._write_ipa()
         missing = self._signature() | {"architectures": {}}

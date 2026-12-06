@@ -29,6 +29,7 @@ void main() {
       short: id,
       title: id,
       subtitle: '',
+      startWith: id,
       icon: Icons.circle,
       // Done as soon as it opens, like a package round played today.
       isDone: () => true,

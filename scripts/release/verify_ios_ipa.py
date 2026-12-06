@@ -172,6 +172,13 @@ EXPECTED_GOOGLE_SIGN_IN_COLLECTED_DATA = [
 ]
 
 
+# RevenueCat (observer mode, analytics only) ships this manifest: purchase
+# history, not linked, app functionality, no tracking; it omits
+# NSPrivacyTrackingDomains. Accepted verbatim by user decision on 2026-12-05.
+REVENUECAT_MANIFEST = "RevenueCat_RevenueCat.bundle/PrivacyInfo.xcprivacy"
+EXPECTED_REVENUECAT_COLLECTED_DATA = [_collected("PurchaseHistory", linked=False)]
+
+
 def verify_all_privacy_manifests(
     archive: zipfile.ZipFile, app_root: str
 ) -> int:
@@ -197,8 +204,11 @@ def verify_all_privacy_manifests(
         # Sentry's manifest omits the tracking keys; absent means no
         # tracking in Apple's format. Only that bundle may leave them out.
         sentry = path.endswith(SENTRY_MANIFEST_SUFFIX)
+        revenuecat = path == f"{app_root}/{REVENUECAT_MANIFEST}"
         tracking = manifest.get("NSPrivacyTracking", False if sentry else None)
-        domains = manifest.get("NSPrivacyTrackingDomains", [] if sentry else None)
+        domains = manifest.get(
+            "NSPrivacyTrackingDomains", [] if sentry or revenuecat else None
+        )
         if tracking is not False:
             raise VerificationError("paketlenmis privacy manifest tracking iceriyor")
         if domains != []:
@@ -210,6 +220,8 @@ def verify_all_privacy_manifests(
             if path.endswith(SENTRY_MANIFEST_SUFFIX)
             else EXPECTED_GOOGLE_SIGN_IN_COLLECTED_DATA
             if path == f"{app_root}/{GOOGLE_SIGN_IN_MANIFEST}"
+            else EXPECTED_REVENUECAT_COLLECTED_DATA
+            if revenuecat
             else []
         )
         if manifest.get("NSPrivacyCollectedDataTypes") != expected:

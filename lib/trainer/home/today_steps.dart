@@ -16,6 +16,8 @@ class TodayStep {
     this.unavailable,
     required this.page,
     this.afterFirst,
+    required this.startWith,
+    this.duration,
   });
 
   /// Stable id ('breath', 'review', 'lesson', 'echo', 'voice').
@@ -29,6 +31,15 @@ class TodayStep {
   final String subtitle;
   final IconData icon;
 
+  /// How today's card says the day begins with this step ("Nefesle başla").
+  /// Written per step: Turkish suffixes are not derived from [short].
+  final String startWith;
+
+  /// How long the step runs, only when the step itself fixes it (the timed
+  /// breathing guide). Null = not known: the card shows no time for it and
+  /// never guesses one.
+  final Duration? duration;
+
   /// Why the step cannot open here (e.g. device-only); null = it can.
   final String? unavailable;
 
@@ -41,6 +52,16 @@ class TodayStep {
   /// A second page opened after the first one returns true (the lesson's
   /// intro, then the lesson). Null = the step is one page.
   final Widget? Function()? afterFirst;
+}
+
+/// A step's known length as the card writes it: "2 dk" / "2 min"; seconds
+/// are kept, never rounded into minutes ("1 dk 30 sn", "45 sn").
+String stepDurationLabel(Duration d) {
+  final m = d.inSeconds ~/ 60;
+  final s = d.inSeconds % 60;
+  if (m == 0) return tr('$s sn', '$s s');
+  if (s == 0) return tr('$m dk', '$m min');
+  return tr('$m dk $s sn', '$m min $s s');
 }
 
 /// What a step page popped with when the learner pressed the strip's

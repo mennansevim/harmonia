@@ -54,6 +54,125 @@ kodlarını yazmadan tekil dışa aktarımları birleştirir. Kart ve katılımc
 ağırlıklı doğruluk ayrı; eksik süre ve yanıtsız kartlar görünür.
 Gerçek cihaz ve dört haftalık katılımcı kapıları açık.
 
+**2026-12-05 — Sınav içinde prova paketi: P2 öneri kuralı, P3 iki kayıt,
+P4 kısa cümle dersleri, P5 sınav planı (kod + test):** Kullanıcı "tüm işleri
+eksiksiz yap" dedi; kapsam önceki karara göre (bağımsız Şarkı Stüdyosu/P1
+yok). Kalite kapısı temiz: **2674 test + 10 skip**. Hepsi sahte arka uç ve
+sentetik sesle sınandı; gerçek cihaz, gerçek mikrofon, eğitimci ve kullanıcı
+denemesi yapılmadı.
+- **P2 otomatik öneri: yazıldı, kapalı.** `suggestTransition` yalnız
+  perdesi kaçan notadan (tiz/pes) öneri üretir; oktav farkı, duyulmayan nota
+  ya da yeniden deneme varsa öneri yok. `transitionSuggestionEnabled = false`:
+  gerçek mikrofonla doğrulanana kadar açılmaz. Açılınca yalnız ipucu
+  gösterir, seçimi öğrenci yapar.
+- **P3 "İki kaydı dinle".** Ezgi tekrarında mikrofonla ölçülmüş bir turdan
+  sonra "Bu denemeyi cihazımda sakla" çıkar (sınav istasyonunda yok). Onay
+  sayfası kaydın yalnız cihazda kaldığını söyler. En çok iki kayıt: ilk kayıt
+  sabit, yenisi son kaydın yerini alır. İki kayıt aynı ezgi, aynı içerik
+  sürümü ve aynı yerleşik notalar olmalı; başka ezgi saklanırsa eskiler önce
+  sorulup sonra silinir. Eski kayıt ancak yenisi yazıldıktan sonra silinir.
+  Gelişim'deki kart ilk/son kaydı tarihleriyle, arka arkaya (0,8 sn ara)
+  çalar, "Aynı ezgiyi yeniden söyle" aynı notaları açar, silme onay ister.
+  Puan ya da yüzde yok; koşullar farklıysa yazar. Dosyalar uygulama destek
+  klasöründe (`kept_takes/`), geçici klasörde değil; "Verilerimi sil" de
+  siler. Kayıt klasörü yedek dışı: iOS'ta Application Support altında
+  `isExcludedFromBackup` (pilot klasörüyle aynı kanal), Android'de
+  `noBackupFilesDir`; yerel klasör kurulamazsa kayıt saklanmaz (yedeğe
+  düşen klasöre geri dönüş yok). Yerel Swift/Kotlin değişikliği cihazda
+  derlenip denenmedi. **Açık:** gizlilik metni (`site/index.html`, ana checkout'ta
+  kullanıcının commit'lenmemiş değişikliği var) yerel ses saklamayı
+  anlatmıyor; yayından önce güncellenmeli. 13–17 yaş için ayrı onay
+  gerekip gerekmediği karar bekliyor. Gerçek cihazda kayıt/çalma ve depolama
+  doluluğu denenmedi.
+- **P4 üç kısa cümle dersi (taslak).** Egzersizler > Sınav > Laboratuvar'da
+  "Kısa cümle dersleri": Çıkış ve iniş (iki adımlık ezgi, geçiş provası,
+  cümleye dönüş), Cümle sonunda nefes (1 dk nefes + 6 ve 7 notalı ezgi),
+  Ritmi gruplamak (5/8, 7/8 alkış + ezgi + ritme dönüş). Yalnız mevcut
+  içerik: echo ezgileri, nefes rehberi, aksak taslakları; yeni ses/söz yok.
+  Adım "yapıldı" = bir tur bitti, puan değil. Ders içinden açılan ezgi ve
+  alkış seviyeyi ilerletmez; nefes rehberi günün nefes adımını işaretlemez,
+  atlanan rehber "yapıldı" sayılmaz. Ezgiler ölçülmüş aralığa yerleşir;
+  aralık yoksa varsayılan ton ve oktav taşıma. Günlük rotaya eklenmedi.
+  **Öneri (karar değil):** pilot sonrası, bir ders haftada bir kez sınav
+  hedefli rotada "derin oturum" (≥15 dk) günlerine konabilir. **Açık:**
+  eğitimci onayı, elle ton seçimi, eşlikle söyleme.
+- **P5 sınav yolu.** Sınav hedefi seçili öğrencinin Bugün ekranında
+  "Bu haftanın odağı" kartı: isteğe bağlı sınav tarihi ve çalışma alanı
+  (Ayarlar > hedef sayfası ya da karttan). Odak sırası: sınava ≤7 gün →
+  deneme sınavı (kilitliyse önerilmez); seçilen alan; ilk deneme doğruluğu
+  en düşük dinleme becerisi (`ProgressInsight`, ≥10 cevap); veri yoksa ezgi
+  tekrarı. Odak hafta boyunca sabit kalır, yeni hafta ya da plan değişince
+  yeniden seçilir. Rota ve günün tamamlanma kuralı değişmedi. Deneme sınavı
+  bitince "Şimdi çalış": denemede söylenen ezginin kendisinde zor geçiş
+  (istasyon atlandıysa önce normal tur), ritim, en zayıf kulak becerisi
+  (yardımlar açık; deneme yardımsız kalır). "Zor geçişler" odağı ders 1'i
+  açar. Koro yolu ertelendi.
+  **Açık:** gerçek sınav öğrencisiyle deneme.
+- Ezgi tekrarının eylem alanı büyük yazıda kaydırılabilir oldu (320×568,
+  2× yazıda sonuç düğmeleri erişilebilir). Ekrana geçişin ilk karelerinde
+  bu boyutta 1–2 px'lik geçici taşma görüldü; oturmuş ekran sığıyor.
+  Kaynağı bulunmadı.
+
+**2026-12-05 — Ezgi tekrarında “İki notayı çalış” (kod + test):** Alıştırma
+rotasında yeni bağlantı, ezginin her komşu nota çiftini büyük satırlar
+olarak listeler. Seçilen çift hemen yavaş çalar (2×); normal hızda ve
+yeniden yavaş dinlenebilir. Mikrofon açılmaz; puan, seviye, geçmiş veya
+tekrar kaydı yazılmaz. “Bütün ezgiye dön” normal turu başlatır. Sayfa
+kapanınca, ekrandan çıkınca ya da uygulama arka plana geçince ses durur.
+Sınav istasyonunda (`examMode`) gizli. Seçim elle; hizalamadan öneri yok.
+Kalite kapısı temiz: **2633 test + 10 skip**. Açık: gerçek cihazda dinleme,
+kullanılabilirlik denemesi (öğrenci zorlandığı geçişi kendisi buluyor mu).
+
+**2026-12-05 — Şarkı Stüdyosu önerisi: sınav içinde prova (karar):** Dış prototip (`Codex/2026-12-05/pi/outputs/vocalart-sarki-studyosu.html`,
+24 sn özgün nakarat, eşlikle söyleme, "iki notayı çalış") değerlendirildi.
+Kullanıcı kararı: bağımsız bir Şarkı Stüdyosu açılmaz; PRO-01 konumlandırması
+(sınav hazırlığı) korunur. "İki notalık geçiş provası" Ezgi tekrarının
+alıştırma rotasına prova yardımı olarak girer. Mevcut 6–8 notalı ezgiler
+içerik olarak kullanılır; şarkı, söz ve hece hattı yok. Mevcut yardımlar
+(`Yavaş dinle`, `Kaydını dinle`) gibi sınav istasyonunda (`examMode`)
+gizlenir. XP, seviye kontrolü ve tekrar kaydını etkilemez. İlk sürümde
+geçiş elle seçilir. Notaya göre hizalamanın önerdiği geçiş, gerçek
+mikrofonla doğrulanana kadar sunulmaz. Ayrı ve bağımsız iş: Bugün kartında
+toplam plan süresi ile sıradaki adımın süresinin ayrımı (`DailyRoute`
+zaten dakika ve nefes saniyesi taşıyor). Rakip taraması (Simply Sing,
+Yousician, Riyaz, Sing Sharp, Vocal Image) yayıncı görsellerine dayanıyor;
+sayılar tek kaynaklı ve doğrulanmadı. Açık: kullanılabilirlik denemesi,
+gerçek cihaz.
+
+**2026-12-05 — Bugün kartında plan süresi ve sıradaki adımın süresi
+ayrıldı:** Önceden kartın çipi "Sıradaki çalışma · ~10 dk" diyordu. Oysa 10
+dk günün toplam seans süresiydi, sıradaki adımın süresi değildi. Artık çip
+her durumda "Bugünkü plan · yaklaşık N dk" diyor (`store.sessionMinutes`,
+rotanın kurulduğu süre). Başlığın altında sıradaki adım için ayrı bir satır
+var:
+- Başlangıç: "Nefesle başla · 2 dk".
+- Kısmen tamamlanmış gün: "Sırada: Ders · 2 adım kaldı".
+- Tamamlanmış gün: "3 adımın hepsi bitti".
+Süre yalnız kendi süresi belli olan adımda yazıyor: nefes rehberi
+(`route.breathSeconds`). Ders, paket, yankı, ses ve zayıf beceri adımlarına
+süre tahmini yazılmıyor. Paket satırının başlangıç ifadesi gerçek imleçten
+geliyor: "Pekiştirmeyle başla", "Aralıklı tekrarla başla", kontrol tekrarı
+ya da seviye kontrolü. Birincil düğme satırın adlandırdığı adımı açıyor
+(bugün yapılmamış ilk adım). Dizeler TR ve EN; büyük yazıda satır kesilmeden
+sarılıyor. Testler `test/trainer/today_plan_time_test.dart` ve
+`learning_package_test.dart` içinde. Kalite kontrolü: 2616 test geçti, 10 atlandı.
+**Açık:**
+- Gerçek cihazda denenmedi.
+- Tekrar kartı satırındaki "~N dk" (kart başına 15 sn) hâlâ ölçülmemiş bir
+  tahmin. Kart değişikliği bu işin kapsamı dışında kaldı, ama hero satırı
+  bu tahmini kullanmıyor.
+- Selamlama satırı da toplam süreyi ("~N dk") gösteriyor; tekrar ediyor
+  ama çelişmiyor.
+
+**2026-12-05 — 1.0.53 (53) TestFlight'a yüklendi (RevenueCat gözlemci,
+RANK-01, Seviye 6–17, kalıcı tekrar):** Kaynak `151badf`
+(`feat/revenuecat-observer` main'e birleşti). RevenueCat yalnız gözlemci;
+yetki hâlâ Supabase. `verify_ios_ipa.py` RevenueCat manifest'ini (satın alma
+geçmişi, bağlı değil, tracking yok) kullanıcı kararıyla birebir kabul ediyor.
+**Açık:** App Store Connect App Privacy'ye satın alma geçmişi (RevenueCat
+kullanıcı kimliği = Supabase id olduğundan bağlı), işlenme sonrası cihaz
+denemesi, dış test incelemesi, Android RevenueCat (Play Console bekliyor).
+
 **2026-12-05 — Kalıcı tekrar ve seviye yıldızları (program sonrası içerik):**
 Kullanıcı kararı (2026-12-05). Pekiştirmesi geçilen seviyenin zorunlu
 adımları aralıklı tekrara girer: 14 → 30 → 60 → 120 gün. Temiz tekrar bir

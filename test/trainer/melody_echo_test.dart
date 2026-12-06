@@ -10,6 +10,7 @@ import 'package:resonia/infrastructure/audio/synthetic_melody_backend.dart';
 import 'package:resonia/domain/models/measurement_provenance.dart';
 import 'package:resonia/trainer/app/scope.dart';
 import 'package:resonia/trainer/domain/music.dart';
+import 'package:resonia/trainer/domain/kept_takes.dart';
 import 'package:resonia/trainer/home/home_shell.dart';
 import 'package:resonia/trainer/koro/melody_echo.dart';
 import 'package:resonia/trainer/koro/melody_echo_levels.dart';
@@ -111,6 +112,17 @@ void main() {
       expect(spec.events[1].startSeconds, closeTo(1.6, 1e-9));
       expect(spec.events.first.durationSeconds, closeTo(1.2, 1e-9));
       expect(echoSlowFactor, 2.0);
+    });
+
+    test('a transition is two neighbouring notes, slow or normal', () {
+      final normal = transitionEchoSpec([60, 64, 67, 65], 1);
+      expect([for (final e in normal.events) e.midiNotes.single], [64, 67]);
+      expect(normal.events[1].startSeconds, closeTo(0.8, 1e-9));
+      expect(normal.events.first.durationSeconds, closeTo(0.6, 1e-9));
+      final slow = transitionEchoSpec([60, 64, 67, 65], 2, slow: true);
+      expect([for (final e in slow.events) e.midiNotes.single], [67, 65]);
+      expect(slow.events[1].startSeconds, closeTo(1.6, 1e-9));
+      expect(slow.events.first.durationSeconds, closeTo(1.2, 1e-9));
     });
 
     test('never picks the same melody twice in a row', () {
@@ -345,4 +357,442 @@ void main() {
       await settle(tester);
     });
   }
+
+  for (final exam in [false, true]) {
+    testWidgets('two-note practice is offered in practice only (exam=$exam)', (
+      tester,
+    ) async {
+      final store = memoryStore({'onboardingDone': true, 'setupDone': true});
+      final history = InMemoryResultHistory();
+      await store.load();
+      await tester.pumpWidget(app(store, history: history));
+      await settle(tester);
+      _Backend? backend;
+      Navigator.of(tester.element(find.byType(HomeShell))).push(
+        MaterialPageRoute<void>(
+          builder: (_) => MelodyEchoScreen(
+            examMode: exam,
+            random: math.Random(4),
+            worker: FakeRecordingPitchWorker.new,
+            backendFactory: (reference) => backend = _Backend(reference),
+          ),
+        ),
+      );
+      await settle(tester);
+      expect(
+        find.byKey(const Key('echo_drill')),
+        exam ? findsNothing : findsOneWidget,
+      );
+      if (exam) {
+        await tester.pumpWidget(const SizedBox());
+        await settle(tester);
+        return;
+      }
+      final audio = TrainerScope.of(
+        tester.element(find.byType(MelodyEchoScreen)),
+      ).audio;
+      final level = store.melodyEchoLevel;
+
+      await tester.tap(find.byKey(const Key('echo_drill')));
+      await settle(tester);
+      expect(find.byKey(const Key('drill_title')), findsOneWidget);
+      // Every neighbouring pair of the placed melody, as large rows.
+      final notes = find.byKey(const Key('drill_pair_0'));
+      expect(notes, findsOneWidget);
+      var pairs = 0;
+      while (find.byKey(Key('drill_pair_$pairs')).evaluate().isNotEmpty) {
+        pairs++;
+      }
+      expect(pairs, greaterThanOrEqualTo(2));
+      expect(find.byKey(const Key('drill_cue')), findsNothing);
+
+      // Picking the last pair plays it slowly at once.
+      await tester.tap(find.byKey(Key('drill_pair_${pairs - 1}')));
+      await tester.pump();
+      expect(audio.playing.value, isTrue);
+      expect(find.byKey(const Key('drill_cue')), findsOneWidget);
+      expect(audio.playLength, const Duration(milliseconds: 2800));
+      await tester.tap(find.byKey(const Key('drill_play')));
+      await tester.pump();
+      expect(audio.playLength, const Duration(milliseconds: 1400));
+      await tester.tap(find.byKey(const Key('drill_play_slow')));
+      await tester.pump();
+      expect(audio.playLength, const Duration(milliseconds: 2800));
+
+      // Nothing is measured, stored or unlocked by the practice.
+      expect(backend, isNull, reason: 'no microphone session opened');
+      expect(store.melodyEchoLevel, level);
+      expect(await history.load(), isEmpty);
+
+      // Back to the whole melody: the sheet closes, the study sound stops
+      // and the normal round starts.
+      await tester.tap(find.byKey(const Key('drill_back')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byKey(const Key('drill_title')), findsNothing);
+      expect(backend, isNotNull, reason: 'the normal round opened');
+      expect(find.byKey(const Key('echo_start')), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    });
+  }
+
+  testWidgets('closing the sheet stops a two-note playback', (tester) async {
+    final store = memoryStore({'onboardingDone': true, 'setupDone': true});
+    await store.load();
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+    Navigator.of(tester.element(find.byType(HomeShell))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MelodyEchoScreen(
+          random: math.Random(4),
+          worker: FakeRecordingPitchWorker.new,
+          backendFactory: _Backend.new,
+        ),
+      ),
+    );
+    await settle(tester);
+    final audio = TrainerScope.of(
+      tester.element(find.byType(MelodyEchoScreen)),
+    ).audio;
+    await tester.tap(find.byKey(const Key('echo_drill')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('drill_pair_0')));
+    await tester.pump();
+    expect(audio.playing.value, isTrue);
+    // Closing the sheet without going back stops the sound too.
+    Navigator.of(tester.element(find.byKey(const Key('drill_title')))).pop();
+    await settle(tester);
+    expect(audio.playing.value, isFalse);
+    expect(find.byKey(const Key('echo_start')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+  });
+
+  /// One measured microphone round, sung right, on an open echo screen.
+  Future<void> singRound(
+    WidgetTester tester,
+    _Backend Function() backend,
+  ) async {
+    await tester.tap(find.byKey(const Key('echo_start')));
+    await tester.pump();
+    backend().nextClip(List.filled(32000, 0.0));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    await tester.pump();
+    backend().nextClip(
+      _sung(backend().reference.frequenciesHz),
+      source: MeasurementSource.microphone,
+    );
+    backend().playbackEnd.complete();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('echo_finish')));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+  }
+
+  for (final exam in [false, true]) {
+    testWidgets('a measured take can be kept in practice only (exam=$exam)', (
+      tester,
+    ) async {
+      final store = memoryStore({'onboardingDone': true, 'setupDone': true});
+      await store.load();
+      final kept = InMemoryKeptTakeStore();
+      await tester.pumpWidget(app(store, keptTakes: kept));
+      await settle(tester);
+      late _Backend backend;
+      Navigator.of(tester.element(find.byType(HomeShell))).push(
+        MaterialPageRoute<void>(
+          builder: (_) => MelodyEchoScreen(
+            examMode: exam,
+            random: math.Random(4),
+            worker: FakeRecordingPitchWorker.new,
+            backendFactory: (reference) => backend = _Backend(reference),
+          ),
+        ),
+      );
+      await settle(tester);
+      expect(find.byKey(const Key('echo_keep')), findsNothing);
+      await singRound(tester, () => backend);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('echo_status'))).data,
+        'Ezgiyi tuttun',
+      );
+      if (exam) {
+        expect(find.byKey(const Key('echo_keep')), findsNothing);
+      } else {
+        expect(find.byKey(const Key('echo_keep')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('echo_keep')));
+        await settle(tester);
+        expect(find.byKey(const Key('keep_title')), findsOneWidget);
+        expect(find.textContaining('yalnız bu cihazda'), findsOneWidget);
+        // Cancelling keeps nothing.
+        await tester.tap(find.byKey(const Key('keep_cancel')));
+        await settle(tester);
+        expect(await kept.list(), isEmpty);
+
+        await tester.tap(find.byKey(const Key('echo_keep')));
+        await settle(tester);
+        await tester.tap(find.byKey(const Key('keep_confirm')));
+        await settle(tester);
+        final takes = await kept.list();
+        expect(takes, hasLength(1));
+        expect(
+          [for (final n in takes.single.notes) midiToHz(n)],
+          [for (final hz in backend.reference.frequenciesHz) closeTo(hz, 1e-6)],
+        );
+        expect(takes.single.contentVersion, echoContentVersion);
+        expect(find.byKey(const Key('echo_keep')), findsNothing);
+      }
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    });
+  }
+
+  testWidgets('a full device keeps nothing and says so', (tester) async {
+    final store = memoryStore({'onboardingDone': true, 'setupDone': true});
+    await store.load();
+    final kept = InMemoryKeptTakeStore()..failNextKeep = true;
+    await tester.pumpWidget(app(store, keptTakes: kept));
+    await settle(tester);
+    late _Backend backend;
+    Navigator.of(tester.element(find.byType(HomeShell))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MelodyEchoScreen(
+          random: math.Random(4),
+          worker: FakeRecordingPitchWorker.new,
+          backendFactory: (reference) => backend = _Backend(reference),
+        ),
+      ),
+    );
+    await settle(tester);
+    await singRound(tester, () => backend);
+    await tester.tap(find.byKey(const Key('echo_keep')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('keep_confirm')));
+    await settle(tester);
+    expect(await kept.list(), isEmpty);
+    expect(find.textContaining('saklanamadı'), findsOneWidget);
+    expect(find.byKey(const Key('echo_keep')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('singing a kept melody again uses the very same notes', (
+    tester,
+  ) async {
+    final store = memoryStore({'onboardingDone': true, 'setupDone': true});
+    await store.load();
+    final melody = echoLevels[2].melodies[1];
+    final notes = [for (final n in melody.steps) n + 50];
+    final take = KeptTake(
+      id: 'a',
+      melodyId: melody.id,
+      melodyName: melody.name,
+      contentVersion: echoContentVersion,
+      notes: notes,
+      level: 2,
+      recordedAt: DateTime(2026, 12, 1),
+      sampleRateHz: 16000,
+    );
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+    late _Backend backend;
+    Navigator.of(tester.element(find.byType(HomeShell))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MelodyEchoScreen(
+          again: take,
+          random: math.Random(9),
+          worker: FakeRecordingPitchWorker.new,
+          backendFactory: (reference) => backend = _Backend(reference),
+        ),
+      ),
+    );
+    await settle(tester);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('echo_melody'))).data,
+      melody.name,
+    );
+    expect(find.textContaining('SEVİYE 3/'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('echo_start')));
+    await tester.pump();
+    expect(backend.reference.frequenciesHz, [
+      for (final n in notes) closeTo(midiToHz(n), 1e-6),
+    ]);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a lesson step: its melody, no level change, back to lesson', (
+    tester,
+  ) async {
+    final store = memoryStore({'onboardingDone': true, 'setupDone': true});
+    await store.load();
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+    late _Backend backend;
+    var rounds = 0;
+    Navigator.of(tester.element(find.byType(HomeShell))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MelodyEchoScreen(
+          lessonMelodyId: 'l5-hill',
+          onRoundFinished: () => rounds++,
+          random: math.Random(4),
+          worker: FakeRecordingPitchWorker.new,
+          backendFactory: (reference) => backend = _Backend(reference),
+        ),
+      ),
+    );
+    await settle(tester);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('echo_melody'))).data,
+      'Tepe',
+    );
+    await singRound(tester, () => backend);
+    expect(rounds, 1);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('echo_status'))).data,
+      'Ezgiyi tuttun',
+    );
+    expect(store.melodyEchoLevel, 0, reason: 'a lesson moves no level');
+    expect(find.byKey(const Key('echo_next')), findsNothing);
+    expect(find.byKey(const Key('echo_lesson_back')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('echo_lesson_back')));
+    await settle(tester);
+    expect(find.byType(MelodyEchoScreen), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a drill step opens two-note practice at once', (tester) async {
+    final store = memoryStore({'onboardingDone': true, 'setupDone': true});
+    await store.load();
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+    Navigator.of(tester.element(find.byType(HomeShell))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MelodyEchoScreen(
+          lessonMelodyId: 'l5-hill',
+          drillFirst: true,
+          random: math.Random(4),
+          worker: FakeRecordingPitchWorker.new,
+          backendFactory: _Backend.new,
+        ),
+      ),
+    );
+    await settle(tester);
+    expect(find.byKey(const Key('drill_title')), findsOneWidget);
+    expect(find.byKey(const Key('drill_pair_3')), findsOneWidget);
+    expect(find.byKey(const Key('drill_pair_4')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+  });
+
+  testWidgets('the mock exam melody comes back for practice', (tester) async {
+    final store = memoryStore({'onboardingDone': true, 'setupDone': true});
+    await store.load();
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+    late _Backend backend;
+    EchoPlacement? placed;
+    Navigator.of(tester.element(find.byType(HomeShell))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MelodyEchoScreen(
+          examMode: true,
+          onPlaced: (p) => placed = p,
+          random: math.Random(4),
+          worker: FakeRecordingPitchWorker.new,
+          backendFactory: (reference) => backend = _Backend(reference),
+        ),
+      ),
+    );
+    await settle(tester);
+    await singRound(tester, () => backend);
+    expect(placed, isNotNull);
+    expect(
+      [for (final n in placed!.notes) midiToHz(n)],
+      [for (final hz in backend.reference.frequenciesHz) closeTo(hz, 1e-6)],
+    );
+    final name = tester.widget<Text>(find.byKey(const Key('echo_melody'))).data;
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+
+    // Practice opens on that very melody, two-note practice first.
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+    Navigator.of(tester.element(find.byType(HomeShell))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MelodyEchoScreen(
+          placement: placed,
+          drillFirst: true,
+          random: math.Random(99),
+          worker: FakeRecordingPitchWorker.new,
+          backendFactory: _Backend.new,
+        ),
+      ),
+    );
+    await settle(tester);
+    expect(find.byKey(const Key('drill_title')), findsOneWidget);
+    expect(
+      find.byKey(Key('drill_pair_${placed!.notes.length - 2}')),
+      findsOneWidget,
+    );
+    Navigator.of(tester.element(find.byKey(const Key('drill_title')))).pop();
+    await settle(tester);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('echo_melody'))).data,
+      name,
+    );
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+  });
+
+  testWidgets('large text on a small phone: the result actions fit', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final store = memoryStore({'onboardingDone': true, 'setupDone': true});
+    await store.load();
+    await tester.pumpWidget(app(store, keptTakes: InMemoryKeptTakeStore()));
+    for (var n = 0; n < 6; n++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(tester.takeException(), isNull, reason: 'home fits');
+    late _Backend backend;
+    Navigator.of(tester.element(find.byType(HomeShell))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MelodyEchoScreen(
+          random: math.Random(4),
+          worker: FakeRecordingPitchWorker.new,
+          backendFactory: (reference) => backend = _Backend(reference),
+        ),
+      ),
+    );
+    for (var n = 0; n < 6; n++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    // The opening frames of the push can be 1–2 px short at this size; the
+    // settled screen and the result must fit.
+    tester.takeException();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.takeException(), isNull, reason: 'the settled screen fits');
+    await singRound(tester, () => backend);
+    expect(tester.takeException(), isNull);
+    for (final key in ['echo_next', 'echo_keep', 'echo_drill', 'echo_slow']) {
+      await tester.ensureVisible(find.byKey(Key(key)));
+      await tester.pump();
+      expect(find.byKey(Key(key)).hitTestable(), findsOneWidget, reason: key);
+    }
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
 }

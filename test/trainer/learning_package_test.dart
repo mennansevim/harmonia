@@ -1268,6 +1268,49 @@ void main() {
       expect(store.ledgerOf(musicIntroId).checks, isEmpty);
     });
 
+    testWidgets('review and consolidation days say how the day starts', (
+      tester,
+    ) async {
+      player = FakeClipPlayer();
+      String next() =>
+          tester.widget<Text>(find.byKey(const Key('today_next_step'))).data!;
+
+      // A level passed nine days ago: today opens with its re-check.
+      final firm = await _store(_beginner(minutes: 10));
+      _passEarly(firm, programmeLevels.take(5));
+      expect(firm.packageCursor!.consolidation, isTrue);
+      await tester.pumpWidget(app(firm));
+      await settle(tester);
+      // The package row opens the day; its time is not known, so none shows.
+      expect(next(), 'Pekiştirmeyle başla');
+      expect(
+        tester.widget<Text>(find.byKey(const Key('today_plan_total'))).data,
+        'Bugünkü plan · yaklaşık 10 dk',
+      );
+
+      // The whole programme passed yesterday: today is spaced review.
+      final persistence = MemoryTrainerPersistence(_beginner(minutes: 10));
+      final day1 = TrainerStore(
+        persistence,
+        clock: () => DateTime(2026, 10, 29, 9),
+      );
+      await day1.load();
+      for (final l in programmeLevels) {
+        _check(day1, l);
+      }
+      await day1.flush();
+      final day2 = TrainerStore(
+        persistence,
+        clock: () => DateTime(2026, 10, 30, 9),
+      );
+      await day2.load();
+      expect(day2.packageCursor!.spaced, isNotNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(app(day2));
+      await settle(tester);
+      expect(next(), 'Aralıklı tekrarla başla');
+    });
+
     testWidgets('the end of the built ladder says the next level is coming', (
       tester,
     ) async {

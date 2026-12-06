@@ -17,6 +17,7 @@ import 'package:resonia/trainer/app/trainer_app.dart';
 import 'package:resonia/trainer/audio/trainer_audio.dart';
 import 'package:resonia/trainer/domain/curriculum.dart';
 import 'package:resonia/trainer/domain/trainers.dart';
+import 'package:resonia/trainer/domain/kept_takes.dart';
 import 'package:resonia/trainer/state/trainer_store.dart';
 import 'package:resonia/trainer/ui/kit.dart';
 
@@ -93,7 +94,9 @@ Widget app(
   PremiumEntitlement? premium,
   AccountConsentController? consent,
   CoachService? coach,
+  KeptTakeStore? keptTakes,
 }) => TrainerApp(
+  keptTakes: keptTakes,
   store: store,
   premium: premium,
   consent: consent,
@@ -530,6 +533,33 @@ void main() {
     await tapKey(tester, 'delete_data');
     await tester.tap(find.text('Sil'));
     await settle(tester, 1200);
+    expect(find.byKey(const Key('ob_lets_go')), findsOneWidget);
+  });
+
+  testWidgets('delete my data also deletes kept takes', (tester) async {
+    final store = memoryStore({'onboardingDone': true, 'setupDone': true});
+    await store.load();
+    final kept = InMemoryKeptTakeStore();
+    await kept.keep(
+      KeptTake(
+        id: 'a',
+        melodyId: 'l1-up',
+        melodyName: 'Çıkış',
+        contentVersion: 'echo-1',
+        notes: const [60, 62, 64],
+        level: 0,
+        recordedAt: DateTime(2026, 10, 28),
+        sampleRateHz: 16000,
+      ),
+      const [0.1, 0.2],
+    );
+    await tester.pumpWidget(app(store, keptTakes: kept));
+    await settle(tester);
+    await tapKey(tester, 'open_settings');
+    await tapKey(tester, 'delete_data');
+    await tester.tap(find.text('Sil'));
+    await settle(tester, 1200);
+    expect(await kept.list(), isEmpty);
     expect(find.byKey(const Key('ob_lets_go')), findsOneWidget);
   });
 
