@@ -73,9 +73,66 @@ class ReviewedChordRecordingLoader {
   final int maxFileBytes;
 
   Future<LoadedChordRecording> load(ReviewedChordRecording recording) async {
+    final bytes = await _readWav(recording.relativePath, recording.id);
     Never fail(ChordRecordingLoadFailure reason) =>
         throw ChordRecordingLoadException(reason, recording.id);
 
+    if (sha256.convert(bytes).toString() != recording.sha256) {
+      fail(ChordRecordingLoadFailure.hashMismatch);
+    }
+    final header = _header(bytes, recording.id);
+    if (header.sampleRateHz != recording.sampleRateHz) {
+      fail(ChordRecordingLoadFailure.sampleRateMismatch);
+    }
+    if (header.channels != recording.channels) {
+      fail(ChordRecordingLoadFailure.channelMismatch);
+    }
+    if (header.sampleFrames != recording.sampleFrames) {
+      fail(ChordRecordingLoadFailure.frameCountMismatch);
+    }
+    return LoadedChordRecording(
+      recording: recording,
+      header: header,
+      bytes: bytes,
+    );
+  }
+
+  /// Read-only preparation: returns observed header/hash, not audio or
+  /// reviewed metadata. Intended for explicitly selected private WAV roots.
+  Future<({ChordWavHeader header, String sha256})> inspectUnreviewedWav(
+    String relativePath,
+  ) async {
+    const id = 'unreviewed-intake';
+    final bytes = await _readWav(relativePath, id);
+    return (
+      header: _header(bytes, id),
+      sha256: sha256.convert(bytes).toString(),
+    );
+  }
+
+  static ChordWavHeader _header(Uint8List bytes, String id) {
+    try {
+      return _decodeHeader(bytes);
+    } on FormatException {
+      throw ChordRecordingLoadException(
+        ChordRecordingLoadFailure.invalidWav,
+        id,
+      );
+    }
+  }
+
+  Future<Uint8List> _readWav(String relativePath, String id) async {
+    Never fail(ChordRecordingLoadFailure reason) =>
+        throw ChordRecordingLoadException(reason, id);
+
+    final parts = relativePath.split('/');
+    if (parts.length != 2 ||
+        !const {'2-notes', '3-notes', '4-notes'}.contains(parts.first) ||
+        !RegExp(
+          r'^[A-Za-z0-9][A-Za-z0-9_.-]{0,123}\.wav$',
+        ).hasMatch(parts.last)) {
+      fail(ChordRecordingLoadFailure.unsafePath);
+    }
     String canonicalRoot;
     try {
       canonicalRoot = await root.resolveSymbolicLinks();
@@ -88,7 +145,6 @@ class ReviewedChordRecordingLoader {
     }
 
     var current = canonicalRoot;
-    final parts = recording.relativePath.split('/');
     for (var i = 0; i < parts.length; i++) {
       current = p.join(current, parts[i]);
       if (!p.isWithin(canonicalRoot, current)) {
@@ -137,29 +193,7 @@ class ReviewedChordRecordingLoader {
       fail(ChordRecordingLoadFailure.unreadableFile);
     }
 
-    if (sha256.convert(bytes).toString() != recording.sha256) {
-      fail(ChordRecordingLoadFailure.hashMismatch);
-    }
-    late ChordWavHeader header;
-    try {
-      header = _decodeHeader(bytes);
-    } on FormatException {
-      fail(ChordRecordingLoadFailure.invalidWav);
-    }
-    if (header.sampleRateHz != recording.sampleRateHz) {
-      fail(ChordRecordingLoadFailure.sampleRateMismatch);
-    }
-    if (header.channels != recording.channels) {
-      fail(ChordRecordingLoadFailure.channelMismatch);
-    }
-    if (header.sampleFrames != recording.sampleFrames) {
-      fail(ChordRecordingLoadFailure.frameCountMismatch);
-    }
-    return LoadedChordRecording(
-      recording: recording,
-      header: header,
-      bytes: bytes,
-    );
+    return bytes;
   }
 
   Stream<LoadedChordRecording> loadManifest(

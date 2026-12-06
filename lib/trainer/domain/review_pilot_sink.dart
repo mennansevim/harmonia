@@ -1,5 +1,10 @@
 /// Optional, local-only event target for an explicitly enabled trainer pilot.
 abstract interface class ReviewPilotSink {
+  Future<void> recordIntroduction({
+    required DateTime at,
+    required String cardCode,
+  });
+
   Future<void> recordReview({
     required DateTime at,
     required String cardCode,

@@ -3,26 +3,631 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vocalart — koro ve ses çalışması</title>
-<meta name="description" content="Vocalart: ses ve kulak çalışması, koro ödevleri ve kayıtları tek uygulamada.">
-<link rel="stylesheet" href="style.css">
+<title>Vocalart: konservatuvara hazırlık, ses aralığı testi ve nefes çalışması</title>
+<meta name="description" content="Herkes için kulak ve ses çalışması: konservatuvara hazırlık, ses aralığı testi, nefes egzersizleri ve seviyeli programlar. Müzisyen olman gerekmez; günde yaklaşık 10 dakika.">
+<meta name="theme-color" content="#F3F7FC">
+<link rel="alternate" hreflang="tr" href="https://vocalart.app/">
+<link rel="alternate" hreflang="en" href="https://vocalart.app/?lang=en">
+<link rel="icon" href="icon.png">
+<meta property="og:title" content="Vocalart: Dinle. Söyle. Neyin kaçtığını gör.">
+<meta property="og:description" content="Konservatuvara hazırlık, ses aralığı testi, nefes egzersizleri. Herkes için, günde 10 dakika.">
+<meta property="og:image" content="https://vocalart.app/img/launch_hello.png">
+<link rel="preload" href="fonts/Manrope-ExtraBold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="landing.css?v=20261205f">
+<script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
+
+<nav class="nav" aria-label="Ana menü">
+  <div class="wrap">
+    <a class="logo" href="#top"><img src="icon.png" alt="" width="36" height="36">Vocalart <small data-en="· ear &amp; voice">· kulak &amp; ses</small></a>
+    <span class="spacer"></span>
+    <div class="lang" role="group" aria-label="Dil / Language">
+      <button type="button" data-lang="tr" aria-pressed="true">TR</button>
+      <button type="button" data-lang="en" aria-pressed="false">EN</button>
+    </div>
+    <a class="btn btn-primary" href="mailto:destek@vocalart.app?subject=Vocalart%20beta" data-en="Join the beta">Betaya katıl</a>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <span class="eyebrow" data-en="For everyone · no musical background needed">Herkes için · müzik bilgisi gerekmez</span>
+    <h1><span data-en="Listen.">Dinle.</span> <span class="sing"><span data-en="Sing.">Söyle.</span><svg class="squiggle" viewBox="0 0 220 24" preserveAspectRatio="none" aria-hidden="true"><path d="M4 14 C 22 2, 38 2, 56 13 S 92 24, 110 12 S 146 1, 164 12 S 200 22, 216 10"/></svg></span> <span class="l2" data-en="See what slipped.">Neyin kaçtığını gör.</span></h1>
+    <p class="lead" data-en="Prepare for the conservatory, find your vocal range, practise breathing and move up through levelled programmes. You don't need to be a musician: Vocalart shows what slipped and sets up your next step. About 10 minutes a day.">Konservatuvara hazırlan, ses aralığını bul, nefesini çalış, seviyeli programlarla adım adım ilerle. Müzisyen olman gerekmez: Vocalart neyin kaçtığını gösterir ve sıradaki adımı kendisi kurar. Günde yaklaşık 10 dakika.</p>
+    <div class="ctas">
+      <a class="btn btn-primary" href="mailto:destek@vocalart.app?subject=Vocalart%20beta%20listesi" data-en="Join the beta list">Beta listesine katıl</a>
+      <a class="btn btn-ghost" href="#odak" data-en="What you can work on ↓">Neler çalışılır ↓</a>
+    </div>
+    <ul class="trust">
+      <li data-en="No ads">Reklam yok</li>
+      <li data-en="Under-13s need no account">13 yaş altı hesapsız</li>
+      <li data-en="AI never scores you">Puanı yapay zekâ vermez</li>
+      <li data-en="Turkish &amp; English">Türkçe &amp; English</li>
+    </ul>
+
+    <div class="stage" aria-label="Uygulamadan örnek görünüm" data-en-aria="Sample view of the app">
+      <div class="float f1"><i style="background:var(--green-soft);color:var(--green)">✓</i><div><b data-en="Minor third">Küçük üçlü</b><span data-en="Interval · right first time">Aralık · ilk denemede</span></div></div>
+      <div class="float f2"><i style="background:var(--coral-soft);color:var(--coral)">8ve</i><div><b data-en="Wrong octave">Yanlış oktav</b><span data-en="Not counted as right">Doğru sayılmadı</span></div></div>
+      <div class="float f3"><i style="background:var(--amber-soft);color:var(--amber)">♩</i><div><b data-en="Rhythm echo">Ritim yankısı</b><span data-en="Indicative · mic">Gösterge · mikrofon</span></div></div>
+      <div class="float f4"><i style="background:var(--mist);color:var(--blue)">★</i><div><b data-en="Level 3 · ★★☆">Seviye 3 · ★★☆</b><span data-en="Back for review in 14 days">14 gün sonra tekrar</span></div></div>
+      <div class="float f5"><i style="background:var(--lilac);color:#6C4BC2">♪</i><div><b data-en="Choir · Alto">Koro · Alto</b><span data-en="Assignment due Friday">Ödev cuma günü</span></div></div>
+      <div class="float f6"><i style="background:var(--aqua);color:var(--fa)">≈</i><div><b data-en="Breath · 1 min">Nefes · 1 dk</b><span data-en="Step by step, no mic">Adım adım, mikrofonsuz</span></div></div>
+
+      <div class="orb" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div class="notes" aria-hidden="true"><i style="--x:0px;--d:0s">♪</i><i style="--x:26px;--d:1.4s">♫</i><i style="--x:-18px;--d:2.8s">♩</i><i style="--x:40px;--d:4.2s">♬</i></div>
+      <div class="phone" aria-hidden="true">
+        <div class="screen shot">
+          <span class="notch"></span>
+          <span class="sb">9:41</span><svg class="sb sb-r" width="44" height="12" viewBox="0 0 44 12" aria-hidden="true"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2.5" width="3" height="9.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/><rect x="23" y="1" width="19" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="25" y="3" width="13" height="6" rx="1.5"/></svg>
+          <img class="shot-tr" src="img/app/today_tr.jpg" alt="" width="390" height="844">
+          <img class="shot-en" src="img/app/today_en.jpg" alt="" width="390" height="844" loading="lazy">
+        </div>
+      </div>
+    </div>
+
+    <div class="keys" role="group" aria-label="Çalınabilir piyano: Do'dan Si'ye" data-en-aria="Playable piano: Do to Si">
+      <button type="button" data-midi="60" style="--c:var(--do)">Do</button><button type="button" data-midi="62" style="--c:var(--re)">Re</button><button type="button" data-midi="64" style="--c:var(--mi)">Mi</button><button type="button" data-midi="65" style="--c:var(--fa)">Fa</button><button type="button" data-midi="67" style="--c:var(--sol)">Sol</button><button type="button" data-midi="69" style="--c:var(--la)">La</button><button type="button" data-midi="71" style="--c:var(--si)">Si</button><button type="button" data-midi="72" style="--c:var(--do)">Do</button>
+    </div>
+    <p class="keys-hint" data-en="Play two keys to hear the interval · keyboard: A–K 🎧">İki tuşa bas, aralığın adını gör · klavyede A–K 🎧</p>
+    <p class="mute-hint" data-en="No sound on iPhone? Turn off silent mode.">iPhone'da ses gelmiyorsa sessiz modu kapat.</p>
+    <p class="fine" data-en="Sample view. Screens in the app may differ.">Örnek görünüm. Uygulamadaki ekranlar farklı olabilir.</p>
+  </div>
+</header>
+
 <main>
-  <h1>Vocalart</h1>
-  <p class="lead">Ses ve kulak çalışması için kişisel antrenör; koronla ödev, kayıt ve geri bildirim için ortak alan.</p>
+  <section class="sec focus-sec" id="odak">
+    <div class="wrap">
+      <div class="center rv">
+        <span class="eyebrow" data-en="Four focus areas">Dört odak</span>
+        <h2 class="focus-h"><span data-en="One app,">Tek uygulama,</span> <span class="l2" data-en="four ways in.">dört yol.</span></h2>
+      </div>
+      <div class="focus">
+        <a class="fcard rv" href="#sinav" style="--fc:var(--blue);--fb:var(--mist)"><i>🎓</i><b data-en="Conservatory prep">Konservatuvara hazırlık</b><span data-en="Melody echo, intervals, rhythm and memory, plus an unscored mock exam.">Ezgi tekrarı, aralık, ritim ve müzikal bellek; puansız deneme sınavı.</span><em data-en="See more →">İncele →</em></a>
+        <a class="fcard rv" href="#aralik" style="--fc:var(--do);--fb:var(--coral-soft)"><i>🎤</i><b data-en="Vocal range test">Ses aralığı tespiti</b><span data-en="Sing low to high in about a minute and get a 9:16 card to share.">Bir dakikada pesten tize söyle, 9:16 paylaşım kartını al.</span><em data-en="See more →">İncele →</em></a>
+        <a class="fcard rv" href="#nefes" style="--fc:var(--fa);--fb:var(--aqua)"><i>≈</i><b data-en="Breathing exercises">Nefes egzersizleri</b><span data-en="Step by step, no microphone. The first thing in every day's route.">Adım adım, mikrofonsuz. Her günün rotasında ilk adım.</span><em data-en="Try it →">Dene →</em></a>
+        <a class="fcard rv" href="#program" style="--fc:#6C4BC2;--fb:var(--lilac)"><span class="soon" data-en="Certificate: soon">Sertifika: yakında</span><i>🏅</i><b data-en="Certificate programmes">Sertifika programları</b><span data-en="Levelled programmes you can start today; a completion certificate is on the way.">Seviyeli programlar bugün başlıyor; tamamlama sertifikası yolda.</span><em data-en="See more →">İncele →</em></a>
+      </div>
+      <div class="everyone rv">
+        <b data-en="Not just for musicians.">Sadece müzisyenler için değil.</b>
+        <ul>
+          <li data-en="Never read a note">Hiç nota bilmeyen</li>
+          <li data-en="Loves to sing">Şarkı söylemeyi seven</li>
+          <li data-en="Conservatory applicant">Konservatuvar adayı</li>
+          <li data-en="Choir singer">Korist</li>
+          <li data-en="Wants a calmer breath">Nefesini düzenlemek isteyen</li>
+          <li data-en="Any age">Her yaştan</li>
+        </ul>
+      </div>
+    </div>
+  </section>
 
-  <h2>Neler yapar</h2>
-  <ul>
-    <li>Ezgi, ritim ve aralık alıştırmaları; ses aralığı testi.</li>
-    <li>Koro: şef ödev ve MIDI/nota paylaşır, korist kaydını gönderir, partisyon şefi dinleyip şefe iletir.</li>
-    <li>Koronun dosyaları koronun kendi Google Drive hesabında durur; kimin neyi dinleyeceğine uygulama karar verir.</li>
-  </ul>
+  <section class="sec game-sec" id="dene">
+    <div class="wrap">
+      <div class="game rv">
+        <svg class="staff-bg" viewBox="0 0 600 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 20H600M0 40H600M0 60H600M0 80H600M0 100H600"/></svg>
+        <div class="game-head">
+          <span class="eyebrow" data-en="Try your ear · 3 rounds">Kulağını dene · 3 tur</span>
+          <h2><span data-en="Thirty seconds,">Otuz saniye,</span> <span class="l2" data-en="three sounds.">üç ses.</span></h2>
+          <p class="big" data-en="A small taste of the app's ear training. Nothing is recorded or saved.">Uygulamadaki kulak eğitiminden küçük bir tadım. Hiçbir şey kaydedilmez, saklanmaz.</p>
+        </div>
+        <div class="game-box" aria-live="polite">
+          <div class="g-top"><div class="dots" aria-hidden="true"><b></b><b></b><b></b></div><span class="g-lvl" id="glvl" data-en="Level 1">Seviye 1</span></div>
+          <div class="g-q" id="gq" data-en="Ready? Turn your sound on.">Hazır mısın? Sesini aç.</div>
+          <button type="button" class="play" id="gplay" aria-label="Sesi çal" data-en-aria="Play the sound"><span class="pi">▶</span><span class="eq"><i></i><i></i><i></i><i></i><i></i></span></button>
+          <div class="mini-kb" id="gkb" aria-hidden="true"></div>
+          <div class="g-opts" id="gopts"></div>
+          <div class="g-msg" id="gmsg"></div>
+          <button type="button" class="btn btn-primary g-next" id="gnext" data-en="Start">Başla</button>
+        </div>
+      </div>
+    </div>
+  </section>
 
-  <h2>İletişim</h2>
-  <p><a href="mailto:destek@vocalart.app">destek@vocalart.app</a></p>
+  <section class="sec" id="hata">
+    <div class="wrap split">
+      <div class="copy rv">
+        <span class="eyebrow" data-en="Explains every slip">Hatayı açıklar</span>
+        <h2><span data-en="Wrong answer?">Yanlış mı oldu?</span> <span class="l2" data-en="Here's why.">Nedenini gör.</span></h2>
+        <p class="big" data-en="Not just right or wrong: Vocalart shows which note, which octave or which beat slipped, then gives you a short retry on exactly that.">Doğru ya da yanlıştan fazlası: Vocalart hangi notanın, hangi oktavın ya da hangi vuruşun kaçtığını gösterir, sonra tam o noktada kısa bir tekrar verir.</p>
+        <ul class="bullets">
+          <li><i>🎯</i><span data-en="Note, octave and timing apart">Nota, oktav ve zamanlama ayrı</span></li>
+          <li><i>🚫</i><span data-en="A wrong octave never counts">Yanlış oktav doğru sayılmaz</span></li>
+          <li><i>📏</i><span data-en="No score when it can't measure">Ölçemezse puan yok</span></li>
+          <li><i>↺</i><span data-en="Spaced review: 14, 30, 60, 120 days">Aralıklı tekrar: 14, 30, 60, 120 gün</span></li>
+        </ul>
+      </div>
+      <div class="panel rv">
+        <span class="sample" data-en="Sample">Örnek</span>
+        <span class="tag" data-en="Melody echo">Ezgi yankısı</span>
+        <div class="q-title" data-en="Sing back: Do – Mi – Sol">Geri söyle: Do – Mi – Sol</div>
+        <div class="staff"><span class="hit">Do</span><span class="hit">Mi</span><span class="miss">Sol</span></div>
+        <div class="explain"><b data-en="3rd note: right pitch, an octave lower.">3. nota: doğru ses, bir oktav pes.</b> <span data-en="This attempt isn't counted as right. Try that note once more.">Bu deneme doğru sayılmadı. O notayı bir kez daha dene.</span></div>
+        <div class="opts" style="margin-top:14px"><div class="opt" data-en="↺ Retry the 3rd note">↺ 3. notayı tekrar et</div><div class="opt ok" data-en="Do · Mi held ✓">Do · Mi tuttu ✓</div></div>
+      </div>
+    </div>
+  </section>
 
-  <p class="links"><a href="gizlilik.html">Gizlilik politikası ve KVKK aydınlatma metni</a> · <a href="privacy.html">Privacy policy (English)</a></p>
+  <section class="sec" id="aralik" style="background:linear-gradient(180deg,transparent,#E8F0FF 40%,transparent)">
+    <div class="wrap split rev">
+      <div class="copy rv">
+        <span class="eyebrow" data-en="Vocal range card">Ses aralığı kartı</span>
+        <h2><span data-en="Measure your range.">Aralığını ölç.</span> <span class="l2" data-en="Share your card.">Kartını paylaş.</span></h2>
+        <p class="big" data-en="Sing low, then high, for about a minute. You get a 9:16 card for your story. It shows a measured range; it's not a voice type or a talent label.">Bir dakika kadar pese, sonra tize in. Story'ne uygun 9:16 bir kart alırsın. Kart ölçülen aralığı gösterir; ses tipi ya da yetenek etiketi değildir.</p>
+        <ul class="bullets">
+          <li><i>🎧</i><span data-en="Headphones make it more reliable">Kulaklıkla daha güvenilir</span></li>
+          <li><i>🔒</i><span data-en="No name, account or recording on the card">Kartta ad, hesap, kayıt yok</span></li>
+          <li><i>📅</i><span data-en="Re-measure weekly">Haftalık yeniden ölç</span></li>
+          <li><i>🎼</i><span data-en="Voice parts are for your conductor">Partiyi şefin belirler</span></li>
+        </ul>
+      </div>
+      <div class="rv">
+        <div class="rshot">
+          <img class="shot-tr" src="img/app/range_card_tr.png" alt="Örnek ses aralığı kartı: La2 – Mi4, 19 yarım ses" width="540" height="960">
+          <img class="shot-en" src="img/app/range_card_en.png" alt="Sample vocal range card: A2 – E4, 19 semitones" width="540" height="960" loading="lazy">
+        </div>
+        <p class="fine center" data-en="Sample values.">Örnek değerler.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="nefes">
+    <div class="wrap split rev">
+      <div class="copy rv">
+        <span class="eyebrow" data-en="Breathing exercises">Nefes egzersizleri</span>
+        <h2><span data-en="Your voice starts">Ses, nefesle</span> <span class="l2" data-en="with your breath.">başlar.</span></h2>
+        <p class="big" data-en="Every day's route opens with a short guided breath: breathe in, hold, breathe out slowly. Visual and haptic, with the microphone off. Nothing is measured or scored.">Her günün rotası kısa bir yönlendirmeli nefesle açılır: al, tut, yavaşça ver. Görsel ve titreşimli rehber; mikrofon kapalı, hiçbir şey ölçülmez ya da puanlanmaz.</p>
+        <ul class="bullets">
+          <li><i>🫁</i><span data-en="About 2 minutes, step by step">Yaklaşık 2 dakika, adım adım</span></li>
+          <li><i>🔇</i><span data-en="No microphone, no score">Mikrofon yok, puan yok</span></li>
+          <li><i>🎶</i><span data-en="Then straight into singing">Ardından doğrudan şarkıya</span></li>
+        </ul>
+        <p class="fine" data-en="Not medical advice. If you feel dizzy, stop and breathe normally.">Tıbbi tavsiye değildir. Başın dönerse dur ve normal nefes al.</p>
+      </div>
+      <div class="breath rv">
+        <span class="sample" data-en="Try it here">Burada dene</span>
+        <div class="bf-chips"><span class="warn" data-en="Draft, not measured">Taslak, ölçüm yok</span><span data-en="Microphone off">Mikrofon kapalı</span><span data-en="2 cycles">2 döngü</span></div>
+        <div class="bf-stage" id="bfstage">
+          <canvas id="bfcanvas" width="600" height="600" aria-hidden="true"></canvas>
+          <button type="button" class="bf-center" id="bfcenter" aria-live="polite"><b id="bfcount">▶</b><span id="bfverb" data-en="Tap to start">Başlamak için dokun</span></button>
+        </div>
+        <div class="bf-track" aria-hidden="true">
+          <div style="flex:4"><span data-en="In 4">Al 4</span><i><em id="bft0"></em></i></div>
+          <div style="flex:2"><span data-en="Hold 2">Tut 2</span><i><em id="bft1"></em></i></div>
+          <div style="flex:6"><span data-en="Out 6">Ver 6</span><i><em id="bft2"></em></i></div>
+        </div>
+        <p class="bf-safe" data-en="Stop if it strains you or you feel dizzy.">Zorlanırsan ya da başın dönerse dur.</p>
+        <button type="button" class="btn btn-primary" id="bstart" data-en="Start">Başlat</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="sinav">
+    <div class="wrap split">
+      <div class="copy rv">
+        <span class="eyebrow" data-en="Entrance exams">Konservatuvar</span>
+        <h2><span data-en="Exam aural tests,">Sınavın işitme bölümü,</span> <span class="l2" data-en="practised at home.">evde çalışılır.</span></h2>
+        <p class="big" data-en="Melody echo, intervals, rhythm and musical memory, in short daily sessions between lessons. An unscored mock exam gets you used to the format. Movable-do solfège.">Ezgi tekrarı, aralık, ritim ve müzikal bellek; ders arasındaki günlerde kısa ve düzenli. Puansız deneme sınavıyla sınav biçimine alış. Movable-do solfej.</p>
+        <p class="fine" data-en="Vocalart doesn't replace your teacher or guarantee a result. Follow your school's current exam guide.">Vocalart hocanın yerini tutmaz ve sınavı geçmeyi garanti etmez. Okulunun güncel sınav kılavuzunu takip et.</p>
+      </div>
+      <div class="panel exam rv">
+        <span class="sample" data-en="Sample">Örnek</span>
+        <span class="tag" data-en="Mock exam">Deneme sınavı</span>
+        <ul>
+          <li><i style="background:var(--mist)">♪</i><div><span data-en="Melody echo">Ezgi tekrarı</span><small data-en="Hear it, sing it back">Duy, geri söyle</small></div></li>
+          <li><i style="background:var(--lilac)">↕</i><div><span data-en="Intervals">Aralık</span><small data-en="Name it, sing it">Tanı, söyle</small></div></li>
+          <li><i style="background:var(--amber-soft)">♩</i><div><span data-en="Rhythm echo">Ritim tekrarı</span><small data-en="Clap it back">Alkışla tekrar et</small></div></li>
+          <li><i style="background:var(--aqua)">🧠</i><div><span data-en="Musical memory">Müzikal bellek</span><small data-en="Dictation and recall">Dikte ve hatırlama</small></div></li>
+        </ul>
+        <div style="margin-top:14px"><span class="pill" data-en="Unscored">Puansız</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="program" style="background:linear-gradient(180deg,transparent,#F1ECFF 40%,transparent)">
+    <div class="wrap split">
+      <div class="copy rv">
+        <span class="eyebrow" data-en="Programmes">Programlar</span>
+        <h2><span data-en="Level by level,">Seviye seviye,</span> <span class="l2" data-en="all the way to a certificate.">sertifikaya kadar.</span></h2>
+        <p class="big" data-en="Start with Music Basics: short lessons, a level at a time. Each level you pass earns stars and comes back for review at 14, 30, 60 and 120 days so it sticks.">Müziğe Başlangıç programıyla başla: kısa dersler, her seferinde bir seviye. Geçtiğin her seviye yıldız kazanır ve kalıcı olsun diye 14, 30, 60 ve 120 gün sonra tekrar için geri gelir.</p>
+        <p class="fine" data-en="The completion certificate is coming soon. It will be a Vocalart certificate, not an official diploma or an accredited qualification, and not a substitute for a conservatory's admission decision.">Tamamlama sertifikası yakında. Vocalart'ın kendi belgesi olacak; resmi diploma ya da akredite bir yeterlilik değildir ve konservatuvarın kabul kararının yerine geçmez.</p>
+      </div>
+      <div class="panel cert rv">
+        <span class="sample" data-en="Sample">Örnek</span>
+        <span class="tag" data-en="Music Basics">Müziğe Başlangıç</span>
+        <ol class="levels">
+          <li class="ok"><i>1</i><span data-en="Direction and beat">Yön ve vuruş</span><em>★★★</em></li>
+          <li class="ok"><i>2</i><span data-en="Two closer tones">Daha yakın iki ses</span><em>★★☆</em></li>
+          <li class="now"><i>3</i><span data-en="Hear the beat and tap it">Vuruşu duy ve dokun</span><em data-en="Now">Şimdi</em></li>
+          <li><i>4</i><span data-en="Next level">Sıradaki seviye</span><em>☆☆☆</em></li>
+        </ol>
+        <div class="cert-card"><span class="soon" data-en="Soon">Yakında</span><i>🏅</i><div><b data-en="Completion certificate">Tamamlama sertifikası</b><small data-en="When you finish the programme">Programı bitirdiğinde</small></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="koro">
+    <div class="wrap split rev">
+      <div class="copy rv">
+        <span class="eyebrow" data-en="Choir · by invitation">Koro · davetle</span>
+        <h2><span data-en="Singers arrive">Koristler provaya</span> <span class="l2" data-en="knowing their part.">partisini bilerek gelir.</span></h2>
+        <p class="big" data-en="The conductor sets up parts and assignments. Singers practise at home and send a recording. The conductor listens and leaves notes. Recordings stay in your choir's own Google Drive.">Şef partisyonları ve ödevi kurar. Korist evde çalışıp kaydını gönderir. Şef dinler, not yazar. Kayıtlar koronun kendi Google Drive'ında durur.</p>
+        <a class="btn btn-ghost" href="mailto:destek@vocalart.app?subject=Vocalart%20koro%20pilotu" data-en="Apply for the choir pilot">Koro pilotuna başvur</a>
+      </div>
+      <div class="panel choir rv">
+        <span class="sample" data-en="Sample">Örnek</span>
+        <span class="tag" data-en="Assignment · bars 1–24">Ödev · 1–24. ölçüler</span>
+        <div style="margin-top:12px">
+          <div class="row"><span class="av" style="background:var(--do)">S</span><div class="who" data-en="Soprano<small>4 of 6 sent</small>">Soprano<small>6 kişiden 4'ü gönderdi</small></div><span class="st ok" data-en="Recording in">Kayıt geldi</span></div>
+          <div class="row"><span class="av" style="background:var(--si)">A</span><div class="who" data-en="Alto<small>5 of 7 sent</small>">Alto<small>7 kişiden 5'i gönderdi</small></div><span class="st note" data-en="Conductor's note">Şef notu</span></div>
+          <div class="row"><span class="av" style="background:var(--sol)">T</span><div class="who" data-en="Tenor<small>2 of 4 sent</small>">Tenor<small>4 kişiden 2'si gönderdi</small></div><span class="st wait" data-en="Waiting">Bekleniyor</span></div>
+          <div class="row"><span class="av" style="background:var(--fa)">B</span><div class="who" data-en="Bass<small>3 of 5 sent</small>">Bas<small>5 kişiden 3'ü gönderdi</small></div><span class="st ok" data-en="Recording in">Kayıt geldi</span></div>
+        </div>
+        <img class="choir-bird" src="img/sef.png" alt="" width="130" height="137">
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="ozellikler">
+    <div class="wrap center">
+      <span class="eyebrow rv" data-en="Four skills, tracked apart">Dört beceri, ayrı ayrı</span>
+      <h2 class="rv" style="font-size:clamp(2rem,4.4vw,3rem);margin-top:14px" data-en="Everything for daily practice.">Günlük çalışma için gereken her şey.</h2>
+      <div class="grid">
+        <div class="cell rv"><i style="background:var(--mist)">👂</i><b data-en="Ear">Kulak</b><span data-en="Notes, intervals, chords, scales, progressions.">Nota, aralık, akor, dizi, akor yürüyüşü.</span></div>
+        <div class="cell rv"><i style="background:var(--amber-soft)">👏</i><b data-en="Rhythm">Ritim</b><span data-en="Clap, echo, dictation.">Alkışla, yankıla, dikte et.</span><br><span class="ind" data-en="Mic: indicative">Mikrofon: gösterge</span></div>
+        <div class="cell rv"><i style="background:var(--lilac)">🧠</i><b data-en="Memory">Hafıza</b><span data-en="Melody echo and melody dictation.">Ezgi yankısı ve ezgi diktesi.</span><br><span class="ind" data-en="Mic: indicative">Mikrofon: gösterge</span></div>
+        <div class="cell rv"><i style="background:var(--coral-soft)">🎤</i><b data-en="Voice">Ses</b><span data-en="Single pitch, range test, warm-up.">Tek ses, aralık testi, ısınma.</span></div>
+        <div class="cell rv"><i style="background:var(--aqua)">≈</i><b data-en="Breath">Nefes</b><span data-en="A guided minute, no microphone.">Mikrofonsuz, yönlendirmeli bir dakika.</span></div>
+        <div class="cell rv"><i style="background:var(--mist)">🎚</i><b data-en="Scale degrees">Derece modu</b><span data-en="Hear notes against the tonic.">Notaları toniğe göre duy.</span></div>
+        <div class="cell rv"><i style="background:var(--amber-soft)">★</i><b data-en="Review &amp; stars">Tekrar ve yıldızlar</b><span data-en="Finished levels come back to stay.">Bitirdiğin seviyeler kalıcı olsun diye geri gelir.</span></div>
+        <div class="cell rv"><i style="background:var(--lilac)">🏁</i><b data-en="Daily challenge">Günün meydan okuması</b><span data-en="Optional weekly league with friends.">İsteğe bağlı haftalık lig, arkadaşlarla.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="veli" style="padding-top:24px">
+    <div class="wrap">
+      <div class="parents rv">
+        <div>
+          <span class="eyebrow" style="color:#9CC2FF" data-en="For parents">Veliler için</span>
+          <h2 style="font-size:clamp(1.9rem,4vw,2.8rem);margin-top:14px"><span data-en="Safe and">Güvenli ve</span> <span class="l2" data-en="pressure-free.">baskısız.</span></h2>
+          <p style="margin-top:14px" data-en="Many of our learners are teenagers. We built the app so that steady practice never comes with pressure.">Öğrencilerimizin önemli bir kısmı genç. Uygulamayı, düzenli çalışma hiçbir zaman baskıyla gelmesin diye kurduk.</p>
+        </div>
+        <ul>
+          <li data-en="No ads<small>The app shows no advertising.</small>">Reklam yok<small>Uygulamada reklam gösterilmez.</small></li>
+          <li data-en="Ages 13–17 need your consent<small>Choir and Premium open after your email approval. Under-13s use it without an account.</small>">13–17 yaş sizin onayınızla<small>Koro ve Premium, e-posta onayınızdan sonra açılır. 13 yaş altı hesapsız kullanır.</small></li>
+          <li data-en="Recordings stay put<small>Nothing leaves the phone without an explicit &quot;send&quot;.</small>">Kayıtlar yerinde kalır<small>Açık bir "gönder" eylemi olmadan telefondan hiçbir şey çıkmaz.</small></li>
+          <li data-en="No countdowns or fake discounts<small>Price, renewal and cancellation show before any purchase.</small>">Geri sayım ve sahte indirim yok<small>Fiyat, yenileme ve iptal satın almadan önce görünür.</small></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="sss" style="padding-top:40px">
+    <div class="wrap center">
+      <span class="eyebrow" data-en="Questions">Sık sorulanlar</span>
+      <h2 style="font-size:clamp(2rem,4.4vw,3rem);margin-top:14px" data-en="Good to know.">Merak edilenler.</h2>
+      <div class="faq" style="text-align:left">
+        <details><summary data-en="Do I need to be a musician?">Müzisyen olmam gerekiyor mu?</summary><p data-en="No. You can start without reading music; the first lessons begin with telling two sounds apart. Conservatory applicants and choir singers use the same app at their own level.">Hayır. Nota bilmeden başlayabilirsin; ilk dersler iki sesi ayırt etmekle başlar. Konservatuvar adayları ve koristler aynı uygulamayı kendi seviyelerinde kullanır.</p></details>
+        <details><summary data-en="Is the certificate official?">Sertifika resmi mi?</summary><p data-en="No. The completion certificate, coming soon, will be Vocalart's own certificate for finishing a programme. It isn't a diploma, an accredited qualification or an admission guarantee.">Hayır. Yakında gelecek tamamlama sertifikası, bir programı bitirdiğini gösteren Vocalart belgesi olacak. Diploma, akredite yeterlilik ya da kabul garantisi değildir.</p></details>
+        <details><summary data-en="Is it free?">Ücretsiz mi?</summary><p data-en="All practice is free today. When membership goes on sale, free practice, the daily route and the first stage of every skill stay free, and Premium opens the rest of the lessons. Price, renewal and cancellation will show before you buy.">Bugün tüm çalışmalar ücretsiz. Üyelik satışa açıldığında serbest çalışma, günlük rota ve her becerinin ilk basamağı ücretsiz kalacak; Premium derslerin devamını açacak. Fiyat, yenileme ve iptal bilgisi satın almadan önce görünecek.</p></details>
+        <details><summary data-en="Is a phone microphone enough?">Telefon mikrofonu yeterli mi?</summary><p data-en="Headphones help. The app gives no score for an attempt it can't measure.">Kulaklık önerilir. Uygulama ölçemediği bir denemeye puan vermez.</p></details>
+        <details><summary data-en="Will it tell my voice type?">Ses tipimi söyler mi?</summary><p data-en="No. The range test shows your measured range. Choose a voice part with an educator or your conductor.">Hayır. Aralık testi ölçülen aralığı gösterir. Parti ya da ses tipi için bir eğitimciye ya da şefine danış.</p></details>
+        <details><summary data-en="Does it replace my teacher?">Hocamın yerini tutar mı?</summary><p data-en="No. It fills the days between lessons.">Hayır. Ders arasındaki günleri doldurur.</p></details>
+        <details><summary data-en="Are my recordings stored?">Sesim kaydediliyor mu?</summary><p data-en="Personal practice stays on your phone. In a choir, a recording goes to the choir's Drive only when you send it. Your voice is not used to train models.">Kişisel çalışma telefonda kalır. Koroda kayıt yalnız sen gönderince koronun Drive'ına gider. Sesin model eğitmek için kullanılmaz.</p></details>
+        <details><summary data-en="Which phones and languages?">Hangi telefonlarda ve dillerde?</summary><p data-en="iPhone and Android, in Turkish and English. It's in beta now; join the list and we'll tell you when it's in the stores.">iPhone ve Android; Türkçe ve İngilizce. Şu an beta aşamasında; listeye katıl, mağazalara çıkınca haber verelim.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="final">
+    <div class="wrap">
+      <img src="img/sarki.png" alt="" width="170" height="191">
+      <h2><span data-en="A little every day">Az ama her gün,</span><br><span style="color:var(--blue)" data-en="beats a lot now and then.">çok ama seyrekten iyidir.</span></h2>
+      <div class="ctas"><a class="btn btn-primary" href="mailto:destek@vocalart.app?subject=Vocalart%20beta%20listesi" data-en="Join the beta list">Beta listesine katıl</a></div>
+    </div>
+  </section>
 </main>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 Vocalart</span>
+    <a href="gizlilik.html" data-en="Privacy (Turkish, KVKK)">Gizlilik ve KVKK</a>
+    <a href="privacy.html">Privacy policy</a>
+    <a href="mailto:destek@vocalart.app">destek@vocalart.app</a>
+    <span class="spacer"></span>
+    <span data-en="Flutter · iOS · Android">Flutter · iOS · Android</span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var meta = {
+    tr: { title: document.title, desc: document.querySelector('meta[name=description]').content },
+    en: { title: 'Vocalart: conservatory prep, vocal range test and breathing exercises', desc: 'Ear and voice practice for everyone: conservatory prep, a vocal range test, breathing exercises and levelled programmes. No musical background needed; about 10 minutes a day.' }
+  };
+  var nodes = document.querySelectorAll('[data-en]');
+  nodes.forEach(function (n) { n.setAttribute('data-tr', n.innerHTML); });
+  var alts = document.querySelectorAll('[data-en-alt]'); alts.forEach(function (n) { n.setAttribute('data-tr-alt', n.alt); });
+  var arias = document.querySelectorAll('[data-en-aria]'); arias.forEach(function (n) { n.setAttribute('data-tr-aria', n.getAttribute('aria-label')); });
+  function set(lang) {
+    var en = lang === 'en';
+    document.documentElement.lang = lang;
+    nodes.forEach(function (n) { var v = n.getAttribute(en ? 'data-en' : 'data-tr'); if (v !== null) n.innerHTML = v; });
+    alts.forEach(function (n) { n.alt = n.getAttribute(en ? 'data-en-alt' : 'data-tr-alt'); });
+    arias.forEach(function (n) { n.setAttribute('aria-label', n.getAttribute(en ? 'data-en-aria' : 'data-tr-aria')); });
+    document.title = meta[lang].title;
+    document.querySelector('meta[name=description]').content = meta[lang].desc;
+    document.querySelectorAll('[data-lang]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.lang === lang)); });
+    try { localStorage.setItem('va-lang', lang); } catch (e) {}
+  }
+  var q = new URLSearchParams(location.search).get('lang');
+  var saved = null; try { saved = localStorage.getItem('va-lang'); } catch (e) {}
+  var start = q || saved || ((navigator.language || 'tr').toLowerCase().indexOf('tr') === 0 ? 'tr' : 'en');
+  if (start === 'en') set('en');
+  document.querySelectorAll('[data-lang]').forEach(function (b) { b.addEventListener('click', function () { set(b.dataset.lang); }); });
+
+  /* ---------- audio: piano-like voice, room reverb, compressor ---------- */
+  var ctx = null, bus = null, MUTE_HINT = false;
+  function ac() {
+    if (!ctx) {
+      var C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
+      ctx = new C();
+      var comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.connect(ctx.destination);
+      bus = ctx.createGain(); bus.gain.value = 0.9; bus.connect(comp);
+      var len = Math.floor(ctx.sampleRate * 1.6), ir = ctx.createBuffer(2, len, ctx.sampleRate);
+      for (var ch = 0; ch < 2; ch++) { var d = ir.getChannelData(ch); for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+      var verb = ctx.createConvolver(); verb.buffer = ir;
+      var wet = ctx.createGain(); wet.gain.value = 0.22; bus.connect(verb); verb.connect(wet); wet.connect(comp);
+      // iOS: a silent buffer inside the first gesture unlocks output
+      var sb = ctx.createBufferSource(); sb.buffer = ctx.createBuffer(1, 1, 22050); sb.connect(ctx.destination); sb.start(0);
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+  function hz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+  var PARTIALS = [[1, 1, 1], [2, .42, .7], [3, .2, .5], [4, .12, .38], [5, .06, .3], [6, .035, .24]];
+  function tone(m, at, dur, vel) {
+    var a = ac(); if (!a) return; var t = a.currentTime + 0.02 + (at || 0); dur = dur || 1.2; vel = vel || 1;
+    var f0 = hz(m), out = a.createGain(), lp = a.createBiquadFilter();
+    lp.type = 'lowpass'; lp.Q.value = 0.4;
+    lp.frequency.setValueAtTime(Math.min(9000, f0 * 9 * (0.6 + vel * 0.4)), t);
+    lp.frequency.exponentialRampToValueAtTime(Math.max(500, f0 * 2.2), t + dur);
+    out.gain.value = 0.2 * vel; out.connect(lp); lp.connect(bus);
+    PARTIALS.forEach(function (p, idx) {
+      [-1, 1].forEach(function (side) {
+        var o = a.createOscillator(), g = a.createGain();
+        o.type = 'sine'; o.frequency.value = f0 * p[0] * (1 + 0.0004 * p[0] * p[0]) * (1 + side * 0.0007);
+        var amp = p[1] * 0.5, decay = dur * p[2];
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(amp, t + 0.004 + idx * 0.001);
+        g.gain.exponentialRampToValueAtTime(amp * 0.35, t + 0.12 + decay * 0.12);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + decay + 0.05);
+        o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.2);
+      });
+    });
+    // hammer: a very short filtered click
+    var n = a.createBufferSource(), nb = a.createBuffer(1, Math.floor(a.sampleRate * 0.03), a.sampleRate), nd = nb.getChannelData(0);
+    for (var i = 0; i < nd.length; i++) nd[i] = (Math.random() * 2 - 1) * (1 - i / nd.length);
+    var bp = a.createBiquadFilter(), ng = a.createGain(); bp.type = 'bandpass'; bp.frequency.value = f0 * 4; bp.Q.value = 1.2; ng.gain.value = 0.05 * vel;
+    n.buffer = nb; n.connect(bp); bp.connect(ng); ng.connect(out); n.start(t);
+    lightKey(m, at || 0, Math.min(dur, 0.9));
+  }
+  function T(tr, en) { return document.documentElement.lang === 'en' ? en : tr; }
+  var NAMES = ['Do', 'Do#', 'Re', 'Re#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si'];
+  var INT = [['aynı ses', 'unison'], ['küçük ikili', 'minor second'], ['büyük ikili', 'major second'], ['küçük üçlü', 'minor third'], ['büyük üçlü', 'major third'], ['tam dörtlü', 'perfect fourth'], ['artık dörtlü', 'tritone'], ['tam beşli', 'perfect fifth'], ['küçük altılı', 'minor sixth'], ['büyük altılı', 'major sixth'], ['küçük yedili', 'minor seventh'], ['büyük yedili', 'major seventh'], ['oktav', 'octave']];
+
+  /* mini keyboard in the game: lights the notes as they sound */
+  var kb = document.getElementById('gkb'), kbKeys = {};
+  if (kb) {
+    var whites = [57, 59, 60, 62, 64, 65, 67, 69, 71, 72], wi = 0;
+    for (var m = 57; m <= 72; m++) {
+      var k = document.createElement('span'), black = [1, 3, 6, 8, 10].indexOf(m % 12) >= 0;
+      k.className = black ? 'bk' : 'wk'; k.setAttribute('data-n', NAMES[m % 12]);
+      if (black) k.style.left = 'calc(' + (wi * 10) + '% - 3.2%)'; else wi++;
+      kb.appendChild(k); kbKeys[m] = k;
+    }
+  }
+  function lightKey(m, at, len) {
+    var k = kbKeys[m]; if (!k) return;
+    setTimeout(function () { k.classList.add('lit'); setTimeout(function () { k.classList.remove('lit'); }, len * 1000); }, at * 1000 + 20);
+  }
+
+  /* playable keys: tap, or A S D F G H J K on a keyboard; names the interval */
+  var keyBtns = document.querySelectorAll('.keys button'), khint = document.querySelector('.keys-hint'), lastMidi = null, lastAt = 0;
+  function press(k) {
+    var m = +k.dataset.midi; tone(m, 0, 1.6);
+    k.classList.remove('hit'); void k.offsetWidth; k.classList.add('hit');
+    var now = Date.now();
+    if (lastMidi !== null && now - lastAt < 4000 && lastMidi !== m) {
+      var d = Math.abs(m - lastMidi);
+      khint.removeAttribute('data-en'); khint.removeAttribute('data-tr');
+      khint.innerHTML = '<b>' + NAMES[lastMidi % 12] + ' → ' + NAMES[m % 12] + '</b> · ' + T(INT[d][0], INT[d][1]) + ' · ' + d + T(' yarım ses', d === 1 ? ' semitone' : ' semitones');
+      khint.classList.remove('pop'); void khint.offsetWidth; khint.classList.add('pop');
+    }
+    lastMidi = m; lastAt = now;
+  }
+  keyBtns.forEach(function (k) {
+    k.addEventListener('pointerdown', function (e) { e.preventDefault(); press(k); });
+    k.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(k); } });
+  });
+  var KEYMAP = 'asdfghjk';
+  document.addEventListener('keydown', function (e) {
+    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|BUTTON/.test(e.target.tagName)) return;
+    var i = KEYMAP.indexOf(e.key.toLowerCase()); if (i < 0 || !keyBtns[i]) return;
+    var r = keyBtns[i].getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return;
+    press(keyBtns[i]);
+  });
+
+  /* ear game: 3 rounds; gets harder after a perfect run; compare after answering */
+  function rnd(n) { return Math.floor(Math.random() * n); }
+  var LEVEL = 0;
+  function makeRounds() {
+    var dists = LEVEL === 0 ? [3, 4, 5] : LEVEL === 1 ? [2, 3] : [1, 2];
+    var r1a = 60 + rnd(6), d = dists[rnd(dists.length)], up = Math.random() < 0.5;
+    var first = up ? r1a : r1a + d, second = up ? r1a + d : r1a;
+    var root = 57 + rnd(7), major = Math.random() < 0.5;
+    var pool = LEVEL === 0 ? [3, 4, 7] : LEVEL === 1 ? [3, 4, 5, 7] : [2, 3, 4, 5, 7];
+    var iroot = 57 + rnd(5), pick = pool[rnd(pool.length)];
+    function triad(r, t3, at, arp) { var q = arp ? 0.34 : 0; tone(r, at, 1.3); tone(r + t3, at + q, 1.3); tone(r + 7, at + 2 * q, 1.3); }
+    return [
+      { q: ['Hangisi daha ince (tiz)?', 'Which one is higher?'],
+        play: function () { tone(first, 0, 1); tone(second, 1.0, 1.1); },
+        opts: [['1. ses', '1st sound', !up, function () { tone(first, 0, 1.2); }], ['2. ses', '2nd sound', up, function () { tone(second, 0, 1.2); }]],
+        why: ['İki ses arasında ' + d + ' yarım ses var; ' + (up ? 'ikincisi' : 'birincisi') + ' daha ince.', 'They are ' + d + ' semitones apart; the ' + (up ? 'second' : 'first') + ' one is higher.'] },
+      { q: ['Majör mü, minör mü?', 'Major or minor?'],
+        play: function () { triad(root, major ? 4 : 3, 0, true); triad(root, major ? 4 : 3, 1.25, false); },
+        opts: [['Majör', 'Major', major, function () { triad(root, 4, 0, true); triad(root, 4, 1.2, false); }], ['Minör', 'Minor', !major, function () { triad(root, 3, 0, true); triad(root, 3, 1.2, false); }]],
+        why: [(major ? 'Majör' : 'Minör') + ': kök ile orta ses arasında ' + (major ? 'büyük' : 'küçük') + ' üçlü (' + (major ? 4 : 3) + ' yarım ses). Majör daha aydınlık, minör daha hüzünlü duyulur.', (major ? 'Major' : 'Minor') + ': a ' + (major ? 'major' : 'minor') + ' third (' + (major ? 4 : 3) + ' semitones) from the root to the middle note. Major sounds brighter, minor darker.'] },
+      { q: ['Bu aralık ne?', 'What is this interval?'],
+        play: function () { tone(iroot, 0, 1); tone(iroot + pick, 1.0, 1.2); },
+        opts: pool.map(function (x) { return [INT[x][0].charAt(0).toUpperCase() + INT[x][0].slice(1), INT[x][1].charAt(0).toUpperCase() + INT[x][1].slice(1), x === pick, function () { tone(iroot, 0, 0.9); tone(iroot + x, 0.8, 1.1); }]; }),
+        why: [NAMES[iroot % 12] + ' → ' + NAMES[(iroot + pick) % 12] + ': ' + pick + ' yarım ses, ' + INT[pick][0] + '.', NAMES[iroot % 12] + ' → ' + NAMES[(iroot + pick) % 12] + ': ' + pick + ' semitones, a ' + INT[pick][1] + '.'] }
+    ];
+  }
+  var G = { rounds: null, i: -1, score: 0, answered: false };
+  var gq = document.getElementById('gq'), gopts = document.getElementById('gopts'), gmsg = document.getElementById('gmsg'), gnext = document.getElementById('gnext'), gplay = document.getElementById('gplay'), glvl = document.getElementById('glvl'), dots = document.querySelectorAll('.dots b');
+  function playCur() { if (!G.rounds || G.i < 0 || G.i > 2) return; G.rounds[G.i].play(); gplay.classList.add('on'); setTimeout(function () { gplay.classList.remove('on'); }, 2600); }
+  function setLevel() { if (glvl) glvl.textContent = T('Seviye ', 'Level ') + (LEVEL + 1); }
+  function show() {
+    var r = G.rounds[G.i]; G.answered = false;
+    gq.removeAttribute('data-en'); gq.removeAttribute('data-tr');
+    gq.textContent = T(r.q[0], r.q[1]); gmsg.textContent = ''; gmsg.className = 'g-msg';
+    gopts.innerHTML = '';
+    r.opts.forEach(function (o) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'g-opt'; b.textContent = T(o[0], o[1]);
+      b.addEventListener('click', function () {
+        if (G.answered) { o[3](); b.classList.remove('hear'); void b.offsetWidth; b.classList.add('hear'); return; }
+        G.answered = true;
+        b.classList.add(o[2] ? 'ok' : 'no'); dots[G.i].className = o[2] ? 'ok' : 'no';
+        if (o[2]) G.score++;
+        gopts.querySelectorAll('.g-opt').forEach(function (x, j) { if (r.opts[j][2]) x.classList.add('ok'); x.classList.add('cmp'); });
+        gmsg.innerHTML = '<b>' + (o[2] ? T('Doğru.', 'Right.') : T('Bu sefer değil.', 'Not this time.')) + '</b> ' + T(r.why[0], r.why[1]) + '<small>' + T('Karşılaştırmak için seçeneklere dokun 🔊', 'Tap the options to compare 🔊') + '</small>';
+        gmsg.className = 'g-msg ' + (o[2] ? 'ok' : 'no');
+        gnext.hidden = false; gnext.textContent = G.i < 2 ? T('Sonraki', 'Next') : T('Sonucu gör', 'See result');
+      });
+      gopts.appendChild(b);
+    });
+    gnext.hidden = true; gplay.hidden = false; setLevel(); playCur();
+  }
+  gplay.addEventListener('click', playCur);
+  function result() {
+    G.i = 3; gopts.innerHTML = ''; gplay.hidden = true; gmsg.className = 'g-msg';
+    var up = G.score === 3 && LEVEL < 2;
+    gq.textContent = T('3 turda ' + G.score + ' doğru.', G.score + ' of 3 right.');
+    gmsg.innerHTML = (up ? '<b>' + T('Seviye ' + (LEVEL + 2) + ' açıldı: sesler birbirine daha yakın.', 'Level ' + (LEVEL + 2) + ' unlocked: the sounds get closer.') + '</b> ' : '') + T('Uygulamada her yanıttan sonra neyin kaçtığını görür, aynı noktada kısa bir tekrar yaparsın.', 'In the app you see what slipped after every answer and get a short retry on that exact spot.');
+    if (up) LEVEL++;
+    gnext.textContent = up ? T('Seviye ' + (LEVEL + 1) + ' ile oyna', 'Play level ' + (LEVEL + 1)) : T('Yeniden oyna', 'Play again');
+  }
+  gnext.addEventListener('click', function () {
+    gnext.removeAttribute('data-en'); gnext.removeAttribute('data-tr');
+    if (!G.rounds || G.i >= 3) { G.rounds = makeRounds(); G.i = 0; G.score = 0; dots.forEach(function (d) { d.className = ''; }); show(); return; }
+    if (G.i < 2) { G.i++; show(); } else { result(); }
+  });
+  gplay.hidden = true;
+
+  /* breathing guide: a port of the app's ParticleBreathFlow (lib/trainer/ui/breath_flow.dart).
+     in 4 · hold 2 · out 6, two cycles; follows a clock, never a microphone, measures nothing. */
+  (function () {
+    var cv = document.getElementById('bfcanvas'), cx = cv.getContext('2d');
+    var stage = document.getElementById('bfstage'), bcount = document.getElementById('bfcount'),
+        bverb = document.getElementById('bfverb'), bstart = document.getElementById('bstart'),
+        bcenter = document.getElementById('bfcenter'), tracks = [0, 1, 2].map(function (i) { return document.getElementById('bft' + i); }),
+        labels = document.querySelectorAll('.bf-track span');
+    var STEPS = [['in', 4, 'Nefes al', 'Breathe in'], ['hold', 2, 'Tut', 'Hold'], ['out', 6, 'Yavaşça ver', 'Breathe out slowly']];
+    var CYCLE = 12, CYCLES = 2, N = 520;
+    var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // fixed per-dot traits (seeded, like the app)
+    var seed = 11; function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+    var D = []; for (var i = 0; i < N; i++) D.push({ a: rnd() * Math.PI * 2, d: (rnd() + rnd()) / 2, ph: rnd() * Math.PI * 2, tw: 1 + rnd() * 2, sz: 0.8 + rnd(), sp: (rnd() - 0.5) * 0.3, tint: Math.floor(rnd() * 5) });
+    var GREEN = [30, 122, 79], PRIMARY = [36, 88, 187], SKY = [47, 125, 224], INK = [18, 31, 61];
+    function mix(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+    function rgba(c, al) { return 'rgba(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ',' + al.toFixed(3) + ')'; }
+    function ema(cur, tgt, dt, atk, rel) { var tau = tgt > cur ? atk : rel; return cur + (tgt - cur) * (1 - Math.exp(-dt / tau)); }
+    function breathAt(t) {
+      var at = t % CYCLE;
+      for (var i = 0; i < 3; i++) {
+        var len = STEPS[i][1];
+        if (at < len || i === 2) {
+          var p = Math.min(1, at / len), e = 0.5 - 0.5 * Math.cos(Math.PI * p);
+          return { i: i, p: p, full: i === 0 ? e : i === 1 ? 1 : 1 - e };
+        }
+        at -= len;
+      }
+    }
+    var M = { t: 0, full: 0.5, hold: 0, motion: 0 }, state = 'idle', clock = 0, last = 0, raf = 0, dpr = 1, size = 0, t0 = 0, pausedAt = 0;
+    function fit() {
+      dpr = Math.min(2, window.devicePixelRatio || 1); size = stage.clientWidth;
+      cv.width = cv.height = Math.round(size * dpr); cv.style.width = cv.style.height = size + 'px';
+    }
+    function paint() {
+      var w = cv.width, half = w / 2, c = half, f = Math.max(0, Math.min(1, M.full)), ink = mix(GREEN, PRIMARY, f), s = half / 110;
+      cx.clearRect(0, 0, w, w);
+      var glowR = half * (0.66 + 0.3 * f), g = cx.createRadialGradient(c, c, 0, c, c, glowR);
+      g.addColorStop(0.45, rgba(ink, 0)); g.addColorStop(0.8, rgba(ink, 0.05 + 0.07 * f)); g.addColorStop(1, rgba(ink, 0));
+      cx.fillStyle = g; cx.beginPath(); cx.arc(c, c, glowR, 0, Math.PI * 2); cx.fill();
+      var inner = half * 0.44, outer = half * (0.62 + 0.34 * f), spread = 0.95 - 0.35 * f, mid = (inner + outer) / 2, band = (outer - inner) / 2;
+      var tremor = reduced ? 0 : M.hold * 0.8 * s * Math.sin(M.t * 2 * Math.PI * 3.2);
+      var pal = [ink, ink, SKY, PRIMARY, INK];
+      cx.globalCompositeOperation = 'source-over';
+      for (var i = 0; i < N; i++) {
+        var q = D[i], th = q.a + M.t * q.sp, wob = reduced ? 0 : Math.sin(M.t * 0.9 + q.ph) * 0.12;
+        var d = ((q.d - 0.5) * 2 + wob) * spread, r = mid + band * d + tremor;
+        var x = c + r * Math.cos(th), y = c + r * Math.sin(th);
+        var tw = reduced ? 0.8 : 0.7 + 0.3 * Math.sin(M.t * q.tw + q.ph);
+        var edge = 1 - Math.min(1, Math.abs(d)) * 0.6, op = Math.max(0, Math.min(1, tw * edge * (0.55 + 0.45 * f)));
+        var rad = q.sz * s * (1.2 + 0.4 * f), col = pal[q.tint];
+        // soft dot: faint halo + bright core (the app's sprite)
+        cx.fillStyle = rgba(col, op * 0.14); cx.beginPath(); cx.arc(x, y, rad * 2.4, 0, 6.2832); cx.fill();
+        cx.fillStyle = rgba(col, op); cx.beginPath(); cx.arc(x, y, rad, 0, 6.2832); cx.fill();
+      }
+    }
+    function setText(count, verb) { bcount.textContent = count; bverb.removeAttribute('data-en'); bverb.removeAttribute('data-tr'); bverb.textContent = verb; }
+    function setBtn(tr, en) { bstart.removeAttribute('data-en'); bstart.removeAttribute('data-tr'); bstart.textContent = T(tr, en); }
+    function track(k, p) {
+      tracks.forEach(function (x, j) { x.style.width = (k === null ? 0 : j < k ? 100 : j === k ? p * 100 : 0) + '%'; });
+      labels.forEach(function (l, j) { l.classList.toggle('on', j === k); });
+    }
+    function frame(now) {
+      var dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60; last = now;
+      var live = state === 'run', at = null;
+      if (live) {
+        clock = (performance.now() - t0) / 1000; // wall clock, like the app's elapsedMs
+        if (clock >= CYCLE * CYCLES) { state = 'done'; live = false; setText('✓', T('Tamamlandı', 'Complete')); setBtn('Tekrar başlat', 'Start again'); track(null, 0); stage.className = 'bf-stage done'; }
+        else {
+          at = breathAt(clock);
+          setText(Math.max(1, Math.ceil(STEPS[at.i][1] * (1 - at.p))), T(STEPS[at.i][2], STEPS[at.i][3]));
+          track(at.i, at.p);
+        }
+      }
+      var target = at ? at.full : 0.5;
+      M.full = ema(M.full, target, dt, 0.08, 0.08);
+      M.hold = ema(M.hold, live && at && at.i === 1 ? 1 : 0, dt, 0.3, 0.28);
+      M.motion = ema(M.motion, live ? 1 : 0, dt, 0.3, 0.5);
+      if (!reduced) M.t += dt * (0.25 + 0.75 * M.motion);
+      paint();
+      raf = requestAnimationFrame(frame);
+    }
+    function toggle() {
+      if (state === 'run') { state = 'pause'; pausedAt = performance.now(); setBtn('Devam et', 'Resume'); setText(bcount.textContent, T('Duraklatıldı', 'Paused')); return; }
+      if (state === 'pause') { state = 'run'; t0 += performance.now() - pausedAt; setBtn('Duraklat', 'Pause'); return; }
+      clock = 0; t0 = performance.now(); state = 'run'; stage.className = 'bf-stage'; setBtn('Duraklat', 'Pause');
+    }
+    bstart.addEventListener('click', toggle); bcenter.addEventListener('click', toggle);
+    fit(); addEventListener('resize', fit);
+    // draw only while on screen
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } } else if (raf) { cancelAnimationFrame(raf); raf = 0; } }); }).observe(stage);
+    } else { raf = requestAnimationFrame(frame); }
+  })();
+
+  var rv = document.querySelectorAll('.rv');
+  if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    rv.forEach(function (n) { n.classList.add('in'); });
+  } else {
+    var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }); }, { rootMargin: '0px 0px -8% 0px' });
+    rv.forEach(function (n) { io.observe(n); });
+  }
+})();
+</script>
 </body>
 </html>

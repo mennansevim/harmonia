@@ -45,7 +45,9 @@ class TrainerAudio {
   Timer? _timer;
   int _epoch = 0;
 
-  Future<void> play(SoundSpec spec) async {
+  /// [onPresented] is for an explicit lesson demo. It observes successful
+  /// player completion, not hearing, volume, or physical output.
+  Future<void> play(SoundSpec spec, {VoidCallback? onPresented}) async {
     final epoch = ++_epoch;
     _timer?.cancel();
     playLength = Duration(milliseconds: (spec.durationSeconds * 1000).round());
@@ -62,7 +64,11 @@ class TrainerAudio {
       // A newer sound or a stop arrived while the recording loaded.
       if (epoch != _epoch) return;
       _player ??= JustAudioClipPlayer(fadeOnInterrupt: true);
-      await _player!.playWav(wav);
+      final handle = await _player!.playWav(wav);
+      if (onPresented != null) {
+        await handle.completed.timeout(const Duration(seconds: 30));
+        if (epoch == _epoch) onPresented();
+      }
     } catch (_) {
       // Audio failure must never break the quiz; the UI stays usable.
       if (epoch == _epoch) playing.value = false;

@@ -88,4 +88,32 @@ void main() {
         jsonDecode(await log.exportJson(confirmed: true, at: now)) as Map;
     expect(newData['events'], isEmpty);
   });
+
+  test(
+    'explicit intro links to a later review; no pre-consent backfill',
+    () async {
+      final items = TrainerKind.pitch.allItems.toList();
+      final fresh = items[0], known = items[1], beforeConsent = items[2];
+      store.recordAnswer(TrainerKind.pitch, known, true);
+      await log.enroll(confirmed: true, participantCode: 'p1', at: start);
+      for (final item in [known, fresh, fresh, beforeConsent]) {
+        store.observeReviewPilotIntroduction(
+          TrainerKind.pitch,
+          item,
+          requestedAt: item == beforeConsent
+              ? start.subtract(const Duration(seconds: 1))
+              : start,
+        );
+      }
+      store.recordAnswer(TrainerKind.pitch, fresh, true);
+      now = start.add(const Duration(days: 7));
+      store.recordAnswer(TrainerKind.pitch, fresh, false, fromReviewCard: true);
+      final export =
+          jsonDecode(await log.exportJson(confirmed: true, at: now)) as Map;
+      final events = (export['events'] as List).cast<Map>();
+      expect(events.map((e) => e['type']), ['introduction', 'review']);
+      expect(events.first['card'], events.last['card']);
+      expect(events.first['elapsedUs'], 0);
+    },
+  );
 }

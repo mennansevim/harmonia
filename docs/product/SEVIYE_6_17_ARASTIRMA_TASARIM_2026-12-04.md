@@ -553,6 +553,17 @@ tuşlar Do Re Mi, hizalamalı gösterim; yeni akor sırası (konumlar dahil);
 kayıtlara S8–S9 paketiyle (16 dosya) başlanır; §5.3 sapmaları onaylı.
 Eğitimci incelemesi hâlâ açık.
 
+**K5 yerel ön kontrol:** `dart tool/benchmark/starter_triad_preflight.dart ÖZEL_KÖK`.
+Girdi, özel bir klasörde `reviewed_chords.json` ve K5'teki 16 WAV'dır.
+Yalnız teknik uyumu doğrular; hak ve etiket referanslarının varlığı
+gerçek iznin veya dinleme onayının yerine geçmez. Yayın varlığı eklemez
+ve `catalog.json` yer tutucusunu değiştirmez.
+
+**S8–S9 tur çekirdeği:** Tam K5 manifestiyle S8 4+4, S9 2+2+1+1
+soru seçer. Aynı dosya turda bir kez kullanılır. Pratik ölçütleri
+sırasıyla 7/8 ve 5/6; eksik tur puanlanmaz. Bu kod ses çalmaz,
+ilerleme yazmaz ve seviye kontrolüne bağlı değildir.
+
 **Sonraki kodlama adımını bekleten (artık kararlı):** D1, K1, K2a/K2b, K3, K8, K9.
 **Eğitimci incelemesini bekleyebilen:** D2–D4, K4–K7.
 

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import '../../domain/audio/reviewed_chord_recording_manifest.dart';
+import '../../domain/audio/starter_triad_recording_plan.dart';
 import 'reviewed_chord_recording_loader.dart';
 
 enum ChordBankLoadFailure {
@@ -14,6 +15,7 @@ enum ChordBankLoadFailure {
   oversizedManifest,
   invalidManifest,
   incompleteVoiceCoverage,
+  starterTriadPlanMismatch,
   invalidRecording,
 }
 
@@ -60,6 +62,19 @@ class LoadedChordBank {
   );
 }
 
+/// Byte-checked S8–S9 packet for a private QA workflow, not a full bank or
+/// evidence that the declared rights and educator references are genuine.
+class VerifiedStarterTriadPacket {
+  VerifiedStarterTriadPacket._(LoadedChordBank bank)
+    : manifest = bank.manifest,
+      _byId = {for (final item in bank.recordings) item.recording.id: item};
+
+  final ReviewedChordRecordingManifest manifest;
+  final Map<String, LoadedChordRecording> _byId;
+
+  LoadedChordRecording? recordingFor(String id) => _byId[id];
+}
+
 /// Loads one private reviewed bank from `<root>/reviewed_chords.json`.
 ///
 /// The fixed direct-child manifest cannot redirect the loader outside [root].
@@ -85,7 +100,19 @@ class ReviewedChordBankLoader {
   final int maxManifestBytes;
   final int maxRecordingBytes;
 
-  Future<LoadedChordBank> load() async {
+  Future<LoadedChordBank> load() => _load(starterTriadsOnly: false);
+
+  /// Read-only intake of the isolated S8–S9 packet. It does not return a
+  /// playable bank or relax the 2/3/4-voice requirement of [load].
+  Future<void> preflightStarterTriads() async {
+    await _load(starterTriadsOnly: true);
+  }
+
+  /// Explicit private QA entry point; no fallback to an asset or synthesizer.
+  Future<VerifiedStarterTriadPacket> loadStarterTriadsForPrivateQa() async =>
+      VerifiedStarterTriadPacket._(await _load(starterTriadsOnly: true));
+
+  Future<LoadedChordBank> _load({required bool starterTriadsOnly}) async {
     Never fail(
       ChordBankLoadFailure failure, {
       String? recordingId,
@@ -164,11 +191,17 @@ class ReviewedChordBankLoader {
       fail(ChordBankLoadFailure.invalidManifest);
     }
 
-    final covered = manifest.recordings
-        .map((recording) => recording.voiceCount)
-        .toSet();
-    if (!covered.containsAll(const {2, 3, 4})) {
-      fail(ChordBankLoadFailure.incompleteVoiceCoverage);
+    if (starterTriadsOnly) {
+      if (!matchesStarterTriadPlan(manifest)) {
+        fail(ChordBankLoadFailure.starterTriadPlanMismatch);
+      }
+    } else {
+      final covered = manifest.recordings
+          .map((recording) => recording.voiceCount)
+          .toSet();
+      if (!covered.containsAll(const {2, 3, 4})) {
+        fail(ChordBankLoadFailure.incompleteVoiceCoverage);
+      }
     }
 
     final recordingLoader = ReviewedChordRecordingLoader(

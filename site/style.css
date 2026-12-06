@@ -10,3 +10,18 @@ a { color: var(--link); }
 table { border-collapse: collapse; width: 100%; font-size: .95rem; }
 th, td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid color-mix(in srgb, var(--fg) 15%, transparent); }
 .links { margin-top: 40px; }
+
+/* Landing (index.html, en.html) */
+.brand { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
+.brand img { width: 48px; height: 48px; border-radius: 12px; }
+.brand span { font-weight: 700; font-size: 1.1rem; }
+.lang { margin-left: auto; font-size: .9rem; }
+.hero h1 { font-size: 2.2rem; line-height: 1.2; }
+.cta { display: inline-block; margin: 16px 0 6px; padding: 12px 20px; border-radius: 999px; background: var(--link); color: var(--bg); font-weight: 700; text-decoration: none; }
+.small { font-size: .9rem; color: var(--muted); }
+.axes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; padding: 0; list-style: none; }
+.axes li { padding: 12px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--fg) 15%, transparent); }
+.axes strong { display: block; }
+.note { padding: 12px 14px; border-left: 3px solid var(--link); background: color-mix(in srgb, var(--link) 8%, transparent); border-radius: 0 8px 8px 0; }
+dt { font-weight: 700; margin-top: 14px; }
+dd { margin: 4px 0 0; color: var(--muted); }

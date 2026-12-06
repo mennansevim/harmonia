@@ -163,7 +163,7 @@ class RangeDialPainter extends CustomPainter {
           name(m),
           at(a, tickBase + s * 0.05),
           a,
-          TextStyle(color: label, fontSize: s * 0.04),
+          TextStyle(fontFamily: 'Inter', color: label, fontSize: s * 0.04),
         );
       }
     }
@@ -181,6 +181,7 @@ class RangeDialPainter extends CustomPainter {
         at(a, tickBase + s * 0.05),
         a,
         TextStyle(
+          fontFamily: 'Inter',
           color: dark ? TC.onHero : TC.coralDeep,
           fontSize: s * 0.048,
           fontWeight: FontWeight.w800,

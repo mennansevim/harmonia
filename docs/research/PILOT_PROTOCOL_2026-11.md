@@ -147,21 +147,44 @@ için yetmez ve öyle sunulmaz.
   pekişmiş olarak kaydedilen kapı denemesi oranı betimleyicidir. Katılımcı,
   kart ve kapı kodları raporda yoktur; azalma tam sıfırlanma sayılmaz.
   Araç kabul sonucu vermez. Gerçek veri analizinden önce §4 uygulanır.
+- Grup raporu: `dart tool/benchmark/review_pilot_analysis.dart --cohort a.json b.json`.
+  Her katılımcının yalnız bir onaylı dışa aktarımı seçilir; aynı kod
+  iki kez verilirse komut durur. Kart ağırlıklı doğruluk tüm kaydedilmiş
+  ilk yanıtları, katılımcı ağırlıklı doğruluk ise yanıtı olan
+  katılımcıların oranlarını eşit ağırlıkla kullanır. Yanıtı olmayan
+  uygun kartlar ayrı sayılır. 28 güne ulaşan dışa aktarım, 28 gün
+  kullanım kanıtı değildir. Araç izin veya veri kaynağını doğrulamaz
+  ve kabul kararı vermez. Sentetik QA dışa aktarımları gerçek
+  katılımcı dosyalarıyla birleştirilmez.
 - Uygulama kodunda isteğe bağlı bağlantı, bilinen kartın tekrar turundaki
   ilk yanıtını ve soru sayısı ölçülmüş kapı denemesini alır. Kart/kapı
   etiketleri yerine sabit kodlar kullanır. Bu bağlantı verilirse, genel
   veri sıfırlaması pilot günlüğünü de siler. Normal uygulama bağlantıyı
-  oluşturmuyor; şu an pilot verisi toplanmıyor.
-- **Açık:** İlk gösterimi gerçek olay anında yakalama, izin ve dışa
-  aktarma ekranı ile bağlantının pilotta açılması ve gerçek cihazda
-  yeniden açma, silme ve yedekleme/geri yükleme kontrolü. İlk gösterim
-  yoksa uygulama yedinci gün doğruluğunu tahmin etmez. En az 8 izinli
-  katılımcıyla dört hafta hâlâ gerekli.
+  oluşturmuyor; gerçek pilot verisi toplanmadı.
+- İlk sunum yalnız yeni olarak işaretlenen ders öğesinin açıkça başlatılan
+  demosuna ve oynatıcı tamamlanmasına dayanır. İzin öncesi başlatılan,
+  kesilen, sessiz önizleme ve daha önce yanıt izi olan kartlar sayılmaz.
+  Bu gözlem fiziksel olarak duyulduğunu veya kişinin hayatındaki ilk
+  maruziyetini kanıtlamaz. Kapsam dışı sunumlar geriye dönük eklenmez;
+  sunum kaydı yoksa yedinci gün doğruluğu tahmin edilmez.
+- Yalnız yerel mobil debug QA: `flutter run --debug --dart-define=REVIEW_PILOT_DEVICE_QA=true`.
+  Ayarlar'dan test koduyla izin verilir. JSON için ikinci onay gerekir;
+  uygulama yalnız seçilebilir metin gösterir, dosya yazmaz veya veri
+  göndermez. Elle kopyalanan veri cihaz ayarlarına göre eşzamanlanabilir
+  ve izin geri çekilince geri alınamaz. Normal debug ve tüm dağıtım
+  derlemelerinde pilot görünmez.
+- **Açık:** Gerçek cihazda yeniden açma, silme ve yedekleme/geri yükleme
+  kontrolü. Katılımcılara açma kararı ve en az 8 izinli katılımcıyla dört
+  hafta hâlâ gerekli.
 - Cihaz kapısı (katılımcı alımından önce): Her iki platformda test kodlu
   sentetik olayla uygulamayı kapat/aç ve aynı günlüğü doğrula. Platform
   yedekleme/geri yükleme denemesinde günlük geri dönmemeli. Ayrı bir
   denemede izni geri çek, kapat/aç ve önceki olayların dışa
   aktarılamadığını kontrol et. Gerçek katılımcı kaydını bu testte kullanma.
+- Silmeden önce kimlik içermeyen bir geri çekme işareti yazılır. İşaret
+  yazıldıktan sonra silme kesilirse yeniden açılışta toplama, JSON ve
+  yeni katılım kapalı kalır; önce silme yeniden denenmelidir. İşaretin
+  kendisi yazılamazsa silme başarısızdır ve yeniden denenmelidir.
 
 ## 4. Başarı ölçütleri (önceden kayıtlı) ve dondurma
 

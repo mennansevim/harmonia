@@ -2,6 +2,38 @@
 
 **Güncelleme:** 2026-10-11. Bu dosya uygulanmış altyapıyı ve henüz uygulanmamış cihaz işlerini ayırır.
 
+**2026-12-05 — S8–S9 akor kayıt ön kontrolü:** Belgelenen 16 üç ses
+dosyasını ayrı özel kökte `reviewed_chords.json` ve `3-notes/` ile
+hazırla. `dart tool/benchmark/starter_triad_preflight.dart ÖZEL_KÖK`
+dosya adı/MIDI, SHA-256 ve PCM16 mono 48 kHz başlık eşleşmesini
+denetler. `catalog.json` yer tutucusu değişmez. Teknik başarı kaynağı,
+perdeyi, çalım kalitesini, izni veya pedagojik onayı doğrulamaz.
+
+Onaydan önce, `dart tool/benchmark/starter_triad_preflight.dart --inventory ÖZEL_KÖK`
+komutuyla 16 beklenen yol için eksik/biçim/hata durumunu, gözlenen
+başlığı ve SHA-256'yı raporla. Aynı içerik olan iki dosya işaretlenir.
+Bu okuma yalnız teknik adayları sayar; MIDI alanı plandır, sesin
+perdesinden çıkarılmaz. Çıktı manifest olarak kullanılamaz ve dosya yazmaz.
+
+Özel test bağlantısı tur sorularını yalnız tam doğrulanmış K5
+paketindeki WAV'lara bağlar. Taklit oynatıcıyla test edilen oturum açık
+eylem ve oynatıcı tamamlanması ister; kesintiyi tamamlanma saymaz.
+Sentetik yedek veya uygulama aktivasyonu yok; 2/3/4 ses bankası şartı
+değişmedi. Oynatıcı tamamlanması cihazda duyulabilirlik kanıtı değildir.
+
+Bağımsız QA ekranı arka plana geçişte oturumu durdurur ve ekran
+kapanınca oynatıcıyı kapatır. Normal uygulamada erişim verilmedi;
+tam K5 kaydıyla fiziksel dinleme ve eğitimci kabulü açık.
+
+**Ayrı cihaz test hedefi:** Yalnız ayrılmış test cihazı/kurulumu için
+`flutter run --debug -t lib/main_starter_triad_qa.dart --dart-define=STARTER_TRIAD_DEVICE_QA=true`.
+Normal uygulamanın üstüne kurma. Yetkili K5 paketini test uygulamasının
+geçici dizininde `starter-triad-qa/` altına cihaz geliştirme araçlarıyla
+manuel koy; paket derlemeye gömülmez. S8/S9 seçildikten sonra doğrulanır.
+Eksik pakette hata beklenir, sentetik ses çalmaz. Tam pakette dinleme,
+kesinti, yeniden dinleme ve çıkışı fiziksel olarak dene; sonuç yerelde
+kalır. Geçici dizin işletim sistemi tarafından temizlenebilir.
+
 **2026-12-03 — Aralık pilotu:** Yerel günlük aracı aralık ve puan
 tekrarlanabilirliğini ayrı raporlar. Her katılımcı için aynı fiziksel
 cihazla ≥24 saat aralıklı iki izinli deneme ve eğitimci ölçümü gerekli.

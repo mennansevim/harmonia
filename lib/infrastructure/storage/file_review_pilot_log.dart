@@ -4,15 +4,25 @@ import '../../trainer/domain/review_pilot_log.dart';
 import '../../trainer/domain/review_pilot_sink.dart';
 import 'json_file_store.dart';
 
+enum ReviewPilotStatus { notEnrolled, collecting, windowEnded, cleanupRequired }
+
 /// One explicitly enrolled pilot per app-private directory. Use a single
 /// instance for that directory. The caller must choose a location excluded
 /// from platform backup before connecting this adapter to the app.
 class FileReviewPilotLog implements ReviewPilotSink {
-  FileReviewPilotLog(Future<Directory> Function() directory)
-    : _store = JsonFileStore(directory, 'review_pilot_checkpoint');
+  FileReviewPilotLog(this._directory)
+    : _store = JsonFileStore(_directory, 'review_pilot_checkpoint');
 
+  final Future<Directory> Function() _directory;
   final JsonFileStore _store;
   Future<void> _pending = Future<void>.value();
+  bool _withdrawalPending = false;
+
+  Future<File> _marker() async =>
+      File('${(await _directory()).path}/review_pilot_withdrawal_pending');
+
+  Future<bool> _needsCleanup() async =>
+      _withdrawalPending || await (await _marker()).exists();
 
   Future<T> _serial<T>(Future<T> Function() action) {
     final run = _pending.then((_) => action());
@@ -20,18 +30,28 @@ class FileReviewPilotLog implements ReviewPilotSink {
     return run;
   }
 
+  Future<ReviewPilotStatus> statusAt(DateTime at) => _serial(() async {
+    if (await _needsCleanup()) return ReviewPilotStatus.cleanupRequired;
+    final json = await _store.read();
+    if (json == null) return ReviewPilotStatus.notEnrolled;
+    return ReviewPilotLog.fromLocalCheckpoint(json).windowEndedAt(at)
+        ? ReviewPilotStatus.windowEnded
+        : ReviewPilotStatus.collecting;
+  });
+
   Future<void> enroll({
     required bool confirmed,
     required String participantCode,
     required DateTime at,
   }) => _serial(() async {
-    if (!confirmed || await _store.read() != null) {
+    if (!confirmed || await _needsCleanup() || await _store.read() != null) {
       throw StateError('Pilot enrollment not allowed');
     }
     final log = ReviewPilotLog(participantCode: participantCode, consentAt: at);
     await _store.write(log.toLocalCheckpoint());
   });
 
+  @override
   Future<void> recordIntroduction({
     required DateTime at,
     required String cardCode,
@@ -84,11 +104,24 @@ class FileReviewPilotLog implements ReviewPilotSink {
         return (await _requireEnrollment()).exportJson(confirmed: true, at: at);
       });
 
-  /// Also removes temp files, even if the main document cannot be decoded.
+  /// Mark withdrawal before deleting any data. An interrupted cleanup must
+  /// not restore consent after reopening, even if the old log still exists.
   @override
-  Future<void> revoke() => _serial(_store.delete);
+  Future<void> revoke() => _serial(() async {
+    _withdrawalPending = true;
+    final marker = await _marker();
+    // Fixed marker; no participant fields or timestamp. Its presence, not
+    // its contents, blocks reopening even if a write was interrupted.
+    await marker.writeAsString('1', flush: true);
+    await _store.delete();
+    await marker.delete();
+    _withdrawalPending = false;
+  });
 
   Future<ReviewPilotLog> _requireEnrollment() async {
+    if (await _needsCleanup()) {
+      throw StateError('Pilot withdrawal cleanup required');
+    }
     final json = await _store.read();
     if (json == null) throw StateError('Pilot is not enrolled');
     return ReviewPilotLog.fromLocalCheckpoint(json);

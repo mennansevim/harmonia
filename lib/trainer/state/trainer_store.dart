@@ -1111,6 +1111,32 @@ class TrainerStore extends ChangeNotifier {
 
   // ---- Practice evidence ----
 
+  /// Whether the trainer can hand an event to its sink. The disk adapter,
+  /// not this capability check, enforces the participant's consent window.
+  bool get canOfferReviewPilotObservation =>
+      loaded && !loadFailed && _reviewPilot != null && !_pilotCaptureStopped;
+
+  /// Call only for an actual, explicitly played new lesson item. An answer in
+  /// the existing stats/memory rules out treating a later demo as introduction.
+  void observeReviewPilotIntroduction(
+    TrainerKind trainer,
+    String itemId, {
+    required DateTime requestedAt,
+  }) {
+    if (!canOfferReviewPilotObservation ||
+        !trainer.allItems.contains(itemId) ||
+        (stats[trainer.id]?.containsKey(itemId) ?? false) ||
+        (memory[trainer.id]?.containsKey(itemId) ?? false)) {
+      return;
+    }
+    _recordPilot(
+      (sink) => sink.recordIntroduction(
+        at: requestedAt,
+        cardCode: _pilotCode(['card', trainer.id, itemId]),
+      ),
+    );
+  }
+
   void recordAnswer(
     TrainerKind trainer,
     String itemId,

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -35,6 +36,8 @@ import '../../infrastructure/purchases/purchase_service.dart'
     show storePlatformSupported;
 import '../../infrastructure/storage/file_practice_preferences.dart';
 import '../../infrastructure/storage/file_result_history.dart';
+import '../../infrastructure/storage/file_review_pilot_log.dart';
+import '../../infrastructure/storage/review_pilot_mobile_directory.dart';
 import '../audio/trainer_audio.dart';
 import '../../domain/lang.dart';
 import '../home/home_shell.dart';
@@ -98,8 +101,19 @@ class TrainerApp extends StatefulWidget {
 }
 
 class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
+  // Local QA builds only; ordinary debug and all delivery builds stay off.
+  late final FileReviewPilotLog? _reviewPilot =
+      kDebugMode &&
+          !kIsWeb &&
+          const bool.fromEnvironment('REVIEW_PILOT_DEVICE_QA') &&
+          widget.store == null &&
+          (defaultTargetPlatform == TargetPlatform.iOS ||
+              defaultTargetPlatform == TargetPlatform.android)
+      ? FileReviewPilotLog(resolveReviewPilotMobileDirectory)
+      : null;
   late final TrainerStore _store =
-      widget.store ?? TrainerStore(FileTrainerPersistence());
+      widget.store ??
+      TrainerStore(FileTrainerPersistence(), reviewPilot: _reviewPilot);
   late final TrainerAudio _audio = widget.audio ?? TrainerAudio();
   late final ResultHistoryRepository _history =
       widget.history ?? FileResultHistory();
@@ -383,6 +397,7 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
     reminders: _reminders,
     history: _history,
     research: _research,
+    reviewPilot: _reviewPilot,
     purgeTempAudio:
         widget.purgeTempAudio ??
         OrphanAudioCleaner(getTemporaryDirectory).purge,

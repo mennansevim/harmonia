@@ -235,7 +235,28 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
     };
   }
 
-  void _play(String item) => TrainerScope.of(context).audio.play(_demo(item));
+  void _play(String item) {
+    final scope = TrainerScope.of(context);
+    final observe =
+        scope.store.canOfferReviewPilotObservation &&
+        node.newItems.contains(item);
+    // Consent obtained while a demo is already playing must not backdate it.
+    final requestedAt = observe ? scope.store.now : null;
+    scope.audio.play(
+      _demo(item),
+      onPresented: requestedAt != null
+          ? () {
+              if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+                scope.store.observeReviewPilotIntroduction(
+                  kind,
+                  item,
+                  requestedAt: requestedAt,
+                );
+              }
+            }
+          : null,
+    );
+  }
 
   void _singChanged() {
     if (mounted) setState(() {});

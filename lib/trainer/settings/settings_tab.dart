@@ -22,6 +22,7 @@ import '../ui/round_streak.dart';
 import '../prepare/mic_check_screen.dart';
 import 'mascot_picker_screen.dart';
 import 'premium_sheet.dart';
+import 'review_pilot_screen.dart';
 import '../ui/mascot_characters.dart';
 import '../../domain/audio/mic_check.dart';
 import '../../domain/lang.dart';
@@ -648,6 +649,21 @@ class SettingsTab extends StatelessWidget {
                             ? tr('Açık', 'On')
                             : tr('Kapalı', 'Off'),
                         onTap: () => _researchSheet(context, research),
+                      ),
+                    ),
+                  if (TrainerScope.of(context).reviewPilot case final log?
+                      when store.canOfferReviewPilotObservation)
+                    _Item(
+                      key: const Key('review_pilot_settings'),
+                      icon: Ic.chartLine,
+                      title: tr('Tekrar kartı pilotu', 'Review-card pilot'),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => ReviewPilotScreen(
+                            log: log,
+                            clock: () => store.now,
+                          ),
+                        ),
                       ),
                     ),
                   _Item(

@@ -5,6 +5,7 @@ import '../../application/practice_reminder.dart';
 import '../../application/research_log.dart';
 import '../../application/result_history.dart';
 import '../../infrastructure/audio/orphan_audio_cleaner.dart';
+import '../../infrastructure/storage/file_review_pilot_log.dart';
 import '../audio/trainer_audio.dart';
 import '../state/trainer_store.dart';
 
@@ -18,6 +19,7 @@ class TrainerScope extends InheritedNotifier<TrainerStore> {
     this.reminders,
     this.history,
     this.research,
+    this.reviewPilot,
     this.purgeTempAudio,
     this.coach,
     this.liveAudio = true,
@@ -31,6 +33,7 @@ class TrainerScope extends InheritedNotifier<TrainerStore> {
 
   /// The opt-in research log; null where the app runs without one.
   final ResearchLog? research;
+  final FileReviewPilotLog? reviewPilot;
 
   /// "Delete my data" for recordings still in the temp folder.
   final Future<OrphanCleanupReport> Function()? purgeTempAudio;
@@ -57,5 +60,6 @@ class TrainerScope extends InheritedNotifier<TrainerStore> {
   bool updateShouldNotify(covariant TrainerScope oldWidget) =>
       super.updateShouldNotify(oldWidget) ||
       audio != oldWidget.audio ||
+      reviewPilot != oldWidget.reviewPilot ||
       reminders != oldWidget.reminders;
 }

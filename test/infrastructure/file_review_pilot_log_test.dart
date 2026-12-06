@@ -23,6 +23,7 @@ void main() {
   );
 
   test('requires enrollment and separate export confirmation', () async {
+    expect(await store.statusAt(start), ReviewPilotStatus.notEnrolled);
     await expectLater(enroll(confirmed: false), throwsStateError);
     await expectLater(
       store.recordIntroduction(at: start, cardCode: 'card_a'),
@@ -30,6 +31,11 @@ void main() {
     );
     expect(await directory.list().isEmpty, isTrue);
     await enroll();
+    expect(await store.statusAt(start), ReviewPilotStatus.collecting);
+    expect(
+      await open().statusAt(start.add(const Duration(days: 28))),
+      ReviewPilotStatus.windowEnded,
+    );
     await expectLater(enroll(), throwsStateError);
     await expectLater(
       store.exportJson(confirmed: false, at: start),
@@ -120,5 +126,40 @@ void main() {
       open().exportJson(confirmed: true, at: start),
       throwsStateError,
     );
+  });
+
+  test('failed deletion cannot restore consent after reopening', () async {
+    await enroll();
+    await store.recordIntroduction(at: start, cardCode: 'card_a');
+    final marker = File('${directory.path}/review_pilot_withdrawal_pending');
+    final checkpoint = File('${directory.path}/review_pilot_checkpoint.json');
+    final interrupted = FileReviewPilotLog(() async {
+      if (await marker.exists()) {
+        throw const FileSystemException('Synthetic failure after marking');
+      }
+      return directory;
+    });
+    await expectLater(
+      interrupted.revoke(),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(await marker.readAsString(), '1');
+    expect(await checkpoint.exists(), isTrue);
+
+    store = open();
+    expect(await store.statusAt(start), ReviewPilotStatus.cleanupRequired);
+    await expectLater(enroll(), throwsStateError);
+    await expectLater(
+      store.recordIntroduction(at: start, cardCode: 'card_b'),
+      throwsStateError,
+    );
+    await expectLater(
+      store.exportJson(confirmed: true, at: start),
+      throwsStateError,
+    );
+    await store.revoke();
+    expect(await directory.list().isEmpty, isTrue);
+    expect(await open().statusAt(start), ReviewPilotStatus.notEnrolled);
+    await enroll();
   });
 }

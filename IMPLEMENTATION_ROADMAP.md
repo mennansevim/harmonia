@@ -7,10 +7,21 @@
 ## 1. Hedef ve kapsam yönetimi
 
 Tekrar kartı pilotu (§3d): yerel olay, dışa aktarma, disk kontrol noktası,
-özel mobil dizin adaptörü, çevrimdışı rapor ve isteğe bağlı tekrar/kapı
-bağlantısı kodda. Gerçek veri toplama için izin ve dışa aktarma akışı,
-ilk gösterim olayı ve yedekleme/geri yükleme cihaz kontrolü; öğrenme
-kapısı için dört hafta ve en az 8 izinli katılımcı gerekli.
+özel mobil dizin adaptörü, çevrimdışı tekil/grup raporu ve isteğe bağlı tekrar/kapı
+bağlantısı ve açık ders demosundan ilk sunum olayı kodda. Yerel mobil
+debug QA ekranı izin, ayrı JSON gösterimi ve kesintiden sonra yeniden
+denenebilen silmeyi içerir. Cihazda
+yeniden açma, yedekleme/geri yükleme ve silme kontrolü, ardından dört
+hafta ve en az 8 izinli katılımcı gerekli; dağıtım derlemeleri kapalı.
+
+S8–S9 akorları: K5'in 16 kayıtlık başlangıç paketi için yerel teknik
+ön kontrol, teslim envanteri ve dengeli tur/puan çekirdeği hazır.
+Özel test bağlantısı her soruyu SHA-256 doğrulanmış ilgili WAV'a bağlar.
+Oturum ve bağımsız QA ekranı, oynatıcı tamamlanmadan cevap almaz;
+normal uygulama rotasına bağlı değildir.
+Ayrı, açık bayraklı cihaz test hedefi özel K5 paketini yerelden okur.
+Kayıtlar, haklar ve eğitimci onayı gelmeden görevler
+açılmaz; tam 2/3/4 ses bankası ayrı geçiş kapısıdır.
 
 İlk yayın: Türkçe, iOS/Android, konservatuvar işitsel hazırlığı. Koro ayrı alt rotadır. Core evde kısa ve açıklanabilir çalışmayı sağlar; tam çalgı/şan eğitimi, resmî sınav eşdeğerliği, kesin SATB ataması, sağlık teşhisi ve kabul garantisi vaat etmez.
 

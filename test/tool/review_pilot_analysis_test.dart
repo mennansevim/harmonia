@@ -98,4 +98,69 @@ void main() {
       throwsFormatException,
     );
   });
+
+  test(
+    'cohort separates card and participant weighting and partial windows',
+    () {
+      List<int> result(String code, List<bool?> answers, DateTime at) {
+        final entry = ReviewPilotLog(participantCode: code, consentAt: start);
+        for (var i = 0; i < answers.length; i++) {
+          entry.recordIntroduction(at: start, cardCode: 'card_$i');
+        }
+        for (var i = 0; i < answers.length; i++) {
+          if (answers[i] case final bool correct) {
+            entry.recordReview(
+              at: week,
+              cardCode: 'card_$i',
+              firstAttemptCorrect: correct,
+              halfLifeDaysBefore: 1,
+              halfLifeDaysAfter: correct ? 2 : 0.5,
+            );
+          }
+        }
+        return utf8.encode(entry.exportJson(confirmed: true, at: at));
+      }
+
+      final inputs = [
+        result('synthetic_A', [
+          true,
+          true,
+          true,
+        ], start.add(const Duration(days: 28))),
+        result('synthetic_B', [false, null], week),
+        result('synthetic_C', [], start),
+      ];
+      final cohort = analyzeReviewPilotCohort(inputs);
+      expect(cohort, analyzeReviewPilotCohort(inputs.reversed));
+      expect(cohort['exports'], 3);
+      expect(cohort['completeWindows'], 1);
+      expect(cohort['partialWindows'], 2);
+      expect(cohort['day7'], {
+        'eligibleCards': 5,
+        'answeredCards': 4,
+        'correctFirstAnswers': 3,
+        'eligibleCardsWithoutAnswer': 1,
+        'participantsWithAnswers': 2,
+        'cardWeightedAccuracy': 0.75,
+        'participantWeightedAccuracy': 0.5,
+      });
+      expect(cohort['fullParticipantDays'], 35);
+      expect(cohort['reviewsOnFullDays'], 3);
+      expect(cohort['partialDayReviews'], 1);
+      expect(jsonEncode(cohort), isNot(contains('synthetic_')));
+    },
+  );
+
+  test('cohort rejects repeated participant codes and empty input', () {
+    final a = utf8.encode(export(start));
+    final otherSnapshot = utf8.encode(export(week));
+    expect(
+      () => analyzeReviewPilotCohort([a, otherSnapshot]),
+      throwsFormatException,
+    );
+    expect(() => analyzeReviewPilotCohort([]), throwsFormatException);
+    final day7 = analyzeReviewPilotCohort([a])['day7'] as Map;
+    expect(day7['cardWeightedAccuracy'], isNull);
+    expect(day7['participantWeightedAccuracy'], isNull);
+  });
 }

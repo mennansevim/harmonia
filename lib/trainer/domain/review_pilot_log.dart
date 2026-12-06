@@ -23,6 +23,8 @@ class ReviewPilotLog {
   int? _lastUs;
   bool _revoked = false;
 
+  bool windowEndedAt(DateTime at) => at.toUtc().difference(_start) >= duration;
+
   /// Records an actually observed first exposure, not a historical guess.
   void recordIntroduction({required DateTime at, required String cardCode}) {
     _validateCode(cardCode);
