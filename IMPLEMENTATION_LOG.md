@@ -1,5 +1,27 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-06 · 1.0.55 (55) TestFlight'a yüklendi
+
+- Kullanıcı "ipa", "yükle" dedi. 1.0.54'teki sınav içinde prova paketi
+  (4e2a243) kullanıcı kararıyla bu dala birleşti (`e797ef9`); çakışmalar
+  nefes ekranı ve trainer_app'te çözüldü, cümle dersinde atlanan nefes
+  "yapıldı" sayılmıyor. İçerik: profil toparlama, Halka/Hikâye ses kasları,
+  aralık sonucu kartları, S8–S9 QA hattı, kullanılabilirlik düzeltmeleri.
+- Ana checkout'ta başka bir ajanın yarım "melodi düellosu" işi vardı
+  (ranking, melody_echo, trainer_app, yeni duel dosyaları); IPA'ya girmesin
+  diye derleme `e797ef9` üzerinde temiz geçici worktree'de yapıldı.
+- Worktree'de `dart tool/quality_check.dart` geçti. Dart define'lar (beta,
+  Supabase URL / publishable key) 1.0.54 worktree'sinin
+  `Generated.xcconfig`'inden geçici JSON'a, sonra silindi.
+- `verify_ios_ipa.py` passed (imza, yetkiler, 25 gizlilik manifesti),
+  sürüm 1.0.55 / 55. `Vocalart.ipa` 51134875 bayt, SHA-256
+  `4efcfb39f9a0375dce9e2971cb72bf120061f41983f562d03b17bd5e915a5638`;
+  kopyası `build/ios/ipa-1.0.55+55/`.
+- `xcodebuild -exportArchive` (`destination=upload`) 17:32'de "Upload
+  succeeded"; App Store Connect'te işleniyor.
+- Sınır: cihazda denenmedi; App Privacy etiketleri güncellenmedi; push yok.
+
+
 ## 2026-12-06 — Profil sekmesi toparlandı
 
 - Kullanıcı: "profil çok karışık". Eski sayfa tek "Tercihler" kartında 15

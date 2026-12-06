@@ -1,5 +1,10 @@
 # Resonia — Current Roadmap
 
+**2026-12-06 — 1.0.55 (55) TestFlight'ta:** Profil toparlama, Halka/Hikâye
+ses kasları ve aralık kartları; 1.0.54'teki sınav içinde prova paketi bu
+dala birleşti. IPA doğrulandı, 17:32'de yüklendi. Açık: cihazda deneme,
+App Privacy.
+
 **2026-12-06 — Profil toparlandı:** 15 satırlık tek liste beş kısa gruba
 ayrıldı; az değişen ayarlar "Egzersiz ayarları" ve "Yardım ve gizlilik" alt
 sayfalarında, yinelenen sıfırlama satırı kaldırıldı. Davranış değişmedi;
