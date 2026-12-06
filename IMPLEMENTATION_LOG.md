@@ -1,5 +1,22 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-05 · 1.0.54 (54) TestFlight'a yüklendi (sınav içinde prova)
+
+- Kullanıcı "ipa hazırla yükle" dedi. Kaynak `4e2a243`
+  (`claude/mystifying-wescoff-ab5d28`, PR mennansevim/harmonia#1; main'e
+  birleşmedi), sürüm 1.0.54+54. Dart define'lar (beta, Supabase URL /
+  publishable key) ana checkout `Generated.xcconfig`'ten geçici JSON'a;
+  dışa aktarma ayarları 1.0.53 ile aynı.
+- `verify_ios_ipa.py` passed (imza, yetkiler, 25 gizlilik manifesti).
+- `build/ios/ipa/Vocalart.ipa` 51116735 bayt, SHA-256
+  `20602e80cc349d2a572b34dfac1ce020c9620ebd4dbe2eac711a07498bae6241`;
+  kopyası ana checkout `build/ios/ipa-1.0.54+54/`.
+- `xcodebuild -exportArchive` (`destination=upload`) 22:40'ta "Upload
+  succeeded"; App Store Connect'te işleniyor.
+- Sınır: cihazda denenmedi (kayıt saklama native kanalı, sınav planı ilk kez
+  TestFlight'ta); App Privacy etiketleri ve site gizlilik metni cihazda ses
+  saklamayı henüz anlatmıyor.
+
 ## 2026-12-05 — Sınav içinde prova: P2 öneri, P3 iki kayıt, P4 dersler, P5 plan
 
 - P2: `koro/transition_drill.dart` → `TransitionNote`, `suggestTransition`,

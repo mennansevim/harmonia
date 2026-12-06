@@ -1,5 +1,10 @@
 # Resonia — Current Roadmap
 
+**2026-12-05 — 1.0.54 (54) TestFlight'ta:** Sınav içinde prova paketi
+(PR #1, `4e2a243`, main'e birleşmedi) dahil. IPA doğrulaması geçti, yükleme
+22:40'ta tamamlandı. Açık: cihazda deneme (kayıt saklama, iki notayı çalış,
+sınav planı), App Privacy ve site gizlilik metni.
+
 **2026-12-05 — Sınav içinde prova paketi: P2 öneri kuralı, P3 iki kayıt,
 P4 kısa cümle dersleri, P5 sınav planı (kod + test):** Kullanıcı "tüm işleri
 eksiksiz yap" dedi; kapsam önceki karara göre (bağımsız Şarkı Stüdyosu/P1
