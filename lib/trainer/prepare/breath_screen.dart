@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app/scope.dart';
+import '../home/today_steps.dart';
 import '../ui/breath_flow.dart';
 import '../ui/exercise_header.dart';
 import '../ui/kit.dart';
@@ -54,7 +55,9 @@ int get _cycleSeconds => breathPattern.fold(0, (s, p) => s + p.seconds);
 
 /// Daily route "Hazırla" step: a visual + haptic breathing guide. The
 /// microphone stays off and nothing is measured or scored; finishing only
-/// ticks today's route step. Pops `true` to continue the route, `null` on back.
+/// ticks today's route step. The guide waits for "Başla"; nothing moves
+/// before the learner starts it. Pops `true` to continue the route, `null` on
+/// back.
 class BreathScreen extends StatefulWidget {
   const BreathScreen({
     super.key,
@@ -80,6 +83,7 @@ class _BreathScreenState extends State<BreathScreen>
 
   Timer? _timer;
   int _elapsedMs = 0;
+  bool _started = false;
   bool _paused = false;
   int _lastPhase = 0;
 
@@ -90,7 +94,13 @@ class _BreathScreenState extends State<BreathScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+  }
+
+  void _start() {
+    if (_started) return;
+    setState(() => _started = true);
     _timer = Timer.periodic(_tick, (_) => _advance());
+    HapticFeedback.lightImpact();
   }
 
   @override
@@ -103,13 +113,13 @@ class _BreathScreenState extends State<BreathScreen>
   /// Leaving the app pauses the guide; it never resumes on its own.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed && !_done && !_paused) {
+    if (state != AppLifecycleState.resumed && _started && !_done && !_paused) {
       setState(() => _paused = true);
     }
   }
 
   void _advance() {
-    if (_paused || _done) return;
+    if (!_started || _paused || _done) return;
     setState(() => _elapsedMs += _tick.inMilliseconds);
     final phase = _phaseAt(_elapsedMs).$1;
     if (phase != _lastPhase) {
@@ -152,7 +162,7 @@ class _BreathScreenState extends State<BreathScreen>
 
   Future<void> _showInfo() async {
     final wasPaused = _paused;
-    if (!_done && !_paused) setState(() => _paused = true);
+    if (_started && !_done && !_paused) setState(() => _paused = true);
     await showExerciseInfoSheet(
       context,
       title: tr('Bu nefes çalışması hakkında', 'About this breathing'),
@@ -171,7 +181,7 @@ class _BreathScreenState extends State<BreathScreen>
         ),
       ],
     );
-    if (!mounted || _done || wasPaused) return;
+    if (!mounted || !_started || _done || wasPaused) return;
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     if (lifecycle == null || lifecycle == AppLifecycleState.resumed) {
       setState(() => _paused = false);
@@ -264,6 +274,8 @@ class _BreathScreenState extends State<BreathScreen>
                                 'Nefes yönlendirmesi tamamlandı',
                                 'Breathing guide complete',
                               )
+                            : !_started
+                            ? tr('Hazır olunca başla', 'Start when ready')
                             : _paused
                             ? tr('Duraklatıldı', 'Paused')
                             : tr(
@@ -274,7 +286,7 @@ class _BreathScreenState extends State<BreathScreen>
                         child: ParticleBreathFlow(
                           steps: _flowSteps,
                           elapsedMs: _elapsedMs,
-                          running: !_paused && !_done,
+                          running: _started && !_paused && !_done,
                           done: _done,
                           size: orb,
                           child: Column(
@@ -282,6 +294,19 @@ class _BreathScreenState extends State<BreathScreen>
                             children: [
                               _done
                                   ? Icon(Ic.check, size: 60, color: TC.green)
+                                  : !_started
+                                  ? Text(
+                                      '${breathPattern.first.seconds}',
+                                      style: TextStyle(
+                                        fontSize: 64,
+                                        fontWeight: FontWeight.w800,
+                                        color: TC.muted,
+                                        height: 1,
+                                        fontFeatures: [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    )
                                   : Text(
                                       '$left',
                                       style: TextStyle(
@@ -298,6 +323,11 @@ class _BreathScreenState extends State<BreathScreen>
                               Text(
                                 _done
                                     ? tr('Tamamlandı', 'Complete')
+                                    : !_started
+                                    ? tr(
+                                        'Hazır olunca başla',
+                                        'Start when ready',
+                                      )
                                     : _paused
                                     ? tr('Duraklatıldı', 'Paused')
                                     : phase.verb,
@@ -309,8 +339,8 @@ class _BreathScreenState extends State<BreathScreen>
                       ),
                       const SizedBox(height: 24),
                       _PhaseTrack(
-                        current: _done ? null : index,
-                        progress: _done ? 0 : intoPhase / phaseMs,
+                        current: _done || !_started ? null : index,
+                        progress: _done || !_started ? 0 : intoPhase / phaseMs,
                       ),
                       const SizedBox(height: 16),
                       Text(
@@ -338,35 +368,15 @@ class _BreathScreenState extends State<BreathScreen>
                       icon: Ic.arrowRight,
                       onPressed: () => Navigator.of(context).pop(true),
                     )
-                  : Column(
+                  : !_started
+                  // Before the start: one main action and one way past it.
+                  ? Column(
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              flex: 2,
-                              child: SizedBox(
-                                height: 56,
-                                child: SoftButton(
-                                  key: const Key('breath_finish_early'),
-                                  label: tr('Erken bitir', 'Finish early'),
-                                  onPressed: _finishEarly,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              flex: 3,
-                              child: BigButton(
-                                key: const Key('breath_pause'),
-                                label: _paused
-                                    ? tr('Devam et', 'Resume')
-                                    : tr('Duraklat', 'Pause'),
-                                icon: _paused ? Ic.play : Ic.pause,
-                                onPressed: () =>
-                                    setState(() => _paused = !_paused),
-                              ),
-                            ),
-                          ],
+                        BigButton(
+                          key: const Key('breath_start'),
+                          label: tr('Başla', 'Start'),
+                          icon: Ic.play,
+                          onPressed: _start,
                         ),
                         TextLink(
                           widget.lessonNext
@@ -376,7 +386,38 @@ class _BreathScreenState extends State<BreathScreen>
                                 )
                               : tr('Şimdilik bitir', 'Stop for now'),
                           key: const Key('breath_skip'),
-                          onTap: () => Navigator.of(context).pop(true),
+                          onTap: () => widget.lessonNext
+                              ? Navigator.of(context).pop(true)
+                              : stopForNow(context),
+                        ),
+                      ],
+                    )
+                  // Running: pause and finish; the step strip and back
+                  // stay the ways out.
+                  : Row(
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: SizedBox(
+                            height: 56,
+                            child: SoftButton(
+                              key: const Key('breath_finish_early'),
+                              label: tr('Erken bitir', 'Finish early'),
+                              onPressed: _finishEarly,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          flex: 3,
+                          child: BigButton(
+                            key: const Key('breath_pause'),
+                            label: _paused
+                                ? tr('Devam et', 'Resume')
+                                : tr('Duraklat', 'Pause'),
+                            icon: _paused ? Ic.play : Ic.pause,
+                            onPressed: () => setState(() => _paused = !_paused),
+                          ),
                         ),
                       ],
                     ),

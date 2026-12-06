@@ -122,7 +122,7 @@ void main() {
     expect(find.byKey(const Key('listen_score')), findsOneWidget);
     // Compared, not graded: no pass/fail line.
     expect(find.textContaining('Temiz tur'), findsNothing);
-    expect(find.textContaining('Ölçüt bu turda'), findsNothing);
+    expect(find.textContaining('ölçüte ulaşmadın'), findsNothing);
     expect(find.byKey(const Key('rank_card')), findsOneWidget);
     expect(find.textContaining('Bu tur: 7/8'), findsOneWidget);
     expect(

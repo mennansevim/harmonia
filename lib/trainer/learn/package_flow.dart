@@ -96,23 +96,16 @@ Widget packageExercise(
       return ListenChoiceScreen(
         title: title,
         stepLabel: stepLabel,
-        // "İnce / kalın", not "yükseldi / alçaldı": in everyday Turkish a
-        // sound that "rises" is louder, the classic beginner mix-up.
+        // The music words "tiz / pes" (user decision 2026-12-06), not
+        // "yükseldi / alçaldı": in everyday Turkish a sound that "rises" is
+        // louder, the classic beginner mix-up. The examples teach the words.
         prompt: tr(
-          'İkinci ses inceldi mi, kalınlaştı mı?',
-          'Did the second tone get higher or lower?',
+          'İkinci nota daha tiz mi, daha pes mi?',
+          'Is the second note higher or lower?',
         ),
         options: [
-          (
-            label: tr('İnceldi', 'Got higher'),
-            icon: Ic.trendingUp,
-            shape: null,
-          ),
-          (
-            label: tr('Kalınlaştı', 'Got lower'),
-            icon: Ic.trendingDown,
-            shape: null,
-          ),
+          (label: tr('Daha tiz', 'Higher'), icon: Ic.trendingUp, shape: null),
+          (label: tr('Daha pes', 'Lower'), icon: Ic.trendingDown, shape: null),
         ],
         examples: inCheck
             ? const []
@@ -120,8 +113,8 @@ Widget packageExercise(
                 for (final up in [true, false])
                   (
                     label: up
-                        ? tr('Örnek: inceldi', 'Example: higher')
-                        : tr('Örnek: kalınlaştı', 'Example: lower'),
+                        ? tr('Örnek: daha tiz', 'Example: higher')
+                        : tr('Örnek: daha pes', 'Example: lower'),
                     icon: up ? Ic.trendingUp : Ic.trendingDown,
                     shape: null,
                     wav: () {
@@ -1496,9 +1489,13 @@ class PackageHero extends StatelessWidget {
             if (!cursor.finished)
               GroupRow(
                 key: const Key('pkg_see_level'),
+                // Counted like the path card: the steps the level waits
+                // for, then its check (never "6" beside "0/5").
                 title: tr(
-                  'Bu seviyedeki ${level.steps.length} çalışmayı gör',
-                  'See the ${level.steps.length} steps of this level',
+                  'Bu seviyedeki ${level.required.length} çalışmayı ve '
+                      'kontrolü gör',
+                  'See the ${level.required.length} steps and the check '
+                      'of this level',
                 ),
                 leading: Icon(Ic.listMusic, color: TC.primary),
                 trailing: Icon(Ic.chevronRight, color: TC.muted),

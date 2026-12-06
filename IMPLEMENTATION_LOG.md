@@ -10783,3 +10783,23 @@ ve fiziksel cihaz denemesi yok.
 - Çıktı `build/ios/ipa/Vocalart.ipa` (44,596,553 bayt), SHA-256 `bf4ec9ec076b208c6799d396ddc81a80cfa764d78616eb7901e2b8ce16b5bd90`. Önceki IPA `build/ios/ipa-1.0.46+46/`.
 - `verify_ios_ipa.py` passed (Apple Distribution, App Store profili 2027-09-25'e kadar, 24 privacy manifest); `codesign --verify --deep --strict` geçti.
 - Sınır: upload/TestFlight yapılmadı, fiziksel cihazda denenmedi.
+
+## 2026-12-06 — Son kullanıcı anlaşılırlık incelemesi (yalnız doküman)
+
+- iPhone 17 Pro simülatöründe temiz kurulumla tüm ana akış yüründü (onboarding → ilk ders → Nefes → sekmeler → ses aralığı → Koro). Rapor: `docs/research/KULLANILABILIRLIK_TESTI_2026-12-06.md` (Nielsen 26/40, P1–P3 bulgular).
+- Öne çıkan P1'ler: başarısız turdan sonra "Bugünkü paket çalışması tamam ✓" metni; "Şimdilik bitir" düğmesinin sonraki adıma geçmesi; ilk sonuç ekranının soğuk tonu; Nefes'in kendiliğinden başlaması ve 5 ayrı çıkış kontrolü.
+- Kod değişmedi; test/analyze çalıştırılmadı. Sınır: simülatörde sezgisel inceleme, ses duyulmadı/zorluk yargılanmadı; gerçek kullanıcı, cihaz, mikrofon ve pilot kapıları açık.
+- Aynı gün, kullanıcı kararıyla P1 düzeltmeleri (ölçüt/eşik ve Taslak etiketleri değişmedi):
+  - "Şimdilik bitir" artık günün yürüyüşünü durduruyor (`todayStop` / `stopForNow`, `today_steps.dart`); yürüyüş dışında eskisi gibi sayfayı kapatıyor.
+  - Ana ekran satırı "Bugünkü tur yapıldı · Yarın: …" oldu (eski: "Bugünkü paket çalışması tamam · Sıradaki: …"); günde bir tur mantığı aynı.
+  - Dinleme ve dikte sonucunda "ölçüt karşılanmadı" yerine teşvik eden metin; ölçüt satırı aynen duruyor.
+  - Nefes ekranı "Başla" ile başlıyor; çalışırken yalnız Erken bitir + Duraklat (ek "Şimdilik bitir/Nefesi atla" bağlantısı yalnız başlamadan önce).
+  - `dart tool/quality_check.dart`: format + analyze + tam test geçti (2635 geçti, 10 atlandı). Simülatörde ana ekran metni ve Nefes başla/çalışma durumları görüldü; "Şimdilik bitir" yürüyüş durdurma yalnız widget testiyle doğrulandı (bugünün turu simülatörde zaten yapılmıştı).
+- Aynı gün, P2 (karar gerektirmeyenler) + kullanıcı isteği:
+  - Koro boş ekran düğmesi "Davet dosyasını aç" (dosya seçici açıyor; çevrimiçi bölümdeki "Davet kodum var" aynı kaldı).
+  - Paket akışında "Bu seviyedeki 5 çalışmayı ve kontrolü gör" (yol kartındaki 0/5 ile aynı sayım).
+  - Profil gerçek bir sekme (alt çubuk kalıyor, geri oku yok); kartta kullanıcının adı, yoksa "Profilin".
+  - Onboarding: "Müziğe yeni başlıyorum" hedefi seviye adımını "Yeni başlıyorum" seçili açıyor (değiştirilebilir); hedef rozetinden önce boşluk.
+  - İlk ders: başlığın altında yalnız soru (yardım satırları kaldırıldı; geri bildirim/hata satırı duruyor); örnekler disk üstünde açık mavi "Örnek: …" hapları; ses/kilit ipucu cevapların üstünde. Kullanıcı kararıyla soru "İkinci nota daha tiz mi, daha pes mi?", cevaplar "Daha tiz / Daha pes" (eski: inceldi/kalınlaştı). Ölçüt ve eşik aynı.
+  - Büyük yazıda Bugün satırları iki satıra kırılıyor; Seri ve Egzersiz seç kartları alt alta.
+  - `dart tool/quality_check.dart`: geçti (2636 geçti, 10 atlandı). Simülatörde onboarding rozeti, seviye ön seçimi ve yeni ders ekranı görüldü; büyük yazı ve Profil sekmesi yalnız testle/kodla doğrulandı.

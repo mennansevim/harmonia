@@ -10,6 +10,7 @@ import '../../domain/lang.dart';
 import '../../domain/models/exercise_result.dart';
 import '../../domain/perception/melodic_contour.dart';
 import '../app/scope.dart';
+import '../home/today_steps.dart';
 import '../quiz/listen_disc.dart';
 import '../ranking/rank_result_card.dart';
 import '../ui/kit.dart';
@@ -223,25 +224,10 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
         ),
       );
     }
-    final firstEver = c.index == 0 && c.plays[0] == 0;
-    final text = c.phase == ListenChoicePhase.playing
-        ? tr('Dinle…', 'Listen…')
-        : c.canAnswer
-        ? tr('Şimdi cevabını seç', 'Now pick your answer')
-        : firstEver
-        ? tr(
-            'Diske dokun ve dinle · sesin açık olsun',
-            'Tap the disc to listen · turn the sound up',
-          )
-        : tr('Diske dokun ve dinle', 'Tap the disc to listen');
-    return Text(
-      text,
-      // Before the very first sound: a muted phone is the most common
-      // reason a listening task "does not work".
-      key: firstEver ? const Key('listen_volume_hint') : null,
-      textAlign: TextAlign.center,
-      style: TT.small,
-    );
+    // Under the question only the title (user decision 2026-12-06): the
+    // line speaks only for feedback and errors; the how-to sits by the
+    // answers.
+    return const SizedBox.shrink();
   }
 
   List<ListenOption> get _options =>
@@ -297,6 +283,23 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
             _status(),
           ],
         ),
+        // Examples sit up here, away from the answers they resemble
+        // (usability review 2026-12-06). Their room is kept for the whole
+        // round, so the disc does not move when they go.
+        if (widget.examples.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Visibility(
+            visible: showExamples,
+            maintainSize: true,
+            maintainAnimation: true,
+            maintainState: true,
+            child: _Examples(
+              examples: widget.examples,
+              busy: c.extraPlaying || c.phase == ListenChoicePhase.playing,
+              onPlay: (e) => c.playExample(e.wav()),
+            ),
+          ),
+        ],
         const Spacer(),
         const SizedBox(height: 16),
         Center(
@@ -332,12 +335,7 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
             textAlign: TextAlign.center,
             style: TT.small,
           ),
-        ] else if (showExamples)
-          _Examples(
-            examples: widget.examples,
-            busy: c.extraPlaying || c.phase == ListenChoicePhase.playing,
-            onPlay: (e) => c.playExample(e.wav()),
-          ),
+        ],
         const Spacer(),
         const SizedBox(height: 16),
         if (c.round.answerTime != null) ...[
@@ -348,6 +346,38 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
           ),
           const SizedBox(height: 8),
         ],
+        // Closed answers say why, instead of ignoring the tap. The line's
+        // room is kept so the tiles do not jump when it goes.
+        Visibility(
+          visible: !feedback && !c.canAnswer,
+          maintainSize: true,
+          maintainAnimation: true,
+          maintainState: true,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            // Before the very first sound: a muted phone is the most common
+            // reason a listening task "does not work".
+            child: c.index == 0 && c.plays[0] == 0
+                ? Text(
+                    tr(
+                      'Sesin açık olsun · dinleyince cevaplar açılır',
+                      'Turn the sound up · the answers open once you listen',
+                    ),
+                    key: const Key('listen_volume_hint'),
+                    textAlign: TextAlign.center,
+                    style: TT.small,
+                  )
+                : Text(
+                    tr(
+                      'Soruyu dinleyince cevaplar açılır',
+                      'The answers open once you have listened',
+                    ),
+                    key: const Key('listen_answers_locked'),
+                    textAlign: TextAlign.center,
+                    style: TT.small,
+                  ),
+          ),
+        ),
         _Answers(
           options: _options,
           stateOf: (i) => !feedback
@@ -424,8 +454,10 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
                           'Clean round: the criterion is met.',
                         )
                       : tr(
-                          'Ölçüt bu turda karşılanmadı.',
-                          'The criterion was not met this round.',
+                          'Bu turda ölçüte ulaşmadın. İlk turlarda bu çok '
+                              'olağan; kulak tekrarla alışır.',
+                          'Not at the criterion this round. That is common '
+                              'early on; the ear gets there with practice.',
                         ),
                   style: TT.body,
                 ),
@@ -458,10 +490,10 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
         if (!clean && widget.allowRestart) ...[
           Text(
             tr(
-              'Bu adımı geçmek için ölçütü bir turda karşılaman gerekiyor. '
-                  'Yeni bir turla tekrar dene.',
-              'To pass this step, meet the criterion in one round. Try a new '
-                  'round.',
+              'Bu adımı geçmek için bir turda ölçüte ulaşman yeterli. '
+                  'İstersen şimdi bir tur daha dene, istersen yarın devam et.',
+              'To pass this step, meet the criterion in one round. Try '
+                  'another round now, or carry on tomorrow.',
             ),
             style: TT.body,
           ),
@@ -476,7 +508,7 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
           SoftButton(
             key: const Key('listen_done'),
             label: tr('Şimdilik bitir', 'Stop for now'),
-            onPressed: () => Navigator.of(context).pop(true),
+            onPressed: () => stopForNow(context),
           ),
         ] else ...[
           BigButton(
@@ -603,14 +635,6 @@ class _Examples extends StatelessWidget {
   final bool busy;
   final void Function(ListenExample) onPlay;
 
-  /// The visible text: the "Örnek: " prefix is said once in the header.
-  static String _short(String label) {
-    for (final p in const ['Örnek: ', 'Example: ']) {
-      if (label.startsWith(p)) return label.substring(p.length);
-    }
-    return label;
-  }
-
   @override
   Widget build(BuildContext context) {
     // A shape is read from its glyph (the same one on the answer tiles
@@ -619,15 +643,6 @@ class _Examples extends StatelessWidget {
     return Column(
       key: const Key('listen_examples'),
       children: [
-        Text(
-          tr(
-            'Örnekleri dinle · puana sayılmaz',
-            'Hear the examples · not scored',
-          ),
-          textAlign: TextAlign.center,
-          style: TT.small,
-        ),
-        const SizedBox(height: 8),
         Row(
           children: [
             for (final (i, e) in examples.indexed) ...[
@@ -636,7 +651,9 @@ class _Examples extends StatelessWidget {
                 child: _ExampleTile(
                   key: Key('listen_example_$i'),
                   example: e,
-                  text: glyphOnly ? null : _short(e.label),
+                  // With no caption above, the pill keeps its "Örnek:" so
+                  // it never reads as an answer.
+                  text: glyphOnly ? null : e.label,
                   onTap: busy ? null : () => onPlay(e),
                 ),
               ),
@@ -669,14 +686,12 @@ class _ExampleTile extends StatelessWidget {
       enabled: onTap != null,
       label: example.label,
       excludeSemantics: true,
+      // A tinted pill, not a white card: it must not read as an answer.
       child: Material(
-        color: TC.card,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: TC.line),
-        ),
+        color: TC.primarySoft,
+        shape: const StadiumBorder(),
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          customBorder: const StadiumBorder(),
           onTap: onTap,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),

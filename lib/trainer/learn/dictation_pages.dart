@@ -89,8 +89,10 @@ class _RoundResult extends StatelessWidget {
                       'Clean round: the criterion is met.',
                     )
                   : tr(
-                      'Ölçüt bu turda karşılanmadı.',
-                      'The criterion was not met this round.',
+                      'Bu turda ölçüte ulaşmadın. İlk turlarda bu çok '
+                          'olağan; kulak tekrarla alışır.',
+                      'Not at the criterion this round. That is common '
+                          'early on; the ear gets there with practice.',
                     ),
               style: TT.body,
             ),

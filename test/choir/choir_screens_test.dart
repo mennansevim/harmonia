@@ -186,7 +186,7 @@ void main() {
     await tester.pumpWidget(app(const Scaffold(body: ChoirTab())));
     expect(find.textContaining('daha güçlü'), findsOneWidget);
     expect(find.byKey(const Key('choir_open_package')), findsOneWidget);
-    expect(find.text('Davet kodum var'), findsOneWidget);
+    expect(find.text('Davet dosyasını aç'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.byKey(const Key('choir_create')),
       120,
@@ -483,7 +483,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(t.appMode, 'choir');
       // No choir yet: the way in, without a bottom bar.
-      expect(find.text('Davet kodum var'), findsOneWidget);
+      expect(find.text('Davet dosyasını aç'), findsOneWidget);
       expect(find.byKey(const Key('tab_2')), findsNothing);
       await tester.tap(find.byKey(const Key('mode_voice')));
       await tester.pumpAndSettle();

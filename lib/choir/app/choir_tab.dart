@@ -275,7 +275,7 @@ class ChoirTab extends StatelessWidget {
     // STRAT-03 Faz 1: two ways in, nothing else to choose.
     BigButton(
       key: const Key('choir_open_package'),
-      label: text.haveInvite,
+      label: text.openInviteFile,
       icon: Ic.fileInput,
       onPressed: () => openBundleFlow(context),
     ),

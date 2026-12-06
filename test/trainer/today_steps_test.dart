@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/trainer/domain/curriculum.dart';
 import 'package:resonia/trainer/domain/trainers.dart';
+import 'package:resonia/trainer/home/today_steps.dart';
 import 'package:resonia/trainer/koro/range_test.dart';
 import 'package:resonia/trainer/learn/lesson_flow.dart';
 import 'package:resonia/trainer/prepare/breath_screen.dart';
@@ -16,6 +17,42 @@ Map<String, Object?> _home({int minutes = 10}) => {
 };
 
 void main() {
+  testWidgets('"Şimdilik bitir" ends the walk even when the step is done', (
+    tester,
+  ) async {
+    final nav = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      MaterialApp(navigatorKey: nav, home: const Text('home')),
+    );
+    TodayStep step(String id, Widget page) => TodayStep(
+      id: id,
+      short: id,
+      title: id,
+      subtitle: '',
+      icon: Icons.circle,
+      // Done as soon as it opens, like a package round played today.
+      isDone: () => true,
+      page: () => page,
+    );
+    final stop = Builder(
+      builder: (c) => TextButton(
+        key: const Key('stop'),
+        onPressed: () => stopForNow(c),
+        child: const Text('stop'),
+      ),
+    );
+    final walk = walkToday(nav.currentState!, [
+      step('first', stop),
+      step('second', const Text('second page')),
+    ]);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('stop')));
+    await tester.pumpAndSettle();
+    await walk;
+    expect(find.text('second page'), findsNothing);
+    expect(find.text('home'), findsOneWidget);
+  });
+
   testWidgets('the today card names every step and marks the next one', (
     tester,
   ) async {

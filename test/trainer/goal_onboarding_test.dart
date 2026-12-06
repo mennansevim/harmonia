@@ -209,6 +209,27 @@ void main() {
     });
   });
 
+  testWidgets('a beginner goal opens the level step with beginner chosen', (
+    tester,
+  ) async {
+    final store = memoryStore();
+    await store.load();
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+    await passWelcomeWords(tester);
+    await tapKey(tester, 'get_started');
+    await tapKey(tester, 'ob_continue'); // Name is optional.
+    await tapKey(tester, 'ob_continue');
+    await tapKey(tester, 'goal_beginner');
+    await tapKey(tester, 'ob_continue');
+    expect(find.text('Müzikte neredesin?'), findsOneWidget);
+    expect(store.answers['level'], 'beginner');
+    // Already chosen: continue works without asking again, and it can
+    // still be changed.
+    await tapKey(tester, 'level_some');
+    expect(store.answers['level'], 'some');
+  });
+
   testWidgets('first run is goal → minutes → ready, no permission step', (
     tester,
   ) async {

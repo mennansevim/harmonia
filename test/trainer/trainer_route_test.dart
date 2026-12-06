@@ -98,6 +98,11 @@ void main() {
     expect(find.text('Nefesi hazırla'), findsOneWidget);
     expect(find.text('HAZIRLA · ADIM 1 / 2'), findsOneWidget);
     expect(find.text('01:00'), findsOneWidget);
+    // Nothing moves before the learner starts the guide.
+    await settle(tester, 3000);
+    expect(find.text('01:00'), findsOneWidget);
+    expect(find.byKey(const Key('breath_pause')), findsNothing);
+    await tapKey(tester, 'breath_start');
 
     await settle(tester, 61000);
     expect(find.byKey(const Key('breath_continue')), findsOneWidget);
@@ -118,6 +123,7 @@ void main() {
     await tester.pumpWidget(app(store));
     await settle(tester);
     await tapKey(tester, 'today_begin');
+    await tapKey(tester, 'breath_start');
     await settle(tester, 3000);
     expect(store.breathedToday, isFalse);
     await tapKey(tester, 'breath_finish_early');
@@ -135,6 +141,7 @@ void main() {
     await tester.pumpWidget(app(store));
     await settle(tester);
     await tapKey(tester, 'today_begin');
+    await tapKey(tester, 'breath_start');
     await settle(tester, 3000);
     await tapKey(tester, 'breath_pause');
     // The step strip under the page can push the guide's buttons below a
@@ -166,6 +173,7 @@ void main() {
     await tester.pumpWidget(app(store));
     await settle(tester);
     await tapKey(tester, 'today_begin');
+    await tapKey(tester, 'breath_start');
     await settle(tester, 3000);
 
     await tester.tap(find.byKey(const Key('exercise_info')));

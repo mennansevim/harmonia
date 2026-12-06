@@ -163,6 +163,9 @@ class _HomeShellState extends State<HomeShell> {
       tr('Gelişim', 'Progress'),
       StatsTab(onStart: () => setState(() => _tab = 'tab_1')),
     ),
+    // A tab like the others (usability review 2026-12-06): the bar stays
+    // and there is no back arrow to a place the learner never left.
+    ShellTab('tab_3', Ic.user, tr('Profil', 'Profile'), const SettingsTab()),
   ];
 
   @override
@@ -529,7 +532,7 @@ class _NavBar extends StatelessWidget {
   final ValueChanged<int> onTap;
 
   /// Opens today's next step (voice mode only); null hides the button and
-  /// the Profile slot.
+  /// its centre slot.
   final VoidCallback? onPlay;
 
   static const _height = 62.0;
@@ -595,17 +598,6 @@ class _NavBar extends StatelessWidget {
     onTap: () => onTap(i),
   );
 
-  Widget _profile(BuildContext context) => _slot(
-    context,
-    key: const Key('nav_profile'),
-    icon: Ic.user,
-    label: tr('Profil', 'Profile'),
-    on: false,
-    onTap: () => Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen())),
-  );
-
   Widget _playButton(BuildContext context) => Semantics(
     button: true,
     label: tr('Hemen çalış', 'Practise now'),
@@ -642,12 +634,9 @@ class _NavBar extends StatelessWidget {
     final bottom = MediaQuery.paddingOf(context).bottom;
     final inset = bottom > 4 ? bottom : 4.0;
     final play = onPlay != null;
-    // Side slots: the tabs, plus Profile when the play button shows, split
+    // Side slots: the tabs (Profile is one of them in voice mode), split
     // evenly around a centre slot that the raised button stands over.
-    final side = [
-      for (var i = 0; i < items.length; i++) _tab(context, i),
-      if (play) _profile(context),
-    ];
+    final side = [for (var i = 0; i < items.length; i++) _tab(context, i)];
     final half = side.length ~/ 2;
     // The raised button needs its whole circle inside this box to take
     // taps, so the box is taller than the bar by [_rise] when it shows.
@@ -979,8 +968,8 @@ TodayStep _packageStep(TrainerStore store) {
     'Level ${cursor.level.number} · ${cursor.level.title}',
   );
   final coming = comingLevelTitle;
-  // Done today: the row says so and names the next step as next, never as
-  // if it had been done.
+  // Done today: the row says a round was done (not that it passed) and
+  // names the step that opens tomorrow, never as if it had been done.
   final doneToday = store.packageDoneToday;
   final over = cursor.finished || cursor.programmeDone;
   return TodayStep(
@@ -989,10 +978,7 @@ TodayStep _packageStep(TrainerStore store) {
     title: doneToday
         ? (over
               ? tr('Bugünkü tekrar tamam', "Today's review is done")
-              : tr(
-                  'Bugünkü paket çalışması tamam',
-                  'Today\'s package step is done',
-                ))
+              : tr('Bugünkü tur yapıldı', "Today's round is done"))
         : step == null
         ? coming
         : cursor.spaced != null
@@ -1007,8 +993,8 @@ TodayStep _packageStep(TrainerStore store) {
                       )
                     : coming)
               : tr(
-                  'Sıradaki: ${step.title} · $level',
-                  'Next: ${step.title} · $level',
+                  'Yarın: ${step.title} · $level',
+                  'Tomorrow: ${step.title} · $level',
                 ))
         : step == null
         ? tr('Önceki çalışmalara dön', 'Back to earlier steps')
@@ -1316,43 +1302,33 @@ class _TodayBoard extends StatelessWidget {
         const SizedBox(height: 10),
         _StepTiles(steps: steps, done: done, current: current, onOpen: open),
         const SizedBox(height: 12),
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: _SmallTile(
-                  key: const Key('today_streak'),
-                  label: tr('Seri', 'Streak'),
-                  icon: Ic.flame,
-                  fill: TC.warnSoft,
-                  ink: TC.amber,
-                  arc: true,
-                  // A week fills the ring; no streak leaves it empty.
-                  gauge: store.streak > 0
-                      ? math.min(store.streak, 7) / 7
-                      : null,
-                  heading: tr('Seri', 'Streak'),
-                  caption: store.streak > 0
-                      ? tr('${store.streak} gün', '${store.streak} days')
-                      : tr('Bugün başlat', 'Start today'),
-                  detail: store.streak > 0
-                      ? tr('Seri takvimini aç', 'Open the streak calendar')
-                      : tr(
-                          'İlk adımla seri açılır',
-                          'The first step starts it',
-                        ),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const StreakScreen(),
-                    ),
-                  ),
-                ),
+        // Side by side; with large text stacked, so the headings keep
+        // their words whole (usability review 2026-12-06).
+        Builder(
+          builder: (context) {
+            final streak = _SmallTile(
+              key: const Key('today_streak'),
+              label: tr('Seri', 'Streak'),
+              icon: Ic.flame,
+              fill: TC.warnSoft,
+              ink: TC.amber,
+              arc: true,
+              // A week fills the ring; no streak leaves it empty.
+              gauge: store.streak > 0 ? math.min(store.streak, 7) / 7 : null,
+              heading: tr('Seri', 'Streak'),
+              caption: store.streak > 0
+                  ? tr('${store.streak} gün', '${store.streak} days')
+                  : tr('Bugün başlat', 'Start today'),
+              detail: store.streak > 0
+                  ? tr('Seri takvimini aç', 'Open the streak calendar')
+                  : tr('İlk adımla seri açılır', 'The first step starts it'),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const StreakScreen()),
               ),
-              if (onSeeAll != null) ...[
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _SmallTile(
+            );
+            final seeAll = onSeeAll == null
+                ? null
+                : _SmallTile(
                     key: const Key('today_see_all'),
                     label: tr('Hızlı pratik', 'Quick practice'),
                     icon: Ic.layoutGrid,
@@ -1365,11 +1341,29 @@ class _TodayBoard extends StatelessWidget {
                     ),
                     detail: tr('Hızlı pratik', 'Quick practice'),
                     onTap: onSeeAll!,
-                  ),
-                ),
-              ],
-            ],
-          ),
+                  );
+            if (MediaQuery.textScalerOf(context).scale(10) > 13) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  streak,
+                  if (seeAll != null) ...[const SizedBox(height: 12), seeAll],
+                ],
+              );
+            }
+            return IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: streak),
+                  if (seeAll != null) ...[
+                    const SizedBox(width: 12),
+                    Expanded(child: seeAll),
+                  ],
+                ],
+              ),
+            );
+          },
         ),
         const SizedBox(height: 12),
         // Something new every day, the programme finished or not.
@@ -1742,9 +1736,11 @@ class _StepTile extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // Two lines, so large text wraps instead of cutting
+                      // the step's name (usability review 2026-12-06).
                       Text(
                         step.title,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: done ? TC.heroMuted : TC.ink,
@@ -1756,7 +1752,7 @@ class _StepTile extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         step.subtitle,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: TC.heroMuted,

@@ -1094,13 +1094,13 @@ void main() {
       await tapKey(tester, 'today_begin');
       expect(find.byType(ListenChoiceScreen), findsOneWidget);
       expect(
-        find.text('İkinci ses inceldi mi, kalınlaştı mı?'),
+        find.text('İkinci nota daha tiz mi, daha pes mi?'),
         findsOneWidget,
       );
       // Teach, then ask: unscored examples come first.
       expect(find.byKey(const Key('listen_examples')), findsOneWidget);
-      expect(find.text('İnceldi'), findsOneWidget);
-      expect(find.text('Kalınlaştı'), findsOneWidget);
+      expect(find.text('Daha tiz'), findsOneWidget);
+      expect(find.text('Daha pes'), findsOneWidget);
 
       // Leaving half way records nothing.
       await tapKey(tester, 'listen_play', settleMs: 200);
@@ -1138,7 +1138,10 @@ void main() {
       expect(find.byKey(const Key('pkg_hero')), findsOneWidget);
       expect(find.text('Daha yakın iki ses'), findsOneWidget);
       expect(find.text('Devam et'), findsOneWidget);
-      expect(find.text('Bu seviyedeki 6 çalışmayı gör'), findsOneWidget);
+      expect(
+        find.text('Bu seviyedeki 5 çalışmayı ve kontrolü gör'),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('pkg_next_level')), findsOneWidget);
       // The catalog is behind "Serbest pratik".
       expect(find.byKey(const Key('lib_categories')), findsNothing);
@@ -1160,11 +1163,11 @@ void main() {
       await tapKey(tester, 'tab_0');
       expect(store.packageDoneToday, isTrue);
       expect(find.text('Bugünlük tamam'), findsOneWidget);
-      // The ticked row says what is true: today's step is done; the next
-      // one is named as next, not as done.
-      expect(find.text('Bugünkü paket çalışması tamam'), findsOneWidget);
+      // The ticked row says what is true: a round was done today (not that
+      // it passed); the step that opens tomorrow is named, not as done.
+      expect(find.text('Bugünkü tur yapıldı'), findsOneWidget);
       expect(
-        find.text('Sıradaki: Daha yakın iki ses · Seviye 1 · Yön ve vuruş'),
+        find.text('Yarın: Daha yakın iki ses · Seviye 1 · Yön ve vuruş'),
         findsOneWidget,
       );
       expect(find.text('Daha yakın iki ses'), findsNothing);

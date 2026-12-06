@@ -250,15 +250,23 @@ class SettingsTab extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            // The learner's own name, as Today greets
+                            // them; the app name only when none was given.
                             Text(
-                              store.part == null
-                                  ? 'Vocalart'
-                                  : tr(
-                                      'Çalışma aralığı: ${store.part!.title}',
-                                      'Practice range: ${store.part!.title}',
-                                    ),
+                              store.username.trim().isEmpty
+                                  ? tr('Profilin', 'Your profile')
+                                  : store.username.trim(),
+                              key: const Key('profile_name'),
                               style: TT.title,
                             ),
+                            if (store.part != null)
+                              Text(
+                                tr(
+                                  'Çalışma aralığı: ${store.part!.title}',
+                                  'Practice range: ${store.part!.title}',
+                                ),
+                                style: TT.small,
+                              ),
                             Text(
                               tr(
                                 'İlerlemen yalnız bu cihazda saklanıyor',

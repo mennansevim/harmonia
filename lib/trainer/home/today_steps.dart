@@ -47,10 +47,26 @@ class TodayStep {
 /// "skip" / "next" button.
 const todayNext = #todayNext;
 
+/// What a step page popped with when the learner chose "Şimdilik bitir":
+/// the walk ends here, even when the step got done.
+const todayStop = #todayStop;
+
+/// "Şimdilik bitir" on a step page: inside today's walk it leaves the step
+/// and ends the walk; outside it, it just closes the page as done.
+void stopForNow(BuildContext context) {
+  final frame = TodayStepFrame.maybeOf(context);
+  if (frame != null) {
+    frame.stopWalk();
+  } else {
+    Navigator.of(context).pop(true);
+  }
+}
+
 /// Walks [steps] in order from the first one not done today. Each step page
 /// carries a strip with "skip" (or "next" once done), so the learner can
 /// move between exercises. Leaving a step any other way (back, close) ends
-/// the walk unless the step got done meanwhile or said "go on" (true).
+/// the walk unless the step got done meanwhile or said "go on" (true);
+/// "Şimdilik bitir" ([todayStop]) always ends it.
 ///
 /// [from] starts the walk at a step the learner tapped; earlier steps are
 /// left as they are.
@@ -87,6 +103,7 @@ Future<void> walkToday(
       if (second != null) result = await open(second);
     }
     if (!nav.mounted) return;
+    if (result == todayStop) return;
     final goOn = result == todayNext || result == true || step.isDone();
     if (!goOn) return;
   }
@@ -123,6 +140,9 @@ class TodayStepFrame extends StatefulWidget {
 class TodayStepFrameState extends State<TodayStepFrame> {
   late Widget _child = widget.child;
   int _generation = 0;
+
+  /// Leaves this step and ends today's walk.
+  void stopWalk() => Navigator.of(context).pop(todayStop);
 
   /// Replaces the page in place (a fresh state), keeping the walk going.
   void swap(Widget page) => setState(() {

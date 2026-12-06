@@ -455,7 +455,7 @@ LearningPackage _musicIntro(int first) {
               'Find the direction of two tones',
             ),
             subtitle: tr(
-              'İkinci ses inceldi mi, kalınlaştı mı? Aralarında bir tam ses var.',
+              'İkinci nota daha tiz mi, daha pes mi? Aralarında bir tam ses var.',
               'Did the second tone get higher or lower? A whole tone apart.',
             ),
             task: const PackageTask(p, 'draft-perc-highlow-200'),
@@ -621,7 +621,7 @@ LearningPackage _stepsLeaps(int first) {
           PackageStep.practice(
             id: 'steps-leaps.l1.s1',
             title: tr(
-              'Isınma: inceldi mi, kalınlaştı mı?',
+              'Isınma: daha tiz mi, daha pes mi?',
               'Warm-up: higher or lower?',
             ),
             subtitle: tr(

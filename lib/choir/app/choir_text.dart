@@ -1101,6 +1101,9 @@ class CT {
     'If your conductor gave you an invite code, join with it. If you conduct, set up your choir and invite the singers.',
   );
   String get haveInvite => _('Davet kodum var', 'I have an invite code');
+
+  /// The empty tab's button: it opens a file picker, so it names the file.
+  String get openInviteFile => _('Davet dosyasını aç', 'Open the invite file');
   String get setUpChoir => _('Koro kur', 'Set up a choir');
   String get openFromFile => _('Dosyadan aç', 'Open from a file');
   String get choirEar => _('Koro kulağı', 'Choir ear');

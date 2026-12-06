@@ -109,6 +109,14 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     if (adding && goal == PracticeGoal.choir && !store.inChoir) {
       _setChoir(store, true);
     }
+    // "Müziğe yeni başlıyorum" already says where the learner is: the
+    // level step opens with "Yeni başlıyorum" chosen, so it is not asked
+    // twice; it can still be changed there (usability review 2026-12-06).
+    if (adding &&
+        goal == PracticeGoal.beginner &&
+        store.answers['level'] == null) {
+      store.answers['level'] = ExperienceLevel.beginner.id;
+    }
     store.save();
     setState(() {});
   }
@@ -1052,6 +1060,9 @@ class _GoalStep extends StatelessWidget {
                             ],
                           ),
                         ),
+                        // A gap, so the "Ana" badge never touches the
+                        // goal's description (usability review 2026-12-06).
+                        const SizedBox(width: 8),
                         AnimatedSwitcher(
                           duration: ResoniaMotion.quick,
                           transitionBuilder: (child, anim) => ScaleTransition(
