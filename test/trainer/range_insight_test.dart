@@ -38,7 +38,10 @@ void main() {
       expect(all, isNot(contains('%')));
       expect(all, isNot(contains('türkiye')));
       expect(all, isNot(contains('altında')));
-      expect(i.octaveLine, contains((s / 12).toStringAsFixed(1)));
+      expect(
+        i.octaveLine,
+        contains((s / 12).toStringAsFixed(1).replaceAll('.', ',')),
+      );
       expect(i.growthLine, contains('tahminen'));
     }
     // The narrowest band leads with a real strength, not a comparison.
@@ -49,7 +52,7 @@ void main() {
     // 16 semitones + 3–5 → 1.6–1.8 octaves.
     expect(
       RangeInsight(semitones: 16, matchedNotes: 9).growthLine,
-      contains('+3–5 yarım ses kazanabilirsin: yaklaşık 1.6–1.8 oktav'),
+      contains('+3–5 yarım ses kazanabilirsin: yaklaşık 1,6–1,8 oktav'),
     );
   });
 }

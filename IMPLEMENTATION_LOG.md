@@ -1,5 +1,153 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-06 — Ses kasları "Halka", ses aralığı sonucu "Hikâye" kartları, aralık puanı, "yaa"
+
+- Kullanıcı seçimi (5 HTML maketten B ve E; `design-exports/ses-kaslari-5-tasarim-2026-12-06/`):
+  Ses kasları kartı kısaltıldı. Kas başına bir sayfa (halka + en fazla üç
+  sayı), sonraki sayfa kenardan görünür; son sayfa tek "Genel yorum"
+  (`overallReading`, sabit kural, en fazla üç cümle, AI çağrısı yok).
+  Kas başına "Kısa yorum", sekmeler, oklar ve özet ızgarası kaldırıldı.
+  Veri yetersizse "Yeterli veri yok" + kaç cevap/tur kaldığı; sıfır yok.
+- Ses aralığı sonucu kısaltıldı: küçük maskot, 210 px kadran, ardından
+  sağa kaydırılan mavi "Hikâye" kartı (Aralık puanı → Sıralama → Yorum →
+  Çalışma aralığı). Klavye ve ses grupları "Ayrıntılar" altına alındı;
+  uzun eşleme/genişlik dipnotları ve karşılaştırma paragrafı kaldırıldı.
+- Kullanıcı kararı (aralık puanı): kendi testlerin sıralaması artık
+  `rangePoints` = yarısı genişlik (36 yarım ses = tam), yarısı eşleme
+  puanı. Saklanmaz, kayıtlı genişlik + eşlemeden türetilir; RANGE-04
+  eşleme puanı ve model sürümü değişmedi. Koro tablosu (başka kişiler)
+  K4 kararıyla yalnız eşleme puanına göre kalır.
+- Kadın/erkek ayrı kullanıcı sıralaması YAPILMADI: uygulama cinsiyet
+  sormuyor, herkese açık aralık tablosu yok ve 24 Kasım kararı yüzdelik /
+  Türkiye-dünya iddiasını yasaklıyor. Genişlik cinsiyete pek bağlı değil
+  (yalnız aralığın konumu bağlı), bu yüzden puan cinsiyetsiz. Gerçek
+  kullanıcı sıralaması sunucu tablosu + isteğe bağlı profil alanı +
+  gizlilik metni + canlıya alma onayı ister.
+- Kullanıcı isteği: aralık testi ve mikrofon kontrolündeki "aa/aaa"
+  yönergeleri "yaa" (EN "yah") oldu. Ölçüm/tolerans değişmedi; ünsüz
+  girişin algılamaya etkisi gerçek cihazda denenmedi.
+- Sınırlar: yalnız birim/widget testleri ve simülatör görüntüsü; gerçek
+  cihaz ve kullanıcı testi yok. Commit yok.
+
+## 2026-12-06 — Egzersizler: kaydırılabilir seviyeler, yüzdeli çalışma listesi, ses kasları kutucukları
+
+- Kullanıcı kararı: Egzersizler'de tüm seviyeler sağa kaydırılarak görülür
+  (`pkg_levels_pager`; şimdiki seviye ilk açılır, kilitli seviyelerin
+  çalışmaları görünür ama açılmaz). "Bu seviyedeki N çalışmayı ve kontrolü
+  gör", "Serbest pratik" satırları ve "Sonraki: Seviye…" satırı kaldırıldı;
+  yerine seçili seviyenin çalışma listesi (`pkg_ex_<adım>`) geldi.
+- Çalışma yüzdesi deterministik ve iki gün kuralına bağlı (`stepPercent`):
+  bir temiz gün %50, ikinci temiz gün %100; kontrol geçilince %100; temiz
+  olmayan deneme %0 ("Denendi"). Seviye yüzdesi zorunlu adımlar + kontrolün
+  ortalaması (`levelPercent`). Rubrik/tolerans değişmedi.
+- Kullanıcı kararı: dinleme ekranındaki "Taslak içerik: sorular ve ölçüt
+  eğitimci onayı bekliyor." dipnotu kaldırıldı. İçerik hâlâ taslaktır;
+  eğitimci onayı kapısı açık değil, yalnız ekranda gösterilmiyor.
+- Ses kasları analizi (kullanıcı isteği): kart yatay kaydırılır (ayrıca
+  sekme çipleri ve ok düğmeleri): Özet → Kulak → Ritim → Hafıza → Ses.
+  Her sayfa: kaynak satırı, değer, grafik (Kulak 8 hafta; Ritim/Hafıza
+  ay/bu hafta/geçen hafta ya da basamaklar; Ses iki oktavlık kılavuzda
+  aralık), metrik satırları (cevap/tur sayısı, haftalık ve aylık değişim)
+  ve "Kısa yorum". Veri yetersizse sarı "Yeterli veri yok" kutusu ve
+  kaç cevap/tur kaldığı. Kısa yorum `axisReading` sabit kurallıdır; AI
+  çağrısı yok (mobilde API anahtarı yok, AGENTS). Not: günlük paket
+  tiz/pes soruları Kulak eksenine sayılmıyor; yorum bunu yanlış ima
+  etmeyecek şekilde ders yollarını adlandırır.
+- Erişilebilirlik: seviye kaydırıcısında kenardan görünen komşu kart
+  dokunma/semantik dışı (48 pt denetimi).
+- Ses kasları özet sayfası: boş halka/lif çizimi yerine 2×2 renkli kutucuk (Envato
+  English Learning / Routine Tracker küçük resimlerinden: renkli yüz, büyük
+  değer, ince çubuk). Değeri olmayan eksen "ölçülmedi" + hangi çalışmayla
+  açılacağını söyler; 10 cevap altı "4/10 cevap · ölçüme az kaldı" (puan
+  değil). Bileşik skor yok; mikrofon göstergesi sarı kalır.
+- Serbest pratik kataloğu (KoroHub freePractice) Bugün ve hafta planından
+  açılmaya devam ediyor; Egzersizler sekmesinden giriş yok.
+- Kontrol: format/analyze temiz; learning_package, skill_radar,
+  range_ladder testleri geçti; tam suite sonucu aşağıda. Simülatörde
+  (iPhone 17 Pro) kaydırma, kilitli seviye listesi ve Gelişim kartı
+  görüldü. Gerçek cihaz/kullanıcı testi yapılmadı.
+
+## 2026-12-06 — S8–S9 bağımsız cihaz testi hedefi
+
+- Özel debug giriş noktası yalnız açık `STARTER_TRIAD_DEVICE_QA`
+  bayrağıyla çalışır. Geçici uygulama dizinindeki K5 paketini S8/S9
+  seçilince doğrular; başarısız doğrulamada oynatıcı kurulmaz.
+- Normal rotaya, yayın varlıklarına ve ilerleme kaydına dokunulmadı.
+  Fiziksel kurulum, ses doğrulaması ve gerçek kayıt kabulü yapılmadı.
+- 14 hedefli test (sentetik WAV/taklit oynatıcı), Dart formatı, statik
+  analiz ve Git boşluk kontrolü geçti.
+
+## 2026-12-06 — S8–S9 bağımsız özel test ekranı
+
+- Dinleme, cevap ve sonuç akışı doğrulanmış özel oturuma bağlandı.
+  Arka plana geçiş sesi durdurur; geç tamamlanma cevabı açmaz.
+  Ekrandan çıkış oynatıcıyı kapatır. Uygulama rotası ve ilerleme yok.
+- 13 hedefli test, Dart formatı, Flutter statik analizi ve Git boşluk
+  kontrolü geçti. Ekran testi sentetik WAV ve taklit oynatıcı kullandı.
+
+## 2026-12-06 — S8–S9 özel test oynatma ve cevap oturumu
+
+- Açık eylemle ilgili WAV çalar; oynatıcı tamamlanmadan cevap alınmaz.
+  Çift dokunma, geç tamamlanma ve kesinti cevap hakkı vermez. Durdurma
+  başarısızsa temizleme yeniden başarılı olana kadar yeni ses açılmaz.
+- Her soruya tek cevap; puan yalnız tamamlanan pratik turunda. Mikrofon,
+  uygulama rotası, ilerleme kaydı ve gerçek cihaz doğrulaması yok.
+- 12 hedefli test, Dart formatı, Flutter statik analizi ve Git boşluk
+  kontrolü geçti. WAV dosyaları sentetik, oynatıcı taklitliydi.
+
+## 2026-12-05 — S8–S9 özel testte soru ve WAV eşleştirmesi
+
+- Özel QA adaptörü tüm K5 paketini doğrulamadan tur kuramaz. Her soru
+  ilgili dosyanın değiştirilemeyen iç kopyasından bir kopya alır;
+  eksik dosya veya geçersiz sıra başka bir sesle doldurulmaz.
+- Uygulamaya, oynatıcıya veya ilerlemeye bağlanmadı. Gerçek kayıtlar,
+  kullanım/dağıtım izni ve eğitimci dinleme onayı bekleniyor.
+- 30 hedefli test, format, statik analiz ve Git boşluk kontrolü geçti.
+  Dosya eşleme ve bütünlük testleri sentetik WAV ile yapıldı.
+
+## 2026-12-05 — S8–S9 incelenmemiş kayıt teslim envanteri
+
+- `--inventory` beklenen 16 yolu özel kökten okur. Eksik veya geçersiz
+  dosya, gözlenen WAV başlığı/hash ve tekrar eden içerik ayrı raporlanır.
+- Yol ve dosya boyutu denetimi için aynı sınırlı okuyucu kullanılır; araç
+  ham ses döndürmez, hak/etiket onayı üretmez ve uygulamayı açmaz.
+- 28 hedefli test, Dart formatı, Flutter statik analizi ve Git boşluk
+  kontrolü geçti. Yer tutucu kökte 16/16 dosya eksik; incelenmiş gerçek
+  kayıt yok. WAV testleri sentetikti.
+
+## 2026-12-05 — S8–S9 kayıtlı akor alıştırması tur çekirdeği
+
+- Tam K5 metadatası gerekir. S8 dört majör + dört minör (7/8);
+  S9 dört kaliteyi 2+2+1+1 dağıtır (5/6); fazladan sorulan kaliteler
+  tohumla değişir. Tek turda aynı kayıt kullanılmaz.
+- Eksik yanıt puan üretmez; bu yalnız pratik hesabı, seviye kontrolü
+  veya ilerleme yazımı değil. Uygulama bağlantısı, gerçek kayıtlar,
+  kullanım/dağıtım izni ve eğitimci dinlemesi açık.
+- 15 hedefli test, Dart formatı, Flutter statik analizi ve Git boşluk
+  kontrolü geçti. Tur testlerinin metadatası sentetikti.
+
+## 2026-12-05 — S8–S9 üç ses kayıt paketi ön kontrolü
+
+- K5 listesindeki 16 kök konumun dosya yolu ve MIDI hedefi ayrı plan
+  olarak kodlandı. Yerel araç manifest kapsamını, 48 kHz mono formatı,
+  dosya bütünlüğünü ve mevcut hak/etiket referansı biçimini denetler.
+- Üç sesli hazırlık paketi tam 2/3/4 ses bankası olarak yüklenemez.
+  Uygulamaya kayıt eklenmedi; gerçek dosya, kullanım/dağıtım izni,
+  dinleme ve eğitimci incelemesi açık.
+- 33 hedefli test, Dart formatı, Flutter statik analizi ve Git boşluk
+  kontrolü geçti. Yer tutucu dizine karşı CLI `missingManifest` döndürdü.
+  Test WAV'ları müzik kaydı değil, geçici sentetik başlık/hash örnekleri.
+
+## 2026-12-05 — Tekrar kartı pilotu grup analizi
+
+- Çevrimdışı `--cohort` en çok 64 açıkça verilen JSON dosyasını okur,
+  yinelenen katılımcı kodunda durur ve rapora kod ya da dosya adı yazmaz.
+- Yedinci gün doğruluğunda kart ve katılımcı ağırlıklı paydalar ayrıdır.
+  Eksik pencereler, uygun ama yanıtsız kartlar ve kısmi gün tekrarları
+  ayrıca gösterilir. 28 günün dolması kullanım veya kabul kanıtı değildir.
+- 14 hedefli sentetik test, Dart formatı, Flutter statik analizi ve
+  Git boşluk kontrolü geçti. Gerçek katılımcı verisi okunmadı.
+
 ## 2026-12-05 · Kalıcı tekrar ve seviye yıldızları
 
 - Önce simülasyon (geçici klasörde, repoda değil). 4 profil × 300 sentetik
@@ -143,6 +291,17 @@
   kararıyla (2026-12-04, "bağla") "XP = bugünkü XP" oldu.
 - 4 yeni test (`learning_package_test.dart`); quality_check 2563 geçti.
 
+## 2026-12-04 — Tekrar kartı pilotu kesintili silme
+
+- Geri çekme önce kimliksiz işaret yazar, en son işareti siler. İşaret
+  varken eski günlük hâlâ diskte olsa bile toplama, dışa aktarma ve
+  yeniden katılım engellenir; Ayarlar'da silme yeniden denenebilir.
+- İşaret yazıldıktan sonraki hatayı test geçici dizinde taklit eder.
+  Bir iPhone algılandı, Android cihaz listesi boştu. Veri taşıyan
+  kurulumun üzerine yükleme veya yedekten geri yükleme yapılmadı.
+- 22 hedefli test, Dart formatı, Flutter statik analizi ve Git boşluk
+  kontrolü geçti.
+
 ## 2026-12-04 · Seviye 16–17: süre sayacı ve karma tur
 
 - `ListenChoiceRound.answerTime` (null = süresiz) ve `toResult(timedOut:)`.
@@ -166,6 +325,17 @@
   `test/application/listen_choice_timer_test.dart`, paket testleri 17
   seviyeye. `dart tool/quality_check.dart`: 2557 geçti, 10 atlandı.
 - Sınır: 15 sn tasarım belgesinden; gerçek öğrenci/cihaz denemesi yok.
+
+## 2026-12-04 — Tekrar kartı pilotu izin ve yerel JSON ekranı
+
+- Mobil debug + `REVIEW_PILOT_DEVICE_QA=true` olmadan bağlantı kurulmaz.
+  Ayarlar ekranı ve olay kaydı aynı özel dizin adaptörünü kullanır.
+- Katılım, JSON gösterimi ve izni geri çekip silme ayrı ayrı onaylanır.
+  JSON yalnız ekranda seçilebilir; uygulama otomatik kopyalama, dosya
+  yazma veya gönderme yapmaz. Süresi dolmuş günlük gösterilebilir ama
+  yeni olay kabul etmez. Gerçek cihaz ve katılımcı verisi kullanılmadı.
+- 29 hedefli test, Dart formatı, Flutter statik analizi ve Git boşluk
+  kontrolü geçti.
 
 ## 2026-12-04 · Seviye 6–15 kodu ve K9 kontrol kapısı
 
@@ -228,6 +398,18 @@
 - `xcodebuild -exportArchive` (`destination=upload`) 11:51'de "Upload
   succeeded"; App Store Connect'te işleniyor.
 - Sınır: cihazda kurulup denenmedi; dış test incelemesi gönderilmedi.
+
+## 2026-12-04 — Tekrar kartı pilotu ilk ders sunumu
+
+- Yalnız yeni olarak işaretli ders öğesinin kullanıcı tarafından açıkça
+  başlatılan demosu, oynatıcı tamamlandığında ilk sunum adayıdır. Zaman
+  başlatmadan alınır; izin öncesi istek sonradan yazılmaz. Önceden
+  yanıtlanmış, yinelenen, kesilen ve sessiz önizleme olayları dışarıda.
+- İlk sunum ve sonraki tekrar aynı kart kodunu kullanır. Uygulama pilot
+  bağlantısını hâlâ varsayılan olarak oluşturmuyor; gerçek cihaz veya
+  katılımcı doğrulaması yok.
+- 30 hedefli test (oynatıcı taklitli), Dart formatı, Flutter statik
+  analizi ve Git boşluk kontrolü geçti.
 
 ## 2026-12-04 · İki gün kuralı, pekiştirme kontrolü, Seviye 4–5
 
@@ -10783,6 +10965,27 @@ ve fiziksel cihaz denemesi yok.
 - Çıktı `build/ios/ipa/Vocalart.ipa` (44,596,553 bayt), SHA-256 `bf4ec9ec076b208c6799d396ddc81a80cfa764d78616eb7901e2b8ce16b5bd90`. Önceki IPA `build/ios/ipa-1.0.46+46/`.
 - `verify_ios_ipa.py` passed (Apple Distribution, App Store profili 2027-09-25'e kadar, 24 privacy manifest); `codesign --verify --deep --strict` geçti.
 - Sınır: upload/TestFlight yapılmadı, fiziksel cihazda denenmedi.
+
+## 2026-12-05 — Marketing paketi (yalnız doküman)
+
+- `marketing/vocalart/` 00–13 + 99 + README ve `.agents/product-marketing.md` (v1) yazıldı; 00 ve 03 ayrı ASO oturumundan. Yayın sırası: TR + global aynı gün.
+- Kod, site, mağaza kaydı değişmedi; test/analyze çalıştırılmadı (kod değişikliği yok). Dış temas, yayın, commit yok.
+- Sınır: müşteri dili hipotez; cihaz doğruluğu, analitik sağlayıcı, kart link/QR açık kapılar olarak pakette işaretli.
+- Site: kullanıcı onayıyla `npx wrangler@3.90.0 pages deploy site --project-name vocalart --branch main --commit-dirty=true` (deployment `86ec034e`, Production). Yeni TR/EN landing (`index.html`, `en.html`, `icon.png`, `style.css`) vocalart.app'te tarayıcıda doğrulandı. Site dosyaları commit edilmedi.
+
+### 2026-12-05 — vocalart.app yeni tasarıma yaratıcı katman (yerel, yayında değil)
+- `site/index.html` + `site/landing.css`: başlıkta el çizimi dalga çizgisi, telefon arkasında nabız halkaları, maskottan yükselen notalar, Web Audio ile çalınabilir 8 tuşlu piyano şeridi, 3 turluk "Kulağını dene" mini oyunu (tiz/pes, majör/minör, aralık; hiçbir şey kaydedilmez), aralık kadranının dolma animasyonu, hero'da porte dokusu. Reduce Motion'da hareketler kapalı.
+- Tarayıcıda masaüstü + 375px kontrol edildi, oyun akışı uçtan uca oynandı, konsol hatası yok. Ses çıkışı kulakla denenmedi. Deploy edilmedi (ayrı onay gerekir).
+- Hero telefonu uygulamanın güncel "Bugün" ekranına (home_shell.dart, DESIGN-47) göre yeniden çizildi: "Sesin bugün çalışmaya hazır." başlığı, nefes maskotlu sıradaki çalışma kartı, "Bugün 3 adım" listesi, ortada play düğmeli alt çubuk. Metinler uygulamanın TR/EN dizeleri. Mobilde dış maskot ve notalar gizli. `site/img/nefes.png` (240px) eklendi.
+- Hero telefonundaki HTML taklit kaldırıldı; yerine uygulamanın gerçek Flutter render'ı kondu (`site/img/app/today_tr.jpg`, `today_en.jpg`, 780×1688). Üretici: `test/site/site_shots_test.dart` (`--dart-define=SITE_SHOTS=<klasör>` verilmezse yalnız ekranı açıp doğrular). Test saati sabit olduğu için ekranda "29 Ekim · Perşembe" yazar.
+- 2026-12-05: yeni tasarım kullanıcı onayıyla Cloudflare Pages'e yayınlandı (deployment `1e9dc98b`, branch main). vocalart.app, /en, /gizlilik, landing.css ve iki ekran görüntüsü 200 döndü; canlı sayfada konsol hatası yok. Commit yok.
+- 2026-12-05: site odak güncellemesi (yerel, yayında değil). Hero "Herkes için · müzik bilgisi gerekmez"; yeni "Dört odak" kartları (konservatuvara hazırlık, ses aralığı tespiti, nefes egzersizleri, sertifika programları), "Sadece müzisyenler için değil" şeridi, sitede denenebilir 4·2·6 nefes rehberi (#nefes; uygulamadaki taslak düzenle aynı, tıbbi tavsiye değil notu), seviyeli program bölümü (#program). Uygulamada sertifika özelliği yok; kullanıcı kararıyla "yakında" etiketi ve "resmi/akredite değil, kabul kararının yerine geçmez" notu konuldu. SSS'ye 2 soru eklendi; TR/EN başlık ve açıklama güncellendi. Masaüstü + 375px kontrol edildi, konsol temiz.
+- 2026-12-05: site ses demoları güçlendirildi (yerel, yayında değil). Ses motoru: 6 kısmi sesli, hafif detune'lu piyano benzeri ton + çekiç tıkı, üretilmiş oda yankısı, kompresör, iOS ses kilidi açma; "iPhone'da sessiz mod" ipucu. Piyano şeridi art arda iki tuşta aralığın adını ve yarım ses sayısını gösterir; masaüstünde A–K tuşlarıyla çalınır. Kulak oyunu: çalan notaları yakan mini klavye, yanıttan sonra seçeneklere dokunarak karşılaştırma, kusursuz turdan sonra açılan zorlaşan seviye (yakın aralıklar, daha çok aralık seçeneği), majör/minör açıklamasına "aydınlık/hüzünlü" ipucu. Aralık bölümündeki HTML kart yerine uygulamanın gerçek 9:16 paylaşım kartı (RangeResultShareSheet render'ı, `site/img/app/range_card_{tr,en}.png`, örnek değer La2–Mi4, 82/100) konuldu. `RangeDial` etiketlerine `fontFamily: 'Inter'` verildi (önce sistem fontuyla çiziliyordu; test render'ında kutucuk çıkıyordu). format + analyze + tam test (2628 geçti, 10 atlandı) temiz. Ses çıkışı kulakla dinlenmedi; seviye atlama yalnız kod okumasıyla doğrulandı.
+- 2026-12-05: odak + ses demoları + gerçek aralık kartı kullanıcı onayıyla yayında (deployment `2e70dd56`). Eski `landing.css` tarayıcıda 4 saat önbellekte kaldığı için yeni bölümler stilsiz görünüyordu; `landing.css?v=20261205c` ile sürümlendi. Sonraki CSS değişikliklerinde `v=` değeri artırılmalı. Canlı kontrol: sayfalar ve görseller 200, konsol temiz.
+- 2026-12-05: kulak oyunu kutusu sabit yuvalı grid'e alındı (soru, oynat, mini klavye, seçenekler, mesaj, düğme); yanıt/sonuç gelince yükseklik değişmiyor (ölçüm: 1280'de her adımda 615 px, 375'te 698 px). Seçeneklerdeki "Dinle" tooltip'i kaldırıldı, `button.btn` gri kenarlığı giderildi. Nefes rehberi yeniden tasarlandı: faz rengine göre dolan ilerleme halkası (al turkuaz, tut altın, ver mavi), katmanlı dönen küre, verirken dalgalar, 4·2·6 segment zaman çizgisi; requestAnimationFrame ile. CSS `?v=20261205d`. Yerel, yayında değil.
+- 2026-12-05: sabit oyun kutusu + yeni nefes animasyonu kullanıcı onayıyla yayında (deployment `d30f3d76`, CSS `v=20261205d`); canlıda nefes rehberi çalıştı, konsol temiz.
+- 2026-12-05: sitedeki nefes rehberi uygulamanın nefes ekranına uyarlandı: `ParticleBreathFlow` (lib/trainer/ui/breath_flow.dart) canvas portu (520 parlak nokta, breathAt sinüs yumuşatması, emaStep, yeşil→mavi, tutarken titreme, bekleme halinde yavaş sürüklenme), ortada büyük sayaç + fiil, "Al 4 · Tut 2 · Ver 6" faz çubukları, "Taslak, ölçüm yok / Mikrofon kapalı / 2 döngü" etiketleri, uygulamadaki güvenlik cümlesi, Başlat/Duraklat/Devam et. Ekran dışındayken çizim durur. CSS `v=20261205f`. Yerel, yayında değil.
+- 2026-12-05: nefes rehberi yayında (deployment ilk `f6872f9d`); canlıda kare hızı düşünce sayaç yavaşlıyordu, saat `performance.now()` duvar saatine bağlandı (duraklatma süresi düşülür) ve yeniden yayınlandı.
 
 ## 2026-12-06 — Son kullanıcı anlaşılırlık incelemesi (yalnız doküman)
 

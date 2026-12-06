@@ -39,6 +39,18 @@ const rangeTypicalLow = 12;
 const rangeTypicalHigh = 18;
 const rangeSingerAverage = 23;
 
+/// Range points (user decision 2026-12-06): the learner's own tests are
+/// ranked by how wide AND how clean the range was. Half is the width on the
+/// three-octave scale ([rangeScoreFullWidth] semitones = full), half is the
+/// match score, so a sloppy wide range cannot beat a clean one by width
+/// alone and a clean narrow one cannot top a clean wide one. Width barely
+/// depends on sex (only where the range sits does), so no gender split is
+/// needed. Not stored: always derived from the saved width and match score.
+/// Not a voice type, a skill grade or a comparison with other people.
+int rangePoints({required int semitones, required int matchScore}) =>
+    (math.min(1, semitones / rangeScoreFullWidth) * 50 + matchScore * 0.5)
+        .round();
+
 enum RangeBand {
   /// Under [rangeTypicalLow].
   narrow,

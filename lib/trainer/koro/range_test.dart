@@ -238,7 +238,7 @@ class _RangeTestScreenState extends State<RangeTestScreen>
 
   /// This run's score and its place among the learner's saved tests.
   RangeScore? _score;
-  int? _rank, _tests;
+  int? _tests;
   DateTime? _finishedAt;
   String? _failure;
   double _level = -60;
@@ -444,7 +444,6 @@ class _RangeTestScreenState extends State<RangeTestScreen>
           lowMidi: bounds.lowMidi,
           highMidi: bounds.highMidi,
         );
-        _rank = personalRank(score.points, store.rangeScores);
         _tests = store.rangeScores.length;
         final id = newKoroRoundId();
         unawaited(
@@ -470,7 +469,7 @@ class _RangeTestScreenState extends State<RangeTestScreen>
       _ladder = null;
       _last = null;
       _score = null;
-      _rank = _tests = null;
+      _tests = null;
     });
     unawaited(_comfort());
   }
@@ -526,8 +525,8 @@ class _RangeTestScreenState extends State<RangeTestScreen>
               : null,
           title: tr('Ses aralığını bul', 'Find your range'),
           body: tr(
-            'Başla\'ya basınca rahat bir "aa" söyle. Mikrofon gerekir.',
-            'After Start, sing an easy "aa". A microphone is needed.',
+            'Başla\'ya basınca rahat bir "yaa" söyle. Mikrofon gerekir.',
+            'After Start, sing an easy "yah". A microphone is needed.',
           ),
           footer: const _RangeIntroSteps(),
           button: tr('Başla', 'Start'),
@@ -560,8 +559,8 @@ class _RangeTestScreenState extends State<RangeTestScreen>
           ),
           title: tr('Dinliyorum…', 'Listening…'),
           body: tr(
-            'Konuşur gibi, zorlamadan bir "aa" söyle. Başlangıç notasını bundan seçeriz.',
-            'Sing an easy "aa", like speaking. We pick the starting note from it.',
+            'Konuşur gibi, zorlamadan bir "yaa" söyle. Başlangıç notasını bundan seçeriz.',
+            'Sing an easy "yah", like speaking. We pick the starting note from it.',
           ),
           footer: _LevelBar(db: _level),
         );
@@ -619,48 +618,45 @@ class _RangeTestScreenState extends State<RangeTestScreen>
         final store = TrainerScope.of(context).store;
         final low = bounds.lowMidi;
         final high = bounds.highMidi;
-        // Same shape as the lesson result: centred header, one hero with the
-        // result, supporting cards, the actions pinned under the scroll.
+        // Short: a compact header and the dial, then the results grouped
+        // as story cards the learner swipes (design E "Hikâye", 2026-12-06);
+        // the keyboard and voice parts stay one tap away.
+        final eligible =
+            _score != null && RangeScore.isProgressEligible(_ladder!);
         return Column(
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(18, 24, 18, 16),
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
                 children: [
                   if (mascotEnabled(context)) ...[
                     const Center(
                       child: PopIn(
                         child: MascotView(
                           MascotState.celebrate,
-                          size: 92,
+                          size: 64,
                           playClip: true,
                         ),
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                   ],
-                  Text(
-                    tr('SES ARALIĞI', 'VOCAL RANGE'),
-                    textAlign: TextAlign.center,
-                    style: TT.caps.copyWith(color: TC.koro),
-                  ),
-                  const SizedBox(height: 6),
                   Text(
                     tr('Test tamamlandı', 'Test complete'),
                     textAlign: TextAlign.center,
                     style: TT.h2,
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 12),
                   HeroCard(
                     ring: false,
-                    padding: const EdgeInsets.fromLTRB(20, 26, 20, 22),
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
                     child: Column(
                       children: [
                         RangeDial(
                           low: low,
                           high: high,
                           notation: notation,
-                          size: 260,
+                          size: 210,
                           dark: true,
                           center: Column(
                             mainAxisSize: MainAxisSize.min,
@@ -669,7 +665,7 @@ class _RangeTestScreenState extends State<RangeTestScreen>
                                 '${name(low)} – ${name(high)}',
                                 key: const Key('range_result'),
                                 textAlign: TextAlign.center,
-                                style: TT.h2.copyWith(color: TC.onHero),
+                                style: TT.h3.copyWith(color: TC.onHero),
                               ),
                               if (store.part case final part?)
                                 Text(
@@ -683,30 +679,51 @@ class _RangeTestScreenState extends State<RangeTestScreen>
                             ],
                           ),
                         ),
-                        const SizedBox(height: 8),
                         Text(
                           tr(
-                            '${bounds.semitones} yarım ses · yaklaşık ${bounds.octaves.toStringAsFixed(1)} oktav · ${_ladder!.reached.length} nota tutturuldu',
-                            '${bounds.semitones} semitones · about ${bounds.octaves.toStringAsFixed(1)} octaves · ${_ladder!.reached.length} notes matched',
+                            '${bounds.semitones} yarım ses · ${_octaves(bounds.semitones)} oktav',
+                            '${bounds.semitones} semitones · ${_octaves(bounds.semitones)} octaves',
                           ),
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: TC.heroMuted, fontSize: 12.5),
+                          style: TextStyle(color: TC.heroMuted, fontSize: 13),
                         ),
                       ],
                     ),
                   ),
-                  // RANGE-INSIGHT: encouraging reference words, only for a
-                  // valid learner-microphone result (never mock/unverified).
-                  if (_score != null &&
-                      RangeScore.isProgressEligible(_ladder!)) ...[
-                    const SizedBox(height: 10),
-                    _InsightCard(
-                      insight: RangeInsight(
-                        semitones: bounds.semitones,
-                        matchedNotes: _ladder!.reached.length,
+                  const SizedBox(height: 12),
+                  _ResultStories(
+                    pages: [
+                      if (_score case final score?) _PointsPage(score: score),
+                      if (_score != null)
+                        _tests == null
+                            ? _StoryText(
+                                key: const Key('range_leader_unsaved'),
+                                title: tr('Sıralama', 'Ranking'),
+                                body: tr(
+                                  'Bu deneme kaydedilmedi; sıralamaya girmez.',
+                                  'This attempt was not saved; it is not ranked.',
+                                ),
+                              )
+                            : const RangeRankStory(),
+                      if (eligible)
+                        _InsightPage(
+                          insight: RangeInsight(
+                            semitones: bounds.semitones,
+                            matchedNotes: _ladder!.reached.length,
+                          ),
+                        ),
+                      _StoryText(
+                        key: const Key('range_practice_part'),
+                        title: tr('Çalışma aralığın', 'Practice range'),
+                        headline:
+                            store.part?.title ?? tr('Belirsiz', 'Unclear'),
+                        body: tr(
+                          'Dersler bu aralıkta çalar; Ayarlar\'dan değiştirebilirsin. Ses tipi kararı değildir.',
+                          'Lessons play in this range; change it in Settings. Not a voice type.',
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                   if (_score case final score?) ...[
                     const SizedBox(height: 10),
                     SoftButton(
@@ -732,11 +749,6 @@ class _RangeTestScreenState extends State<RangeTestScreen>
                         );
                       },
                     ),
-                  ],
-                  if (_score case final score?) ...[
-                    _ScoreCard(score: score, rank: _rank, tests: _tests),
-                    RangeLeaderboardCard(savedThisRun: _tests != null),
-                    const SizedBox(height: 10),
                     if (ChoirScope.maybeOf(context) != null &&
                         (widget.measuredByMicrophone ??
                             _probe is MicRangeProbe))
@@ -748,52 +760,8 @@ class _RangeTestScreenState extends State<RangeTestScreen>
                         measuredAt: _finishedAt ?? store.now,
                       ),
                   ],
-                  AppCard(
-                    radius: 18,
-                    padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
-                    child: KeyboardMap(
-                      low: (low - 3).clamp(rangeLadderNotes.first, low),
-                      high: (high + 3).clamp(high, rangeLadderNotes.last),
-                      reached: _ladder!.reached.toSet(),
-                      notation: notation,
-                      bracket: true,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  const SizedBox(height: 10),
-                  Container(
-                    key: const Key('range_practice_part'),
-                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                    decoration: BoxDecoration(
-                      color: TC.primarySoft,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          tr('ÇALIŞMA ARALIĞI', 'PRACTICE RANGE'),
-                          style: TT.caps.copyWith(fontSize: 10),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          store.part?.title ?? tr('Belirsiz', 'Unclear'),
-                          style: TT.title.copyWith(color: TC.primary),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          tr(
-                            'Dersler bu aralıkta çalar; Ayarlar\'dan değiştirebilirsin. Bu bir ses tipi kararı değildir: ses rengi, geçiş bölgeleri ve rahat tessitura ölçülmedi.',
-                            'Lessons play in this range; you can change it in Settings. This is not a voice type: timbre, passaggi and comfortable tessitura were not measured.',
-                          ),
-                          style: TT.small,
-                        ),
-                      ],
-                    ),
-                  ),
                   const SizedBox(height: 4),
-                  // The voice-part comparison is reference material, one tap
-                  // away instead of a second chart on the page.
+                  // Keyboard and voice parts: reference, one tap away.
                   Theme(
                     data: Theme.of(
                       context,
@@ -802,14 +770,16 @@ class _RangeTestScreenState extends State<RangeTestScreen>
                       key: const Key('range_parts'),
                       tilePadding: const EdgeInsets.symmetric(horizontal: 4),
                       childrenPadding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-                      title: Text(
-                        tr(
-                          'SES GRUPLARIYLA KARŞILAŞTIR',
-                          'COMPARE WITH VOICE PARTS',
-                        ),
-                        style: TT.caps,
-                      ),
+                      title: Text(tr('Ayrıntılar', 'Details'), style: TT.title),
                       children: [
+                        KeyboardMap(
+                          low: (low - 3).clamp(rangeLadderNotes.first, low),
+                          high: (high + 3).clamp(high, rangeLadderNotes.last),
+                          reached: _ladder!.reached.toSet(),
+                          notation: notation,
+                          bracket: true,
+                        ),
+                        const SizedBox(height: 12),
                         _RangeChart(low: low, high: high, notation: notation),
                       ],
                     ),
@@ -839,241 +809,432 @@ class _RangeTestScreenState extends State<RangeTestScreen>
   }
 }
 
-/// RANGE-04: how precisely the reached notes were matched (the range itself
-/// is shown above and is not scored), the place among the learner's own
-/// earlier tests and the published reference band; the calculation is one
-/// tap away.
-class _InsightCard extends StatelessWidget {
-  const _InsightCard({required this.insight});
+String _pct(double v) => '${v.round()}';
+
+String _octaves(int semitones) =>
+    (semitones / 12).toStringAsFixed(1).replaceAll('.', tr(',', '.'));
+
+/// The result as story cards: segments on top, swipe or tap the right half
+/// to go on. Every page is built (no lazy pages), so each stays findable.
+class _ResultStories extends StatefulWidget {
+  const _ResultStories({required this.pages});
+  final List<Widget> pages;
+
+  @override
+  State<_ResultStories> createState() => _ResultStoriesState();
+}
+
+class _ResultStoriesState extends State<_ResultStories> {
+  final _scroll = ScrollController();
+  int _page = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(() {
+      final w = _scroll.position.viewportDimension;
+      if (w <= 0) return;
+      final p = (_scroll.offset / w).round().clamp(0, widget.pages.length - 1);
+      if (p != _page) setState(() => _page = p);
+    });
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _go(int p, double width) {
+    final to = p.clamp(0, widget.pages.length - 1) * width;
+    if (ResoniaMotion.reduced(context)) {
+      _scroll.jumpTo(to);
+    } else {
+      _scroll.animateTo(
+        to,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = widget.pages.length;
+    final on = TC.contrastOn(TC.primary);
+    return Container(
+      key: const Key('range_stories'),
+      padding: const EdgeInsets.fromLTRB(0, 12, 0, 10),
+      decoration: BoxDecoration(
+        color: TC.primary,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(color: TC.primaryDeep, offset: const Offset(0, 3)),
+        ],
+      ),
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final w = c.maxWidth;
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: ExcludeSemantics(
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < n; i++) ...[
+                        if (i > 0) const SizedBox(width: 4),
+                        Expanded(
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            height: 3,
+                            decoration: BoxDecoration(
+                              color: on.withValues(alpha: i <= _page ? 1 : .3),
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTapUp: (d) =>
+                    _go(d.localPosition.dx > w / 2 ? _page + 1 : _page - 1, w),
+                child: SingleChildScrollView(
+                  controller: _scroll,
+                  scrollDirection: Axis.horizontal,
+                  physics: const PageScrollPhysics(),
+                  child: IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < n; i++)
+                          SizedBox(
+                            width: w,
+                            child: ExcludeSemantics(
+                              excluding: i != _page,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                ),
+                                child: DefaultTextStyle.merge(
+                                  style: TextStyle(color: on),
+                                  child: widget.pages[i],
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        tr('${_page + 1} / $n', '${_page + 1} / $n'),
+                        style: TT.small.copyWith(
+                          color: on.withValues(alpha: .8),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                    if (_page < n - 1)
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 150),
+                        child: Semantics(
+                          button: true,
+                          child: InkWell(
+                            key: const Key('range_stories_next'),
+                            onTap: () => _go(_page + 1, w),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 12,
+                              ),
+                              child: Text(
+                                tr('Sağa kaydır', 'Swipe'),
+                                style: TT.small.copyWith(
+                                  color: on,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// A story page's small title line.
+class _StoryTitle extends StatelessWidget {
+  const _StoryTitle(this.text, {this.trailing});
+  final String text;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: Text(
+          text,
+          style: TT.small.copyWith(
+            color: TC.contrastOn(TC.primary).withValues(alpha: .8),
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+      ?trailing,
+    ],
+  );
+}
+
+class _StoryText extends StatelessWidget {
+  const _StoryText({
+    super.key,
+    required this.title,
+    required this.body,
+    this.headline,
+  });
+  final String title, body;
+  final String? headline;
+
+  @override
+  Widget build(BuildContext context) {
+    final on = TC.contrastOn(TC.primary);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _StoryTitle(title),
+        const SizedBox(height: 6),
+        if (headline != null)
+          Text(headline!, style: TT.h2.copyWith(color: on, height: 1.1)),
+        const SizedBox(height: 4),
+        Text(
+          body,
+          style: TT.small.copyWith(color: on, fontSize: 13.5, height: 1.35),
+          maxLines: 4,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ],
+    );
+  }
+}
+
+/// Range points first, then its two halves: width and match.
+class _PointsPage extends StatelessWidget {
+  const _PointsPage({required this.score});
+  final RangeScore score;
+
+  @override
+  Widget build(BuildContext context) {
+    final on = TC.contrastOn(TC.primary);
+    final total = rangePoints(
+      semitones: score.semitones,
+      matchScore: score.points,
+    );
+    Widget row(String label, String value, {Key? key}) => Padding(
+      padding: const EdgeInsets.only(top: 3),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: TT.small.copyWith(color: on.withValues(alpha: .85)),
+            ),
+          ),
+          const SizedBox(width: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 150),
+            child: Text(
+              value,
+              key: key,
+              textAlign: TextAlign.right,
+              style: TT.small.copyWith(color: on, fontWeight: FontWeight.w800),
+            ),
+          ),
+        ],
+      ),
+    );
+    return Column(
+      key: const Key('range_score'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _StoryTitle(
+          tr('Aralık puanı', 'Range points'),
+          trailing: IconButton(
+            key: const Key('range_score_info'),
+            tooltip: tr('Nasıl hesaplanır?', 'How is it calculated?'),
+            icon: Icon(Ic.info, size: 20, color: on),
+            visualDensity: VisualDensity.compact,
+            onPressed: () => _explainScore(context, score),
+          ),
+        ),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.end,
+          children: [
+            Text(
+              '$total',
+              key: const Key('range_points'),
+              style: TT.h1.copyWith(color: on, height: 1),
+            ),
+            Text(
+              ' / 100',
+              style: TT.body.copyWith(color: on.withValues(alpha: .8)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        row(
+          tr('Genişlik', 'Width'),
+          tr('${score.semitones} yarım ses', '${score.semitones} semitones'),
+        ),
+        row(
+          tr('Eşleme (temizlik)', 'Match (cleanness)'),
+          '${score.points}',
+          key: const Key('range_score_points'),
+        ),
+      ],
+    );
+  }
+}
+
+/// The encouraging reading, short: headline, octaves and the growth hint.
+class _InsightPage extends StatelessWidget {
+  const _InsightPage({required this.insight});
   final RangeInsight insight;
 
   @override
   Widget build(BuildContext context) {
-    return AppCard(
+    final on = TC.contrastOn(TC.primary);
+    return Column(
       key: const Key('range_insight'),
-      radius: 18,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(insight.headline, style: TT.h3),
-          const SizedBox(height: 4),
-          Text(
-            insight.octaveLine,
-            style: TT.body.copyWith(fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 6),
-          Text(insight.comparison, style: TT.body),
-          const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Ic.trendingUp, size: 18, color: TC.koro),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  insight.growthLine,
-                  key: const Key('range_insight_growth'),
-                  style: TT.small.copyWith(fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(insight.disclaimer, style: TT.small.copyWith(color: TC.muted)),
-        ],
-      ),
-    );
-  }
-}
-
-class _ScoreCard extends StatelessWidget {
-  const _ScoreCard({required this.score, this.rank, this.tests});
-  final RangeScore score;
-  final int? rank, tests;
-
-  static String _pct(double v) => '${v.round()}';
-
-  @override
-  Widget build(BuildContext context) {
-    final parts = [
-      (tr('İsabet', 'Accuracy'), score.accuracy),
-      (tr('İlk denemede', 'First try'), score.firstTry),
-    ];
-    return AppCard(
-      key: const Key('range_score'),
-      radius: 18,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  tr('EŞLEME GÖSTERGESİ', 'MATCH INDICATOR'),
-                  style: TT.caps,
-                ),
-              ),
-              IconButton(
-                key: const Key('range_score_info'),
-                tooltip: tr('Nasıl hesaplanır?', 'How is it calculated?'),
-                icon: Icon(Ic.info, size: 20, color: TC.muted),
-                visualDensity: VisualDensity.compact,
-                onPressed: () => _explain(context),
-              ),
-            ],
-          ),
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.end,
-            children: [
-              Text(
-                '${score.points}',
-                key: const Key('range_score_points'),
-                style: TT.h1,
-              ),
-              Text(' / 100', style: TT.body),
-            ],
-          ),
-          if (rank != null && tests != null)
-            Text(
-              tests == 1
-                  ? tr('İlk ölçümün', 'Your first measurement')
-                  : tr(
-                      'Kendi önceki ölçümlerinle karşılaştırma: $tests ölçüm içinde $rank. sıra.',
-                      'Compared only with your earlier measurements: No. $rank of $tests.',
-                    ),
-              key: const Key('range_score_rank'),
-              style: TT.small.copyWith(fontWeight: FontWeight.w800),
-            ),
-          const SizedBox(height: 10),
-          for (final (label, value) in parts)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 3),
-              child: Row(
-                children: [
-                  SizedBox(width: 92, child: Text(label, style: TT.small)),
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: value / 100,
-                        minHeight: 6,
-                        color: TC.primary,
-                        backgroundColor: TC.line,
-                      ),
-                    ),
-                  ),
-                  SizedBox(
-                    width: 36,
-                    child: Text(
-                      _pct(value),
-                      textAlign: TextAlign.right,
-                      style: TT.small,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          const SizedBox(height: 8),
-          Text(
-            tr(
-              'Bu testte ölçülen genişlik: ${score.semitones} yarım ses. Gün, ortam ve sesin rahatlığı sonucu değiştirebilir.',
-              'Width measured in this test: ${score.semitones} semitones. The day, setting and vocal comfort can change the result.',
-            ),
-            key: const Key('range_score_band'),
-            style: TT.small,
-          ),
-          const SizedBox(height: 6),
-          Text(
-            tr(
-              'Bu, ölçülen aralık — hassas eşleyebildiğin aralık; ses tipi veya yetenek değil.',
-              'This is the measured range — the range you could match precisely; not a voice type or a measure of ability.',
-            ),
-            key: const Key('range_score_note'),
-            style: TT.small,
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _explain(BuildContext context) => showDialog<void>(
-    context: context,
-    builder: (context) => AlertDialog(
-      key: const Key('range_score_explain'),
-      backgroundColor: TC.card,
-      title: Text(tr('Puan nasıl hesaplanır?', 'How is the score calculated?')),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final line in [
-              tr(
-                'Eşleme = %62,5 isabet + %37,5 ilk denemede tutma. Aralığın '
-                    'genişliği (${score.semitones} yarım ses) puana girmez; '
-                    'yalnız hangi notaları hassas eşleyebildiğini gösterir.',
-                'Match = 62.5% accuracy + 37.5% first try. The width of the '
-                    'range (${score.semitones} semitones) is not in the score; '
-                    'it only shows which notes you could match precisely.',
-              ),
-              tr(
-                'İsabet: tutturulan notaların çalınan notaya ortalama '
-                    'yakınlığı; tam isabet 100, 40 cent sınırı 0 → '
-                    '${_pct(score.accuracy)}.',
-                'Accuracy: average closeness of matched notes to the played '
-                    'note; exact is 100, the 40-cent limit is 0 → '
-                    '${_pct(score.accuracy)}.',
-              ),
-              tr(
-                'İlk denemede: ölçülmüş bir ıskalama olmadan tutturulan '
-                    'notaların oranı → ${_pct(score.firstTry)}. Ölçülemeyen '
-                    'kayıt aleyhine sayılmaz.',
-                'First try: share of matched notes with no measured miss '
-                    'before → ${_pct(score.firstTry)}. An unmeasured take does '
-                    'not count against you.',
-              ),
-              tr(
-                'Yanlış oktav, ıskalanan veya ölçülemeyen nota asla '
-                    'tutturulmuş sayılmaz.',
-                'A note in the wrong octave, missed or unmeasured never '
-                    'counts as matched.',
-              ),
-              tr(
-                'Karşılaştırma yalnız bu telefondaki kendi önceki '
-                    'denemelerinle; başka kullanıcılarla değil.',
-                'The comparison is only with your own earlier tests on this '
-                    'phone, not with other users.',
-              ),
-              tr(
-                'Araştırma bağlamı sonuç kartında bir hedef veya etiket olarak '
-                    'kullanılmaz. Yayımlanmış özetlerde eğitimsiz yetişkinler '
-                    'için $rangeTypicalLow–$rangeTypicalHigh yarım ses ve küçük '
-                    'bir 1972 çalışmasında şarkıcılar için yaklaşık '
-                    '$rangeSingerAverage yarım ses bildirilmiştir. Bunlar bir '
-                    'sıralama, ses tipi, yetenek veya eğitmen değerlendirmesi değildir.',
-                'Research context is not used as a target or label on the result '
-                    'card. Published summaries report $rangeTypicalLow–$rangeTypicalHigh '
-                    'semitones for untrained adults and about $rangeSingerAverage '
-                    'for singers in a small 1972 study. These are not a ranking, '
-                    'voice type, measure of ability or teacher assessment.',
-              ),
-            ])
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(line, style: TT.body),
-              ),
-          ],
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _StoryTitle(tr('Yorum', 'Reading')),
+        const SizedBox(height: 6),
+        Text(insight.headline, style: TT.h3.copyWith(color: on)),
+        const SizedBox(height: 2),
+        Text(
+          insight.octaveLine,
+          style: TT.small.copyWith(color: on, fontWeight: FontWeight.w700),
         ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(tr('Tamam', 'OK')),
+        const SizedBox(height: 6),
+        Text(
+          insight.growthLine,
+          key: const Key('range_insight_growth'),
+          style: TT.small.copyWith(
+            color: on.withValues(alpha: .9),
+            fontSize: 12.5,
+          ),
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
         ),
       ],
-    ),
-  );
+    );
+  }
 }
+
+void _explainScore(BuildContext context, RangeScore score) => showDialog<void>(
+  context: context,
+  builder: (context) => AlertDialog(
+    key: const Key('range_score_explain'),
+    backgroundColor: TC.card,
+    title: Text(tr('Puan nasıl hesaplanır?', 'How is the score calculated?')),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final line in [
+            tr(
+              'Aralık puanı = yarısı genişlik (36 yarım ses, yani 3 oktav '
+                  'tam puan), yarısı eşleme puanı. Sıralama kendi '
+                  'testlerin arasında bu puanla yapılır.',
+              'Range points = half width (36 semitones, three octaves, is '
+                  'full), half match score. Your own tests are ranked by it.',
+            ),
+            tr(
+              'Eşleme = %62,5 isabet + %37,5 ilk denemede tutma. Aralığın '
+                  'genişliği (${score.semitones} yarım ses) eşleme puanına '
+                  'girmez; aralık puanına girer.',
+              'Match = 62.5% accuracy + 37.5% first try. The width of the '
+                  'range (${score.semitones} semitones) is not in the score; '
+                  'it is in the range points.',
+            ),
+            tr(
+              'İsabet: tutturulan notaların çalınan notaya ortalama '
+                  'yakınlığı; tam isabet 100, 40 cent sınırı 0 → '
+                  '${_pct(score.accuracy)}.',
+              'Accuracy: average closeness of matched notes to the played '
+                  'note; exact is 100, the 40-cent limit is 0 → '
+                  '${_pct(score.accuracy)}.',
+            ),
+            tr(
+              'İlk denemede: ölçülmüş bir ıskalama olmadan tutturulan '
+                  'notaların oranı → ${_pct(score.firstTry)}. Ölçülemeyen '
+                  'kayıt aleyhine sayılmaz.',
+              'First try: share of matched notes with no measured miss '
+                  'before → ${_pct(score.firstTry)}. An unmeasured take does '
+                  'not count against you.',
+            ),
+            tr(
+              'Yanlış oktav, ıskalanan veya ölçülemeyen nota asla '
+                  'tutturulmuş sayılmaz.',
+              'A note in the wrong octave, missed or unmeasured never '
+                  'counts as matched.',
+            ),
+            tr(
+              'Karşılaştırma yalnız bu telefondaki kendi önceki '
+                  'denemelerinle; başka kullanıcılarla değil.',
+              'The comparison is only with your own earlier tests on this '
+                  'phone, not with other users.',
+            ),
+            tr(
+              'Araştırma bağlamı sonuç kartında bir hedef veya etiket olarak '
+                  'kullanılmaz. Yayımlanmış özetlerde eğitimsiz yetişkinler '
+                  'için $rangeTypicalLow–$rangeTypicalHigh yarım ses ve küçük '
+                  'bir 1972 çalışmasında şarkıcılar için yaklaşık '
+                  '$rangeSingerAverage yarım ses bildirilmiştir. Bunlar bir '
+                  'sıralama, ses tipi, yetenek veya eğitmen değerlendirmesi değildir.',
+              'Research context is not used as a target or label on the result '
+                  'card. Published summaries report $rangeTypicalLow–$rangeTypicalHigh '
+                  'semitones for untrained adults and about $rangeSingerAverage '
+                  'for singers in a small 1972 study. These are not a ranking, '
+                  'voice type, measure of ability or teacher assessment.',
+            ),
+          ])
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(line, style: TT.body),
+            ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(tr('Tamam', 'OK')),
+      ),
+    ],
+  ),
+);
 
 /// The running ladder: what to do now, the note, and the staircase.
 class _LadderView extends StatelessWidget {
@@ -1351,8 +1512,8 @@ class _TurnCue extends StatelessWidget {
       const SizedBox(height: 6),
       Text(
         tr(
-          '$note notasını "aa" ile 3 saniye tut',
-          'Hold $note on "aa" for 3 seconds',
+          '$note notasını "yaa" ile 3 saniye tut',
+          'Hold $note on "yah" for 3 seconds',
         ),
         textAlign: TextAlign.center,
         style: TT.small,
@@ -1479,8 +1640,8 @@ class _RangeIntroSteps extends StatelessWidget {
         Ic.mic,
         tr('Söyle', 'Sing'),
         tr(
-          'Aynı notayı "aa" diye 3 saniye tut.',
-          'Hold the same note on "aa" for 3 seconds.',
+          'Aynı notayı "yaa" diye 3 saniye tut.',
+          'Hold the same note on "yah" for 3 seconds.',
         ),
       ),
       (

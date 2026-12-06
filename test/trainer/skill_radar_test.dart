@@ -49,38 +49,103 @@ void main() {
     expect(radarFocus(empty), isNull);
   });
 
-  testWidgets('card shows four nodes, the focus and no composite', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SizedBox(
-            width: 390,
-            child: SingleChildScrollView(
-              child: SkillRadarCard(axes: _mixed(), animate: false),
+  Future<void> pumpCard(WidgetTester tester, List<AxisSummary> axes) =>
+      tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 390,
+              child: SingleChildScrollView(
+                child: SkillRadarCard(axes: axes, animate: false),
+              ),
             ),
           ),
         ),
-      ),
+      );
+
+  Future<void> next(WidgetTester tester) async {
+    await tester.fling(
+      find.byKey(const Key('radar_swipe')),
+      const Offset(-300, 0),
+      1000,
     );
-    for (final a in SkillAxis.values) {
-      expect(find.byKey(Key('radar_${a.name}')), findsOneWidget);
-    }
-    expect(
-      find.textContaining('En çok gelişebilecek kasın Ritim'),
-      findsOneWidget,
-    );
-    expect(find.text('12 yarım ses'), findsOneWidget);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('one ring per muscle, one reading last, no composite', (
+    tester,
+  ) async {
+    await pumpCard(tester, _mixed());
+    // Page 1: Kulak, its own value and figures.
+    expect(find.byKey(const Key('radar_ear')), findsOneWidget);
     expect(find.text('%80'), findsOneWidget);
+    expect(find.text('cevap'), findsOneWidget);
+    // Page 2: Ritim, a microphone indicator.
+    await next(tester);
+    expect(find.byKey(const Key('radar_rhythm')), findsOneWidget);
     expect(find.text('%50'), findsOneWidget);
+    // Page 3: Hafıza has nothing: it says so, never a zero.
+    await next(tester);
+    expect(find.byKey(const Key('radar_nodata_memory')), findsOneWidget);
+    expect(find.text('Melodi tekrarıyla açılır'), findsOneWidget);
+    expect(find.text('%0'), findsNothing);
+    // Page 4: Ses, the span in octaves.
+    await next(tester);
+    expect(find.byKey(const Key('radar_voice')), findsOneWidget);
+    expect(find.text('1,0'), findsOneWidget);
+    expect(find.text('12'), findsOneWidget);
+    // Last page: the one general reading.
+    await next(tester);
+    final reading = tester.widget<Text>(find.byKey(const Key('radar_focus')));
+    expect(reading.data, contains('en çok gelişebilecek kasın Ritim'));
+    expect(reading.data, contains('gösterge'));
     // No composite anywhere: the mean of %80 and %50 never appears.
     expect(find.textContaining('%65'), findsNothing);
-    // Hafıza has no value: its own words, not a zero.
-    expect(find.text('ölçülmedi'), findsOneWidget);
-    expect(find.text('%0'), findsNothing);
-    // Ritim is an indicator: the card says so.
-    expect(find.textContaining('mikrofon göstergesi'), findsOneWidget);
+  });
+
+  testWidgets('a muscle below the answer floor says how many are left', (
+    tester,
+  ) async {
+    final axes = skillAxes(
+      earTotal: (correct: 3, answers: 4),
+      earDays: const [],
+      koroRange: null,
+      clapLevel: 0,
+      rhythmEchoLevel: 0,
+      melodyEchoLevel: 0,
+      clapDays: const [],
+    );
+    await pumpCard(tester, axes);
+    expect(find.byKey(const Key('radar_nodata_ear')), findsOneWidget);
+    expect(find.text('4/10 cevap · 6 cevap daha'), findsOneWidget);
+    // Still no value for it: four answers are not a measurement.
+    expect(find.text('%75'), findsNothing);
+  });
+
+  test('the general reading is a fixed rule, at most three sentences', () {
+    final r = overallReading(_mixed());
+    expect(r, overallReading(_mixed()));
+    expect(r, contains('En güçlü kasın Kulak (%80)'));
+    expect('.'.allMatches(r).length, lessThanOrEqualTo(3));
+    final empty = skillAxes(
+      earTotal: (correct: 0, answers: 0),
+      earDays: const [],
+      koroRange: null,
+      clapLevel: 0,
+      rhythmEchoLevel: 0,
+      melodyEchoLevel: 0,
+    );
+    expect(overallReading(empty), contains('Henüz ölçülen kasın yok'));
+    final rangeOnly = skillAxes(
+      earTotal: (correct: 0, answers: 0),
+      earDays: const [],
+      koroRange: '48-64',
+      clapLevel: 0,
+      rhythmEchoLevel: 0,
+      melodyEchoLevel: 0,
+    );
+    expect(overallReading(rangeOnly), contains('Ses aralığın 16 yarım ses'));
+    expect(overallReading(rangeOnly), isNot(contains('ölçülen kasın yok')));
   });
 
   testWidgets('Progress tab puts the radar first and it settles', (
@@ -114,9 +179,7 @@ void main() {
         lessThan(tester.getTopLeft(suggest).dy),
       );
     }
-    // One measured axis: no "most room" comparison.
-    expect(find.textContaining('Şimdilik yalnız Kulak'), findsOneWidget);
-    expect(find.textContaining('mikrofon göstergesi'), findsNothing);
+    expect(find.byKey(const Key('radar_ear')), findsOneWidget);
     // The float is finite: the tab settles.
     await tester.pumpAndSettle();
   });

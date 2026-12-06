@@ -407,18 +407,6 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
         Center(
           child: _AutoPlayTick(value: _autoPlay, onChanged: _setAutoPlay),
         ),
-        const SizedBox(height: 4),
-        // Honest, but out of the way: a footnote, not a badge on every
-        // question (UX benchmark 2026-12-02).
-        Text(
-          tr(
-            'Taslak içerik: sorular ve ölçüt eğitimci onayı bekliyor.',
-            'Draft content: questions and criterion await educator review.',
-          ),
-          key: const Key('listen_draft_note'),
-          style: TT.small.copyWith(fontSize: 11.5),
-          textAlign: TextAlign.center,
-        ),
       ],
     );
   }

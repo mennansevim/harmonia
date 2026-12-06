@@ -389,7 +389,7 @@ class ExerciseRow extends StatelessWidget {
   final Color ink;
   final String title;
   final String subtitle;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final String? tag;
   final String? eyebrow;
   final double? progress;
@@ -406,10 +406,12 @@ class ExerciseRow extends StatelessWidget {
       borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () {
-          tapHaptic(context);
-          onTap();
-        },
+        onTap: onTap == null
+            ? null
+            : () {
+                tapHaptic(context);
+                onTap!();
+              },
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Row(

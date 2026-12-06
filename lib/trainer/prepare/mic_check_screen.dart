@@ -128,9 +128,9 @@ class _MicCheckScreenState extends State<MicCheckScreen> {
       PageTitle(
         tr('Sesin net geliyor mu?', 'Is your voice coming through?'),
         subtitle: tr(
-          'Önce birkaç saniye sessiz kalırsın, sonra rahat bir "aaa" söylersin. '
+          'Önce birkaç saniye sessiz kalırsın, sonra rahat bir "yaa" söylersin. '
               'Ortam gürültüsünü ve sesinin ne kadar net alındığını görürsün.',
-          'First stay quiet for a few seconds, then sing an easy "aaa". '
+          'First stay quiet for a few seconds, then sing an easy "yah". '
               'You see the room noise and how clearly your voice comes through.',
         ),
       ),
@@ -295,13 +295,13 @@ class _PhaseCard extends StatelessWidget {
               Ic.audioLines,
               tr('Hazırlan…', 'Get ready…'),
               tr(
-                'Birazdan rahat bir "aaa" söyleyeceksin.',
-                'In a moment you will sing an easy "aaa".',
+                'Birazdan rahat bir "yaa" söyleyeceksin.',
+                'In a moment you will sing an easy "yah".',
               ),
             ),
             MicCheckPhase.voice => (
               Ic.audioLines,
-              tr('Şimdi rahat bir "aaa" söyle', 'Now sing an easy "aaa"'),
+              tr('Şimdi rahat bir "yaa" söyle', 'Now sing an easy "yah"'),
               tr(
                 'Konuşur gibi, zorlamadan ve sabit tut.',
                 'Like speaking, without forcing, and hold it steady.',

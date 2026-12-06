@@ -22,6 +22,7 @@ import '../domain/learning_package.dart';
 import '../domain/step_review.dart';
 import '../domain/music.dart' show Scales;
 import '../domain/trainers.dart' show degreeLabel;
+import '../koro/exercise_tab_parts.dart' show ExerciseRow;
 import '../koro/koro_hub.dart';
 import '../state/trainer_store.dart';
 import '../ui/kit.dart';
@@ -1316,9 +1317,6 @@ class PackageHero extends StatelessWidget {
     final package = cursor.package;
     final step = cursor.step;
     final level = cursor.level;
-    final all = programmeLevels;
-    final i = all.indexWhere((l) => l.id == level.id);
-    final next = i + 1 < all.length ? all[i + 1] : null;
     final store = TrainerScope.of(context).store;
     void openLevels() => Navigator.of(context).push<void>(
       MaterialPageRoute(builder: (_) => const PackageLevelsScreen()),
@@ -1328,16 +1326,6 @@ class PackageHero extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppCard(
-          // Where the learner is on the ladder: today's step may be a
-          // re-check or a review of an earlier level.
-          child: LevelPath(
-            cursor: programmeCursor(store.ledgerOf),
-            ledgerOf: store.ledgerOf,
-            onTap: openLevels,
-          ),
-        ),
-        const SizedBox(height: 10),
         HeroCard(
           key: const Key('pkg_hero'),
           child: Column(
@@ -1483,50 +1471,8 @@ class PackageHero extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 8),
-        RowGroup(
-          children: [
-            if (!cursor.finished)
-              GroupRow(
-                key: const Key('pkg_see_level'),
-                // Counted like the path card: the steps the level waits
-                // for, then its check (never "6" beside "0/5").
-                title: tr(
-                  'Bu seviyedeki ${level.required.length} çalışmayı ve '
-                      'kontrolü gör',
-                  'See the ${level.required.length} steps and the check '
-                      'of this level',
-                ),
-                leading: Icon(Ic.listMusic, color: TC.primary),
-                trailing: Icon(Ic.chevronRight, color: TC.muted),
-                onTap: openLevels,
-              ),
-            GroupRow(
-              key: const Key('pkg_free_practice'),
-              title: tr('Serbest pratik', 'Free practice'),
-              subtitle: tr(
-                'Tüm egzersizler ve kategoriler',
-                'Every exercise and category',
-              ),
-              leading: Icon(Ic.music2, color: TC.primary),
-              trailing: Icon(Ic.chevronRight, color: TC.muted),
-              onTap: () => Navigator.of(context).push<void>(
-                MaterialPageRoute(
-                  builder: (_) => const KoroHub(freePractice: true),
-                ),
-              ),
-            ),
-          ],
-        ),
-        if (!cursor.finished) ...[
-          const SizedBox(height: 10),
-          Text(
-            tr('Sonraki: ', 'Next: ') +
-                (next != null ? nextLevelLine(next) : comingLevelLine),
-            key: const Key('pkg_next_level'),
-            style: TT.small,
-          ),
-        ],
+        const SizedBox(height: 22),
+        _LevelBrowser(cursor: cursor, onOpenLevels: openLevels),
       ],
     );
   }
@@ -1610,4 +1556,321 @@ class PackageStartCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Every level side by side: swipe to see any of them, the current one
+/// first. Under the cards, the shown level's steps with how far each is.
+/// A locked level shows its steps, unplayable, so the road ahead is seen.
+class _LevelBrowser extends StatefulWidget {
+  const _LevelBrowser({required this.cursor, required this.onOpenLevels});
+  final PackageCursor cursor;
+  final VoidCallback onOpenLevels;
+
+  @override
+  State<_LevelBrowser> createState() => _LevelBrowserState();
+}
+
+class _LevelBrowserState extends State<_LevelBrowser> {
+  late int _page = max(
+    0,
+    programmeLevels.indexWhere((l) => l.id == widget.cursor.level.id),
+  );
+  late final _controller = PageController(
+    initialPage: _page,
+    viewportFraction: 0.86,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = TrainerScope.of(context).store;
+    final levels = programmeLevels;
+    final ladder = programmeCursor(store.ledgerOf);
+    final states = [
+      for (final l in levels) levelStateOf(ladder, l, store.ledgerOf),
+    ];
+    final level = levels[_page];
+    final state = states[_page];
+    final package = packageOfLevel(level);
+    final ledger = store.ledgerOf(package.id);
+    final checkOpen = levelCheckOpen(level, ledger);
+    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(tr('Seviyeler', 'Levels'), style: TT.section),
+        const SizedBox(height: 10),
+        Semantics(
+          label: [
+            for (final (i, l) in levels.indexed)
+              tr(
+                'Seviye ${l.number}: ${levelStateWord(states[i])}',
+                'Level ${l.number}: ${levelStateWord(states[i])}',
+              ),
+          ].join(', '),
+          child: SizedBox(
+            key: const Key('pkg_path'),
+            height: 168 * scale,
+            // The next card peeks in at the edge: there is more to swipe.
+            child: PageView.builder(
+              key: const Key('pkg_levels_pager'),
+              controller: _controller,
+              itemCount: levels.length,
+              onPageChanged: (i) => setState(() => _page = i),
+              // Only the shown card is a target: the peeking neighbour is
+              // a swipe hint, too thin to tap (a11y audit, 48 pt).
+              itemBuilder: (context, i) => ExcludeSemantics(
+                excluding: i != _page,
+                child: IgnorePointer(
+                  ignoring: i != _page,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: _LevelCard(
+                      level: levels[i],
+                      state: states[i],
+                      ledger: store.ledgerOf(packageOfLevel(levels[i]).id),
+                      stars: levelStars(
+                        levels[i],
+                        store.ledgerOf(packageOfLevel(levels[i]).id),
+                        store.stepReviews,
+                      ),
+                      onTap: widget.onOpenLevels,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        _Dots(count: levels.length, index: _page, states: states),
+        const SizedBox(height: 18),
+        Text(
+          tr(
+            'Seviye ${level.number} çalışmaları',
+            'Level ${level.number} steps',
+          ),
+          key: const Key('pkg_level_steps'),
+          style: TT.section,
+        ),
+        const SizedBox(height: 10),
+        for (final (i, s) in level.steps.indexed)
+          _stepRow(context, s, i, package, ledger, state, checkOpen),
+      ],
+    );
+  }
+
+  Widget _stepRow(
+    BuildContext context,
+    PackageStep s,
+    int i,
+    LearningPackage package,
+    PackageLedger ledger,
+    LevelState state,
+    bool checkOpen,
+  ) {
+    final locked = state == LevelState.locked || (s.isCheck && !checkOpen);
+    final pct = stepPercent(s, ledger);
+    final next = widget.cursor.step == s;
+    final (fill, ink) = pct == 100
+        ? (TC.greenSoft, TC.green)
+        : locked
+        ? (TC.line, TC.muted)
+        : toneAt(i);
+    final status = s.isCheck
+        ? (ledger.checkPassed(s.id)
+              ? tr('Geçildi', 'Passed')
+              : state == LevelState.locked
+              ? tr('Kilitli', 'Locked')
+              : !checkOpen
+              ? tr(
+                  'İki çalışma bitince açılır',
+                  'Opens once two steps are done',
+                )
+              : tr('Seviye kontrolü', 'Level check'))
+        : state == LevelState.locked
+        ? tr('Kilitli', 'Locked')
+        : pct == 100
+        ? tr('Bitti', 'Done')
+        : pct == 50
+        ? tr('Bir gün daha temiz yap', 'One more clean day')
+        : ledger.practiced(s.id)
+        ? tr('Denendi', 'Tried')
+        : next
+        ? tr('Sıradaki', 'Next')
+        : tr('Başlanmadı', 'Not started');
+    return ExerciseRow(
+      key: Key('pkg_ex_${s.id}'),
+      icon: pct == 100
+          ? Ic.circleCheck
+          : locked
+          ? Ic.lock
+          : s.isCheck
+          ? Ic.flag
+          : next
+          ? Ic.play
+          : Ic.music2,
+      fill: fill,
+      ink: ink,
+      title: s.title,
+      subtitle: locked && pct == 0 ? status : '$status · %$pct',
+      progress: locked && pct == 0 ? null : pct / 100,
+      face: next ? TC.primarySoft : null,
+      onTap: locked ? null : () => openPackageStep(context, package, s),
+      trailing: locked ? const SizedBox.shrink() : null,
+    );
+  }
+}
+
+/// One level as a card in the swipe row.
+class _LevelCard extends StatelessWidget {
+  const _LevelCard({
+    required this.level,
+    required this.state,
+    required this.ledger,
+    required this.stars,
+    required this.onTap,
+  });
+  final PackageLevel level;
+  final LevelState state;
+  final PackageLedger ledger;
+  final int stars;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final pct = state == LevelState.locked ? 0 : levelPercent(level, ledger);
+    final locked = state == LevelState.locked;
+    final current = state == LevelState.current;
+    final done = [...level.required].where((s) => ledger.mastered(s.id)).length;
+    return Material(
+      key: Key('pkg_level_${level.number}'),
+      color: current ? TC.primary : TC.card,
+      borderRadius: BorderRadius.circular(22),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    trCaps(
+                      tr(
+                        'Seviye ${level.number} · ${levelStateWord(state)}',
+                        'Level ${level.number} · ${levelStateWord(state)}',
+                      ),
+                    ),
+                    style: TT.caps.copyWith(
+                      color: current ? TC.contrastOn(TC.primary) : TC.muted,
+                    ),
+                  ),
+                  const Spacer(),
+                  if (locked)
+                    Icon(Ic.lock, size: 18, color: TC.muted)
+                  else if (state == LevelState.passed)
+                    LevelStars(stars: stars),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                level.title,
+                style: TT.h2.copyWith(
+                  color: current ? TC.contrastOn(TC.primary) : TC.ink,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                level.goal,
+                style: TT.small.copyWith(
+                  color: current
+                      ? TC.contrastOn(TC.primary).withValues(alpha: 0.85)
+                      : TC.muted,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const Spacer(),
+              Row(
+                children: [
+                  Expanded(
+                    child: ProgressBar(
+                      value: pct / 100,
+                      color: current ? TC.contrastOn(TC.primary) : TC.primary,
+                      track: current
+                          ? TC.contrastOn(TC.primary).withValues(alpha: 0.25)
+                          : TC.line,
+                      height: 6,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    '%$pct',
+                    key: Key('pkg_level_pct_${level.number}'),
+                    style: TT.title.copyWith(
+                      color: current ? TC.contrastOn(TC.primary) : TC.ink,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                tr(
+                  '$done/${level.required.length} çalışma bitti',
+                  '$done/${level.required.length} steps done',
+                ),
+                style: TT.small.copyWith(
+                  color: current
+                      ? TC.contrastOn(TC.primary).withValues(alpha: 0.85)
+                      : TC.muted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Page dots under the level cards; the shown one is a pill.
+class _Dots extends StatelessWidget {
+  const _Dots({required this.count, required this.index, required this.states});
+  final int count;
+  final int index;
+  final List<LevelState> states;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (var i = 0; i < count; i++)
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            margin: const EdgeInsets.symmetric(horizontal: 3),
+            width: i == index ? 18 : 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: i == index
+                  ? TC.primary
+                  : states[i] == LevelState.passed
+                  ? TC.green
+                  : TC.line,
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
+      ],
+    ),
+  );
 }

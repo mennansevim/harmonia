@@ -32,6 +32,7 @@ abstract final class Ic {
   static const IconData chartNoAxesCombined = TablerIcons.chart_dots;
   static const IconData check = TablerIcons.check;
   static const IconData chevronDown = TablerIcons.chevron_down;
+  static const IconData chevronLeft = TablerIcons.chevron_left;
   static const IconData chevronRight = TablerIcons.chevron_right;
   static const IconData chevronUp = TablerIcons.chevron_up;
   static const IconData circle = TablerIcons.circle;

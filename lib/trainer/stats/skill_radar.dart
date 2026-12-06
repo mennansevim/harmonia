@@ -1,26 +1,20 @@
 import 'dart:math' as math;
-import 'dart:ui' show PathMetric;
 
 import 'package:flutter/material.dart';
 
-import '../../app/theme/resonia_theme.dart';
 import '../../domain/lang.dart';
 import '../domain/skill_axes.dart';
 import '../ui/kit.dart';
 
 /// PROGRESS-RADAR: the top card of the Progress tab, "Ses kasların".
 ///
-/// The four ADR-047 axes are drawn as muscle fibres growing out of one
-/// point on sound-ripple rings. A fibre's length is that axis's own 0–1
-/// value; the gap between the weakest fibre's tip and the outer ring is
-/// drawn as its room to grow. Fibres stand apart: no shape joins two axes,
-/// so nothing suggests a value between them, and there is no composite
-/// score anywhere on the card.
-///
-/// An axis without a 0–1 value (no data, practice ladder only, or the
-/// voice range, a semitone span with no agreed scale) is a dashed ghost
-/// fibre to the outer ring with its own text, never a fibre of length zero.
-class SkillRadarCard extends StatelessWidget {
+/// A short card the learner swipes sideways (design B "Halka", 2026-12-06):
+/// one page per muscle with a ring and at most three figures, the next page
+/// peeking at the edge, and a last page with one general reading. Every
+/// figure is the axis's own, from its own source; a muscle without enough
+/// data says so and how much it still waits for, never a zero. The reading
+/// is a fixed rule over the figures (no AI call, no composite score).
+class SkillRadarCard extends StatefulWidget {
   const SkillRadarCard({
     super.key,
     required this.axes,
@@ -37,52 +31,533 @@ class SkillRadarCard extends StatelessWidget {
   final bool animate;
 
   @override
+  State<SkillRadarCard> createState() => _SkillRadarCardState();
+}
+
+/// Page order: one page per muscle, then the general reading.
+const _order = [
+  SkillAxis.ear,
+  SkillAxis.rhythm,
+  SkillAxis.memory,
+  SkillAxis.voice,
+];
+
+class _SkillRadarCardState extends State<SkillRadarCard> {
+  final _pager = PageController(viewportFraction: 0.88);
+  int _page = 0;
+
+  @override
+  void dispose() {
+    _pager.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final focus = radarFocus(axes);
-    final hasIndicator = axes.any(
-      (a) => radarValue(a) != null && a.status == AxisStatus.indicator,
-    );
-    return HeroCard(
+    final byAxis = {for (final a in widget.axes) a.axis: a};
+    final axes = [for (final a in _order) ?byAxis[a]];
+    final count = axes.length + 1;
+    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
+    return AppCard(
       key: const Key('skill_radar'),
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+      padding: const EdgeInsets.fromLTRB(0, 16, 0, 12),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            tr('Ses kasların', 'Your vocal muscles'),
-            style: TT.display.copyWith(color: TC.onHero),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(tr('Ses kasların', 'Your vocal muscles'), style: TT.h3),
           ),
-          const SizedBox(height: 6),
-          _Lead(
-            focus: focus,
-            alone: axes.where((a) => radarValue(a) != null).length == 1,
-          ),
-          const SizedBox(height: 8),
-          AspectRatio(
-            aspectRatio: 1,
-            child: SkillRadar(
-              axes: axes,
-              focus: focus?.axis,
-              onAxisTap: onAxisTap,
-              animate: animate,
+          const SizedBox(height: 10),
+          Semantics(
+            label: tr(
+              'Ses kasları, ${_page + 1}. sayfa / $count. Sağa kaydır.',
+              'Vocal muscles, page ${_page + 1} of $count. Swipe.',
             ),
-          ),
-          if (hasIndicator) ...[
-            const SizedBox(height: 4),
-            Text(
-              tr(
-                'Sarı değerler mikrofon göstergesi; cihazda henüz '
-                    'doğrulanmadı.',
-                'Amber values are microphone indicators, not yet '
-                    'verified on a device.',
+            child: SizedBox(
+              key: const Key('radar_swipe'),
+              height: 124 * scale,
+              child: PageView.builder(
+                controller: _pager,
+                padEnds: false,
+                itemCount: count,
+                onPageChanged: (i) => setState(() => _page = i),
+                itemBuilder: (context, i) {
+                  final Widget page = i < axes.length
+                      ? _RingPage(
+                          summary: axes[i],
+                          onTap: widget.onAxisTap?.call(axes[i].axis),
+                        )
+                      : _SummaryPage(axes: axes);
+                  // The peeking page is a hint, not a target: only the page
+                  // in front is read out and tappable.
+                  return Padding(
+                    padding: EdgeInsets.only(
+                      left: i == 0 ? 16 : 5,
+                      right: i == count - 1 ? 16 : 5,
+                    ),
+                    child: ExcludeSemantics(
+                      excluding: i != _page,
+                      child: IgnorePointer(ignoring: i != _page, child: page),
+                    ),
+                  );
+                },
               ),
-              style: TT.small.copyWith(color: TC.heroMuted),
             ),
-          ],
+          ),
+          const SizedBox(height: 10),
+          _Dots(count: count, index: _page),
         ],
       ),
     );
   }
+}
+
+class _Dots extends StatelessWidget {
+  const _Dots({required this.count, required this.index});
+  final int count, index;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (var i = 0; i < count; i++)
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            margin: const EdgeInsets.symmetric(horizontal: 2.5),
+            width: i == index ? 18 : 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: i == index ? TC.primary : TC.line,
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+/// One muscle: a ring with its own value and up to three figures.
+class _RingPage extends StatelessWidget {
+  const _RingPage({required this.summary, this.onTap});
+  final AxisSummary summary;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = summary;
+    final a = s.axis;
+    final v = radarValue(s);
+    final span = s.rangeSemitones;
+    final indicator = v != null && s.status == AxisStatus.indicator;
+    final has = v != null || span != null;
+    final color = indicator ? TC.amber : _ink(a);
+    // The ring fill: the value itself; for Ses the span on the three-octave
+    // scale; without data, how far the measurement floor is reached.
+    final fill =
+        v ??
+        (span != null ? math.min(1.0, span / 36) : _floorProgress(s) ?? 0.0);
+    final centre = v != null
+        ? percent(v)
+        : span != null
+        ? (span / 12).toStringAsFixed(1).replaceAll('.', tr(',', '.'))
+        : _floorLabel(s);
+    final rows = has ? _rows(s) : const <(String, String)>[];
+    return Semantics(
+      button: onTap != null,
+      label: '${a.title}: ${_value(s)}',
+      excludeSemantics: true,
+      child: Material(
+        key: Key('radar_${a.name}'),
+        color: TC.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: TC.line),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
+            child: Row(
+              children: [
+                _Ring(
+                  value: fill,
+                  color: has ? color : TC.muted,
+                  label: centre,
+                  unit: span != null && v == null ? tr('oktav', 'oct') : null,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        a.title,
+                        style: TT.title.copyWith(color: TC.ink),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 4),
+                      if (has)
+                        for (final (label, value) in rows)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 1.5),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    label,
+                                    style: TT.small.copyWith(fontSize: 12.5),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                Text(
+                                  value,
+                                  style: TT.small.copyWith(
+                                    fontSize: 12.5,
+                                    color: TC.ink,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                      else ...[
+                        Text(
+                          tr('Yeterli veri yok', 'Not enough data'),
+                          key: Key('radar_nodata_${a.name}'),
+                          style: TT.small.copyWith(
+                            color: TC.warn,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _missing(s),
+                          key: Key('radar_floor_${a.name}'),
+                          style: TT.small.copyWith(fontSize: 12.5, height: 1.3),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Ring extends StatelessWidget {
+  const _Ring({
+    required this.value,
+    required this.color,
+    required this.label,
+    this.unit,
+  });
+  final double value;
+  final Color color;
+  final String label;
+  final String? unit;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 80,
+    height: 80,
+    child: CustomPaint(
+      painter: _RingPainter(value: value, color: color, track: TC.line),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: TT.title.copyWith(
+                color: TC.ink,
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            if (unit != null)
+              Text(unit!, style: TT.small.copyWith(fontSize: 11, height: 1)),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _RingPainter extends CustomPainter {
+  const _RingPainter({
+    required this.value,
+    required this.color,
+    required this.track,
+  });
+  final double value;
+  final Color color, track;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const stroke = 8.0;
+    final rect = Offset.zero & size;
+    final arc = rect.deflate(stroke / 2);
+    final base = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..color = track.withValues(alpha: .6);
+    canvas.drawArc(arc, 0, math.pi * 2, false, base);
+    final v = value.clamp(0.0, 1.0);
+    if (v <= 0) return;
+    canvas.drawArc(
+      arc,
+      -math.pi / 2,
+      math.pi * 2 * v,
+      false,
+      base
+        ..color = color
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) =>
+      old.value != value || old.color != color || old.track != track;
+}
+
+/// The last page: one reading over all muscles.
+class _SummaryPage extends StatelessWidget {
+  const _SummaryPage({required this.axes});
+  final List<AxisSummary> axes;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: const Key('radar_summary'),
+    padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+    decoration: BoxDecoration(
+      color: TC.canvas,
+      borderRadius: BorderRadius.circular(18),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(Ic.sparkles, size: 16, color: TC.primary),
+            const SizedBox(width: 6),
+            Text(
+              tr('Genel yorum', 'Overall'),
+              style: TT.small.copyWith(
+                color: TC.ink,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Expanded(
+          child: Text(
+            overallReading(axes),
+            key: const Key('radar_focus'),
+            style: TT.small.copyWith(color: TC.body, height: 1.35),
+            overflow: TextOverflow.fade,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// The ring colour of each muscle.
+Color _ink(SkillAxis a) => switch (a) {
+  SkillAxis.voice => TC.magenta,
+  SkillAxis.ear => TC.primary,
+  SkillAxis.rhythm => TC.coralDeep,
+  SkillAxis.memory => TC.green,
+};
+
+String _delta(int? d) => d == null
+    ? '—'
+    : d == 0
+    ? tr('aynı', 'same')
+    : '${d > 0 ? '+' : '−'}${d.abs()} ${tr('puan', 'pts')}';
+
+/// At most three figures beside the ring.
+List<(String, String)> _rows(AxisSummary s) => switch (s.axis) {
+  SkillAxis.ear => [
+    (tr('cevap', 'answers'), '${s.answers}'),
+    (
+      tr('bu hafta', 'this week'),
+      s.thisWeek == null ? '—' : percent(s.thisWeek!),
+    ),
+    (tr('geçen haftaya göre', 'vs last week'), _delta(s.weekDelta)),
+  ],
+  SkillAxis.voice => [
+    (
+      tr('yarım ses', 'semitones'),
+      s.rangeSemitones == null ? '—' : '${s.rangeSemitones}',
+    ),
+    (tr('kaynak', 'source'), tr('aralık testi', 'range test')),
+  ],
+  _ =>
+    s.source == AxisSource.practiceLadder
+        ? [
+            for (final st in s.steps.take(3))
+              (st.name, tr('basamak ${st.level}', 'step ${st.level}')),
+          ]
+        : [
+            (tr('mikrofon turu', 'mic rounds'), '${s.rounds}'),
+            (tr('geçen haftaya göre', 'vs last week'), _delta(s.weekDelta)),
+            (tr('geçen aya göre', 'vs last month'), _delta(s.monthDelta)),
+          ],
+};
+
+/// How far an empty muscle is from its measurement floor, 0–1, or null when
+/// it has no partial data.
+double? _floorProgress(AxisSummary s) {
+  if (s.axis == SkillAxis.ear && s.answers > 0) {
+    return math.min(1.0, s.answers / axisAnswerFloor);
+  }
+  if (s.rounds > 0) return math.min(1.0, s.rounds / axisRoundFloor);
+  return null;
+}
+
+String _floorLabel(AxisSummary s) {
+  if (s.axis == SkillAxis.ear && s.answers > 0) {
+    return '${s.answers}/$axisAnswerFloor';
+  }
+  if (s.rounds > 0) return '${s.rounds}/$axisRoundFloor';
+  return '—';
+}
+
+/// What an empty muscle still waits for, in a few words.
+String _missing(AxisSummary s) {
+  if (s.axis == SkillAxis.ear && s.answers > 0) {
+    final left = axisAnswerFloor - s.answers;
+    return tr(
+      '${s.answers}/$axisAnswerFloor cevap · $left cevap daha',
+      '${s.answers}/$axisAnswerFloor answers · $left more',
+    );
+  }
+  if (s.rounds > 0 && s.rounds < axisRoundFloor) {
+    final left = axisRoundFloor - s.rounds;
+    return tr(
+      '${s.rounds}/$axisRoundFloor tur · $left tur daha',
+      '${s.rounds}/$axisRoundFloor rounds · $left more',
+    );
+  }
+  return _howTo(s.axis);
+}
+
+/// What fills an empty muscle: the exercise to do, in a few words.
+String _howTo(SkillAxis a) => switch (a) {
+  SkillAxis.voice => tr(
+    'Ses aralığı testiyle açılır',
+    'Fill it with the range test',
+  ),
+  SkillAxis.ear => tr(
+    'Dinleme turlarıyla açılır',
+    'Fill it with listening rounds',
+  ),
+  SkillAxis.rhythm => tr('Ritim tekrarıyla açılır', 'Fill it with rhythm echo'),
+  SkillAxis.memory => tr(
+    'Melodi tekrarıyla açılır',
+    'Fill it with melody echo',
+  ),
+};
+
+/// The one general reading on the last page. A fixed rule over the axes'
+/// own figures: the same input always gives the same words; no AI call and
+/// no composite score. At most three short sentences.
+@visibleForTesting
+String overallReading(List<AxisSummary> axes) {
+  final focus = radarFocus(axes);
+  final measured = [
+    for (final a in axes)
+      if (radarValue(a) != null) a,
+  ];
+  final parts = <String>[];
+  final span = [for (final a in axes) ?a.rangeSemitones].firstOrNull;
+  if (focus == null) {
+    parts.add(
+      span == null
+          ? tr(
+              'Henüz ölçülen kasın yok. Bir dinleme turuyla başla.',
+              'Nothing measured yet. Start with a listening round.',
+            )
+          : tr(
+              'Ses aralığın $span yarım ses. Kulak, Ritim ve Hafıza için '
+                  'henüz veri yok; bir dinleme turuyla başla.',
+              'Your range is $span semitones. Ear, Rhythm and Memory have '
+                  'no data yet; start with a listening round.',
+            ),
+    );
+  } else if (measured.length == 1) {
+    parts.add(
+      tr(
+        'Şimdilik yalnız ${focus.axis.title} ölçüldü: ${percent(focus.value)}.',
+        'Only ${focus.axis.title} is measured so far: ${percent(focus.value)}.',
+      ),
+    );
+  } else {
+    final best = measured.reduce(
+      (a, b) => radarValue(a)! >= radarValue(b)! ? a : b,
+    );
+    parts.add(
+      tr(
+        'En güçlü kasın ${best.axis.title} (${percent(radarValue(best)!)}); '
+            'en çok gelişebilecek kasın ${focus.axis.title} '
+            '(${percent(focus.value)}).',
+        'Strongest: ${best.axis.title} (${percent(radarValue(best)!)}); '
+            'most room: ${focus.axis.title} (${percent(focus.value)}).',
+      ),
+    );
+  }
+  for (final a in measured) {
+    final d = a.weekDelta;
+    if (d == null || d.abs() < 5) continue;
+    parts.add(
+      d > 0
+          ? tr(
+              '${a.axis.title} geçen haftaya göre $d puan arttı.',
+              '${a.axis.title} is up $d points on last week.',
+            )
+          : tr(
+              '${a.axis.title} geçen haftaya göre ${d.abs()} puan düştü.',
+              '${a.axis.title} is down ${d.abs()} points on last week.',
+            ),
+    );
+    break;
+  }
+  if (measured.any((a) => a.status == AxisStatus.indicator)) {
+    parts.add(
+      tr(
+        'Mikrofon turları gösterge; sınav notu değil.',
+        'Microphone rounds are an indicator, not a mark.',
+      ),
+    );
+  } else {
+    final empty = axes.where(
+      (a) => radarValue(a) == null && a.rangeSemitones == null,
+    );
+    if (empty.isNotEmpty && focus != null) {
+      final e = empty.first;
+      parts.add(
+        tr(
+          '${e.axis.title} için henüz veri yok.',
+          'No data yet for ${e.axis.title}.',
+        ),
+      );
+    }
+  }
+  return parts.take(3).join(' ');
 }
 
 /// The 0–1 value an axis is drawn at, or null when it has none.
@@ -113,14 +588,7 @@ double? radarValue(AxisSummary a) => switch (a.status) {
   return pick;
 }
 
-IconData _icon(SkillAxis a) => switch (a) {
-  SkillAxis.voice => Ic.mic,
-  SkillAxis.rhythm => Ic.hand,
-  SkillAxis.ear => Ic.ear,
-  SkillAxis.memory => Ic.repeat,
-};
-
-/// Short value under a fibre's name: its own number and unit, or why
+/// Short value for the screen reader: its own number and unit, or why
 /// there is none.
 String _value(AxisSummary a) {
   if (a.rangeSemitones case final n?) {
@@ -128,479 +596,4 @@ String _value(AxisSummary a) {
   }
   if (radarValue(a) case final v?) return percent(v);
   return tr('ölçülmedi', 'not measured');
-}
-
-/// The sentence under the title: which muscle has the most room, in that
-/// axis's own terms and source.
-class _Lead extends StatelessWidget {
-  const _Lead({required this.focus, required this.alone});
-  final ({SkillAxis axis, double value, AxisSummary summary})? focus;
-
-  /// Only one muscle has a value: "the most room" would compare nothing.
-  final bool alone;
-
-  @override
-  Widget build(BuildContext context) {
-    final f = focus;
-    final tap = f?.summary.source == AxisSource.tap;
-    final text = f == null
-        ? tr('Çalıştıkça kasların burada büyür.', 'Practise and they grow.')
-        : alone
-        ? tr(
-            'Şimdilik yalnız ${f.axis.title} ölçüldü: '
-                '${tap ? 'ilk denemede ${percent(f.value)} doğru' : 'mikrofon turlarında eşleşmen ${percent(f.value)}'}.',
-            'Only ${f.axis.title} is measured so far: '
-                '${tap ? '${percent(f.value)} right first try' : '${percent(f.value)} match in microphone rounds'}.',
-          )
-        : switch (f.summary.source) {
-            AxisSource.tap => tr(
-              'En çok gelişebilecek kasın ${f.axis.title}. İlk denemede '
-                  '${percent(f.value)} doğru.',
-              'The muscle with the most room is ${f.axis.title}: '
-                  '${percent(f.value)} right first try.',
-            ),
-            _ => tr(
-              'En çok gelişebilecek kasın ${f.axis.title}. Mikrofon '
-                  'turlarında eşleşmen ${percent(f.value)}.',
-              'The muscle with the most room is ${f.axis.title}: '
-                  '${percent(f.value)} match in microphone rounds.',
-            ),
-          };
-    return Text(
-      text,
-      key: const Key('radar_focus'),
-      style: TT.body.copyWith(color: TC.heroMuted),
-    );
-  }
-}
-
-/// The animated fibres, rings and beads.
-class SkillRadar extends StatefulWidget {
-  const SkillRadar({
-    super.key,
-    required this.axes,
-    this.focus,
-    this.onAxisTap,
-    this.animate = true,
-  });
-
-  final List<AxisSummary> axes;
-  final SkillAxis? focus;
-  final VoidCallback? Function(SkillAxis axis)? onAxisTap;
-  final bool animate;
-
-  @override
-  State<SkillRadar> createState() => _SkillRadarState();
-}
-
-/// Breaths after the intro. Finite on purpose: the breath ends at rest (a
-/// whole number of sine periods) so tests that settle still settle.
-const _breaths = 6;
-const _breathPeriod = Duration(milliseconds: 4000);
-
-class _SkillRadarState extends State<SkillRadar> with TickerProviderStateMixin {
-  late final _intro = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1400),
-  );
-  late final _breath = AnimationController(
-    vsync: this,
-    duration: _breathPeriod * _breaths,
-  );
-  bool _started = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_started) return;
-    _started = true;
-    final still = !widget.animate || ResoniaMotion.reduced(context);
-    if (still) {
-      _intro.value = 1;
-      return;
-    }
-    _intro.forward().whenComplete(() {
-      if (mounted) _breath.forward();
-    });
-  }
-
-  @override
-  void dispose() {
-    _intro.dispose();
-    _breath.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => RepaintBoundary(
-    child: LayoutBuilder(
-      builder: (context, box) => AnimatedBuilder(
-        animation: Listenable.merge([_intro, _breath]),
-        builder: (context, _) {
-          final t = _intro.value;
-          final geo = _Geometry(
-            size: Size(box.maxWidth, box.maxHeight),
-            axes: widget.axes,
-            // Fibres grow first; the room-to-grow line follows them.
-            grow: Curves.easeOutBack.transform(
-              const Interval(0, 0.7).transform(t),
-            ),
-            reveal: Curves.easeOutCubic.transform(
-              const Interval(0.6, 1).transform(t),
-            ),
-            fade: Curves.easeOut.transform(const Interval(0, 0.4).transform(t)),
-            breath: math.sin(_breath.value * _breaths * 2 * math.pi),
-          );
-          return Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Positioned.fill(
-                child: CustomPaint(painter: _FibrePainter(geo, widget.focus)),
-              ),
-              for (final (i, a) in widget.axes.indexed) ...[
-                _Label(
-                  summary: a,
-                  at: geo.label(i),
-                  below: geo.labelBelow(i),
-                  focused: a.axis == widget.focus,
-                  opacity: geo.fade,
-                ),
-                _Bead(
-                  key: Key('radar_${a.axis.name}'),
-                  summary: a,
-                  at: geo.tip(i),
-                  focused: a.axis == widget.focus,
-                  opacity: geo.fade,
-                  onTap: widget.onAxisTap?.call(a.axis),
-                ),
-              ],
-            ],
-          );
-        },
-      ),
-    ),
-  );
-}
-
-/// Where everything sits for one frame.
-class _Geometry {
-  _Geometry({
-    required this.size,
-    required this.axes,
-    required this.grow,
-    required this.reveal,
-    required this.fade,
-    required this.breath,
-  });
-
-  final Size size;
-  final List<AxisSummary> axes;
-  final double grow;
-  final double reveal;
-  final double fade;
-
-  /// −1…1; every fibre breathes together, one motion for the whole card.
-  final double breath;
-
-  Offset get centre => Offset(size.width / 2, size.height / 2);
-
-  /// Outer ring: the full length a fibre can reach. Leaves room for labels.
-  double get radius => math.min(size.width / 2 - 48, size.height / 2 - 48);
-
-  double angle(int i) => -math.pi / 2 + i * 2 * math.pi / axes.length;
-
-  Offset dir(int i) => Offset(math.cos(angle(i)), math.sin(angle(i)));
-
-  bool valued(int i) => radarValue(axes[i]) != null;
-
-  /// Fibre length; a ghost fibre (no value) reaches the ring.
-  double length(int i) {
-    final v = radarValue(axes[i]);
-    if (v == null) return radius * fade;
-    return radius * math.max(v, 0.06) * grow * (1 + 0.018 * breath);
-  }
-
-  Offset tip(int i) => centre + dir(i) * length(i);
-
-  bool _sideways(int i) => dir(i).dx.abs() > dir(i).dy.abs();
-
-  /// Label anchor: past the ring on the top and bottom spokes; under the
-  /// ring point on the side spokes, so a label never leaves the card.
-  Offset label(int i) => _sideways(i)
-      ? centre + dir(i) * radius + const Offset(0, 26)
-      : centre + dir(i) * (radius + 20);
-
-  /// The label hangs below its anchor (else it sits above it).
-  bool labelBelow(int i) => _sideways(i) || dir(i).dy > 0;
-}
-
-class _FibrePainter extends CustomPainter {
-  _FibrePainter(this.g, this.focus);
-  final _Geometry g;
-  final SkillAxis? focus;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final c = g.centre;
-
-    // Sound-ripple rings: quarter steps, the outer one a touch stronger.
-    for (final (k, t) in [0.25, 0.5, 0.75, 1.0].indexed) {
-      canvas.drawCircle(
-        c,
-        g.radius * t,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = k == 3 ? 1.4 : 1
-          ..color = TC.onHero.withValues(
-            alpha: (k == 3 ? 0.16 : 0.08) * g.fade,
-          ),
-      );
-    }
-
-    for (var i = 0; i < g.axes.length; i++) {
-      final a = g.axes[i];
-      final d = g.dir(i);
-      final isFocus = a.axis == focus;
-      if (!g.valued(i)) {
-        _dashed(
-          canvas,
-          _fibre(c, d, g.length(i), g.radius * 0.09),
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1
-            ..color = TC.heroMuted.withValues(alpha: 0.4 * g.fade),
-        );
-        continue;
-      }
-      final indicator = a.status == AxisStatus.indicator;
-      final tone = indicator ? TC.warn : TC.primary;
-      final len = g.length(i);
-      final path = _fibre(c, d, len, math.min(len * 0.36, g.radius * 0.2));
-      canvas.drawPath(
-        path,
-        Paint()
-          ..shader = LinearGradient(
-            colors: [
-              tone.withValues(alpha: 0.06),
-              tone.withValues(alpha: isFocus ? 0.5 : 0.32),
-            ],
-          ).createShader(Rect.fromPoints(c, c + d * math.max(len, 1))),
-      );
-      final edge = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = isFocus ? 2 : 1.4
-        ..color = tone.withValues(alpha: 0.9);
-      indicator ? _dashed(canvas, path, edge) : canvas.drawPath(path, edge);
-
-      // Room to grow: from the focus fibre's tip to the outer ring, then a
-      // short arc on the ring where it could reach.
-      if (isFocus && g.reveal > 0) {
-        final from = c + d * len;
-        final to = from + (c + d * g.radius - from) * g.reveal;
-        _dashed(
-          canvas,
-          Path()
-            ..moveTo(from.dx, from.dy)
-            ..lineTo(to.dx, to.dy),
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2
-            ..strokeCap = StrokeCap.round
-            ..color = TC.primary.withValues(alpha: 0.85),
-          dash: 3,
-          gap: 5,
-        );
-        final sweep = 0.3 * g.reveal;
-        canvas.drawArc(
-          Rect.fromCircle(center: c, radius: g.radius),
-          g.angle(i) - sweep / 2,
-          sweep,
-          false,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 4
-            ..strokeCap = StrokeCap.round
-            ..color = TC.primary,
-        );
-      }
-    }
-
-    canvas.drawCircle(
-      c,
-      3,
-      Paint()..color = TC.onHero.withValues(alpha: 0.35 * g.fade),
-    );
-  }
-
-  /// A lens from the centre to the tip: narrow at the root, fullest a
-  /// little past the middle, pointed into the bead.
-  Path _fibre(Offset c, Offset d, double len, double w) {
-    final p = Offset(-d.dy, d.dx);
-    final tip = c + d * len;
-    final a1 = c + d * (len * 0.3) + p * w;
-    final a2 = c + d * (len * 0.8) + p * w * 0.8;
-    final b1 = c + d * (len * 0.8) - p * w * 0.8;
-    final b2 = c + d * (len * 0.3) - p * w;
-    return Path()
-      ..moveTo(c.dx, c.dy)
-      ..cubicTo(a1.dx, a1.dy, a2.dx, a2.dy, tip.dx, tip.dy)
-      ..cubicTo(b1.dx, b1.dy, b2.dx, b2.dy, c.dx, c.dy)
-      ..close();
-  }
-
-  void _dashed(
-    Canvas canvas,
-    Path path,
-    Paint paint, {
-    double dash = 4,
-    double gap = 4,
-  }) {
-    for (final PathMetric m in path.computeMetrics()) {
-      for (var s = 0.0; s < m.length; s += dash + gap) {
-        canvas.drawPath(m.extractPath(s, math.min(s + dash, m.length)), paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_FibrePainter old) => true;
-}
-
-/// A fibre's name and value at the outer ring.
-class _Label extends StatelessWidget {
-  const _Label({
-    required this.summary,
-    required this.at,
-    required this.below,
-    required this.focused,
-    required this.opacity,
-  });
-
-  final AxisSummary summary;
-  final Offset at;
-  final bool below;
-  final bool focused;
-  final double opacity;
-
-  static const _w = 104.0;
-  static const _h = 38.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final indicator =
-        summary.status == AxisStatus.indicator && radarValue(summary) != null;
-    return Positioned(
-      left: at.dx - _w / 2,
-      top: below ? at.dy - 2 : at.dy - _h + 2,
-      width: _w,
-      height: _h,
-      child: Opacity(
-        opacity: opacity.clamp(0, 1),
-        child: ExcludeSemantics(
-          child: Column(
-            mainAxisAlignment: below
-                ? MainAxisAlignment.start
-                : MainAxisAlignment.end,
-            children: [
-              Text(
-                summary.axis.title,
-                maxLines: 1,
-                softWrap: false,
-                style: TT.title.copyWith(
-                  height: 1.25,
-                  fontWeight: FontWeight.w700,
-                  color: focused ? TC.primary : TC.onHero,
-                ),
-              ),
-              Text(
-                _value(summary),
-                maxLines: 1,
-                softWrap: false,
-                style: TT.small.copyWith(
-                  height: 1.25,
-                  fontWeight: FontWeight.w600,
-                  color: indicator ? TC.warn : TC.heroMuted,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The bead at a fibre's tip (or on the ring for a ghost fibre): the tap
-/// target, 44 pt, around a 28 pt drawn bead.
-class _Bead extends StatelessWidget {
-  const _Bead({
-    super.key,
-    required this.summary,
-    required this.at,
-    required this.focused,
-    required this.opacity,
-    this.onTap,
-  });
-
-  final AxisSummary summary;
-  final Offset at;
-  final bool focused;
-  final double opacity;
-  final VoidCallback? onTap;
-
-  static const _hit = 44.0;
-  static const _bead = 28.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final valued = radarValue(summary) != null;
-    final indicator = valued && summary.status == AxisStatus.indicator;
-    final measured = valued && !indicator;
-    final ring = measured
-        ? TC.primaryFill
-        : indicator
-        ? TC.warn
-        : TC.heroMuted;
-    final fill = measured ? TC.primaryFill : TC.heroFrom;
-    return Positioned(
-      left: at.dx - _hit / 2,
-      top: at.dy - _hit / 2,
-      width: _hit,
-      height: _hit,
-      child: Opacity(
-        opacity: opacity.clamp(0, 1),
-        child: Semantics(
-          button: onTap != null,
-          label: '${summary.axis.title}, ${_value(summary)}',
-          child: GestureDetector(
-            onTap: onTap,
-            behavior: HitTestBehavior.opaque,
-            child: Center(
-              child: Container(
-                width: _bead,
-                height: _bead,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: fill,
-                  border: Border.all(color: ring, width: valued ? 2 : 1.4),
-                  boxShadow: [
-                    if (focused)
-                      BoxShadow(
-                        color: TC.primary.withValues(alpha: 0.35),
-                        spreadRadius: 4,
-                      ),
-                  ],
-                ),
-                child: Icon(
-                  _icon(summary.axis),
-                  size: 15,
-                  color: measured ? TC.contrastOn(fill) : ring,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

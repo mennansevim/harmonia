@@ -1,5 +1,54 @@
 # Resonia — Current Roadmap
 
+**2026-12-06 — Ses kasları Halka + aralık sonucu Hikâye kartları:** Kısa,
+sağa kaydırmalı kartlar; tek genel yorum (kural tabanlı). Kendi testlerin
+"aralık puanı" (yarı genişlik, yarı eşleme) ile sıralanır. Kadın/erkek
+kullanıcı sıralaması için sunucu, profil alanı ve onay gerekiyor; açık.
+Aralık yönergesi "yaa". Gerçek cihaz/kullanıcı testi yok.
+
+**2026-12-06 — Egzersizler seviye kaydırıcı ve Ses kasları analizi:**
+Egzersizler sekmesinde seviyeler sağa kaydırılır; her çalışma %'siyle
+listelenir (iki temiz gün kuralı: 1 gün %50, 2 gün %100). Ses kasları
+kartı Özet + Kulak/Ritim/Hafıza/Ses analiz sayfalarına kaydırılır; veri
+yetersizse açıkça yazılır. "Kısa yorum" kural tabanlıdır, AI çağrısı yok.
+Taslak notu kaldırıldı ama içerik hâlâ eğitimci onayı bekliyor. Yalnız
+simülatörde bakıldı; cihaz ve kullanıcı testi açık.
+
+**2026-12-06 — S8–S9 cihaz testi giriş noktası:** Ayrı debug hedefi,
+açık bayrak ve kullanıcı eylemiyle aygıta konmuş özel K5 paketini açar.
+Normal uygulamaya bağlanmadı; kurulum ve fiziksel dinleme yapılmadı.
+
+**2026-12-06 — S8–S9 yerel QA ekranı:** Özel oturuma dinleme,
+yanıt ve sonuç ekranı eklendi. Arka plandan dönünce kesilmiş kayıt
+yeniden başlatılmalı. Ekran kullanıcı rotasına bağlı değil.
+
+**2026-12-06 — S8–S9 özel test oturumu:** Yalnız tamamlanan oynatma
+cevabı açar. Kesinti ya da temizleme hatası puan üretmez; uygulama
+rotası ve gerçek cihaz/kayıt kabulü açık.
+
+**2026-12-05 — S8–S9 özel test ses bağlantısı:** Soru planı yalnız
+teknik denetimden geçen tam paketteki ilgili WAV ile eşleştiriliyor.
+Eksik kayıtta tur kurulmaz; sentetik sesle devam edilmez. Kullanıcı
+arayüzü, gerçek kayıt ve dinleme onayı açık.
+
+**2026-12-05 — S8–S9 kayıt teslim envanteri:** Henüz incelenmemiş özel
+WAV klasöründen eksik dosya, biçim ve aynı içerikli kopya raporu alınabilir.
+Araç onay manifesti yazmaz; gerçek kayıtlar ve onaylar bekleniyor.
+
+**2026-12-05 — S8–S9 akor turu çekirdeği:** K5 kayıt metadatasından
+dosya tekrar etmeyen dengeli turlar ve tamamlanmış yanıtların puanı
+hesaplanabiliyor. Uygulamaya bağlanmadı; ses kayıtları ve onaylar açık.
+
+**2026-12-05 — S8–S9 akor kayıt kabul hazırlığı:** Onaylı 16 voicing için
+yerel teknik ön kontrol eklendi. Dosya adı, MIDI bildirimi, hash ve
+48 kHz mono WAV eşleşmesi denetlenir. Kayıt veya hak onayı eklenmedi;
+paket ve 2/3/4 ses görevleri bu kontrolle açılmaz.
+
+**2026-12-05 — Tekrar kartı pilotu grup raporu:** Yerel araç katılımcı
+kodlarını yazmadan tekil dışa aktarımları birleştirir. Kart ve katılımcı
+ağırlıklı doğruluk ayrı; eksik süre ve yanıtsız kartlar görünür.
+Gerçek cihaz ve dört haftalık katılımcı kapıları açık.
+
 **2026-12-05 — Kalıcı tekrar ve seviye yıldızları (program sonrası içerik):**
 Kullanıcı kararı (2026-12-05). Pekiştirmesi geçilen seviyenin zorunlu
 adımları aralıklı tekrara girer: 14 → 30 → 60 → 120 gün. Temiz tekrar bir
@@ -100,6 +149,11 @@ serisi düşüyordu). XP kuralı aynı (+10 doğru, +2 denendi); ritim yankısı
 turu 1 soru. Eğitmen bazlı istatistik, tekrar hafızası, ustalık ve
 tolerans değişmedi. Kalite kontrolü: 2563 test geçti, 10 atlandı.
 
+**2026-12-04 — Tekrar kartı pilotu silme güvenliği:** İzin geri çekme
+işareti yazıldıktan sonra silme yarıda kalırsa günlük yeniden açılışta
+kayıt ve JSON dışa aktarmayı engeller; ekranda silme yeniden denenebilir.
+Fiziksel cihaz kapısı açık.
+
 **2026-12-04 — Seviye 16–17: süre sayacı ve karma tur:** Program 17
 seviyede tamam (`programmeComplete`); "Seviye 16 hazırlanıyor" yerine
 "Bütün seviyeleri geçtin / Programın sonu". S16 "Süreli": derece (10) ve
@@ -114,6 +168,11 @@ süreli dizi, S17 süreli karma + ritim. Kayıtlı akor/yürüyüş adımları y
 yok. Kalite kontrolü: 2557 test geçti, 10 atlandı. **Açık:** kayıtlı akor
 görevleri (kayıt bekliyor); 15 sn'nin gerçek öğrenciyle denenmesi; cihaz ve
 kulak denemesi; eğitimci incelemesi; push.
+
+**2026-12-04 — Tekrar kartı pilotu cihaz QA ekranı:** Yalnız açık bayraklı
+mobil debug derlemesinde Ayarlar'dan izin verilebilir, ayrı onayla JSON
+görüntülenebilir ve yerel günlük silinebilir. Normal ve dağıtım derlemeleri
+kapalı; gerçek cihaz doğrulaması ve katılımcı pilotu yapılmadı.
 
 **2026-12-04 — Seviye 6–15 kodlandı, K9 kontrol kapısı:**
 K9: seviye kontrolü en az iki zorunlu adım "bitti" (ikinci ayrı günde temiz)
@@ -151,6 +210,11 @@ doğrulanamadı (EarMaster/FET kaynakları açılmadı).
 **2026-12-04 — 1.0.52 (52) TestFlight'a yüklendi (iki gün kuralı,
 pekiştirme, Seviye 4–5):** Kaynak `8b6440a`. **Açık:** işlenme sonrası cihaz
 denemesi, dış test incelemesi.
+
+**2026-12-04 — Tekrar kartı pilotu ilk sunum bağlantısı:** Yeni ders
+öğesinin açıkça başlatılıp oynatıcı tarafından tamamlanan örneği,
+isteğe bağlı pilot günlüğüne bağlandı. Geçmişten olay üretilmiyor.
+İzin/dışa aktarma ekranları ve fiziksel cihaz doğrulaması açık.
 
 **2026-12-04 — İki gün kuralı, pekiştirme, Seviye 4–5 (kullanıcı kararları, `seviye-icerigi` dalı/worktree):**
 Bir çalışma ilk temiz denemede "öğrenildi", başka bir günde ikinci temiz

@@ -272,3 +272,19 @@ class _Steps extends StatelessWidget {
     );
   }
 }
+
+/// How far a step is toward finished, 0–100, under the two-day rule: a
+/// practice step is half done after one clean day and done after a clean
+/// second day; a check is done once passed. Deterministic, from the ledger
+/// alone; a tried but not clean round counts nothing.
+int stepPercent(PackageStep s, PackageLedger ledger) => s.isCheck
+    ? (ledger.checkPassed(s.id) ? 100 : 0)
+    : ledger.cleanDays(s.id).length.clamp(0, 2) * 50;
+
+/// A level's share done: the mean of its required steps and its check.
+int levelPercent(PackageLevel level, PackageLedger ledger) {
+  final steps = [...level.required, level.check];
+  if (steps.isEmpty) return 0;
+  final sum = steps.fold(0, (n, s) => n + stepPercent(s, ledger));
+  return (sum / steps.length).round();
+}

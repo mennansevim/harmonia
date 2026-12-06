@@ -10,6 +10,7 @@ import '../domain/range_leaderboard.dart';
 import '../state/trainer_store.dart';
 import '../ui/kit.dart';
 import 'range_podium.dart';
+import 'range_score.dart';
 
 /// RANGE-LEADER views: the podium medal, the device leaderboard card under a
 /// finished range test and the full leaderboard screen. The device board
@@ -126,7 +127,10 @@ RangeLeaderboard<int> deviceRangeBoard(List<RangeTestRecord> tests) =>
           id: i,
           lowMidi: tests[i].lowMidi,
           highMidi: tests[i].highMidi,
-          matchScore: tests[i].points,
+          matchScore: rangePoints(
+            semitones: tests[i].highMidi - tests[i].lowMidi,
+            matchScore: tests[i].points,
+          ),
         ),
     ]);
 
@@ -223,11 +227,11 @@ class _TestRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '${test.points}',
+                '${row.entry.matchScore}',
                 style: TT.display.copyWith(fontSize: 24, height: 1.1),
               ),
               Text(
-                tr('Eşleşme', 'Match'),
+                tr('Puan', 'Points'),
                 style: TT.small.copyWith(fontSize: 11, color: TC.muted),
               ),
             ],
@@ -422,6 +426,82 @@ class RangeLeaderboardCard extends StatelessWidget {
         tr('en pes rekorun', 'your lowest-note record'),
     ];
     return parts.join(' · ');
+  }
+}
+
+/// The ranking as a story page under a finished test (light text on the
+/// primary card): this test's place among the learner's own saved tests by
+/// range points, its note records, and the way to the full board.
+class RangeRankStory extends StatelessWidget {
+  const RangeRankStory({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = TrainerScope.of(context).store;
+    final tests = store.rangeTests;
+    final on = TC.contrastOn(TC.primary);
+    if (tests.isEmpty) return const SizedBox.shrink();
+    final board = deviceRangeBoard(tests);
+    final me = tests.length - 1;
+    final mine = board.rowOf(me)!;
+    final medals = board.medalsOf(me);
+    return Column(
+      key: const Key('range_leaderboard_card'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          tr('Sıralama · kendi testlerin', 'Ranking · your tests'),
+          style: TT.small.copyWith(
+            color: on.withValues(alpha: .8),
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            RangeRankMedal(rank: mine.rank, place: mine.place, size: 44),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                RangeLeaderboardCard._headline(mine, medals, tests.length),
+                key: const Key('range_leader_headline'),
+                style: TT.body.copyWith(
+                  color: on,
+                  fontWeight: FontWeight.w700,
+                  height: 1.3,
+                ),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+        const Spacer(),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            key: const Key('range_leaderboard_open'),
+            style: TextButton.styleFrom(
+              foregroundColor: on,
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(48, 40),
+            ),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const RangeLeaderboardScreen(),
+              ),
+            ),
+            child: Text(
+              tr('Tabloyu aç', 'Open the board'),
+              style: const TextStyle(
+                fontWeight: FontWeight.w800,
+                decoration: TextDecoration.underline,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -670,8 +750,8 @@ class _HowRankedState extends State<_HowRanked> {
                     padding: const EdgeInsets.fromLTRB(42, 0, 14, 14),
                     child: Text(
                       tr(
-                        'Sıra eşleşme puanına göre: ulaştığın notaları ne kadar temiz tuttun. Aralık genişliği sırayı değiştirmez; en tiz ve en pes ses ayrı madalya alır. Yalnız aynı oktavda tutturulan notalar sayılır. Taslak ölçüm; ses tipi ya da yetenek belgesi değildir.',
-                        'Ranked by match score: how cleanly you held the notes you reached. Range width does not change the order; the highest and lowest notes earn their own medals. Only notes matched in the same octave count. Draft measurement; not a voice type or a skill grade.',
+                        'Kendi testlerin aralık puanına göre sıralanır: yarısı genişlik (3 oktav tam puan), yarısı notaları ne kadar temiz tuttuğun. Koro tablosu yalnız eşleşme puanına göre. En tiz ve en pes ses ayrı madalya alır. Yalnız aynı oktavda tutturulan notalar sayılır. Taslak ölçüm; ses tipi ya da yetenek belgesi değildir.',
+                        'Your tests are ranked by range points: half width (three octaves is full), half how cleanly you held the notes. The choir board uses the match score only. The highest and lowest notes earn their own medals. Only notes matched in the same octave count. Draft measurement; not a voice type or a skill grade.',
                       ),
                       style: TT.small.copyWith(color: TC.body, fontSize: 13),
                     ),

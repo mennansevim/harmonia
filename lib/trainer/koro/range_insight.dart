@@ -58,7 +58,7 @@ class RangeInsight {
   };
 
   String get octaveLine => tr(
-    'Yaklaşık ${octaves.toStringAsFixed(1)} oktavlık bir sesin var.',
+    'Yaklaşık ${octaves.toStringAsFixed(1).replaceAll('.', ',')} oktavlık bir sesin var.',
     'Your voice spans about ${octaves.toStringAsFixed(1)} octaves.',
   );
 
@@ -66,8 +66,10 @@ class RangeInsight {
     final g = estimatedGrowth(band);
     final from = ((semitones + g.min) / 12).toStringAsFixed(1);
     final to = ((semitones + g.max) / 12).toStringAsFixed(1);
+    final trFrom = from.replaceAll('.', ',');
+    final trTo = to.replaceAll('.', ',');
     return tr(
-      'Haftada 3–4 gün egzersizle 8–12 haftada tahminen +${g.min}–${g.max} yarım ses kazanabilirsin: yaklaşık $from–$to oktav.',
+      'Haftada 3–4 gün egzersizle 8–12 haftada tahminen +${g.min}–${g.max} yarım ses kazanabilirsin: yaklaşık $trFrom–$trTo oktav.',
       'With practice 3–4 days a week, you could gain an estimated +${g.min}–${g.max} semitones in 8–12 weeks: about $from–$to octaves.',
     );
   }

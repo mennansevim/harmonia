@@ -319,9 +319,9 @@ void main() {
     // A scripted probe is not the microphone, and this learner is in no
     // choir: nothing to share (STRAT-03 Faz 3.3).
     expect(find.byKey(const Key('range_share_card')), findsNothing);
-    // The dial fills the first screen; the lazy list builds the score next.
+    // The dial comes first; the results follow as swipeable story cards.
     await tester.scrollUntilVisible(
-      find.byKey(const Key('range_score_note')),
+      find.byKey(const Key('range_stories')),
       200,
       scrollable: find.byType(Scrollable).first,
     );
@@ -329,7 +329,15 @@ void main() {
       tester.widget<Text>(find.byKey(const Key('range_score_points'))).data,
       '73',
     );
-    expect(find.text('İlk ölçümün'), findsOneWidget);
+    // Range points: half width (16 of 36 semitones), half match (73).
+    expect(
+      tester.widget<Text>(find.byKey(const Key('range_points'))).data,
+      '59',
+    );
+    expect(
+      find.textContaining('İlk testin kaydedildi', skipOffstage: false),
+      findsOneWidget,
+    );
     // RANGE-INSIGHT: a learner-microphone result gets the reference words
     // (16 semitones: the typical untrained adult band) and a labelled growth estimate,
     // between the dial and the score.
@@ -338,7 +346,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.text('Yaklaşık 1.3 oktavlık bir sesin var.', skipOffstage: false),
+      find.text('Yaklaşık 1,3 oktavlık bir sesin var.', skipOffstage: false),
       findsOneWidget,
     );
     expect(find.text('Harika bir sonuç!', skipOffstage: false), findsOneWidget);
@@ -346,12 +354,8 @@ void main() {
       find.byKey(const Key('range_insight_growth'), skipOffstage: false),
       findsOneWidget,
     );
-    expect(find.byKey(const Key('range_score_note')), findsOneWidget);
-    expect(find.text('Genişlik'), findsNothing);
-    expect(
-      find.textContaining('Bu testte ölçülen genişlik: 16 yarım ses'),
-      findsOneWidget,
-    );
+    expect(find.text('Genişlik'), findsOneWidget);
+    expect(find.text('16 yarım ses'), findsOneWidget);
     expect(find.textContaining('tipik'), findsNothing);
     expect(find.textContaining('altında'), findsNothing);
     await tester.scrollUntilVisible(
@@ -404,19 +408,19 @@ void main() {
     await tester.pump();
     final overflow = tester.takeException();
     expect(overflow, isNull);
-    // The result list builds lazily; scroll to the score card first.
+    // The result list builds lazily; scroll to the story cards first
+    // (scrolling to the icon itself would also slide the story pages).
     await tester.scrollUntilVisible(
-      find.byKey(const Key('range_score_info')),
+      find.byKey(const Key('range_stories')),
       120,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.ensureVisible(find.byKey(const Key('range_score_info')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('range_score_info')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('range_score_explain')), findsOneWidget);
     expect(find.textContaining('%62,5 isabet'), findsOneWidget);
-    expect(find.textContaining('puana girmez'), findsOneWidget);
+    expect(find.textContaining('eşleme puanına girmez'), findsOneWidget);
     await tester.tap(find.text('Tamam'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('range_score_explain')), findsNothing);
@@ -505,7 +509,7 @@ void main() {
     }
     // Singing: the cue says what to do, the timer runs, the chain steps away.
     expect(find.text('Şimdi sen söyle'), findsOneWidget);
-    expect(find.text('La3 notasını "aa" ile 3 saniye tut'), findsOneWidget);
+    expect(find.text('La3 notasını "yaa" ile 3 saniye tut'), findsOneWidget);
     expect(find.byKey(const Key('pulse_chain')), findsNothing);
     singer.release();
     for (var i = 0; i < 40; i++) {

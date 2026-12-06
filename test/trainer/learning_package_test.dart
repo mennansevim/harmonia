@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:resonia/trainer/koro/koro_hub.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/application/listen_choice_controller.dart';
@@ -1136,14 +1137,30 @@ void main() {
 
       await tapKey(tester, 'tab_1');
       expect(find.byKey(const Key('pkg_hero')), findsOneWidget);
-      expect(find.text('Daha yakın iki ses'), findsOneWidget);
-      expect(find.text('Devam et'), findsOneWidget);
       expect(
-        find.text('Bu seviyedeki 5 çalışmayı ve kontrolü gör'),
+        find.descendant(
+          of: find.byKey(const Key('pkg_hero')),
+          matching: find.text('Daha yakın iki ses'),
+        ),
         findsOneWidget,
       );
-      expect(find.byKey(const Key('pkg_next_level')), findsOneWidget);
-      // The catalog is behind "Serbest pratik".
+      expect(find.text('Devam et'), findsOneWidget);
+      // The level's steps are listed under the swipeable levels, each with
+      // how far it is: one clean day is half way (two-day rule).
+      expect(find.byKey(const Key('pkg_levels_pager')), findsOneWidget);
+      expect(find.text('Seviye 1 çalışmaları'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('pkg_ex_music-intro.l1.s2')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Bir gün daha temiz yap · %50'), findsOneWidget);
+      expect(find.text('Sıradaki · %0'), findsOneWidget);
+      expect(
+        find.text('Bu seviyedeki 5 çalışmayı ve kontrolü gör'),
+        findsNothing,
+      );
+      expect(find.byKey(const Key('pkg_free_practice')), findsNothing);
       expect(find.byKey(const Key('lib_categories')), findsNothing);
     });
 
@@ -1158,7 +1175,13 @@ void main() {
       expect(find.byType(ListenChoiceScreen), findsOneWidget);
       await answerRound(tester);
       await tapKey(tester, 'listen_done');
-      expect(find.text('Daha yakın iki ses'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('pkg_hero')),
+          matching: find.text('Daha yakın iki ses'),
+        ),
+        findsOneWidget,
+      );
 
       await tapKey(tester, 'tab_0');
       expect(store.packageDoneToday, isTrue);
@@ -1181,7 +1204,12 @@ void main() {
         await settle(tester);
 
         await tapKey(tester, 'tab_1');
-        await tapKey(tester, 'pkg_free_practice');
+        Navigator.of(tester.element(find.byKey(const Key('pkg_hero')))).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const KoroHub(freePractice: true),
+          ),
+        );
+        await settle(tester);
         expect(find.byKey(const Key('lib_categories')), findsOneWidget);
         expect(find.text('Serbest pratik'), findsWidgets);
         expect(find.byKey(const Key('pkg_start_card')), findsNothing);
@@ -1199,7 +1227,7 @@ void main() {
 
       // K9: the check is closed and there is no way round it yet.
       await tapKey(tester, 'tab_1');
-      await tapKey(tester, 'pkg_see_level');
+      await tapKey(tester, 'pkg_path');
       expect(find.byKey(const Key('pkg_know_1')), findsNothing);
       await tester.tap(
         find.byKey(const Key('pkg_step_music-intro.l1.check')),
@@ -1214,7 +1242,7 @@ void main() {
       await tester.pumpWidget(app(store));
       await settle(tester);
       await tapKey(tester, 'tab_1');
-      await tapKey(tester, 'pkg_see_level');
+      await tapKey(tester, 'pkg_path');
       expect(
         find.byKey(const Key('pkg_step_music-intro.l1.s1')),
         findsOneWidget,
@@ -1389,7 +1417,6 @@ void main() {
       await tapKey(tester, 'tab_1');
       // One ladder: no "start the next package" step, Seviye 3 is next.
       expect(find.text('SEVİYE 3 · TAM SES, YARIM SES'), findsOneWidget);
-      expect(find.byKey(const Key('pkg_opened')), findsOneWidget);
       await tapKey(tester, 'pkg_continue');
       expect(store.activePackage!.id, stepsLeapsId);
       // The optional warm-up is skipped: the first step is the new one.
@@ -1481,7 +1508,13 @@ void main() {
       await tapKey(tester, 'tab_1');
       expect(find.textContaining('tamamlandı'), findsNothing);
       expect(store.packageCursor!.level.number, 4);
-      expect(find.text("Yeni: büyük ve küçük 3'lü"), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('pkg_hero')),
+          matching: find.text("Yeni: büyük ve küçük 3'lü"),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('default 10 minutes: the package step first, then breath', (
@@ -1693,7 +1726,13 @@ void main() {
       await tester.pumpWidget(app(store));
       await settle(tester);
       await tapKey(tester, 'tab_1');
-      expect(find.text('Vuruşu duy ve dokun'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('pkg_hero')),
+          matching: find.text('Vuruşu duy ve dokun'),
+        ),
+        findsOneWidget,
+      );
       await tapKey(tester, 'pkg_continue');
       expect(find.textContaining('SEVİYE'), findsNothing);
       expect(find.byKey(const Key('rhythm_level_picker')), findsNothing);
@@ -1721,7 +1760,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('the first listen gets a volume hint; draft is a footnote', (
+    testWidgets('the first listen gets a volume hint and no draft note', (
       tester,
     ) async {
       player = FakeClipPlayer();
@@ -1730,8 +1769,8 @@ void main() {
       await settle(tester);
       await tapKey(tester, 'today_begin');
       expect(find.byKey(const Key('listen_volume_hint')), findsOneWidget);
-      expect(find.byKey(const Key('listen_draft_note')), findsOneWidget);
-      expect(find.text('Taslak içerik'), findsNothing);
+      expect(find.byKey(const Key('listen_draft_note')), findsNothing);
+      expect(find.textContaining('Taslak içerik'), findsNothing);
       player.end.complete();
       await tapKey(tester, 'listen_play', settleMs: 200);
       expect(find.byKey(const Key('listen_volume_hint')), findsNothing);
