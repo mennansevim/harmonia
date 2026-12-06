@@ -14,6 +14,7 @@ import 'package:resonia/trainer/domain/kept_takes.dart';
 import 'package:resonia/trainer/home/home_shell.dart';
 import 'package:resonia/trainer/koro/melody_echo.dart';
 import 'package:resonia/trainer/koro/melody_echo_levels.dart';
+import 'package:resonia/trainer/ranking/duel_screen.dart';
 
 import '../support/fake_audio_lab_backend.dart';
 import '../support/fake_recording_pitch_worker.dart';
@@ -795,4 +796,67 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
   });
+
+  for (final mic in [true, false]) {
+    testWidgets('duel mode (${mic ? 'microphone' : 'not a microphone'}): '
+        'own range, no study aids, only a microphone take is reported, once, '
+        'and no level unlocks', (tester) async {
+      final store = memoryStore({'onboardingDone': true, 'setupDone': true});
+      await store.load();
+      await tester.pumpWidget(app(store, history: InMemoryResultHistory()));
+      await settle(tester);
+      late _Backend backend;
+      final scores = <(int, int)>[];
+      Navigator.of(tester.element(find.byType(HomeShell))).push(
+        MaterialPageRoute<void>(
+          builder: (_) => MelodyEchoScreen(
+            duelMelodyId: 'l1-up',
+            onDuelScored: (r, s) => scores.add((r, s)),
+            worker: FakeRecordingPitchWorker.new,
+            backendFactory: (reference) => backend = _Backend(reference),
+          ),
+        ),
+      );
+      await settle(tester);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('echo_melody'))).data,
+        duelMelody('l1-up')!.name,
+      );
+      expect(find.byKey(const Key('echo_slow')), findsNothing);
+      expect(find.byKey(const Key('echo_drill')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('echo_start')));
+      await tester.pump();
+      backend.nextClip(List.filled(32000, 0.0));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump();
+      await tester.pump();
+      backend.nextClip(
+        _sung(backend.reference.frequenciesHz),
+        source: mic
+            ? MeasurementSource.microphone
+            : MeasurementSource.synthetic,
+      );
+      backend.playbackEnd.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('echo_finish')));
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+
+      expect(scores, mic ? [(3, 3)] : isEmpty);
+      expect(store.melodyEchoLevel, 0, reason: 'a duel unlocks no level');
+      expect(
+        find.byKey(const Key('echo_duel_back')),
+        mic ? findsOneWidget : findsNothing,
+      );
+      expect(find.byKey(const Key('echo_next')), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    });
+  }
 }

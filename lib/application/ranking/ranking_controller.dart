@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../domain/models/exercise_result.dart';
+import '../../domain/ranking/melody_duel.dart';
 import '../../domain/ranking/ranked_attempt.dart';
 import 'ranking_backend.dart';
 
@@ -57,6 +58,7 @@ class RankingController extends ChangeNotifier {
   RankingController({
     required this._persistence,
     this.backend,
+    this.duels,
     bool Function()? canUseAccount,
     this.weeklyXp,
   }) : _canUseAccount = canUseAccount ?? (() => false);
@@ -67,6 +69,10 @@ class RankingController extends ChangeNotifier {
 
   final RankingPersistence _persistence;
   RankingBackend? backend;
+
+  /// Melody duels between friends (DUEL-01); null while the server has no
+  /// `duel_*` functions.
+  DuelBackend? duels;
   final bool Function() _canUseAccount;
 
   /// Days of daily first attempts kept on the device.
@@ -86,6 +92,9 @@ class RankingController extends ChangeNotifier {
   bool get online => backend != null && _canUseAccount();
   bool get joined => profile != null;
   bool get canRank => online && joined;
+
+  /// Duels need the rankings (a nickname, friends) and the duel server.
+  bool get canDuel => canRank && duels != null;
 
   Future<void> load() async {
     try {
@@ -278,6 +287,46 @@ class RankingController extends ChangeNotifier {
 
   Future<List<RankingFriend>?> friends() => _call((b) => b.friends());
 
+  Future<List<MelodyDuel>?> duelList() => _duel((d) => d.list());
+
+  Future<String?> createDuel({
+    required String friendCode,
+    required String melodyId,
+    required String contentVersion,
+    required DuelScore score,
+  }) => _duel(
+    (d) => d.create(
+      friendCode: friendCode,
+      melodyId: melodyId,
+      contentVersion: contentVersion,
+      score: score,
+    ),
+  );
+
+  Future<bool> answerDuel(String id, DuelScore score) async =>
+      await _duel((d) async {
+        await d.answer(id, score);
+        return true;
+      }) ??
+      false;
+
+  Future<bool> declineDuel(String id) async =>
+      await _duel((d) async {
+        await d.decline(id);
+        return true;
+      }) ??
+      false;
+
+  Future<T?> _duel<T>(Future<T> Function(DuelBackend d) f) {
+    final d = duels;
+    if (d == null) {
+      lastError = 'offline';
+      notifyListeners();
+      return Future.value();
+    }
+    return _call((_) => f(d));
+  }
+
   Future<T?> _call<T>(Future<T> Function(RankingBackend b) f) async {
     final b = backend;
     if (b == null || !online) {
@@ -327,6 +376,15 @@ String rankingErrorText(
     'That friend code was not found.',
   ),
   'own_code' => tr('Bu senin kendi kodun.', 'That is your own code.'),
+  'not_friends' => tr(
+    'Düello yalnız arkadaşlar arasında olur.',
+    'Duels are only between friends.',
+  ),
+  'duel_closed' => tr('Bu düello kapandı.', 'This duel is closed.'),
+  'too_many' => tr(
+    'Bu arkadaşa çok sayıda açık düello var. Önce onlar bitsin.',
+    'Too many open duels with this friend. Let those finish first.',
+  ),
   'implausible' || 'out_of_window' => tr(
     'Bu sonuç sıralamaya alınamadı.',
     'This result could not be ranked.',

@@ -21,6 +21,52 @@
   succeeded"; App Store Connect'te işleniyor.
 - Sınır: cihazda denenmedi; App Privacy etiketleri güncellenmedi; push yok.
 
+## 2026-12-06 · DUEL-01 migration uzakta, bayrak varsayılan açık
+
+- Kullanıcı onayı ("Evet, uygula"). `supabase db push --dry-run` yalnız
+  `20261206120000_melody_duels.sql` listeledi; `supabase db push`
+  "Applying migration ... Finished". `config push` çalıştırılmadı.
+- Anon duman testi (publishable anahtar, PostgREST): `duel_list`,
+  `duel_create`, `duel_answer`, `duel_decline` ve `melody_duels` tablosu →
+  42501 "permission denied".
+- `DUEL_SERVER` varsayılanı true; kapatmak için
+  `--dart-define=DUEL_SERVER=false`. Test buna göre güncellendi; tam kalite
+  kontrolü geçti (2719 test).
+- Açık: pgTAP, iki girişli hesapla cihazda oluştur → cevapla → sonuç, IPA/
+  TestFlight. `site/gizlilik.html` ve `privacy.html` sıralama ve düello
+  skor paylaşımını anmıyor (RANK-01'den beri); site değiştirilmedi.
+- Commit yok, push yok.
+
+## 2026-12-06 — DUEL-01 ezgi düellosu (sesiz, sıralı)
+
+- Kullanıcı isteği: kısa bir parçayı uygulama çalsın, öğrenci söylesin,
+  arkadaşına meydan okusun. Seçim: ses yüklemeden, sıralı düello.
+- Akış: Sıralama → "Ezgi düellosu" → arkadaşa "Söyle ve gönder". Ezgi,
+  meydan okuyanın açık yankı seviyesinden rastgele seçilir; iki taraf da
+  `MelodyEchoScreen(duelMelodyId:)` ile ezgiyi kendi aralığında (shift 0)
+  söyler. İlk hizalanmış, ölçülen **mikrofon** denemesi (sentetik/mock
+  sayılmaz; ezgi kimliği düellonunkiyle aynı olmalı) `onDuelScored(right, steps)` ile
+  bildirilir; sonra yalnız "Düelloya dön" kalır. Yavaş dinleme ve iki nota
+  provası düelloda gizli; seviye açılmaz. Tur geçmişe choirPractice olarak
+  yazılmaya devam eder (Hafıza ekseni dahil).
+- Skor: doğru nota / hizalama adımı (yanlış oktav, eksik ve fazla nota
+  aleyhte). Süre eşitlik bozucu yok. `rank_scores`'a girmez (orası yalnız
+  dokunma turları); yalnız düellonun iki tarafı görür.
+- Sunucu: `supabase/migrations/20261206120000_melody_duels.sql`
+  (`melody_duels`, RLS açık, doğrudan erişim yok; `duel_create/answer/
+  decline/list`, yalnız arkadaşlar, tek cevap, 7 gün, arkadaşa en çok 3
+  açık ve günde 20 düello; `rank_leave` ve `rank_remove_friend` düelloları
+  da siler). **Uygulanmadı.** İstemci `DUEL_SERVER` dart-define'ı ile
+  kapalı (varsayılan false). pgTAP `supabase/tests/melody_duels_test.sql`
+  yazıldı, yerel Postgres olmadığı için çalıştırılmadı.
+- Kod: `lib/domain/ranking/melody_duel.dart`,
+  `lib/infrastructure/ranking/supabase_duel_backend.dart`,
+  `lib/trainer/ranking/duel_screen.dart`, `RankingController.duels`.
+- Testler: alan modeli, düello ekranı (gönder, ölçüm yoksa gönderme, gelen
+  düello, geç, bu sürümde olmayan ezgi, kapalı durum), yankı ekranı düello
+  modu. `dart tool/quality_check.dart` geçti (2718 test; mikrofon dışı kaynak
+  testiyle 2719). Gerçek mikrofon,
+  iki hesapla uçtan uca ve bildirim yok.
 
 ## 2026-12-06 — Profil sekmesi toparlandı
 

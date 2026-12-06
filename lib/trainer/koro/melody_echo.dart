@@ -54,7 +54,19 @@ class MelodyEchoScreen extends StatefulWidget {
     this.onPlaced,
     this.lessonMelodyId,
     this.drillFirst = false,
+    this.duelMelodyId,
+    this.onDuelScored,
   });
+
+  /// A melody duel's turn (DUEL-01): this one melody in the learner's own
+  /// range, like a lesson, without study aids. Only the first measured,
+  /// aligned take is reported to [onDuelScored]; later takes are practice.
+  final String? duelMelodyId;
+
+  /// Notes sung right and the alignment's steps of the duel's take.
+  final void Function(int right, int steps)? onDuelScored;
+
+  bool get _inDuel => duelMelodyId != null;
 
   /// A phrase lesson's step: this one melody in the learner's range, with
   /// no level change and no "next melody" (the lesson leads on).
@@ -63,7 +75,10 @@ class MelodyEchoScreen extends StatefulWidget {
   /// Opens "practise two notes" as soon as the screen is up.
   final bool drillFirst;
 
-  bool get _inLesson => lessonMelodyId != null;
+  bool get _inLesson => lessonMelodyId != null || duelMelodyId != null;
+
+  /// No slow listening or two-note rehearsal on the exam route or in a duel.
+  bool get _noAids => examMode || _inDuel;
 
   /// "Sing the same melody again" from the two-takes card: this exact
   /// melody, level and placed notes, so the new take shares its conditions.
@@ -155,6 +170,9 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
   Future<void>? _closing;
   SingleToneSessionPhase? _seenPhase;
   EchoMelody? _melody;
+
+  /// The duel's take, once measured (first aligned take only).
+  ({int right, int steps})? _duelScored;
   List<int> _notes = const [];
   int _level = 0;
 
@@ -208,7 +226,7 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
       final store = TrainerScope.read(context).store;
       _level = store.melodyEchoLevel.clamp(0, store.playableMelodyLevel);
       if (!_pickAgain() && !_pickLesson()) _pick();
-      if (widget.drillFirst && !widget.examMode) {
+      if (widget.drillFirst && !widget._noAids) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) unawaited(_openDrill());
         });
@@ -278,7 +296,7 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
   /// Places [MelodyEchoScreen.lessonMelodyId] in the learner's range,
   /// unshifted, so every visit of the lesson sounds alike.
   bool _pickLesson() {
-    final id = widget.lessonMelodyId;
+    final id = widget.lessonMelodyId ?? widget.duelMelodyId;
     if (id == null) return false;
     for (final (i, level) in echoLevels.indexed) {
       for (final m in level.melodies) {
@@ -380,6 +398,21 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
         outcome.alignment != null) {
       _reported = true;
       if (outcome.isProgressEligible) {
+        final a = outcome.alignment!;
+        // Only the learner's own microphone take on the duel's melody.
+        if (widget._inDuel &&
+            _duelScored == null &&
+            _melody!.id == widget.duelMelodyId &&
+            outcome.segments!.provenance.source ==
+                MeasurementSource.microphone &&
+            a.status == PitchSequenceStatus.aligned &&
+            a.steps.isNotEmpty) {
+          _duelScored = (
+            right: a.count(PitchSequenceStepKind.correct),
+            steps: a.steps.length,
+          );
+          widget.onDuelScored?.call(_duelScored!.right, _duelScored!.steps);
+        }
         _streak.record(_passed(outcome));
         widget.onRoundFinished?.call();
         widget.onPlaced?.call(
@@ -1070,7 +1103,7 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
   }
 
   /// Study aid only off the exam route; a measured round never uses it.
-  List<Widget> _slowLink() => widget.examMode || _notes.isEmpty
+  List<Widget> _slowLink() => widget._noAids || _notes.isEmpty
       ? const []
       : [
           TextLink(
@@ -1081,7 +1114,7 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
         ];
 
   /// Two-note rehearsal: a study aid off the exam route only.
-  List<Widget> _drillLink() => widget.examMode || _notes.length < 2
+  List<Widget> _drillLink() => widget._noAids || _notes.length < 2
       ? const []
       : [
           TextLink(
@@ -1102,6 +1135,17 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
           label: tr('Dinle ve başla', 'Listen and start'),
           icon: Ic.volume2,
           onPressed: _go,
+        ),
+      ];
+    }
+    // A duel's take is in: back to the duel, no retry for the score.
+    if (_duelScored != null) {
+      return [
+        BigButton(
+          key: const Key('echo_duel_back'),
+          label: tr('Düelloya dön', 'Back to the duel'),
+          icon: Ic.arrowRight,
+          onPressed: () => Navigator.of(context).pop(),
         ),
       ];
     }

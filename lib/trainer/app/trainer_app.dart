@@ -26,6 +26,7 @@ import '../../infrastructure/account/supabase_consent_backend.dart';
 import '../../application/ranking/ranking_backend.dart'
     show rankingsServerEnabled;
 import '../../application/ranking/ranking_controller.dart';
+import '../../infrastructure/ranking/supabase_duel_backend.dart';
 import '../../infrastructure/ranking/supabase_ranking_backend.dart';
 import '../../infrastructure/storage/file_ranking_persistence.dart';
 import '../ranking/ranking_scope.dart';
@@ -174,6 +175,13 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
     backend:
         widget.store == null && OnlineConfig.enabled && rankingsServerEnabled
         ? SupabaseRankingBackend(Supabase.instance.client)
+        : null,
+    duels:
+        widget.store == null &&
+            OnlineConfig.enabled &&
+            rankingsServerEnabled &&
+            duelServerEnabled
+        ? SupabaseDuelBackend(Supabase.instance.client)
         : null,
     canUseAccount: () => _consent?.gate == ConsentGate.allowed,
     weeklyXp: () {

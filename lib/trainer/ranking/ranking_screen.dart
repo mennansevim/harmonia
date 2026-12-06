@@ -7,6 +7,7 @@ import '../../domain/lang.dart';
 import '../app/scope.dart';
 import '../domain/learning_package.dart';
 import '../ui/kit.dart';
+import 'duel_screen.dart';
 import 'rank_texts.dart';
 import 'ranking_scope.dart';
 
@@ -303,6 +304,17 @@ class _RankingScreenState extends State<RankingScreen> {
     _weekCard(),
     const SizedBox(height: 12),
     _friendsCard(),
+    if (c.canDuel) ...[
+      const SizedBox(height: 16),
+      BigButton(
+        key: const Key('rank_open_duel'),
+        label: tr('Ezgi düellosu', 'Melody duel'),
+        icon: Ic.micVocal,
+        onPressed: () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => const DuelScreen())),
+      ),
+    ],
     const SizedBox(height: 12),
     SoftButton(
       key: const Key('rank_leave'),

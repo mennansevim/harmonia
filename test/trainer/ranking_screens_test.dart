@@ -1,23 +1,30 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/application/listen_choice_controller.dart';
-import 'package:resonia/application/ranking/ranking_backend.dart'
-    show rankingsServerEnabled;
+import 'package:resonia/application/ranking/ranking_backend.dart';
 import 'package:resonia/application/ranking/ranking_controller.dart';
 import 'package:resonia/application/result_history.dart';
 import 'package:resonia/domain/lang.dart';
 import 'package:resonia/domain/ranking/daily_challenge.dart';
+import 'package:resonia/domain/ranking/melody_duel.dart';
+import 'package:resonia/infrastructure/ranking/supabase_duel_backend.dart';
 import 'package:resonia/domain/ranking/ranked_attempt.dart';
 import 'package:resonia/domain/ranking/seeded_random.dart';
 import 'package:resonia/trainer/app/scope.dart';
 import 'package:resonia/trainer/audio/trainer_audio.dart';
 import 'package:resonia/trainer/learn/package_flow.dart';
+import 'package:resonia/trainer/koro/melody_echo.dart';
 import 'package:resonia/trainer/ranking/daily_challenge_view.dart';
+import 'package:resonia/trainer/ranking/duel_screen.dart';
 import 'package:resonia/trainer/ranking/ranking_scope.dart';
 import 'package:resonia/trainer/ranking/ranking_screen.dart';
 import 'package:resonia/trainer/state/trainer_store.dart';
+import 'package:resonia/trainer/ui/kit.dart';
 
 import '../support/fake_clip_player.dart';
+import '../support/fake_duel_backend.dart';
 import '../support/fake_ranking_backend.dart';
 import 'trainer_app_test.dart' show packageStore;
 
@@ -230,5 +237,159 @@ void main() {
     expect(find.byKey(const Key('rank_best')), findsOneWidget);
     expect(find.byKey(const Key('rank_join')), findsNothing);
     expect(find.byKey(const Key('rank_standing')), findsNothing);
+  });
+
+  group('melody duel (DUEL-01)', () {
+    late FakeDuelBackend duels;
+    var sings = 0;
+
+    /// Stands in for the echo screen: one take of [right]/[steps].
+    DuelSinger singer(int right, int steps) =>
+        (id, scored) => Scaffold(
+          body: Builder(
+            builder: (ctx) => TextButton(
+              key: const Key('fake_sing'),
+              onPressed: () {
+                sings++;
+                scored(right, steps);
+                Navigator.pop(ctx);
+              },
+              child: Text(id),
+            ),
+          ),
+        );
+
+    setUp(() async {
+      sings = 0;
+      duels = FakeDuelBackend(friendCodes: {'FRND2345': 'Bora'});
+      server.friendList.add(
+        const RankingFriend(nickname: 'Bora', friendCode: 'FRND2345'),
+      );
+      ranking.duels = duels;
+      await ranking.join('Ada');
+    });
+
+    test('builds have the duel server on unless turned off', () {
+      expect(duelServerEnabled, isTrue);
+    });
+
+    testWidgets('the rankings screen opens duels only with a duel server', (
+      tester,
+    ) async {
+      await pump(tester, const RankingScreen());
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('rank_open_duel')), findsOneWidget);
+      ranking.duels = null;
+      await pump(tester, const RankingScreen());
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('rank_open_duel')), findsNothing);
+    });
+
+    testWidgets('sing and send: only the score goes, with the melody id', (
+      tester,
+    ) async {
+      await pump(tester, DuelScreen(random: Random(1), singer: singer(5, 6)));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('duel_privacy')), findsOneWidget);
+      await tap(tester, 'duel_challenge_FRND2345');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fake_sing')));
+      await tester.pumpAndSettle();
+      expect(sings, 1);
+      expect(duels.duels, hasLength(1));
+      final d = duels.duels.single;
+      expect(d.role, DuelRole.challenger);
+      expect(d.mine!.right, 5);
+      expect(duelMelody(d.melodyId), isNotNull);
+      expect(d.contentVersion, echoContentVersion);
+      expect(
+        find.textContaining('Bora için düello gönderildi'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Bora henüz söylemedi'), findsOneWidget);
+    });
+
+    testWidgets('no measured take: nothing is sent', (tester) async {
+      await pump(
+        tester,
+        DuelScreen(
+          singer: (id, scored) => Scaffold(
+            body: Builder(
+              builder: (ctx) => TextButton(
+                key: const Key('fake_sing'),
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('x'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, 'duel_challenge_FRND2345');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fake_sing')));
+      await tester.pumpAndSettle();
+      expect(duels.duels, isEmpty);
+      expect(find.textContaining('düello gönderilmedi'), findsOneWidget);
+    });
+
+    testWidgets('an incoming duel: see their score, sing, see who won', (
+      tester,
+    ) async {
+      final d = duels.seedIncoming(
+        'Bora',
+        'l1-up',
+        DuelScore(right: 2, steps: 3),
+      );
+      await pump(tester, DuelScreen(singer: singer(3, 3)));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Bora: 2/3 nota'), findsOneWidget);
+      await tap(tester, 'duel_sing_${d.id}');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fake_sing')));
+      await tester.pumpAndSettle();
+      expect(duels.answers.single.$2.right, 3);
+      expect(find.byKey(Key('duel_sing_${d.id}')), findsNothing);
+      expect(find.text('Kazandın'), findsOneWidget);
+      expect(find.text('Sen 3/3 · Bora 2/3'), findsOneWidget);
+    });
+
+    testWidgets('decline removes an incoming duel', (tester) async {
+      final d = duels.seedIncoming(
+        'Bora',
+        'l1-up',
+        DuelScore(right: 2, steps: 3),
+      );
+      await pump(tester, DuelScreen(singer: singer(3, 3)));
+      await tester.pumpAndSettle();
+      await tap(tester, 'duel_decline_${d.id}');
+      await tester.pumpAndSettle();
+      expect(duels.duels, isEmpty);
+      expect(find.byKey(Key('duel_turn_${d.id}')), findsNothing);
+    });
+
+    testWidgets('a melody this version lacks cannot be sung', (tester) async {
+      final d = duels.seedIncoming(
+        'Bora',
+        'l99-future',
+        DuelScore(right: 2, steps: 3),
+      );
+      await pump(tester, DuelScreen(singer: singer(3, 3)));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('bu sürümünde yok'), findsOneWidget);
+      final button = tester.widget<BigButton>(
+        find.byKey(Key('duel_sing_${d.id}')),
+      );
+      expect(button.onPressed, isNull);
+    });
+
+    testWidgets('without the rankings joined, the duel screen says why', (
+      tester,
+    ) async {
+      allowed = false;
+      await pump(tester, const DuelScreen());
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('duel_off')), findsOneWidget);
+    });
   });
 }

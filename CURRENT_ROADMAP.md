@@ -5,6 +5,16 @@ ses kasları ve aralık kartları; 1.0.54'teki sınav içinde prova paketi bu
 dala birleşti. IPA doğrulandı, 17:32'de yüklendi. Açık: cihazda deneme,
 App Privacy.
 
+**2026-12-06 — DUEL-01 ezgi düellosu (sesiz, sıralı):** İki arkadaş aynı
+yankı ezgisini kendi ses aralığında söyler; ilk ölçülen deneme sayılır,
+yalnız "doğru nota/adım" paylaşılır, ses cihazdan çıkmaz. Sıralama,
+seviye, XP'ye girmez; cihazda doğrulanmamış gösterge. Migration
+`20261206120000_melody_duels.sql` kullanıcı onayıyla uzak projeye
+uygulandı (anon → 42501); `DUEL_SERVER` varsayılanı açık. IPA alınmadı.
+Sitedeki gizlilik metni sıralama/düelloyu henüz anmıyor. pgTAP çalıştırılmadı;
+gerçek cihaz/iki hesap uçtan uca test yok. Ezgiler 3–8 notalık taslak yankı
+ezgileri (≤6,4 sn), eğitimci onayı bekliyor; telifli eser parçası yok.
+
 **2026-12-06 — Profil toparlandı:** 15 satırlık tek liste beş kısa gruba
 ayrıldı; az değişen ayarlar "Egzersiz ayarları" ve "Yardım ve gizlilik" alt
 sayfalarında, yinelenen sıfırlama satırı kaldırıldı. Davranış değişmedi;
