@@ -1,5 +1,17 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-06 · 1.0.56 (56) IPA oluşturuldu (yüklenmedi)
+
+- Kullanıcı "ipa oluştur, pushla" dedi. İçerik: 1.0.55 + DUEL-01 ezgi
+  düellosu (`5984505`, sunucu açık).
+- `flutter build ipa --release`, dart define'lar (beta, Supabase URL /
+  publishable key) geçici JSON'dan, sonra silindi. `verify_ios_ipa.py`
+  passed (imza, yetkiler, 25 gizlilik manifesti), sürüm 1.0.56 / 56.
+  `Vocalart.ipa` 51150697 bayt, SHA-256
+  `ba33ebc498726ab652c9af0af30f688ce7fe4cbc65f2fe08d972f9b0e5cb151e`;
+  kopyası `build/ios/ipa-1.0.56+56/`.
+- TestFlight'a yüklenmedi; cihazda denenmedi.
+
 ## 2026-12-06 · 1.0.55 (55) TestFlight'a yüklendi
 
 - Kullanıcı "ipa", "yükle" dedi. 1.0.54'teki sınav içinde prova paketi
