@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vocalart ilerleme ağacı</title>
+<meta name="claude:search" content="Vocalart kulak eğitimi programının öğrenci ilerleme ağacı: 17 seviye, 6 bölüm. Hangi seviyede hangi aralık, derece, dizi, ritim ve dikte çalışmasının eklendiğini bir şerit çizelgesi ve seviye kartlarıyla gösterir. Tekrar kuralları, günlük rota, söyleme çalışmaları, geçme ölçütleri ve eğitimcilere sorular da var. Müfredat haritası, ders programı, syllabus.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a course chart sent to music educators for review; calm and exact
+   IDEA a printed syllabus score: skills are staves, levels are bars, each section closes with a double barline
+   PICTURE strand chart: eight skill staves across 17 levels, ribbons where a skill is practised, dark where a new sound enters
+   COLOUR Vocalart deep blue band and white ground; light blue for repeats, hatched grey for waiting, coral for checks
+   TYPE Manrope 800 for titles and numbers, Manrope 400/500 for text (the app's own face)
+   LAYOUT blue band: title and finding left, figures right, chart card full width beneath; then one 1120px column; phone stacks title, figures, chart */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1b33);--ink:light-dark(#121f3d,#f4f7ff);--body:light-dark(#344363,#c9d6ee);--muted:light-dark(#526382,#9fb3d1);--line:light-dark(#d5e0f0,#2a4470);--blue:light-dark(#2458bb,#9cc2ff);--band:light-dark(#17449b,#0a1630);--soft:light-dark(#eef4fd,#132542);--card:light-dark(#ffffff,#16294a);--rep:light-dark(#b9cef2,#3e629b);--wait:light-dark(#9aa8bd,#6a7d9e);--coral:light-dark(#c8304b,#ff8fa1)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1120px;margin:0 auto}
+h1,h2,h3,h4{margin:0;letter-spacing:-.02em;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;font-weight:800}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.15;font-weight:800;max-width:32ch}
+h3{font-size:19px;line-height:1.25;font-weight:800}
+h4{font-size:17px;line-height:1.3;font-weight:800}
+p{margin:0}
+a{color:var(--blue)}
+.top{background:var(--band);color:#fff}
+.intro{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px 56px;align-items:end}
+.lead{font-size:18px;line-height:1.5;margin-top:16px;color:#e3ecff;max-width:60ch}
+.ask{margin-top:12px;font-weight:700}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px}
+.figs div{border-top:1px solid rgba(255,255,255,.35);padding-top:8px}
+.figs b{display:block;font-size:clamp(32px,4vw,44px);line-height:1;font-weight:800}
+.figs span{font-size:14px;color:#d5e2fb}
+.chartcard{margin:28px 0 0;background:var(--card);color:var(--ink);border-radius:16px;padding:20px 22px 16px;--lab:10.5em}
+.chartcard h2{font-size:20px;max-width:none}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 14px;font-size:14px;color:var(--muted)}
+.sw{display:inline-block;width:22px;height:12px;border-radius:6px;margin-right:6px;vertical-align:-1px}
+.sw.tn{background:var(--blue)}
+.sw.tr{background:var(--rep)}
+.sw.tw{background:repeating-linear-gradient(135deg,var(--wait) 0 3px,transparent 3px 6px);box-shadow:inset 0 0 0 1px var(--wait)}
+.gr{display:grid;grid-template-columns:var(--lab) repeat(17,minmax(0,1fr));align-items:stretch}
+.gl{font-size:14px;font-weight:700;padding-right:10px;align-self:center;line-height:1.2}
+.ls{display:none}
+.pk{font-size:13px;font-weight:700;color:var(--muted);padding:0 6px 4px;line-height:1.2;align-self:end}
+.nu{font-size:13px;font-weight:800;color:var(--muted);text-align:center;text-decoration:none;padding:4px 0 6px}
+.nu:hover,.nu:focus-visible{color:var(--blue)}
+.bar{border-left:3px double color-mix(in srgb,var(--muted) 60%,transparent)}
+.c{position:relative;height:28px}
+.c::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:var(--line)}
+.c.on::before{content:"";position:absolute;z-index:1;top:6px;bottom:6px;left:0;right:0;transform-origin:left center;animation:grow .5s ease-out both;animation-delay:calc(var(--i)*35ms)}
+.c.le::before{left:2px;border-top-left-radius:8px;border-bottom-left-radius:8px}
+.c.re::before{right:2px;border-top-right-radius:8px;border-bottom-right-radius:8px}
+.c.tn::before{background:var(--blue)}
+.c.tr::before{background:var(--rep)}
+.c.tw::before{background:repeating-linear-gradient(135deg,var(--wait) 0 3px,transparent 3px 6px)}
+@keyframes grow{from{transform:scaleX(0)}}
+.cap{margin-top:12px;font-size:14px;color:var(--muted)}
+.note{margin-top:14px;font-size:14px;color:#c9d8f5}
+.toc{display:flex;gap:4px;padding:6px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg);overflow-x:auto}
+.toc a{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:22px;color:var(--ink);text-decoration:none;font-weight:700;font-size:15px}
+.toc a:hover,.toc a:focus-visible{background:var(--soft);color:var(--blue)}
+section.band{border-bottom:1px solid var(--line)}
+.sub{margin-top:10px;color:var(--body);max-width:70ch}
+.pools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin-top:24px}
+.pool .ps{font-size:14px;color:var(--muted);margin:2px 0 10px}
+.pr{display:grid;grid-template-columns:2.4em minmax(0,1fr);gap:10px;align-items:start;padding:8px 0;border-top:1px solid var(--line)}
+.pn{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--soft);color:var(--blue);font-weight:800;font-size:14px;text-decoration:none}
+.pb{display:grid;grid-template-columns:minmax(0,1fr) 2em;align-items:center;gap:8px;margin-top:4px}
+.trk{position:relative;height:10px;border-radius:5px;background:var(--soft)}
+.trk i{position:absolute;top:0;bottom:0;border-radius:5px}
+.trk .o{left:0;background:var(--rep)}
+.trk .nw{background:var(--blue)}
+.pb b{font-size:15px;text-align:right;font-variant-numeric:tabular-nums}
+.pr small{display:block;font-size:14px;color:var(--body);margin-top:2px}
+.pkg{margin-top:32px}
+.pkh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:12px 16px;border-radius:12px;background:var(--soft)}
+.pkh span{font-weight:700;color:var(--blue);font-size:15px}
+.pkh p{flex-basis:100%;color:var(--body);font-size:15px}
+.lvs{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:14px}
+.lv{display:grid;grid-template-columns:2.6rem minmax(0,1fr);gap:0 12px;padding:16px 16px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.no{font-size:32px;line-height:1;font-weight:800;color:var(--blue)}
+.kv{display:grid;grid-template-columns:minmax(0,1fr);margin:10px 0 0}
+.kv dt{font-size:13px;font-weight:700;color:var(--muted);margin-top:10px}
+.kv dt:first-child{margin-top:0}
+.kv dd{margin:0;font-size:15px;line-height:1.45;color:var(--body)}
+.kv dd b{color:var(--ink)}
+.kv dt.ck{color:var(--coral)}
+.kv dd.ck{color:var(--ink);font-weight:600}
+.kv dd.wt{color:var(--muted)}
+.end{margin-top:16px;color:var(--body)}
+.flow{list-style:none;margin:30px 0 0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+.flow li{position:relative;padding:22px 16px 0 0;border-top:3px solid var(--blue)}
+.flow li::before{content:"";position:absolute;top:-10px;left:0;width:17px;height:17px;border-radius:50%;background:var(--bg);border:3px solid var(--blue);box-sizing:border-box}
+.flow li.ck::before{border-color:var(--coral);background:var(--coral)}
+.flow li:last-child{border-top-style:dashed}
+.flow b{display:block;font-size:17px;font-weight:800}
+.flow span{display:block;font-size:15px;color:var(--body);margin-top:4px}
+.rules{margin:28px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 32px}
+.rules li{padding-top:10px;border-top:1px solid var(--line);color:var(--body)}
+.rules b{color:var(--ink)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;margin-top:20px;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{font-size:14px;color:var(--muted);font-weight:700}
+td{color:var(--body)}
+td:first-child{font-weight:700;color:var(--ink)}
+.nw2{white-space:nowrap}
+.notes{margin:18px 0 0;padding-left:1.2em;color:var(--body);display:grid;gap:8px;max-width:80ch}
+.notes b{color:var(--ink)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px;margin-top:24px}
+.two h3{margin-bottom:6px}
+.two .sub{margin:0 0 10px}
+.pat{display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.mc{width:120px;height:36px;color:var(--blue);display:block}
+.pat span{display:block;font-size:15px;color:var(--body)}
+.mic{margin:0;padding:0;list-style:none}
+.mic>li{padding:10px 0;border-top:1px solid var(--line);color:var(--body)}
+.mic>li>b{color:var(--ink)}
+.echo{columns:2;column-gap:24px;margin:8px 0 0;padding-left:1.6em;font-size:15px}
+.echo li{break-inside:avoid;padding:1px 0}
+.call{margin-top:26px;padding:14px 18px;border-left:4px solid var(--coral);background:var(--soft);border-radius:0 10px 10px 0;font-weight:600;max-width:80ch}
+.miss{margin:20px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 32px}
+.miss li{padding-top:10px;border-top:1px solid var(--line);color:var(--body)}
+.miss b{display:block;color:var(--ink)}
+.q{margin:22px 0 0;padding-left:1.5em;display:grid;gap:14px;max-width:80ch;color:var(--body)}
+.q li::marker{font-weight:800;color:var(--blue)}
+.q b{color:var(--ink)}
+.foot{font-size:14px;color:var(--muted)}
+@media(min-width:900px){.toc{position:sticky;top:0;z-index:5}}
+@media(min-width:960px){.lvs{grid-template-columns:repeat(var(--n),minmax(0,1fr))}}
+@media(max-width:860px){.pks{display:none}.pools,.two,.rules,.miss{grid-template-columns:minmax(0,1fr)}.flow{grid-template-columns:minmax(0,1fr)}.flow li{border-top:0;border-left:3px solid var(--blue);padding:0 0 18px 22px}.flow li::before{top:2px;left:-10px}.flow li:last-child{border-left-style:dashed}}
+@media(max-width:700px){.intro{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.chartcard{--lab:4.8em;padding:14px 12px 12px}.lf{display:none}.ls{display:inline}.gl{font-size:13px;padding-right:6px}.nu.ev{visibility:hidden}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0}.stack td::before{content:attr(data-l);display:block;font-size:13px;font-weight:700;color:var(--muted)}.stack td:first-child::before{display:none}.lv{grid-template-columns:2rem minmax(0,1fr);padding:14px 14px 12px}.no{font-size:26px}}
+@media(max-width:420px){.echo{columns:1}.pat{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.c.on::before{animation:none}}
+</style>
+</head>
+<body>
+
+<header class="top band">
+<div class="wrap">
+  <div class="intro">
+    <div>
+      <h1>Vocalart öğrenci ilerleme ağacı</h1>
+      <p class="lead">Öğrenci 17 seviyede dinleyip dokunarak ilerler. Her seviye bir iki yeni ses ekler, eski sesleri cevap seçeneklerinde tutar. Bir seviye iki ayrı günde temiz çalışmadan geçilmez; geçilen seviye 7 gün sonra, ardından 14 ile 120 gün arasında aralıklarla yeniden sorulur.</p>
+      <p class="ask">Sizden istediğimiz: sıra, ölçüt ve tekrar takvimi hakkında görüşünüz. Yedi soru sayfanın sonunda.</p>
+    </div>
+    <div class="figs">
+      <div><b>17</b><span>seviye, 6 bölümde</span></div>
+      <div><b>12</b><span>aralık tanınır</span></div>
+      <div><b>10</b><span>derece tanınır</span></div>
+      <div><b>9</b><span>dizi tanınır</span></div>
+    </div>
+  </div>
+
+  <figure class="chartcard" id="seritler">
+    <h2>Hangi seviyede ne çalışılıyor</h2>
+    <div class="legend">
+      <span><span class="sw tn"></span>Yeni ses ya da yeni görev</span>
+      <span><span class="sw tr"></span>Aynı sesler, yeni zorluk</span>
+      <span><span class="sw tw"></span>Kayıt onayı bekliyor, bugün seviyede yok</span>
+    </div>
+    <div id="grid" role="img" aria-label="Sekiz beceri, 17 seviye boyunca. Yön ve ritim 1. seviyede, aralık 3. seviyede, derece ve ezgi diktesi 6. seviyede, ritim diktesi 7. seviyede, dizi 9. seviyede başlar. Akor adımları 8 ile 16. seviyeler arasında kayıt bekliyor. 15 ile 17. seviyeler yeni ses eklemez; her şey karışık ve süreli sorulur."></div>
+    <figcaption class="cap">Çift çizgiler bölüm sınırı. Seviye numarasına dokunursanız o seviyenin kartına gidersiniz.</figcaption>
+  </figure>
+  <p class="note">Taslak: içerik, ölçütler ve tekrar aralıkları geliştirici taslağıdır, eğitimci onayı yok. Kaynak: uygulamanın 9 Aralık 2026 tarihli kodu.</p>
+</div>
+</header>
+
+<nav class="toc" aria-label="Bölümler">
+  <a href="#havuz">Havuz</a><a href="#seviyeler">Seviyeler</a><a href="#tekrar">Tekrar</a><a href="#gun">Bir gün</a><a href="#soyleme">Söyleme</a><a href="#olcut">Ölçütler</a><a href="#eksik">Eksikler</a><a href="#sorular">Sorular</a>
+</nav>
+
+<main>
+<section class="band" id="havuz">
+<div class="wrap">
+  <h2>Yeni ses eskilerin yanına eklenir; hiçbir ses havuzdan çıkmaz</h2>
+  <p class="sub">Her turda o ana kadar öğrenilen bütün sesler cevap seçeneğidir. Yeni ses önce puansız bir örnekle çalar (ör. Do–Mi♭ ve Do–Mi), sonra turda öncelikle sorulur. Yuvarlak içindeki sayı seviye; koyu kısım o seviyede eklenenler.</p>
+  <div class="pools" id="pools"></div>
+</div>
+</section>
+
+<section class="band" id="seviyeler">
+<div class="wrap">
+  <h2>Seviye seviye: ne eklenir, ne zorlaşır, kontrolde ne sorulur</h2>
+  <p class="sub">Her seviyede 2 ile 5 alıştırma ve iki bölümlü bir kontrol var. Kontrolün iki bölümü de o seviyenin kendi alıştırmalarından gelir.</p>
+
+  <div class="pkg">
+    <div class="pkh"><h3>Müziğe Başlangıç</h3><span>Seviye 1–2</span><p>Sesin yönü ve düzenli vuruş. Ön bilgi gerekmez.</p></div>
+    <div class="lvs" style="--n:2">
+      <article class="lv" id="s1"><div class="no">1</div><div><h4>Yön ve vuruş</h4><dl class="kv">
+        <dt>Yeni</dt><dd><b>Yön:</b> ikinci ses daha tiz mi, daha pes mi? Önce tam ses, sonra yarım ses farkla.<br><b>Ritim:</b> 4 eşit vuruşu dokunarak tekrar; sekizlikli vuruş; 6 vuruşluk ritim.</dd>
+        <dt class="ck">Kontrol</dt><dd class="ck">Yarım ses farkında yön + sekizlikli ritim</dd></dl></div></article>
+      <article class="lv" id="s2"><div class="no">2</div><div><h4>Kısa motifler</h4><dl class="kv">
+        <dt>Yeni</dt><dd><b>Ezginin şekli:</b> 3 nota çıkıyor mu, iniyor mu? 4 nota: çıkan, inen, tepe, çukur.</dd>
+        <dt>Zorlaşır</dt><dd><b>Ritim:</b> 7, 8 ve 9 vuruş</dd>
+        <dt class="ck">Kontrol</dt><dd class="ck">4 notalık ezginin şekli + 8 vuruşluk ritim</dd></dl></div></article>
+    </div>
+  </div>
+
+  <div class="pkg">
+    <div class="pkh"><h3>Adımlar ve Atlamalar</h3><span>Seviye 3–5</span><p>İlk aralıklar. Hepsi yukarı doğru, orta bölgede.</p></div>
+    <div class="lvs" style="--n:3">
+      <article class="lv" id="s3"><div class="no">3</div><div><h4>Tam ses, yarım ses</h4><dl class="kv">
+        <dt>Yeni</dt><dd><b>Aralık:</b> yarım ses (küçük 2'li) ve tam ses (büyük 2'li). Önce Do–Re♭ ve Do–Re örneği, sonra başlangıç sesi değişir.</dd>
+        <dt>Zorlaşır</dt><dd><b>Ritim:</b> 10 vuruş; ekrandaki nokta yardımının son basamağı. İsteğe bağlı ısınma: çeyrek ton farkında yön.</dd>
+        <dt class="ck">Kontrol</dt><dd class="ck">Tam mı yarım mı + 10 vuruşluk ritim</dd></dl></div></article>
+      <article class="lv" id="s4"><div class="no">4</div><div><h4>Üçlüler</h4><dl class="kv">
+        <dt>Yeni</dt><dd><b>Aralık:</b> küçük 3'lü (Do–Mi♭) ve büyük 3'lü (Do–Mi); 4 aralıktan seçilir.<br><b>Ritim:</b> vuruş arasına düşen giriş.</dd>
+        <dt>Zorlaşır</dt><dd><b>Ritim:</b> 11 vuruş, nokta yardımı yok (kontrolde yok).</dd>
+        <dt class="ck">Kontrol</dt><dd class="ck">4 aralık + vuruş arasına düşen giriş</dd></dl></div></article>
+      <article class="lv" id="s5"><div class="no">5</div><div><h4>Beşli ve dörtlü</h4><dl class="kv">
+        <dt>Yeni</dt><dd><b>Aralık:</b> tam 5'li (Do–Sol), sonra tam 4'lü (Do–Fa); 6 aralıktan seçilir.</dd>
+        <dt>Zorlaşır</dt><dd><b>Ritim:</b> 12 vuruş</dd>
+        <dt class="ck">Kontrol</dt><dd class="ck">6 aralık + 12 vuruşluk ritim</dd></dl></div></article>
+    </div>
+  </div>
+
+  <div class="pkg">
+    <div class="pkh"><h3>Tonal Merkez</h3><span>Seviye 6–8</span><p>Ton kurulur, tek sesin derecesi bulunur. Aralıklar aşağı doğru da sorulur; ezgi diktesi başlar.</p></div>
+    <div class="lvs" style="--n:3">
+      <article class="lv" id="s6"><div class="no">6</div><div><h4>Tonun 1., 3. ve 5. derecesi</h4><dl class="kv">
+        <dt>Yeni</dt><dd><b>Derece:</b> ton her soruda değişir; 1-3-5-8 çıkıp iner, sonra tek ses çalar: 1 mi, 3 mü, 5 mi?<br><b>Ezgi diktesi:</b> Do'dan başlayan 3 notalık dört ezgiyi klavyeden yaz.</dd>
+        <dt>Zorlaşır</dt><dd><b>Aralık:</b> bilinen 6 aralık, bu kez aşağı doğru.<br><b>Ritim:</b> 13 vuruş</dd>
+        <dt class="ck">Kontrol</dt><dd class="ck">Derece 1, 3, 5 + aşağı doğru 6 aralık</dd></dl></div></article>
+      <article class="lv" id="s7"><div class="no">7</div><div><h4>Dizinin basamakları</h4><dl class="kv">
+        <dt>Yeni</dt><dd><b>Derece:</b> 2, 4 ve 6; 6 dereceden seçilir.<br><b>Ritim diktesi:</b> bir ölçü çalar, 3 çizimden doğrusu seçilir.</dd>
+        <dt>Zorlaşır</dt><dd><b>Ezgi diktesi:</b> 4 nota.<br><b>Ritim:</b> 14 vuruş</dd>
+        <dt class="ck">Kontrol</dt><dd class="ck">6 derece + 14 vuruşluk ritim</dd></dl></div></article>
+      <article class="lv" id="s8"><div class="no">8</div><div><h4>Yeden ses ve oktav</h4><dl class="kv">
+        <dt>Yeni</dt><dd><b>Derece:</b> 7, yeden ses; 7 dereceden seçilir.<br><b>Aralık:</b> oktav (Do–Do'); 7 aralıktan seçilir.</dd>
+        <dt>Zorlaşır</dt><dd><b>Ezgi diktesi:</b> 5 nota</dd>
+        <dt>Bekliyor</dt><dd class="wt">Akor: majör ve minör</dd>
+        <dt class="ck">Kontrol</dt><dd class="ck">7 derece + oktavlı 7 aralık</dd></dl></div></article>
+    </div>
+  </div>
+
+  <div class="pkg">
+    <div class="pkh"><h3>Renkler</h3><span>Seviye 9–11</span><p>Altılılar, yedililer ve ilk diziler.</p></div>
+    <div class="lvs" style="--n:3">
+      <article class="lv" id="s9"><div class="no">9</div><div><h4>Altılılar ve ilk diziler</h4><dl class="kv">
+        <dt>Yeni</dt><dd><b>Aralık:</b> küçük ve büyük 6'lı; 9 aralıktan seçilir.<br><b>Dizi:</b> yukarı çıkan dizi majör mü, doğal minör mü?</dd>
+        <dt>Zorlaşır</dt><dd><b>Ritim:</b> 15 vuruş</dd>
+        <dt>Bekliyor</dt><dd class="wt">Akor: + eksik ve artık</dd>
+        <dt class="ck">Kontrol</dt><dd class="ck">9 aralık + majör ya da doğal minör dizi</dd></dl></div></article>
+      <article class="lv" id="s10"><div class="no">10</div><div><h4>Armonik minör, iki yön</h4><dl class="kv">
+        <dt>Yeni</dt><dd><b>Dizi:</b> armonik minör; 3 diziden seçilir.</dd>
+        <dt>Zorlaşır</dt><dd><b>Aralık:</b> 9 aralık, yön her soruda değişir.<br><b>Ezgi diktesi:</b> 6 nota</dd>
+        <dt>Bekliyor</dt><dd class="wt">Akor: majör akorun çevrimleri</dd>
+        <dt class="ck">Kontrol</dt><dd class="ck">3 dizi + yönü karışık 9 aralık</dd></dl></div></article>
+      <article class="lv" id="s11"><div class="no">11</div><div><h4>Yedililer</h4><dl class="kv">
+        <dt>Yeni</dt><dd><b>Aralık:</b> küçük ve büyük 7'li; 11 aralıktan seçilir.<br><b>Dizi:</b> majör ve minör pentatonik; 5 diziden seçilir.</dd>
+        <dt>Zorlaşır</dt><dd><b>Ritim:</b> 16 vuruş, ritim merdiveninin sonu</dd>
+        <dt>Bekliyor</dt><dd class="wt">Akor: dominant 7'li</dd>
+        <dt class="ck">Kontrol</dt><dd class="ck">11 aralık + 16 vuruşluk ritim</dd></dl></div></article>
+    </div>
+  </div>
+
+  <div class="pkg">
+    <div class="pkh"><h3>Yürüyüşler ve Modlar</h3><span>Seviye 12–14</span><p>Son aralık, modlar ve değiştirilmiş dereceler; sonra pes ve tiz bölge.</p></div>
+    <div class="lvs" style="--n:3">
+      <article class="lv" id="s12"><div class="no">12</div><div><h4>Triton ve iki mod</h4><dl class="kv">
+        <dt>Yeni</dt><dd><b>Aralık:</b> triton; 12 aralığın hepsi.<br><b>Dizi:</b> Dor ve Miksolidya; 7 diziden seçilir.<br><b>Ritim diktesi:</b> ölçüyü dörtlük, sekizlik, ikilik ve sus kutularıyla kur.</dd>
+        <dt>Bekliyor</dt><dd class="wt">Akor yürüyüşleri</dd>
+        <dt class="ck">Kontrol</dt><dd class="ck">12 aralık + 7 dizi</dd></dl></div></article>
+      <article class="lv" id="s13"><div class="no">13</div><div><h4>Değiştirilmiş dereceler</h4><dl class="kv">
+        <dt>Yeni</dt><dd><b>Derece:</b> ♭3, ♯4 ve ♭7; 10 dereceden seçilir.<br><b>Dizi:</b> Lidya ve Frig; 9 diziden seçilir.</dd>
+        <dt>Zorlaşır</dt><dd><b>Ritim:</b> usta tur, 10 vuruş; nokta yok, tek dinleme.</dd>
+        <dt>Bekliyor</dt><dd class="wt">Akor: majör 7'li ve minör 7'li</dd>
+        <dt class="ck">Kontrol</dt><dd class="ck">10 derece + 10 vuruşluk usta ritim</dd></dl></div></article>
+      <article class="lv" id="s14"><div class="no">14</div><div><h4>Pes ve tiz</h4><dl class="kv">
+        <dt>Zorlaşır</dt><dd><b>Derece</b> ve <b>dizi:</b> ton pes ya da tiz bölgede.<br><b>Ezgi diktesi:</b> 7 nota</dd>
+        <dt>Bekliyor</dt><dd class="wt">Akor: yarım eksik 7'li ve eksik 7'li</dd>
+        <dt class="ck">Kontrol</dt><dd class="ck">Pes ve tiz derece + pes ve tiz dizi</dd></dl></div></article>
+    </div>
+  </div>
+
+  <div class="pkg">
+    <div class="pkh"><h3>Karma Prova</h3><span>Seviye 15–17</span><p>Yeni ses yok. Öğrenilenler karışık, sonra süreli sorulur.</p></div>
+    <div class="lvs" style="--n:3">
+      <article class="lv" id="s15"><div class="no">15</div><div><h4>Karışık havuz</h4><dl class="kv">
+        <dt>Yeni</dt><dd><b>Ritim diktesi:</b> noktalı dörtlük ve senkop kutuları.</dd>
+        <dt>Zorlaşır</dt><dd><b>Aralık:</b> 12 aralık; yön ve bölge (pes, orta, tiz) her soruda değişir.<br><b>Ritim:</b> usta tur, 11 vuruş</dd>
+        <dt>Bekliyor</dt><dd class="wt">Akor: karışık akorlar</dd>
+        <dt class="ck">Kontrol</dt><dd class="ck">12 aralık + 11 vuruşluk usta ritim</dd></dl></div></article>
+      <article class="lv" id="s16"><div class="no">16</div><div><h4>Süreli</h4><dl class="kv">
+        <dt>Zorlaşır</dt><dd><b>Derece</b> ve <b>dizi:</b> ses bittikten sonra her soru için 15 saniye; süre dolarsa yanlış sayılır.<br><b>Ritim:</b> usta tur, 13 vuruş</dd>
+        <dt>Bekliyor</dt><dd class="wt">Süreli akor yürüyüşleri</dd>
+        <dt class="ck">Kontrol</dt><dd class="ck">Süreli derece + süreli dizi</dd></dl></div></article>
+      <article class="lv" id="s17"><div class="no">17</div><div><h4>Karma işitme denemesi</h4><dl class="kv">
+        <dt>Yeni</dt><dd><b>Karma tur:</b> aralık, derece ve dizi aynı turda; önce süresiz, sonra süreli.</dd>
+        <dt>Zorlaşır</dt><dd><b>Ritim:</b> usta tur, 16 vuruş.<br><b>Ezgi diktesi:</b> 7 nota, her ezgi en çok 2 kez dinlenir.</dd>
+        <dt class="ck">Kontrol</dt><dd class="ck">Süreli karma tur + 16 vuruşluk usta ritim</dd></dl></div></article>
+    </div>
+  </div>
+  <p class="end">17. seviyeden sonra yeni seviye yok: öğrenci her gün 3 turluk tekrar yapar (aşağıda).</p>
+</div>
+</section>
+
+<section class="band" id="tekrar">
+<div class="wrap">
+  <h2>Bir adım iki ayrı günde temiz çalışılmadan bitmiş sayılmaz</h2>
+  <p class="sub">"Temiz tur": alıştırmanın kendi ölçütünü karşılayan tur (ölçütler aşağıda). Aynı gün içinde seviye geçilemez.</p>
+  <ol class="flow">
+    <li><b>Örnek</b><span>Yeni ses puansız örnekle çalar, turda önce o sorulur.</span></li>
+    <li><b>Öğrenildi</b><span>İlk temiz tur. Sıradaki alıştırma açılır.</span></li>
+    <li><b>Bitti</b><span>Başka bir günde ikinci temiz tur. Dün öğrenilen alıştırma bugün yeni işten önce gelir.</span></li>
+    <li class="ck"><b>Seviye kontrolü</b><span>En az iki alıştırma bitince açılır. İki bölüm, ikisi de geçilmeli.</span></li>
+    <li><b>Pekiştirme</b><span>Geçişten 7 gün sonra aynı iki bölüm yeniden.</span></li>
+    <li><b>Aralıklı tekrar</b><span>Alıştırmalar 14, 30, 60 ve 120 gün sonra geri gelir.</span></li>
+  </ol>
+  <ul class="rules">
+    <li><b>Kontrolde kalan bölüm:</b> öğrenci o bölümün alıştırmasına döner, sonra kontrolü yeniden yapar.</li>
+    <li><b>Kaçırılan tekrar:</b> bir basamak geri iner (ör. 60 yerine 30 gün) ve ertesi gün yeniden gelir. Tekrar hiçbir seviyeyi, adımı ya da yıldızı geri almaz.</li>
+    <li><b>Günün sırası:</b> pekiştirme, kalan kontrol bölümünün alıştırması, dün öğrenilen alıştırma, en çok bir aralıklı tekrar, sonra yeni alıştırma.</li>
+    <li><b>Tekrar günü:</b> günün dersi tekrar ve bir yeni tur yapılınca tamamlanır; tekrar tek başına yeni işin yerini tutmaz.</li>
+    <li><b>Program bitince:</b> her gün 3 turluk "Günün tekrarı" (yaklaşık 8 dk). Sırası gelen yoksa en zayıf alıştırma gelir.</li>
+    <li><b>Yıldızlar:</b> 1 yıldız seviye geçildi; 2 pekiştirme geçildi; 3 geçişten en az 30 gün sonra bütün alıştırmalar tekrarda temiz.</li>
+  </ul>
+</div>
+</section>
+
+<section class="band" id="gun">
+<div class="wrap">
+  <h2>Ders adımı her hedefte aynı; hedef yalnız çevresindeki adımları değiştirir</h2>
+  <p class="sub">Bugün ekranındaki ders adımı, 17 seviyelik programın sıradaki adımıdır (öğrenci programdan çıkmadıkça). Öğrenci o günün süresini seçer: 3, 8 ya da 15 dakika.</p>
+  <div class="scroll">
+  <table class="stack">
+    <thead><tr><th>Öğrencinin hedefi</th><th>Bugün ekranındaki adımlar</th><th>Mikrofon</th></tr></thead>
+    <tbody>
+      <tr><td>Müziğe yeni başlıyorum</td><td data-l="Adımlar">Ders adımı; 3 dk'dan uzun günde nefes rehberi</td><td data-l="Mikrofon">Yok</td></tr>
+      <tr><td>Kulağımı geliştirmek</td><td data-l="Adımlar">Ders adımı; 3 dk'dan uzun günde nefes rehberi</td><td data-l="Mikrofon">Yok</td></tr>
+      <tr><td>Konservatuvar sınavı</td><td data-l="Adımlar">Ders adımı, nefes; 5 dk'dan uzun günde yankı: bir gün ezgiyi söyle, ertesi gün ritmi alkışla</td><td data-l="Mikrofon">Ezgi yankısında; taslak ölçüm</td></tr>
+      <tr><td>Sesimi hazırlamak</td><td data-l="Adımlar">Ders adımı, nefes; 3 dk'dan uzun günde isteğe bağlı ses ısınması ve ses adımı</td><td data-l="Mikrofon">Ses aralığı testinde; ısınmada kapalı</td></tr>
+      <tr><td>Koro provasına hazırlanmak</td><td data-l="Adımlar">Ders adımı, nefes; 3 dk'dan uzun günde ses adımı</td><td data-l="Mikrofon">Ses aralığı testinde</td></tr>
+      <tr><td>Konuşma ve sahne</td><td data-l="Adımlar">Yalnız nefes rehberi; metin içerikleri hazırlanıyor</td><td data-l="Mikrofon">Yok</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul class="notes">
+    <li><b>Ses adımı:</b> ses aralığı ölçülmediyse ses aralığı testi; ölçüldükten sonra "Kaç ses duyuyorsun?" (2, 3 ya da 4 ses birlikte çalar, öğrenci sayıyı seçer).</li>
+    <li><b>15 dakikalık gün:</b> en zayıf dinleme becerisinde 10 soruluk serbest pratik eklenir.</li>
+    <li><b>Birden çok hedef:</b> günler hedefler arasında paylaşılır; ilk seçilen hedef daha sık gelir.</li>
+    <li><b>Programın süresi</b> (sentetik simülasyon, gerçek öğrenci verisi değil): düzenli günde 15 dk çalışan yaklaşık 71 günde, dağınık günde 10 dk çalışan 178 günde, günde tek tur yapan 277 günde bitirir.</li>
+    <li><b>Programın dışında:</b> Egzersizler sekmesinde nota, aralık, akor, dizi ve akor yürüyüşü yolları kendi sıralarıyla serbest pratik olarak açık. Orada cevaplanan sesler unutma eğrisine göre "Tekrar kartları" olarak Bugün ekranına döner. Bu sayfa yalnız programı anlatır.</li>
+  </ul>
+</div>
+</section>
+
+<section class="band" id="soyleme">
+<div class="wrap">
+  <h2>Söyleme rotanın yanında duruyor; hiçbiri seviyeye sayılmaz</h2>
+  <div class="two">
+    <div>
+      <h3>Hazırlık: mikrofonsuz</h3>
+      <p class="sub"><b>Nefes rehberi:</b> 4 saniye al, 2 tut, 6 ver; 1 ya da 2 dakika.</p>
+      <p class="sub"><b>Ses ısınması:</b> isteğe bağlı, ölçüm yok. Kalıplar Do'ya göre yazıldı; başlangıç sesi öğrencinin ölçülen aralığından seçilir, her tekrar yarım ses yukarı, en çok 3 tekrar.</p>
+      <div class="pat"><svg class="mc" data-s="7,5,4,2,0" viewBox="0 0 120 36" role="img" aria-label="Sol Fa Mi Re Do"></svg><div><b>Mırıldanma, "mmm"</b><span>Sol Fa Mi Re Do: dudaklar kapalı, yukarıdan aşağı</span></div></div>
+      <div class="pat"><svg class="mc" data-s="0,4,7,4,0" viewBox="0 0 120 36" role="img" aria-label="Do Mi Sol Mi Do"></svg><div><b>Dudak titretme, "brrr"</b><span>Do Mi Sol Mi Do: zor gelirse "vvv"</span></div></div>
+      <div class="pat"><svg class="mc" data-s="0,2,4,5,7,5,4,2,0" viewBox="0 0 120 36" role="img" aria-label="Do Re Mi Fa Sol Fa Mi Re Do"></svg><div><b>Beş nota, "mi-a"</b><span>Do Re Mi Fa Sol Fa Mi Re Do: "mi" ile çık, "a" ile in</span></div></div>
+    </div>
+    <div>
+      <h3>Mikrofonlu çalışmalar</h3>
+      <ul class="mic">
+        <li><b>Ses aralığı testi:</b> en pes ve en tiz ses ölçülür; ısınma ve ezgi yankısı bu aralıkta çalar.</li>
+        <li><b>Ezgi yankısı</b> (deneysel): dinle, söyle, karşılaştır. Geçilen tur sonraki basamağı açar; ezgi her seferinde başka bir tonda gelebilir.
+          <ol class="echo">
+            <li>Üç ses, adım adım</li><li>Üç ses, küçük atlama</li><li>Dört ses, adım adım</li><li>Dört ses, atlamalı</li><li>Beş ses, akan ezgi</li><li>Beş ses, geniş ve renkli</li><li>Beş ses, kromatik</li><li>Beş ses, makam rengi: Hicaz, Kürdi, Nikriz</li><li>Beş ses, uzak atlamalar</li><li>Beş ses, yön değiştiren</li><li>Altı ses, adım adım</li><li>Altı ses, atlamalı</li><li>Yedi ses, akan ezgi</li><li>Sekiz ses, tam cümle</li>
+          </ol></li>
+        <li><b>Alkışla ritim</b> (deneysel): dinle ve alkışla; aksak ritimler dahil.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="call">Mikrofonlu hiçbir çalışma seviye kontrolüne girmez. Ölçüm gerçek cihazlarda doğrulanana kadar ilerleme yalnız dinleme ve dokunmayla ölçülür.</p>
+</div>
+</section>
+
+<section class="band" id="olcut">
+<div class="wrap">
+  <h2>Geçme ölçütü: bir turda en çok bir hata</h2>
+  <div class="scroll">
+  <table class="stack">
+    <thead><tr><th>Çalışma</th><th>Bir tur</th><th>Temiz sayılır</th></tr></thead>
+    <tbody>
+      <tr><td>Yön ve ezginin şekli (seviye 1–2)</td><td data-l="Bir tur">4 soru</td><td data-l="Temiz sayılır">3 doğru</td></tr>
+      <tr><td>Tam ses mi yarım ses mi (seviye 3)</td><td data-l="Bir tur">4 soru</td><td data-l="Temiz sayılır">3 doğru</td></tr>
+      <tr><td>Majör mü doğal minör mü (seviye 9)</td><td data-l="Bir tur">8 soru</td><td data-l="Temiz sayılır">7 doğru</td></tr>
+      <tr><td>Diğer aralık, derece, dizi ve karma turlar</td><td data-l="Bir tur">6 soru</td><td data-l="Temiz sayılır">5 doğru</td></tr>
+      <tr><td>Ritim tekrarı</td><td data-l="Bir tur">1 desen</td><td data-l="Temiz sayılır">Kaçan ya da fazla vuruş yok; ortalama sapma en çok <span class="nw2">80 ms</span></td></tr>
+      <tr><td>Ezgi diktesi, yalnız alıştırma</td><td data-l="Bir tur">4 ezgi</td><td data-l="Temiz sayılır">3'ü tam doğru</td></tr>
+      <tr><td>Ritim diktesi, yalnız alıştırma</td><td data-l="Bir tur">6 ölçü (seçme), 4 ölçü (kurma)</td><td data-l="Temiz sayılır">En çok 1 hata</td></tr>
+      <tr><td>Süreli turlar (seviye 16–17)</td><td data-l="Bir tur">Ses bittikten sonra soru başına <span class="nw2">15 sn</span></td><td data-l="Temiz sayılır">Süresi dolan soru yanlış sayılır</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul class="notes">
+    <li>Kontrolün iki bölümü de aynı ölçütle değerlendirilir. Dikteler kontrole girmez.</li>
+    <li>Ölçütler taslaktır; uygulamadaki ortak kuraldan türetildi, rakip uygulamaların eşiklerine dayanmaz.</li>
+  </ul>
+</div>
+</section>
+
+<section class="band" id="eksik">
+<div class="wrap">
+  <h2>Programda henüz olmayanlar</h2>
+  <ul class="miss">
+    <li><b>Kayıtlı akor ve akor yürüyüşü adımları</b>2, 3 ve 4 sesli piyano kayıtları onay bekliyor. Gelince alıştırma olur, kontrole girmez. Ana görev dokunarak tanıma; sesleri tek tek söylemek isteğe bağlı.</li>
+    <li><b>Birlikte çalan (armonik) aralık</b>Serbest pratikte var, programda yok.</li>
+    <li><b>Ölçü türleri ve aksak ritim</b>2/4, 3/4, 6/8 ayrımı yok; aksak yalnız "Alkışla ritim" çalışmasında.</li>
+    <li><b>Tonu değişen ezgi diktesi</b>Dikte hep Do majörde, Do'dan başlar, tek oktav içinde kalır.</li>
+    <li><b>Porte okuma, deşifre, solfej söyleme</b>Hazırlanmadı.</li>
+    <li><b>Söylemeden ölçülen ilerleme</b>Mikrofonlu çalışmalar seviyeye sayılmıyor (yukarıda).</li>
+  </ul>
+</div>
+</section>
+
+<section class="band" id="sorular">
+<div class="wrap">
+  <h2>Görüşünüzü istediğimiz yedi nokta</h2>
+  <ol class="q">
+    <li><b>Sıra.</b> Aralıklar 2'li, 3'lü, 5'li, 4'lü, oktav, 6'lı, 7'li, triton. Dereceler 1-3-5, 2-4-6, 7, ♭3-♯4-♭7. Diziler majör ve minör, armonik minör, pentatonikler, modlar. Akorlar kayıtlar gelince: majör ve minör, eksik ve artık, majör çevrimler, dominant 7'li, majör ve minör 7'li, yarım eksik ve eksik 7'li. Değiştirmek istediğiniz bir yer var mı?</li>
+    <li><b>Derece bağlamı.</b> Ton akorsuz bir ezgiyle kuruluyor (1-3-5-8 çıkıp iner). Kayıtlı kadans gelene kadar bu yeterli mi?</li>
+    <li><b>Ölçüt.</b> Bir turda en çok bir hata kabul ediliyor. 1–3. seviyelerdeki iki seçenekli sorular 4 soruda 3 doğruyla geçiliyor; tahminle bir turu geçme olasılığı yaklaşık %31. İki ayrı gün ve kontrol bunu düşürüyor. Soru sayısı artmalı mı?</li>
+    <li><b>Tekrar takvimi.</b> İki gün kuralı, 7 gün sonra pekiştirme, ardından 14, 30, 60 ve 120 gün. Uygun mu?</li>
+    <li><b>Söyleme.</b> Program baştan sona dinleme ve dokunma. Her seviyeye puansız bir "söyle" adımı eklensin mi; eklenirse hangi seviyeden başlasın?</li>
+    <li><b>Terim.</b> Ekranlarda yön için hem "tiz/pes" hem "ince/kalın" geçiyor (1. seviye "daha tiz", 2. seviye "inceliyor"). Hangisini kullanalım?</li>
+    <li><b>Öncelik.</b> Eksiklerden hangisi önce gelmeli: armonik aralık, ölçü ve aksak ritim, tonu değişen dikte, porte okuma?</li>
+  </ol>
+</div>
+</section>
+</main>
+
+<footer class="band foot">
+<div class="wrap">Vocalart öğrenci ilerleme ağacı. Uygulamanın 9 Aralık 2026 tarihli kodundan çıkarıldı. Taslak, eğitimci onayı yok.</div>
+</footer>
+
+<script>
+{
+const D=document;
+const firsts=[3,6,9,12,15];
+const pk=[[1,2,"Müziğe Başlangıç"],[3,5,"Adımlar ve Atlamalar"],[6,8,"Tonal Merkez"],[9,11,"Renkler"],[12,14,"Yürüyüşler ve Modlar"],[15,17,"Karma Prova"]];
+const strands=[
+["Yön ve ezgi şekli","Yön",{1:"n|Tam ses, sonra yarım ses farkında yön",2:"n|3 ve 4 notalık ezginin şekli",3:"r|Çeyrek ton farkı, isteğe bağlı ısınma"}],
+["Ritim tekrarı","Ritim",{1:"n|4 eşit vuruş, sekizlik, 6 vuruş",2:"r|7, 8 ve 9 vuruş",3:"r|10 vuruş, nokta yardımının sonu",4:"n|Vuruş arasına düşen giriş; 11 vuruş noktasız",5:"r|12 vuruş",6:"r|13 vuruş",7:"r|14 vuruş",9:"r|15 vuruş",11:"r|16 vuruş",13:"r|Usta tur: 10 vuruş, tek dinleme",15:"r|Usta tur: 11 vuruş",16:"r|Usta tur: 13 vuruş",17:"r|Usta tur: 16 vuruş"}],
+["Aralık","Aralık",{3:"n|Küçük ve büyük 2'li",4:"n|+ küçük ve büyük 3'lü",5:"n|+ tam 5'li, tam 4'lü",6:"r|Aynı 6 aralık, aşağı doğru",8:"n|+ oktav",9:"n|+ küçük ve büyük 6'lı",10:"r|9 aralık, yön karışık",11:"n|+ küçük ve büyük 7'li",12:"n|+ triton",15:"r|12 aralık, her yön ve bölge",17:"r|Karma turda"}],
+["Derece","Derece",{6:"n|1, 3, 5",7:"n|+ 2, 4, 6",8:"n|+ 7, yeden ses",13:"n|+ ♭3, ♯4, ♭7",14:"r|Pes ve tiz bölgede",16:"r|Süreli",17:"r|Karma turda"}],
+["Dizi","Dizi",{9:"n|Majör, doğal minör",10:"n|+ armonik minör",11:"n|+ iki pentatonik",12:"n|+ Dor, Miksolidya",13:"n|+ Lidya, Frig",14:"r|Pes ve tiz bölgede",16:"r|Süreli",17:"r|Karma turda"}],
+["Ezgi diktesi","E. dikte",{6:"n|3 nota",7:"r|4 nota",8:"r|5 nota",10:"r|6 nota",14:"r|7 nota",17:"r|7 nota, en çok 2 dinleme"}],
+["Ritim diktesi","R. dikte",{7:"n|3 çizimden seç",12:"n|Kutulardan kur, sus eklenir",15:"n|+ noktalı dörtlük ve senkop"}],
+["Akor ve yürüyüş","Akor",{8:"w|Majör, minör",9:"w|+ eksik, artık",10:"w|Majör çevrimler",11:"w|Dominant 7'li",12:"w|Akor yürüyüşleri",13:"w|Majör 7'li, minör 7'li",14:"w|Yarım eksik ve eksik 7'li",15:"w|Karışık akorlar",16:"w|Süreli yürüyüşler"}]
+];
+const row=(lab,cells,cls)=>`<div class="gr ${cls||""}">${lab}${cells}</div>`;
+const lv=[...Array(17)].map((_,k)=>k+1);
+let h=row("<span></span>",pk.map(([a,b,n])=>`<span class="pk${a>1?" bar":""}" style="grid-column:${a+1}/${b+2}">${n}</span>`).join(""),"pks");
+h+=row('<span class="gl">Seviye</span>',lv.map(i=>`<a class="nu${i%2?"":" ev"}${firsts.includes(i)?" bar":""}" href="#s${i}" aria-label="Seviye ${i}">${i}</a>`).join(""),"nums");
+for(const [full,short,m] of strands){
+  const cells=lv.map(i=>{
+    const v=m[i];const cls=["c"];
+    if(firsts.includes(i))cls.push("bar");
+    if(v){cls.push("on","t"+v[0]);if(!m[i-1])cls.push("le");if(!m[i+1])cls.push("re");}
+    const tip=v?` title="Seviye ${i} · ${full}: ${v.slice(2)}"`:"";
+    return `<span class="${cls.join(" ")}" style="--i:${i}"${tip}></span>`;
+  }).join("");
+  h+=row(`<span class="gl"><span class="lf">${full}</span><span class="ls">${short}</span></span>`,cells);
+}
+D.getElementById("grid").innerHTML=h;
+
+const pools=[
+["Aralık","Sonunda 12 aralık",12,[[3,2,"küçük 2'li, büyük 2'li"],[4,4,"+ küçük 3'lü, büyük 3'lü"],[5,6,"+ tam 5'li, tam 4'lü"],[8,7,"+ oktav"],[9,9,"+ küçük 6'lı, büyük 6'lı"],[11,11,"+ küçük 7'li, büyük 7'li"],[12,12,"+ triton"]]],
+["Derece","Sonunda 10 derece; ton her soruda değişir",10,[[6,3,"1, 3, 5"],[7,6,"+ 2, 4, 6"],[8,7,"+ 7, yeden ses"],[13,10,"+ ♭3, ♯4, ♭7"]]],
+["Dizi","Sonunda 9 dizi; dizi yukarı çıkar",9,[[9,2,"majör, doğal minör"],[10,3,"+ armonik minör"],[11,5,"+ majör ve minör pentatonik"],[12,7,"+ Dor, Miksolidya"],[13,9,"+ Lidya, Frig"]]]
+];
+const pct=x=>(100*x).toFixed(1)+"%";
+D.getElementById("pools").innerHTML=pools.map(([n,sub,max,rows])=>`<div class="pool"><h3>${n}</h3><p class="ps">${sub}</p>${rows.map(([l,c,t],k)=>{const p=k?rows[k-1][1]:0;return `<div class="pr"><a class="pn" href="#s${l}" aria-label="Seviye ${l}">${l}</a><div><div class="pb"><span class="trk"><i class="o" style="width:${pct(p/max)}"></i><i class="nw" style="left:${pct(p/max)};width:${pct((c-p)/max)}"></i></span><b>${c}</b></div><small>${t}</small></div></div>`}).join("")}</div>`).join("");
+
+for(const s of D.querySelectorAll("svg.mc")){
+  const v=s.dataset.s.split(",").map(Number);const mx=Math.max(...v),n=v.length;
+  const pts=v.map((y,i)=>[6+i*108/(n-1),30-(y/mx)*24]);
+  s.innerHTML=`<polyline points="${pts.map(p=>p[0].toFixed(1)+","+p[1].toFixed(1)).join(" ")}" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".45"/>`+pts.map(([x,y])=>`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" fill="currentColor"/>`).join("");
+}
+}
+</script>
+</body>
+</html>
