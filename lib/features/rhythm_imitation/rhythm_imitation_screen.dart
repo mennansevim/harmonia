@@ -11,6 +11,7 @@ import '../../domain/audio/audio_capture.dart';
 import '../../domain/audio/rhythm_imitation.dart';
 import '../../domain/content/draft_micro_lessons.dart';
 import '../../domain/content/rhythm_patterns.dart';
+import '../../domain/models/exercise_protocol.dart';
 import '../../infrastructure/audio/click_track.dart';
 import '../../infrastructure/audio/tap_sound.dart';
 import '../../infrastructure/audio/just_audio_clip_player.dart';
@@ -285,8 +286,8 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
                                       tr(
                                         // Tempo in words; BPM is jargon
                                         // for a beginner (UX benchmark).
-                                        '${c.expectedTaps} vuruş · ${_tempoWord(protocol.tempoBpm)}',
-                                        '${c.expectedTaps} beats · ${_tempoWord(protocol.tempoBpm)}',
+                                        '${c.expectedTaps} vuruş · ${_tempoWord(_quarterBpm(protocol))}',
+                                        '${c.expectedTaps} beats · ${_tempoWord(_quarterBpm(protocol))}',
                                       ),
                                       style: TT.title.copyWith(
                                         fontSize: 13.5,
@@ -1519,6 +1520,10 @@ List<Widget> _divided(List<Widget> rows) => [
 ];
 
 /// A tempo a beginner can read: slow / medium / fast.
+/// The tempo in quarter notes per minute: eighth-note patterns (6/8 and
+/// the aksak groupings) count eighths, so 220 eighths is a medium 110.
+double _quarterBpm(ExerciseProtocol p) => p.tempoBpm * 4 / p.meterDenominator;
+
 String _tempoWord(double bpm) => bpm <= 84
     ? tr('yavaş tempo', 'slow tempo')
     : bpm <= 112

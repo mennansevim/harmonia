@@ -56,7 +56,12 @@ class MelodyEchoScreen extends StatefulWidget {
     this.drillFirst = false,
     this.duelMelodyId,
     this.onDuelScored,
+    this.feedsSkillAxis = true,
   });
+
+  /// False on the programme's singing step (2026-12-09 revision): the
+  /// round feeds no skill axis, so the step stays fully unscored.
+  final bool feedsSkillAxis;
 
   /// A melody duel's turn (DUEL-01): this one melody in the learner's own
   /// range, like a lesson, without study aids. Only the first measured,
@@ -298,19 +303,15 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
   bool _pickLesson() {
     final id = widget.lessonMelodyId ?? widget.duelMelodyId;
     if (id == null) return false;
-    for (final (i, level) in echoLevels.indexed) {
-      for (final m in level.melodies) {
-        if (m.id == id) {
-          final store = TrainerScope.read(context).store;
-          final (low, high) = echoRange(store.koroRange, store.part);
-          _level = i;
-          _melody = m;
-          _place(placeMelody(m, low, high, shift: 0));
-          return true;
-        }
-      }
-    }
-    return false;
+    final found = echoMelodyById(id);
+    if (found == null) return false;
+    final (i, m) = found;
+    final store = TrainerScope.read(context).store;
+    final (low, high) = echoRange(store.koroRange, store.part);
+    _level = i;
+    _melody = m;
+    _place(placeMelody(m, low, high, shift: 0));
+    return true;
   }
 
   void _pick() {
@@ -443,8 +444,9 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
             attemptId: id,
           ),
         );
-        // ADR-049: the learner's own microphone round feeds the Hafıza axis.
-        if (_ratio(outcome) case final ratio?) {
+        // ADR-049: the learner's own microphone round feeds the Hafıza axis
+        // (not on the programme's unscored singing step).
+        if (widget.feedsSkillAxis ? _ratio(outcome) : null case final ratio?) {
           TrainerScope.read(
             context,
           ).store.recordMicRound(SkillAxis.memory, ratio);

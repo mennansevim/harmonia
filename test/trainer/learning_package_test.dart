@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/application/listen_choice_controller.dart';
 import 'package:resonia/application/result_history.dart';
 import 'package:resonia/domain/audio/rhythm_imitation.dart';
+import 'package:resonia/domain/content/rhythm_concepts.dart';
 import 'package:resonia/domain/content/rhythm_patterns.dart';
 import 'package:resonia/domain/models/exercise.dart';
 import 'package:resonia/domain/models/exercise_protocol_fingerprint.dart';
@@ -85,6 +86,7 @@ ResultHistoryEntry _rhythm(String exerciseId, {bool clean = true}) {
   final p = [
     ...draftRhythmPatterns,
     ...rhythmLadderPatterns,
+    ...rhythmConceptPatterns,
   ].firstWhere((p) => p.exercise.exercise.id == exerciseId);
   final id = _id();
   return ResultHistoryEntry(
@@ -133,6 +135,8 @@ ResultHistoryEntry _resultFor(PackageTask task, {bool clean = true}) =>
       PackageTaskKind.melodicDictation => _melodic(task, clean: clean),
       PackageTaskKind.rhythmDictation => _rhythmDictation(task, clean: clean),
       PackageTaskKind.mixed => _mixed(task, clean: clean),
+      // The singing line writes no package result (2026-12-09 revision).
+      PackageTaskKind.sing => throw StateError('singing steps are unscored'),
     };
 
 /// A finished choice round, two answers wrong unless [clean].
@@ -334,7 +338,9 @@ void main() {
       final ids = <String>{};
       for (final l in p.levels) {
         expect(l.practice, hasLength(5));
-        expect(l.steps, hasLength(6));
+        // Five scored steps, the optional singing step, the check.
+        expect(l.steps, hasLength(7));
+        expect(l.singStep!.optional, isTrue);
         expect(l.steps.last.isCheck, isTrue);
         expect(l.check.parts, hasLength(2));
         for (final s in l.steps) {
@@ -350,6 +356,7 @@ void main() {
           'music-intro.l1.s3',
           'music-intro.l1.s4',
           'music-intro.l1.s5',
+          'music-intro.l1.sing',
           'music-intro.l1.check',
         ],
       );
@@ -357,7 +364,7 @@ void main() {
 
     test('every step is one concrete playable exercise of shipped content', () {
       for (final l in musicIntro.levels) {
-        for (final s in l.steps) {
+        for (final s in [...l.practice, l.check]) {
           final tasks = s.isCheck
               ? [for (final part in s.parts) part.task]
               : [s.task!];
@@ -689,7 +696,10 @@ void main() {
         final s = await _store();
         final old = [
           _rhythm('ladder-rhythm-6'),
-          _rhythm('ladder-rhythm-8'),
+          _rhythm('concept-rest-b'),
+          // Seviye 2's old length-ladder exercise: the step moved to the
+          // rest concept (2026-12-09), so this no longer counts for it.
+          _rhythm('ladder-rhythm-7'),
           _invalidPitch('draft-perc-highlow-100'),
           _pitch('draft-perc-highlow-50'), // not a package step
         ];
@@ -698,6 +708,7 @@ void main() {
         expect(ledger.imported, isTrue);
         expect(ledger.practiced('music-intro.l1.s5'), isTrue);
         expect(ledger.practiced('music-intro.l2.s4'), isTrue);
+        expect(ledger.practiced('music-intro.l2.s2'), isFalse);
         expect(ledger.practiced('music-intro.l1.s2'), isFalse);
         expect(ledger.checks, isEmpty);
         expect(s.packageCursor!.level.number, 1);
@@ -1072,7 +1083,7 @@ void main() {
         (l) => l.exerciseId == exerciseId,
       );
       final expected = PitchPairRound(level, Random(seed));
-      for (var i = 0; i < ListenChoiceRound.items; i++) {
+      for (var i = 0; i < PitchPairRound.items; i++) {
         await tapKey(tester, 'listen_play', settleMs: 200);
         final pick = clean ? expected.correctOf(i) : 1;
         await tapKey(tester, 'listen_option_$pick', settleMs: 200);

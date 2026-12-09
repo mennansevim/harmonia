@@ -52,20 +52,22 @@ void main() {
     expect(c.canAnswer, isTrue);
   });
 
-  test('a 4-question round passes the package, not free practice', () {
+  test('an older 4-question round passes the package, not free practice', () {
     final level = draftPitchLevels.first;
-    final round = PitchPairRound(level, Random(2));
-    final result = round.toResult(
-      [
-        1 - round.correctOf(0),
-        for (var i = 1; i < round.length; i++) round.correctOf(i),
+    final round = PitchComparisonRound.generate(level, Random(2), count: 4);
+    final result = PitchComparisonOutcome(
+      round: round,
+      answers: [
+        for (final (i, item) in round.items.indexed)
+          i == 0
+              ? (item.correct == PitchAnswer.first
+                    ? PitchAnswer.second
+                    : PitchAnswer.first)
+              : item.correct,
       ],
-      List.filled(round.length, 1),
-      sessionId: 'short-round',
-      createdAt: DateTime.utc(2026, 12, 3),
-    );
+      plays: List.filled(4, 1),
+    ).toResult(sessionId: 'short-round', createdAt: DateTime.utc(2026, 12, 3));
     final exercise = PitchComparisonMeasuredExercise(level);
-    expect(round.length, 4);
     expect(exercise.cohort.matches(result), isTrue);
     expect(exercise.isClean(result), isTrue);
     expect(comparableResults([result], exercise), isEmpty);
@@ -73,6 +75,24 @@ void main() {
       SkillStatusEvaluator.exerciseState(exercise, [result]),
       MasteryState.notMeasured,
     );
+  });
+
+  test('a package round now has the free round\'s 8 items and 7/8 rule', () {
+    final level = draftPitchLevels.first;
+    final round = PitchPairRound(level, Random(2));
+    expect(round.length, PitchComparisonRound.itemCount);
+    final result = round.toResult(
+      [
+        1 - round.correctOf(0),
+        1 - round.correctOf(1),
+        for (var i = 2; i < round.length; i++) round.correctOf(i),
+      ],
+      List.filled(round.length, 1),
+      sessionId: 'two-wrong',
+      createdAt: DateTime.utc(2026, 12, 9),
+    );
+    // Two wrong of eight: below 7/8, not clean.
+    expect(PitchComparisonMeasuredExercise(level).isClean(result), isFalse);
   });
 
   test('the last item only finishes the round', () async {

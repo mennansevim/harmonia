@@ -322,7 +322,9 @@ class MixedMeasuredExercise implements MeasuredExercise {
 
 /// A short package pitch round shares its exercise's cohort (the package
 /// must find it) but is no evidence for free-practice skill claims: its
-/// 3-of-4 criterion is far easier to pass by guessing.
+/// 3-of-4 criterion is far easier to pass by guessing. Package rounds have
+/// 8 items since 2026-12-09, so this now only keeps older 4-item history
+/// out of the claims.
 bool _shortPitchRound(MeasuredExercise e, ExerciseResult r) =>
     e is PitchComparisonMeasuredExercise &&
     (r.measurements['total'] as int? ?? PitchComparisonRound.itemCount) <

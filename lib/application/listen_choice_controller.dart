@@ -44,16 +44,16 @@ abstract interface class ListenChoiceRound {
   });
 }
 
-/// PERC-01 pairs: option 0 = the second tone is higher ("got higher",
-/// İnceldi), option 1 = it is lower ("got lower", Kalınlaştı). Results are PitchComparisonOutcome
-/// results, so [PitchComparisonMeasuredExercise] finds them.
+/// PERC-01 pairs: option 0 = the second tone is higher (daha tiz), option
+/// 1 = it is lower (daha pes). Results are PitchComparisonOutcome results,
+/// so [PitchComparisonMeasuredExercise] finds them. Two options: 8 items,
+/// 7 right (2026-12-04 rule, applied to Seviye 1–2 on 2026-12-09).
 class PitchPairRound implements ListenChoiceRound {
   PitchPairRound(PitchComparisonLevel level, Random rng)
-    : round = PitchComparisonRound.generate(
-        level,
-        rng,
-        count: ListenChoiceRound.items,
-      );
+    : round = PitchComparisonRound.generate(level, rng, count: items);
+
+  /// Questions per round: two options, so P(≥7/8 | guessing) ≈ 3.5 %.
+  static const items = 8;
   final PitchComparisonRound round;
 
   @override
@@ -92,10 +92,19 @@ class PitchPairRound implements ListenChoiceRound {
   ).toResult(sessionId: sessionId, createdAt: createdAt);
 }
 
+/// Questions in a motif-shape round: 8 with two shapes (up or down, the
+/// two-option rule), 4 with four shapes (P(≥3/4 | guessing) ≈ 5 %).
+int contourRoundItems(ContourLevel level) =>
+    level.shapes.length == 2 ? 8 : ListenChoiceRound.items;
+
 /// PKG-01 motif shapes: options are [ContourLevel.shapes] in order.
 class ContourChoiceRound implements ListenChoiceRound {
   ContourChoiceRound(ContourLevel level, Random rng)
-    : round = ContourRound.generate(level, rng, count: ListenChoiceRound.items);
+    : round = ContourRound.generate(
+        level,
+        rng,
+        count: contourRoundItems(level),
+      );
   final ContourRound round;
 
   @override
@@ -148,10 +157,15 @@ class StepSizeChoiceRound implements ListenChoiceRound {
   ];
 
   @override
-  List<int> wavOf(int item) => renderTonePair(
-    round.items[item].firstHz,
-    round.items[item].secondHz,
-  ).encode();
+  List<int> wavOf(int item) => round.level.tonicContext
+      ? renderTonicThenPair(
+          round.items[item].firstHz,
+          round.items[item].secondHz,
+        )
+      : renderTonePair(
+          round.items[item].firstHz,
+          round.items[item].secondHz,
+        ).encode();
 
   @override
   ExerciseResult toResult(
@@ -166,6 +180,28 @@ class StepSizeChoiceRound implements ListenChoiceRound {
     plays: plays,
   ).toResult(sessionId: sessionId, createdAt: createdAt);
 }
+
+/// Seviye 3–5 tonic context (2026-12-09 revision): the major arpeggio
+/// 1-3-5-8-5-3-1 on the first tone sets the key, a short silence, then the
+/// pair. The question still asks for the interval between the two tones.
+List<int> renderTonicThenPair(double firstHz, double secondHz) {
+  double up(int semis) => firstHz * pow(2, semis / 12).toDouble();
+  final context = [
+    for (final s in const [0, 4, 7, 12, 7, 4, 0]) up(s),
+  ];
+  return renderToneSequence(
+    [for (final hz in context) (hz, 0.22), (firstHz, 0.6), (secondHz, 0.6)],
+    gapsAfter: [
+      for (var i = 0; i < context.length - 1; i++) 0.03,
+      tonicContextGap,
+      0.08,
+      0.1,
+    ],
+  ).encode();
+}
+
+/// Silence between the tonic context and the interval pair, in seconds.
+const tonicContextGap = 0.7;
 
 /// Seviye 6+ scale degree: options are [ScaleDegreeLevel.degrees] in order.
 /// Each item is the melodic context, about a second of silence, then the

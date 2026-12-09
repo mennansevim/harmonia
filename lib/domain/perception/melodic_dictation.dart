@@ -21,8 +21,15 @@ class MelodicDictationLevel {
     this.maxListens,
     this.contentVersion = 'draft-1',
     this.review = ContentReviewStatus.draftAwaitingEducator,
+    this.degreeAnswer = false,
   });
   final String exerciseId;
+
+  /// From Seviye 8 (2026-12-09 revision): the learner may answer with
+  /// degree numbers 1–7 instead of the keys. Only the labels and the input
+  /// change; the stored answer stays a pitch class, so the stimulus, the
+  /// scoring and [contentVersion] are the same.
+  final bool degreeAnswer;
 
   /// Notes per melody, the given first note included.
   final int notes;
@@ -41,13 +48,26 @@ class MelodicDictationLevel {
 const melodicDictationLevels = [
   MelodicDictationLevel(exerciseId: 'draft-dictation-3', notes: 3),
   MelodicDictationLevel(exerciseId: 'draft-dictation-4', notes: 4),
-  MelodicDictationLevel(exerciseId: 'draft-dictation-5', notes: 5),
-  MelodicDictationLevel(exerciseId: 'draft-dictation-6', notes: 6),
-  MelodicDictationLevel(exerciseId: 'draft-dictation-7', notes: 7),
+  MelodicDictationLevel(
+    exerciseId: 'draft-dictation-5',
+    notes: 5,
+    degreeAnswer: true,
+  ),
+  MelodicDictationLevel(
+    exerciseId: 'draft-dictation-6',
+    notes: 6,
+    degreeAnswer: true,
+  ),
+  MelodicDictationLevel(
+    exerciseId: 'draft-dictation-7',
+    notes: 7,
+    degreeAnswer: true,
+  ),
   MelodicDictationLevel(
     exerciseId: 'draft-dictation-7-two-listens',
     notes: 7,
     maxListens: 2,
+    degreeAnswer: true,
   ),
 ];
 
@@ -57,8 +77,11 @@ const melodicDictationTonic = 60;
 /// A diatonic melody of [length] pitch classes in Do major inside one
 /// octave. It starts on Do and moves by one to three scale steps, never
 /// repeating a note straight away.
+/// Do major's pitch classes, degree 1 to 7.
+const melodicDictationMajor = [0, 2, 4, 5, 7, 9, 11];
+
 List<int> melodicDictationMelody(math.Random random, int length) {
-  const major = [0, 2, 4, 5, 7, 9, 11];
+  const major = melodicDictationMajor;
   var degree = 0;
   final out = [major[degree]];
   while (out.length < length) {

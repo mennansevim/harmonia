@@ -1,5 +1,41 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-09 — Ses eğitimi revizyonu Faz 1–2
+
+- **Söyle hattı:**
+  - `PackageTaskKind.sing` eklendi. Her seviyede `<seviye>.sing` adımı var; isteğe bağlı ve puansız.
+  - `practice` ve `required` listelerine girmez, kontrole girmez, paket defterine yazmaz.
+  - Ezgi yankısı bu adımda Hafıza eksenini beslemez (`feedsSkillAxis: false`).
+  - Adım yalnız canlı seste açılır; aralık yoksa önce aralık testi gelir.
+- **Bugün'deki ses adımı:**
+  - Aralık yoksa aralık testi.
+  - Canlı ses varsa seviyenin Söyle adımı.
+  - Canlı ses yoksa ya da koro hedefinde pazartesiyse "Kaç ses duyuyorsun?".
+- **Ölçüt:**
+  - `PitchPairRound.items` ve iki şekilli ezgi şekli artık 8 soru.
+  - Kontrol metinleri gerçek soru sayısını yazıyor.
+  - Bu yüzden paket yön turları serbest pratikle aynı ölçütte ve beceri durumuna sayılıyor. Eski 4 soruluk sonuçlar sayılmıyor.
+- **Ton kurma:** 3–5. seviyedeki dört aralık düzeyinde `tonicContext` açık (draft-2).
+- **Terim:** Ekranlarda tiz/pes. "(ince/kalın)" yalnız 1. seviyenin ilk örneğinde.
+- **Ritim:**
+  - `rhythm_concepts.dart`: 14 kavram deseni, ölçü bilgisiyle.
+  - Programın 2–13. seviyelerindeki ritim adımları ve kontrol parçaları bu desenlere geçti.
+  - 8, 10 ve 12. seviyeye isteğe bağlı `.rhythm` adımı eklendi.
+  - Tempo etiketi sekizlik desenlerde dörtlük karşılığını kullanıyor.
+  - Serbest pratik merdiveni ve usta turlar değişmedi.
+  - Geçilmiş seviyelerin tekrarları yeni içerikle gelir; tekrar kuralı hiçbir şeyi geri almaz.
+- **Dikte:**
+  - "Önce söyle" metni eklendi; kayıt yok.
+  - 5 ve daha fazla notalı düzeylerde derece (1–7) cevabı var.
+  - Saklanan cevap ve içerik sürümü değişmedi.
+- **Yapılmadı:**
+  - Dikte transpozesi.
+  - Aksak sayımı, ölçü tanıma, değişen ölçü, 10/8.
+  - Sınav, başlangıç ve kulak hedeflerinin Bugün kuralları.
+  - Faz 3; kapıları açık.
+- **Testler:** `sing_line_test` ve `rhythm_concepts_test` yeni. Paket, dikte ve kısa tur testleri güncellendi.
+- **Doğrulama:** `quality_check` geçti: biçim, analiz ve 3000 test. Yeni ekranların görüntüsü test ortamında alındı. Cihaz, mikrofon, eğitimci kabulü ve ekran turu cihazda yapılmadı.
+
 ## 2026-12-06 · 1.0.56 (56) TestFlight'a yüklendi
 
 - Kullanıcı "ipa oluştur, pushla" dedi. İçerik: 1.0.55 + DUEL-01 ezgi

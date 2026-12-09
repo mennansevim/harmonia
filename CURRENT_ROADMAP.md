@@ -1,5 +1,18 @@
 # Resonia — Current Roadmap
 
+**2026-12-09 — Ses eğitimi revizyonu Faz 1–2:**
+- **Söyle adımı:** Her seviyede isteğe bağlı, puansız bir Söyle adımı var. Bugün'deki ses adımı, aralık ölçüldükten sonra bu adım oluyor.
+- **Ölçüt:** 1–2. seviyedeki iki seçenekli turlar 8 soruda 7 doğru.
+- **Ton kurma:** 3–5. seviyede aralık sorularından önce bir arpej çalıyor.
+- **Terim:** Ekranlarda yalnız tiz/pes var.
+- **Ritim:** Programdaki ritim adımları kavram merdiveninde: sus, uzun değerler, noktalı, 3/4, on altılık, 6/8, senkop, 5/8, 7/8, 9/8, üçleme.
+- **Dikte:** "Önce söyle" uyarısı eklendi; 8. seviyeden itibaren derece cevabı var.
+- **Açık:**
+  - Dikte transpozesi, aksak sayımı, ölçü tanıma ve değişen ölçü.
+  - Söyle adımı için sınav, başlangıç ve kulak hedeflerinin Bugün kuralları.
+  - Faz 3'ün kapıları: cihaz ve mikrofon benchmark'ı, eğitimci onayı, piyano kayıtları.
+- **Ayrıntı:** `docs/product/SES_EGITIM_PLANI_REVIZYON_2026-12-09.md` §11.
+
 **2026-12-06 — 1.0.55 (55) TestFlight'ta:** Profil toparlama, Halka/Hikâye
 ses kasları ve aralık kartları; 1.0.54'teki sınav içinde prova paketi bu
 dala birleşti. IPA doğrulandı, 17:32'de yüklendi. Açık: cihazda deneme,

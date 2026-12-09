@@ -306,7 +306,7 @@ class DailyRoute {
   /// Length of the unmeasured "Hazırla" breathing guide; 0 = no such step.
   final int breathSeconds;
 
-  /// Whether a voice workshop step (range test / voice count) closes the
+  /// Whether a voice step (range test, then the level's singing step) closes the
   /// route.
   final bool voiceStep;
 

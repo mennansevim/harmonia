@@ -24,6 +24,9 @@ import '../domain/music.dart' show Scales;
 import '../domain/trainers.dart' show degreeLabel;
 import '../koro/exercise_tab_parts.dart' show ExerciseRow;
 import '../koro/koro_hub.dart';
+import '../koro/melody_echo.dart';
+import '../koro/range_test.dart';
+import '../sing/sing_note_station_screen.dart';
 import '../state/trainer_store.dart';
 import '../ui/kit.dart';
 import '../ranking/daily_challenge_view.dart';
@@ -85,15 +88,13 @@ Widget packageExercise(
   String? stepLabel,
   bool inCheck = false,
 }) {
-  final criterion34 = tr(
-    'Ölçüt (taslak): 4 sorudan en az 3 doğru.',
-    'Criterion (draft): at least 3 of 4 correct.',
-  );
+  final criterion34 = _criterion(4);
   switch (task.kind) {
     case PackageTaskKind.pitchPair:
       final level = draftPitchLevels.firstWhere(
         (l) => l.exerciseId == task.exerciseId,
       );
+      final firstExamples = task.exerciseId == 'draft-perc-highlow-200';
       return ListenChoiceScreen(
         title: title,
         stepLabel: stepLabel,
@@ -113,9 +114,15 @@ Widget packageExercise(
             : [
                 for (final up in [true, false])
                   (
+                    // 2026-12-09 revision: tiz/pes everywhere; the very
+                    // first examples (Seviye 1, step 1) gloss them once.
                     label: up
-                        ? tr('Örnek: daha tiz', 'Example: higher')
-                        : tr('Örnek: daha pes', 'Example: lower'),
+                        ? (firstExamples
+                              ? tr('Örnek: daha tiz (ince)', 'Example: higher')
+                              : tr('Örnek: daha tiz', 'Example: higher'))
+                        : (firstExamples
+                              ? tr('Örnek: daha pes (kalın)', 'Example: lower')
+                              : tr('Örnek: daha pes', 'Example: lower')),
                     icon: up ? Ic.trendingUp : Ic.trendingDown,
                     shape: null,
                     wav: () {
@@ -131,7 +138,7 @@ Widget packageExercise(
         player: _player(),
         history: history,
         isClean: task.isClean,
-        criterion: criterion34,
+        criterion: _criterion(PitchPairRound.items),
         allowRestart: !inCheck,
       );
     case PackageTaskKind.contour:
@@ -141,7 +148,7 @@ Widget packageExercise(
         stepLabel: stepLabel,
         prompt: level.noteCount == 3
             ? tr(
-                'Ezgi inceliyor mu, kalınlaşıyor mu?',
+                'Ezgi tizleşiyor mu, pesleşiyor mu?',
                 'Does the tune go up or down?',
               )
             : tr('Ezginin şekli hangisi?', 'Which shape is the tune?'),
@@ -167,7 +174,7 @@ Widget packageExercise(
         player: _player(),
         history: history,
         isClean: task.isClean,
-        criterion: criterion34,
+        criterion: _criterion(contourRoundItems(level)),
         allowRestart: !inCheck,
       );
     case PackageTaskKind.stepSize:
@@ -215,7 +222,9 @@ Widget packageExercise(
                         st,
                         down: level.direction == StepDirection.down,
                       );
-                      return renderTonePair(hz[0], hz[1]).encode();
+                      return level.tonicContext
+                          ? renderTonicThenPair(hz[0], hz[1])
+                          : renderTonePair(hz[0], hz[1]).encode();
                     },
                   ),
               ],
@@ -327,6 +336,21 @@ Widget packageExercise(
         history: history,
         isClean: task.isClean,
         random: packageRandomOverride?.call(),
+      );
+    case PackageTaskKind.sing:
+      // The singing line: unscored, never through the package ledger. A
+      // finished round still counts as Today's voice step.
+      return Builder(
+        builder: (context) {
+          final store = TrainerScope.read(context).store;
+          return task.exerciseId == singLineHoldId
+              ? SingNoteStationScreen(onRoundFinished: store.markVoiceDone)
+              : MelodyEchoScreen(
+                  lessonMelodyId: task.exerciseId,
+                  feedsSkillAxis: false,
+                  onRoundFinished: store.markVoiceDone,
+                );
+        },
       );
     case PackageTaskKind.rhythm:
       // Not ladder mode: the rhythm echo's own clean rule decides
@@ -482,11 +506,12 @@ IconData _skillIcon(PackageSkill s) => switch (s) {
   PackageSkill.scale => Ic.listMusic,
   PackageSkill.dictation => Ic.notes,
   PackageSkill.mixed => Ic.listMusic,
+  PackageSkill.voice => Ic.micVocal,
 };
 
 String _shapeLabel(ContourShape s) => switch (s) {
-  ContourShape.up => tr('İnceliyor (çıkıyor)', 'Goes up'),
-  ContourShape.down => tr('Kalınlaşıyor (iniyor)', 'Goes down'),
+  ContourShape.up => tr('Tizleşiyor (çıkıyor)', 'Goes up'),
+  ContourShape.down => tr('Pesleşiyor (iniyor)', 'Goes down'),
   ContourShape.arch => tr('Çıkıp iniyor (tepe)', 'Up, then down (peak)'),
   ContourShape.valley => tr('İnip çıkıyor (çukur)', 'Down, then up (dip)'),
 };
@@ -505,14 +530,39 @@ Widget packageStepPage(LearningPackage package, PackageStep step) =>
     ? PackageCheckFlow(package: package, check: step)
     : PackagePracticePage(package: package, step: step);
 
-/// Opens [step] and returns once the learner leaves it.
+/// Opens [step] and returns once the learner leaves it. A singing step
+/// needs a device and a measured range: without live audio it says so,
+/// without a range it opens the range test first.
 Future<void> openPackageStep(
   BuildContext context,
   LearningPackage package,
   PackageStep step,
-) => Navigator.of(context).push<Object?>(
-  MaterialPageRoute(builder: (_) => packageStepPage(package, step)),
-);
+) {
+  if (step.task?.kind == PackageTaskKind.sing) {
+    final scope = TrainerScope.read(context);
+    if (!scope.liveAudio) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr(
+              'Bu çalışma yalnız cihazda açılır.',
+              'This exercise opens on a device only.',
+            ),
+          ),
+        ),
+      );
+      return Future.value();
+    }
+    if (scope.store.koroRange == null) {
+      return Navigator.of(context).push<Object?>(
+        MaterialPageRoute(builder: (_) => const RangeTestScreen()),
+      );
+    }
+  }
+  return Navigator.of(context).push<Object?>(
+    MaterialPageRoute(builder: (_) => packageStepPage(package, step)),
+  );
+}
 
 /// A practice step: its exercise, with every valid result of exactly that
 /// exercise written to the package ledger.
@@ -704,9 +754,22 @@ class _PackageCheckFlowState extends State<PackageCheckFlow> {
               '${RhythmNextStepPolicy.maxMeanAbsOffsetMs.round()} ms (draft criterion).',
         )
       : tr(
-          'Dinleme: 4 sorudan en az 3 doğru (taslak ölçüt).',
-          'Listening: at least 3 of 4 correct (draft criterion).',
+          'Dinleme: ${_itemsOf(part.task)} sorudan en az '
+              '${_itemsOf(part.task) - 1} doğru (taslak ölçüt).',
+          'Listening: at least ${_itemsOf(part.task) - 1} of '
+              '${_itemsOf(part.task)} correct (draft criterion).',
         );
+
+  /// Questions in one round of a listening check part.
+  static int _itemsOf(PackageTask task) => switch (task.kind) {
+    PackageTaskKind.pitchPair => PitchPairRound.items,
+    PackageTaskKind.contour => contourRoundItems(contourLevel(task.exerciseId)),
+    PackageTaskKind.stepSize => task.stepSizeLevel.items,
+    PackageTaskKind.scaleDegree => task.scaleDegreeLevel.items,
+    PackageTaskKind.scaleChoice => task.scaleChoiceLevel.items,
+    PackageTaskKind.mixed => task.mixedLevel.items,
+    _ => ListenChoiceRound.items,
+  };
 
   List<Widget> _aborted() => [
     const SizedBox(height: 12),
@@ -1050,6 +1113,10 @@ class PackageLevelsScreen extends StatelessWidget {
                     ? Ic.circleCheck
                     : s.isCheck
                     ? Ic.flag
+                    // The unscored singing step is never "passed": a mic,
+                    // not an empty circle waiting for a tick.
+                    : s.task?.kind == PackageTaskKind.sing
+                    ? Ic.micVocal
                     : Ic.circle,
                 color: cursor.step == s ? TC.primary : TC.muted,
                 semanticLabel:
@@ -1682,7 +1749,10 @@ class _LevelBrowserState extends State<_LevelBrowser> {
         : locked
         ? (TC.line, TC.muted)
         : toneAt(i);
-    final status = s.isCheck
+    final sing = s.task?.kind == PackageTaskKind.sing;
+    final status = sing && state != LevelState.locked
+        ? tr('Söyleme · puansız, isteğe bağlı', 'Singing · unscored, optional')
+        : s.isCheck
         ? (ledger.checkPassed(s.id)
               ? tr('Geçildi', 'Passed')
               : state == LevelState.locked
@@ -1712,14 +1782,16 @@ class _LevelBrowserState extends State<_LevelBrowser> {
           ? Ic.lock
           : s.isCheck
           ? Ic.flag
+          : sing
+          ? Ic.micVocal
           : next
           ? Ic.play
           : Ic.music2,
       fill: fill,
       ink: ink,
       title: s.title,
-      subtitle: locked && pct == 0 ? status : '$status · %$pct',
-      progress: locked && pct == 0 ? null : pct / 100,
+      subtitle: (locked && pct == 0) || sing ? status : '$status · %$pct',
+      progress: (locked && pct == 0) || sing ? null : pct / 100,
       face: next ? TC.primarySoft : null,
       onTap: locked ? null : () => openPackageStep(context, package, s),
       trailing: locked ? const SizedBox.shrink() : null,

@@ -90,8 +90,14 @@ class StepSizeLevel {
     this.register = StepRegister.middle,
     this.contentVersion = 'draft-1',
     this.review = ContentReviewStatus.draftAwaitingEducator,
+    this.tonicContext = false,
   });
   final String exerciseId;
+
+  /// Seviye 3–5 (2026-12-09 revision): each item opens with a short tonic
+  /// arpeggio on its first tone, so the interval is heard in a key. A new
+  /// stimulus, so these levels carry a new [contentVersion].
+  final bool tonicContext;
 
   /// Which way the second tone goes; written to the result's target.
   final StepDirection direction;
@@ -120,6 +126,8 @@ class StepSizeLevel {
 const draftStepSizeLevel = StepSizeLevel(
   exerciseId: 'draft-step-size-12',
   steps: [StepSize.semitone, StepSize.wholeTone],
+  tonicContext: true,
+  contentVersion: 'draft-2',
 );
 
 /// Level 4 draft: the two seconds plus the two thirds; 5 of 6 to pass.
@@ -133,6 +141,8 @@ const draftIntervalThirdsLevel = StepSizeLevel(
   ],
   items: 6,
   newSteps: [StepSize.minorThird, StepSize.majorThird],
+  tonicContext: true,
+  contentVersion: 'draft-2',
 );
 
 /// Level 5 draft, first step: the fifth joins the four; 5 of 6.
@@ -147,6 +157,8 @@ const draftIntervalFifthLevel = StepSizeLevel(
   ],
   items: 6,
   newSteps: [StepSize.perfectFifth],
+  tonicContext: true,
+  contentVersion: 'draft-2',
 );
 
 /// Level 5 draft, second step: the fourth joins as well; 5 of 6.
@@ -162,6 +174,8 @@ const draftIntervalFourthLevel = StepSizeLevel(
   ],
   items: 6,
   newSteps: [StepSize.perfectFourth, StepSize.perfectFifth],
+  tonicContext: true,
+  contentVersion: 'draft-2',
 );
 
 const _sixSteps = [

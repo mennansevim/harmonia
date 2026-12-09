@@ -166,6 +166,9 @@ class _MelodicDictationPageState extends State<MelodicDictationPage> {
   bool _saved = true;
   bool _closed = false;
 
+  /// Answering with degree numbers instead of the keys (Seviye 8+).
+  bool _degrees = false;
+
   @override
   void initState() {
     super.initState();
@@ -314,16 +317,53 @@ class _MelodicDictationPageState extends State<MelodicDictationPage> {
         ),
         const SizedBox(height: 10),
         Text(
-          tr(
-            'Ezgiyi dinle. İlk nota Do, yazılı. Kalan notaları sırayla '
-                'klavyeden seç.',
-            'Listen. The first note, Do, is written. Tap the other notes '
-                'in order.',
-          ),
+          _degrees
+              ? tr(
+                  'Ezgiyi dinle. İlk nota 1. derece (Do), yazılı. Kalan '
+                      'notaların derecesini sırayla seç.',
+                  'Listen. The first note, degree 1 (Do), is written. Tap '
+                      'the degrees of the other notes in order.',
+                )
+              : tr(
+                  'Ezgiyi dinle. İlk nota Do, yazılı. Kalan notaları sırayla '
+                      'klavyeden seç.',
+                  'Listen. The first note, Do, is written. Tap the other '
+                      'notes in order.',
+                ),
           style: TT.body,
         ),
+        const SizedBox(height: 6),
+        // 2026-12-09 revision: sing it before writing it. A prompt only:
+        // nothing here opens the microphone or records the singing.
+        Text(
+          tr(
+            'Önce ezgiyi kendi sesinle söyle, sonra yaz. Söylediğin '
+                'kaydedilmez.',
+            'Sing the melody yourself first, then write it. Your singing '
+                'is not recorded.',
+          ),
+          key: const Key('dictation_sing_first'),
+          style: TT.small,
+        ),
+        if (widget.level.degreeAnswer) ...[
+          const SizedBox(height: 10),
+          Segmented<bool>(
+            key: const Key('dictation_answer_mode'),
+            values: const [false, true],
+            selected: _degrees,
+            label: (d) =>
+                d ? tr('Derece (1–7)', 'Degree (1–7)') : tr('Nota', 'Note'),
+            onChanged: (d) => setState(() => _degrees = d),
+          ),
+        ],
         const SizedBox(height: 14),
-        _Slots(answer: _answer, target: _melody, marks: marks, onTap: _replay),
+        _Slots(
+          answer: _answer,
+          target: _melody,
+          marks: marks,
+          onTap: _replay,
+          degrees: _degrees,
+        ),
         const SizedBox(height: 14),
         if (marks != null)
           Semantics(
@@ -344,15 +384,18 @@ class _MelodicDictationPageState extends State<MelodicDictationPage> {
             ),
           ),
         const SizedBox(height: 10),
-        PianoAnswer(
-          key: const Key('dictation_piano'),
-          enabled: {for (final p in PitchClass.whiteKeys) p},
-          correct: null,
-          wrong: const {},
-          // D4: Do Re Mi on the keys, whatever the app's naming.
-          notation: NoteNotation.solfege,
-          onTap: marks == null && heard ? _tap : null,
-        ),
+        if (_degrees)
+          _DegreeAnswer(onTap: marks == null && heard ? _tap : null)
+        else
+          PianoAnswer(
+            key: const Key('dictation_piano'),
+            enabled: {for (final p in PitchClass.whiteKeys) p},
+            correct: null,
+            wrong: const {},
+            // D4: Do Re Mi on the keys, whatever the app's naming.
+            notation: NoteNotation.solfege,
+            onTap: marks == null && heard ? _tap : null,
+          ),
         const SizedBox(height: 14),
         if (marks == null) ...[
           BigButton(
@@ -421,21 +464,60 @@ class _MelodicDictationPageState extends State<MelodicDictationPage> {
   }
 }
 
+/// Seviye 8+ degree answer: seven buttons, 1 to 7 of Do major. A tap gives
+/// the same pitch class as the key would, so the scoring is unchanged.
+class _DegreeAnswer extends StatelessWidget {
+  const _DegreeAnswer({required this.onTap});
+  final ValueChanged<int>? onTap;
+
+  @override
+  Widget build(BuildContext context) => Opacity(
+    opacity: onTap == null ? 0.5 : 1,
+    child: IgnorePointer(
+      ignoring: onTap == null,
+      child: Wrap(
+        key: const Key('dictation_degrees'),
+        alignment: WrapAlignment.center,
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final (i, pc) in melodicDictationMajor.indexed)
+            SizedBox(
+              width: 44,
+              child: OptionChip(
+                key: Key('dictation_degree_${i + 1}'),
+                label: '${i + 1}',
+                selected: false,
+                onTap: () => onTap?.call(pc),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
 class _Slots extends StatelessWidget {
   const _Slots({
     required this.answer,
     required this.target,
     required this.marks,
     required this.onTap,
+    this.degrees = false,
   });
   final List<int> answer;
   final List<int> target;
   final DictationAlignment? marks;
   final ValueChanged<int> onTap;
 
+  /// Label the boxes with degree numbers instead of Do Re Mi.
+  final bool degrees;
+
   @override
   Widget build(BuildContext context) {
-    String name(int pc) => PitchClass.name(pc, NoteNotation.solfege);
+    String name(int pc) => degrees
+        ? '${melodicDictationMajor.indexOf(pc) + 1}'
+        : PitchClass.name(pc, NoteNotation.solfege);
     final m = marks;
     return Wrap(
       alignment: WrapAlignment.center,

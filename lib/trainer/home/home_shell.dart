@@ -779,11 +779,37 @@ Future<void> beginTodayRoute(
 }
 
 /// Today's steps, in walking order, with what the home card shows for each.
+enum _VoiceStep { range, sing, listen }
+
+/// The choir goal's weekly listening day (Monday): the voice step is
+/// "Kaç ses duyuyorsun?" instead of the singing step (2026-12-09 plan §5).
+bool choirListeningDay(TrainerStore store) =>
+    store.route.goal == PracticeGoal.choir &&
+    store.now.weekday == DateTime.monday;
+
+/// The singing step of the learner's current programme level (the last
+/// level once the programme is finished), or null when that level has none.
+({LearningPackage package, PackageStep step, int level})? currentSingStep(
+  TrainerStore store,
+) {
+  final cursor = programmeCursor(store.ledgerOf);
+  final step = cursor.level.singStep;
+  return step == null
+      ? null
+      : (package: cursor.package, step: step, level: cursor.level.number);
+}
+
 List<TodayStep> todaySteps(TrainerStore store, {required bool liveAudio}) {
   final route = store.route;
   final trainer = focusTrainer(store);
   final lesson = store.nextNode(trainer);
   final hasRange = store.koroRange != null;
+  final sing = route.voiceStep && liveAudio ? currentSingStep(store) : null;
+  final voice = !hasRange
+      ? _VoiceStep.range
+      : sing == null || choirListeningDay(store)
+      ? _VoiceStep.listen
+      : _VoiceStep.sing;
   final due = store.dueReview;
   final weak = route.weakStep ? store.weakPracticeTrainer(trainer) : null;
   // Listening goals open with the lesson, the music itself; the breathing
@@ -947,27 +973,51 @@ List<TodayStep> todaySteps(TrainerStore store, {required bool liveAudio}) {
               },
       ),
     if (route.voiceStep)
-      TodayStep(
-        id: 'voice',
-        short: tr('Ses', 'Voice'),
-        startWith: tr('Ses adımıyla başla', 'Start with the voice step'),
-        title: hasRange
-            ? tr('Kaç ses duyuyorsun?', 'How many voices do you hear?')
-            : tr('Ses aralığı testi', 'Vocal range test'),
-        subtitle: hasRange
-            ? tr(
-                'Ses · 2/3/4 sesli dokuyu ayırt et',
-                'Voice · tell 2, 3 and 4-part textures apart',
-              )
-            : tr(
-                'Ses · isteğe bağlı mikrofon, taslak ölçüm',
-                'Voice · optional microphone, draft measurement',
-              ),
-        icon: hasRange ? Ic.layers3 : Ic.micVocal,
-        isDone: () => store.voicedToday,
-        page: () =>
-            hasRange ? const VoiceCountScreen() : const RangeTestScreen(),
-      ),
+      // 2026-12-09 revision: once the range is measured the voice step is
+      // the programme level's own singing step (unscored). Without live
+      // audio, and on the choir goal's weekly listening day, it stays the
+      // "Kaç ses duyuyorsun?" listening task, which needs no microphone.
+      switch (voice) {
+        _VoiceStep.range => TodayStep(
+          id: 'voice',
+          short: tr('Ses', 'Voice'),
+          startWith: tr('Ses adımıyla başla', 'Start with the voice step'),
+          title: tr('Ses aralığı testi', 'Vocal range test'),
+          subtitle: tr(
+            'Ses · isteğe bağlı mikrofon, taslak ölçüm',
+            'Voice · optional microphone, draft measurement',
+          ),
+          icon: Ic.micVocal,
+          isDone: () => store.voicedToday,
+          page: () => const RangeTestScreen(),
+        ),
+        _VoiceStep.sing => TodayStep(
+          id: 'voice',
+          short: tr('Ses', 'Voice'),
+          startWith: tr('Ses adımıyla başla', 'Start with the voice step'),
+          title: sing!.step.title,
+          subtitle: tr(
+            'Ses · Seviye ${sing.level} · puansız, mikrofon gerekir',
+            'Voice · Level ${sing.level} · unscored, needs the microphone',
+          ),
+          icon: Ic.micVocal,
+          isDone: () => store.voicedToday,
+          page: () => packageStepPage(sing.package, sing.step),
+        ),
+        _VoiceStep.listen => TodayStep(
+          id: 'voice',
+          short: tr('Ses', 'Voice'),
+          startWith: tr('Ses adımıyla başla', 'Start with the voice step'),
+          title: tr('Kaç ses duyuyorsun?', 'How many voices do you hear?'),
+          subtitle: tr(
+            'Ses · 2/3/4 sesli dokuyu ayırt et',
+            'Voice · tell 2, 3 and 4-part textures apart',
+          ),
+          icon: Ic.layers3,
+          isDone: () => store.voicedToday,
+          page: () => const VoiceCountScreen(),
+        ),
+      },
   ];
   if (lessonFirst) {
     final i = steps.indexWhere((s) => s.id == 'lesson');

@@ -248,3 +248,64 @@ EchoMelody pickEchoMelody(math.Random random, int level, {String? after}) {
       .toList();
   return pool[random.nextInt(pool.length)];
 }
+
+/// The programme's singing line (2026-12-09 revision): one short melody
+/// per level, sung back in the learner's range as an unscored lesson step.
+/// Degrees from the tonic; each keeps the echo limits (3–8 notes, at most
+/// an octave). Developer drafts, not educator-approved.
+const singLineMelodies = <EchoMelody>[
+  EchoMelody('sing-s2-rise', [0, 2, 4], 'Üç notalık çıkış', 'Three-note rise'),
+  EchoMelody(
+    'sing-s3-steps',
+    [0, 2, 0, 1, 0],
+    'Tam ses, yarım ses',
+    'Whole step, half step',
+  ),
+  EchoMelody('sing-s4-triad', [0, 4, 7, 4, 0], 'Tonik üçlüsü', 'Tonic triad'),
+  EchoMelody(
+    'sing-s5-fifth',
+    [0, 7, 0, 5, 0],
+    'Beşli ve dörtlü',
+    'Fifth and fourth',
+  ),
+  EchoMelody('sing-s6-degrees', [0, 7, 4, 0], '1, 5, 3, 1', '1, 5, 3, 1'),
+  EchoMelody(
+    'sing-s7-scale',
+    [0, 2, 4, 5, 7, 9, 7],
+    "1'den 6'ya",
+    'From 1 to 6',
+  ),
+  EchoMelody(
+    'sing-s8-leading',
+    [12, 11, 12, 7, 0],
+    'Yeden ses',
+    'Leading note',
+  ),
+  EchoMelody('sing-s9-minor', [0, 2, 3, 5, 7], 'Minör beşli', 'Minor five'),
+  EchoMelody(
+    'sing-s10-down',
+    [12, 7, 4, 0],
+    'Oktavdan iniş',
+    'Down from the octave',
+  ),
+  EchoMelody('sing-s11-penta', [0, 2, 4, 7, 9], 'Pentatonik', 'Pentatonic'),
+];
+
+/// An echo melody by id, with the echo level its length belongs to: the
+/// ladder's own melodies first, then the singing line's (placed on the
+/// first ladder level with as many notes). Null for an unknown id.
+(int, EchoMelody)? echoMelodyById(String id) {
+  for (final (i, level) in echoLevels.indexed) {
+    for (final m in level.melodies) {
+      if (m.id == id) return (i, m);
+    }
+  }
+  for (final m in singLineMelodies) {
+    if (m.id != id) continue;
+    final i = echoLevels.indexWhere(
+      (l) => l.melodies.first.steps.length >= m.steps.length,
+    );
+    return (i < 0 ? echoLevels.length - 1 : i, m);
+  }
+  return null;
+}

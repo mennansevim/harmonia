@@ -83,6 +83,50 @@ void main() {
     expect(find.byKey(const Key('dictation_score')), findsOneWidget);
   });
 
+  testWidgets('Seviye 8+: degree answers score the same melody', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 2400);
+    addTearDown(tester.view.reset);
+    final level = melodicDictationLevels.firstWhere(
+      (l) => l.exerciseId == 'draft-dictation-5',
+    );
+    expect(level.degreeAnswer, isTrue);
+    expect(melodicDictationLevels.first.degreeAnswer, isFalse);
+    final history = InMemoryResultHistory();
+    final round = MelodicDictationRound.generate(level, Random(7));
+    await tester.pumpWidget(
+      _host(
+        MelodicDictationPage(
+          level: level,
+          title: 'Ezgi diktesi',
+          player: FakeClipPlayer(),
+          history: history,
+          isClean: MelodicDictationMeasuredExercise(level).isClean,
+          random: Random(7),
+        ),
+      ),
+    );
+    // Sing first: a prompt only.
+    expect(find.byKey(const Key('dictation_sing_first')), findsOneWidget);
+    await tester.tap(find.text('Derece (1–7)'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('dictation_piano')), findsNothing);
+    for (var m = 0; m < 4; m++) {
+      await _tap(tester, 'dictation_listen');
+      for (final pc in round.melodies[m].skip(1)) {
+        final degree = melodicDictationMajor.indexOf(pc) + 1;
+        await _tap(tester, 'dictation_degree_$degree');
+      }
+      await _tap(tester, 'dictation_check');
+      expect(find.text('Hepsi doğru!'), findsOneWidget);
+      await _tap(tester, 'dictation_next');
+    }
+    final r = (await history.load()).single.result;
+    expect(r.measurements['correct'], 4);
+    expect(r.contentVersion, 'draft-1');
+  });
+
   testWidgets('melodic dictation with two listens stops at two', (
     tester,
   ) async {

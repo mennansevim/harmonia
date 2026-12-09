@@ -1,7 +1,11 @@
+import '../../domain/content/rhythm_concepts.dart';
 import '../../domain/content/rhythm_patterns.dart';
 import '../../domain/lang.dart';
 import '../../domain/learning/measured_exercise.dart';
+import '../../domain/models/exercise.dart';
 import '../../domain/models/exercise_result.dart';
+import '../../domain/models/measurement_provenance.dart';
+import '../../domain/models/result_cohort.dart';
 import '../../domain/perception/melodic_contour.dart';
 import '../../domain/perception/melodic_dictation.dart';
 import '../../domain/perception/mixed_round.dart';
@@ -24,7 +28,16 @@ import 'step_review.dart';
 /// educator-approved.
 
 /// What a step's exercise trains; a check part names the skill it measures.
-enum PackageSkill { direction, beat, interval, degree, scale, dictation, mixed }
+enum PackageSkill {
+  direction,
+  beat,
+  interval,
+  degree,
+  scale,
+  dictation,
+  mixed,
+  voice,
+}
 
 extension PackageSkillInfo on PackageSkill {
   String get title => switch (this) {
@@ -35,6 +48,7 @@ extension PackageSkillInfo on PackageSkill {
     PackageSkill.scale => tr('Dizi', 'Scale'),
     PackageSkill.dictation => tr('Dikte', 'Dictation'),
     PackageSkill.mixed => tr('Karma tur', 'Mixed round'),
+    PackageSkill.voice => tr('Söyleme', 'Singing'),
   };
 }
 
@@ -45,6 +59,11 @@ extension PackageSkillInfo on PackageSkill {
 /// [scaleChoice]: which scale was played ([scaleChoiceLevels]).
 /// [melodicDictation] / [rhythmDictation]: practice only, never a check
 /// part (D3). [mixed]: interval, degree and scale in one round (S17).
+/// [sing]: the singing line (2026-12-09 revision): an optional, unscored
+/// step that has the learner sing the level's material back
+/// ([singLineHoldId] or an echo melody id). Never a check part, never
+/// written to the ledger, never counted until a real-device microphone
+/// benchmark and educator approval (AGENTS.md).
 enum PackageTaskKind {
   pitchPair,
   contour,
@@ -55,13 +74,20 @@ enum PackageTaskKind {
   melodicDictation,
   rhythmDictation,
   mixed,
+  sing,
 }
 
-/// Task kinds a level check may never contain (D3).
+/// Task kinds a level check may never contain (D3; the unscored singing
+/// line).
 const practiceOnlyKinds = {
   PackageTaskKind.melodicDictation,
   PackageTaskKind.rhythmDictation,
+  PackageTaskKind.sing,
 };
+
+/// The singing line's level 1 exercise: hear one piano note and hold it
+/// (the single-note station). Every other singing step is an echo melody.
+const singLineHoldId = 'sing-hold';
 
 /// One concrete exercise: the kind and the exercise id of the content.
 class PackageTask {
@@ -79,6 +105,7 @@ class PackageTask {
     PackageTaskKind.melodicDictation ||
     PackageTaskKind.rhythmDictation => PackageSkill.dictation,
     PackageTaskKind.mixed => PackageSkill.mixed,
+    PackageTaskKind.sing => PackageSkill.voice,
   };
 
   /// The app's existing evaluation rule for this content (cohort and the
@@ -105,6 +132,7 @@ class PackageTask {
       rhythmDictationLevel,
     ),
     PackageTaskKind.mixed => MixedMeasuredExercise(mixedLevel),
+    PackageTaskKind.sing => UnscoredSingExercise(exerciseId),
   };
 
   StepSizeLevel get stepSizeLevel =>
@@ -123,11 +151,42 @@ class PackageTask {
   RhythmPattern get rhythmPattern => [
     ...draftRhythmPatterns,
     ...rhythmLadderPatterns,
+    ...rhythmConceptPatterns,
   ].firstWhere((p) => p.exercise.exercise.id == exerciseId);
 
   /// A result of this exact exercise under the same conditions.
   bool matches(ExerciseResult r) => measured.cohort.matches(r);
   bool isClean(ExerciseResult r) => matches(r) && measured.isClean(r);
+}
+
+/// The singing line's stand-in for a measured exercise: it names a cohort
+/// so the shared code stays total, and nothing it sees is ever clean. The
+/// singing step writes no package result; this only guards against one.
+class UnscoredSingExercise implements MeasuredExercise {
+  UnscoredSingExercise(this.exerciseId);
+  @override
+  final String exerciseId;
+  @override
+  String get title => exerciseId;
+  @override
+  String get contentVersion => 'draft-1';
+  @override
+  String get analyzerVersion => 'unscored';
+  @override
+  ResultCohort get cohort => ResultCohort(
+    exerciseId: exerciseId,
+    skill: Skill.pitch,
+    mode: ExerciseMode.learning,
+    difficulty: 1,
+    contentVersion: contentVersion,
+    scoringVersion: 'unscored',
+    source: MeasurementSource.microphone,
+    analyzerVersion: analyzerVersion,
+  );
+  @override
+  int get draftMinutes => 2;
+  @override
+  bool isClean(ExerciseResult r) => false;
 }
 
 enum PackageStepKind { practice, check }
@@ -222,10 +281,16 @@ class PackageLevel {
   /// Practice steps in order, then the level check last.
   final List<PackageStep> steps;
 
+  /// Practice steps with an exercise of their own (the singing step left
+  /// out: it is unscored and has no ledger marks).
   List<PackageStep> get practice => [
     for (final s in steps)
-      if (!s.isCheck) s,
+      if (!s.isCheck && s.task?.kind != PackageTaskKind.sing) s,
   ];
+
+  /// The level's optional, unscored singing step, if it has one.
+  PackageStep? get singStep =>
+      steps.where((s) => s.task?.kind == PackageTaskKind.sing).firstOrNull;
   PackageStep get check => steps.lastWhere((s) => s.isCheck);
 
   /// Practice steps the level waits for (optional warm-ups left out).
@@ -496,6 +561,15 @@ LearningPackage _musicIntro(int first) {
             ),
             task: const PackageTask(r, 'ladder-rhythm-6'),
           ),
+          _singStep(
+            'music-intro.l1',
+            tr('Söyle: tek sesi tut', 'Sing: hold one note'),
+            tr(
+              'Piyanodaki sesi dinle, aynısını söyle ve tut. Puansız, isteğe bağlı; mikrofon gerekir.',
+              'Hear the piano note, sing it and hold it. Unscored, optional; needs the microphone.',
+            ),
+            singLineHoldId,
+          ),
           PackageStep.check(
             id: 'music-intro.l1.check',
             title: _checkTitle(first),
@@ -529,19 +603,19 @@ LearningPackage _musicIntro(int first) {
             id: 'music-intro.l2.s1',
             title: tr('Üç notalık ezgi', 'A three-note tune'),
             subtitle: tr(
-              'Ezgi inceliyor mu, kalınlaşıyor mu?',
+              'Ezgi tizleşiyor mu, pesleşiyor mu?',
               'Does the tune go up or down?',
             ),
             task: const PackageTask(c, 'draft-contour-3'),
           ),
           PackageStep.practice(
             id: 'music-intro.l2.s2',
-            title: tr('Yedi vuruşluk ritim', 'A seven-beat rhythm'),
+            title: tr('Yeni: dörtlük sus', 'New: the quarter rest'),
             subtitle: tr(
-              'Sekizliklerle başlayan bir motif.',
-              'A motif that opens with eighths.',
+              'Sesin olmadığı vuruşta dokunma.',
+              'Do not tap on the silent beat.',
             ),
-            task: const PackageTask(r, 'ladder-rhythm-7'),
+            task: const PackageTask(r, 'concept-rest-a'),
           ),
           PackageStep.practice(
             id: 'music-intro.l2.s3',
@@ -557,25 +631,39 @@ LearningPackage _musicIntro(int first) {
           ),
           PackageStep.practice(
             id: 'music-intro.l2.s4',
-            title: tr('Sekiz vuruşluk ritim', 'An eight-beat rhythm'),
-            subtitle: tr('İki ölçülük bir motif.', 'A motif two bars long.'),
-            task: const PackageTask(r, 'ladder-rhythm-8'),
+            title: tr('Susla başlayan ölçü', 'A bar that starts with a rest'),
+            subtitle: tr(
+              'Susları sayarak sekiz dokunuş.',
+              'Eight taps, counting the rests.',
+            ),
+            task: const PackageTask(r, 'concept-rest-b'),
           ),
           PackageStep.practice(
             id: 'music-intro.l2.s5',
-            title: tr('Dokuz vuruşluk ritim', 'A nine-beat rhythm'),
+            title: tr('Sus ve sekizlik', 'Rests and eighths'),
             subtitle: tr(
-              'Biraz daha uzun bir motif.',
-              'A slightly longer motif.',
+              'Susların yanında sekizlik çiftleri.',
+              'Eighth-note pairs beside the rests.',
             ),
-            task: const PackageTask(r, 'ladder-rhythm-9'),
+            task: const PackageTask(r, 'concept-rest-c'),
+          ),
+          _singStep(
+            'music-intro.l2',
+            tr('Söyle: üç notalık çıkış', 'Sing: a three-note rise'),
+            tr(
+              "Do Re Mi'yi dinle, sonra sen söyle. Puansız, isteğe bağlı.",
+              'Hear Do Re Mi, then sing it back. Unscored, optional.',
+            ),
+            'sing-s2-rise',
           ),
           PackageStep.check(
             id: 'music-intro.l2.check',
             title: _checkTitle(first + 1),
             subtitle: tr(
-              'İki bölüm: dört notalık ezginin şekli, ardından sekiz vuruşluk ritim.',
-              'Two parts: the shape of a four-note tune, then the eight-beat rhythm.',
+              'İki bölüm: dört notalık ezginin şekli, ardından susla başlayan '
+                  'ölçü.',
+              'Two parts: the shape of a four-note tune, then the bar that '
+                  'starts with a rest.',
             ),
             parts: [
               CheckPart(
@@ -583,7 +671,7 @@ LearningPackage _musicIntro(int first) {
                 reviewStepId: 'music-intro.l2.s3',
               ),
               CheckPart(
-                PackageTask(r, 'ladder-rhythm-8'),
+                PackageTask(r, 'concept-rest-b'),
                 reviewStepId: 'music-intro.l2.s4',
               ),
             ],
@@ -642,19 +730,28 @@ LearningPackage _stepsLeaps(int first) {
           ),
           PackageStep.practice(
             id: 'steps-leaps.l1.s3',
-            title: tr('On vuruşluk ritim', 'A ten-beat rhythm'),
+            title: tr('Yeni: ikilik ve birlik', 'New: half and whole notes'),
             subtitle: tr(
-              'Noktalı yardımla son uzun motif.',
-              'The last long motif with the dot guide.',
+              'Uzun seslerde iki ve dört vuruş bekle.',
+              'Wait two and four beats on the long notes.',
             ),
-            task: const PackageTask(r, 'ladder-rhythm-10'),
+            task: const PackageTask(r, 'concept-long'),
+          ),
+          _singStep(
+            'steps-leaps.l1',
+            tr('Söyle: tam ses, yarım ses', 'Sing: whole step, half step'),
+            tr(
+              'Do Re Do Re♭ Do: iki adımı sesinle ayır. Puansız, isteğe bağlı.',
+              'Do Re Do Re♭ Do: tell the two steps apart with your voice. Unscored, optional.',
+            ),
+            'sing-s3-steps',
           ),
           PackageStep.check(
             id: 'steps-leaps.l1.check',
             title: _checkTitle(first),
             subtitle: tr(
-              'İki bölüm: tam ses mi yarım ses mi, ardından on vuruşluk ritim.',
-              'Two parts: whole or half step, then the ten-beat rhythm.',
+              'İki bölüm: tam ses mi yarım ses mi, ardından ikilik ve birlik.',
+              'Two parts: whole or half step, then half and whole notes.',
             ),
             parts: [
               CheckPart(
@@ -662,7 +759,7 @@ LearningPackage _stepsLeaps(int first) {
                 reviewStepId: 'steps-leaps.l1.s2',
               ),
               CheckPart(
-                PackageTask(r, 'ladder-rhythm-10'),
+                PackageTask(r, 'concept-long'),
                 reviewStepId: 'steps-leaps.l1.s3',
               ),
             ],
@@ -703,12 +800,21 @@ LearningPackage _stepsLeaps(int first) {
           ),
           PackageStep.practice(
             id: 'steps-leaps.l2.s3',
-            title: tr('On bir vuruşluk ritim', 'An eleven-beat rhythm'),
+            title: tr('Vuruş arası giriş, uzun', 'Entry between beats, longer'),
             subtitle: tr(
-              'Noktalı yardım olmadan uzun bir motif; kontrolde yok.',
-              'A long motif without the dot guide; not in the check.',
+              'Aynı kavram on dokunuşluk bir motifte; kontrolde yok.',
+              'The same idea in a ten-tap motif; not in the check.',
             ),
-            task: const PackageTask(r, 'ladder-rhythm-11'),
+            task: const PackageTask(r, 'concept-offbeat'),
+          ),
+          _singStep(
+            'steps-leaps.l2',
+            tr('Söyle: tonik üçlüsü', 'Sing: the tonic triad'),
+            tr(
+              '1-3-5-3-1 (Do Mi Sol Mi Do): tonun iskeleti. Puansız, isteğe bağlı.',
+              '1-3-5-3-1 (Do Mi Sol Mi Do): the frame of the key. Unscored, optional.',
+            ),
+            'sing-s4-triad',
           ),
           PackageStep.check(
             id: 'steps-leaps.l2.check',
@@ -762,21 +868,28 @@ LearningPackage _stepsLeaps(int first) {
           ),
           PackageStep.practice(
             id: 'steps-leaps.l3.s3',
-            title: tr('On iki vuruşluk ritim', 'A twelve-beat rhythm'),
+            title: tr('Yeni: noktalı dörtlük', 'New: the dotted quarter'),
             subtitle: tr(
-              'Merdivenin bir sonraki uzunluğu.',
-              'The next length on the ladder.',
+              'Uzun–kısa: bir buçuk vuruş, sonra yarım.',
+              'Long–short: one and a half beats, then a half.',
             ),
-            task: const PackageTask(r, 'ladder-rhythm-12'),
+            task: const PackageTask(r, 'concept-dotted'),
+          ),
+          _singStep(
+            'steps-leaps.l3',
+            tr('Söyle: beşli ve dörtlü', 'Sing: the fifth and the fourth'),
+            tr(
+              '1-5-1-4-1 (Do Sol Do Fa Do). Puansız, isteğe bağlı.',
+              '1-5-1-4-1 (Do Sol Do Fa Do). Unscored, optional.',
+            ),
+            'sing-s5-fifth',
           ),
           PackageStep.check(
             id: 'steps-leaps.l3.check',
             title: _checkTitle(first + 2),
             subtitle: tr(
-              'İki bölüm: altı aralıktan seçim, ardından on iki vuruşluk '
-                  'ritim.',
-              'Two parts: choose from six intervals, then the twelve-beat '
-                  'rhythm.',
+              'İki bölüm: altı aralıktan seçim, ardından noktalı dörtlük.',
+              'Two parts: choose from six intervals, then the dotted quarter.',
             ),
             parts: [
               CheckPart(
@@ -784,7 +897,7 @@ LearningPackage _stepsLeaps(int first) {
                 reviewStepId: 'steps-leaps.l3.s2',
               ),
               CheckPart(
-                PackageTask(r, 'ladder-rhythm-12'),
+                PackageTask(r, 'concept-dotted'),
                 reviewStepId: 'steps-leaps.l3.s3',
               ),
             ],
@@ -818,6 +931,37 @@ PackageStep _step(
   title: title,
   subtitle: subtitle,
   task: PackageTask(kind, exerciseId),
+);
+
+/// An optional rhythm-concept step on a level that has no rhythm step of
+/// its own (2026-12-09 revision): `<level id>.rhythm`. Optional, so the
+/// level's requirements stay as they were for learners already on it.
+PackageStep _conceptStep(
+  String levelId,
+  String title,
+  String subtitle,
+  String exerciseId,
+) => PackageStep.practice(
+  id: '$levelId.rhythm',
+  title: title,
+  subtitle: subtitle,
+  task: PackageTask(PackageTaskKind.rhythm, exerciseId),
+  optional: true,
+);
+
+/// The level's optional, unscored singing step (2026-12-09 revision):
+/// `<level id>.sing`, never next, never in a check, never in the ledger.
+PackageStep _singStep(
+  String levelId,
+  String title,
+  String subtitle,
+  String exerciseId,
+) => PackageStep.practice(
+  id: '$levelId.sing',
+  title: title,
+  subtitle: subtitle,
+  task: PackageTask(PackageTaskKind.sing, exerciseId),
+  optional: true,
 );
 
 PackageStep _check(
@@ -897,13 +1041,22 @@ LearningPackage _tonalCentre(int first) => LearningPackage(
         ),
         _step(
           'tonal-centre.l1.s4',
-          tr('On üç vuruşluk ritim', 'A thirteen-beat rhythm'),
+          tr('Yeni: 3/4 ölçü', 'New: 3/4 time'),
           tr(
-            'Ritim merdiveninin sıradaki uzunluğu.',
-            'The next length on the rhythm ladder.',
+            'Üçer vuruşluk gruplar: ikilik ve dörtlük.',
+            'Groups of three beats: half and quarter.',
           ),
           _rhy,
-          'ladder-rhythm-13',
+          'concept-three-four',
+        ),
+        _singStep(
+          'tonal-centre.l1',
+          tr('Söyle: 1, 5, 3, 1', 'Sing: 1, 5, 3, 1'),
+          tr(
+            'Tonun 1., 5. ve 3. derecesi, sonra yine 1. Puansız, isteğe bağlı.',
+            'Degrees 1, 5 and 3 of the key, then 1 again. Unscored, optional.',
+          ),
+          'sing-s6-degrees',
         ),
         _check(
           'tonal-centre.l1.check',
@@ -955,24 +1108,30 @@ LearningPackage _tonalCentre(int first) => LearningPackage(
         ),
         _step(
           'tonal-centre.l2.s4',
-          tr('On dört vuruşluk ritim', 'A fourteen-beat rhythm'),
-          tr(
-            'Ritim merdiveninin sıradaki uzunluğu.',
-            'The next length on the rhythm ladder.',
-          ),
+          tr('Yeni: on altılıklar', 'New: sixteenth notes'),
+          tr('Bir vuruşta dört hızlı dokunuş.', 'Four quick taps in one beat.'),
           _rhy,
-          'ladder-rhythm-14',
+          'concept-sixteenths',
+        ),
+        _singStep(
+          'tonal-centre.l2',
+          tr("Söyle: 1'den 6'ya", 'Sing: from 1 to 6'),
+          tr(
+            '1-2-3-4-5-6-5: dizinin basamakları. Puansız, isteğe bağlı.',
+            '1-2-3-4-5-6-5: the steps of the scale. Unscored, optional.',
+          ),
+          'sing-s7-scale',
         ),
         _check(
           'tonal-centre.l2.check',
           first + 1,
           tr(
-            'İki bölüm: altı derece, ardından on dört vuruşluk ritim.',
-            'Two parts: six degrees, then the fourteen-beat rhythm.',
+            'İki bölüm: altı derece, ardından on altılıklar.',
+            'Two parts: six degrees, then sixteenth notes.',
           ),
           [
             (_deg, 'draft-degree-six', 'tonal-centre.l2.s1'),
-            (_rhy, 'ladder-rhythm-14', 'tonal-centre.l2.s4'),
+            (_rhy, 'concept-sixteenths', 'tonal-centre.l2.s4'),
           ],
         ),
       ],
@@ -1012,6 +1171,24 @@ LearningPackage _tonalCentre(int first) => LearningPackage(
           _dictationSubtitle(5),
           _mel,
           'draft-dictation-5',
+        ),
+        _conceptStep(
+          'tonal-centre.l3',
+          tr('Ritim: 6/8', 'Rhythm: 6/8'),
+          tr(
+            'İki büyük vuruş, her biri üç sekizlik. İsteğe bağlı.',
+            'Two big beats of three eighths each. Optional.',
+          ),
+          'concept-six-eight',
+        ),
+        _singStep(
+          'tonal-centre.l3',
+          tr('Söyle: yeden ses', 'Sing: the leading note'),
+          tr(
+            '8-7-8-5-1: yeden ses yukarı çözülür. Puansız, isteğe bağlı.',
+            '8-7-8-5-1: the leading note resolves up. Unscored, optional.',
+          ),
+          'sing-s8-leading',
         ),
         _check(
           'tonal-centre.l3.check',
@@ -1066,13 +1243,22 @@ LearningPackage _colours(int first) => LearningPackage(
         // s3: recorded chord colour (+ dim, aug), closed until approved.
         _step(
           'colours.l1.s4',
-          tr('On beş vuruşluk ritim', 'A fifteen-beat rhythm'),
+          tr('Yeni: senkop', 'New: syncopation'),
           tr(
-            'Ritim merdiveninin sıradaki uzunluğu.',
-            'The next length on the rhythm ladder.',
+            'Kısa–uzun–kısa; noktasız, kulakla.',
+            'Short–long–short; no dots, by ear.',
           ),
           _rhy,
-          'ladder-rhythm-15',
+          'concept-syncopation',
+        ),
+        _singStep(
+          'colours.l1',
+          tr('Söyle: minör beşli', 'Sing: the minor five'),
+          tr(
+            '1-2-♭3-4-5 (Do Re Mi♭ Fa Sol). Puansız, isteğe bağlı.',
+            '1-2-♭3-4-5 (Do Re Mi♭ Fa Sol). Unscored, optional.',
+          ),
+          'sing-s9-minor',
         ),
         _check(
           'colours.l1.check',
@@ -1123,6 +1309,24 @@ LearningPackage _colours(int first) => LearningPackage(
           _mel,
           'draft-dictation-6',
         ),
+        _conceptStep(
+          'colours.l2',
+          tr('Ritim: 5/8 · 2+3', 'Rhythm: 5/8 · 2+3'),
+          tr(
+            'Kısa–uzun gruplar. İsteğe bağlı.',
+            'Short–long groups. Optional.',
+          ),
+          'concept-aksak-5-8',
+        ),
+        _singStep(
+          'colours.l2',
+          tr('Söyle: inen aralıklar', 'Sing: falling intervals'),
+          tr(
+            '8-5-3-1: oktavdan aşağı. Puansız, isteğe bağlı.',
+            '8-5-3-1: down from the octave. Unscored, optional.',
+          ),
+          'sing-s10-down',
+        ),
         _check(
           'colours.l2.check',
           first + 1,
@@ -1165,24 +1369,33 @@ LearningPackage _colours(int first) => LearningPackage(
         // s3: recorded dominant 7th, closed until approved.
         _step(
           'colours.l3.s4',
-          tr('On altı vuruşluk ritim', 'A sixteen-beat rhythm'),
+          tr('Yeni: 7/8 · 2+2+3 ve 3+2+2', 'New: 7/8 · 2+2+3 and 3+2+2'),
           tr(
-            'Ritim merdiveninin son basamağı.',
-            'The last step of the rhythm ladder.',
+            'Kısa–kısa–uzun, sonra uzun–kısa–kısa gruplar.',
+            'Short–short–long, then long–short–short groups.',
           ),
           _rhy,
-          'ladder-rhythm-16',
+          'concept-aksak-7-8',
+        ),
+        _singStep(
+          'colours.l3',
+          tr('Söyle: pentatonik', 'Sing: the pentatonic'),
+          tr(
+            '1-2-3-5-6 (Do Re Mi Sol La). Puansız, isteğe bağlı.',
+            '1-2-3-5-6 (Do Re Mi Sol La). Unscored, optional.',
+          ),
+          'sing-s11-penta',
         ),
         _check(
           'colours.l3.check',
           first + 2,
           tr(
-            'İki bölüm: on bir aralık, ardından on altı vuruşluk ritim.',
-            'Two parts: eleven intervals, then the sixteen-beat rhythm.',
+            'İki bölüm: on bir aralık, ardından 7/8 gruplaması.',
+            'Two parts: eleven intervals, then the 7/8 grouping.',
           ),
           [
             (_int, 'draft-interval-sevenths', 'colours.l3.s1'),
-            (_rhy, 'ladder-rhythm-16', 'colours.l3.s4'),
+            (_rhy, 'concept-aksak-7-8', 'colours.l3.s4'),
           ],
         ),
       ],
@@ -1232,6 +1445,24 @@ LearningPackage _progressionsModes(int first) => LearningPackage(
           _rd,
           'draft-rhythm-dictation-b2',
         ),
+        _conceptStep(
+          'progressions-modes.l1',
+          tr('Ritim: 9/8 · 2+2+2+3', 'Rhythm: 9/8 · 2+2+2+3'),
+          tr(
+            'Üç kısa grup, bir uzun grup. İsteğe bağlı.',
+            'Three short groups, one long group. Optional.',
+          ),
+          'concept-aksak-9-8',
+        ),
+        _singStep(
+          'progressions-modes.l1',
+          tr('Söyle: uzun dalga', 'Sing: a long wave'),
+          tr(
+            'Altı notalık bir dalga: çık, in. Puansız, isteğe bağlı.',
+            'A six-note wave: up, then down. Unscored, optional.',
+          ),
+          'l11-wave',
+        ),
         _check(
           'progressions-modes.l1.check',
           first,
@@ -1274,21 +1505,33 @@ LearningPackage _progressionsModes(int first) => LearningPackage(
         // s3: recorded maj7/min7, closed until approved.
         _step(
           'progressions-modes.l2.s4',
-          tr('Usta ritim: on vuruş', 'Master rhythm: ten beats'),
-          tr('Noktasız ve tek dinlemeyle.', 'No dots and a single listen.'),
+          tr('Yeni: üçleme', 'New: triplets'),
+          tr(
+            'Bir vuruşa üç eşit dokunuş; noktasız.',
+            'Three even taps in one beat; no dots.',
+          ),
           _rhy,
-          'ladder-rhythm-master-10',
+          'concept-triplets',
+        ),
+        _singStep(
+          'progressions-modes.l2',
+          tr('Söyle: minör altılı', 'Sing: the minor six'),
+          tr(
+            '1-2-♭3-4-5-♭6 (Do Re Mi♭ Fa Sol La♭). Puansız, isteğe bağlı.',
+            '1-2-♭3-4-5-♭6 (Do Re Mi♭ Fa Sol La♭). Unscored, optional.',
+          ),
+          'l11-minor',
         ),
         _check(
           'progressions-modes.l2.check',
           first + 1,
           tr(
-            'İki bölüm: on derece, ardından on vuruşluk usta ritim.',
-            'Two parts: ten degrees, then the ten-beat master rhythm.',
+            'İki bölüm: on derece, ardından üçleme.',
+            'Two parts: ten degrees, then triplets.',
           ),
           [
             (_deg, 'draft-degree-altered', 'progressions-modes.l2.s1'),
-            (_rhy, 'ladder-rhythm-master-10', 'progressions-modes.l2.s4'),
+            (_rhy, 'concept-triplets', 'progressions-modes.l2.s4'),
           ],
         ),
       ],
@@ -1329,6 +1572,15 @@ LearningPackage _progressionsModes(int first) => LearningPackage(
           _dictationSubtitle(7),
           _mel,
           'draft-dictation-7',
+        ),
+        _singStep(
+          'progressions-modes.l3',
+          tr('Söyle: çanak', 'Sing: the bowl'),
+          tr(
+            '5-3-1, sonra yine yukarı: atlamalı altı nota. Puansız, isteğe bağlı.',
+            '5-3-1, then back up: six notes with leaps. Unscored, optional.',
+          ),
+          'l12-bowl',
         ),
         _check(
           'progressions-modes.l3.check',
@@ -1394,6 +1646,15 @@ LearningPackage _mixedRehearsal(int first) => LearningPackage(
           _rd,
           'draft-rhythm-dictation-b3',
         ),
+        _singStep(
+          'mixed-rehearsal.l1',
+          tr('Söyle: çık ve dön', 'Sing: up and turn'),
+          tr(
+            'Yedi nota: beşliye çık, geri dön. Puansız, isteğe bağlı.',
+            'Seven notes: up to the fifth and back. Unscored, optional.',
+          ),
+          'l13-turn',
+        ),
         _check(
           'mixed-rehearsal.l1.check',
           first,
@@ -1445,6 +1706,15 @@ LearningPackage _mixedRehearsal(int first) => LearningPackage(
           tr('Noktasız ve tek dinlemeyle.', 'No dots and a single listen.'),
           _rhy,
           'ladder-rhythm-master-13',
+        ),
+        _singStep(
+          'mixed-rehearsal.l2',
+          tr('Söyle: büyük kemer', 'Sing: the great arch'),
+          tr(
+            '1-3-5-6-5-3-1. Puansız, isteğe bağlı.',
+            '1-3-5-6-5-3-1. Unscored, optional.',
+          ),
+          'l13-arch',
         ),
         _check(
           'mixed-rehearsal.l2.check',
@@ -1513,6 +1783,15 @@ LearningPackage _mixedRehearsal(int first) => LearningPackage(
           ),
           _mel,
           'draft-dictation-7-two-listens',
+        ),
+        _singStep(
+          'mixed-rehearsal.l3',
+          tr('Söyle: majör gam', 'Sing: the major scale'),
+          tr(
+            "Do'dan Do'ya sekiz nota. Puansız, isteğe bağlı.",
+            'Eight notes from Do to Do. Unscored, optional.',
+          ),
+          'l14-major',
         ),
         _check(
           'mixed-rehearsal.l3.check',

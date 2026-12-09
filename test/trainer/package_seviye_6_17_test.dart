@@ -133,7 +133,8 @@ void main() {
     for (final l in programmeLevels.where((l) => l.number >= 6)) {
       for (final s in l.practice) {
         expect(playable, contains(s.task!.kind));
-        expect(s.optional, isFalse);
+        // Only the rhythm-concept steps added on 2026-12-09 are optional.
+        expect(s.optional, s.id.endsWith('.rhythm'), reason: s.id);
       }
     }
   });
