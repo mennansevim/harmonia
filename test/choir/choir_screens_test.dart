@@ -547,11 +547,29 @@ void main() {
       }
       expect(find.byKey(const Key('choir_ex_part-bass')), findsNothing);
       await tester.scrollUntilVisible(
-        find.byKey(const Key('choir_ex_koro_rhythm_dictation')),
+        find.byKey(const Key('choir_ex_koro_rhythm_echo')),
         200,
         scrollable: find.byType(Scrollable).last,
       );
       expect(find.text('RİTİM VE AKSAK'), findsOneWidget);
+      for (final key in [
+        'choir_ex_pulse_attack',
+        'choir_ex_pulse_count',
+        'choir_ex_pulse_inner',
+      ]) {
+        await tester.scrollUntilVisible(
+          find.byKey(Key(key)),
+          200,
+          scrollable: find.byType(Scrollable).last,
+        );
+        expect(find.byKey(Key(key)), findsOneWidget, reason: key);
+      }
+      expect(find.text('İç tempo (tıksız)'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('choir_ex_koro_rhythm_dictation')),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       await tester.scrollUntilVisible(
         find.byKey(const Key('choir_ex_health')),
         200,

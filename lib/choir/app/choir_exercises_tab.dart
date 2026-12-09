@@ -5,10 +5,12 @@ import '../../trainer/koro/exercise_catalog.dart';
 import '../../trainer/koro/exercise_tab_parts.dart';
 import '../../trainer/ui/kit.dart';
 import '../domain/guided_blocks.dart';
+import '../domain/pulse_measure.dart';
 import 'choir_routine_screen.dart';
 import 'choir_scope.dart';
 import 'choir_text.dart';
 import 'guided_block_screen.dart';
+import 'pulse_screen.dart';
 
 /// The singer's "Egzersiz" tab in the choir mode (KORO-EX-01,
 /// docs/product/KORO_EGZERSIZ_PLANI_2026-12-09.md): ready routines on top,
@@ -20,9 +22,9 @@ class ChoirExercisesTab extends StatelessWidget {
   const ChoirExercisesTab({super.key, required this.choirId});
   final String choirId;
 
-  /// Catalog keys and guided blocks per group, in the order a session
-  /// runs: get ready, your part, ear, rhythm, cool down. Reading waits for
-  /// Faz 2b.
+  /// Catalog keys, guided blocks and pulse drills per group, in the order
+  /// a session runs: get ready, your part, ear, rhythm, cool down. Reading
+  /// waits for staff rendering.
   static const _groups = <(String, List<Object>)>[
     (
       'prepare',
@@ -30,7 +32,17 @@ class ChoirExercisesTab extends StatelessWidget {
     ),
     ('part', []),
     ('ear', ['koro_melody_echo', 'koro_voices', 'koro_melodic_dictation']),
-    ('rhythm', ['koro_rhythm_echo', 'koro_clap', 'koro_rhythm_dictation']),
+    (
+      'rhythm',
+      [
+        'koro_rhythm_echo',
+        'koro_clap',
+        PulseDrill.attack,
+        PulseDrill.count,
+        PulseDrill.inner,
+        'koro_rhythm_dictation',
+      ],
+    ),
     ('cooldown', [coolDownBlock]),
   ];
 
@@ -124,6 +136,19 @@ class ChoirExercisesTab extends StatelessWidget {
           for (final item in items)
             if (item is GuidedBlock)
               blockRow(item)
+            else if (item is PulseDrill)
+              ExerciseRow(
+                key: Key('choir_ex_pulse_${item.name}'),
+                icon: item == PulseDrill.count ? Ic.hash : Ic.timer,
+                fill: TC.primarySoft,
+                ink: TC.primary,
+                title: pulseTitle(item),
+                subtitle: pulseSubtitle(item),
+                tag: text.caps(
+                  item == PulseDrill.inner ? text.exExperimental : text.exDraft,
+                ),
+                onTap: () => push(ChoirPulseScreen(drill: item)),
+              )
             else if (byKey[item] case final e?)
               KeyedSubtree(
                 key: Key('choir_ex_$item'),

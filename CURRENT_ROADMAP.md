@@ -13,6 +13,13 @@
   - Faz 3'ün kapıları: cihaz ve mikrofon benchmark'ı, eğitimci onayı, piyano kayıtları.
 - **Ayrıntı:** `docs/product/SES_EGITIM_PLANI_REVIZYON_2026-12-09.md` §11.
 
+**2026-12-09 — KORO-EX-01 Faz 2b, tempo çalışmaları:**
+- Koro Egzersiz sekmesinin ritim grubunda üç yeni satır: Metronoma atak, Sayarak söyle, İç tempo (tıksız).
+- Metronoma atak ve Sayarak söyle mikrofonsuz. Giriş zamanı için cihaz gecikmesi (CAL-02) gerekiyor; ünlüyle başlayan sayılar enerjiyle güvenilir bulunmuyor.
+- İç tempo deneysel ölçüm: mikrofon tıklar susunca açılır (tıkların girmemesi cihazda doğrulanmadı), yalnız vuruş aralıkları okunur. Söylenen tempo ve dağılma yalnız ekranda; puan, geçmiş, beceri ekseni yok.
+- Vuruşları alkış okuyucusu buluyor; sesle ve cihazda doğrulanmadı. Bluetooth çıkışında not gösteriliyor.
+- Açık: ölçülen atak/sayma, sesle başlangıç benchmark'ı, okuma merdiveni, eşliksiz solo. Ayrıntı: plan §8.
+
 **2026-12-09 — KORO-EX-01 Faz 2a, rehberli koro egzersizleri:**
 - Egzersiz sekmesinde 5 ve 10 dakikalık hazır rutin; Beden, Pipet, Siren ve Soğuma blokları.
 - Partiye göre rehberli blok, soğumada öz kontrol, ses sağlığı notu.

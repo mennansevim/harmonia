@@ -36,6 +36,20 @@
 - **Testler:** `sing_line_test` ve `rhythm_concepts_test` yeni. Paket, dikte ve kısa tur testleri güncellendi.
 - **Doğrulama:** `quality_check` geçti: biçim, analiz ve 3000 test. Yeni ekranların görüntüsü test ortamında alındı. Cihaz, mikrofon, eğitimci kabulü ve ekran turu cihazda yapılmadı.
 
+## 2026-12-09 — KORO-EX-01 Faz 2b: koro tempo çalışmaları
+
+- Yeni dosyalar: `lib/choir/domain/pulse_measure.dart`, `lib/choir/app/pulse_screen.dart`, `test/choir/choir_pulse_test.dart`.
+- Egzersiz sekmesinin ritim grubuna `PulseDrill` satırları eklendi: atak, sayma, iç tempo. Tempo seçenekleri 60/72/90.
+- Metronoma atak ve Sayarak söyle yalnız tık çalar; mikrofon açılmaz, bitişte "ölçüm yapılmadı" yazar. Planda A sınıfıydılar. Atak için CAL-02 açık; hoparlörde mikrofon tıkları da duyacağı için sahte başarı riski var. Sayma için ünlüyle başlayan sayılar enerji okuyucusunda kaçar.
+- İç tempo:
+  - 8 tık, son tıktan yarım vuruş sonra mikrofon (`MicClapListener`) açılır, 8 vuruşluk pencere okunur. Süre oynatmanın istendiği andan sayılıyor; hoparlörde tıkın mikrofona girmediği cihazda doğrulanmadı, testler yalnız mikrofonun tıklar sırasında açılmadığını gösteriyor.
+  - `readInnerPulse` her aralığı hedef vuruşa bölüp yuvarlayarak vuruş numarası verir (boş vuruş iki sayılır), en küçük kareler çizgisiyle söylenen tempo ve dağılmayı (RMS) bulur.
+  - 4'ten az başlangıçta null. Geçti/kaldı eşiği, yeni tolerans, kayıt, geçmiş, `recordMicRound`, seviye yok.
+  - Başlangıç okuyucusu `ClapOnsetDetector`; sesle ve cihazda doğrulanmadı, ekranda yazıyor.
+- Ses yolu `audio_session` + `routeFromDevices` ile okunuyor; Bluetooth/AirPlay'de not çıkıyor. Native dosyaya dokunulmadı.
+- Testler: `choir_pulse_test` (11) ölçüm fonksiyonu, mikrofonsuz rehberli akış, tık sırasında gelen seslerin okunmaması, az vuruşta sayı olmaması, izin yokluğu, Bluetooth notu ve mağazaya hiçbir şey yazılmamasını kapsıyor. `choir_screens_test` yeni satırları arıyor. Koro testleri 213 geçti; `quality_check` (biçim, analiz, 3017 test) geçti. Test ortamındaki ekran görüntülerinde yalnız düzen incelendi (gövde yazı tipi yüklenmedi, metin kutu olarak çıktı).
+- Açık: gerçek cihaz ve gerçek seste iç tempo denemesi, hoparlörde tık sızıntısı denetimi, ölçülen atak/sayma, okuma merdiveni, eşliksiz solo, eğitimci onayı.
+
 ## 2026-12-09 — KORO-EX-01 Faz 2a: rehberli koro egzersizleri
 
 - Kullanıcı plandaki 8 kararı Claude'a bıraktı; kararlar `docs/product/KORO_EGZERSIZ_PLANI_2026-12-09.md` §7'de. Karar 6 düzeltildi: Bluetooth denetimi bugün yalnız koro kayıt ekranında var.

@@ -1,6 +1,6 @@
 # Koro modu · Koristler için ses eğitimi egzersizleri (plan)
 
-Tarih: 2026-12-09 · Durum: **Faz 1 (`4cbfab9`) ve Faz 2a uygulandı, 8 karar verildi (§7), Faz 2b açık (§8)** · Kaynak: `reports/Bir yıllık koro eğitim planı.md` (b08e7c6)
+Tarih: 2026-12-09 · Durum: **Faz 1 (`4cbfab9`), Faz 2a (`f4571a6`) ve Faz 2b'nin tempo kısmı uygulandı, 8 karar verildi (§7); kalan Faz 2b maddeleri açık (§8)** · Kaynak: `reports/Bir yıllık koro eğitim planı.md` (b08e7c6)
 
 Kapsam yalnız koristler (partisyon şefleri de korist sayılır). Şefin egzersiz ataması Faz 3'e kaldı (karar 8).
 
@@ -154,7 +154,7 @@ Kullanıcı kararları Claude'a bıraktı. Eğitimci veya benchmark gerektiren m
 
 Egzersiz sekmesi, mevcut ekranlar dört grupta, Kaynaklar koro ana sayfasında.
 
-### Faz 2a · 2026-12-09 (rehberli, mikrofonsuz, puansız)
+### Faz 2a · `f4571a6` (rehberli, mikrofonsuz, puansız)
 
 - **Rehberli bloklar** (`lib/choir/domain/guided_blocks.dart`, `GuidedBlockScreen`):
   - Beden: duruş, omuz-boyun-omurga ("ağrın ya da sakatlığın varsa atla" notu, cevap sorulmaz ve saklanmaz), çene-dil-dudak.
@@ -168,12 +168,28 @@ Egzersiz sekmesi, mevcut ekranlar dört grupta, Kaynaklar koro ana sayfasında.
 - **Ödevler:** "Birlikte söyle" basamağının açıklamasına "ilk turda sözleri sessizce, ritimde dudakla" eklendi. Basamak eklenmedi, çünkü ulaşılan basamak cihazda sıra numarasıyla saklanıyor ve rozet son basamağa bakıyor.
 - Bütün yeni bloklar TASLAK, eğitimci onayı (EDU-01) bekliyor. İçerik geliştirici taslağı, genel ses eğitimi diliyle yazıldı.
 
+### Faz 2b · tempo çalışmaları (2026-12-09)
+
+Ritim grubuna üç satır eklendi (`lib/choir/domain/pulse_measure.dart`, `ChoirPulseScreen`). Hepsi TASLAK; tempo seçenekleri 60, 72 ve 90 vuruş/dk.
+
+- **Metronoma atak** · rehberli, mikrofon kapalı. 4 ölçü tık; her tıkla kısa bir "ta". Planda A sınıfıydı. Girişin tıka denk gelip gelmediğini ölçmek cihazın ses gecikmesini bilmeyi gerektiriyor; CAL-02 açık. Hoparlörde mikrofon tıkları da duyar ve egzersiz kendini doğru sayardı. Bu yüzden ölçülmüyor; CAL-02 ve ses yolu kapısı gelince yeniden ele alınır.
+- **Sayarak söyle** · rehberli, mikrofon kapalı. Tıkla birlikte "bir, iki, üç, dört" ekranda yanar. Planda A sınıfıydı. Ünlüyle başlayan sayılar ("iki", "üç") enerjiyle bulunan ses başlangıcında kaçar ve yanlış "kaçırdın" üretirdi. Bu yüzden ölçülmüyor.
+- **İç tempo (tıksız)** · DENEYSEL ölçüm, yalnız ekranda.
+  - 2 ölçü tık çalar; kişi ikinci ölçüde katılır.
+  - Tıklar susunca 8 vuruş daha devam eder.
+  - Mikrofon son tıktan yarım vuruş sonra açılır; amaç tıkların mikrofona girmemesi. Süre, oynatmanın istendiği andan sayılıyor, hoparlörden çıktığı andan değil; cihazda doğrulanmadı. Cihaz gecikmesi sonuca girmez, çünkü yalnız vuruşlar arası süre okunur.
+  - Okunan değerler: duyulan vuruş, boş vuruş, söylenen tempo (vuruşlardan geçen en küçük kareler çizgisi) ve vuruşların bu çizgiden uzaklığının karekök ortalaması (RMS, ms).
+  - 4'ten az vuruşta sayı gösterilmez. Geçti/kaldı yok, puan yok. Geçmişe, beceri eksenine ya da seviyeye yazılmaz.
+  - Vuruşları alkış için yazılmış `ClapOnsetDetector` buluyor; sesle ve cihazda doğrulanmadı. Ekranda bu yazıyor.
+- **Bluetooth:** üç ekran da Bluetooth/AirPlay çıkışında not gösterir. İç tempoda gecikmenin sonuca girmediğini, rehberli çalışmalarda kablolu kulaklığın daha iyi olduğunu söyler. Karar 6'daki "Bluetooth'ta puan yok" kuralı korunuyor; zaten puan yok.
+
 ### Faz 2b · açık
 
-- Metronoma atak, sayarak söyleme (mikrofonlu), tıksız tempo, "sss/zzz" süre ölçümü. "sss/zzz" nefes kuralı gereği şimdilik dışarıda.
+- Metronoma atağın ve sayarak söylemenin ölçülen sürümü (CAL-02, ses yolu kapısı, sesle doğrulanmış başlangıç okuyucusu). "sss/zzz" süre ölçümü nefes kuralı gereği dışarıda.
+- İç tempo için sesle başlangıç okuyucusu benchmark'ı (gerçek cihaz, gerçek koristler) ve hoparlörde son tıkın mikrofon açılmadan bittiğinin cihazda denetlenmesi.
 - Okuma merdiveni ve derece numarasıyla söyleme: porte çizimi ve özgün içerik gerekiyor; ses eğitimi revizyonundaki porte okuma planıyla birlikte ele alınacak.
 - Eşliksiz solo kontrolü (Ödevler): başlangıç perdesi ve kayıt akışı tasarlanmalı. Paylaşılan "hazırım" anahtarını açmamalı.
-- Partiye özel ölçülen (A) sürümler ve Bluetooth denetimi (karar 6).
+- Partiye özel ölçülen (A) sürümler. Bunlar giriş zamanı ölçerse Bluetooth denetimini (karar 6) kendileri eklemeli.
 
 ### Faz 3 · kilitli
 
