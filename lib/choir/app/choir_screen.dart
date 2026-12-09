@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../trainer/koro/voice_count.dart';
 import '../../trainer/app/scope.dart';
 import '../../trainer/ui/kit.dart';
 import '../domain/league.dart';
@@ -175,13 +174,6 @@ class ChoirScreen extends StatelessWidget {
           title: text.library,
           onTap: () => push(LibraryScreen(choirId: choirId)),
         ),
-        if (!conductor)
-          ChoirRow(
-            key: const Key('choir_ear'),
-            icon: Ic.layers,
-            title: text.choirEar,
-            onTap: () => push(const VoiceCountScreen()),
-          ),
         if (!conductor && latest != null) ...[
           const SizedBox(height: 11),
           for (final p in latest.pieces) _PieceCard(piece: p, text: text),

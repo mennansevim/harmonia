@@ -6,11 +6,11 @@ import '../online/online_choir_controller.dart';
 import '../online/online_choir_screen.dart';
 import 'assignment_editor.dart';
 import 'assignment_screen.dart';
+import 'choir_exercises_tab.dart';
 import 'choir_scope.dart';
 import 'choir_screen.dart';
 import 'choir_text.dart';
 import 'events_screen.dart';
-import 'library_screen.dart';
 import 'review_screen.dart';
 
 /// One destination of a bottom bar: the key the tests and the bar use, its
@@ -31,9 +31,10 @@ Choir? choirModeChoir(BuildContext context, String? preferred) {
 }
 
 /// The choir mode's bottom bar for [choir], by role (STRAT-03 Faz 1):
-/// singers get Choir · Assignments · Calendar · Library; a section leader
+/// singers get Choir · Assignments · Exercises · Calendar; a section leader
 /// also Listening; the conductor Choir · Assignments · Listening ·
-/// Calendar · Members, with the library one tap away on the choir page.
+/// Calendar · Members. The library is one tap away on the choir page for
+/// everyone (KORO-EX-01: the singers' library tab became Exercises).
 List<ShellTab> choirTabs(BuildContext context, Choir choir) {
   final store = ChoirScope.of(context).store;
   final text = CT.of(context);
@@ -62,6 +63,13 @@ List<ShellTab> choirTabs(BuildContext context, Choir choir) {
         queue == 0 ? text.tabListen : '${text.tabListen} · $queue',
         framed('listen', ChoirListenTab(choirId: choir.id)),
       ),
+    if (!conductor)
+      ShellTab(
+        'choir_tab_exercises',
+        Ic.layoutGrid,
+        text.tabExercises,
+        framed('exercises', ChoirExercisesTab(choirId: choir.id)),
+      ),
     ShellTab(
       'choir_tab_calendar',
       Ic.calendarDays,
@@ -74,13 +82,6 @@ List<ShellTab> choirTabs(BuildContext context, Choir choir) {
         Ic.userRound,
         text.tabMembers,
         framed('members', ChoirMembersTab(choirId: choir.id)),
-      )
-    else
-      ShellTab(
-        'choir_tab_library',
-        Ic.library,
-        text.tabLibrary,
-        framed('library', LibraryScreen(choirId: choir.id)),
       ),
   ];
 }

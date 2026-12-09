@@ -504,13 +504,34 @@ void main() {
       for (final key in [
         'choir_tab_home',
         'choir_tab_work',
+        'choir_tab_exercises',
         'choir_tab_calendar',
-        'choir_tab_library',
       ]) {
         expect(find.byKey(Key(key)), findsOneWidget, reason: key);
       }
       expect(find.byKey(const Key('choir_tab_listen')), findsNothing);
       expect(find.byKey(const Key('choir_tab_members')), findsNothing);
+      // KORO-EX-01: the library moved to the choir page; the tab holds the
+      // grouped exercises from the shared catalog.
+      expect(find.byKey(const Key('choir_tab_library')), findsNothing);
+      await tester.tap(find.byKey(const Key('choir_tab_exercises')));
+      await tester.pumpAndSettle();
+      expect(find.text('Egzersiz'), findsWidgets);
+      expect(find.text('NEFES VE ISINMA'), findsOneWidget);
+      expect(find.text('PARTİM'), findsOneWidget);
+      for (final key in [
+        'choir_ex_lib_breath',
+        'choir_ex_lib_warmup',
+        'choir_ex_range',
+      ]) {
+        expect(find.byKey(Key(key)), findsOneWidget, reason: key);
+      }
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('choir_ex_koro_rhythm_dictation')),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(find.text('RİTİM VE AKSAK'), findsOneWidget);
       await tester.tap(find.byKey(const Key('choir_tab_work')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('work_a1')), findsOneWidget);

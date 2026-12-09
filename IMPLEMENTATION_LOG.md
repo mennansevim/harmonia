@@ -36,6 +36,21 @@
 - **Testler:** `sing_line_test` ve `rhythm_concepts_test` yeni. Paket, dikte ve kısa tur testleri güncellendi.
 - **Doğrulama:** `quality_check` geçti: biçim, analiz ve 3000 test. Yeni ekranların görüntüsü test ortamında alındı. Cihaz, mikrofon, eğitimci kabulü ve ekran turu cihazda yapılmadı.
 
+## 2026-12-09 — KORO-EX-01 Faz 1: korist Egzersiz sekmesi
+
+- Koro modunda koristin Kütüphane sekmesi yerine Egzersiz sekmesi geldi
+  (Koro · Ödevler · [Dinleme] · Egzersiz · Takvim). Kaynaklar sayfası
+  herkes için koro ana sayfasındaki satırdan açılıyor; ana sayfadaki
+  "Koro kulağı" satırı sekmeye taşındı. Şefin çubuğu değişmedi.
+- Sekme yeni egzersiz yazmıyor: ortak katalogdaki mevcut ekranları dört
+  grupta gösteriyor (Nefes ve ısınma, Partim, Kulak ve akort, Ritim ve
+  aksak). Durum etiketleri katalogdan geliyor; koro tarafında puan yok.
+  Plan: `docs/product/KORO_EGZERSIZ_PLANI_2026-12-09.md`.
+- `choir_screens_test` sekmeyi ve grupları doğruluyor. Bozuk koro ekran
+  turu onarıldı (Bugün'de mod düğmesi yok; şef modu ana sekmeden
+  değiştiriyor) ve sekmenin görüntüsünü alıyor. `quality_check`: biçim,
+  analiz ve 2983 test geçti. Cihaz, mikrofon ve eğitimci kabulü yapılmadı.
+
 ## 2026-12-06 · 1.0.56 (56) TestFlight'a yüklendi
 
 - Kullanıcı "ipa oluştur, pushla" dedi. İçerik: 1.0.55 + DUEL-01 ezgi

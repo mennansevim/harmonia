@@ -347,6 +347,27 @@ void main() {
       });
     }
 
+    Future<void> shotLong(String name) async {
+      await shot(name);
+      for (var part = 2; part <= 4; part++) {
+        final lists = find
+            .byWidgetPredicate(
+              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+            )
+            .hitTestable();
+        if (lists.evaluate().isEmpty) return;
+        final pos = tester.state<ScrollableState>(lists.last).position;
+        if (pos.pixels >= pos.maxScrollExtent - 4) return;
+        pos.jumpTo(
+          (pos.pixels + pos.viewportDimension * 0.8).clamp(
+            0,
+            pos.maxScrollExtent,
+          ),
+        );
+        await shot('$name-$part');
+      }
+    }
+
     Future<void> show(ChoirStore store, Widget home, String name) async {
       await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(app(store, home));
@@ -370,8 +391,21 @@ void main() {
       ),
     );
     await shot('bugun_son_tarih');
-    await tester.tap(find.byKey(const Key('mode_choir')));
+    // The mode switch is no longer on Today: open the choir mode directly,
+    // as the conductor part below does.
+    trainer.appMode = 'choir';
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      TrainerScope(
+        store: trainer,
+        audio: TrainerAudio(),
+        liveAudio: false,
+        child: app(singer, const HomeShell()),
+      ),
+    );
     await shot('koro_sekmesi');
+    await tester.tap(find.byKey(const Key('choir_tab_exercises')));
+    await shotLong('korist_sekme_egzersiz');
 
     await show(empty, const Scaffold(body: ChoirTab()), 'koro_ilk_acilis');
     final choirId = singer.choirs.single.id;
@@ -476,26 +510,6 @@ void main() {
     await show(singer, LibraryScreen(choirId: choirId), 'kaynaklar');
 
     // ---- STRAT-03: choir mode, range board, league, calendar, festivals.
-    Future<void> shotLong(String name) async {
-      await shot(name);
-      for (var part = 2; part <= 4; part++) {
-        final lists = find
-            .byWidgetPredicate(
-              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-            )
-            .hitTestable();
-        if (lists.evaluate().isEmpty) return;
-        final pos = tester.state<ScrollableState>(lists.last).position;
-        if (pos.pixels >= pos.maxScrollExtent - 4) return;
-        pos.jumpTo(
-          (pos.pixels + pos.viewportDimension * 0.8).clamp(
-            0,
-            pos.maxScrollExtent,
-          ),
-        );
-        await shot('$name-$part');
-      }
-    }
 
     // A full choir for the boards: five more singers.
     final cid = teacher.choirs.single.id;
@@ -617,6 +631,9 @@ void main() {
       await settle();
       await shotLong(name);
     }
+    // The mode switch lives on the choir's first tab only.
+    await tester.tap(find.byKey(const Key('choir_tab_home')));
+    await settle();
     await tester.tap(find.byKey(const Key('mode_voice')));
     await settle();
     await shot('ses_modu_gecis');

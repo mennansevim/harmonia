@@ -1082,7 +1082,7 @@ class CT {
   String get tabHome => _('Koro', 'Choir');
   String get tabWork => _('Ödevler', 'Assignments');
   String get tabCalendar => _('Takvim', 'Calendar');
-  String get tabLibrary => _('Kütüphane', 'Library');
+  String get tabExercises => _('Egzersiz', 'Exercises');
   String get tabListen => _('Dinleme', 'Listening');
   String get tabMembers => _('Üyeler', 'Members');
   String get pickChoir => _('Koro seç', 'Choose a choir');
@@ -1106,7 +1106,30 @@ class CT {
   String get openInviteFile => _('Davet dosyasını aç', 'Open the invite file');
   String get setUpChoir => _('Koro kur', 'Set up a choir');
   String get openFromFile => _('Dosyadan aç', 'Open from a file');
-  String get choirEar => _('Koro kulağı', 'Choir ear');
+
+  // Singer exercises tab (KORO-EX-01 Faz 1)
+  String get exSubtitle => _(
+    'Isın, partini hazırla, kulağını ve ritmini çalış.',
+    'Warm up, get your part ready, train your ear and rhythm.',
+  );
+  String get exPrepare => _('Nefes ve ısınma', 'Breath and warm-up');
+  String get exPart => _('Partim', 'My part');
+  String get exEar => _('Kulak ve akort', 'Ear and tuning');
+  String get exRhythm => _('Ritim ve aksak', 'Rhythm and odd metres');
+  String get exRangeTitle => _('Ses aralığını ölç', 'Measure your range');
+  String get exExperimental => _('Deneysel', 'Experimental');
+  String exRangeSub(String? part, String? range) => switch ((part, range)) {
+    (final p?, final r?) => _('$p · son ölçüm: $r', '$p · last measured: $r'),
+    (final p?, null) => _(
+      '$p · rahat bölgeni bul, mikrofon gerekli',
+      '$p · find your comfortable range, microphone needed',
+    ),
+    (null, final r?) => _('Son ölçüm: $r', 'Last measured: $r'),
+    (null, null) => _(
+      'Rahat bölgeni bul · mikrofon gerekli',
+      'Find your comfortable range · microphone needed',
+    ),
+  };
 
   // Range board (STRAT-03 Faz 3.3)
   String get rangeBoard => _('Ses aralığı sıralaması', 'Vocal range board');
