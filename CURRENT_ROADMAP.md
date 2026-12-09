@@ -13,12 +13,20 @@
   - Faz 3'ün kapıları: cihaz ve mikrofon benchmark'ı, eğitimci onayı, piyano kayıtları.
 - **Ayrıntı:** `docs/product/SES_EGITIM_PLANI_REVIZYON_2026-12-09.md` §11.
 
+**2026-12-09 — KORO-EX-01 Faz 2a, rehberli koro egzersizleri:**
+- Egzersiz sekmesinde 5 ve 10 dakikalık hazır rutin; Beden, Pipet, Siren ve Soğuma blokları.
+- Partiye göre rehberli blok, soğumada öz kontrol, ses sağlığı notu.
+- Hepsi mikrofonsuz ve puansız; TASLAK, eğitimci onayı bekliyor. Nefes ve ısınma değişmedi.
+- Ödevler'de dudaklama yalnız ipucu; basamak eklenmedi.
+- Açık (Faz 2b): metronoma atak, sayarak söyleme, okuma merdiveni, eşliksiz solo ve ritimde Bluetooth denetimi. Ayrıntı: plan §8.
+
 **2026-12-09 — KORO-EX-01 Faz 1 korist Egzersiz sekmesi:** Koro modunda
 Kütüphane sekmesinin yerini mevcut egzersizleri dört grupta gösteren
 Egzersiz sekmesi aldı; Kaynaklar koro ana sayfasından açılıyor. Faz 2
 (beden bloğu, pipet, siren, soğuma, okuma merdiveni, parti kartları) ve
-Faz 3 (dem/akor kayıtları, cihaz doğrulaması) açık; 8 karar
-`docs/product/KORO_EGZERSIZ_PLANI_2026-12-09.md` içinde bekliyor.
+Faz 3 (dem/akor kayıtları, cihaz doğrulaması) açık. 8 karar 2026-12-09'da
+verildi (`docs/product/KORO_EGZERSIZ_PLANI_2026-12-09.md` §7); tolerans,
+aksak adları ve şef ataması eğitimci/benchmark kapısını bekliyor.
 
 **2026-12-06 — 1.0.55 (55) TestFlight'ta:** Profil toparlama, Halka/Hikâye
 ses kasları ve aralık kartları; 1.0.54'teki sınav içinde prova paketi bu

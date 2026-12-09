@@ -36,6 +36,21 @@
 - **Testler:** `sing_line_test` ve `rhythm_concepts_test` yeni. Paket, dikte ve kısa tur testleri güncellendi.
 - **Doğrulama:** `quality_check` geçti: biçim, analiz ve 3000 test. Yeni ekranların görüntüsü test ortamında alındı. Cihaz, mikrofon, eğitimci kabulü ve ekran turu cihazda yapılmadı.
 
+## 2026-12-09 — KORO-EX-01 Faz 2a: rehberli koro egzersizleri
+
+- Kullanıcı plandaki 8 kararı Claude'a bıraktı; kararlar `docs/product/KORO_EGZERSIZ_PLANI_2026-12-09.md` §7'de. Karar 6 düzeltildi: Bluetooth denetimi bugün yalnız koro kayıt ekranında var.
+- Yeni dosyalar: `lib/choir/domain/guided_blocks.dart`, `lib/choir/app/guided_block_screen.dart`, `lib/choir/app/choir_routine_screen.dart`.
+- Egzersiz sekmesinde şunlar var:
+  - hazır rutinler
+  - Beden, Pipet, Siren ve Soğuma blokları
+  - partiye özel blok
+  - ses sağlığı notu
+- Ses çalınmaz, mikrofon açılmaz, puan ve kayıt yok. Siren tonla çalınmıyor, çünkü ton modeli kayan perde üretmiyor.
+- `BreathScreen` ve `WarmUpScreen` değişmedi. Rutin onları katalogdaki gibi açıyor; yalnız nefeste `lessonNext: false`.
+- `PartStep` değişmedi; dudaklama "Birlikte söyle" açıklamasında ipucu. Sıra numarasıyla saklanan basamaklar ve rozet bozulmasın diye basamak eklenmedi.
+- Testler: yeni `test/choir/choir_guided_test.dart` ve genişletilen `choir_screens_test`. Koro testleri geçti (202). `quality_check` (biçim, analiz, 3006 test) geçti. Ekran turu görüntüleri elle incelendi.
+- Açık: Faz 2b'deki mikrofonlu egzersizler, okuma merdiveni ve eşliksiz solo. Eğitimci içerik onayı, cihaz denemesi.
+
 ## 2026-12-09 — KORO-EX-01 Faz 1: korist Egzersiz sekmesi
 
 - Koro modunda koristin Kütüphane sekmesi yerine Egzersiz sekmesi geldi

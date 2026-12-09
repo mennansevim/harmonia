@@ -1,8 +1,8 @@
 # Koro modu · Koristler için ses eğitimi egzersizleri (plan)
 
-Tarih: 2026-12-09 · Durum: **plan, kod yok** · Kaynak: `reports/Bir yıllık koro eğitim planı.md` (b08e7c6)
+Tarih: 2026-12-09 · Durum: **Faz 1 (`4cbfab9`) ve Faz 2a uygulandı, 8 karar verildi (§7), Faz 2b açık (§8)** · Kaynak: `reports/Bir yıllık koro eğitim planı.md` (b08e7c6)
 
-Kapsam yalnız koristler (partisyon şefleri de korist sayılır). Şefin egzersiz ataması bu planın dışında, açık karar olarak duruyor.
+Kapsam yalnız koristler (partisyon şefleri de korist sayılır). Şefin egzersiz ataması Faz 3'e kaldı (karar 8).
 
 ## 1. Ekranın yeri
 
@@ -133,15 +133,48 @@ Yeni kural eklenmez. İki gün kuralı, 7 günlük pekiştirme ve 14/30/60/120 g
 | **2 · Raporun boşlukları** | Beden bloğu, pipet, siren, soğuma, hazır 5/10 dk rutin; metronoma atak, sayarak söyleme, okuma merdiveni; parti başına ev kartları; Ödevler'e dudaklama ve eşliksiz solo kontrol | Yeni ekranlar; mikrofonlu olanlar DENEYSEL |
 | **3 · Kilitli** | Dem ve akor çalışmaları (kayıtlar gelince); dudak titretme ve pipette perde takibi (cihaz doğrulaması); Koro düzeyi yerleştirmesi; şef egzersiz ataması | Kullanıcı kayıtları, cihaz testi, benchmark |
 
-## 7. Açık kararlar
+## 7. Kararlar (2026-12-09)
 
-Hiçbiri plana gömülmedi; her biri kullanıcı veya eğitimci kararı bekliyor.
+Kullanıcı kararları Claude'a bıraktı. Eğitimci veya benchmark gerektiren maddelerde verilen karar yalnız ara dönem davranışıdır; sayı ya da etiket o kapı geçilmeden kesinleşmez.
 
-1. **Sekme yeri:** Kütüphane yerine Egzersiz mi, yoksa ana sayfadan bir satır mı?
-2. **Akorda perde toleransı:** Üçlü, altılı ve yedililer için en az ±20 c bant ya da puansız sapma gösterimi. Benchmark gerekli.
-3. **Oktav politikası:** Isınmada kişinin bölgesi, partide tınlayan oktav, şef istisnası.
-4. **Nefes taslağı:** "tut 2" kısa ve isteğe bağlı mı olsun, tutmasız bir seçenek mi eklensin?
-5. **Aksak etiketleri:** 10/8 "aksak semai" etiketi eğitimci onayına kadar bekler mi?
-6. **Giriş pencereleri:** ±50–70 ms'den dar değil; Bluetooth'ta "zamanlama doğrulanmadı" uyarısı.
-7. **Solfej katmanları:** Gezici do isteğe bağlı mı; Do3/Do4 kuralı arayüzde nasıl yazılsın?
-8. **Şef ataması:** Şef bir egzersizi ödev olarak atayabilsin mi? (Bu planın dışında.)
+| # | Konu | Karar | Neden | Kesinleşmesi için |
+|---|---|---|---|---|
+| 1 | Sekme yeri | **Kütüphane yerine Egzersiz sekmesi.** Kaynaklar koro ana sayfasından açılır. | Kullanıcı istedi; Faz 1'de uygulandı (`4cbfab9`). | — |
+| 2 | Akorda perde toleransı | **Puan yok.** Kayıtlar gelince sapma cent olarak puansız gösterilir; ±20 c gibi bir bant yazılmaz. | Ölçüm deterministik olmalı; tolerans benchmark olmadan değiştirilmez. | Piyano kayıtları, cihaz ve mikrofon benchmark'ı, eğitimci onayı |
+| 3 | Oktav politikası | **Isınma:** kişinin ölçülen rahat bölgesi. **Parti çalışması:** partinin tınlayan oktavı (sol anahtarında yazılan tenor partisi yazılandan bir oktav pes tınlar; bas, fa anahtarında yazıldığı gibi tınlar). **Yanlış oktav başarı sayılmaz.** Şef istisnası yok. | AGENTS kuralı; şef istisnası şef atamasıyla birlikte (karar 8) ele alınır. | Şef ataması geldiğinde istisna yeniden düşünülür |
+| 4 | Nefes taslağı | **Değişmez:** "al 4 · tut 2 · ver 6" ve ısınma olduğu gibi kalır; tutmasız seçenek eklenmez. | Kullanıcı nefes kısmına dokunulmamasını istedi. | Eğitimci önerirse yeniden açılır |
+| 5 | Aksak etiketleri | **Usul adı yok:** yalnız ölçü ve gruplama yazılır, örneğin "10/8 (3+2+2+3)". "Aksak semai" gibi adlar eğitimci onayından sonra eklenir. | Ad yanlışsa öğretim hatası olur; gruplama tarafsız ve doğrulanabilir. | Eğitimci onayı |
+| 6 | Giriş pencereleri | **Yeni ritim egzersizleri mevcut ritim analizinin toleransını kullanır**; yeni sayı yazılmaz. Bluetooth'ta zamanlama sonucu puan üretmez ve beceri eksenine sayılmaz. **Bugün bu kural kodda yalnız koro kayıt ekranında var** (`RouteAdvice.bluetoothDelay`); ritim egzersizleri çıkış yolunu denetlemiyor. Faz 2b'deki her mikrofonlu ritim egzersizi bu denetimi kendisi eklemeli. | Tolerans benchmark olmadan değişmez; Bluetooth gecikmesi ölçülmüyor. | Cihaz benchmark'ı |
+| 7 | Solfej katmanları | **Sabit Do adları ve derece numaraları (1–7).** Gezici do eklenmez; derece numarası aynı işi görür (dikte S8+ ile tutarlı). Arayüzde oktav numarası (Do3/Do4) yazılmaz; gerektiğinde mevcut aralık testi gösterimi kullanılır. | Tek ad sistemi korist için daha az kafa karıştırır. | Eğitimci gezici do isterse isteğe bağlı katman olur |
+| 8 | Şef ataması | **Evet, ama Faz 3'te.** Atanan egzersiz ödev listesinde görünür, koro tarafında puan üretmez. | Ödev akışı ve şef kontrolleri ayrı bir iş; Faz 2'yi bekletmesin. | Faz 3 tasarımı |
+
+## 8. Uygulama durumu
+
+### Faz 1 · `4cbfab9`
+
+Egzersiz sekmesi, mevcut ekranlar dört grupta, Kaynaklar koro ana sayfasında.
+
+### Faz 2a · 2026-12-09 (rehberli, mikrofonsuz, puansız)
+
+- **Rehberli bloklar** (`lib/choir/domain/guided_blocks.dart`, `GuidedBlockScreen`):
+  - Beden: duruş, omuz-boyun-omurga ("ağrın ya da sakatlığın varsa atla" notu, cevap sorulmaz ve saklanmaz), çene-dil-dudak.
+  - Pipet, Siren, Soğuma. Siren ses çalmaz: uygulamanın ton modeli kayan perde üretmiyor, bu yüzden glissando yazıyla tarif ediliyor.
+  - Her adımda önerilen süre ve isteğe bağlı sayaç var; adım atlanabilir.
+  - Bitiş metni yalnız atlanan adım sayısını söyler ve "ölçüm yapılmadı" der. Sesin ısındığını ya da hazır olduğunu söylemez.
+- **Öz kontrol** (soğumanın sonunda): üç madde, durum "öz değerlendirme" ya da "değerlendirilmedi". Puan üretmez, kaydedilmez. "Şef onayladı" durumu şef atamasıyla (Faz 3) gelir.
+- **Hazır rutin:** 5 dk (Beden → Nefes 1 dk → Pipet), 10 dk (Beden → Nefes 2 dk → Pipet → Siren → Ses ısınması). Nefes ve ısınma ekranları değiştirilmeden, katalogla aynı biçimde açılır. Yalnız nefeste `lessonNext: false` verilir, çünkü sırada ders değil rutin var. Ekran kapandığında rutin sıradaki bölüme geçer; bu, iyi yapıldı iddiası değildir.
+- **Parti kartı:** Ses aralığı satırının altında kişinin partisine göre bir rehberli blok gösterilir. Bloklar: Soprano tizde eşit ünlü, Alto üst bölgeyi koru, Tenor hafif başla aşağı taşı, Bas basmadan pes. Parti yoksa yönlendirme metni çıkar.
+- **Ses sağlığı notu:** soğuma grubunun altında genel metin (dinlen, kısıklık geçmezse KBB uzmanı). Tanı dili yok.
+- **Ödevler:** "Birlikte söyle" basamağının açıklamasına "ilk turda sözleri sessizce, ritimde dudakla" eklendi. Basamak eklenmedi, çünkü ulaşılan basamak cihazda sıra numarasıyla saklanıyor ve rozet son basamağa bakıyor.
+- Bütün yeni bloklar TASLAK, eğitimci onayı (EDU-01) bekliyor. İçerik geliştirici taslağı, genel ses eğitimi diliyle yazıldı.
+
+### Faz 2b · açık
+
+- Metronoma atak, sayarak söyleme (mikrofonlu), tıksız tempo, "sss/zzz" süre ölçümü. "sss/zzz" nefes kuralı gereği şimdilik dışarıda.
+- Okuma merdiveni ve derece numarasıyla söyleme: porte çizimi ve özgün içerik gerekiyor; ses eğitimi revizyonundaki porte okuma planıyla birlikte ele alınacak.
+- Eşliksiz solo kontrolü (Ödevler): başlangıç perdesi ve kayıt akışı tasarlanmalı. Paylaşılan "hazırım" anahtarını açmamalı.
+- Partiye özel ölçülen (A) sürümler ve Bluetooth denetimi (karar 6).
+
+### Faz 3 · kilitli
+
+Değişmedi: dem ve akor kayıtları, perde takibi cihaz doğrulaması, Koro düzeyi yerleştirmesi, şef ataması.

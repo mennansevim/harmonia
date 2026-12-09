@@ -9,6 +9,7 @@ import '../domain/choir.dart';
 import '../domain/event.dart';
 import '../domain/festival.dart';
 import '../domain/part_ladder.dart';
+import '../domain/guided_blocks.dart';
 import '../domain/range_result.dart';
 import '../domain/resource.dart';
 import '../domain/submission.dart';
@@ -526,9 +527,13 @@ class CT {
       'Partin önde, hız %80. "u" ile birlikte söyle; önce perdeler otursun.',
       'Your part in front at 80% tempo. Sing along on "oo"; let the pitches settle first.',
     ),
+    // KORO-EX-01 Faz 2a: mouthing first is a hint on this step, not a
+    // ladder step of its own (the reached step is stored by index).
     PartStep.together => _(
-      'Normal hız, sözlerle. Partin hâlâ duyuluyor.',
-      'Full tempo, with the words. Your part is still there.',
+      'Normal hız, sözlerle. Partin hâlâ duyuluyor. İlk turda sözleri '
+          'sessizce, ritimde dudakla; sonra sesli söyle.',
+      'Full tempo, with the words. Your part is still there. On the first '
+          'pass, mouth the words silently in rhythm; then sing them.',
     ),
     PartStep.carry => _(
       'Partin çok kısık: partini sen taşıyorsun. Kaydığın yeri işaretle, döngüye al.',
@@ -1118,6 +1123,33 @@ class CT {
   String get exRhythm => _('Ritim ve aksak', 'Rhythm and odd metres');
   String get exRangeTitle => _('Ses aralığını ölç', 'Measure your range');
   String get exExperimental => _('Deneysel', 'Experimental');
+  // Faz 2a: guided blocks, routines, cool-down (no microphone, no score)
+  String get exCoolDown =>
+      _('Soğuma ve öz kontrol', 'Cool-down and self-check');
+  String get exRoutines => _('Hazır rutin', 'Ready routines');
+  String get exDraft => _('Taslak', 'Draft');
+  String blockTitle(GuidedBlock b) => _(b.titleTr, b.titleEn);
+  String blockSub(GuidedBlock b) => _(
+    '${b.steps.length} adım · ${b.minutes} dk · mikrofonsuz',
+    '${b.steps.length} steps · ${b.minutes} min · no microphone',
+  );
+  String routineTitle(int minutes) =>
+      _('$minutes dakikalık rutin', '$minutes-minute routine');
+  String routineSub(int items) => _(
+    '$items bölüm sırayla · ölçüm yok',
+    '$items parts in order · not measured',
+  );
+  String get exNoPart => _(
+    'Partin seçilince partine özel çalışma burada görünür.',
+    'Once your part is set, a part-specific block shows here.',
+  );
+  String get exHealth => _(
+    'Ağrı, kısıklık ya da ateş varsa bugün söyleme, dinlen. Kısıklık '
+        'geçmiyorsa bir kulak burun boğaz uzmanına görün.',
+    'With pain, hoarseness or a fever, do not sing today; rest. If the '
+        'hoarseness does not go away, see an ear, nose and throat '
+        'specialist.',
+  );
   String exRangeSub(String? part, String? range) => switch ((part, range)) {
     (final p?, final r?) => _('$p · son ölçüm: $r', '$p · last measured: $r'),
     (final p?, null) => _(

@@ -518,20 +518,47 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Egzersiz'), findsWidgets);
       expect(find.text('NEFES VE ISINMA'), findsOneWidget);
-      expect(find.text('PARTİM'), findsOneWidget);
+      // Faz 2a: ready routines on top, guided blocks in the groups.
+      expect(find.text('HAZIR RUTİN'), findsOneWidget);
       for (final key in [
+        'choir_ex_routine-5',
+        'choir_ex_routine-10',
+        'choir_ex_body',
         'choir_ex_lib_breath',
+        'choir_ex_straw',
+        'choir_ex_siren',
         'choir_ex_lib_warmup',
-        'choir_ex_range',
       ]) {
+        await tester.scrollUntilVisible(
+          find.byKey(Key(key)),
+          200,
+          scrollable: find.byType(Scrollable).last,
+        );
         expect(find.byKey(Key(key)), findsOneWidget, reason: key);
       }
+      // The alto gets the range row and the alto block, not another part's.
+      for (final key in ['choir_ex_range', 'choir_ex_part-alto']) {
+        await tester.scrollUntilVisible(
+          find.byKey(Key(key)),
+          200,
+          scrollable: find.byType(Scrollable).last,
+        );
+        expect(find.byKey(Key(key)), findsOneWidget, reason: key);
+      }
+      expect(find.byKey(const Key('choir_ex_part-bass')), findsNothing);
       await tester.scrollUntilVisible(
         find.byKey(const Key('choir_ex_koro_rhythm_dictation')),
         200,
         scrollable: find.byType(Scrollable).last,
       );
       expect(find.text('RİTİM VE AKSAK'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('choir_ex_health')),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(find.byKey(const Key('choir_ex_cooldown')), findsOneWidget);
+      expect(find.textContaining('kulak burun boğaz'), findsOneWidget);
       await tester.tap(find.byKey(const Key('choir_tab_work')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('work_a1')), findsOneWidget);
