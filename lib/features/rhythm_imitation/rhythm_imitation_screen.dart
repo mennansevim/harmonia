@@ -10,6 +10,7 @@ import '../../application/rhythm_imitation_controller.dart';
 import '../../domain/audio/audio_capture.dart';
 import '../../domain/audio/rhythm_imitation.dart';
 import '../../domain/content/draft_micro_lessons.dart';
+import '../../domain/content/rhythm_concepts.dart';
 import '../../domain/content/rhythm_patterns.dart';
 import '../../domain/models/exercise_protocol.dart';
 import '../../infrastructure/audio/click_track.dart';
@@ -89,13 +90,20 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
   @override
   void initState() {
     super.initState();
+    final initial = patterns.firstWhere(
+      (p) => p.exercise.exercise.id == widget.initialPatternId,
+      orElse: () => patterns.first,
+    );
     controller = RhythmImitationController(
-      player: widget.player ?? JustAudioClipPlayer(),
-      renderReference: (ms) => renderClickTrack(ms).encode(),
-      initialPattern: patterns.firstWhere(
-        (p) => p.exercise.exercise.id == widget.initialPatternId,
-        orElse: () => patterns.first,
-      ),
+      player:
+          widget.player ??
+          JustAudioClipPlayer(
+            requireNaturalCompletion: masterConceptIds.contains(
+              initial.exercise.exercise.id,
+            ),
+          ),
+      renderReference: _renderReference,
+      initialPattern: initial,
       history: widget.history,
       catalog: patterns,
       ladderPassPercent: widget.passPercent,
@@ -107,6 +115,31 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
         widget.tapSound ??
         (widget.player == null ? (JustAudioTapSound()..warmUp()) : null);
     WidgetsBinding.instance.addObserver(this);
+  }
+
+  List<int> _renderReference(List<int> onsets) {
+    final exercise = controller.pattern.exercise;
+    final groups = aksakPreviewGroups[exercise.exercise.id];
+    // These drafts hide the reference beat track. Do not change checks,
+    // retention, short corrections or non-programme practice.
+    if (!widget.packageStep ||
+        widget.inCheck ||
+        controller.retentionCheck ||
+        controller.isGuided) {
+      return renderClickTrack(onsets).encode();
+    }
+    if (exercise.exercise.id == changingMeterConceptId) {
+      return renderClickTrack(
+        onsets,
+        accentedIndices: changingMeterAccents,
+      ).encode();
+    }
+    if (groups == null) return renderClickTrack(onsets).encode();
+    return renderGroupedRhythmPreview(
+      onsets,
+      groups: groups,
+      eighthBpm: exercise.protocol.tempoBpm,
+    ).encode();
   }
 
   /// Lights the reference beats in time while the reference plays.

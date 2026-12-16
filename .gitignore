@@ -68,3 +68,6 @@ design-exports/yeni-karakter/ekranlar.png
 design-exports/yeni-karakter/okyanus.png
 design-exports/yeni-karakter/paletler.png
 docs/product/ekran_turu_STRAT03.pdf
+
+# OAuth client files downloaded from Google — never commit
+client_secret_*.json

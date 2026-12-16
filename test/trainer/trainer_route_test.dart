@@ -4,6 +4,7 @@ import 'package:resonia/trainer/domain/curriculum.dart';
 import 'package:resonia/trainer/domain/trainers.dart';
 import 'package:resonia/trainer/home/daily_route.dart';
 import 'package:resonia/trainer/learn/session_end.dart';
+import 'package:resonia/trainer/prepare/warm_up_screen.dart';
 import 'package:resonia/trainer/quiz/quiz.dart';
 import 'package:resonia/trainer/quiz/quiz_view.dart';
 import 'package:resonia/trainer/state/trainer_store.dart';
@@ -74,7 +75,7 @@ void main() {
     expect(find.byKey(const Key('route_breath')), findsNothing);
     expect(find.byKey(const Key('route_voice')), findsNothing);
     expect(find.text('Derse başla'), findsOneWidget);
-    expect(find.text('Bugünkü plan · yaklaşık 3 dk'), findsOneWidget);
+    expect(find.text('1 adım, yaklaşık 3 dk'), findsOneWidget);
   });
 
   testWidgets('a longer day is Nefes → lesson → Ses', (tester) async {
@@ -86,6 +87,36 @@ void main() {
     expect(find.byKey(const Key('route_lesson')), findsOneWidget);
     expect(find.byKey(const Key('route_voice')), findsOneWidget);
     expect(find.text('Çalışmaya başla'), findsOneWidget);
+  });
+
+  testWidgets('finishing a skipped warm-up continues today without credit', (
+    tester,
+  ) async {
+    final store = memoryStore({
+      ..._home(minutes: 5),
+      'answers': {'goal': 'voice'},
+    });
+    await store.load();
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+
+    await tapKey(tester, 'today_begin');
+    await tapKey(tester, 'today_step_skip');
+    expect(find.byType(WarmUpScreen), findsOneWidget);
+    await tapKey(tester, 'warmup_start');
+    for (final _ in warmUpPatterns) {
+      await tapKey(tester, 'warmup_skip');
+    }
+    expect(find.text('Isınma atlandı'), findsOneWidget);
+    await tapKey(tester, 'warmup_finish');
+
+    expect(find.byType(WarmUpScreen), findsNothing);
+    expect(
+      find.text(trainerPaths[TrainerKind.pitch]!.introSlides.first.title),
+      findsOneWidget,
+    );
+    expect(store.warmedUpToday, isFalse);
+    expect(store.xp, 0);
   });
 
   testWidgets('finishing the breathing guide ticks the step, then the '
@@ -115,22 +146,37 @@ void main() {
     expect(find.text(path.introSlides.first.title), findsOneWidget);
   });
 
-  testWidgets('finishing early ticks the step and offers the lesson', (
-    tester,
-  ) async {
-    final store = memoryStore(_home());
+  testWidgets('finishing early keeps the real time and cycles, does not '
+      'tick the step and still offers the lesson', (tester) async {
+    final store = memoryStore(_home(minutes: 5));
     await store.load();
     await tester.pumpWidget(app(store));
     await settle(tester);
     await tapKey(tester, 'today_begin');
     await tapKey(tester, 'breath_start');
-    await settle(tester, 3000);
+    // One full 12 s cycle and a bit more (dogfood 2026-12-07: early finish
+    // jumped to 00:00 and every cycle).
+    await settle(tester, 15000);
     expect(store.breathedToday, isFalse);
     await tapKey(tester, 'breath_finish_early');
     expect(find.byKey(const Key('breath_continue')), findsOneWidget);
     expect(find.byKey(const Key('breath_finish_early')), findsNothing);
-    expect(find.text('00:00'), findsOneWidget);
-    expect(store.breathedToday, isTrue);
+    expect(find.text('Erken bitirildi'), findsOneWidget);
+    expect(find.text('Tamamlandı'), findsNothing);
+    expect(find.text('1 döngü'), findsOneWidget);
+    // The clock shows the time practised, not the time that was left.
+    String clock() =>
+        tester.widget<Text>(find.byKey(const Key('breath_clock'))).data!;
+    final practised = clock();
+    expect(practised, anyOf('00:15', '00:16'));
+    // Nothing moves after the stop.
+    await settle(tester, 3000);
+    expect(clock(), practised);
+    expect(store.breathedToday, isFalse);
+    await tapKey(tester, 'breath_continue');
+    final path = trainerPaths[TrainerKind.pitch]!;
+    expect(find.text(path.introSlides.first.title), findsOneWidget);
+    expect(store.breathedToday, isFalse);
   });
 
   testWidgets('pausing stops the clock and back leaves the route', (

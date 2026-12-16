@@ -167,6 +167,9 @@ class _ListenDiscState extends State<ListenDisc> with TickerProviderStateMixin {
   Widget build(BuildContext context) => Semantics(
     button: !widget.celebrate,
     excludeSemantics: true,
+    // A screen reader activates the node itself: excludeSemantics drops
+    // the inner tap (dogfood 2026-12-07).
+    onTap: widget.onTap == null ? null : _tap,
     label: widget.celebrate
         ? tr('Doğru', 'Right')
         : widget.label ??
@@ -328,12 +331,17 @@ class _ListenDiscState extends State<ListenDisc> with TickerProviderStateMixin {
           Icon(Ic.rotateCcw, size: 15, color: TC.body),
           const SizedBox(width: 6),
         ],
-        Text(
-          widget.label ??
-              (secondsLeft != null
-                  ? tr('$secondsLeft sn', '$secondsLeft s')
-                  : tr('Tekrar dinle', 'Listen again')),
-          style: TT.small.copyWith(fontWeight: FontWeight.w700),
+        // Wraps instead of overflowing with very large text on a narrow
+        // phone (layout audit 2026-12-07).
+        Flexible(
+          child: Text(
+            widget.label ??
+                (secondsLeft != null
+                    ? tr('$secondsLeft sn', '$secondsLeft s')
+                    : tr('Tekrar dinle', 'Listen again')),
+            textAlign: TextAlign.center,
+            style: TT.small.copyWith(fontWeight: FontWeight.w700),
+          ),
         ),
       ],
     );

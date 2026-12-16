@@ -196,13 +196,17 @@ class ChordResponseCaptureSession extends ChangeNotifier {
       }
       await _wait(calibrationDuration);
       if (!_current(epoch)) return;
-      final result = await _queueCapture(() async {
-        final metadata = await backend.stopCapture();
-        final samples = await (backend as AudioRecordingReader).readRecording();
-        await backend.discardCapture();
-        return (metadata: metadata, samples: samples);
-      });
+      final result = await _queueCapture(() => _stopAndRead(epoch, route));
       if (!_current(epoch)) return;
+      if (result == null) {
+        // A platform route event may arrive late or not at all.
+        calibration = null;
+        _set(
+          ChordResponseCapturePhase.failed,
+          error: ChordResponseCaptureFailure.interrupted,
+        );
+        return;
+      }
       if (!_validCalibrationCapture(result.metadata, result.samples)) {
         _set(
           ChordResponseCapturePhase.failed,
@@ -337,13 +341,18 @@ class ChordResponseCaptureSession extends ChangeNotifier {
     _limitTimer?.cancel();
     _set(ChordResponseCapturePhase.finalizing);
     try {
-      final result = await _queueCapture(() async {
-        final metadata = await backend.stopCapture();
-        final samples = await (backend as AudioRecordingReader).readRecording();
-        await backend.discardCapture();
-        return (metadata: metadata, samples: samples);
-      });
+      final result = await _queueCapture(
+        () => _stopAndRead(epoch, _captureRoute),
+      );
       if (!_current(epoch)) return;
+      if (result == null) {
+        calibration = null;
+        _set(
+          ChordResponseCapturePhase.failed,
+          error: ChordResponseCaptureFailure.interrupted,
+        );
+        return;
+      }
       final metadata = result.metadata;
       final samples = result.samples;
       if (metadata.sampleRateHz != samples.sampleRateHz ||
@@ -376,6 +385,19 @@ class ChordResponseCaptureSession extends ChangeNotifier {
       _busy = false;
       if (_current(epoch)) notifyListeners();
     }
+  }
+
+  Future<({CapturedAudio metadata, CapturedAudioSamples samples})?>
+  _stopAndRead(int epoch, AudioRouteSnapshot startRoute) async {
+    final metadata = await backend.stopCapture();
+    final endRoute = await _readRoute();
+    if (!_current(epoch) || endRoute.signature != startRoute.signature) {
+      await backend.discardCapture();
+      return null;
+    }
+    final samples = await (backend as AudioRecordingReader).readRecording();
+    await backend.discardCapture();
+    return (metadata: metadata, samples: samples);
   }
 
   Future<void> _failAndDiscard(

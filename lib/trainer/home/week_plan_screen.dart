@@ -6,6 +6,7 @@ import '../domain/trainers.dart';
 import '../ui/kit.dart';
 import 'daily_route.dart';
 import 'home_shell.dart' show todaySteps;
+import 'today_steps.dart' show nextRequiredStep;
 
 /// F2: the next 7 days as the route plans them today. A draft projection:
 /// finishing lessons, picking a session length or changing goals moves it.
@@ -28,6 +29,8 @@ class WeekPlanScreen extends StatelessWidget {
         'Nefes ${day.route.breathSeconds ~/ 60} dk',
         'Breath ${day.route.breathSeconds ~/ 60} min',
       ),
+    if (day.route.warmUpStep)
+      tr('Isınma (isteğe bağlı, taslak)', 'Warm-up (optional, draft)'),
     if (day.route.lesson)
       day.lesson == null
           ? tr('Serbest pratik', 'Free practice')
@@ -36,6 +39,11 @@ class WeekPlanScreen extends StatelessWidget {
               '${day.lesson!.shortTitle} lesson',
             ),
     if (day.route.echoStep != null) tr('Yankı alıştırması', 'Echo practice'),
+    if (day.route.optionalSingStep)
+      tr(
+        'Söyle (isteğe bağlı, aralık varsa)',
+        'Sing (optional, with a known range)',
+      ),
     if (day.route.voiceStep) tr('Ses adımı', 'Voice step'),
     if (day.route.weakStep)
       tr('Zayıf beceri (veri varsa)', 'Weak skill (with data)'),
@@ -82,7 +90,8 @@ class WeekPlanList extends StatelessWidget {
     // the home card, each ticked once done there.
     final today = todaySteps(store, liveAudio: scope.liveAudio);
     final todayDone = [for (final s in today) s.isDone()];
-    final todayComplete = today.isNotEmpty && !todayDone.contains(false);
+    final todayComplete =
+        today.isNotEmpty && nextRequiredStep(today, todayDone) < 0;
     final days = weekPlan(
       store.answers,
       store.dailyMinutes,

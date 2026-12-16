@@ -27,6 +27,10 @@ typedef ChordRecallDelay = Future<void> Function(Duration duration);
 /// response or writes progress. A sequential-response UI may become available
 /// only after the complete reference and configured recall delay have finished.
 class ChordReferenceSession extends ChangeNotifier {
+  /// Reviewed WAVs are at most 10 seconds. An adapter that never reports
+  /// completion must not leave the session waiting or unlock a response.
+  static const playbackDeadline = Duration(seconds: 15);
+
   ChordReferenceSession({
     required this.recording,
     required List<int> wavBytes,
@@ -131,7 +135,10 @@ class ChordReferenceSession extends ChangeNotifier {
       });
       if (!_current(epoch) || handle == null) return;
       _set(ChordReferencePhase.playing);
-      await Future.any([handle.completed, wake.future]);
+      await Future.any([
+        handle.completed,
+        wake.future,
+      ]).timeout(playbackDeadline);
       if (!_current(epoch)) return;
       referencePlays++;
 

@@ -63,8 +63,14 @@ class TrainerAudio {
       final wav = (await render(spec)).encode();
       // A newer sound or a stop arrived while the recording loaded.
       if (epoch != _epoch) return;
-      _player ??= JustAudioClipPlayer(fadeOnInterrupt: true);
-      final handle = await _player!.playWav(wav);
+      final player = _player ??= JustAudioClipPlayer(fadeOnInterrupt: true);
+      final handle = player is JustAudioClipPlayer
+          ? await player.playWav(
+              wav,
+              naturalCompletion: onPresented != null,
+              naturalCompletionTimeout: const Duration(seconds: 30),
+            )
+          : await player.playWav(wav);
       if (onPresented != null) {
         await handle.completed.timeout(const Duration(seconds: 30));
         if (epoch == _epoch) onPresented();

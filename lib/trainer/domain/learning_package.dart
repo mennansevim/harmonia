@@ -1,4 +1,5 @@
 import '../../domain/content/rhythm_concepts.dart';
+import '../../domain/perception/meter_choice.dart';
 import '../../domain/content/rhythm_patterns.dart';
 import '../../domain/lang.dart';
 import '../../domain/learning/measured_exercise.dart';
@@ -75,6 +76,7 @@ enum PackageTaskKind {
   rhythmDictation,
   mixed,
   sing,
+  meterChoice,
 }
 
 /// Task kinds a level check may never contain (D3; the unscored singing
@@ -83,6 +85,7 @@ const practiceOnlyKinds = {
   PackageTaskKind.melodicDictation,
   PackageTaskKind.rhythmDictation,
   PackageTaskKind.sing,
+  PackageTaskKind.meterChoice,
 };
 
 /// The singing line's level 1 exercise: hear one piano note and hold it
@@ -96,7 +99,7 @@ class PackageTask {
   final String exerciseId;
 
   PackageSkill get skill => switch (kind) {
-    PackageTaskKind.rhythm => PackageSkill.beat,
+    PackageTaskKind.rhythm || PackageTaskKind.meterChoice => PackageSkill.beat,
     PackageTaskKind.stepSize => PackageSkill.interval,
     PackageTaskKind.pitchPair ||
     PackageTaskKind.contour => PackageSkill.direction,
@@ -133,6 +136,7 @@ class PackageTask {
     ),
     PackageTaskKind.mixed => MixedMeasuredExercise(mixedLevel),
     PackageTaskKind.sing => UnscoredSingExercise(exerciseId),
+    PackageTaskKind.meterChoice => const MeterChoiceMeasuredExercise(),
   };
 
   StepSizeLevel get stepSizeLevel =>
@@ -1049,6 +1053,19 @@ LearningPackage _tonalCentre(int first) => LearningPackage(
           _rhy,
           'concept-three-four',
         ),
+        PackageStep.practice(
+          id: 'tonal-centre.l1.meter',
+          title: tr('Ölçüyü tanı: 2/4 veya 3/4', 'Hear the metre: 2/4 or 3/4'),
+          subtitle: tr(
+            'Tiz tıklar arasındaki vuruşları say. İsteğe bağlı, taslak.',
+            'Count beats between higher clicks. Optional draft.',
+          ),
+          task: const PackageTask(
+            PackageTaskKind.meterChoice,
+            MeterChoice.exerciseId,
+          ),
+          optional: true,
+        ),
         _singStep(
           'tonal-centre.l1',
           tr('Söyle: 1, 5, 3, 1', 'Sing: 1, 5, 3, 1'),
@@ -1573,6 +1590,15 @@ LearningPackage _progressionsModes(int first) => LearningPackage(
           _mel,
           'draft-dictation-7',
         ),
+        _conceptStep(
+          'progressions-modes.l3',
+          tr('Ritim: değişen ölçü', 'Rhythm: changing metre'),
+          tr(
+            '2/4 ile 3/4 arasında geçişi dinle. İsteğe bağlı.',
+            'Hear the switch between 2/4 and 3/4. Optional.',
+          ),
+          changingMeterConceptId,
+        ),
         _singStep(
           'progressions-modes.l3',
           tr('Söyle: çanak', 'Sing: the bowl'),
@@ -1628,10 +1654,13 @@ LearningPackage _mixedRehearsal(int first) => LearningPackage(
         // s2: recorded mixed chords, closed until approved.
         _step(
           'mixed-rehearsal.l1.s3',
-          tr('Usta ritim: on bir vuruş', 'Master rhythm: eleven beats'),
-          tr('Noktasız ve tek dinlemeyle.', 'No dots and a single listen.'),
+          tr('Usta ritim: on iki vuruş', 'Master rhythm: twelve beats'),
+          tr(
+            'Sus, noktalı ve senkop. Tek dinleme.',
+            'Rests, dotted rhythm and syncopation. One listen.',
+          ),
           _rhy,
-          'ladder-rhythm-master-11',
+          masterConcept12,
         ),
         _step(
           'mixed-rehearsal.l1.s4',
@@ -1665,7 +1694,7 @@ LearningPackage _mixedRehearsal(int first) => LearningPackage(
           ),
           [
             (_int, 'draft-interval-twelve-mixed', 'mixed-rehearsal.l1.s1'),
-            (_rhy, 'ladder-rhythm-master-11', 'mixed-rehearsal.l1.s3'),
+            (_rhy, masterConcept12, 'mixed-rehearsal.l1.s3'),
           ],
         ),
       ],
@@ -1702,10 +1731,13 @@ LearningPackage _mixedRehearsal(int first) => LearningPackage(
         // s3: recorded progressions, timed; closed until approved.
         _step(
           'mixed-rehearsal.l2.s4',
-          tr('Usta ritim: on üç vuruş', 'Master rhythm: thirteen beats'),
-          tr('Noktasız ve tek dinlemeyle.', 'No dots and a single listen.'),
+          tr('Usta ritim: on dört vuruş', 'Master rhythm: fourteen beats'),
+          tr(
+            'Uzun değer ve on altılıklar. Tek dinleme.',
+            'Long values and sixteenths. One listen.',
+          ),
           _rhy,
-          'ladder-rhythm-master-13',
+          masterConcept14,
         ),
         _singStep(
           'mixed-rehearsal.l2',
@@ -1765,11 +1797,11 @@ LearningPackage _mixedRehearsal(int first) => LearningPackage(
           'mixed-rehearsal.l3.s3',
           tr('Usta ritim: on altı vuruş', 'Master rhythm: sixteen beats'),
           tr(
-            'Merdivenin en uzun ritmi, tek dinlemeyle.',
-            'The longest rhythm of the ladder, one listen.',
+            'Üçleme ve senkop, tek dinleme.',
+            'Triplets and syncopation, one listen.',
           ),
           _rhy,
-          'ladder-rhythm-master-16',
+          masterConcept16,
         ),
         _step(
           'mixed-rehearsal.l3.s4',
@@ -1804,7 +1836,7 @@ LearningPackage _mixedRehearsal(int first) => LearningPackage(
           ),
           [
             (_mix, 'draft-mixed-timed', 'mixed-rehearsal.l3.s2'),
-            (_rhy, 'ladder-rhythm-master-16', 'mixed-rehearsal.l3.s3'),
+            (_rhy, masterConcept16, 'mixed-rehearsal.l3.s3'),
           ],
         ),
       ],

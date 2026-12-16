@@ -191,6 +191,43 @@ void main() {
     expect(controller.canAnalyze, isTrue);
     expect(controller.recording, isNotNull);
   });
+
+  for (final (label, rate, count, source) in [
+    ('origin', 8000, 8000, MeasurementSource.microphone),
+    ('sample rate', 16000, 8000, MeasurementSource.mock),
+    ('sample count', 8000, 4000, MeasurementSource.mock),
+  ]) {
+    test(
+      'rejects worker evidence with mismatched $label and allows retry',
+      () async {
+        await record();
+        final capture = controller.recording;
+        worker.gate = Completer()
+          ..complete(
+            RecordingPitchAnalyzer().analyze(
+              samples: List.filled(count, 0),
+              sampleRateHz: rate,
+              source: source,
+            ),
+          );
+        await controller.analyzeRecording();
+        expect(controller.diagnostics, isNull);
+        expect(controller.analysisError, AudioLabAnalysisError.unavailable);
+        expect(controller.recording, same(capture));
+        expect(controller.phase, AudioLabPhase.recorded);
+        expect(controller.canAnalyze, isTrue);
+
+        worker.gate = null;
+        await controller.analyzeRecording();
+        expect(controller.analysisError, isNull);
+        expect(
+          controller.diagnostics!.provenance.source,
+          MeasurementSource.mock,
+        );
+      },
+    );
+  }
+
   test(
     'route interruption discards analysis; late error is consumed',
     () async {

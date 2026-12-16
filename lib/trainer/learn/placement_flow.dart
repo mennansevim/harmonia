@@ -7,6 +7,7 @@ import '../domain/trainers.dart';
 import '../quiz/quiz.dart';
 import '../quiz/quiz_view.dart';
 import '../ui/kit.dart';
+import '../ui/maestro_hat.dart';
 import '../../domain/lang.dart';
 
 /// Placement test on one path (PLACE-01): the path's own gates, asked with
@@ -33,6 +34,8 @@ class _PlacementFlowState extends State<PlacementFlow> {
   LessonNode? _lastGate;
   bool _lastPassed = false;
   int _round = 0;
+  int _answered = 0;
+  int _correct = 0;
 
   QuizConfig _config(LessonNode gate) =>
       QuizConfig.forNode(gate, voice: TrainerScope.read(context).store.part);
@@ -48,6 +51,8 @@ class _PlacementFlowState extends State<PlacementFlow> {
       correct: correct,
       total: summary.total,
     );
+    _answered += summary.total;
+    _correct += correct;
     _run.record(passed);
     _lastGate = gate;
     _lastPassed = passed;
@@ -57,7 +62,6 @@ class _PlacementFlowState extends State<PlacementFlow> {
 
   void _stopHere() {
     _run.stop();
-    _save();
     setState(() => _phase = _Phase.done);
   }
 
@@ -279,18 +283,44 @@ class _PlacementFlowState extends State<PlacementFlow> {
     final store = TrainerScope.of(context).store;
     final next = store.nextNodeAfterIntro(widget.trainer);
     final placed = _run.placed;
+    final level = store.pathLevelOf(widget.trainer);
+    final skill = widget.trainer.shortTitle;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(tr('SONUÇ', 'RESULT'), style: TT.caps),
-        const SizedBox(height: 4),
-        Text(
-          placed == null
-              ? tr('En baştan başlıyoruz', 'Starting from the beginning')
-              : tr('${placed.title} geçildi', '${placed.title} passed'),
-          key: const Key('placement_result'),
-          style: TT.h1,
-        ),
+        if (_run.attempted == 0)
+          Text(
+            tr('Test tamamlanmadı', 'Test unfinished'),
+            key: const Key('placement_result'),
+            style: TT.h1,
+          )
+        else ...[
+          MaestroReveal(
+            verdictKey: const Key('placement_result'),
+            verdict: level == 0
+                ? tr(
+                    '$skill · İlk dersten başlayalım',
+                    '$skill · Start with the first lesson',
+                  )
+                : tr(
+                    '$skill · Yol seviyesi $level',
+                    '$skill · Path level $level',
+                  ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            tr(
+              'Tamamladığın turlarda $_answered soruda $_correct doğru.',
+              'You answered $_correct of $_answered correctly in completed rounds.',
+            ),
+            style: TT.body,
+          ),
+          if (placed != null)
+            Text(
+              tr('${placed.title} geçildi', '${placed.title} passed'),
+              style: TT.small,
+            ),
+        ],
         const SizedBox(height: 12),
         if (next != null)
           Text(
@@ -301,16 +331,20 @@ class _PlacementFlowState extends State<PlacementFlow> {
             key: const Key('placement_next'),
             style: TT.title,
           ),
-        const SizedBox(height: 8),
-        Text(
-          tr(
-            'Bu yaklaşık bir yerleştirme. Kolay gelirse ilerideki bir ara '
-                'durağı dene; zor gelirse önceki dersleri elle açabilirsin.',
-            'This is an approximate placement. If it feels easy, try a later '
-                'checkpoint; if it feels hard, open earlier lessons yourself.',
+        if (_run.attempted > 0) ...[
+          const SizedBox(height: 8),
+          Text(
+            tr(
+              'Bu yaklaşık bir yerleştirme. Kolay gelirse ilerideki bir ara '
+                  'durağı dene; zor gelirse önceki dersleri elle açabilirsin.',
+              'This is an approximate placement. If it feels easy, try a later '
+                  'checkpoint; if it feels hard, open earlier lessons yourself.',
+            ),
+            style: TT.small,
           ),
-          style: TT.small,
-        ),
+          const SizedBox(height: 12),
+          MaestroProfile(store: store),
+        ],
       ],
     );
   }

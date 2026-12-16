@@ -650,58 +650,61 @@ class LevelPicker extends StatelessWidget {
       orElse: () => choices.first,
     );
     final enabled = onSelected != null && choices.length > 1;
+    Future<void> pick() async {
+      final picked = await showModalBottomSheet<String>(
+        context: context,
+        builder: (sheet) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              ResoniaSpacing.lg,
+              0,
+              ResoniaSpacing.lg,
+              ResoniaSpacing.lg,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  tr('Seviye seç', 'Choose a level'),
+                  style: text.titleLarge,
+                ),
+                const SizedBox(height: ResoniaSpacing.md),
+                for (final c in choices) ...[
+                  AnswerOption(
+                    key: Key('${keyPrefix}_level_${c.id}'),
+                    title: c.title,
+                    subtitle: c.subtitle,
+                    state: c.id == selectedId
+                        ? OptionState.selected
+                        : OptionState.idle,
+                    onTap: () => Navigator.of(sheet).pop(c.id),
+                  ),
+                  const SizedBox(height: ResoniaSpacing.sm),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+      if (picked != null && picked != selectedId) {
+        onSelected!(picked);
+      }
+    }
+
     return Semantics(
       button: true,
       enabled: enabled,
       label: tr('Seviye: ${current.title}', 'Level: ${current.title}'),
       hint: enabled ? tr('Değiştirmek için dokun', 'Tap to change') : null,
       excludeSemantics: true,
+      // A screen reader activates the node itself: excludeSemantics drops
+      // the inner tap (dogfood 2026-12-07).
+      onTap: enabled ? pick : null,
       child: InkWell(
         key: Key('${keyPrefix}_level_picker'),
         borderRadius: BorderRadius.circular(999),
-        onTap: !enabled
-            ? null
-            : () async {
-                final picked = await showModalBottomSheet<String>(
-                  context: context,
-                  builder: (sheet) => SafeArea(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        ResoniaSpacing.lg,
-                        0,
-                        ResoniaSpacing.lg,
-                        ResoniaSpacing.lg,
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            tr('Seviye seç', 'Choose a level'),
-                            style: text.titleLarge,
-                          ),
-                          const SizedBox(height: ResoniaSpacing.md),
-                          for (final c in choices) ...[
-                            AnswerOption(
-                              key: Key('${keyPrefix}_level_${c.id}'),
-                              title: c.title,
-                              subtitle: c.subtitle,
-                              state: c.id == selectedId
-                                  ? OptionState.selected
-                                  : OptionState.idle,
-                              onTap: () => Navigator.of(sheet).pop(c.id),
-                            ),
-                            const SizedBox(height: ResoniaSpacing.sm),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-                if (picked != null && picked != selectedId) {
-                  onSelected!(picked);
-                }
-              },
+        onTap: enabled ? pick : null,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48),
           child: Padding(

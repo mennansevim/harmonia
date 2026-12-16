@@ -1,11 +1,35 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:resonia/domain/audio/audio_capture.dart';
 import 'package:resonia/trainer/app/scope.dart';
+import 'package:resonia/trainer/audio/synth.dart';
 import 'package:resonia/trainer/audio/trainer_audio.dart';
+import 'package:resonia/trainer/audio/ui_sounds.dart';
 import 'package:resonia/trainer/domain/music.dart';
 import 'package:resonia/trainer/prepare/warm_up_screen.dart';
 
 import 'trainer_app_test.dart' show memoryStore;
+
+class _GuidePlayer implements ReferenceClipPlayer {
+  Completer<void>? playing;
+  @override
+  Future<PlaybackHandle> playWav(List<int> wavBytes) async =>
+      PlaybackHandle((playing = Completer<void>()).future);
+  @override
+  Future<void> stop() async {
+    if (playing case final pending? when !pending.isCompleted) {
+      pending.complete();
+    }
+  }
+
+  @override
+  Future<void> close() => stop();
+}
+
+TrainerAudio _guideAudio(_GuidePlayer player) =>
+    TrainerAudio(player: player, ui: UiSounds.silent())..timbre = Timbre.sine;
 
 void main() {
   group('warm-up placement', () {
@@ -56,7 +80,7 @@ void main() {
   ) async {
     final store = memoryStore({'koroRange': '48-67'});
     await store.load();
-    final audio = TrainerAudio.silent();
+    final audio = _guideAudio(_GuidePlayer());
     await tester.pumpWidget(
       TrainerScope(
         store: store,
@@ -111,13 +135,15 @@ void main() {
   testWidgets('walks overview → each step → finish', (tester) async {
     final store = memoryStore({'koroRange': '48-67'});
     await store.load();
-    final audio = TrainerAudio.silent();
+    final player = _GuidePlayer();
+    final audio = _guideAudio(player);
+    var finished = 0;
     await tester.pumpWidget(
       TrainerScope(
         store: store,
         audio: audio,
         liveAudio: false,
-        child: const MaterialApp(home: WarmUpScreen()),
+        child: MaterialApp(home: WarmUpScreen(onFinished: () => finished++)),
       ),
     );
     await tester.pumpAndSettle();
@@ -127,8 +153,10 @@ void main() {
     await tester.tap(find.byKey(Key('warmup_play_${first.id}')));
     await tester.pump();
     expect(audio.playing.value, isTrue);
-    // Let the whole guide play: next becomes the main action.
-    await tester.pump(const Duration(seconds: 30));
+    // The animation finishing before the player is not completion.
+    await tester.pump(const Duration(seconds: 20));
+    expect(find.byKey(const Key('warmup_next')), findsNothing);
+    player.playing!.complete();
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('warmup_next')), findsOneWidget);
     await tester.tap(find.byKey(const Key('warmup_next')));
@@ -139,9 +167,116 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(find.byKey(const Key('warmup_finished')), findsOneWidget);
+    expect(find.text('Rehber çalındı'), findsOneWidget);
+    expect(
+      find.text('1/3 rehber kalıp sona ulaştı. Sesin ölçülmedi.'),
+      findsOneWidget,
+    );
+    expect(find.text('Sesin ısındı'), findsNothing);
+    // One guide played to the end: today's optional step counts once.
+    expect(finished, 1);
     await tester.tap(find.byKey(const Key('warmup_again')));
     await tester.pumpAndSettle();
     expect(find.text(warmUpPatterns.first.title), findsOneWidget);
+    // A second pass to the finish page does not count twice.
+    await tester.tap(find.byKey(const Key('warmup_next')));
+    await tester.pumpAndSettle();
+    for (var i = 1; i < warmUpPatterns.length; i++) {
+      await tester.tap(find.byKey(const Key('warmup_skip')));
+      await tester.pumpAndSettle();
+    }
+    expect(find.byKey(const Key('warmup_finished')), findsOneWidget);
+    expect(finished, 1);
+  });
+
+  testWidgets('interrupted guide stays uncredited until a manual replay ends', (
+    tester,
+  ) async {
+    final store = memoryStore({'koroRange': '48-67'});
+    await store.load();
+    final player = _GuidePlayer();
+    final audio = _guideAudio(player);
+    final interruptions = StreamController<void>();
+    var finished = 0;
+    await tester.pumpWidget(
+      TrainerScope(
+        store: store,
+        audio: audio,
+        liveAudio: false,
+        child: MaterialApp(
+          home: WarmUpScreen(
+            interruptions: interruptions.stream,
+            onFinished: () => finished++,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('warmup_start')));
+    await tester.pumpAndSettle();
+    final play = find.byKey(Key('warmup_play_${warmUpPatterns.first.id}'));
+    await tester.tap(play);
+    await tester.pump();
+    final cancelled = player.playing!;
+    interruptions.add(null);
+    await tester.pumpAndSettle();
+    expect(cancelled.isCompleted, isTrue);
+    expect(audio.playing.value, isFalse);
+    expect(player.playing, same(cancelled));
+    expect(find.byKey(const Key('warmup_next')), findsNothing);
+    expect(find.text('Ses tamamlanmadı. Yeniden dene.'), findsOneWidget);
+    expect(finished, 0);
+
+    await tester.tap(play);
+    await tester.pump();
+    expect(player.playing, isNot(same(cancelled)));
+    player.playing!.complete();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('warmup_next')));
+    await tester.pumpAndSettle();
+    for (var i = 1; i < warmUpPatterns.length; i++) {
+      await tester.tap(find.byKey(const Key('warmup_skip')));
+      await tester.pumpAndSettle();
+    }
+    expect(finished, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(interruptions.hasListener, isFalse);
+    unawaited(interruptions.close());
+  });
+
+  testWidgets('silent preview and skipping do not count as a warm-up', (
+    tester,
+  ) async {
+    final store = memoryStore({'koroRange': '48-67'});
+    await store.load();
+    var finished = 0;
+    await tester.pumpWidget(
+      TrainerScope(
+        store: store,
+        audio: TrainerAudio.silent(),
+        liveAudio: false,
+        child: MaterialApp(home: WarmUpScreen(onFinished: () => finished++)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('warmup_start')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(Key('warmup_play_${warmUpPatterns.first.id}')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('warmup_next')), findsNothing);
+    for (var i = 0; i < warmUpPatterns.length; i++) {
+      await tester.tap(find.byKey(const Key('warmup_skip')));
+      await tester.pumpAndSettle();
+    }
+    expect(find.byKey(const Key('warmup_finished')), findsOneWidget);
+    expect(finished, 0);
+    expect(find.text('Isınma atlandı'), findsOneWidget);
+    expect(
+      find.textContaining('Günlük ısınma adımı sayılmadı'),
+      findsOneWidget,
+    );
+    expect(find.text('Sesin ısındı'), findsNothing);
+    await tester.pump(const Duration(seconds: 30));
   });
 
   test('note index follows the guide timing', () {

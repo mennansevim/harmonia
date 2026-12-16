@@ -204,16 +204,19 @@ void main() {
     await tester.pumpWidget(app(store));
     await settle(tester);
     expect(TC.isDark, isTrue);
-    expect(find.byIcon(Ic.sun), findsOneWidget);
+    // HOME-DECK-01: the switch lives in Settings, not on Today.
+    expect(find.byKey(const Key('toggle_appearance')), findsNothing);
+    await tapKey(tester, 'open_settings');
     Color canvas() => Theme.of(
-      tester.element(find.byKey(const Key('toggle_appearance'))),
+      tester.element(find.byKey(const Key('settings_appearance'))),
     ).scaffoldBackgroundColor;
     expect(canvas(), TrainerPalette.dark.canvas);
 
-    await tapKey(tester, 'toggle_appearance');
+    await tapKey(tester, 'settings_appearance');
+    await tester.tap(find.text('Açık').last);
+    await settle(tester);
     expect(TC.isDark, isFalse);
     expect(store.darkMode, isFalse);
-    expect(find.byIcon(Ic.moon), findsOneWidget);
     expect(canvas(), TrainerPalette.light.canvas);
     await settle(tester);
     expect(saved.document?['darkMode'], isFalse);

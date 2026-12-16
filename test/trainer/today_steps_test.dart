@@ -62,7 +62,7 @@ void main() {
     await tester.pumpWidget(app(store));
     await settle(tester);
 
-    expect(find.text('Bugün 3 adım'), findsOneWidget);
+    expect(find.textContaining('3 adım, yaklaşık'), findsOneWidget);
     final path = trainerPaths[TrainerKind.pitch]!;
     final lesson = store.nextNode(TrainerKind.pitch)!;
     expect(lesson.kind, NodeKind.intro);
@@ -72,8 +72,20 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Ses aralığı testi'), findsOneWidget);
-    expect(find.text('Şimdi'), findsOneWidget);
-    expect(find.text('0/3 tamamlandı'), findsOneWidget);
+    // The open step is the deck's front card, with the start button.
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('route_breath')),
+        matching: find.byKey(const Key('today_begin')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.label == '3 adımdan 0 tamamlandı',
+      ),
+      findsOneWidget,
+    );
     expect(path.introSlides, isNotEmpty);
   });
 
@@ -135,7 +147,12 @@ void main() {
     await tester.pumpWidget(app(store));
     await settle(tester);
 
-    expect(find.text('1/3 tamamlandı'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.label == '3 adımdan 1 tamamlandı',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Derse başla'), findsOneWidget);
     await tapKey(tester, 'today_begin');
     expect(find.byType(LessonFlow), findsOneWidget);

@@ -9,8 +9,8 @@ import 'rhythm_patterns.dart';
 /// off-beat entry, the dotted quarter, 3/4, sixteenths, 6/8, syncopation,
 /// the aksak groupings and triplets. Each is a tap pattern: the echo scores
 /// onsets only, so a rest is a missing tap and a long value a long gap.
-/// Accents are not played or scored, so the metre is carried by the
-/// rhythm's own long–short grouping. Developer drafts, NOT educator-approved.
+/// The scored reference is not accented. An optional teaching prefix is
+/// separate from the rhythm and never scored. Drafts, NOT educator-approved.
 RhythmPattern _concept(
   String id,
   String title,
@@ -21,6 +21,7 @@ RhythmPattern _concept(
   int meter = 4,
   int unit = 4,
   bool showsBeats = true,
+  int maxReferencePlays = 3,
 }) => RhythmPattern(
   title: title,
   description: description,
@@ -40,7 +41,7 @@ RhythmPattern _concept(
       tempoBpm: bpm,
       meterNumerator: meter,
       meterDenominator: unit,
-      maxReferencePlays: 3,
+      maxReferencePlays: maxReferencePlays,
     ),
   ),
 );
@@ -48,6 +49,32 @@ RhythmPattern _concept(
 /// Eighth notes per minute for the 6/8 and aksak patterns: their onsets
 /// are counted in eighths, one tap at the start of each group.
 const conceptEighthBpm = 220.0;
+
+/// Opening bar only. The 7/8 preview starts 2+2+3; its later variation
+/// remains part of the reference rhythm, not the count-in.
+const aksakPreviewGroups = <String, List<int>>{
+  'concept-aksak-5-8': [2, 3],
+  'concept-aksak-7-8': [2, 2, 3],
+  'concept-aksak-9-8': [2, 2, 2, 3],
+};
+
+const changingMeterConceptId = 'concept-changing-two-three';
+const changingMeterBars = [2, 3, 2, 3];
+const masterConcept12 = 'concept-master-mixed-12';
+const masterConcept14 = 'concept-master-mixed-14';
+const masterConcept16 = 'concept-master-mixed-16';
+const masterConceptIds = {masterConcept12, masterConcept14, masterConcept16};
+
+/// Quarter-note indices where a new bar starts; the final boundary is silent.
+Set<int> get changingMeterAccents {
+  final starts = <int>{};
+  var onset = 0;
+  for (final bar in changingMeterBars) {
+    starts.add(onset);
+    onset += bar;
+  }
+  return starts;
+}
 
 final _conceptsByLang = <String, List<RhythmPattern>>{};
 
@@ -226,4 +253,65 @@ List<RhythmPattern> _buildConcepts() => List.unmodifiable([
     bpm: 72,
     showsBeats: false,
   ),
+  _concept(
+    changingMeterConceptId,
+    tr('Değişen ölçü · 2/4 → 3/4', 'Changing metre · 2/4 → 3/4'),
+    tr(
+      'Tiz tık yeni ölçüyü başlatır: iki, üç, iki, üç. Her tıka '
+          'dokun; vurgunun gücü puanlanmaz.',
+      'Each higher click starts a new bar: two, three, two, three. '
+          'Tap every click; accent strength is not scored.',
+    ),
+    List.generate(
+      changingMeterBars.reduce((a, b) => a + b),
+      (i) => i.toDouble(),
+    ),
+    difficulty: 14,
+    // The protocol's denominator sets the quarter-note timing unit;
+    // the per-bar sequence above, not this leading numerator, defines metre.
+    meter: 2,
+    showsBeats: false,
+  ),
+  _master(
+    masterConcept12,
+    15,
+    tr('Sus, noktalı ve senkop.', 'Rests, dotted rhythm and syncopation.'),
+    [0, 0.5, 2, 3, 3.5, 4, 5.5, 6, 6.5, 7.5, 8.25, 9],
+  ),
+  _master(
+    masterConcept14,
+    16,
+    tr(
+      'Uzun değer, on altılık ve vuruş arası giriş.',
+      'Long values, sixteenths and off-beat entries.',
+    ),
+    [0, 2, 2.5, 2.75, 3, 3.5, 4, 4.25, 4.5, 5, 5.5, 6.5, 7, 8],
+  ),
+  _master(
+    masterConcept16,
+    17,
+    tr(
+      'Üçleme, sus, noktalı ve senkop.',
+      'Triplets, rests, dotted rhythm and syncopation.',
+    ),
+    [0, 1, 4 / 3, 5 / 3, 2, 3.5, 4, 4.5, 5, 6, 19 / 3, 20 / 3, 7, 7.5, 9, 10],
+  ),
 ]);
+
+RhythmPattern _master(
+  String id,
+  int level,
+  String description,
+  List<double> onsets,
+) => _concept(
+  id,
+  tr(
+    'Usta ritim · ${onsets.length} vuruş',
+    'Master rhythm · ${onsets.length} beats',
+  ),
+  description,
+  onsets,
+  difficulty: level,
+  showsBeats: false,
+  maxReferencePlays: 1,
+);

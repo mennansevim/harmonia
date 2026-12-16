@@ -371,6 +371,9 @@ class _ViewTab extends StatelessWidget {
     button: true,
     selected: selected,
     excludeSemantics: true,
+    // A screen reader activates the node itself: excludeSemantics drops
+    // the inner tap (dogfood 2026-12-07).
+    onTap: onTap,
     label: label,
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,

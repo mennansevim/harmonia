@@ -7,6 +7,10 @@ import '../domain/audio/capture_quality.dart';
 import '../domain/audio/pitch_deviation.dart';
 import '../domain/audio/recording_pitch_analyzer.dart';
 
+class _CaptureRouteChanged implements Exception {
+  const _CaptureRouteChanged();
+}
+
 enum SingleToneSessionPhase {
   idle,
   calibrating,
@@ -67,6 +71,7 @@ class SingleToneSessionController extends ChangeNotifier {
     this.responseDelay = const Duration(milliseconds: 500),
     this.responseWindow = const Duration(seconds: 4),
     this.calibrationDuration = const Duration(seconds: 2),
+    this.referenceDeadline = const Duration(seconds: 15),
     DateTime Function()? clock,
     this.calibration,
   }) : _now = clock ?? DateTime.now {
@@ -76,14 +81,17 @@ class SingleToneSessionController extends ChangeNotifier {
     if (responseWindow <= Duration.zero ||
         responseWindow > const Duration(seconds: 10) ||
         responseDelay.isNegative ||
-        calibrationDuration < const Duration(milliseconds: 1)) {
+        calibrationDuration < const Duration(milliseconds: 1) ||
+        referenceDeadline <= Duration.zero) {
       throw ArgumentError('Invalid session timing');
     }
     if (backend is! AudioRecordingReader) {
       throw ArgumentError('Session backend must expose its recording PCM');
     }
     _interruptions = backend.interruptions.listen(
-      (_) => _interrupt(),
+      (event) => _interrupt(
+        invalidateCalibration: event == AudioLabInterruption.routeChanged,
+      ),
       onError: (Object _) => _interrupt(),
     );
   }
@@ -94,6 +102,7 @@ class SingleToneSessionController extends ChangeNotifier {
   final Duration responseDelay;
   final Duration responseWindow;
   final Duration calibrationDuration;
+  final Duration referenceDeadline;
   final DateTime Function() _now;
   late final StreamSubscription<AudioLabInterruption> _interruptions;
 
@@ -134,10 +143,19 @@ class SingleToneSessionController extends ChangeNotifier {
     if (_current(epoch)) await backend.startCapture();
   });
 
-  Future<CapturedAudioSamples?> _finishCapture(int epoch) => _media(() async {
+  Future<CapturedAudioSamples?> _finishCapture(
+    int epoch,
+    AudioRouteSnapshot startRoute,
+  ) => _media(() async {
     if (!_current(epoch)) return null;
     final wav = await backend.stopCapture();
     if (!_current(epoch)) return null;
+    final endRoute = await _route();
+    if (!_current(epoch)) return null;
+    if (endRoute.signature != startRoute.signature) {
+      await backend.discardCapture();
+      throw const _CaptureRouteChanged();
+    }
     final pcm = await (backend as AudioRecordingReader).readRecording();
     if (!_current(epoch)) return null;
     await backend.discardCapture();
@@ -228,7 +246,7 @@ class SingleToneSessionController extends ChangeNotifier {
       if (epoch != _epoch || _closed) return;
       await _sleep(calibrationDuration);
       if (epoch != _epoch || _closed) return;
-      final pcm = await _finishCapture(epoch);
+      final pcm = await _finishCapture(epoch, route);
       if (pcm == null || !_current(epoch)) return;
       calibration = NoiseFloorCalibrator.measure(
         samples: pcm.samples,
@@ -237,6 +255,8 @@ class SingleToneSessionController extends ChangeNotifier {
         measuredAt: _now(),
       );
       _set(SingleToneSessionPhase.idle);
+    } on _CaptureRouteChanged {
+      _rejectRouteChange(epoch);
     } catch (_) {
       if (!_current(epoch)) return;
       await _safeCleanup();
@@ -280,11 +300,26 @@ class SingleToneSessionController extends ChangeNotifier {
         () async => _current(epoch) ? await backend.playReference() : null,
       );
       if (handle == null || !_current(epoch)) return;
-      // Cancel/interrupt wakes this wait even if the player never completes.
-      final wake = _wake = Completer<void>();
+      // Use the same cancellable timer as the response window, so an
+      // interruption releases the wait without leaving a deadline running.
+      final deadline = _sleep(referenceDeadline);
+      final playback = Future.any<bool>([
+        handle.completed.then((_) => true),
+        deadline.then((_) => false),
+      ]);
       _set(SingleToneSessionPhase.referencePlaying);
-      await Future.any([handle.completed, wake.future]);
-      if (epoch != _epoch || _closed) return;
+      final bool completed;
+      try {
+        completed = await playback;
+      } finally {
+        if (_current(epoch)) _wakeUp();
+      }
+      if (!_current(epoch)) return;
+      if (!completed) {
+        await _safeCleanup();
+        _finish(epoch, _retry(SessionRetryReason.interrupted, decision));
+        return;
+      }
       final delay = _sleep(responseDelay);
       _set(SingleToneSessionPhase.waiting);
       await delay;
@@ -296,7 +331,7 @@ class SingleToneSessionController extends ChangeNotifier {
       await window;
       if (epoch != _epoch || _closed) return;
       _set(SingleToneSessionPhase.assessing);
-      final pcm = await _finishCapture(epoch);
+      final pcm = await _finishCapture(epoch, route);
       if (pcm == null || !_current(epoch)) return;
       final quality = CaptureQualityAssessor.assess(
         samples: pcm.samples,
@@ -314,11 +349,22 @@ class SingleToneSessionController extends ChangeNotifier {
       }
       _set(SingleToneSessionPhase.analyzing);
       await _analyze(epoch, pcm, quality, decision);
+    } on _CaptureRouteChanged {
+      _rejectRouteChange(epoch);
     } catch (_) {
       if (!_current(epoch)) return;
       await _safeCleanup();
       _finish(epoch, _retry(SessionRetryReason.captureFailed, decision));
     }
+  }
+
+  void _rejectRouteChange(int epoch) {
+    if (!_current(epoch)) return;
+    calibration = null;
+    _finish(
+      epoch,
+      _retry(SessionRetryReason.interrupted, RouteDecision.unverified),
+    );
   }
 
   Future<void> _analyze(
@@ -336,6 +382,16 @@ class SingleToneSessionController extends ChangeNotifier {
         sampleRateHz: pcm.sampleRateHz,
         source: pcm.source,
       );
+      if (!_current(epoch)) return;
+      if (evidence.provenance.source != pcm.source ||
+          evidence.sampleRateHz != pcm.sampleRateHz ||
+          evidence.sampleCount != pcm.samples.length) {
+        _finish(
+          epoch,
+          _retry(SessionRetryReason.analysisFailed, decision, quality: quality),
+        );
+        return;
+      }
       final hz = evidence.representativeFrequencyHz;
       _finish(
         epoch,
@@ -372,8 +428,10 @@ class SingleToneSessionController extends ChangeNotifier {
     }
   }
 
-  void _interrupt() {
+  void _interrupt({bool invalidateCalibration = false}) {
     if (_closed) return;
+    final invalidated = invalidateCalibration && calibration != null;
+    if (invalidated) calibration = null;
     final active = const {
       SingleToneSessionPhase.calibrating,
       SingleToneSessionPhase.preparing,
@@ -383,7 +441,10 @@ class SingleToneSessionController extends ChangeNotifier {
       SingleToneSessionPhase.assessing,
       SingleToneSessionPhase.analyzing,
     }.contains(phase);
-    if (!active) return;
+    if (!active) {
+      if (invalidated) notifyListeners();
+      return;
+    }
     final epoch = ++_epoch;
     _cancelAnalysis();
     _wakeUp();

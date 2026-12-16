@@ -165,6 +165,8 @@ void main() {
     await c.listen();
     expect(c.phase, RhythmImitationPhase.idle);
     expect(c.playbackFailed, isTrue);
+    expect(c.referencePlays, 0);
+    expect(c.canListen, isTrue);
   });
 
   test('pattern change only before tapping and resets evidence', () async {

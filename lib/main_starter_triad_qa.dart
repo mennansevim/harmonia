@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:math';
 
+import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
@@ -19,10 +20,24 @@ void main() {
   runApp(
     MaterialApp(
       home: kDebugMode && requested
-          ? StarterTriadQaLauncher(openSession: _openPrivateSession)
+          ? StarterTriadQaLauncher(
+              openSession: _openPrivateSession,
+              watchInterruptions: _watchPrivateAudio,
+            )
           : const Scaffold(body: Center(child: Text('Private QA disabled.'))),
     ),
   );
+}
+
+Future<List<Stream<void>>> _watchPrivateAudio() async {
+  final audio = await AudioSession.instance;
+  return [
+    audio.interruptionEventStream
+        .where((event) => event.begin)
+        .map<void>((_) {}),
+    audio.becomingNoisyEventStream,
+    audio.devicesChangedEventStream.map<void>((_) {}),
+  ];
 }
 
 Future<StarterTriadPracticeSession> _openPrivateSession(
@@ -40,15 +55,20 @@ Future<StarterTriadPracticeSession> _openPrivateSession(
   );
   return StarterTriadPracticeSession(
     practice: practice,
-    player: JustAudioClipPlayer(),
+    player: JustAudioClipPlayer(requireNaturalCompletion: true),
   );
 }
 
 class StarterTriadQaLauncher extends StatefulWidget {
-  const StarterTriadQaLauncher({super.key, required this.openSession});
+  const StarterTriadQaLauncher({
+    super.key,
+    required this.openSession,
+    this.watchInterruptions,
+  });
 
   final Future<StarterTriadPracticeSession> Function(StarterTriadLevel level)
   openSession;
+  final Future<List<Stream<void>>> Function()? watchInterruptions;
 
   @override
   State<StarterTriadQaLauncher> createState() => _StarterTriadQaLauncherState();
@@ -70,7 +90,10 @@ class _StarterTriadQaLauncherState extends State<StarterTriadQaLauncher> {
       if (!mounted) return;
       await Navigator.of(context).push<void>(
         MaterialPageRoute(
-          builder: (_) => StarterTriadQaScreen(session: opened),
+          builder: (_) => StarterTriadQaScreen(
+            session: opened,
+            watchInterruptions: widget.watchInterruptions,
+          ),
         ),
       );
       await opened.close();

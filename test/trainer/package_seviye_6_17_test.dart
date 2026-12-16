@@ -11,6 +11,40 @@ import '../support/fake_clip_player.dart';
 void main() {
   setUp(() => Lang.en = false);
 
+  testWidgets('leaving a playing package question closes its player', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 2400);
+    addTearDown(tester.view.reset);
+    final player = FakeClipPlayer();
+    final history = InMemoryResultHistory();
+    packagePlayerOverride = () => player;
+    addTearDown(() => packagePlayerOverride = null);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: packageExercise(
+          const PackageTask(
+            PackageTaskKind.meterChoice,
+            'draft-meter-choice-2-4-3-4',
+          ),
+          title: 'Ölçüyü tanı',
+          history: history,
+        ),
+      ),
+    );
+    final play = find.byKey(const Key('listen_play'));
+    await tester.ensureVisible(play);
+    await tester.tap(play);
+    await tester.pump();
+    expect(player.calls, ['play']);
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(player.calls, ['play', 'close']);
+    player.end.complete();
+    await tester.pumpAndSettle();
+    expect(await history.load(), isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
   test('one ladder: levels 1 to 17, the programme is complete', () {
     expect(
       [for (final l in programmeLevels) l.number],
@@ -43,9 +77,17 @@ void main() {
     }
   });
 
-  test('Seviye 6+: four or fewer steps, one check of two parts', () {
+  test('Seviye 6+: bounded practice plus optional metre, two check parts', () {
     for (final l in programmeLevels.where((l) => l.number >= 6)) {
-      expect(l.practice.length, inInclusiveRange(3, 4), reason: l.id);
+      final meter = l.practice.where(
+        (s) => s.task?.kind == PackageTaskKind.meterChoice,
+      );
+      expect(meter, hasLength(l.number == 6 ? 1 : 0));
+      expect(
+        l.practice.length - meter.length,
+        inInclusiveRange(3, 4),
+        reason: l.id,
+      );
       expect(l.check.parts, hasLength(2));
       for (final part in l.check.parts) {
         expect(
@@ -129,12 +171,16 @@ void main() {
       PackageTaskKind.rhythmDictation,
       PackageTaskKind.rhythm,
       PackageTaskKind.mixed,
+      PackageTaskKind.meterChoice,
     };
     for (final l in programmeLevels.where((l) => l.number >= 6)) {
       for (final s in l.practice) {
         expect(playable, contains(s.task!.kind));
-        // Only the rhythm-concept steps added on 2026-12-09 are optional.
-        expect(s.optional, s.id.endsWith('.rhythm'), reason: s.id);
+        expect(
+          s.optional,
+          s.id.endsWith('.rhythm') || s.id.endsWith('.meter'),
+          reason: s.id,
+        );
       }
     }
   });
@@ -147,6 +193,12 @@ void main() {
     ('draft-scale-nine', PackageTaskKind.scaleChoice, 9, 'Hangi dizi'),
     ('draft-degree-timed', PackageTaskKind.scaleDegree, 10, 'derecesi'),
     ('draft-scale-timed', PackageTaskKind.scaleChoice, 9, 'Hangi dizi'),
+    (
+      'draft-meter-choice-2-4-3-4',
+      PackageTaskKind.meterChoice,
+      2,
+      'Tiz tıklar',
+    ),
   ]) {
     testWidgets('$exerciseId opens with $options answers', (tester) async {
       tester.view.physicalSize = const Size(390 * 3, 844 * 3);
@@ -177,7 +229,7 @@ void main() {
     final l16 = programmeLevels[15], l17 = programmeLevels[16];
     expect(
       [for (final s in l16.practice) s.task!.exerciseId],
-      ['draft-degree-timed', 'draft-scale-timed', 'ladder-rhythm-master-13'],
+      ['draft-degree-timed', 'draft-scale-timed', 'concept-master-mixed-14'],
     );
     expect(l16.practice[0].task!.scaleDegreeLevel.secondsPerItem, 15);
     expect(l16.practice[1].task!.scaleChoiceLevel.secondsPerItem, 15);
@@ -186,7 +238,7 @@ void main() {
       [
         'draft-mixed',
         'draft-mixed-timed',
-        'ladder-rhythm-master-16',
+        'concept-master-mixed-16',
         'draft-dictation-7-two-listens',
       ],
     );
@@ -194,7 +246,7 @@ void main() {
     expect(l17.practice[1].task!.mixedLevel.secondsPerItem, 15);
     expect(
       [for (final p in l17.check.parts) p.task.exerciseId],
-      ['draft-mixed-timed', 'ladder-rhythm-master-16'],
+      ['draft-mixed-timed', 'concept-master-mixed-16'],
     );
   });
 }

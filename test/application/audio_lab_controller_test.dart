@@ -102,6 +102,57 @@ void main() {
     await flush();
     expect(controller.phase, AudioLabPhase.recording);
   });
+  test('missing reference completion stops playback and lets user retry', () {
+    fakeAsync((time) {
+      final audio = FakeAudioLabBackend();
+      final lab = AudioLabController(audio);
+      unawaited(lab.playReference());
+      time.flushMicrotasks();
+      final stale = audio.playbackEnd;
+      time.elapse(const Duration(seconds: 14));
+      expect(lab.phase, AudioLabPhase.referencePlaying);
+      time.elapse(const Duration(seconds: 1));
+      expect(lab.error, AudioLabError.playbackTimedOut);
+      expect(audio.calls, ['reference', 'stopPlayback']);
+
+      audio.playbackEnd = Completer();
+      unawaited(lab.playReference());
+      time.flushMicrotasks();
+      stale.completeError(StateError('old playback failed'));
+      time.flushMicrotasks();
+      expect(lab.phase, AudioLabPhase.referencePlaying);
+      audio.playbackEnd.complete();
+      time.flushMicrotasks();
+      expect(lab.phase, AudioLabPhase.idle);
+      time.elapse(const Duration(seconds: 15));
+      expect(audio.calls, ['reference', 'stopPlayback', 'reference']);
+      lab.dispose();
+      time.flushMicrotasks();
+    });
+  });
+
+  test('replay timeout preserves the saved clip', () {
+    fakeAsync((time) {
+      final audio = FakeAudioLabBackend();
+      final lab = AudioLabController(audio);
+      unawaited(lab.startRecording());
+      time.flushMicrotasks();
+      unawaited(lab.stopRecording());
+      time.flushMicrotasks();
+      final clip = lab.recording;
+      expect(clip, isNotNull);
+      unawaited(lab.playRecording());
+      time.flushMicrotasks();
+      audio.calls.clear();
+
+      time.elapse(const Duration(seconds: 15));
+      expect(lab.error, AudioLabError.playbackTimedOut);
+      expect(lab.recording, same(clip));
+      expect(audio.calls, ['stopPlayback']);
+      lab.dispose();
+      time.flushMicrotasks();
+    });
+  });
   test('cancel while loading consumes even late playback errors', () async {
     backend.playbackGate = Completer();
     final playing = controller.playReference();

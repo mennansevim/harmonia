@@ -14,6 +14,7 @@ import '../home/today_steps.dart';
 import '../quiz/listen_disc.dart';
 import '../ranking/rank_result_card.dart';
 import '../ui/kit.dart';
+import '../ui/shrink_or_scroll.dart';
 import 'contour_glyph.dart';
 
 /// One answer button: its words and icon. A melody answer also carries its
@@ -40,6 +41,7 @@ class ListenChoiceScreen extends StatefulWidget {
     required this.options,
     required this.newRound,
     required this.player,
+    this.ownsPlayer = false,
     required this.isClean,
     required this.criterion,
     this.history,
@@ -72,6 +74,9 @@ class ListenChoiceScreen extends StatefulWidget {
   final List<ListenOption> options;
   final ListenChoiceRound Function(Random rng) newRound;
   final ReferenceClipPlayer player;
+
+  /// A screen-owned player is closed on exit; borrowed players are only stopped.
+  final bool ownsPlayer;
   final ResultHistoryRepository? history;
 
   /// The exercise's existing "clean round" rule, shown on the result.
@@ -95,6 +100,7 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
     with WidgetsBindingObserver {
   late final ListenChoiceController c = ListenChoiceController(
     player: widget.player,
+    ownsPlayer: widget.ownsPlayer,
     newRound: widget.newRound,
     history: widget.history,
     random: widget.random,
@@ -122,11 +128,13 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     c.addListener(_syncPlaying);
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != null) didChangeAppLifecycleState(state);
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused) unawaited(widget.player.stop());
+    c.setAudioActive(state == AppLifecycleState.resumed);
   }
 
   @override
@@ -164,12 +172,34 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
                       )
                     // The question fills the screen like a lesson question:
                     // prompt on top, the listen disc in the middle, the
-                    // answers in the thumb zone (DESIGN-21 language).
-                    : FitOrScroll(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
-                          child: _question(context),
-                        ),
+                    // answers in the thumb zone (DESIGN-21 language). The
+                    // disc shrinks before anything scrolls; "Sonraki" sits
+                    // in a bar outside the scroll, so it is always on screen.
+                    : Column(
+                        children: [
+                          Expanded(
+                            // A Builder: [_minMiddle] measures text with
+                            // the style in effect under the Scaffold.
+                            child: Builder(
+                              builder: (context) => ShrinkOrScroll(
+                                padding: const EdgeInsets.fromLTRB(
+                                  20,
+                                  4,
+                                  20,
+                                  8,
+                                ),
+                                minMiddle: _minMiddle(context),
+                                header: _header(),
+                                middle: _middle(),
+                                footer: _footer(),
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+                            child: _actions(),
+                          ),
+                        ],
                       ),
               ),
             ],
@@ -233,12 +263,22 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
   List<ListenOption> get _options =>
       widget.optionsFor?.call(c.index) ?? widget.options;
 
-  String _longestLabel() => _options
-      .map((o) => o.label)
-      .reduce((a, b) => b.length > a.length ? b : a);
+  /// Every line the status can show for this item.
+  Iterable<String> _feedbackLines() => {
+    tr('Doğru!', 'Right!'),
+    for (final o in _options) ...[
+      tr('Doğrusu: ${o.label}', 'The answer: ${o.label}'),
+      if (c.round.answerTime != null)
+        tr(
+          'Süre doldu. Doğrusu: ${o.label}',
+          "Time's up. The answer: ${o.label}",
+        ),
+    ],
+  };
 
-  Widget _question(BuildContext context) {
-    final feedback = c.phase == ListenChoicePhase.feedback;
+  bool get _feedback => c.phase == ListenChoicePhase.feedback;
+
+  Widget _header() {
     final showExamples =
         widget.examples.isNotEmpty && c.index == 0 && c.answers[0] == null;
     return Column(
@@ -258,35 +298,38 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
         ),
         const SizedBox(height: 8),
         // The status line changes size between states ("Dinle…" in small
-        // type, "Doğrusu: …" in title type, maybe two lines). An invisible
-        // copy of the longest feedback line reserves its room for the whole
-        // round, so the disc and answers never shift when it changes.
-        Stack(
-          alignment: Alignment.topCenter,
-          children: [
-            ExcludeSemantics(
-              child: Visibility(
-                visible: false,
-                maintainSize: true,
-                maintainAnimation: true,
-                maintainState: true,
-                child: Text(
-                  tr(
-                    'Doğrusu: ${_longestLabel()}',
-                    'The answer: ${_longestLabel()}',
+        // type, "Doğrusu: …" in title type, maybe two lines). Invisible
+        // copies of every feedback line it can show reserve the tallest one's
+        // room, so the disc and answers never shift when it changes (the
+        // longest by letters is not always the tallest: layout audit
+        // 2026-12-07). Bare RichText, so finders meet the real line only.
+        // A Builder: the copies must take the text style in effect here,
+        // under the Scaffold, as the real line does.
+        Builder(
+          builder: (context) => Stack(
+            alignment: Alignment.topCenter,
+            children: [
+              for (final line in _feedbackLines())
+                HeldRoom(
+                  visible: false,
+                  child: RichText(
+                    textAlign: TextAlign.center,
+                    textScaler: MediaQuery.textScalerOf(context),
+                    text: TextSpan(
+                      text: line,
+                      style: DefaultTextStyle.of(context).style.merge(TT.title),
+                    ),
                   ),
-                  textAlign: TextAlign.center,
-                  style: TT.title,
                 ),
-              ),
-            ),
-            _status(),
-          ],
+              _status(),
+            ],
+          ),
         ),
         // Examples sit up here, away from the answers they resemble
-        // (usability review 2026-12-06). Their room is kept for the whole
-        // round, so the disc does not move when they go.
-        if (widget.examples.isNotEmpty) ...[
+        // (usability review 2026-12-06). Their room is kept through the
+        // first item, so nothing moves when the answer hides them; from the
+        // second item on the disc gets that room back.
+        if (widget.examples.isNotEmpty && c.index == 0) ...[
           const SizedBox(height: 12),
           Visibility(
             visible: showExamples,
@@ -300,44 +343,159 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
             ),
           ),
         ],
-        const Spacer(),
-        const SizedBox(height: 16),
-        Center(
-          child: ListenDisc(
-            key: const Key('listen_play'),
-            color: TC.primary,
-            playing: _playing,
-            playLength: () => c.lastSoundLength,
-            celebrate: feedback && c.lastCorrect,
-            // After answering the item can be heard again (not counted):
-            // the moment the answer makes sense.
-            onTap: feedback
-                ? (c.extraPlaying ? null : c.replayAfterAnswer)
-                : (c.canPlay ? c.play : null),
+      ],
+    );
+  }
+
+  static String get _volumeHint => tr(
+    'Sesin açık olsun · dinleyince cevaplar açılır',
+    'Turn the sound up · the answers open once you listen',
+  );
+  static String get _lockedHint => tr(
+    'Soruyu dinleyince cevaplar açılır',
+    'The answers open once you have listened',
+  );
+  static String get _againHint => tr(
+    'Diske dokun, bir daha dinle (sayılmaz)',
+    'Tap the disc to hear it again (not counted)',
+  );
+
+  /// The smallest disc; below it the page scrolls instead.
+  static const _minDisc = 64.0;
+
+  /// The slot under the disc at its natural size (the text never scales
+  /// down), measured at [width] with the learner's text size.
+  double _slotHeight(BuildContext context, double width) {
+    double lines(String text) => (TextPainter(
+      text: TextSpan(
+        text: text,
+        style: DefaultTextStyle.of(context).style.merge(TT.small),
+      ),
+      textAlign: TextAlign.center,
+      textScaler: MediaQuery.textScalerOf(context),
+      textDirection: Directionality.of(context),
+    )..layout(maxWidth: width)).height;
+    return [
+      lines(_volumeHint),
+      lines(_lockedHint),
+      _Shape.height + 4 + lines(_againHint),
+    ].reduce(max);
+  }
+
+  /// The disc's caption under it ("Tekrar dinle" beside its icon), at
+  /// [width] with the learner's text size, and the gap above it.
+  double _captionHeight(BuildContext context, double width) {
+    final text = TextPainter(
+      text: TextSpan(
+        text: tr('Tekrar dinle', 'Listen again'),
+        style: DefaultTextStyle.of(
+          context,
+        ).style.merge(TT.small.copyWith(fontWeight: FontWeight.w700)),
+      ),
+      textAlign: TextAlign.center,
+      textScaler: MediaQuery.textScalerOf(context),
+      textDirection: Directionality.of(context),
+    )..layout(maxWidth: max(0, width - 21));
+    return 12 + max(15.0, text.height) + 2;
+  }
+
+  /// What the middle needs at least: the smallest disc, its caption and
+  /// the slot, each at full text size.
+  double _minMiddle(BuildContext context) =>
+      24 +
+      _minDisc +
+      _captionHeight(context, MediaQuery.sizeOf(context).width - 40) +
+      12 +
+      _slotHeight(context, MediaQuery.sizeOf(context).width - 40);
+
+  /// The disc and, under it, one slot: before the answer it says why the
+  /// answers are closed, after it the item's shape. The slot's room is held
+  /// throughout, so nothing moves when either changes. Only the disc
+  /// shrinks into the room the page leaves; the words keep their size.
+  Widget _middle() {
+    final feedback = _feedback;
+    final locked = !feedback && !c.canAnswer;
+    final firstSound = c.index == 0 && c.plays[0] == 0;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final slot = _slotHeight(context, box.maxWidth);
+        final caption = _captionHeight(context, box.maxWidth);
+        final disc = (box.maxHeight - 24 - caption - 12 - slot).clamp(
+          _minDisc,
+          164.0,
+        );
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              ListenDisc(
+                key: const Key('listen_play'),
+                color: TC.primary,
+                discSize: disc,
+                playing: _playing,
+                playLength: () => c.lastSoundLength,
+                celebrate: feedback && c.lastCorrect,
+                // After answering the item can be heard again (not
+                // counted): the moment the answer makes sense.
+                onTap: feedback
+                    ? (c.extraPlaying ? null : c.replayAfterAnswer)
+                    : (c.canPlay ? c.play : null),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: slot,
+                child: Stack(
+                  alignment: Alignment.topCenter,
+                  children: [
+                    // Before the very first sound: a muted phone is the
+                    // most common reason a listening task "does not work".
+                    if (locked)
+                      Text(
+                        firstSound ? _volumeHint : _lockedHint,
+                        key: Key(
+                          firstSound
+                              ? 'listen_volume_hint'
+                              : 'listen_answers_locked',
+                        ),
+                        textAlign: TextAlign.center,
+                        style: TT.small,
+                      ),
+                    if (feedback)
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // The item's shape, drawn: what the ear just
+                          // heard, seen.
+                          _Shape(
+                            key: const Key('listen_shape'),
+                            notes: c.round.notesOf(c.index),
+                            color: c.lastCorrect ? TC.green : TC.coralDeep,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            _againHint,
+                            key: const Key('listen_again_hint'),
+                            textAlign: TextAlign.center,
+                            style: TT.small,
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ),
-        const SizedBox(height: 12),
-        if (feedback) ...[
-          // The item's shape, drawn: what the ear just heard, seen.
-          Center(
-            child: _Shape(
-              key: const Key('listen_shape'),
-              notes: c.round.notesOf(c.index),
-              color: c.lastCorrect ? TC.green : TC.coralDeep,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            tr(
-              'Diske dokun, bir daha dinle (sayılmaz)',
-              'Tap the disc to hear it again (not counted)',
-            ),
-            textAlign: TextAlign.center,
-            style: TT.small,
-          ),
-        ],
-        const Spacer(),
-        const SizedBox(height: 16),
+        );
+      },
+    );
+  }
+
+  Widget _footer() {
+    final feedback = _feedback;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         if (c.round.answerTime != null) ...[
           _AnswerClock(
             key: ValueKey(c.deadline),
@@ -346,38 +504,6 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
           ),
           const SizedBox(height: 8),
         ],
-        // Closed answers say why, instead of ignoring the tap. The line's
-        // room is kept so the tiles do not jump when it goes.
-        Visibility(
-          visible: !feedback && !c.canAnswer,
-          maintainSize: true,
-          maintainAnimation: true,
-          maintainState: true,
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            // Before the very first sound: a muted phone is the most common
-            // reason a listening task "does not work".
-            child: c.index == 0 && c.plays[0] == 0
-                ? Text(
-                    tr(
-                      'Sesin açık olsun · dinleyince cevaplar açılır',
-                      'Turn the sound up · the answers open once you listen',
-                    ),
-                    key: const Key('listen_volume_hint'),
-                    textAlign: TextAlign.center,
-                    style: TT.small,
-                  )
-                : Text(
-                    tr(
-                      'Soruyu dinleyince cevaplar açılır',
-                      'The answers open once you have listened',
-                    ),
-                    key: const Key('listen_answers_locked'),
-                    textAlign: TextAlign.center,
-                    style: TT.small,
-                  ),
-          ),
-        ),
         _Answers(
           options: _options,
           stateOf: (i) => !feedback
@@ -389,27 +515,33 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
               : _Opt.closed,
           onTap: c.answer,
         ),
-        const SizedBox(height: 12),
-        // Same height before and after answering, so nothing jumps.
-        SizedBox(
-          height: 56,
-          child: feedback
-              ? BigButton(
-                  key: const Key('listen_next'),
-                  label: c.index == c.round.length - 1
-                      ? tr('Sonucu gör', 'See the result')
-                      : tr('Sonraki', 'Next'),
-                  onPressed: () => c.next(autoPlay: _autoPlay),
-                )
-              : null,
-        ),
-        const SizedBox(height: 4),
-        Center(
-          child: _AutoPlayTick(value: _autoPlay, onChanged: _setAutoPlay),
-        ),
       ],
     );
   }
+
+  /// "Sonraki" and the auto-play tick: outside the scroll, always on
+  /// screen; the button's room is held before the answer too.
+  Widget _actions() => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      SizedBox(
+        height: 56,
+        child: _feedback
+            ? BigButton(
+                key: const Key('listen_next'),
+                label: c.index == c.round.length - 1
+                    ? tr('Sonucu gör', 'See the result')
+                    : tr('Sonraki', 'Next'),
+                onPressed: () => c.next(autoPlay: _autoPlay),
+              )
+            : null,
+      ),
+      Center(
+        child: _AutoPlayTick(value: _autoPlay, onChanged: _setAutoPlay),
+      ),
+    ],
+  );
 
   Widget _result(BuildContext context) {
     final r = c.result!;
@@ -573,6 +705,8 @@ class _AutoPlayTick extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MergeSemantics(
     child: Semantics(
+      // iOS reads a checked node as a switch; without this it is disabled.
+      enabled: true,
       checked: value,
       child: InkWell(
         key: const Key('listen_autoplay'),
@@ -674,6 +808,9 @@ class _ExampleTile extends StatelessWidget {
       enabled: onTap != null,
       label: example.label,
       excludeSemantics: true,
+      // A screen reader activates the node itself: excludeSemantics drops
+      // the inner tap (dogfood 2026-12-07).
+      onTap: onTap,
       // A tinted pill, not a white card: it must not read as an answer.
       child: Material(
         color: TC.primarySoft,
@@ -691,10 +828,17 @@ class _ExampleTile extends StatelessWidget {
                   Icon(Ic.play, size: scale.scale(14), color: ink),
                   const SizedBox(width: 6),
                   if (text == null)
-                    ContourGlyph(
-                      example.shape!,
-                      color: ink,
-                      size: scale.scale(20),
+                    // Shrinks rather than overflow four pills in a row
+                    // with large text on a narrow phone.
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: ContourGlyph(
+                          example.shape!,
+                          color: ink,
+                          size: scale.scale(20),
+                        ),
+                      ),
                     )
                   else
                     Flexible(
@@ -784,12 +928,18 @@ class _AnswerTile extends StatelessWidget {
       _Opt.closed => (TC.card, TC.muted, TC.line),
     };
     final scale = MediaQuery.textScalerOf(context);
+    // A short phone gets flatter tiles, so the answers fit under the disc
+    // without scrolling (320×640, 375×667).
+    final compact = MediaQuery.sizeOf(context).height < 720;
     return Semantics(
       button: true,
       enabled: state == _Opt.open,
       selected: state == _Opt.correct || state == _Opt.wrong,
       label: option.label,
       excludeSemantics: true,
+      // A screen reader activates the node itself: excludeSemantics drops
+      // the inner tap (dogfood 2026-12-07).
+      onTap: state == _Opt.open ? onTap : null,
       child: Material(
         color: fill,
         shape: RoundedRectangleBorder(
@@ -805,31 +955,42 @@ class _AnswerTile extends StatelessWidget {
                 }
               : null,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 96),
+            constraints: BoxConstraints(minHeight: compact ? 72 : 96),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+              padding: EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: compact ? 10 : 14,
+              ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  if (option.shape != null &&
-                      state != _Opt.correct &&
-                      state != _Opt.wrong)
-                    ContourGlyph(
-                      option.shape!,
-                      color: ink,
-                      size: scale.scale(30),
-                    )
-                  else
-                    Icon(
-                      state == _Opt.correct
-                          ? Ic.circleCheck
-                          : state == _Opt.wrong
-                          ? Ic.circleX
-                          : option.icon,
-                      color: ink,
-                      size: scale.scale(30),
-                    ),
-                  const SizedBox(height: 8),
+                  // Glyph and the answer's tick share one box, so the
+                  // tile keeps its height when the answer comes.
+                  SizedBox(
+                    height: scale.scale(compact ? 24 : 30),
+                    child:
+                        option.shape != null &&
+                            state != _Opt.correct &&
+                            state != _Opt.wrong
+                        ? FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: ContourGlyph(
+                              option.shape!,
+                              color: ink,
+                              size: scale.scale(compact ? 24 : 30),
+                            ),
+                          )
+                        : Icon(
+                            state == _Opt.correct
+                                ? Ic.circleCheck
+                                : state == _Opt.wrong
+                                ? Ic.circleX
+                                : option.icon,
+                            color: ink,
+                            size: scale.scale(compact ? 24 : 30),
+                          ),
+                  ),
+                  SizedBox(height: compact ? 4 : 8),
                   Text(
                     option.label,
                     textAlign: TextAlign.center,
@@ -849,6 +1010,7 @@ class _AnswerTile extends StatelessWidget {
 /// up, down, a peak or a dip, made visible.
 class _Shape extends StatelessWidget {
   const _Shape({super.key, required this.notes, required this.color});
+  static const height = 44.0;
   final List<double> notes;
   final Color color;
 
@@ -856,7 +1018,7 @@ class _Shape extends StatelessWidget {
   Widget build(BuildContext context) => ExcludeSemantics(
     child: SizedBox(
       width: 40.0 + 36 * notes.length,
-      height: 44,
+      height: height,
       child: CustomPaint(painter: _ShapePainter(notes, color)),
     ),
   );

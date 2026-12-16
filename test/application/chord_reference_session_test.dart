@@ -158,6 +158,47 @@ void main() {
     await run;
   });
 
+  testWidgets(
+    'missing playback completion allows a new listen, not a response',
+    (tester) async {
+      final player = _Player();
+      final delay = Completer<void>();
+      final session = ChordReferenceSession(
+        recording: _recording(),
+        wavBytes: [1],
+        player: player,
+        wait: (_) => delay.future,
+      );
+      final oldEnd = player.end;
+      final pending = session.playReference();
+      await tester.pump();
+      expect(session.phase, ChordReferencePhase.playing);
+      await tester.pump(ChordReferenceSession.playbackDeadline);
+      await pending;
+      expect(session.failure, ChordReferenceFailure.playbackUnavailable);
+      expect(session.referencePlays, 0);
+      expect(session.canStartSequentialResponse, isFalse);
+      expect(session.canPlayReference, isTrue);
+      expect(player.calls, ['play', 'stop']);
+
+      player.end = Completer<void>();
+      final retry = session.playReference();
+      await tester.pump();
+      oldEnd.complete();
+      await tester.pump();
+      expect(session.phase, ChordReferencePhase.playing);
+      expect(session.canStartSequentialResponse, isFalse);
+      player.end.complete();
+      await tester.pump();
+      delay.complete();
+      await retry;
+      expect(session.referencePlays, 1);
+      expect(session.canStartSequentialResponse, isTrue);
+      await session.close();
+      session.dispose();
+    },
+  );
+
   test('stop before queued native start prevents late playback', () async {
     final run = session.playReference();
     await session.stop();

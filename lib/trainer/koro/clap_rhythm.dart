@@ -1621,6 +1621,9 @@ class _StyleChip extends StatelessWidget {
       'Clap look: ${style.title}. Change',
     ),
     excludeSemantics: true,
+    // A screen reader activates the node itself: excludeSemantics drops
+    // the inner tap (dogfood 2026-12-07).
+    onTap: onTap,
     child: GestureDetector(
       key: const Key('clap_style'),
       onTap: onTap,

@@ -178,20 +178,21 @@ void main() {
       expect(find.byKey(const Key('exam_focus_card')), findsNothing);
     });
 
-    testWidgets('exam goal: the focus, why, and no date until one is set', (
+    testWidgets('exam goal with no plan or data: one line to set the plan', (
       tester,
     ) async {
       await pumpToday(tester, {'goal': 'exam'});
-      await reveal(tester, find.byKey(const Key('exam_focus_card')));
-      expect(
-        tester.widget<Text>(find.byKey(const Key('exam_focus_title'))).data,
-        'Ezgi tekrarı',
-      );
-      expect(
-        tester.widget<Text>(find.byKey(const Key('exam_focus_reason'))).data,
-        contains('Henüz yeterli dinleme verisi yok'),
-      );
+      // No card that says it does not know yet (usability review
+      // 2026-12-06): a single prompt opens the plan sheet.
+      await reveal(tester, find.byKey(const Key('exam_focus_start')));
+      expect(find.byKey(const Key('exam_focus_card')), findsNothing);
+      expect(find.text('Sınava hazırlanıyor musun?'), findsOneWidget);
       expect(find.byKey(const Key('exam_days_left')), findsNothing);
+      await tester.tap(find.byKey(const Key('exam_plan_edit')));
+      await settle(tester);
+      expect(find.byKey(const Key('exam_date_pick')), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await settle(tester);
       // The route and its first step stay as they were.
       expect(find.byKey(const Key('today_begin')), findsOneWidget);
     });

@@ -12,6 +12,7 @@ import 'package:resonia/trainer/audio/trainer_audio.dart';
 import 'package:resonia/trainer/state/trainer_store.dart';
 import 'package:resonia/trainer/ui/kit.dart';
 
+import '../support/actionable_buttons.dart';
 import '../support/tour_fonts.dart';
 import '../support/visible_text_contrast.dart';
 
@@ -79,6 +80,7 @@ void main() {
             ('iostap', iOSTapTargetGuideline),
             ('label', labeledTapTargetGuideline),
             ('contrast', const VisibleTextContrastGuideline()),
+            ('action', const ActionableButtonGuideline()),
           ]) {
             final e = await g.evaluate(tester);
             if (!e.passed) failed.add('$label: ${e.reason}');

@@ -1640,6 +1640,9 @@ class OptionChip extends StatelessWidget {
     selected: selected,
     label: label,
     excludeSemantics: true,
+    // A screen reader activates the node itself: excludeSemantics drops
+    // the inner tap (dogfood 2026-12-07).
+    onTap: onTap,
     child: Material(
       // Figma 89/95: purple when chosen, white otherwise, rounded square.
       // The hairline keeps an unchosen chip visible on a white sheet.
@@ -1731,6 +1734,9 @@ class ChoiceTile extends StatelessWidget {
       button: true,
       label: label,
       excludeSemantics: true,
+      // A screen reader activates the node itself: excludeSemantics drops
+      // the inner tap (dogfood 2026-12-07).
+      onTap: onTap,
       child: AnimatedContainer(
         duration: ResoniaMotion.quick,
         decoration: BoxDecoration(

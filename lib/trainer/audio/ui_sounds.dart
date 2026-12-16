@@ -1,12 +1,13 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../infrastructure/audio/pcm16_wav.dart';
+import '../../infrastructure/audio/web_wav_source.dart';
 import '../domain/music.dart';
 
 /// One short tone inside a [UiCue]: a soft mallet-like bell.
@@ -303,6 +304,9 @@ class UiSounds {
 
   final _players = <AudioPlayer>[];
   final _files = <String, Future<String>>{};
+
+  /// Browser build: rendered cues kept in memory (no temp directory).
+  final _wavs = <String, Uint8List>{};
   Directory? _dir;
   int _next = 0;
   bool _closed = false;
@@ -313,7 +317,7 @@ class UiSounds {
     if (log.length > 64) log.removeAt(0);
     if (_silent) return;
     try {
-      final path = await (_files[cue.id] ??= _write(cue));
+      final path = kIsWeb ? '' : await (_files[cue.id] ??= _write(cue));
       if (_closed) return;
       if (_players.length < poolSize) {
         _players.add(
@@ -325,7 +329,13 @@ class UiSounds {
       }
       final player = _players[_next++ % _players.length];
       await player.stop();
-      await player.setFilePath(path);
+      if (kIsWeb) {
+        await player.setAudioSource(
+          wavBytesSource(_wavs[cue.id] ??= renderer.render(cue).encode()),
+        );
+      } else {
+        await player.setFilePath(path);
+      }
       unawaited(player.play());
     } catch (_) {
       // A missing cue must never break a screen.

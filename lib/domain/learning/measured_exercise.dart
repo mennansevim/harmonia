@@ -8,6 +8,7 @@ import '../perception/interval_identification.dart';
 import '../perception/melodic_contour.dart';
 import '../perception/pitch_comparison.dart';
 import '../perception/melodic_dictation.dart';
+import '../perception/meter_choice.dart';
 import '../perception/mixed_round.dart';
 import '../perception/rhythm_dictation.dart';
 import '../perception/scale_choice.dart';
@@ -255,6 +256,26 @@ class ScaleChoiceMeasuredExercise implements MeasuredExercise {
   int get draftMinutes => 3;
   @override
   bool isClean(ExerciseResult r) => PerceptionCriterion.met(r);
+}
+
+class MeterChoiceMeasuredExercise implements MeasuredExercise {
+  const MeterChoiceMeasuredExercise();
+  @override
+  String get exerciseId => MeterChoice.exerciseId;
+  @override
+  String get title => exerciseId;
+  @override
+  String get contentVersion => MeterChoice.contentVersion;
+  @override
+  String get analyzerVersion => MeterChoice.analyzerVersion;
+  @override
+  ResultCohort get cohort =>
+      _tapCohort(exerciseId, Skill.rhythm, contentVersion, analyzerVersion);
+  @override
+  int get draftMinutes => 3;
+  @override
+  bool isClean(ExerciseResult r) =>
+      cohort.matches(r) && PerceptionCriterion.met(r);
 }
 
 /// Seviye 6+ melodic dictation: four melodies, three exactly right (D2).

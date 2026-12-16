@@ -1043,8 +1043,13 @@ class _GoalStep extends StatelessWidget {
                   onTap: () => onGoal(g),
                   // Merged into the card's node, so screen readers say
                   // which goals are chosen and which one is the main.
+                  // A selectable button, not `checked`: iOS turns a checked
+                  // node into a switch (dogfood 2026-12-07). Not one of a
+                  // group: several goals can be chosen.
                   child: Semantics(
-                    checked: goals.contains(g),
+                    button: true,
+                    enabled: true,
+                    selected: goals.contains(g),
                     hint: _rank(g),
                     child: Row(
                       children: [
@@ -1057,6 +1062,34 @@ class _GoalStep extends StatelessWidget {
                               Text(g.title, style: TT.title),
                               const SizedBox(height: 2),
                               Text(g.subtitle, style: TT.small),
+                              // What this goal cannot offer yet, said while
+                              // choosing it, not only on the ready plan
+                              // (dogfood 2026-12-07).
+                              if (goals.contains(g) &&
+                                  g.pendingContent != null) ...[
+                                const SizedBox(height: 6),
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 1),
+                                      child: Icon(
+                                        Ic.hourglass,
+                                        size: 14,
+                                        color: TC.muted,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        g.pendingContent!,
+                                        key: Key('goal_pending_${g.id}'),
+                                        style: TT.small,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -1098,8 +1131,11 @@ class _GoalStep extends StatelessWidget {
             key: const Key('ob_choir'),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             onTap: () => onChoir(!inChoir),
+            // Selectable button like the goals above (iOS: no switch).
             child: Semantics(
-              checked: inChoir,
+              button: true,
+              enabled: true,
+              selected: inChoir,
               child: Row(
                 children: [
                   Icon(
@@ -1206,7 +1242,11 @@ class _LevelStep extends StatelessWidget {
                   border: l == level ? TC.primary : null,
                   color: l == level ? TC.primarySoft : TC.card,
                   onTap: () => onLevel(l),
+                  // A button that can be selected, not plain text
+                  // (dogfood 2026-12-07).
                   child: Semantics(
+                    button: true,
+                    enabled: true,
                     selected: l == level,
                     inMutuallyExclusiveGroup: true,
                     child: Row(
@@ -1296,6 +1336,15 @@ class _ReadyState extends State<_Ready> {
         'Breath guide · ${route.breathSeconds ~/ 60} min, no microphone',
       ),
     );
+    // Right after the breath, as on today's route.
+    final warmUpRow = (
+      Ic.music2,
+      tr('Isınma', 'Warm-up'),
+      tr(
+        'İsteğe bağlı · taslak, eğitimci onayı bekliyor',
+        'Optional · draft, awaiting educator approval',
+      ),
+    );
     final placementLeads =
         pkg == null && trainer != null && level == ExperienceLevel.experienced;
     final rows = [
@@ -1309,6 +1358,7 @@ class _ReadyState extends State<_Ready> {
         ),
       if (level != null) (Ic.signal, tr('Seviye', 'Level'), level.title),
       if (route.breath && !lessonFirst) breathRow,
+      if (route.warmUpStep && !lessonFirst) warmUpRow,
       // PKG-01: a package day's lesson is the package, not a skill path.
       if (pkg != null)
         (
@@ -1326,6 +1376,7 @@ class _ReadyState extends State<_Ready> {
       // The lesson opens the day for listening goals (todaySteps): the
       // breathing guide follows it.
       if (route.breath && lessonFirst) breathRow,
+      if (route.warmUpStep && lessonFirst) warmUpRow,
       if (route.echoStep != null)
         (
           Ic.repeat,

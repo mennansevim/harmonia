@@ -1,11 +1,15 @@
 // WIDE-01/02: goal → minutes → first session, legacy save compatibility,
 // permission-free first run and the post-first-session reminder.
+import 'dart:ui' show CheckedState, Tristate;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/trainer/domain/music.dart';
 import 'package:resonia/trainer/domain/trainers.dart';
 import 'package:resonia/trainer/home/daily_route.dart';
 import 'package:resonia/trainer/onboarding/onboarding_flow.dart';
+import 'package:resonia/trainer/prepare/warm_up_screen.dart';
 import 'package:resonia/trainer/state/trainer_store.dart';
 import 'package:resonia/trainer/ui/kit.dart';
 
@@ -160,6 +164,12 @@ void main() {
           final r = DailyRoute.plan(goal: g, minutes: m);
           expect(r.breath, isTrue, reason: '$g $m');
           expect(r.voiceStep, m > 3, reason: '$g $m');
+          // The draft warm-up only on "Sesimi hazırlamak".
+          expect(
+            r.warmUpStep,
+            g == PracticeGoal.voice && m > 3,
+            reason: '$g $m',
+          );
         }
       }
       expect(PracticeGoal.voice.lesson, TrainerKind.pitch);
@@ -255,7 +265,7 @@ void main() {
     expect(
       tester.getSemantics(find.byKey(const Key('ob_choir'))),
       // ignore: deprecated_member_use
-      containsSemantics(hasCheckedState: true, isChecked: true),
+      containsSemantics(hasSelectedState: true, isSelected: true),
     );
     await tapKey(tester, 'ob_continue');
     expect(find.text('Müzikte neredesin?'), findsOneWidget);
@@ -348,20 +358,23 @@ void main() {
     await settle(tester);
     expect(find.text('Ne için çalışıyorsun?'), findsOneWidget);
     expect(store.answers['goal'], 'ear');
-    // Goals are a multi-choice list: checked or not, not one of a group.
+    // Goals are a multi-choice list: selected or not, not one of a group,
+    // and never a switch (dogfood 2026-12-07).
     expect(
       tester.getSemantics(find.byKey(const Key('goal_ear'))),
       // ignore: deprecated_member_use
       containsSemantics(
-        hasCheckedState: true,
-        isChecked: true,
+        hasSelectedState: true,
+        isSelected: true,
+        isInMutuallyExclusiveGroup: false,
+        hasCheckedState: false,
         hint: 'Ana hedef',
       ),
     );
     expect(
       tester.getSemantics(find.byKey(const Key('goal_voice'))),
       // ignore: deprecated_member_use
-      containsSemantics(hasCheckedState: true, isChecked: false),
+      containsSemantics(hasSelectedState: true, isSelected: false),
     );
   });
 
@@ -384,7 +397,7 @@ void main() {
     expect(
       tester.getSemantics(find.byKey(const Key('goal_exam'))),
       // ignore: deprecated_member_use
-      containsSemantics(isChecked: true, hint: '3. hedef'),
+      containsSemantics(isSelected: true, hint: '3. hedef'),
     );
 
     // Tapping a chosen goal takes it out; the next becomes the main one.
@@ -670,5 +683,114 @@ void main() {
     final route = routeFor(store.answers, store.dailyMinutes);
     expect(route.lesson, isFalse);
     expect(route.breathSeconds, 60);
+  });
+
+  testWidgets('dogfood 2026-12-07: the voice goal offers the draft warm-up '
+      'as an optional step that never holds the plan open', (tester) async {
+    final store = memoryStore({
+      'onboardingDone': true,
+      'setupDone': true,
+      'dailyMinutes': 10,
+      'answers': {
+        'goal': 'voice',
+        'goals': ['voice'],
+      },
+    });
+    await store.load();
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+    expect(find.byKey(const Key('route_breath')), findsOneWidget);
+    expect(find.byKey(const Key('route_warmup')), findsOneWidget);
+    expect(
+      find.text('İsteğe bağlı · taslak, eğitimci onayı bekliyor'),
+      findsOneWidget,
+    );
+    String text(String k) => tester.widget<Text>(find.byKey(Key(k))).data!;
+    // Breath, lesson, voice: the warm-up is not counted.
+    expect(text('today_next_step'), 'Nefesle başla · 2 dk');
+    expect(
+      find.textContaining('3 adım + 1 isteğe bağlı, yaklaşık'),
+      findsOneWidget,
+    );
+
+    store.markBreathDone();
+    await settle(tester);
+    // The button moves past the warm-up to the next required step.
+    final next = text('today_next_step');
+    expect(next, isNot(contains('Isınma')));
+    expect(next, contains('2 adım kaldı'));
+
+    store
+      ..recordSession()
+      ..markVoiceDone();
+    await settle(tester);
+    expect(store.warmedUpToday, isFalse);
+    expect(text('today_title'), 'Bugünlük tamam');
+    expect(text('today_next_step'), '3 adımın hepsi bitti');
+    // Still offered, never ticked as done.
+    final tile = tester
+        .getSemantics(find.byKey(const Key('route_warmup')))
+        .getSemanticsData();
+    expect(tile.hasAction(SemanticsAction.tap), isTrue);
+    await tester.ensureVisible(find.byKey(const Key('route_warmup')));
+    await tapKey(tester, 'route_warmup');
+    expect(find.byType(WarmUpScreen), findsOneWidget);
+    expect(find.byKey(const Key('warmup_draft_label')), findsOneWidget);
+    Navigator.of(tester.element(find.byType(WarmUpScreen))).pop();
+    await settle(tester);
+
+    store.markWarmUpDone();
+    await settle(tester);
+    expect(store.warmedUpToday, isTrue);
+  });
+
+  testWidgets('dogfood 2026-12-07: goal and level cards are enabled '
+      'controls with their state on the tappable node', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final store = memoryStore();
+    await store.load();
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+    await tapKey(tester, 'get_started');
+    await tapKey(tester, 'ob_continue');
+    final goal = find.byKey(const Key('goal_voice'));
+    expect(
+      tester.getSemantics(goal),
+      matchesSemantics(
+        hasTapAction: true,
+        hasFocusAction: true,
+        isFocusable: true,
+        isButton: true,
+        hasSelectedState: true,
+        isSelected: false,
+        hasEnabledState: true,
+        isEnabled: true,
+        label:
+            'Sesimi hazırlamak\nNefes, isteğe bağlı ısınma, nota dersi ve ses '
+            'adımı',
+        textDirection: TextDirection.ltr,
+      ),
+    );
+    expect(find.byKey(const Key('goal_pending_voice')), findsNothing);
+    await tapKey(tester, 'goal_voice');
+    // The missing warm-ups are said while choosing, on the card itself.
+    expect(
+      tester.widget<Text>(find.byKey(const Key('goal_pending_voice'))).data,
+      PracticeGoal.voice.pendingContent,
+    );
+    final chosen = tester.getSemantics(goal).getSemanticsData();
+    expect(chosen.label, contains(PracticeGoal.voice.pendingContent!));
+    expect(chosen.flagsCollection.isSelected, Tristate.isTrue);
+    expect(chosen.flagsCollection.isChecked, CheckedState.none);
+    expect(chosen.flagsCollection.isEnabled, Tristate.isTrue);
+    await tapKey(tester, 'ob_continue');
+    final level = tester
+        .getSemantics(find.byKey(const Key('level_beginner')))
+        .getSemanticsData();
+    expect(level.hasAction(SemanticsAction.tap), isTrue);
+    expect(level.flagsCollection.isButton, isTrue);
+    expect(level.flagsCollection.isEnabled, Tristate.isTrue);
+    expect(level.flagsCollection.isSelected, isNot(Tristate.none));
+    semantics.dispose();
   });
 }

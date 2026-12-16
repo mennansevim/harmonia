@@ -215,6 +215,9 @@ class _BadgeRow extends StatelessWidget {
           ? '$caption: ${badgeTitle(b)}'
           : '$caption: ${badgeTitle(b)}, ${state.progress}/${b.goal}',
       excludeSemantics: true,
+      // A screen reader activates the node itself: excludeSemantics drops
+      // the inner tap (dogfood 2026-12-07).
+      onTap: onTap,
       child: KeyedSubtree(
         key: Key('badge_${b.name}'),
         child: GroupRow(
@@ -346,6 +349,9 @@ class _BadgeChip extends StatelessWidget {
           ? badgeTitle(b)
           : '${badgeTitle(b)}, ${state.progress}/${b.goal}',
       excludeSemantics: true,
+      // A screen reader activates the node itself: excludeSemantics drops
+      // the inner tap (dogfood 2026-12-07).
+      onTap: onTap,
       child: InkWell(
         key: Key('badge_${b.name}'),
         borderRadius: BorderRadius.circular(16),

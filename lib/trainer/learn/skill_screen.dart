@@ -463,6 +463,9 @@ class _PathNode extends StatelessWidget {
       enabled: open || proLocked,
       label: '${node.title}, $state',
       excludeSemantics: true,
+      // A screen reader activates the node itself: excludeSemantics drops
+      // the inner tap (dogfood 2026-12-07).
+      onTap: open || proLocked ? onTap : null,
       child: InkWell(
         onTap: open || proLocked ? onTap : null,
         borderRadius: BorderRadius.circular(16),

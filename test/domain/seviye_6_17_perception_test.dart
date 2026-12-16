@@ -334,6 +334,37 @@ void main() {
         throwsArgumentError,
       );
     });
+
+    test('advanced rounds keep their key in both stimulus and result', () {
+      for (final level in melodicDictationLevels.skip(3)) {
+        final seen = <MelodicDictationKey>{};
+        final rng = Random(61);
+        for (var i = 0; i < 32; i++) {
+          final round = MelodicDictationRound.generate(level, rng);
+          seen.add(round.key);
+          for (final melody in round.melodies) {
+            expect(melody.first, 0);
+            expect(melody.every(round.key.scale.contains), isTrue);
+            expect(
+              melody.map(round.key.pitchClass).map(round.key.offsetFor),
+              orderedEquals(melody),
+            );
+          }
+          final result = MelodicDictationOutcome(
+            round: round,
+            answers: round.melodies,
+            plays: [1, 1, 1, 1],
+          ).toResult(sessionId: 'transposed', createdAt: _at);
+          expect(result.target['key'], round.key.id);
+          expect(result.contentVersion, 'draft-2');
+          expect(result.measurements['correct'], 4);
+        }
+        expect(seen, level.keys.toSet());
+      }
+      expect(MelodicDictationKey.gMajor.pitchClass(11), 6);
+      expect(MelodicDictationKey.fMajor.pitchClass(5), 10);
+      expect(MelodicDictationKey.aMinor.scale, [0, 2, 3, 5, 7, 8, 10]);
+    });
   });
 
   group('rhythm dictation', () {

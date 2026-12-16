@@ -9,6 +9,8 @@ Pcm16Wav renderClickTrack(
   List<int> onsetsMs, {
   int sampleRateHz = 48000,
   int tailMs = 400,
+  double frequencyHz = 1000,
+  Set<int> accentedIndices = const {},
 }) {
   if (onsetsMs.isEmpty || onsetsMs.length > 256) {
     throw ArgumentError('Click track needs 1–256 onsets');
@@ -24,17 +26,52 @@ Pcm16Wav renderClickTrack(
   final clickSamples = (0.03 * sampleRateHz).round();
   final length = ((onsetsMs.last + tailMs) * sampleRateHz / 1000).ceil();
   final samples = List<double>.filled(length, 0);
-  for (final onset in onsetsMs) {
+  for (final (index, onset) in onsetsMs.indexed) {
     final start = (onset * sampleRateHz / 1000).round();
+    final hz = accentedIndices.contains(index) ? 1600.0 : frequencyHz;
     for (var i = 0; i < clickSamples && start + i < length; i++) {
       final t = i / sampleRateHz;
       samples[start + i] +=
-          0.5 * math.exp(-t / 0.006) * math.sin(2 * math.pi * 1000 * t);
+          0.5 * math.exp(-t / 0.006) * math.sin(2 * math.pi * hz * t);
     }
   }
   return Pcm16Wav(
     sampleRateHz: sampleRateHz,
     samples: [for (final s in samples) s.clamp(-1.0, 1.0)],
+  );
+}
+
+/// Adds one bar of higher clicks at the group starts. The original track
+/// follows unchanged; the prefix is not part of the answer or its clock.
+Pcm16Wav renderGroupedRhythmPreview(
+  List<int> referenceMs, {
+  required List<int> groups,
+  required double eighthBpm,
+}) {
+  if (groups.isEmpty ||
+      groups.length > 4 ||
+      groups.any((g) => g != 2 && g != 3) ||
+      !eighthBpm.isFinite ||
+      eighthBpm < 60 ||
+      eighthBpm > 360) {
+    throw ArgumentError('Invalid grouped preview');
+  }
+  var eighths = 0;
+  final onsets = <int>[];
+  for (final group in groups) {
+    onsets.add((eighths * 60000 / eighthBpm).round());
+    eighths += group;
+  }
+  final barMs = (eighths * 60000 / eighthBpm).round();
+  final intro = renderClickTrack(
+    onsets,
+    tailMs: barMs - onsets.last,
+    frequencyHz: 1600,
+  );
+  final reference = renderClickTrack(referenceMs);
+  return Pcm16Wav(
+    sampleRateHz: reference.sampleRateHz,
+    samples: [...intro.samples, ...reference.samples],
   );
 }
 

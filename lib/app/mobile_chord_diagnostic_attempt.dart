@@ -19,7 +19,8 @@ Future<ChordResponseAttemptCoordinator> createMobileChordDiagnosticAttempt({
   ResponseOrder responseOrder = ResponseOrder.exact,
 }) =>
     ChordDiagnosticAttemptComposer(
-      createPlayer: () async => JustAudioClipPlayer(),
+      createPlayer: () async =>
+          JustAudioClipPlayer(requireNaturalCompletion: true),
       createBackend: () async => PluginAudioLabBackend(),
       createWorker: IsolateRecordingPitchWorker.new,
     ).create(

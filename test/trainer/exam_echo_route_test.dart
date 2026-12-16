@@ -7,11 +7,93 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/domain/lang.dart';
 import 'package:resonia/trainer/domain/trainers.dart';
 import 'package:resonia/trainer/home/daily_route.dart';
+import 'package:resonia/trainer/home/home_shell.dart';
+import 'package:resonia/trainer/home/today_steps.dart';
 import 'package:resonia/trainer/state/trainer_store.dart';
 
 import 'trainer_app_test.dart' show app, memoryStore, settle, tapKey;
 
 void main() {
+  test(
+    'optional singing respects goal, minutes, device and known range',
+    () async {
+      for (final (goal, minutes, offered) in [
+        (PracticeGoal.exam, 3, true),
+        (PracticeGoal.exam, 10, true),
+        (PracticeGoal.beginner, 7, false),
+        (PracticeGoal.beginner, 8, true),
+        (PracticeGoal.ear, 8, true),
+        (PracticeGoal.stage, 20, false),
+      ]) {
+        for (final range in [null, '48-67']) {
+          final store = memoryStore({
+            'answers': {'goal': goal.name},
+            'dailyMinutes': minutes,
+            'koroRange': ?range,
+          });
+          await store.load();
+          for (final liveAudio in [false, true]) {
+            final steps = todaySteps(store, liveAudio: liveAudio);
+            final sing = steps.where((step) => step.id == 'sing');
+            final expected = offered && liveAudio && range != null;
+            expect(
+              sing.length,
+              expected ? 1 : 0,
+              reason: '$goal $minutes $range live=$liveAudio',
+            );
+            if (expected) {
+              expect(sing.single.optional, isTrue);
+              expect(sing.single.manualOnly, isTrue);
+              expect(sing.single.isDone(), isFalse);
+              expect(
+                nextRequiredStep(steps, [
+                  for (final step in steps) step.id != 'sing',
+                ]),
+                -1,
+              );
+            }
+          }
+        }
+      }
+    },
+  );
+
+  testWidgets('automatic daily walk skips a manual-only step', (tester) async {
+    final nav = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      MaterialApp(navigatorKey: nav, home: const SizedBox.shrink()),
+    );
+    TodayStep step(String id, {bool manual = false}) => TodayStep(
+      id: id,
+      short: id,
+      title: id,
+      startWith: id,
+      subtitle: id,
+      icon: Icons.music_note,
+      optional: manual,
+      manualOnly: manual,
+      isDone: () => false,
+      page: () => Scaffold(body: Text('page $id')),
+    );
+    final steps = [step('lesson'), step('sing', manual: true), step('echo')];
+    final walk = walkToday(nav.currentState!, steps);
+    await tester.pumpAndSettle();
+    expect(find.text('page lesson'), findsOneWidget);
+    nav.currentState!.pop(todayNext);
+    await tester.pumpAndSettle();
+    expect(find.text('page echo'), findsOneWidget);
+    nav.currentState!.pop(todayStop);
+    await tester.pumpAndSettle();
+    await walk;
+
+    final manual = walkToday(nav.currentState!, steps, from: 1);
+    await tester.pumpAndSettle();
+    expect(find.text('page sing'), findsOneWidget);
+    nav.currentState!.pop(todayStop);
+    await tester.pumpAndSettle();
+    await manual;
+  });
+
   var now = DateTime(2026, 11, 9, 9);
   TrainerStore make([MemoryTrainerPersistence? p]) =>
       TrainerStore(p ?? MemoryTrainerPersistence(), clock: () => now);
@@ -85,7 +167,8 @@ void main() {
       DailyRoute r(PracticeGoal g, int m) =>
           DailyRoute.plan(goal: g, minutes: m);
       expect(r(PracticeGoal.ear, 10).stepCount, 2);
-      expect(r(PracticeGoal.voice, 10).stepCount, 3);
+      // Breath, the optional draft warm-up, lesson, voice.
+      expect(r(PracticeGoal.voice, 10).stepCount, 4);
       expect(r(PracticeGoal.stage, 3).stepCount, 1);
       expect(r(PracticeGoal.beginner, 3).stepCount, 1);
     });

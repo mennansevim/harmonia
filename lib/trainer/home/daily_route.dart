@@ -53,8 +53,8 @@ extension PracticeGoalInfo on PracticeGoal {
       'Recognise intervals, chords and scales by ear',
     ),
     PracticeGoal.voice => tr(
-      'Nefes, nota dersi ve isteğe bağlı ses adımı',
-      'Breath, a note lesson and an optional voice step',
+      'Nefes, isteğe bağlı ısınma, nota dersi ve ses adımı',
+      'Breath, an optional warm-up, a note lesson and a voice step',
     ),
     PracticeGoal.choir => tr(
       'Nefes, aralık dersi ve isteğe bağlı ses adımı',
@@ -125,8 +125,10 @@ extension PracticeGoalInfo on PracticeGoal {
           'repetition is waiting for recordings.',
     ),
     PracticeGoal.voice => tr(
-      'Eğitimci onaylı ses ısınma rutinleri henüz hazır değil.',
-      'Educator-approved vocal warm-up routines are not ready yet.',
+      'Rotadaki ses ısınması taslak: eğitimci onayı bekliyor. İsteğe '
+          'bağlı; plan onsuz da tamamlanır.',
+      'The route\'s vocal warm-up is a draft awaiting educator approval. '
+          'It is optional; the plan is complete without it.',
     ),
     _ => null,
   };
@@ -243,6 +245,8 @@ class DailyRoute {
     this.goals = const [],
     this.echoStep,
     this.weakStep = false,
+    this.warmUpStep = false,
+    this.optionalSingStep = false,
   });
 
   factory DailyRoute.forMinutes(int minutes) => minutes <= 3
@@ -276,7 +280,7 @@ class DailyRoute {
         : null;
     final weak = minutes >= deepSessionMinutes;
     return switch (goal) {
-      // Listening goals: breath only when there is time, no microphone step.
+      // No required microphone step on listening goals.
       PracticeGoal.beginner ||
       PracticeGoal.ear ||
       PracticeGoal.exam => DailyRoute(
@@ -285,14 +289,18 @@ class DailyRoute {
         goal: goal,
         echoStep: echo,
         weakStep: weak,
+        optionalSingStep: goal == PracticeGoal.exam || minutes >= 8,
       ),
       // Voice goals always start with breath; the optional voice step joins
-      // from 5 minutes.
+      // from 5 minutes. "Sesimi hazırlamak" also offers the draft warm-up
+      // (user decision 2026-12-07, dogfood): optional and labelled as
+      // awaiting educator approval (EDU-01).
       PracticeGoal.voice || PracticeGoal.choir => DailyRoute(
         breathSeconds: short ? 60 : 120,
         voiceStep: minutes > 3,
         goal: goal,
         weakStep: weak,
+        warmUpStep: goal == PracticeGoal.voice && minutes > 3,
       ),
       PracticeGoal.stage => DailyRoute(
         breathSeconds: short ? 60 : 120,
@@ -329,6 +337,8 @@ class DailyRoute {
     goals: all,
     echoStep: echoStep,
     weakStep: weakStep,
+    warmUpStep: warmUpStep,
+    optionalSingStep: optionalSingStep,
   );
 
   /// The echo exercise of an exam route longer than 5 minutes; else null.
@@ -338,10 +348,21 @@ class DailyRoute {
   /// learner's weakest measured listening skill, when there is one.
   final bool weakStep;
 
+  /// The draft vocal warm-up (EDU-01 pending) as an optional step after the
+  /// breath: never needed for the day's plan to be done.
+  final bool warmUpStep;
+
+  /// Optional programme singing, available only with a known range and
+  /// live audio. Never a requirement for the daily plan.
+  final bool optionalSingStep;
+
   bool get breath => breathSeconds > 0;
+
+  /// Planned steps before device- and learner-dependent additions.
   int get stepCount =>
       (lesson ? 1 : 0) +
       (breath ? 1 : 0) +
+      (warmUpStep ? 1 : 0) +
       (voiceStep ? 1 : 0) +
       (echoStep != null ? 1 : 0);
 }

@@ -92,8 +92,13 @@ class _BreathScreenState extends State<BreathScreen>
   bool _paused = false;
   int _lastPhase = 0;
 
+  /// Stopped with "Erken bitir": the clock and cycles keep what was really
+  /// done, and the guide does not count as today's (or a lesson's) step
+  /// (dogfood 2026-12-07).
+  bool _endedEarly = false;
+
   int get _totalMs => widget.totalSeconds * 1000;
-  bool get _done => _elapsedMs >= _totalMs;
+  bool get _done => _endedEarly || _elapsedMs >= _totalMs;
 
   @override
   void initState() {
@@ -136,17 +141,18 @@ class _BreathScreenState extends State<BreathScreen>
 
   void _finish() {
     _timer?.cancel();
-    if (widget.countsForToday) {
+    if (widget.countsForToday && !_endedEarly) {
       TrainerScope.read(context).store.markBreathDone();
     }
     HapticFeedback.mediumImpact();
   }
 
-  /// Ends the guide now: the clock jumps to the end, today's step is ticked
-  /// and the finished state (with its continue button) shows.
+  /// Ends the guide now. The time and cycles stay as they were, today's
+  /// step is not ticked, and the finished state (with its continue button)
+  /// shows.
   void _finishEarly() {
     if (_done) return;
-    setState(() => _elapsedMs = _totalMs);
+    setState(() => _endedEarly = true);
     _finish();
   }
 
@@ -231,13 +237,20 @@ class _BreathScreenState extends State<BreathScreen>
                     ),
                   const SizedBox(width: 6),
                   Semantics(
-                    label: tr(
-                      'Kalan süre ${_clock(_totalMs - _elapsedMs)}',
-                      'Time left ${_clock(_totalMs - _elapsedMs)}',
-                    ),
+                    label: _endedEarly
+                        ? tr(
+                            'Çalışılan süre ${_clock(_elapsedMs)}',
+                            'Time practised ${_clock(_elapsedMs)}',
+                          )
+                        : tr(
+                            'Kalan süre ${_clock(_totalMs - _elapsedMs)}',
+                            'Time left ${_clock(_totalMs - _elapsedMs)}',
+                          ),
                     excludeSemantics: true,
                     child: Text(
-                      _clock(_totalMs - _elapsedMs),
+                      // Ended early: the time really practised, not the
+                      // time that was left.
+                      _clock(_endedEarly ? _elapsedMs : _totalMs - _elapsedMs),
                       key: const Key('breath_clock'),
                       style: TextStyle(
                         color: TC.primary,
@@ -276,7 +289,14 @@ class _BreathScreenState extends State<BreathScreen>
                     children: [
                       Semantics(
                         liveRegion: true,
-                        label: _done
+                        label: _endedEarly
+                            ? tr(
+                                'Erken bitirildi, $cycles döngü',
+                                cycles == 1
+                                    ? 'Finished early, 1 cycle'
+                                    : 'Finished early, $cycles cycles',
+                              )
+                            : _done
                             ? tr(
                                 'Nefes yönlendirmesi tamamlandı',
                                 'Breathing guide complete',
@@ -328,7 +348,9 @@ class _BreathScreenState extends State<BreathScreen>
                                     ),
                               const SizedBox(height: 6),
                               Text(
-                                _done
+                                _endedEarly
+                                    ? tr('Erken bitirildi', 'Finished early')
+                                    : _done
                                     ? tr('Tamamlandı', 'Complete')
                                     : !_started
                                     ? tr(
@@ -373,7 +395,12 @@ class _BreathScreenState extends State<BreathScreen>
                           ? tr('Derse geç', 'On to the lesson')
                           : tr('Bitir', 'Finish'),
                       icon: Ic.arrowRight,
-                      onPressed: () => Navigator.of(context).pop(true),
+                      // Inside a phrase lesson `true` means the step is
+                      // done; an early stop is not. Today's route reads
+                      // `true` as "go on" and checks the step itself.
+                      onPressed: () => Navigator.of(
+                        context,
+                      ).pop(!(_endedEarly && !widget.countsForToday)),
                     )
                   : !_started
                   // Before the start: one main action and one way past it.

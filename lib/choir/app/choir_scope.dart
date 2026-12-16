@@ -378,6 +378,9 @@ class LimePlay extends StatelessWidget {
     button: true,
     label: label,
     excludeSemantics: true,
+    // A screen reader activates the node itself: excludeSemantics drops
+    // the inner tap (dogfood 2026-12-07).
+    onTap: onTap,
     child: Material(
       color: TC.sun,
       shape: const CircleBorder(),

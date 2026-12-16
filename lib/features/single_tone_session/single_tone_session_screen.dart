@@ -420,8 +420,8 @@ String _retryText(
     'This exercise cannot run with this audio output. Try wired headphones.',
   ),
   SessionRetryReason.interrupted => tr(
-    'Deneme kesildi (arama, bildirim veya kulaklık değişimi). Hazır olduğunda yeniden başlat.',
-    'The attempt was interrupted (a call, a notification or a headphone change). Start again when you are ready.',
+    'Deneme kesildi veya referans tamamlanmadı. Hazır olduğunda yeniden başlat.',
+    'The attempt was interrupted or the reference did not finish. Start again when you are ready.',
   ),
   SessionRetryReason.captureFailed => tr(
     'Kayıt alınamadı. Yeniden deneyebilirsin.',

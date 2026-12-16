@@ -143,6 +143,26 @@ void main() {
     await settle(tester);
     await tester.tap(find.byKey(const Key('breath_continue')));
     await settle(tester);
+    // An early stop is not a done step either (dogfood 2026-12-07).
+    expect(
+      tester
+          .widget<Text>(
+            find.descendant(
+              of: find.byKey(const Key('phrase_step_state_0')),
+              matching: find.byType(Text),
+            ),
+          )
+          .data,
+      'SIRADAKİ',
+    );
+
+    // The whole minute is.
+    await tester.tap(find.byKey(const Key('phrase_go')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('breath_start')));
+    await settle(tester, 61000);
+    await tester.tap(find.byKey(const Key('breath_continue')));
+    await settle(tester);
     expect(
       tester
           .widget<Text>(

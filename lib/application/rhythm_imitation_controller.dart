@@ -260,7 +260,13 @@ class RhythmImitationController extends ChangeNotifier {
     } catch (_) {
       if (epoch != _epoch || _closed) return;
       playbackFailed = true;
-      _set(RhythmImitationPhase.idle);
+      // A stopped or failed clip does not spend the learner's only listen.
+      referencePlays--;
+      _set(
+        referencePlays == 0
+            ? RhythmImitationPhase.idle
+            : RhythmImitationPhase.awaitingTaps,
+      );
       return;
     }
     if (epoch != _epoch || _closed) return;

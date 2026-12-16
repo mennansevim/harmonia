@@ -85,19 +85,23 @@ class AppearanceButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = TrainerScope.of(context).store;
     final dark = store.darkMode;
+    void flip() => store
+      ..darkMode = !dark
+      ..save();
     return Semantics(
       button: true,
       toggled: dark,
       label: tr('Koyu görünüm', 'Dark appearance'),
       excludeSemantics: true,
+      // A screen reader activates the node itself: excludeSemantics drops
+      // the inner tap (dogfood 2026-12-07).
+      onTap: flip,
       child: InkWell(
         key: const Key('toggle_appearance'),
         customBorder: const CircleBorder(),
         onTap: () {
           tapHaptic(context);
-          store
-            ..darkMode = !dark
-            ..save();
+          flip();
         },
         child: SizedBox.square(
           dimension: 48,
@@ -130,18 +134,26 @@ class ProfileButton extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Semantics(
+  Widget build(BuildContext context) {
+    void open() => Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
+    return _settingsButton(context, open);
+  }
+
+  Widget _settingsButton(BuildContext context, VoidCallback open) => Semantics(
     button: true,
     label: tr('Ayarlar', 'Settings'),
     excludeSemantics: true,
+    // A screen reader activates the node itself: excludeSemantics drops
+    // the inner tap (dogfood 2026-12-07).
+    onTap: open,
     child: InkWell(
       key: const Key('open_settings'),
       customBorder: const CircleBorder(),
       onTap: () {
         tapHaptic(context);
-        Navigator.of(
-          context,
-        ).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
+        open();
       },
       child: SizedBox.square(
         dimension: 48,
@@ -1160,12 +1172,23 @@ class _ModeSwitch extends StatelessWidget {
   Widget build(BuildContext context) {
     Widget segment(String mode, String label, IconData icon) {
       final on = (mode == 'choir') == (store.appMode == 'choir');
+      void pick() {
+        if (store.appMode != mode) {
+          store.appMode = mode;
+          store.save();
+        }
+        if (pushed) Navigator.of(context).maybePop();
+      }
+
       return Expanded(
         child: Semantics(
           selected: on,
           button: true,
           label: label,
           excludeSemantics: true,
+          // A screen reader activates the node itself: excludeSemantics drops
+          // the inner tap (dogfood 2026-12-07).
+          onTap: pick,
           child: Material(
             color: on ? TC.sun : TC.card,
             shape: RoundedRectangleBorder(
@@ -1177,11 +1200,7 @@ class _ModeSwitch extends StatelessWidget {
               borderRadius: BorderRadius.circular(14),
               onTap: () {
                 tapHaptic(context);
-                if (store.appMode != mode) {
-                  store.appMode = mode;
-                  store.save();
-                }
-                if (pushed) Navigator.of(context).maybePop();
+                pick();
               },
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 48),

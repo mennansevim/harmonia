@@ -4,13 +4,54 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/application/result_history.dart';
 import 'package:resonia/domain/content/rhythm_patterns.dart';
+import 'package:resonia/domain/content/rhythm_concepts.dart';
+import 'package:resonia/domain/audio/rhythm_reference_clock.dart';
 import 'package:resonia/features/learning/micro_lesson_screen.dart';
 import 'package:resonia/features/rhythm_imitation/rhythm_imitation_screen.dart';
+import 'package:resonia/infrastructure/audio/click_track.dart';
 import 'package:resonia/trainer/ui/kit.dart';
 
 import '../support/fake_clip_player.dart';
 
 void main() {
+  testWidgets('aksak prefix plays in package practice, not in checks', (
+    tester,
+  ) async {
+    final pattern = rhythmConceptPatterns.singleWhere(
+      (p) => p.exercise.exercise.id == 'concept-aksak-7-8',
+    );
+    final protocol = pattern.exercise.protocol;
+    final onsets = RhythmReferenceClock.onsetsMs(protocol)!;
+    for (final inCheck in [false, true]) {
+      final player = FakeClipPlayer();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RhythmImitationScreen(
+            key: ValueKey(inCheck),
+            patterns: [pattern],
+            player: player,
+            packageStep: true,
+            inCheck: inCheck,
+          ),
+        ),
+      );
+      final listen = find.byKey(const Key('rhythm_listen'));
+      await tester.ensureVisible(listen);
+      await tester.tap(listen);
+      await tester.pump();
+      final track = inCheck
+          ? renderClickTrack(onsets)
+          : renderGroupedRhythmPreview(
+              onsets,
+              groups: [2, 2, 3],
+              eighthBpm: protocol.tempoBpm,
+            );
+      expect(player.lastBytes, track.encode().length);
+      player.end.complete();
+      await tester.pumpAndSettle();
+    }
+  });
+
   testWidgets('listen → tap with engine timestamps → explained timeline', (
     tester,
   ) async {

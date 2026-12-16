@@ -87,6 +87,69 @@ class ExamFocusCard extends StatelessWidget {
     final f = examFocusFor(store);
     if (f == null) return const SizedBox.shrink();
     final days = daysToExam(examDateFrom(store.answers), store.now);
+    // Nothing to base a focus on yet (no date, no area, too little
+    // listening data): one quiet line to set the plan instead of a card
+    // that says it does not know (usability review 2026-12-06).
+    if (f.reason == ExamFocusReason.start &&
+        days == null &&
+        examFocusFrom(store.answers) == null) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: AppCard(
+          key: const Key('exam_focus_start'),
+          radius: 22,
+          padding: EdgeInsets.zero,
+          child: Semantics(
+            button: true,
+            label: tr(
+              'Sınava hazırlanıyor musun? Tarih ve alan seç.',
+              'Preparing for an exam? Pick the date and area.',
+            ),
+            excludeSemantics: true,
+            // A screen reader activates the node itself: excludeSemantics drops
+            // the inner tap (dogfood 2026-12-07).
+            onTap: () => unawaited(showExamPlanSheet(context)),
+            child: InkWell(
+              key: const Key('exam_plan_edit'),
+              borderRadius: BorderRadius.circular(22),
+              onTap: () => unawaited(showExamPlanSheet(context)),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+                child: Row(
+                  children: [
+                    Icon(Ic.calendar, size: 20, color: TC.primary),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            tr(
+                              'Sınava hazırlanıyor musun?',
+                              'Preparing for an exam?',
+                            ),
+                            style: TT.title.copyWith(fontSize: 15),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            tr(
+                              'Tarih ve alan seç; haftanın odağını buna göre kuralım.',
+                              'Pick the date and area; the week’s focus follows them.',
+                            ),
+                            style: TT.small,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(Ic.chevronRight, size: 18, color: TC.muted),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     final title = f.focus == ExamFocus.ear && f.trainer != null
         ? '${f.focus.title} · ${f.trainer!.shortTitle}'
         : f.focus.title;

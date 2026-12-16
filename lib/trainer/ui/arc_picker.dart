@@ -141,19 +141,24 @@ class _ArcPickerState extends State<ArcPicker> {
     final chosen = i == widget.selected;
     // Text keeps readable contrast (WCAG 4.5:1); only the box fades.
     final ink = Color.lerp(TC.body, TC.ink, near)!;
+    void pick() {
+      if (i != widget.selected) widget.onChanged(i);
+      _go(i);
+    }
+
     return Semantics(
       button: true,
       selected: chosen,
       inMutuallyExclusiveGroup: true,
       label: item.label,
       excludeSemantics: true,
+      // A screen reader activates the node itself: excludeSemantics drops
+      // the inner tap (dogfood 2026-12-07).
+      onTap: pick,
       child: GestureDetector(
         key: item.key,
         behavior: HitTestBehavior.opaque,
-        onTap: () {
-          if (i != widget.selected) widget.onChanged(i);
-          _go(i);
-        },
+        onTap: pick,
         child: Transform.translate(
           // Rows away from the middle lean right, onto the arc.
           offset: Offset(_lean(d) - _lean(0), 0),

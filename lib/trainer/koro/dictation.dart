@@ -13,6 +13,7 @@ import '../domain/trainers.dart';
 import '../quiz/listen_disc.dart';
 import '../quiz/quiz_view.dart' show PianoAnswer;
 import '../ui/kit.dart';
+import '../ui/shrink_or_scroll.dart';
 import 'clap_rhythm.dart';
 
 // Melodic and rhythmic dictation (B2/B3). Tap-based listening practice:
@@ -248,7 +249,7 @@ class _MelodicDictationState extends State<MelodicDictationScreen> {
                           ),
                         ),
                       const SizedBox(height: 8),
-                      ..._buttons(allRight),
+                      ..._links(allRight),
                       Text(
                         tr(
                           'Dokunmalı pratik · puan değil',
@@ -262,22 +263,36 @@ class _MelodicDictationState extends State<MelodicDictationScreen> {
                 ),
               ),
             ),
+            // The main button under the scroll: always on screen, and in
+            // the same place before and after checking.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
+              child: marks == null
+                  ? BigButton(
+                      key: const Key('dictation_check'),
+                      label: tr('Kontrol et', 'Check'),
+                      icon: Ic.check,
+                      onPressed: _answer.length == _melody.length
+                          ? _check
+                          : null,
+                    )
+                  : BigButton(
+                      key: const Key('dictation_next'),
+                      label: tr('Yeni ezgi', 'New melody'),
+                      icon: Ic.arrowRight,
+                      onPressed: _next,
+                    ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  List<Widget> _buttons(bool allRight) {
+  List<Widget> _links(bool allRight) {
     final marks = _marks;
     if (marks == null) {
       return [
-        BigButton(
-          key: const Key('dictation_check'),
-          label: tr('Kontrol et', 'Check'),
-          icon: Ic.check,
-          onPressed: _answer.length == _melody.length ? _check : null,
-        ),
         TextLink(
           tr('Ezgiyi dinle', 'Play the melody'),
           key: const Key('dictation_play'),
@@ -292,12 +307,6 @@ class _MelodicDictationState extends State<MelodicDictationScreen> {
       ];
     }
     return [
-      BigButton(
-        key: const Key('dictation_next'),
-        label: tr('Yeni ezgi', 'New melody'),
-        icon: Ic.arrowRight,
-        onPressed: _next,
-      ),
       if (!allRight)
         TextLink(
           tr('Bu ezgiyi tekrar dene', 'Try this melody again'),
@@ -354,14 +363,18 @@ class _Slots extends StatelessWidget {
                 style: TT.title.copyWith(color: TC.ink),
               ),
             ),
-            if (marks != null && !marks![i])
-              Padding(
+            // The right note's row is held from the start, so checking
+            // never moves the keys below.
+            HeldRoom(
+              visible: marks != null && !marks![i],
+              child: Padding(
                 padding: const EdgeInsets.only(top: 2),
                 child: Text(
                   PitchClass.name(target[i], notation),
                   style: TT.small.copyWith(color: TC.limeDeep),
                 ),
               ),
+            ),
           ],
         ),
     ],
@@ -529,11 +542,14 @@ class _RhythmDictationState extends State<RhythmDictationScreen> {
                             return AppCard(
                               key: Key('rhythm_option_$i'),
                               lift: false,
+                              // Always a 1.5 border (a line colour until
+                              // answered), so the cards keep their size
+                              // when the answer colours them.
                               border: right
                                   ? TC.green
                                   : wrong
                                   ? TC.coral
-                                  : null,
+                                  : TC.line,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 16,
                                 vertical: 20,
@@ -587,14 +603,6 @@ class _RhythmDictationState extends State<RhythmDictationScreen> {
                           textAlign: TextAlign.center,
                         ),
                       const SizedBox(height: 8),
-                      if (chosen != null)
-                        BigButton(
-                          key: const Key('rhythm_dictation_next'),
-                          label: tr('Sonraki ritim', 'Next rhythm'),
-                          icon: Ic.arrowRight,
-                          onPressed: _next,
-                        ),
-                      const SizedBox(height: 8),
                       Text(
                         tr(
                           'Dokunmalı pratik · puan değil',
@@ -606,6 +614,22 @@ class _RhythmDictationState extends State<RhythmDictationScreen> {
                     ],
                   ),
                 ),
+              ),
+            ),
+            // "Sonraki ritim" under the scroll: always on screen; its room
+            // is held before the pick, so nothing moves when it comes.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
+              child: SizedBox(
+                height: 56,
+                child: chosen == null
+                    ? null
+                    : BigButton(
+                        key: const Key('rhythm_dictation_next'),
+                        label: tr('Sonraki ritim', 'Next rhythm'),
+                        icon: Ic.arrowRight,
+                        onPressed: _next,
+                      ),
               ),
             ),
           ],

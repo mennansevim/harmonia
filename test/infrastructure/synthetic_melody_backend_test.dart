@@ -10,6 +10,7 @@ import 'package:resonia/domain/audio/capture_quality.dart';
 import 'package:resonia/domain/audio/yin_pitch_frame_analyzer.dart';
 import 'package:resonia/domain/audio/pitch_deviation.dart';
 import 'package:resonia/domain/models/measurement_provenance.dart';
+import 'package:resonia/infrastructure/audio/just_audio_clip_player.dart';
 import 'package:resonia/infrastructure/audio/pcm16_wav.dart';
 import 'package:resonia/infrastructure/audio/synthetic_melody_backend.dart';
 
@@ -46,6 +47,51 @@ DiagnosticMelodyReference _reference(int count) => DiagnosticMelodyReference(
 );
 
 void main() {
+  test('mobile melody requests a natural end from its clip player', () async {
+    final backend = SyntheticMelodyBackend.mobile(_reference(3));
+    expect(
+      (backend.player as JustAudioClipPlayer).requireNaturalCompletion,
+      isTrue,
+    );
+    await backend.close();
+  });
+
+  test(
+    'incomplete melody playback is not counted and never opens capture',
+    () async {
+      final capture = FakeRoutedAudioLabBackend()
+        ..nextClip(List.filled(32000, 0.0));
+      final player = _Player();
+      final worker = FakeRecordingPitchWorker();
+      final session = MelodySessionController(
+        backend: SyntheticMelodyBackend(
+          reference: _reference(3),
+          capture: capture,
+          player: player,
+        ),
+        worker: worker,
+        calibrationDuration: const Duration(milliseconds: 1),
+      );
+      addTearDown(() async {
+        await session.close();
+        session.dispose();
+      });
+      await session.calibrate();
+      expect(session.calibration?.isUsable, isTrue);
+      capture.calls.clear();
+      final run = session.startAttempt();
+      await Future<void>.delayed(Duration.zero);
+      expect(session.phase, SingleToneSessionPhase.referencePlaying);
+      player.end.completeError(StateError('Playback did not reach the end'));
+      await run;
+      expect(session.outcome?.needsRetry, isTrue);
+      expect(session.outcome?.referencePlays, 0);
+      expect(capture.calls, isNot(contains('start')));
+      expect(player.calls, containsAllInOrder(['play', 'stop']));
+      expect(worker.calls, 0);
+    },
+  );
+
   test(
     'dedicated practice adapter plays exact excerpt WAV without capture',
     () async {

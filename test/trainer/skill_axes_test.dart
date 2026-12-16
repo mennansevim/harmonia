@@ -62,6 +62,40 @@ void main() {
     expect(enough.source, AxisSource.tap);
   });
 
+  test('dogfood 2026-12-07: lesson answers that do not feed the ear axis '
+      'are acknowledged, never turned into an accuracy', () {
+    final ear = _of(_axes(), SkillAxis.ear);
+    expect(axisLine(ear), contains('Henüz cevap yok'));
+    expect(axisStatusLabel(ear), 'VERİ YOK');
+    final afterLesson = axisLine(ear, lessonAnswers: true);
+    expect(afterLesson, contains('Ders soruların haftaya sayıldı'));
+    expect(afterLesson, isNot(contains('Henüz cevap yok')));
+    expect(afterLesson, isNot(contains('%')));
+    expect(axisStatusLabel(ear, lessonAnswers: true), 'ÖLÇÜM YOK');
+    expect(ear.accuracy, isNull);
+    // Only the tap axis reads the flag.
+    final memory = _of(_axes(), SkillAxis.memory);
+    expect(
+      axisStatusLabel(memory, lessonAnswers: true),
+      axisStatusLabel(memory),
+    );
+  });
+
+  test('"Bu hafta" counts only the last seven days', () async {
+    final store = memoryStore({'onboardingDone': true, 'setupDone': true});
+    await store.load();
+    final now = store.now;
+    DateTime ago(int d) => DateTime(now.year, now.month, now.day - d);
+    store.days[dayKey(ago(0))] = DayActivity(questions: 4);
+    store.days[dayKey(ago(6))] = DayActivity(questions: 2);
+    store.days[dayKey(ago(7))] = DayActivity(questions: 10);
+    store.days[dayKey(ago(30))] = DayActivity(questions: 5);
+    expect(store.totalQuestions, 21);
+    expect(store.questionsInLastDays(7), 6);
+    expect(store.activeDaysInLast(7), 2);
+    expect(store.activeDayCount, 4);
+  });
+
   test('ear week comparison counts only weeks over the floor', () {
     final d = _days(
       [for (var i = 0; i < 7; i++) i == 0 ? (correct: 6, answers: 10) : _zero],

@@ -9,6 +9,7 @@ import '../../domain/lang.dart';
 import '../../domain/learning/rhythm_next_step.dart';
 import '../../domain/models/exercise_result.dart' show ExerciseResult;
 import '../../domain/perception/melodic_contour.dart';
+import '../../domain/perception/meter_choice.dart';
 import '../../domain/perception/mixed_round.dart';
 import '../../domain/perception/pitch_comparison.dart';
 import '../../domain/perception/scale_choice.dart';
@@ -29,6 +30,7 @@ import '../koro/range_test.dart';
 import '../sing/sing_note_station_screen.dart';
 import '../state/trainer_store.dart';
 import '../ui/kit.dart';
+import '../ui/maestro_hat.dart';
 import '../ranking/daily_challenge_view.dart';
 import 'dictation_pages.dart';
 import 'level_path.dart';
@@ -38,8 +40,12 @@ import 'listen_choice_screen.dart';
 @visibleForTesting
 ReferenceClipPlayer Function()? packagePlayerOverride;
 
-ReferenceClipPlayer _player() =>
-    packagePlayerOverride?.call() ?? JustAudioClipPlayer(fadeOnInterrupt: true);
+ReferenceClipPlayer _player({bool naturalCompletion = false}) =>
+    packagePlayerOverride?.call() ??
+    JustAudioClipPlayer(
+      fadeOnInterrupt: true,
+      requireNaturalCompletion: naturalCompletion,
+    );
 
 /// Test hook: the random source of listening rounds. Null = unseeded.
 @visibleForTesting
@@ -135,7 +141,8 @@ Widget packageExercise(
               ],
         random: packageRandomOverride?.call(),
         newRound: (rng) => PitchPairRound(level, rng),
-        player: _player(),
+        player: _player(naturalCompletion: true),
+        ownsPlayer: true,
         history: history,
         isClean: task.isClean,
         criterion: _criterion(PitchPairRound.items),
@@ -171,7 +178,8 @@ Widget packageExercise(
               ],
         random: packageRandomOverride?.call(),
         newRound: (rng) => ContourChoiceRound(level, rng),
-        player: _player(),
+        player: _player(naturalCompletion: true),
+        ownsPlayer: true,
         history: history,
         isClean: task.isClean,
         criterion: _criterion(contourRoundItems(level)),
@@ -230,7 +238,8 @@ Widget packageExercise(
               ],
         random: packageRandomOverride?.call(),
         newRound: (rng) => StepSizeChoiceRound(level, rng),
-        player: _player(),
+        player: _player(naturalCompletion: true),
+        ownsPlayer: true,
         history: history,
         isClean: task.isClean,
         criterion: level.items == 4 ? criterion34 : _criterion(level.items),
@@ -271,7 +280,8 @@ Widget packageExercise(
               ],
         random: packageRandomOverride?.call(),
         newRound: (rng) => ScaleDegreeChoiceRound(level, rng),
-        player: _player(),
+        player: _player(naturalCompletion: true),
+        ownsPlayer: true,
         history: history,
         isClean: task.isClean,
         criterion: _timedCriterion(level.items, level.secondsPerItem),
@@ -302,7 +312,8 @@ Widget packageExercise(
               ],
         random: packageRandomOverride?.call(),
         newRound: (rng) => ScaleChoiceChoiceRound(level, rng),
-        player: _player(),
+        player: _player(naturalCompletion: true),
+        ownsPlayer: true,
         history: history,
         isClean: task.isClean,
         criterion: _timedCriterion(level.items, level.secondsPerItem),
@@ -324,6 +335,7 @@ Widget packageExercise(
         level: task.melodicDictationLevel,
         title: title,
         player: _player(),
+        ownsPlayer: true,
         history: history,
         isClean: task.isClean,
         random: packageRandomOverride?.call(),
@@ -333,6 +345,7 @@ Widget packageExercise(
         level: task.rhythmDictationLevel,
         title: title,
         player: _player(),
+        ownsPlayer: true,
         history: history,
         isClean: task.isClean,
         random: packageRandomOverride?.call(),
@@ -351,6 +364,37 @@ Widget packageExercise(
                   onRoundFinished: store.markVoiceDone,
                 );
         },
+      );
+    case PackageTaskKind.meterChoice:
+      return ListenChoiceScreen(
+        title: title,
+        prompt: tr(
+          'Tiz tıklar kaç vuruşta bir geliyor?',
+          'How many beats between the higher clicks?',
+        ),
+        options: [
+          for (final meter in SimpleMeter.values)
+            (label: '${meter.beats}/4', icon: Ic.listMusic, shape: null),
+        ],
+        examples: [
+          for (final meter in SimpleMeter.values)
+            (
+              label: '${meter.beats}/4',
+              icon: Ic.listMusic,
+              shape: null,
+              wav: () => MeterListenChoiceRound.reference(meter, 600),
+            ),
+        ],
+        newRound: MeterListenChoiceRound.new,
+        player: _player(naturalCompletion: true),
+        ownsPlayer: true,
+        history: history,
+        random: packageRandomOverride?.call(),
+        isClean: task.isClean,
+        criterion: tr(
+          'Taslak ölçüt: 8 soruda 7 doğru.',
+          'Draft criterion: 7 of 8 correct.',
+        ),
       );
     case PackageTaskKind.rhythm:
       // Not ladder mode: the rhythm echo's own clean rule decides
@@ -421,7 +465,8 @@ Widget mixedChoiceScreen({
     random: packageRandomOverride?.call(),
     newRound: (rng) =>
         current = MixedChoiceRound(level, rngFor?.call(rng) ?? rng),
-    player: _player(),
+    player: _player(naturalCompletion: true),
+    ownsPlayer: true,
     history: history,
     isClean: isClean,
     criterion: criterion,
@@ -819,23 +864,22 @@ class _PackageCheckFlowState extends State<PackageCheckFlow> {
     final parts = widget.check.parts;
     return [
       const SizedBox(height: 12),
-      Semantics(
-        liveRegion: true,
-        child: Text(
-          mark.passed
-              ? (firm
-                    ? tr(
-                        'Seviye ${level.number} pekişti',
-                        'Level ${level.number} consolidated',
-                      )
-                    : tr(
-                        'Seviye ${level.number} geçildi',
-                        'Level ${level.number} passed',
-                      ))
-              : tr('Bu sefer olmadı', 'Not this time'),
-          key: const Key('check_verdict'),
-          style: TT.h1,
-        ),
+      MaestroReveal(
+        verdictKey: const Key('check_verdict'),
+        verdict: mark.passed
+            ? (firm
+                  ? tr(
+                      'Seviye ${level.number} pekişti',
+                      'Level ${level.number} consolidated',
+                    )
+                  : tr(
+                      'Seviye ${level.number} geçildi',
+                      'Level ${level.number} passed',
+                    ))
+            : tr(
+                'Seviye ${level.number} · Biraz daha çalışalım',
+                'Level ${level.number} · Let’s practise a little more',
+              ),
       ),
       const SizedBox(height: 12),
       for (var i = 0; i < parts.length; i++)
@@ -942,6 +986,8 @@ class _PackageCheckFlowState extends State<PackageCheckFlow> {
           onTap: () => Navigator.of(context).pop(true),
         ),
       ],
+      const SizedBox(height: 14),
+      MaestroProfile(store: store),
     ];
   }
 }
@@ -1653,6 +1699,14 @@ class _LevelBrowserState extends State<_LevelBrowser> {
     super.dispose();
   }
 
+  /// Screen-reader adjust: the pager follows and `onPageChanged` keeps
+  /// [_page] in step.
+  void _goTo(int page) => _controller.animateToPage(
+    page,
+    duration: const Duration(milliseconds: 250),
+    curve: Curves.easeOut,
+  );
+
   @override
   Widget build(BuildContext context) {
     final store = TrainerScope.of(context).store;
@@ -1667,19 +1721,30 @@ class _LevelBrowserState extends State<_LevelBrowser> {
     final ledger = store.ledgerOf(package.id);
     final checkOpen = levelCheckOpen(level, ledger);
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
+    String levelValue(int i) => tr(
+      'Seviye ${levels[i].number}/${levels.length}: '
+          '${levelStateWord(states[i])}',
+      'Level ${levels[i].number}/${levels.length}: '
+          '${levelStateWord(states[i])}',
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(tr('Seviyeler', 'Levels'), style: TT.section),
         const SizedBox(height: 10),
+        // One adjustable control, not all levels read as one long label
+        // (dogfood 2026-12-07): swipe up/down to move between levels; the
+        // shown card is its own button.
         Semantics(
-          label: [
-            for (final (i, l) in levels.indexed)
-              tr(
-                'Seviye ${l.number}: ${levelStateWord(states[i])}',
-                'Level ${l.number}: ${levelStateWord(states[i])}',
-              ),
-          ].join(', '),
+          container: true,
+          label: tr('Seviyeler', 'Levels'),
+          value: levelValue(_page),
+          increasedValue: _page + 1 < levels.length
+              ? levelValue(_page + 1)
+              : null,
+          decreasedValue: _page > 0 ? levelValue(_page - 1) : null,
+          onIncrease: _page + 1 < levels.length ? () => _goTo(_page + 1) : null,
+          onDecrease: _page > 0 ? () => _goTo(_page - 1) : null,
           child: SizedBox(
             key: const Key('pkg_path'),
             height: 168 * scale,
@@ -1820,6 +1885,28 @@ class _LevelCard extends StatelessWidget {
     final locked = state == LevelState.locked;
     final current = state == LevelState.current;
     final done = [...level.required].where((s) => ledger.mastered(s.id)).length;
+    // One button per card for screen readers (dogfood 2026-12-07).
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: _card(
+          context,
+          pct: pct,
+          locked: locked,
+          current: current,
+          done: done,
+        ),
+      ),
+    );
+  }
+
+  Widget _card(
+    BuildContext context, {
+    required int pct,
+    required bool locked,
+    required bool current,
+    required int done,
+  }) {
     return Material(
       key: Key('pkg_level_${level.number}'),
       color: current ? TC.primary : TC.card,

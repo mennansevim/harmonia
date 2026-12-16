@@ -194,12 +194,13 @@ void main() {
         session.calibration?.stamp.route.signature,
         'builtIn>wired/reported',
       );
-      expect(timeline.sublist(timeline.length - 7), [
+      expect(timeline.sublist(timeline.length - 8), [
         'capture-discard',
         'permission',
         'route',
         'capture-start',
         'capture-stop',
+        'route',
         'capture-read',
         'capture-discard',
       ]);
@@ -371,6 +372,49 @@ void main() {
     await replay;
     expect(session.canStartResponse, isTrue);
   });
+
+  test(
+    'route change without an event discards answer before reading PCM',
+    () async {
+      await session.close();
+      session.dispose();
+      final routed = _RoutedBackend(timeline);
+      backend = routed;
+      reference = ChordReferenceSession(
+        recording: _recording(),
+        wavBytes: const [1, 2, 3],
+        player: player,
+        wait: (_) async {},
+      );
+      session = ChordResponseCaptureSession(
+        reference: reference,
+        backend: routed,
+        wait: (_) async {},
+      );
+      routed.nextClip(List<double>.filled(32000, 0.0001), sampleRateHz: 16000);
+      await session.calibrateEnvironment();
+      expect(session.calibration?.isUsable, isTrue);
+      timeline.clear();
+      routed.nextClip([0.1, 0.2, 0.3], sampleRateHz: 16000);
+      await makeReady();
+      await session.startResponse();
+      expect(session.phase, ChordResponseCapturePhase.capturing);
+      routed.route = const AudioRouteSnapshot(
+        input: AudioRouteKind.builtIn,
+        output: AudioRouteKind.builtIn,
+      );
+      await session.stopResponse();
+      expect(session.phase, ChordResponseCapturePhase.failed);
+      expect(session.failure, ChordResponseCaptureFailure.interrupted);
+      expect(session.response, isNull);
+      expect(session.calibration, isNull);
+      expect(timeline.sublist(timeline.indexOf('capture-stop')), [
+        'capture-stop',
+        'route',
+        'capture-discard',
+      ]);
+    },
+  );
 
   test(
     'invalid capture metadata abstains after deleting native clip',

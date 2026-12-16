@@ -18,9 +18,11 @@ class TodayStep {
     this.afterFirst,
     required this.startWith,
     this.duration,
+    this.optional = false,
+    this.manualOnly = false,
   });
 
-  /// Stable id ('breath', 'review', 'lesson', 'echo', 'voice').
+  /// Stable id ('breath', 'warmup', 'review', 'lesson', 'echo', 'voice').
   final String id;
 
   /// Short name, used in "Sırada: …" on the step strip.
@@ -52,6 +54,24 @@ class TodayStep {
   /// A second page opened after the first one returns true (the lesson's
   /// intro, then the lesson). Null = the step is one page.
   final Widget? Function()? afterFirst;
+
+  /// Offered on the route but never holding today's plan open (the draft
+  /// warm-up): the plan is done without it, and it is ticked only when
+  /// really done.
+  final bool optional;
+
+  /// Available by opening its card, never inserted into an automatic walk.
+  final bool manualOnly;
+}
+
+/// The step today's button opens: the first required step not done today;
+/// -1 = the plan is done. Optional steps stay on the route and the walk
+/// visits those that are not manual-only, but never keep the plan open.
+int nextRequiredStep(List<TodayStep> steps, List<bool> done) {
+  for (var i = 0; i < steps.length; i++) {
+    if (!steps[i].optional && !done[i]) return i;
+  }
+  return -1;
 }
 
 /// A step's known length as the card writes it: "2 dk" / "2 min"; seconds
@@ -93,12 +113,18 @@ void stopForNow(BuildContext context) {
 /// left as they are.
 Future<void> walkToday(
   NavigatorState nav,
-  List<TodayStep> steps, {
+  List<TodayStep> allSteps, {
   int from = 0,
 }) async {
-  for (var i = from; i < steps.length; i++) {
+  if (from < 0 || from >= allSteps.length) return;
+  final steps = [
+    for (final (index, step) in allSteps.indexed)
+      if (!step.manualOnly || index == from) step,
+  ];
+  final start = allSteps.take(from).where((step) => !step.manualOnly).length;
+  for (var i = start; i < steps.length; i++) {
     final step = steps[i];
-    if (i != from && step.isDone()) continue;
+    if (i != start && step.isDone()) continue;
     final page = step.page();
     if (page == null) continue;
     final nextIndex = steps.indexed

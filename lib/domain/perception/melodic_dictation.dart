@@ -7,8 +7,8 @@ import '../models/measurement_provenance.dart';
 import '../models/score_metric.dart';
 
 /// Seviye 6+ melodic dictation as a package task (design doc 2026-12-04
-/// §4.1, decisions D1–D4, K6). A round is four short Do-major melodies that
-/// start on Do; the first note is given and locked. A melody counts only
+/// §4.1, decisions D1–D4, K6). Each round uses a single key; the first
+/// note is the tonic and is given and locked. A melody counts only
 /// when every note is right (D2); the shared one-mistake criterion then
 /// needs 3 of 4. Per-note marks are for display only and are aligned by
 /// longest common subsequence, so one skipped note does not mark the rest
@@ -22,6 +22,7 @@ class MelodicDictationLevel {
     this.contentVersion = 'draft-1',
     this.review = ContentReviewStatus.draftAwaitingEducator,
     this.degreeAnswer = false,
+    this.keys = const [MelodicDictationKey.cMajor],
   });
   final String exerciseId;
 
@@ -30,6 +31,7 @@ class MelodicDictationLevel {
   /// change; the stored answer stays a pitch class, so the stimulus, the
   /// scoring and [contentVersion] are the same.
   final bool degreeAnswer;
+  final List<MelodicDictationKey> keys;
 
   /// Notes per melody, the given first note included.
   final int notes;
@@ -57,40 +59,71 @@ const melodicDictationLevels = [
     exerciseId: 'draft-dictation-6',
     notes: 6,
     degreeAnswer: true,
+    contentVersion: 'draft-2',
+    keys: [MelodicDictationKey.gMajor, MelodicDictationKey.fMajor],
   ),
   MelodicDictationLevel(
     exerciseId: 'draft-dictation-7',
     notes: 7,
     degreeAnswer: true,
+    contentVersion: 'draft-2',
+    keys: _advancedDictationKeys,
   ),
   MelodicDictationLevel(
     exerciseId: 'draft-dictation-7-two-listens',
     notes: 7,
     maxListens: 2,
     degreeAnswer: true,
+    contentVersion: 'draft-2',
+    keys: _advancedDictationKeys,
   ),
 ];
 
-/// MIDI of the melodies' Do (Do4); every melody stays in Do4–Si4.
+/// MIDI of the original Do-major melodies' tonic (Do4).
 const melodicDictationTonic = 60;
 
-/// A diatonic melody of [length] pitch classes in Do major inside one
-/// octave. It starts on Do and moves by one to three scale steps, never
-/// repeating a note straight away.
 /// Do major's pitch classes, degree 1 to 7.
 const melodicDictationMajor = [0, 2, 4, 5, 7, 9, 11];
 
-List<int> melodicDictationMelody(math.Random random, int length) {
-  const major = melodicDictationMajor;
+enum MelodicDictationKey {
+  cMajor('C', melodicDictationTonic),
+  gMajor('G', 67),
+  fMajor('F', 65),
+  aMinor('Am', 57);
+
+  const MelodicDictationKey(this.id, this.tonicMidi);
+  final String id;
+  final int tonicMidi;
+
+  List<int> get scale =>
+      this == aMinor ? const [0, 2, 3, 5, 7, 8, 10] : melodicDictationMajor;
+
+  int pitchClass(int offset) => (tonicMidi + offset) % 12;
+  int offsetFor(int pitchClass) => (pitchClass - tonicMidi) % 12;
+}
+
+const _advancedDictationKeys = [
+  MelodicDictationKey.gMajor,
+  MelodicDictationKey.fMajor,
+  MelodicDictationKey.aMinor,
+];
+
+/// A diatonic melody represented by semitone offsets above the tonic.
+List<int> melodicDictationMelody(
+  math.Random random,
+  int length, {
+  MelodicDictationKey key = MelodicDictationKey.cMajor,
+}) {
+  final scale = key.scale;
   var degree = 0;
-  final out = [major[degree]];
+  final out = [scale[degree]];
   while (out.length < length) {
     final options = [
       for (final step in const [-3, -2, -1, 1, 2, 3])
-        if (degree + step >= 0 && degree + step < major.length) degree + step,
+        if (degree + step >= 0 && degree + step < scale.length) degree + step,
     ];
     degree = options[random.nextInt(options.length)];
-    out.add(major[degree]);
+    out.add(scale[degree]);
   }
   return out;
 }
@@ -172,19 +205,24 @@ DictationAlignment alignDictation(List<int> answer, List<int> target) {
 }
 
 class MelodicDictationRound {
-  MelodicDictationRound._(this.level, this.melodies);
+  MelodicDictationRound._(this.level, this.key, this.melodies);
 
   factory MelodicDictationRound.generate(
     MelodicDictationLevel level,
     math.Random rng,
-  ) => MelodicDictationRound._(level, [
-    for (var i = 0; i < level.items; i++)
-      melodicDictationMelody(rng, level.notes),
-  ]);
+  ) {
+    final keys = level.keys;
+    final key = keys.length == 1 ? keys.single : keys[rng.nextInt(keys.length)];
+    return MelodicDictationRound._(level, key, [
+      for (var i = 0; i < level.items; i++)
+        melodicDictationMelody(rng, level.notes, key: key),
+    ]);
+  }
 
   final MelodicDictationLevel level;
+  final MelodicDictationKey key;
 
-  /// Pitch classes above Do, one list per melody.
+  /// Semitone offsets above the tonic, one list per melody.
   final List<List<int>> melodies;
 }
 
@@ -247,7 +285,7 @@ class MelodicDictationOutcome {
       skill: Skill.melody,
       target: {
         'notes': round.level.notes,
-        'key': 'C',
+        'key': round.key.id,
         'firstNoteGiven': true,
         'maxListens': round.level.maxListens,
         'items': total,

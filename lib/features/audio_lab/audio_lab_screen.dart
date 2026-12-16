@@ -287,6 +287,10 @@ String _error(AudioLabError error) => switch (error) {
     'Mikrofon izni verilmedi. Referansı dinlemeye devam edebilirsin.',
   AudioLabError.unsupportedFormat =>
     'Geçerli mono PCM16 kaydı alınamadı. Yeniden deneyebilirsin.',
+  AudioLabError.routeChanged =>
+    'Ses yolu değişti veya artık doğrulanamıyor. Kayıt silindi; yeniden dene.',
+  AudioLabError.playbackTimedOut =>
+    'Dinleme tamamlanamadı. Yeniden çalmayı deneyebilirsin.',
   AudioLabError.unavailable =>
     'Ses bileşeni kullanılamadı. Bu prototip iOS ve Android içindir; tekrar deneyebilirsin.',
   AudioLabError.cleanupFailed =>

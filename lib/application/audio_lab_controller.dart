@@ -22,6 +22,8 @@ enum AudioLabPhase {
 enum AudioLabError {
   permissionDenied,
   unsupportedFormat,
+  routeChanged,
+  playbackTimedOut,
   unavailable,
   cleanupFailed,
 }
@@ -36,19 +38,28 @@ class AudioLabController extends ChangeNotifier {
     this.recordingLimit = const Duration(seconds: 10),
     this.worker,
     this.calibrationDuration = const Duration(seconds: 2),
+    this.playbackDeadline = const Duration(seconds: 15),
     DateTime Function()? clock,
   }) : _now = clock ?? DateTime.now {
     if (recordingLimit <= Duration.zero ||
         recordingLimit > const Duration(seconds: 10)) {
       throw ArgumentError('Recording limit must be 0–10 seconds');
     }
+    if (playbackDeadline <= Duration.zero) {
+      throw ArgumentError('Playback deadline must be positive');
+    }
     _interruptions = backend.interruptions.listen(
-      (_) {
+      (event) {
+        if (_closed) return;
+        final invalidated =
+            event == AudioLabInterruption.routeChanged && calibration != null;
+        if (invalidated) calibration = null;
         if (phase != AudioLabPhase.idle &&
             phase != AudioLabPhase.recorded &&
-            phase != AudioLabPhase.error &&
-            !_closed) {
+            phase != AudioLabPhase.error) {
           unawaited(cancel());
+        } else if (invalidated) {
+          notifyListeners();
         }
       },
       onError: (Object error) {
@@ -62,8 +73,8 @@ class AudioLabController extends ChangeNotifier {
   final DateTime Function() _now;
   RecordingPitchEvidence? diagnostics;
 
-  /// Lab-only: survives cancel/delete; route/rate/age validity is re-checked
-  /// against the recording when quality is assessed.
+  /// Lab-only: survives manual cancel/delete, but not a known route change.
+  /// Route/rate/age validity is also checked when quality is assessed.
   NoiseFloorCalibration? calibration;
   CaptureQualityReport? quality;
   AudioRouteSnapshot _recordingRoute = const AudioRouteSnapshot.unknown();
@@ -78,6 +89,7 @@ class AudioLabController extends ChangeNotifier {
       backend is AudioRecordingReader &&
       worker != null;
   final Duration recordingLimit;
+  final Duration playbackDeadline;
   late final StreamSubscription<AudioLabInterruption> _interruptions;
   AudioLabPhase phase = AudioLabPhase.idle;
   AudioLabError? error;
@@ -85,6 +97,7 @@ class AudioLabController extends ChangeNotifier {
   Future<void> _pending = Future.value();
   Future<void>? _shutdown;
   Timer? _limitTimer;
+  Timer? _playbackTimer;
   int _epoch = 0;
   bool _closed = false;
   bool get canStart =>
@@ -174,6 +187,7 @@ class AudioLabController extends ChangeNotifier {
       _set(AudioLabPhase.stopping);
       try {
         final wav = await backend.stopCapture();
+        if (!await _acceptClosingRoute(epoch, _recordingRoute)) return;
         if (wav.sampleCount == 0 || wav.durationSeconds > 11) {
           throw const FormatException('Empty/oversized capture');
         }
@@ -196,6 +210,21 @@ class AudioLabController extends ChangeNotifier {
     } catch (_) {
       return const AudioRouteSnapshot.unknown();
     }
+  }
+
+  /// A route event can be missed. Compare the endpoints before accepting the
+  /// file, without claiming that equal signatures prove continuity.
+  Future<bool> _acceptClosingRoute(int epoch, AudioRouteSnapshot start) async {
+    if (epoch != _epoch || _closed) return false;
+    final end = await _route();
+    if (epoch != _epoch || _closed) return false;
+    if (start.signature == end.signature) return true;
+    calibration = null;
+    await backend.discardCapture();
+    if (epoch == _epoch) {
+      _set(AudioLabPhase.error, failure: AudioLabError.routeChanged);
+    }
+    return false;
   }
 
   /// Records [calibrationDuration] of requested silence, measures the floor
@@ -241,6 +270,7 @@ class AudioLabController extends ChangeNotifier {
         _set(AudioLabPhase.stopping);
         try {
           final wav = await backend.stopCapture();
+          if (!await _acceptClosingRoute(epoch, route)) return;
           final pcm = await (backend as AudioRecordingReader).readRecording();
           if (epoch != _epoch || _closed) return;
           if (pcm.sampleRateHz != wav.sampleRateHz ||
@@ -322,7 +352,15 @@ class AudioLabController extends ChangeNotifier {
         source: pcm.source,
       );
       if (epoch == _epoch && !_closed) {
-        diagnostics = result;
+        // A worker may not relabel synthetic/mock PCM as a microphone take
+        // or publish evidence with a different recording's dimensions.
+        if (result.provenance.source != pcm.source ||
+            result.sampleRateHz != pcm.sampleRateHz ||
+            result.sampleCount != pcm.samples.length) {
+          analysisError = AudioLabAnalysisError.unavailable;
+        } else {
+          diagnostics = result;
+        }
         _set(AudioLabPhase.recorded);
       }
     } catch (_) {
@@ -349,9 +387,43 @@ class AudioLabController extends ChangeNotifier {
         final handle = replay
             ? await backend.playRecording()
             : await backend.playReference();
+        var settled = false;
+        bool settle() {
+          if (settled || epoch != _epoch || _closed) return false;
+          settled = true;
+          _playbackTimer?.cancel();
+          return true;
+        }
+
+        if (epoch == _epoch && !_closed) {
+          _playbackTimer = Timer(playbackDeadline, () {
+            if (!settle()) return;
+            unawaited(
+              _queue(() async {
+                if (epoch != _epoch || _closed) return;
+                try {
+                  await backend.stopPlayback();
+                  if (epoch == _epoch) {
+                    _set(
+                      AudioLabPhase.error,
+                      failure: AudioLabError.playbackTimedOut,
+                    );
+                  }
+                } catch (_) {
+                  if (epoch == _epoch) {
+                    _set(
+                      AudioLabPhase.error,
+                      failure: AudioLabError.cleanupFailed,
+                    );
+                  }
+                }
+              }),
+            );
+          });
+        }
         unawaited(
           handle.completed.then(
-            (_) => epoch != _epoch || _closed
+            (_) => !settle()
                 ? Future<void>.value()
                 : _queue(() async {
                     if (epoch == _epoch && !_closed && phase == playingPhase) {
@@ -362,7 +434,7 @@ class AudioLabController extends ChangeNotifier {
                       );
                     }
                   }),
-            onError: (Object cause) => epoch != _epoch || _closed
+            onError: (Object cause) => !settle()
                 ? Future<void>.value()
                 : _queue(() async {
                     if (epoch == _epoch && !_closed) await _fail(cause, epoch);
@@ -379,6 +451,7 @@ class AudioLabController extends ChangeNotifier {
   Future<void> cancel() {
     if (_closed) return _shutdown ?? Future.value();
     final epoch = ++_epoch;
+    _playbackTimer?.cancel();
     _cancelActiveAnalysis();
     _limitTimer?.cancel();
     recording = null;
@@ -402,6 +475,7 @@ class AudioLabController extends ChangeNotifier {
     if (_shutdown != null) return _shutdown!;
     _closed = true;
     ++_epoch;
+    _playbackTimer?.cancel();
     _cancelActiveAnalysis();
     _limitTimer?.cancel();
     recording = null;

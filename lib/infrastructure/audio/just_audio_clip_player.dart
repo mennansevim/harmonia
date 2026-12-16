@@ -1,9 +1,13 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../domain/audio/audio_capture.dart';
+import 'clip_playback_queue.dart';
+import 'natural_clip_completion.dart';
+import 'web_wav_source.dart';
 
 /// Writes each clip to its own temp directory and plays it; only that file
 /// and directory are ever deleted. Device latency is NOT measured here.
@@ -12,11 +16,16 @@ class JustAudioClipPlayer implements ReferenceClipPlayer {
   /// before the next one or a stop, instead of being cut mid-waveform (an
   /// audible pop). Off by default so measured flows keep exact start
   /// timing; trainer listening sounds turn it on.
-  JustAudioClipPlayer({this.fadeOnInterrupt = false});
+  JustAudioClipPlayer({
+    this.fadeOnInterrupt = false,
+    this.requireNaturalCompletion = false,
+  });
 
   final bool fadeOnInterrupt;
+  final bool requireNaturalCompletion;
   AudioPlayer? _player;
   Directory? _directory;
+  final _queue = ClipPlaybackQueue();
 
   File get _file => File('${_directory!.path}/clip.wav');
 
@@ -34,22 +43,46 @@ class JustAudioClipPlayer implements ReferenceClipPlayer {
   }
 
   @override
-  Future<PlaybackHandle> playWav(List<int> wavBytes) async {
-    _directory ??= await (await getTemporaryDirectory()).createTemp(
-      'resonia-clip-',
-    );
-    _player ??= AudioPlayer(handleInterruptions: false);
+  Future<PlaybackHandle> playWav(
+    List<int> wavBytes, {
+    bool naturalCompletion = false,
+    Duration naturalCompletionTimeout = const Duration(seconds: 15),
+  }) => _queue.prepare((requireCurrent) async {
+    if (!kIsWeb) {
+      _directory ??= await (await getTemporaryDirectory()).createTemp(
+        'resonia-clip-',
+      );
+      requireCurrent();
+    }
+    final player = _player ??= AudioPlayer(handleInterruptions: false);
     await _quiet();
-    await _file.writeAsBytes(wavBytes, flush: true);
-    await _player!.setFilePath(_file.path);
-    return PlaybackHandle(_player!.play());
-  }
+    requireCurrent();
+    if (kIsWeb) {
+      await player.setAudioSource(wavBytesSource(wavBytes));
+    } else {
+      await _file.writeAsBytes(wavBytes, flush: true);
+      requireCurrent();
+      await player.setFilePath(_file.path);
+    }
+    requireCurrent();
+    final completed = requireNaturalCompletion || naturalCompletion
+        ? confirmNaturalClipCompletion(
+            states: player.processingStateStream,
+            play: player.play,
+            timeout: naturalCompletionTimeout,
+          ).then<void>((_) => requireCurrent())
+        : player.play();
+    completed.ignore();
+    return PlaybackHandle(completed);
+  });
 
   @override
-  Future<void> stop() => _quiet();
+  Future<void> stop() => _queue.stop(_quiet);
 
   @override
-  Future<void> close() async {
+  Future<void> close() => _queue.close(_dispose);
+
+  Future<void> _dispose() async {
     Object? failure;
     try {
       await _player?.dispose();

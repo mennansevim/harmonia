@@ -77,6 +77,46 @@ void main() {
     expect(controller.calibration!.isUsable, isFalse);
   });
 
+  test(
+    'route event clears idle calibration even if the signature returns',
+    () async {
+      await calibrate(_noise(2, 0.001));
+      var updates = 0;
+      controller.addListener(() => updates++);
+      // The device has already returned to the original route by delivery.
+      backend.events.add(AudioLabInterruption.routeChanged);
+      await _settle();
+      expect(controller.phase, AudioLabPhase.idle);
+      expect(controller.calibration, isNull);
+      expect(updates, 1);
+
+      backend.nextClip([..._noise(0.3, 0.001), ..._tone(1.5)]);
+      await controller.startRecording();
+      await controller.stopRecording();
+      await controller.analyzeRecording();
+      expect(controller.quality!.calibrationState, CalibrationState.missing);
+      expect(controller.quality!.signalToNoiseDb, isNull);
+    },
+  );
+
+  test(
+    'route event preserves a completed clip but clears calibration',
+    () async {
+      await calibrate(_noise(2, 0.001));
+      backend.nextClip(_tone(1.5));
+      await controller.startRecording();
+      await controller.stopRecording();
+      final clip = controller.recording;
+      backend.calls.clear();
+      backend.events.add(AudioLabInterruption.routeChanged);
+      await _settle();
+      expect(controller.phase, AudioLabPhase.recorded);
+      expect(controller.recording, same(clip));
+      expect(controller.calibration, isNull);
+      expect(backend.calls, isEmpty);
+    },
+  );
+
   test('analysis reports SNR with calibration on the same route', () async {
     await calibrate(_noise(2, 0.001));
     backend.nextClip([..._noise(0.3, 0.001), ..._tone(1.5)]);
@@ -89,6 +129,39 @@ void main() {
     expect(q.signalToNoiseDb, greaterThan(30));
     expect(controller.diagnostics, isNotNull);
   });
+
+  test('changed route discards a capture even without an event', () async {
+    await calibrate(_noise(2, 0.001));
+    expect(controller.calibration?.isUsable, isTrue);
+    backend.nextClip(_tone(1.5));
+    await controller.startRecording();
+    backend.calls.clear();
+    backend.route = const AudioRouteSnapshot(
+      input: AudioRouteKind.builtIn,
+      output: AudioRouteKind.bluetooth,
+    );
+    await controller.stopRecording();
+    expect(controller.phase, AudioLabPhase.error);
+    expect(controller.error, AudioLabError.routeChanged);
+    expect(controller.recording, isNull);
+    expect(controller.calibration, isNull);
+    expect(controller.canAnalyze, isFalse);
+    expect(backend.calls, ['stop', 'route', 'discard']);
+  });
+
+  test(
+    'a missing closing route discards calibration without a PCM read',
+    () async {
+      backend.nextClip(_noise(2, 0.001));
+      await controller.calibrateNoiseFloor();
+      backend.calls.clear();
+      backend.routeFailure = StateError('route unavailable');
+      await _settle();
+      expect(controller.error, AudioLabError.routeChanged);
+      expect(controller.calibration, isNull);
+      expect(backend.calls, ['stop', 'route', 'discard']);
+    },
+  );
 
   test('route change after calibration invalidates it for analysis', () async {
     await calibrate(_noise(2, 0.001));

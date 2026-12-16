@@ -716,6 +716,15 @@ class TrainerStore extends ChangeNotifier {
     save();
   }
 
+  /// Day key of the last draft warm-up played to its finish page. Ticks
+  /// the optional route step only: no measure, score, XP or mastery.
+  String? warmUpDay;
+  bool get warmedUpToday => warmUpDay == dayKey(now);
+  void markWarmUpDone() {
+    warmUpDay = dayKey(now);
+    save();
+  }
+
   Future<void> load() async {
     try {
       final doc = await _persistence.read();
@@ -835,6 +844,7 @@ class TrainerStore extends ChangeNotifier {
     echoLast = null;
     echoDay = null;
     voiceDay = null;
+    warmUpDay = null;
     language = null;
     darkMode = false;
     memory.clear();
@@ -1224,6 +1234,20 @@ class TrainerStore extends ChangeNotifier {
 
   int get activeDayCount => days.values.where((d) => d.questions > 0).length;
 
+  /// Days among the last [n] (today included) with an answered question.
+  int activeDaysInLast(int n) => [
+    for (final d in _lastDays(n)) days[dayKey(d)],
+  ].where((d) => d != null && d.questions > 0).length;
+
+  /// Questions answered in the last [n] days, today included.
+  int questionsInLastDays(int n) =>
+      _lastDays(n).fold(0, (sum, d) => sum + (days[dayKey(d)]?.questions ?? 0));
+
+  Iterable<DateTime> _lastDays(int n) {
+    final today = DateTime(now.year, now.month, now.day);
+    return [for (var i = 0; i < n; i++) today.subtract(Duration(days: i))];
+  }
+
   /// Cards due now, interleaved across trainers.
   List<ReviewCard> get dueReview => dueCards(memory, now);
 
@@ -1432,6 +1456,7 @@ class TrainerStore extends ChangeNotifier {
     'echoLast': echoLast?.id,
     'echoDay': echoDay,
     'voiceDay': voiceDay,
+    'warmUpDay': warmUpDay,
     'language': language,
     'darkMode': darkMode,
     'memoryModel': memoryModelVersion,
@@ -1614,6 +1639,7 @@ class TrainerStore extends ChangeNotifier {
     echoLast = EchoStepInfo.fromId(get<String>(doc, 'echoLast'));
     echoDay = get<String>(doc, 'echoDay');
     voiceDay = get<String>(doc, 'voiceDay');
+    warmUpDay = get<String>(doc, 'warmUpDay');
     memory.clear();
     // Another model version's half-lives mean something else: start over
     // rather than reinterpret them.

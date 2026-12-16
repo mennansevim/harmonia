@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/domain/content/rhythm_concepts.dart';
 import 'package:resonia/domain/content/rhythm_patterns.dart';
+import 'package:resonia/domain/audio/rhythm_reference_clock.dart';
+import 'package:resonia/infrastructure/audio/click_track.dart';
 import 'package:resonia/trainer/domain/learning_package.dart';
 
 /// The rhythm concept ladder of the 2026-12-09 revision: one concept per
@@ -64,7 +66,11 @@ void main() {
       expect(p.review, ContentReviewStatus.draftAwaitingEducator);
       final onsets = p.exercise.protocol.rhythmOnsetsBeats;
       expect(onsets.first, 0);
-      expect(onsets.length, inInclusiveRange(7, 13), reason: id);
+      expect(
+        onsets.length,
+        inInclusiveRange(7, masterConceptIds.contains(id) ? 16 : 13),
+        reason: id,
+      );
     }
     // No 10/8 before an educator approves it.
     expect(ids.where((id) => id.contains('10-8')), isEmpty);
@@ -89,4 +95,104 @@ void main() {
     expect(ids, contains('ladder-rhythm-master-16'));
     expect(ids.where((id) => id.startsWith('concept-')), isEmpty);
   });
+
+  test('master concepts use stable steps and one listen without dots', () {
+    const expected = [
+      (15, masterConcept12, 12, 'l1.s3'),
+      (16, masterConcept14, 14, 'l2.s4'),
+      (17, masterConcept16, 16, 'l3.s3'),
+    ];
+    for (final (number, id, beats, stepSuffix) in expected) {
+      final level = programmeLevels[number - 1];
+      final step = level.required.singleWhere(
+        (s) => s.id == 'mixed-rehearsal.$stepSuffix',
+      );
+      expect(step.task!.exerciseId, id);
+      final p = step.task!.rhythmPattern;
+      expect(p.showsBeats, isFalse);
+      final protocol = p.exercise.protocol;
+      expect(protocol.maxReferencePlays, 1);
+      expect(protocol.rhythmOnsetsBeats, hasLength(beats));
+      expect(RhythmReferenceClock.onsetsMs(protocol), hasLength(beats));
+      final kinds = <double>{
+        for (var i = 1; i < beats; i++)
+          ((protocol.rhythmOnsetsBeats[i] - protocol.rhythmOnsetsBeats[i - 1]) *
+                  12)
+              .roundToDouble(),
+      };
+      expect(kinds.length, greaterThanOrEqualTo(4));
+      for (final part in level.check.parts.where(
+        (p) => p.reviewStepId == step.id,
+      )) {
+        expect(part.task.exerciseId, id);
+      }
+    }
+  });
+
+  test('level 14 changes meter without adding a requirement or a tap', () {
+    final level = programmeLevels.singleWhere((level) => level.number == 14);
+    final step = level.practice.singleWhere(
+      (s) => s.task?.exerciseId == changingMeterConceptId,
+    );
+    expect(step.optional, isTrue);
+    expect(level.required, isNot(contains(step)));
+    expect(
+      level.check.parts.map((part) => part.task.exerciseId),
+      isNot(contains(changingMeterConceptId)),
+    );
+    final pattern = rhythmConceptPatterns.singleWhere(
+      (p) => p.exercise.exercise.id == changingMeterConceptId,
+    );
+    expect(pattern.showsBeats, isFalse);
+    final onsets = RhythmReferenceClock.onsetsMs(pattern.exercise.protocol)!;
+    expect(onsets, List.generate(10, (i) => i * 750));
+    expect(changingMeterAccents, {0, 2, 5, 7});
+    final plain = renderClickTrack(onsets);
+    final accented = renderClickTrack(
+      onsets,
+      accentedIndices: changingMeterAccents,
+    );
+    expect(accented.samples.length, plain.samples.length);
+    for (final (i, ms) in onsets.indexed) {
+      final sample = ms * 48 + 8;
+      expect(
+        accented.samples[sample] != plain.samples[sample],
+        changingMeterAccents.contains(i),
+      );
+    }
+  });
+
+  test(
+    'aksak count-in follows the first bar and leaves the reference intact',
+    () {
+      for (final (id, groups) in aksakPreviewGroups.entries.map(
+        (e) => (e.key, e.value),
+      )) {
+        final protocol = rhythmConceptPatterns
+            .singleWhere((p) => p.exercise.exercise.id == id)
+            .exercise
+            .protocol;
+        final onsets = RhythmReferenceClock.onsetsMs(protocol)!;
+        final bar = (protocol.meterNumerator * 60000 / protocol.tempoBpm)
+            .round();
+        final reference = renderClickTrack(onsets);
+        final preview = renderGroupedRhythmPreview(
+          onsets,
+          groups: groups,
+          eighthBpm: protocol.tempoBpm,
+        );
+        final offset = bar * preview.sampleRateHz ~/ 1000;
+        expect(preview.samples.skip(offset), orderedEquals(reference.samples));
+        var step = 0;
+        for (final group in groups) {
+          expect(step, isIn(protocol.rhythmOnsetsBeats));
+          final start = (step * 60000 / protocol.tempoBpm).round() * 48;
+          expect(preview.samples[start + 4].abs(), greaterThan(0.1));
+          expect(preview.samples[start + 2400], 0);
+          step += group;
+        }
+        expect(step, protocol.meterNumerator);
+      }
+    },
+  );
 }

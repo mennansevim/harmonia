@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../domain/audio/audio_capture.dart';
 import '../domain/models/exercise_result.dart';
 import '../domain/perception/melodic_contour.dart';
+import '../domain/perception/meter_choice.dart';
 import '../domain/perception/mixed_round.dart';
 import '../domain/perception/pitch_comparison.dart';
 import '../domain/perception/scale_choice.dart';
@@ -42,6 +43,37 @@ abstract interface class ListenChoiceRound {
     required DateTime createdAt,
     List<bool>? timedOut,
   });
+}
+
+class MeterListenChoiceRound implements ListenChoiceRound {
+  MeterListenChoiceRound(Random random) : round = MeterChoice(random);
+  final MeterChoice round;
+
+  static List<int> reference(SimpleMeter meter, int spacing) =>
+      renderClickTrack([
+        for (var i = 0; i < 12; i++) i * spacing,
+      ], accentedIndices: meter.downbeats).encode();
+
+  @override
+  int get length => round.items.length;
+  @override
+  Duration? get answerTime => null;
+  @override
+  int correctOf(int item) => round.items[item].$1.index;
+  @override
+  List<double> notesOf(int item) => const [];
+  @override
+  List<int> wavOf(int item) =>
+      reference(round.items[item].$1, round.items[item].$2);
+  @override
+  ExerciseResult toResult(
+    List<int?> answers,
+    List<int> plays, {
+    required String sessionId,
+    required DateTime createdAt,
+    List<bool>? timedOut,
+  }) =>
+      round.result(answers, plays, sessionId: sessionId, createdAt: createdAt);
 }
 
 /// PERC-01 pairs: option 0 = the second tone is higher (daha tiz), option
@@ -365,6 +397,7 @@ enum ListenChoicePhase { idle, playing, answering, feedback, finished, closed }
 class ListenChoiceController extends ChangeNotifier {
   ListenChoiceController({
     required this.player,
+    this.ownsPlayer = false,
     required this.newRound,
     this.history,
     Random? random,
@@ -381,6 +414,7 @@ class ListenChoiceController extends ChangeNotifier {
       '${Random.secure().nextInt(1 << 32).toRadixString(16)}';
 
   final ReferenceClipPlayer player;
+  final bool ownsPlayer;
   final ListenChoiceRound Function(Random rng) newRound;
   final ResultHistoryRepository? history;
   final Random _random;
@@ -443,6 +477,7 @@ class ListenChoiceController extends ChangeNotifier {
   bool _heard = false;
   bool playbackFailed = false;
   int _epoch = 0;
+  bool _audioActive = true;
 
   /// Length of the sound started last (the listen ring fills over it).
   Duration lastSoundLength = Duration.zero;
@@ -459,6 +494,7 @@ class ListenChoiceController extends ChangeNotifier {
 
   bool get _closed => phase == ListenChoicePhase.closed;
   bool get canPlay =>
+      _audioActive &&
       !extraPlaying &&
       (phase == ListenChoicePhase.idle || phase == ListenChoicePhase.answering);
   bool get canAnswer =>
@@ -505,13 +541,13 @@ class ListenChoiceController extends ChangeNotifier {
   Future<void> play() async {
     if (!canPlay) return;
     final epoch = ++_epoch;
-    plays[index]++;
     playbackFailed = false;
     _set(ListenChoicePhase.playing);
     try {
       final wav = round.wavOf(index);
       lastSoundLength = _lengthOf(wav);
       final handle = await player.playWav(wav);
+      handle.completed.ignore();
       if (epoch != _epoch || _closed) return;
       await handle.completed;
     } catch (_) {
@@ -519,7 +555,10 @@ class ListenChoiceController extends ChangeNotifier {
       playbackFailed = true;
     }
     if (epoch != _epoch || _closed) return;
-    if (!playbackFailed) _heard = true;
+    if (!playbackFailed) {
+      plays[index]++;
+      _heard = true;
+    }
     // The answer clock starts once the item was heard to its end; so does
     // the answer stopwatch (a long scale is not slower than a short step).
     if (_heard) {
@@ -551,7 +590,7 @@ class ListenChoiceController extends ChangeNotifier {
   static final Future<void> _done = Future<void>.value();
 
   Future<void> _extra(List<int> wav) async {
-    if (extraPlaying || _closed) return;
+    if (!_audioActive || extraPlaying || _closed) return;
     final extra = ++_extraEpoch;
     extraPlaying = true;
     lastSoundLength = _lengthOf(wav);
@@ -564,6 +603,24 @@ class ListenChoiceController extends ChangeNotifier {
     }
     if (_closed || extra != _extraEpoch) return;
     extraPlaying = false;
+    notifyListeners();
+  }
+
+  /// Invalidates a pending listen before asking the player to stop: a
+  /// stopped playback future may still resolve as if it had finished.
+  void setAudioActive(bool active) {
+    if (_closed || _audioActive == active) return;
+    _audioActive = active;
+    if (!active) {
+      ++_extraEpoch;
+      extraPlaying = false;
+      if (phase == ListenChoicePhase.playing) {
+        ++_epoch;
+        playbackFailed = true;
+        phase = _heard ? ListenChoicePhase.answering : ListenChoicePhase.idle;
+      }
+      player.stop().ignore();
+    }
     notifyListeners();
   }
 
@@ -655,13 +712,20 @@ class ListenChoiceController extends ChangeNotifier {
     );
   }
 
-  /// Leaves the round: stops sound; an unfinished round records nothing.
+  /// Leaves the round and releases owned resources; unfinished work is not saved.
   Future<void> close() async {
+    if (_closed) return;
     _stopTimer();
     ++_epoch;
+    ++_extraEpoch;
+    extraPlaying = false;
     phase = ListenChoicePhase.closed;
     try {
-      await player.stop();
+      if (ownsPlayer) {
+        await player.close();
+      } else {
+        await player.stop();
+      }
     } catch (_) {}
   }
 }

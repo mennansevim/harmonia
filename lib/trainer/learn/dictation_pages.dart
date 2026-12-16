@@ -11,9 +11,11 @@ import '../../domain/models/exercise_result.dart';
 import '../../domain/perception/melodic_dictation.dart';
 import '../../domain/perception/rhythm_dictation.dart';
 import '../../infrastructure/audio/click_track.dart';
+import '../../infrastructure/audio/just_audio_clip_player.dart';
 import '../domain/music.dart';
 import '../quiz/quiz_view.dart' show PianoAnswer;
 import '../ui/kit.dart';
+import '../ui/shrink_or_scroll.dart';
 
 // Seviye 6+ dictation pages (design doc 2026-12-04 §4). Tap answers only:
 // nothing here opens the microphone. A finished round is one result in the
@@ -23,16 +25,95 @@ String _id() =>
     '${DateTime.now().microsecondsSinceEpoch}-'
     '${Random.secure().nextInt(1 << 32).toRadixString(16)}';
 
-double _hzOfPc(int pc) =>
-    440 * pow(2, (melodicDictationTonic + pc - 69) / 12).toDouble();
+Future<void> _playReferenceToEnd(
+  ReferenceClipPlayer player,
+  List<int> wav,
+) async {
+  final handle = player is JustAudioClipPlayer
+      ? await player.playWav(wav, naturalCompletion: true)
+      : await player.playWav(wav);
+  await handle.completed;
+}
+
+/// A backgrounded dictation cannot earn a listen from a late player event.
+mixin _DictationPlayback<T extends StatefulWidget>
+    on State<T>, WidgetsBindingObserver {
+  ReferenceClipPlayer get _clipPlayer;
+  bool get _ownsClipPlayer;
+  var _playRevision = 0;
+  var _audioActive = true;
+  var _listening = false;
+  var _listenFailed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final state = WidgetsBinding.instance.lifecycleState;
+    _audioActive = state == null || state == AppLifecycleState.resumed;
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final active = state == AppLifecycleState.resumed;
+    if (_audioActive == active) return;
+    setState(() {
+      _audioActive = active;
+      if (!active && _listening) {
+        _listening = false;
+        _listenFailed = true;
+      }
+    });
+    if (!active) {
+      _playRevision++;
+      _clipPlayer.stop().ignore();
+    }
+  }
+
+  Future<void> _listenTo(
+    List<int> Function() render,
+    VoidCallback credit,
+  ) async {
+    if (!_audioActive || _listening) return;
+    final revision = ++_playRevision;
+    setState(() {
+      _listening = true;
+      _listenFailed = false;
+    });
+    var completed = false;
+    try {
+      await _playReferenceToEnd(_clipPlayer, render());
+      completed = true;
+    } catch (_) {
+      // Failed or interrupted playback is not a listen.
+    }
+    if (!mounted || revision != _playRevision) return;
+    setState(() {
+      _listening = false;
+      _listenFailed = !completed;
+      if (completed) credit();
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _playRevision++;
+    (_ownsClipPlayer ? _clipPlayer.close() : _clipPlayer.stop()).ignore();
+    super.dispose();
+  }
+}
+
+double _hzOfOffset(MelodicDictationKey key, int offset) =>
+    440 * pow(2, (key.tonicMidi + offset - 69) / 12).toDouble();
 
 /// The melody as sound: 0.55 s notes with short gaps.
-List<int> renderMelody(List<int> pcs) => renderToneSequence([
-  for (final pc in pcs) (_hzOfPc(pc), 0.55),
-], gapsAfter: List.filled(pcs.length, 0.15)).encode();
-
-List<int> _renderNote(int pc) =>
-    renderToneSequence([(_hzOfPc(pc), 0.45)]).encode();
+List<int> renderMelody(
+  List<int> offsets, {
+  MelodicDictationKey key = MelodicDictationKey.cMajor,
+}) => renderToneSequence([
+  for (final offset in offsets) (_hzOfOffset(key, offset), 0.55),
+], gapsAfter: List.filled(offsets.length, 0.15)).encode();
 
 /// Saves [result] and says whether the history kept it.
 Future<bool> _record(ResultHistoryRepository? history, ExerciseResult r) async {
@@ -130,7 +211,7 @@ class _RoundResult extends StatelessWidget {
 
 // ---- Melodic dictation ----
 
-/// Four short melodies from Do; the first note is written and locked. Keys
+/// Four short melodies from the tonic; the first note is written and locked. Keys
 /// are named Do Re Mi (D4). "Kontrol et" marks each note, aligned (K6); a
 /// melody counts only when every note is right.
 class MelodicDictationPage extends StatefulWidget {
@@ -142,10 +223,14 @@ class MelodicDictationPage extends StatefulWidget {
     required this.isClean,
     this.history,
     this.random,
+    this.ownsPlayer = false,
   });
   final MelodicDictationLevel level;
   final String title;
   final ReferenceClipPlayer player;
+
+  /// An owned player is closed on exit; a borrowed one is only stopped.
+  final bool ownsPlayer;
   final ResultHistoryRepository? history;
   final bool Function(ExerciseResult) isClean;
   final Random? random;
@@ -154,7 +239,8 @@ class MelodicDictationPage extends StatefulWidget {
   State<MelodicDictationPage> createState() => _MelodicDictationPageState();
 }
 
-class _MelodicDictationPageState extends State<MelodicDictationPage> {
+class _MelodicDictationPageState extends State<MelodicDictationPage>
+    with WidgetsBindingObserver, _DictationPlayback<MelodicDictationPage> {
   late final Random _rng = widget.random ?? Random();
   late MelodicDictationRound _round;
   late List<List<int>?> _answers;
@@ -165,6 +251,10 @@ class _MelodicDictationPageState extends State<MelodicDictationPage> {
   ExerciseResult? _result;
   bool _saved = true;
   bool _closed = false;
+  @override
+  ReferenceClipPlayer get _clipPlayer => widget.player;
+  @override
+  bool get _ownsClipPlayer => widget.ownsPlayer;
 
   /// Answering with degree numbers instead of the keys (Seviye 8+).
   bool _degrees = false;
@@ -186,34 +276,54 @@ class _MelodicDictationPageState extends State<MelodicDictationPage> {
     _marks = null;
     _result = null;
     _saved = true;
+    _listenFailed = false;
   }
 
   @override
   void dispose() {
     _closed = true;
-    unawaited(widget.player.stop().catchError((_) {}));
     super.dispose();
   }
 
   List<int> get _melody => _round.melodies[_index];
+  String _keyName(MelodicDictationKey key) => switch (key) {
+    MelodicDictationKey.cMajor => tr('Do majör', 'C major'),
+    MelodicDictationKey.gMajor => tr('Sol majör', 'G major'),
+    MelodicDictationKey.fMajor => tr('Fa majör', 'F major'),
+    MelodicDictationKey.aMinor => tr('La minör', 'A minor'),
+  };
+  String _pitchName(int pc) =>
+      _round.key == MelodicDictationKey.fMajor && pc == 10
+      ? 'Si♭'
+      : PitchClass.name(pc, NoteNotation.solfege);
+  List<int> _renderNote(int offset) =>
+      renderToneSequence([(_hzOfOffset(_round.key, offset), 0.45)]).encode();
   int? get _listensLeft => widget.level.maxListens == null
       ? null
       : widget.level.maxListens! - _plays[_index];
 
   Future<void> _play(List<int> wav) async {
+    if (!_audioActive) return;
     try {
       await widget.player.playWav(wav);
     } catch (_) {}
   }
 
-  void _listen() {
-    if (_listensLeft == 0) return;
-    setState(() => _plays[_index]++);
-    unawaited(_play(renderMelody(_melody)));
+  Future<void> _listen() async {
+    if (_listensLeft == 0 || _marks != null) return;
+    await _listenTo(
+      () => renderMelody(_melody, key: _round.key),
+      () => _plays[_index]++,
+    );
   }
 
   void _tap(int pc) {
-    if (_marks != null || _answer.length >= _melody.length) return;
+    if (_listening ||
+        _plays[_index] == 0 ||
+        _marks != null ||
+        _answer.length >= _melody.length) {
+      return;
+    }
     setState(() => _answer.add(pc));
     unawaited(_play(_renderNote(pc)));
   }
@@ -231,6 +341,7 @@ class _MelodicDictationPageState extends State<MelodicDictationPage> {
           ..clear()
           ..add(0);
         _marks = null;
+        _listenFailed = false;
       });
       return;
     }
@@ -266,6 +377,13 @@ class _MelodicDictationPageState extends State<MelodicDictationPage> {
                 child: result != null ? _resultView(result) : _question(),
               ),
             ),
+            // The main action sits under the scroll, always on screen, on
+            // a small phone and with large text too.
+            if (result == null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: _actions(),
+              ),
           ],
         ),
       ),
@@ -282,9 +400,9 @@ class _MelodicDictationPageState extends State<MelodicDictationPage> {
         '${r.measurements['correct']} of $total melodies fully right',
       ),
       detail: tr(
-        'Nota bazında $notes / $allNotes doğru (bilgi; geçmeyi tam ezgi '
+        '${_keyName(_round.key)} · Nota bazında $notes / $allNotes doğru (bilgi; geçmeyi tam ezgi '
             'belirler).',
-        '$notes of $allNotes notes right (for you; whole melodies decide).',
+        '${_keyName(_round.key)} · $notes of $allNotes notes right (for you; whole melodies decide).',
       ),
       clean: widget.isClean(r),
       criterion: tr(
@@ -299,10 +417,9 @@ class _MelodicDictationPageState extends State<MelodicDictationPage> {
 
   Widget _question() {
     final marks = _marks;
-    final left = _listensLeft;
-    final heard = _plays[_index] > 0;
-    final full = _answer.length == _melody.length;
+    final heard = !_listening && _plays[_index] > 0;
     final right = marks != null && marks.right == _melody.length;
+    final tonic = _pitchName(_round.key.pitchClass(0));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -316,18 +433,24 @@ class _MelodicDictationPageState extends State<MelodicDictationPage> {
           color: TC.primary,
         ),
         const SizedBox(height: 10),
+        if (_round.key != MelodicDictationKey.cMajor)
+          Text(
+            _keyName(_round.key),
+            key: const Key('dictation_key'),
+            style: TT.title,
+          ),
         Text(
           _degrees
               ? tr(
-                  'Ezgiyi dinle. İlk nota 1. derece (Do), yazılı. Kalan '
+                  'Ezgiyi dinle. İlk nota 1. derece ($tonic), yazılı. Kalan '
                       'notaların derecesini sırayla seç.',
-                  'Listen. The first note, degree 1 (Do), is written. Tap '
+                  'Listen. The first note, degree 1 ($tonic), is written. Tap '
                       'the degrees of the other notes in order.',
                 )
               : tr(
-                  'Ezgiyi dinle. İlk nota Do, yazılı. Kalan notaları sırayla '
+                  'Ezgiyi dinle. İlk nota $tonic, yazılı. Kalan notaları sırayla '
                       'klavyeden seç.',
-                  'Listen. The first note, Do, is written. Tap the other '
+                  'Listen. The first note, $tonic, is written. Tap the other '
                       'notes in order.',
                 ),
           style: TT.body,
@@ -345,6 +468,18 @@ class _MelodicDictationPageState extends State<MelodicDictationPage> {
           key: const Key('dictation_sing_first'),
           style: TT.small,
         ),
+        if (_listenFailed)
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              tr(
+                'Ezgi tamamlanmadı. Yeniden dene.',
+                'Playback did not finish. Try again.',
+              ),
+              key: const Key('dictation_listen_failed'),
+              style: TT.small,
+            ),
+          ),
         if (widget.level.degreeAnswer) ...[
           const SizedBox(height: 10),
           Segmented<bool>(
@@ -363,72 +498,78 @@ class _MelodicDictationPageState extends State<MelodicDictationPage> {
           marks: marks,
           onTap: _replay,
           degrees: _degrees,
+          keyScale: _round.key,
+          pitchName: _pitchName,
         ),
         const SizedBox(height: 14),
-        if (marks != null)
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              right
-                  ? tr('Hepsi doğru!', 'All correct!')
-                  : tr(
-                      '${marks.right}/${_melody.length} nota doğru'
-                          '${marks.missing > 0 ? ' · ${marks.missing} nota eksik' : ''}. '
-                          'Doğrusu kutuların altında.',
-                      '${marks.right} of ${_melody.length} notes right'
-                          '${marks.missing > 0 ? ' · ${marks.missing} missing' : ''}. '
-                          'The melody is under the boxes.',
-                    ),
-              key: const Key('dictation_feedback'),
-              style: TT.title.copyWith(color: right ? TC.green : TC.ink),
+        // The feedback line's room is held from the start (an invisible
+        // copy of its longest form), so the keys below never jump when it
+        // comes.
+        Stack(
+          children: [
+            ExcludeSemantics(
+              child: Visibility(
+                visible: false,
+                maintainSize: true,
+                maintainAnimation: true,
+                maintainState: true,
+                child: Text(
+                  tr(
+                    '${_melody.length}/${_melody.length} nota doğru · '
+                        '${_melody.length} nota eksik. Doğrusu kutuların '
+                        'altında.',
+                    '${_melody.length} of ${_melody.length} notes right · '
+                        '${_melody.length} missing. The melody is under the '
+                        'boxes.',
+                  ),
+                  style: TT.title,
+                ),
+              ),
             ),
-          ),
+            if (marks != null)
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  right
+                      ? tr('Hepsi doğru!', 'All correct!')
+                      : tr(
+                          '${marks.right}/${_melody.length} nota doğru'
+                              '${marks.missing > 0 ? ' · ${marks.missing} nota eksik' : ''}. '
+                              'Doğrusu kutuların altında.',
+                          '${marks.right} of ${_melody.length} notes right'
+                              '${marks.missing > 0 ? ' · ${marks.missing} missing' : ''}. '
+                              'The melody is under the boxes.',
+                        ),
+                  key: const Key('dictation_feedback'),
+                  style: TT.title.copyWith(color: right ? TC.green : TC.ink),
+                ),
+              ),
+          ],
+        ),
         const SizedBox(height: 10),
         if (_degrees)
-          _DegreeAnswer(onTap: marks == null && heard ? _tap : null)
+          _DegreeAnswer(
+            scale: _round.key.scale,
+            onTap: marks == null && heard ? _tap : null,
+          )
         else
           PianoAnswer(
             key: const Key('dictation_piano'),
-            enabled: {for (final p in PitchClass.whiteKeys) p},
+            enabled: _round.key.scale.map(_round.key.pitchClass).toSet(),
             correct: null,
             wrong: const {},
             // D4: Do Re Mi on the keys, whatever the app's naming.
             notation: NoteNotation.solfege,
-            onTap: marks == null && heard ? _tap : null,
+            noteLabel: _pitchName,
+            onTap: marks == null && heard
+                ? (pc) => _tap(_round.key.offsetFor(pc))
+                : null,
           ),
-        const SizedBox(height: 14),
-        if (marks == null) ...[
-          BigButton(
-            key: const Key('dictation_listen'),
-            label: left == null
-                ? tr('Ezgiyi dinle', 'Play the melody')
-                : tr(
-                    'Ezgiyi dinle · $left hak kaldı',
-                    'Play the melody · $left left',
-                  ),
-            icon: Ic.play,
-            onPressed: left == 0 ? null : _listen,
-          ),
-          const SizedBox(height: 8),
-          SoftButton(
-            key: const Key('dictation_check'),
-            label: tr('Kontrol et', 'Check'),
-            onPressed: full ? _check : null,
-          ),
-          if (_answer.length > 1)
-            TextLink(
-              tr('Son notayı sil', 'Remove the last note'),
-              key: const Key('dictation_undo'),
-              onTap: () => setState(_answer.removeLast),
-            ),
-        ] else
-          BigButton(
-            key: const Key('dictation_next'),
-            label: _index < _round.melodies.length - 1
-                ? tr('Sonraki ezgi', 'Next melody')
-                : tr('Sonucu gör', 'See the result'),
-            icon: Ic.arrowRight,
-            onPressed: _next,
+        if (marks == null && _answer.length > 1)
+          TextLink(
+            tr('Son notayı sil', 'Remove the last note'),
+            key: const Key('dictation_undo'),
+            onTap: () => setState(_answer.removeLast),
           ),
         const SizedBox(height: 8),
         Text(
@@ -443,8 +584,65 @@ class _MelodicDictationPageState extends State<MelodicDictationPage> {
     );
   }
 
+  /// Listen and check before the answer, "Sonraki ezgi" after it.
+  Widget _actions() {
+    final left = _listensLeft;
+    final full = _answer.length == _melody.length;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_marks == null) ...[
+          BigButton(
+            key: const Key('dictation_listen'),
+            label: _listening
+                ? tr('Ezgi çalıyor…', 'Playing the melody…')
+                : left == null
+                ? tr('Ezgiyi dinle', 'Play the melody')
+                : tr(
+                    'Ezgiyi dinle · $left hak kaldı',
+                    'Play the melody · $left left',
+                  ),
+            icon: Ic.play,
+            onPressed: !_audioActive || _listening || left == 0
+                ? null
+                : _listen,
+          ),
+          const SizedBox(height: 8),
+          SoftButton(
+            key: const Key('dictation_check'),
+            label: tr('Kontrol et', 'Check'),
+            onPressed: full && !_listening && _plays[_index] > 0
+                ? _check
+                : null,
+          ),
+        ] else ...[
+          BigButton(
+            key: const Key('dictation_next'),
+            label: _index < _round.melodies.length - 1
+                ? tr('Sonraki ezgi', 'Next melody')
+                : tr('Sonucu gör', 'See the result'),
+            icon: Ic.arrowRight,
+            onPressed: _next,
+          ),
+          // The check button's room stays, so the bar keeps its height and
+          // the page above does not move when the answer is checked.
+          const SizedBox(height: 8),
+          HeldRoom(
+            visible: false,
+            child: SoftButton(
+              label: tr('Kontrol et', 'Check'),
+              onPressed: null,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
   /// A box tapped after checking: the right note, then yours if different.
   void _replay(int slot) {
+    if (_listening) return;
     final marks = _marks;
     if (marks == null) {
       if (slot < _answer.length) unawaited(_play(_renderNote(_answer[slot])));
@@ -456,19 +654,19 @@ class _MelodicDictationPageState extends State<MelodicDictationPage> {
         s.given == null
             ? _renderNote(s.target)
             : renderToneSequence([
-                (_hzOfPc(s.target), 0.45),
-                (_hzOfPc(s.given!), 0.45),
+                (_hzOfOffset(_round.key, s.target), 0.45),
+                (_hzOfOffset(_round.key, s.given!), 0.45),
               ]).encode(),
       ),
     );
   }
 }
 
-/// Seviye 8+ degree answer: seven buttons, 1 to 7 of Do major. A tap gives
-/// the same pitch class as the key would, so the scoring is unchanged.
+/// Seviye 8+ degree answer: a tap gives the same offset as the piano key.
 class _DegreeAnswer extends StatelessWidget {
-  const _DegreeAnswer({required this.onTap});
+  const _DegreeAnswer({required this.onTap, required this.scale});
   final ValueChanged<int>? onTap;
+  final List<int> scale;
 
   @override
   Widget build(BuildContext context) => Opacity(
@@ -481,7 +679,7 @@ class _DegreeAnswer extends StatelessWidget {
         spacing: 6,
         runSpacing: 6,
         children: [
-          for (final (i, pc) in melodicDictationMajor.indexed)
+          for (final (i, pc) in scale.indexed)
             SizedBox(
               width: 44,
               child: OptionChip(
@@ -504,6 +702,8 @@ class _Slots extends StatelessWidget {
     required this.marks,
     required this.onTap,
     this.degrees = false,
+    required this.keyScale,
+    required this.pitchName,
   });
   final List<int> answer;
   final List<int> target;
@@ -512,12 +712,14 @@ class _Slots extends StatelessWidget {
 
   /// Label the boxes with degree numbers instead of Do Re Mi.
   final bool degrees;
+  final MelodicDictationKey keyScale;
+  final String Function(int) pitchName;
 
   @override
   Widget build(BuildContext context) {
-    String name(int pc) => degrees
-        ? '${melodicDictationMajor.indexOf(pc) + 1}'
-        : PitchClass.name(pc, NoteNotation.solfege);
+    String name(int offset) => degrees
+        ? '${keyScale.scale.indexOf(offset) + 1}'
+        : pitchName(keyScale.pitchClass(offset));
     final m = marks;
     return Wrap(
       alignment: WrapAlignment.center,
@@ -548,10 +750,14 @@ class _Slots extends StatelessWidget {
                       : TC.red,
                 ),
               ),
+              // Every box keeps three rows (lock, note, the right note
+              // under a miss), so checking never changes its height.
               child: Column(
                 children: [
-                  if (i == 0 && m == null)
-                    Icon(Ic.lock, size: 12, color: TC.muted),
+                  HeldRoom(
+                    visible: i == 0 && m == null,
+                    child: Icon(Ic.lock, size: 12, color: TC.muted),
+                  ),
                   Text(
                     m == null
                         ? (i < answer.length ? name(answer[i]) : '·')
@@ -564,11 +770,14 @@ class _Slots extends StatelessWidget {
                           },
                     style: TT.body.copyWith(fontWeight: FontWeight.w600),
                   ),
-                  if (m != null && m.slots[i].mark != DictationMark.right)
-                    Text(
+                  HeldRoom(
+                    visible:
+                        m != null && m.slots[i].mark != DictationMark.right,
+                    child: Text(
                       name(target[i]),
                       style: TT.small.copyWith(color: TC.green),
                     ),
+                  ),
                 ],
               ),
             ),
@@ -679,10 +888,14 @@ class RhythmDictationPage extends StatefulWidget {
     required this.isClean,
     this.history,
     this.random,
+    this.ownsPlayer = false,
   });
   final RhythmDictationLevel level;
   final String title;
   final ReferenceClipPlayer player;
+
+  /// An owned player is closed on exit; a borrowed one is only stopped.
+  final bool ownsPlayer;
   final ResultHistoryRepository? history;
   final bool Function(ExerciseResult) isClean;
   final Random? random;
@@ -691,7 +904,8 @@ class RhythmDictationPage extends StatefulWidget {
   State<RhythmDictationPage> createState() => _RhythmDictationPageState();
 }
 
-class _RhythmDictationPageState extends State<RhythmDictationPage> {
+class _RhythmDictationPageState extends State<RhythmDictationPage>
+    with WidgetsBindingObserver, _DictationPlayback<RhythmDictationPage> {
   late final Random _rng = widget.random ?? Random();
   late RhythmDictationRound _round;
   late List<List<RhythmBox>?> _answers;
@@ -702,6 +916,10 @@ class _RhythmDictationPageState extends State<RhythmDictationPage> {
   ExerciseResult? _result;
   bool _saved = true;
   bool _closed = false;
+  @override
+  ReferenceClipPlayer get _clipPlayer => widget.player;
+  @override
+  bool get _ownsClipPlayer => widget.ownsPlayer;
 
   bool get _build => widget.level.mode == RhythmDictationMode.build;
 
@@ -720,37 +938,38 @@ class _RhythmDictationPageState extends State<RhythmDictationPage> {
     _answered = false;
     _result = null;
     _saved = true;
+    _listenFailed = false;
   }
 
   @override
   void dispose() {
     _closed = true;
-    unawaited(widget.player.stop().catchError((_) {}));
     super.dispose();
   }
 
   RhythmDictationItem get _item => _round.items[_index];
 
-  void _listen() {
-    setState(() => _plays[_index]++);
-    unawaited(() async {
-      try {
-        await widget.player.playWav(renderRhythmMeasure(_item.measure));
-      } catch (_) {}
-    }());
+  Future<void> _listen() => _listenTo(
+    () => renderRhythmMeasure(_item.measure),
+    () => _plays[_index]++,
+  );
+
+  void _answer(List<RhythmBox> measure) {
+    if (_listening || _plays[_index] == 0 || _answered) return;
+    setState(() {
+      _answers[_index] = List.of(measure);
+      _answered = true;
+    });
   }
 
-  void _answer(List<RhythmBox> measure) => setState(() {
-    _answers[_index] = List.of(measure);
-    _answered = true;
-  });
-
   Future<void> _next() async {
+    if (_listening) return;
     if (_index < _round.items.length - 1) {
       setState(() {
         _index++;
         _built.clear();
         _answered = false;
+        _listenFailed = false;
       });
       return;
     }
@@ -804,6 +1023,19 @@ class _RhythmDictationPageState extends State<RhythmDictationPage> {
                     : _question(),
               ),
             ),
+            // "Sonraki" under the scroll, always on screen once answered.
+            if (result == null && _answered)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: BigButton(
+                  key: const Key('rhythm_dictation_next'),
+                  label: _index < _round.items.length - 1
+                      ? tr('Sonraki', 'Next')
+                      : tr('Sonucu gör', 'See the result'),
+                  icon: Ic.arrowRight,
+                  onPressed: _listening ? null : _next,
+                ),
+              ),
           ],
         ),
       ),
@@ -811,7 +1043,7 @@ class _RhythmDictationPageState extends State<RhythmDictationPage> {
   }
 
   Widget _question() {
-    final heard = _plays[_index] > 0;
+    final heard = !_listening && _plays[_index] > 0;
     final given = _answers[_index];
     final right = given != null && sameRhythm(given, _item.measure);
     return Column(
@@ -834,10 +1066,24 @@ class _RhythmDictationPageState extends State<RhythmDictationPage> {
         const SizedBox(height: 12),
         BigButton(
           key: const Key('rhythm_dictation_listen'),
-          label: tr('Dinle', 'Listen'),
+          label: _listening
+              ? tr('Ritim çalıyor…', 'Playing rhythm…')
+              : tr('Dinle', 'Listen'),
           icon: Ic.play,
-          onPressed: _listen,
+          onPressed: !_audioActive || _listening ? null : _listen,
         ),
+        if (_listenFailed)
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              tr(
+                'Ritim tamamlanmadı. Yeniden dene.',
+                'Playback did not finish. Try again.',
+              ),
+              key: const Key('rhythm_dictation_listen_failed'),
+              style: TT.small,
+            ),
+          ),
         const SizedBox(height: 14),
         if (_build) ..._buildArea(heard) else ..._chooseArea(heard),
         if (_answered) ...[
@@ -856,15 +1102,6 @@ class _RhythmDictationPageState extends State<RhythmDictationPage> {
             const SizedBox(height: 6),
             RhythmStrip(_item.measure, color: TC.green),
           ],
-          const SizedBox(height: 12),
-          BigButton(
-            key: const Key('rhythm_dictation_next'),
-            label: _index < _round.items.length - 1
-                ? tr('Sonraki', 'Next')
-                : tr('Sonucu gör', 'See the result'),
-            icon: Ic.arrowRight,
-            onPressed: _next,
-          ),
         ],
       ],
     );
@@ -925,7 +1162,7 @@ class _RhythmDictationPageState extends State<RhythmDictationPage> {
       SoftButton(
         key: const Key('rhythm_dictation_check'),
         label: tr('Kontrol et', 'Check'),
-        onPressed: measureBeats(_built) == rhythmMeasureBeats
+        onPressed: heard && measureBeats(_built) == rhythmMeasureBeats
             ? () => _answer(_built)
             : null,
       ),

@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:resonia/trainer/koro/koro_hub.dart';
-import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/application/listen_choice_controller.dart';
 import 'package:resonia/application/result_history.dart';
@@ -135,6 +135,11 @@ ResultHistoryEntry _resultFor(PackageTask task, {bool clean = true}) =>
       PackageTaskKind.melodicDictation => _melodic(task, clean: clean),
       PackageTaskKind.rhythmDictation => _rhythmDictation(task, clean: clean),
       PackageTaskKind.mixed => _mixed(task, clean: clean),
+      PackageTaskKind.meterChoice => _choice(
+        MeterListenChoiceRound(Random(_n)),
+        2,
+        clean: clean,
+      ),
       // The singing line writes no package result (2026-12-09 revision).
       PackageTaskKind.sing => throw StateError('singing steps are unscored'),
     };
@@ -1091,6 +1096,29 @@ void main() {
       }
     }
 
+    testWidgets('Today shows the level, its progress and opens the ladder', (
+      tester,
+    ) async {
+      player = FakeClipPlayer();
+      final store = await _store();
+      await tester.pumpWidget(app(store));
+      await settle(tester);
+      // HOME-DECK-01: Today shows the practice-level ladder (total XP,
+      // never a voice score); the programme level stays on its own screen.
+      String text(String k) => tester.widget<Text>(find.byKey(Key(k))).data!;
+      expect(text('today_xp_level'), 'Dinleyici');
+      expect(
+        tester
+            .widget<Text>(find.byKey(const Key('today_xp_total')))
+            .textSpan!
+            .toPlainText(),
+        '0 / 500 XP',
+      );
+      expect(find.byKey(const Key('today_level')), findsNothing);
+      await tapKey(tester, 'today_xp');
+      expect(find.byKey(const Key('level_card')), findsOneWidget);
+    });
+
     testWidgets('a new beginner reaches step 1 with one action from Today', (
       tester,
     ) async {
@@ -1296,7 +1324,7 @@ void main() {
       expect(next(), 'Pekiştirmeyle başla');
       expect(
         tester.widget<Text>(find.byKey(const Key('today_plan_total'))).data,
-        'Bugünkü plan · yaklaşık 10 dk',
+        '2 adım, yaklaşık 10 dk',
       );
 
       // The whole programme passed yesterday: today is spaced review.
@@ -1449,11 +1477,58 @@ void main() {
       await tester.pumpWidget(app(store));
       await settle(tester);
       await tapKey(tester, 'tab_1');
-      final label = tester
+      // The re-check opens on its own level; adjusting forward reaches
+      // level 6, which reads as the current one, not locked.
+      final total = programmeLevels.length;
+      final path = find.byKey(const Key('pkg_path'));
+      var guard = 0;
+      while (!tester
+              .getSemantics(path)
+              .getSemanticsData()
+              .value
+              .startsWith('Seviye 6/') &&
+          guard++ < total) {
+        final node = tester.getSemantics(path);
+        node.owner!.performAction(node.id, SemanticsAction.increase);
+        await settle(tester);
+      }
+      expect(
+        tester.getSemantics(path).getSemanticsData().value,
+        'Seviye 6/$total: Şu an',
+      );
+      handle.dispose();
+    });
+
+    testWidgets('dogfood 2026-12-07: the level browser is one adjustable '
+        'control, not every level in one label', (tester) async {
+      player = FakeClipPlayer();
+      final store = await _store();
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(app(store));
+      await settle(tester);
+      await tapKey(tester, 'tab_1');
+      final total = programmeLevels.length;
+      SemanticsData path() => tester
           .getSemantics(find.byKey(const Key('pkg_path')))
-          .label;
-      expect(label, contains('Seviye 6: Şu an'));
-      expect(label, isNot(contains('Seviye 6: Kilitli')));
+          .getSemanticsData();
+      expect(path().label, 'Seviyeler');
+      expect(path().value, startsWith('Seviye 1/$total: '));
+      expect(path().increasedValue, startsWith('Seviye 2/$total: '));
+      expect(path().hasAction(SemanticsAction.increase), isTrue);
+      expect(path().hasAction(SemanticsAction.decrease), isFalse);
+      // The shown card is a button of its own.
+      final card = tester
+          .getSemantics(find.byKey(const Key('pkg_level_1')))
+          .getSemanticsData();
+      expect(card.flagsCollection.isButton, isTrue);
+      expect(card.hasAction(SemanticsAction.tap), isTrue);
+      expect(card.label, contains('SEVİYE 1'));
+
+      final node = tester.getSemantics(find.byKey(const Key('pkg_path')));
+      node.owner!.performAction(node.id, SemanticsAction.increase);
+      await settle(tester);
+      expect(path().value, startsWith('Seviye 2/$total: '));
+      expect(path().hasAction(SemanticsAction.decrease), isTrue);
       handle.dispose();
     });
 
@@ -1579,7 +1654,7 @@ void main() {
       await tester.pumpWidget(app(store));
       await settle(tester);
 
-      expect(find.text('Bugün 2 adım'), findsOneWidget);
+      expect(find.text('2 adım, yaklaşık 10 dk'), findsOneWidget);
       // The music comes first; the breathing guide follows.
       await tapKey(tester, 'today_begin');
       expect(find.byType(ListenChoiceScreen), findsOneWidget);
@@ -1803,9 +1878,10 @@ void main() {
       final store = await _store(_beginner(minutes: 10));
       await tester.pumpWidget(app(store));
       await settle(tester);
-      final begin = tester.getTopLeft(find.byKey(const Key('today_begin')));
-      final plan = tester.getTopLeft(find.byKey(const Key('daily_plan')));
-      expect(begin.dy, lessThan(plan.dy));
+      // HOME-DECK-01: the start button sits on the deck's front card.
+      final begin = tester.getCenter(find.byKey(const Key('today_begin')));
+      final deck = tester.getRect(find.byKey(const Key('daily_plan')));
+      expect(deck.contains(begin), isTrue);
       // The Exercises title stays on one line (no "Egzersizle / r").
       await tapKey(tester, 'tab_1');
       final title = find.text('Egzersizler').first;

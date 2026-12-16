@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/application/starter_triad_practice.dart';
 import 'package:resonia/application/starter_triad_practice_session.dart';
+import 'package:resonia/application/starter_triad_release_gate.dart';
 import 'package:resonia/domain/audio/audio_capture.dart';
 import 'package:resonia/domain/audio/reviewed_chord_recording_manifest.dart';
 import 'package:resonia/domain/audio/starter_triad_recording_plan.dart';
@@ -17,6 +18,7 @@ import 'package:resonia/features/chord_exercise/starter_triad_qa_screen.dart';
 import 'package:resonia/infrastructure/audio/pcm16_wav.dart';
 import 'package:resonia/infrastructure/audio/reviewed_chord_bank_loader.dart';
 import 'package:resonia/infrastructure/audio/reviewed_chord_recording_loader.dart';
+import 'package:resonia/infrastructure/audio/starter_triad_approval_reader.dart';
 
 import '../../../tool/benchmark/starter_triad_preflight.dart';
 
@@ -86,6 +88,126 @@ void main() {
   });
   tearDown(() => root.delete(recursive: true));
 
+  test(
+    'local check binds both declared references and rejects unsafe sidecars',
+    () async {
+      await writeManifest(rows);
+      final packet = await loader.loadStarterTriadsForPrivateQa();
+      final digest = starterTriadPacketFingerprint(packet);
+      final sidecar = File(
+        '${root.path}/${StarterTriadApprovalReader.fileName}',
+      );
+      Map<String, Object?> declaration(String educatorDigest) => {
+        'schemaVersion': 1,
+        'distribution': {
+          'packetFingerprint': digest,
+          'reference': 'synthetic-rights',
+        },
+        'educator': {
+          'packetFingerprint': educatorDigest,
+          'reference': 'synthetic-listen',
+        },
+      };
+      await expectLater(
+        checkStarterTriadReferences(root),
+        throwsFormatException,
+      );
+      await sidecar.writeAsString(jsonEncode(declaration(digest)));
+      expect(await checkStarterTriadReferences(root), isTrue);
+      await sidecar.writeAsString(jsonEncode(declaration('0' * 64)));
+      expect(await checkStarterTriadReferences(root), isFalse);
+      final syntheticCopy = await sidecar.rename('${root.path}/fixture.json');
+      await Link(sidecar.path).create(syntheticCopy.path);
+      await expectLater(
+        checkStarterTriadReferences(root),
+        throwsFormatException,
+      );
+    },
+  );
+
+  test('invalid declarations never disclose their source content', () {
+    for (final bytes in [
+      utf8.encode('private-educator-reference'),
+      utf8.encode(
+        '{"schemaVersion":1,"distribution":{},"educator":{},"extra":true}',
+      ),
+      List.filled(StarterTriadApprovalReader.maxBytes + 1, 0),
+    ]) {
+      expect(
+        () => StarterTriadApprovalReader.decode(bytes),
+        throwsA(
+          isA<FormatException>().having(
+            (error) => error.source,
+            'private source',
+            isNull,
+          ),
+        ),
+      );
+    }
+  });
+
+  test(
+    'release intent is pinned to that exact K5 packet without relocking',
+    () async {
+      await writeManifest(rows);
+      final packet = await loader.loadStarterTriadsForPrivateQa();
+      final digest = starterTriadPacketFingerprint(packet);
+      final distribution = (
+        packetFingerprint: digest,
+        reference: 'synthetic-rights',
+      );
+      final educator = (
+        packetFingerprint: digest,
+        reference: 'synthetic-listen',
+      );
+      StarterTriadAccess access({
+        VerifiedStarterTriadPacket? candidate,
+        StarterTriadApproval? reviewed,
+        bool fresh = true,
+        bool passed = false,
+      }) => starterTriadAccess(
+        packet: candidate ?? packet,
+        distribution: distribution,
+        educator: reviewed,
+        newProfileAtRelease: fresh,
+        levelAlreadyPassed: passed,
+      );
+      expect(access(), StarterTriadAccess.unavailable);
+      expect(access(reviewed: educator), StarterTriadAccess.requiredPractice);
+      expect(
+        access(reviewed: educator, fresh: false),
+        StarterTriadAccess.optionalPractice,
+      );
+      expect(
+        access(reviewed: educator, passed: true),
+        StarterTriadAccess.optionalPractice,
+      );
+      expect(
+        access(reviewed: (packetFingerprint: digest, reference: ' ')),
+        StarterTriadAccess.unavailable,
+      );
+      await writeManifest(rows.reversed);
+      expect(
+        starterTriadPacketFingerprint(
+          await loader.loadStarterTriadsForPrivateQa(),
+        ),
+        digest,
+      );
+      final first = ReviewedChordRecording.fromJson({
+        ...rows.first.toJson(),
+        'rightsReference': 'changed-reference',
+      });
+      await writeManifest([first, ...rows.skip(1)]);
+      expect(
+        access(
+          candidate: await loader.loadStarterTriadsForPrivateQa(),
+          reviewed: educator,
+        ),
+        StarterTriadAccess.unavailable,
+      );
+    },
+  );
+
   Future<StarterTriadPractice> buildPractice() async {
     await writeManifest(rows);
     return StarterTriadPractice.forPrivateQa(
@@ -114,12 +236,23 @@ void main() {
     addTearDown(() => Lang.use('tr'));
     final player = _Player();
     final run = session(player, (await tester.runAsync(buildPractice))!);
+    final events = StreamController<void>();
+    final monitor = Completer<List<Stream<void>>>();
     await tester.pumpWidget(
-      MaterialApp(home: StarterTriadQaScreen(session: run)),
+      MaterialApp(
+        home: StarterTriadQaScreen(
+          session: run,
+          watchInterruptions: () => monitor.future,
+        ),
+      ),
     );
     final major = find.widgetWithText(OutlinedButton, 'Major');
+    final play = find.widgetWithText(FilledButton, 'Play recording');
     expect(tester.widget<OutlinedButton>(major).onPressed, isNull);
+    expect(tester.widget<FilledButton>(play).onPressed, isNull);
     expect(player.calls, isEmpty);
+    monitor.complete([events.stream]);
+    await tester.pump();
     await tester.tap(find.text('Play recording'));
     await tester.pump();
     expect(player.calls, hasLength(1));
@@ -136,15 +269,31 @@ void main() {
     player.calls.last.complete();
     await tester.pump();
     expect(tester.widget<OutlinedButton>(major).onPressed, isNotNull);
+    events.add(null);
+    await tester.pump();
+    expect(tester.widget<OutlinedButton>(major).onPressed, isNull);
+    await tester.tap(play);
+    await tester.pump();
+    player.calls.last.complete();
+    await tester.pump();
     await tester.tap(major);
     await tester.pump();
     await tester.tap(find.text('Continue'));
     await tester.pump();
     expect(find.text('S8 · 2/8'), findsOneWidget);
     expect(tester.widget<OutlinedButton>(major).onPressed, isNull);
+    events.addError(StateError('synthetic monitoring error'));
+    await tester.pump();
+    expect(tester.widget<FilledButton>(play).onPressed, isNull);
+    expect(
+      find.text('Audio interruptions cannot be monitored.'),
+      findsOneWidget,
+    );
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
     expect(player.closes, 1);
+    expect(events.hasListener, isFalse);
+    unawaited(events.close());
   });
 
   test(

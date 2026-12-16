@@ -1,15 +1,69 @@
 package com.mennansevim.vocalart
 
+import android.speech.tts.TextToSpeech
 import java.io.File
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private var voice: TextToSpeech? = null
+    private var ready = false
+    private var pendingLine: Pair<String, String>? = null
+
+    private fun speakPending() {
+        val engine = voice ?: return
+        val (text, language) = pendingLine ?: return
+        pendingLine = null
+        val localVoice = engine.voices?.firstOrNull {
+            it.locale.toLanguageTag().equals(language, ignoreCase = true) && !it.isNetworkConnectionRequired
+        } ?: return
+        if (engine.setVoice(localVoice) == TextToSpeech.SUCCESS) {
+            engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "maestro_result")
+        }
+    }
+
+    override fun onDestroy() {
+        pendingLine = null
+        voice?.shutdown()
+        voice = null
+        super.onDestroy()
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         AudioCodec.register(messenger)
+        MethodChannel(messenger, "vocalart/maestro_voice").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "announce" -> {
+                    val text = call.argument<String>("text")
+                    val language = call.argument<String>("language")
+                    if (text != null && language != null) {
+                        pendingLine = text to language
+                        if (ready) speakPending()
+                        else if (voice == null) {
+                            voice = TextToSpeech(applicationContext) { status ->
+                                runOnUiThread {
+                                    ready = status == TextToSpeech.SUCCESS
+                                    if (ready) speakPending() else {
+                                        pendingLine = null
+                                        voice?.shutdown()
+                                        voice = null
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                "stop" -> {
+                    pendingLine = null
+                    if (ready) voice?.stop()
+                }
+                else -> { result.notImplemented(); return@setMethodCallHandler }
+            }
+            result.success(null)
+        }
         MethodChannel(messenger, "vocalart/review_pilot_storage").setMethodCallHandler { call, result ->
             val folder = when (call.method) {
                 "getPrivateDirectory" -> "review_pilot_v1"

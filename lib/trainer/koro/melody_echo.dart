@@ -18,7 +18,7 @@ import '../../domain/lang.dart';
 import '../../domain/models/exercise.dart';
 import '../../domain/models/koro_round_result.dart';
 import '../../domain/models/measurement_provenance.dart';
-import '../../infrastructure/audio/isolate_recording_pitch_worker.dart';
+import '../../infrastructure/audio/platform_recording_pitch_worker.dart';
 import '../../infrastructure/audio/synthetic_melody_backend.dart';
 import '../app/scope.dart';
 import '../audio/trainer_audio.dart';
@@ -363,7 +363,7 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
     }
     final session = MelodySessionController(
       backend: backend,
-      worker: widget.worker?.call() ?? IsolateRecordingPitchWorker(),
+      worker: widget.worker?.call() ?? platformRecordingPitchWorker(),
       responseWindow: _windowFor(_notes.length),
     );
     session.addListener(_changed);

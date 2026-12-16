@@ -1,3 +1,4 @@
+import AVFAudio
 import Flutter
 import UIKit
 import UserNotifications
@@ -14,6 +15,28 @@ import UserNotifications
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "VocalartMaestroVoice") {
+      let voice = AVSpeechSynthesizer()
+      voice.usesApplicationAudioSession = false
+      let channel = FlutterMethodChannel(
+        name: "vocalart/maestro_voice", binaryMessenger: registrar.messenger())
+      channel.setMethodCallHandler { call, result in
+        switch call.method {
+        case "announce":
+          if let args = call.arguments as? [String: String],
+             let text = args["text"], let language = args["language"],
+             let speaker = AVSpeechSynthesisVoice(language: language) {
+            let line = AVSpeechUtterance(string: text)
+            line.voice = speaker
+            voice.stopSpeaking(at: .immediate)
+            voice.speak(line)
+          }
+        case "stop": voice.stopSpeaking(at: .immediate)
+        default: result(FlutterMethodNotImplemented); return
+        }
+        result(nil)
+      }
+    }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "VocalartAudioCodec") {
       AudioCodec.register(with: registrar)
     }

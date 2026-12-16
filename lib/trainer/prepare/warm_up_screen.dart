@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:audio_session/audio_session.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +12,7 @@ import '../../domain/lang.dart';
 import '../app/scope.dart';
 import '../audio/trainer_audio.dart';
 import '../domain/trainers.dart';
+import '../home/today_steps.dart';
 import '../koro/melody_echo_levels.dart' show echoRange;
 import '../ui/exercise_header.dart';
 import '../ui/kit.dart';
@@ -144,7 +147,15 @@ int? warmUpNoteAt(SoundSpec spec, double seconds) {
 /// The microphone stays off; nothing is measured, scored or stored. Draft
 /// content until an educator reviews it.
 class WarmUpScreen extends StatefulWidget {
-  const WarmUpScreen({super.key});
+  const WarmUpScreen({super.key, this.onFinished, this.interruptions});
+
+  /// Called once when the finish page is reached with at least one pattern
+  /// played through (today's optional route step); skipping every pattern
+  /// does not count.
+  final VoidCallback? onFinished;
+
+  /// Optional replacement for the platform audio interruption signals.
+  final Stream<void>? interruptions;
 
   @override
   State<WarmUpScreen> createState() => _WarmUpScreenState();
@@ -167,6 +178,10 @@ class _WarmUpScreenState extends State<WarmUpScreen>
   int _repeats = 1;
   late final Ticker _ticker;
   Duration _elapsed = Duration.zero;
+  bool _playFailed = false;
+  int _playEpoch = 0;
+  final _focusSubscriptions = <StreamSubscription<dynamic>>[];
+  bool _focusReady = false;
 
   bool get _playing => _spec != null;
 
@@ -175,12 +190,57 @@ class _WarmUpScreenState extends State<WarmUpScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _ticker = createTicker(_tick);
+    if (widget.interruptions case final events?) {
+      _watch(events);
+      _focusReady = true;
+    } else if (TrainerScope.read(context).liveAudio &&
+        !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.iOS ||
+            defaultTargetPlatform == TargetPlatform.android)) {
+      unawaited(_watchPlatformFocus());
+    } else {
+      _focusReady = true;
+    }
+  }
+
+  Future<void> _watchPlatformFocus() async {
+    try {
+      final session = await AudioSession.instance;
+      if (!mounted) return;
+      _watch(session.interruptionEventStream.where((event) => event.begin));
+      _watch(session.becomingNoisyEventStream);
+      _watch(session.devicesChangedEventStream);
+      _focusReady = true;
+    } catch (_) {
+      // Do not start a guide without an interruption monitor on mobile.
+      _focusReady = false;
+    }
+  }
+
+  void _watch<T>(Stream<T> stream) {
+    _focusSubscriptions.add(
+      stream.listen(
+        (_) => _interruptGuide(),
+        onError: (Object _) => _focusUnavailable(),
+        onDone: _focusUnavailable,
+      ),
+    );
+  }
+
+  void _focusUnavailable() {
+    _focusReady = false;
+    _interruptGuide();
+  }
+
+  void _interruptGuide() {
+    if (!mounted || !_playing) return;
+    _stop();
+    setState(() => _playFailed = true);
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed &&
-        state != AppLifecycleState.inactive) {
+    if (state != AppLifecycleState.resumed) {
       _stop();
     }
   }
@@ -188,6 +248,9 @@ class _WarmUpScreenState extends State<WarmUpScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    for (final subscription in _focusSubscriptions) {
+      unawaited(subscription.cancel());
+    }
     _ticker.dispose();
     // Never leave guide tones sounding into a screen that opens the mic.
     final audio = _audio;
@@ -200,43 +263,63 @@ class _WarmUpScreenState extends State<WarmUpScreen>
     if (spec == null) return;
     if (elapsed.inMilliseconds / 1000 >= spec.durationSeconds) {
       _ticker.stop();
-      final p = warmUpPatterns[_stage];
-      setState(() {
-        _spec = null;
-        _played.add(p.id);
-      });
-      HapticFeedback.lightImpact();
+      setState(() => _elapsed = elapsed);
       return;
     }
     setState(() => _elapsed = elapsed);
   }
 
   void _stop() {
+    _playEpoch++;
     final audio = _audio;
     if (audio != null) unawaited(audio.stop());
     if (_ticker.isActive) _ticker.stop();
     if (mounted && _spec != null) setState(() => _spec = null);
   }
 
-  void _play(WarmUpPattern p) {
+  Future<void> _play(WarmUpPattern p) async {
+    if (!_focusReady) {
+      setState(() => _playFailed = true);
+      return;
+    }
     final scope = TrainerScope.read(context);
     final audio = _audio = scope.audio;
     final range = echoRange(scope.store.koroRange, scope.store.part);
     final repeats = warmUpRepeats(p, range);
     final spec = warmUpSpec(p, warmUpStart(p, range), repeats: repeats);
+    final epoch = ++_playEpoch;
     if (_ticker.isActive) _ticker.stop();
     setState(() {
       _spec = spec;
       _repeats = repeats;
       _elapsed = Duration.zero;
+      _playFailed = false;
     });
-    unawaited(audio.play(spec));
     _ticker.start();
+    var completed = false;
+    await audio.play(spec, onPresented: () => completed = true);
+    if (!mounted || epoch != _playEpoch) return;
+    if (_ticker.isActive) _ticker.stop();
+    setState(() {
+      _spec = null;
+      _playFailed = !completed;
+      if (completed) _played.add(p.id);
+    });
+    if (completed) HapticFeedback.lightImpact();
   }
+
+  bool _reported = false;
 
   void _go(int stage) {
     _stop();
-    setState(() => _stage = stage);
+    setState(() {
+      _stage = stage;
+      _playFailed = false;
+    });
+    if (stage == _done && _played.isNotEmpty && !_reported) {
+      _reported = true;
+      widget.onFinished?.call();
+    }
   }
 
   /// Back walks the flow one page at a time; from the overview or the
@@ -249,9 +332,15 @@ class _WarmUpScreenState extends State<WarmUpScreen>
     }
   }
 
-  void _leave() {
+  void _leave({Object? result}) {
     _stop();
-    Navigator.of(context).pop();
+    Navigator.of(context).pop(result);
+  }
+
+  void _finish() {
+    // Finishing this optional exercise is not the same as ending the
+    // daily walk, even if the learner skipped every pattern.
+    _leave(result: TodayStepFrame.maybeOf(context) == null ? null : todayNext);
   }
 
   void _showInfo() {
@@ -309,10 +398,8 @@ class _WarmUpScreenState extends State<WarmUpScreen>
                     : tr('Ses ısınması', 'Vocal warm-up'),
                 onBack: _back,
                 onInfo: _showInfo,
-                progress: _stage == _intro
+                progress: _stage == _intro || _stage == _done
                     ? null
-                    : _stage == _done
-                    ? 1
                     : (_stage +
                               (_played.contains(warmUpPatterns[_stage].id)
                                   ? 1
@@ -347,7 +434,12 @@ class _WarmUpScreenState extends State<WarmUpScreen>
                     child: _stage == _intro
                         ? _Overview(onStart: () => _go(0))
                         : _stage == _done
-                        ? _Finished(onFinish: _leave, onAgain: () => _go(0))
+                        ? _Finished(
+                            completedPatterns: _played.length,
+                            totalPatterns: n,
+                            onFinish: _finish,
+                            onAgain: () => _go(0),
+                          )
                         : _stepPage(warmUpPatterns[_stage]),
                   ),
                 ),
@@ -395,6 +487,11 @@ class _WarmUpScreenState extends State<WarmUpScreen>
                     child: Text(
                       _playing
                           ? tr('Birlikte söyle', 'Sing along')
+                          : _playFailed
+                          ? tr(
+                              'Ses tamamlanmadı. Yeniden dene.',
+                              'Audio did not finish. Try again.',
+                            )
                           : played
                           ? tr(
                               'Güzel! İstersen bir kez daha',
@@ -404,7 +501,7 @@ class _WarmUpScreenState extends State<WarmUpScreen>
                               'Önce dinle, sonra birlikte söyle',
                               'Listen, then sing along',
                             ),
-                      key: ValueKey('$_playing$played'),
+                      key: ValueKey('$_playing$played$_playFailed'),
                       textAlign: TextAlign.center,
                       style: TT.small.copyWith(fontWeight: FontWeight.w600),
                     ),
@@ -692,8 +789,15 @@ class _OverviewRow extends StatelessWidget {
 
 /// Last page: a quiet "done", never a trophy (nothing was measured).
 class _Finished extends StatelessWidget {
-  const _Finished({required this.onFinish, required this.onAgain});
+  const _Finished({
+    required this.completedPatterns,
+    required this.totalPatterns,
+    required this.onFinish,
+    required this.onAgain,
+  });
+  final int completedPatterns, totalPatterns;
   final VoidCallback onFinish, onAgain;
+  bool get playedGuide => completedPatterns > 0;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -705,30 +809,41 @@ class _Finished extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                mascotEnabled(context)
+                playedGuide && mascotEnabled(context)
                     ? const MascotView(MascotState.progress, size: 120)
                     : Container(
                         width: 96,
                         height: 96,
                         decoration: BoxDecoration(
-                          color: TC.greenSoft,
+                          color: playedGuide ? TC.greenSoft : TC.primarySoft,
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(Ic.check, size: 48, color: TC.green),
+                        child: Icon(
+                          playedGuide ? Ic.check : Ic.music2,
+                          size: 48,
+                          color: playedGuide ? TC.green : TC.primary,
+                        ),
                       ),
                 const SizedBox(height: 20),
                 Text(
-                  tr('Sesin ısındı', 'Your voice is warm'),
+                  playedGuide
+                      ? tr('Rehber çalındı', 'Guide played')
+                      : tr('Isınma atlandı', 'Warm-up skipped'),
                   key: const Key('warmup_finished'),
                   textAlign: TextAlign.center,
                   style: TT.h1,
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  tr(
-                    'Şimdi çalışmaya hazırsın. Bir yerde zorlandıysan bugün hafif tut.',
-                    'You are ready to practise. If anything strained, keep it light today.',
-                  ),
+                  playedGuide
+                      ? tr(
+                          '$completedPatterns/$totalPatterns rehber kalıp sona ulaştı. Sesin ölçülmedi.',
+                          '$completedPatterns/$totalPatterns guide patterns played to the end. Your voice was not measured.',
+                        )
+                      : tr(
+                          'Hiçbir rehber kalıp sona ulaşmadı. Günlük ısınma adımı sayılmadı.',
+                          'No guide pattern played to the end. The daily warm-up step did not count.',
+                        ),
                   textAlign: TextAlign.center,
                   style: TT.body.copyWith(color: TC.body),
                 ),

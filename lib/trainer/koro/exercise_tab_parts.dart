@@ -263,6 +263,9 @@ class CategorySquare extends StatelessWidget {
       selected: selected,
       label: label,
       excludeSemantics: true,
+      // A screen reader activates the node itself: excludeSemantics drops
+      // the inner tap (dogfood 2026-12-07).
+      onTap: onTap,
       child: Material(
         key: Key('cat_${area.name}'),
         color: face,
@@ -486,6 +489,9 @@ class AreaCircle extends StatelessWidget {
         '${area.label}, $count exercises',
       ),
       excludeSemantics: true,
+      // A screen reader activates the node itself: excludeSemantics drops
+      // the inner tap (dogfood 2026-12-07).
+      onTap: onTap,
       child: InkWell(
         key: Key('cat_${area.name}'),
         borderRadius: BorderRadius.circular(20),
@@ -597,6 +603,9 @@ class StageSquare extends StatelessWidget {
       button: true,
       label: [title, ?detail, ?figure].join(' · '),
       excludeSemantics: true,
+      // A screen reader activates the node itself: excludeSemantics drops
+      // the inner tap (dogfood 2026-12-07).
+      onTap: onTap,
       child: Material(
         color: face,
         borderRadius: BorderRadius.circular(20),

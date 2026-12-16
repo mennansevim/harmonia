@@ -103,7 +103,9 @@ class StatsTab extends StatelessWidget {
                       children: [
                         Expanded(
                           child: StatTile(
-                            value: '${store.totalQuestions}',
+                            // The last seven days, like the chart below;
+                            // was the all-time count under "Bu hafta".
+                            value: '${store.questionsInLastDays(7)}',
                             label: tr('soru', 'questions'),
                             icon: Ic.circleCheck,
                             tint: 1,
@@ -121,7 +123,7 @@ class StatsTab extends StatelessWidget {
                         const SizedBox(width: 8),
                         Expanded(
                           child: StatTile(
-                            value: '${store.activeDayCount}',
+                            value: '${store.activeDaysInLast(7)}',
                             label: tr('aktif gün', 'active days'),
                             icon: Ic.calendarDays,
                             tint: 0,
@@ -767,7 +769,7 @@ class _AxisSummary extends StatelessWidget {
               child: GroupRow(
                 title: a.axis.title,
                 leading: TintIcon(_axisIcon(a.axis), tint: i % TC.tints.length),
-                subtitle: axisLine(a),
+                subtitle: axisLine(a, lessonAnswers: store.totalQuestions > 0),
                 subtitleMaxLines: null,
                 onTap: switch (a.axis) {
                   SkillAxis.ear => () => Navigator.of(context).push(
@@ -784,7 +786,7 @@ class _AxisSummary extends StatelessWidget {
                   _ => null,
                 },
                 trailing: Tag(
-                  axisStatusLabel(a),
+                  axisStatusLabel(a, lessonAnswers: store.totalQuestions > 0),
                   color: switch (a.status) {
                     AxisStatus.measured => TC.primary,
                     AxisStatus.indicator => TC.warn,
@@ -1041,24 +1043,40 @@ IconData _axisIcon(SkillAxis a) => switch (a) {
   SkillAxis.memory => Ic.repeat,
 };
 
-/// Short status tag of one axis.
+/// Short status tag of one axis. [lessonAnswers]: questions were answered
+/// (lessons, checks) though none fed this axis, so "no data" would read as
+/// lost work (dogfood 2026-12-07).
 @visibleForTesting
-String axisStatusLabel(AxisSummary a) => switch (a.status) {
-  AxisStatus.measured => tr('ÖLÇÜLDÜ', 'MEASURED'),
-  AxisStatus.notEnoughData => tr('AZ VERİ', 'LITTLE DATA'),
-  AxisStatus.indicator => tr('GÖSTERGE', 'INDICATOR'),
-  AxisStatus.practiceOnly => tr('ÖLÇÜLMÜYOR', 'NOT MEASURED'),
-  AxisStatus.none =>
-    a.source == AxisSource.practiceLadder
-        ? tr('ÖLÇÜLMÜYOR', 'NOT MEASURED')
-        : tr('VERİ YOK', 'NO DATA'),
-};
+String axisStatusLabel(AxisSummary a, {bool lessonAnswers = false}) =>
+    switch (a.status) {
+      AxisStatus.measured => tr('ÖLÇÜLDÜ', 'MEASURED'),
+      AxisStatus.notEnoughData => tr('AZ VERİ', 'LITTLE DATA'),
+      AxisStatus.indicator => tr('GÖSTERGE', 'INDICATOR'),
+      AxisStatus.practiceOnly => tr('ÖLÇÜLMÜYOR', 'NOT MEASURED'),
+      AxisStatus.none =>
+        a.source == AxisSource.practiceLadder
+            ? tr('ÖLÇÜLMÜYOR', 'NOT MEASURED')
+            : a.source == AxisSource.tap && lessonAnswers
+            ? tr('ÖLÇÜM YOK', 'NOT MEASURED YET')
+            : tr('VERİ YOK', 'NO DATA'),
+    };
 
 /// One line under an axis: the value with its source, or why there is none.
+/// [lessonAnswers]: see [axisStatusLabel]. Package lessons deliberately do
+/// not feed the ear measure (`_creditPackageRound`); the line says so
+/// instead of "no answers yet".
 @visibleForTesting
-String axisLine(AxisSummary a) {
+String axisLine(AxisSummary a, {bool lessonAnswers = false}) {
   switch (a.source) {
     case AxisSource.tap:
+      if (a.status == AxisStatus.none && lessonAnswers) {
+        return tr(
+          'Ders soruların haftaya sayıldı · kulak ölçümü dinleme '
+              'alıştırmalarından gelir',
+          'Lesson questions count for the week · the ear measure comes '
+              'from listening practice',
+        );
+      }
       if (a.status == AxisStatus.none) {
         return tr(
           'Henüz cevap yok · dinleme dersleri',

@@ -125,7 +125,8 @@ class SyntheticMelodyBackend
       SyntheticMelodyBackend(
         reference: reference,
         capture: PluginAudioLabBackend(livePcm: true),
-        player: JustAudioClipPlayer(),
+        // A paused/stopped reference must not open the response microphone.
+        player: JustAudioClipPlayer(requireNaturalCompletion: true),
       );
 
   @override

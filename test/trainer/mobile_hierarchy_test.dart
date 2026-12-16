@@ -4,7 +4,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:resonia/trainer/ui/kit.dart';
 import 'package:resonia/trainer/home/daily_route.dart';
 import '../support/tour_fonts.dart';
 import 'trainer_app_test.dart' show app, memoryStore, settle, tapKey;
@@ -26,12 +25,9 @@ void main() {
       await tester.pumpWidget(app(store));
       await settle(tester);
       expect(find.text('Bugünlük tamam'), findsOneWidget);
-      expect(
-        tester
-            .widget<BigButton>(find.byKey(const Key('today_begin')))
-            .onPressed,
-        isNull,
-      );
+      // No greyed "done" button once the day is done; the plan stays.
+      expect(find.byKey(const Key('today_begin')), findsNothing);
+      expect(find.byKey(const Key('today_plan')), findsOneWidget);
       await tapKey(tester, 'today_details');
       expect(find.byKey(const Key('plan_tabs')), findsOneWidget);
       await tester.tap(find.byTooltip('Geri').first);
@@ -43,7 +39,7 @@ void main() {
         scrollable: find.byType(Scrollable).last,
       );
       expect(find.byKey(const Key('daily_challenge_card')), findsOneWidget);
-      await tapKey(tester, 'today_see_all');
+      await tapKey(tester, 'tab_1');
       expect(find.byKey(const Key('lib_categories')), findsOneWidget);
       expect(find.byKey(const Key('lib_review')), findsNothing);
       expect(store.xp, 0);

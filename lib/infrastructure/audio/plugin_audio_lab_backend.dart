@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:audio_session/audio_session.dart';
+import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
@@ -10,8 +11,10 @@ import '../../domain/audio/audio_capture.dart';
 import '../../domain/audio/capture_quality.dart';
 import '../../domain/models/measurement_provenance.dart';
 import 'audio_route_mapping.dart';
+import 'natural_clip_completion.dart';
 import 'pcm16_wav.dart';
 import 'read_lab_wav.dart';
+import 'web_wav_source.dart';
 
 /// IO-only laboratory adapter. Files are created in its own temporary directory;
 /// no arbitrary recorder-returned path is read, deleted, shared or uploaded.
@@ -74,7 +77,27 @@ class PluginAudioLabBackend
   @override
   Stream<AudioLabInterruption> get interruptions => _events.stream;
   Future<void> _initialize() => _initialized ??= _initializeOnce();
+
+  /// Browser build (teacher review dashboard): no temp directory and no
+  /// audio session. Capture always goes through the PCM stream and the
+  /// owned recording stays in memory as WAV bytes. Not device evidence.
+  static bool get _web => kIsWeb;
+  Uint8List? _webRecording;
+  bool get _streamCapture => livePcm || _web;
+
   Future<void> _initializeOnce() async {
+    if (_web) {
+      _recorder = AudioRecorder();
+      _player = AudioPlayer(handleInterruptions: false);
+      _subscriptions.add(
+        _recorder!.onStateChanged().listen((state) {
+          if (state == RecordState.pause && _capturing) {
+            _events.add(AudioLabInterruption.audioFocusLost);
+          }
+        }),
+      );
+      return;
+    }
     if (!Platform.isIOS && !Platform.isAndroid) {
       throw UnsupportedError('Mobile audio lab only');
     }
@@ -115,6 +138,7 @@ class PluginAudioLabBackend
   @override
   Future<AudioRouteSnapshot> currentRoute() async {
     await _initialize();
+    if (_web) return const AudioRouteSnapshot.unknown();
     final devices = await (await AudioSession.instance).getDevices();
     return routeFromDevices(devices, activeRouteReported: Platform.isIOS);
   }
@@ -138,7 +162,7 @@ class PluginAudioLabBackend
       echoCancel: voiceProcessing,
       noiseSuppress: voiceProcessing,
     );
-    if (livePcm) {
+    if (_streamCapture) {
       await _stopLevels();
       _pcm.clear();
       _carry = null;
@@ -220,6 +244,13 @@ class PluginAudioLabBackend
       ..setUint16(34, 16, Endian.little)
       ..setUint32(36, 0x64617461) // data
       ..setUint32(40, data.length, Endian.little);
+    if (_web) {
+      _webRecording = Uint8List.fromList([
+        ...header.buffer.asUint8List(),
+        ...data,
+      ]);
+      return;
+    }
     await _file(
       'recording',
     ).writeAsBytes([...header.buffer.asUint8List(), ...data], flush: true);
@@ -228,7 +259,7 @@ class PluginAudioLabBackend
   @override
   Future<CapturedAudio> stopCapture() async {
     await _stopLevels();
-    if (livePcm) {
+    if (_streamCapture) {
       await _recorder!.stop();
       await _pcmSubscription?.cancel();
       _pcmSubscription = null;
@@ -241,7 +272,7 @@ class PluginAudioLabBackend
         throw const FormatException('Unexpected recording file');
       }
     }
-    final wav = await readLabWav(_file('recording'));
+    final wav = await _readOwnedRecording();
     return CapturedAudio(
       sampleRateHz: wav.sampleRateHz,
       sampleCount: wav.samples.length,
@@ -250,15 +281,24 @@ class PluginAudioLabBackend
 
   @override
   Future<CapturedAudioSamples> readRecording() async {
-    if (_directory == null || _capturing) {
+    if ((_web ? _webRecording == null : _directory == null) || _capturing) {
       throw StateError('No completed local recording');
     }
-    final wav = await readLabWav(_file('recording'));
+    final wav = await _readOwnedRecording();
     return CapturedAudioSamples(
       sampleRateHz: wav.sampleRateHz,
       samples: wav.samples,
       source: MeasurementSource.microphone,
     );
+  }
+
+  Future<Pcm16Wav> _readOwnedRecording() async {
+    if (_web) {
+      final bytes = _webRecording;
+      if (bytes == null) throw StateError('No completed local recording');
+      return Pcm16Wav.decode(bytes);
+    }
+    return readLabWav(_file('recording'));
   }
 
   @override
@@ -271,6 +311,7 @@ class PluginAudioLabBackend
       await _recorder!.cancel();
       _capturing = false;
     }
+    _webRecording = null;
     if (_directory != null) {
       final file = _file('recording');
       if (await file.exists()) await file.delete();
@@ -280,6 +321,12 @@ class PluginAudioLabBackend
   @override
   Future<PlaybackHandle> playReference() async {
     await _initialize();
+    if (_web) {
+      return _playSource(
+        wavBytesSource(Pcm16Wav.tone(frequencyHz: 261.63).encode()),
+        requireNaturalEnd: true,
+      );
+    }
     final file = _file('reference');
     if (!await file.exists()) {
       await file.writeAsBytes(
@@ -287,22 +334,46 @@ class PluginAudioLabBackend
         flush: true,
       );
     }
-    return _playFile(file);
+    return _playFile(file, requireNaturalEnd: true);
   }
 
   @override
   Future<PlaybackHandle> playRecording() async {
     await _initialize();
+    if (_web) {
+      final bytes = _webRecording;
+      if (bytes == null) throw StateError('No completed local recording');
+      return _playSource(wavBytesSource(bytes));
+    }
     return _playFile(_file('recording'));
   }
 
-  Future<PlaybackHandle> _playFile(File file) async {
+  Future<PlaybackHandle> _playFile(
+    File file, {
+    bool requireNaturalEnd = false,
+  }) => _playSource(
+    AudioSource.file(file.path),
+    requireNaturalEnd: requireNaturalEnd,
+  );
+
+  Future<PlaybackHandle> _playSource(
+    AudioSource source, {
+    bool requireNaturalEnd = false,
+  }) async {
     // just_audio keeps `playing` true after completion and a later play()
-    // then returns immediately; stop first so `completed` means this clip
-    // really ended (the session opens the mic on that signal).
-    await _player!.stop();
-    await _player!.setFilePath(file.path);
-    return PlaybackHandle(_player!.play());
+    // then returns immediately. Reset and load before watching this clip.
+    final player = _player!;
+    await player.stop();
+    await player.setAudioSource(source);
+    final completed = requireNaturalEnd
+        ? confirmNaturalClipCompletion(
+            states: player.processingStateStream,
+            play: player.play,
+          )
+        : player.play();
+    // The coordinator may cancel while native preparation is returning.
+    completed.ignore();
+    return PlaybackHandle(completed);
   }
 
   @override

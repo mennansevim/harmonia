@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -6,7 +7,10 @@ import 'package:resonia/application/result_history.dart';
 import 'package:resonia/domain/learning/measured_exercise.dart';
 import 'package:resonia/domain/perception/melodic_dictation.dart';
 import 'package:resonia/domain/perception/rhythm_dictation.dart';
+import 'package:resonia/trainer/domain/learning_package.dart';
 import 'package:resonia/trainer/learn/dictation_pages.dart';
+import 'package:resonia/trainer/learn/package_flow.dart';
+import 'package:resonia/trainer/quiz/quiz_view.dart';
 
 import '../support/fake_clip_player.dart';
 
@@ -20,13 +24,118 @@ Future<void> _tap(WidgetTester t, String key) async {
 Widget _host(Widget page) => MaterialApp(home: page);
 
 void main() {
+  for (final (kind, exerciseId, listenKey) in [
+    (PackageTaskKind.melodicDictation, 'draft-dictation-3', 'dictation_listen'),
+    (
+      PackageTaskKind.rhythmDictation,
+      draftRhythmDictationB1.exerciseId,
+      'rhythm_dictation_listen',
+    ),
+  ]) {
+    testWidgets('package closes the owned ${kind.name} player on exit', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 2400);
+      addTearDown(tester.view.reset);
+      final player = FakeClipPlayer();
+      final history = InMemoryResultHistory();
+      packagePlayerOverride = () => player;
+      addTearDown(() => packagePlayerOverride = null);
+      await tester.pumpWidget(
+        _host(
+          packageExercise(
+            PackageTask(kind, exerciseId),
+            title: 'Dikte',
+            history: history,
+          ),
+        ),
+      );
+      await _tap(tester, listenKey);
+      expect(player.calls, ['play']);
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(player.calls, ['play', 'close']);
+      player.end.complete();
+      await tester.pumpAndSettle();
+      expect(await history.load(), isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final melodic in [true, false]) {
+    testWidgets(
+      '${melodic ? 'melody' : 'rhythm'} ignores a late listen after backgrounding',
+      (tester) async {
+        tester.view.physicalSize = const Size(1200, 2400);
+        addTearDown(tester.view.reset);
+        final binding = tester.binding;
+        binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        final player = FakeClipPlayer();
+        final level = melodicDictationLevels.last;
+        await tester.pumpWidget(
+          _host(
+            melodic
+                ? MelodicDictationPage(
+                    level: level,
+                    title: 'Ezgi diktesi',
+                    player: player,
+                    isClean: MelodicDictationMeasuredExercise(level).isClean,
+                  )
+                : RhythmDictationPage(
+                    level: draftRhythmDictationB1,
+                    title: 'Ritim diktesi',
+                    player: player,
+                    isClean: RhythmDictationMeasuredExercise(
+                      draftRhythmDictationB1,
+                    ).isClean,
+                  ),
+          ),
+        );
+        final keyPrefix = melodic ? 'dictation' : 'rhythm_dictation';
+        bool canAnswer() => melodic
+            ? tester
+                      .widget<PianoAnswer>(
+                        find.byKey(const Key('dictation_piano')),
+                      )
+                      .onTap !=
+                  null
+            : tester
+                      .widget<GestureDetector>(
+                        find.byKey(const Key('rhythm_dictation_option_0')),
+                      )
+                      .onTap !=
+                  null;
+        await _tap(tester, '${keyPrefix}_listen');
+        final oldEnd = player.end;
+        binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+        await tester.pump();
+        expect(player.calls, ['play', 'stop']);
+        binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await tester.pumpAndSettle();
+        expect(find.byKey(Key('${keyPrefix}_listen_failed')), findsOneWidget);
+        expect(canAnswer(), isFalse);
+
+        player.end = Completer<void>();
+        await _tap(tester, '${keyPrefix}_listen');
+        oldEnd.complete();
+        await tester.pumpAndSettle();
+        expect(canAnswer(), isFalse);
+        player.end.complete();
+        await tester.pumpAndSettle();
+        expect(canAnswer(), isTrue);
+        if (melodic) expect(find.textContaining('1 hak kaldı'), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+        expect(player.calls, ['play', 'stop', 'play', 'stop']);
+      },
+    );
+  }
+
   testWidgets('melodic dictation: first note locked, aligned marks, one '
       'result after four melodies', (tester) async {
     tester.view.physicalSize = const Size(1200, 2400);
     addTearDown(tester.view.reset);
     final level = melodicDictationLevels.first; // 3 notes
     final history = InMemoryResultHistory();
-    final player = FakeClipPlayer();
+    final player = FakeClipPlayer()..end.complete();
     // The same seed the page uses: the test knows every melody.
     final round = MelodicDictationRound.generate(level, Random(5));
     await tester.pumpWidget(
@@ -100,7 +209,7 @@ void main() {
         MelodicDictationPage(
           level: level,
           title: 'Ezgi diktesi',
-          player: FakeClipPlayer(),
+          player: FakeClipPlayer()..end.complete(),
           history: history,
           isClean: MelodicDictationMeasuredExercise(level).isClean,
           random: Random(7),
@@ -138,7 +247,7 @@ void main() {
         MelodicDictationPage(
           level: level,
           title: 'Ezgi diktesi',
-          player: FakeClipPlayer(),
+          player: FakeClipPlayer()..end.complete(),
           isClean: MelodicDictationMeasuredExercise(level).isClean,
           random: Random(1),
         ),
@@ -147,6 +256,105 @@ void main() {
     await _tap(tester, 'dictation_listen');
     await _tap(tester, 'dictation_listen');
     expect(find.textContaining('0 hak kaldı'), findsOneWidget);
+  });
+
+  testWidgets('Fa majör enables Si flat and both answer modes use its tonic', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 2400);
+    addTearDown(tester.view.reset);
+    const level = MelodicDictationLevel(
+      exerciseId: 'transposed-test',
+      notes: 6,
+      degreeAnswer: true,
+      contentVersion: 'draft-2',
+      keys: [MelodicDictationKey.fMajor],
+    );
+    final round = MelodicDictationRound.generate(level, Random(5));
+    final history = InMemoryResultHistory();
+    await tester.pumpWidget(
+      _host(
+        MelodicDictationPage(
+          level: level,
+          title: 'Ezgi diktesi',
+          player: FakeClipPlayer()..end.complete(),
+          history: history,
+          random: Random(5),
+          isClean: MelodicDictationMeasuredExercise(level).isClean,
+        ),
+      ),
+    );
+    expect(find.text('Fa majör'), findsOneWidget);
+    final piano = find.byKey(const Key('dictation_piano'));
+    final keys = tester.widget<PianoAnswer>(piano);
+    expect(keys.enabled, {5, 7, 9, 10, 0, 2, 4});
+    expect(keys.noteLabel!(10), 'Si♭');
+    await _tap(tester, 'dictation_listen');
+    // Touch the black key between La and Si in the piano's upper row.
+    final rect = tester.getRect(piano);
+    await tester.tapAt(Offset(rect.left + 6 * rect.width / 7, rect.top + 25));
+    await tester.pumpAndSettle();
+    expect(find.text('Si♭'), findsOneWidget);
+    await _tap(tester, 'dictation_undo');
+    await tester.tap(find.text('Derece (1–7)'));
+    await tester.pumpAndSettle();
+    for (final (i, melody) in round.melodies.indexed) {
+      if (i > 0) await _tap(tester, 'dictation_listen');
+      for (final offset in melody.skip(1)) {
+        final degree = round.key.scale.indexOf(offset) + 1;
+        await _tap(tester, 'dictation_degree_$degree');
+      }
+      await _tap(tester, 'dictation_check');
+      expect(find.text('Hepsi doğru!'), findsOneWidget);
+      await _tap(tester, 'dictation_next');
+    }
+    final result = (await history.load()).single.result;
+    expect(result.target['key'], 'F');
+    expect(result.measurements['correct'], 4);
+  });
+
+  testWidgets('melody answers and listen budget wait for completed audio', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 2400);
+    addTearDown(tester.view.reset);
+    final level = melodicDictationLevels.last;
+    final player = FakeClipPlayer();
+    await tester.pumpWidget(
+      _host(
+        MelodicDictationPage(
+          level: level,
+          title: 'Ezgi diktesi',
+          player: player,
+          isClean: MelodicDictationMeasuredExercise(level).isClean,
+        ),
+      ),
+    );
+    await tester.tap(find.text('Derece (1–7)'));
+    await tester.pumpAndSettle();
+    await _tap(tester, 'dictation_listen');
+    expect(find.text('Ezgi çalıyor…'), findsOneWidget);
+    await _tap(tester, 'dictation_listen');
+    expect(player.calls, ['play']);
+    await tester.tap(
+      find.byKey(const Key('dictation_degree_2')),
+      warnIfMissed: false,
+    );
+    expect(player.calls, ['play']);
+
+    player.end.completeError(StateError('playback stopped'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('dictation_listen_failed')), findsOneWidget);
+    expect(find.textContaining('2 hak kaldı'), findsOneWidget);
+
+    player.end = Completer<void>();
+    await _tap(tester, 'dictation_listen');
+    player.end.complete();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('dictation_listen_failed')), findsNothing);
+    expect(find.textContaining('1 hak kaldı'), findsOneWidget);
+    await _tap(tester, 'dictation_degree_2');
+    expect(player.calls, ['play', 'play', 'play']);
   });
 
   testWidgets('rhythm dictation B1: pick from three, recorded at the end', (
@@ -162,7 +370,7 @@ void main() {
         RhythmDictationPage(
           level: level,
           title: 'Ritim diktesi',
-          player: FakeClipPlayer(),
+          player: FakeClipPlayer()..end.complete(),
           history: history,
           isClean: RhythmDictationMeasuredExercise(level).isClean,
           random: Random(3),
@@ -194,7 +402,7 @@ void main() {
         RhythmDictationPage(
           level: level,
           title: 'Ritim diktesi',
-          player: FakeClipPlayer(),
+          player: FakeClipPlayer()..end.complete(),
           history: history,
           isClean: RhythmDictationMeasuredExercise(level).isClean,
           random: Random(2),
@@ -219,4 +427,60 @@ void main() {
     expect(r.measurements['correct'], 4);
     expect(r.target['mode'], 'build');
   });
+
+  for (final level in [draftRhythmDictationB1, draftRhythmDictationB2]) {
+    testWidgets('rhythm ${level.mode.name} waits for the full measure', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 2400);
+      addTearDown(tester.view.reset);
+      final player = FakeClipPlayer();
+      await tester.pumpWidget(
+        _host(
+          RhythmDictationPage(
+            level: level,
+            title: 'Ritim diktesi',
+            player: player,
+            isClean: RhythmDictationMeasuredExercise(level).isClean,
+          ),
+        ),
+      );
+      bool canAnswer() => level.mode == RhythmDictationMode.build
+          ? tester
+                    .widget<ActionChip>(
+                      find.byKey(const Key('rhythm_box_half')),
+                    )
+                    .onPressed !=
+                null
+          : tester
+                    .widget<GestureDetector>(
+                      find.byKey(const Key('rhythm_dictation_option_0')),
+                    )
+                    .onTap !=
+                null;
+
+      expect(canAnswer(), isFalse);
+      await _tap(tester, 'rhythm_dictation_listen');
+      expect(canAnswer(), isFalse);
+      await _tap(tester, 'rhythm_dictation_listen');
+      expect(player.calls, ['play']);
+      player.end.completeError(StateError('playback stopped'));
+      await tester.pumpAndSettle();
+      expect(canAnswer(), isFalse);
+      expect(
+        find.byKey(const Key('rhythm_dictation_listen_failed')),
+        findsOneWidget,
+      );
+
+      player.end = Completer<void>();
+      await _tap(tester, 'rhythm_dictation_listen');
+      player.end.complete();
+      await tester.pumpAndSettle();
+      expect(canAnswer(), isTrue);
+      expect(
+        find.byKey(const Key('rhythm_dictation_listen_failed')),
+        findsNothing,
+      );
+    });
+  }
 }

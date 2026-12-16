@@ -1,9 +1,28 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:resonia/application/starter_triad_release_gate.dart';
 import 'package:resonia/domain/audio/starter_triad_recording_plan.dart';
 import 'package:resonia/infrastructure/audio/reviewed_chord_bank_loader.dart';
 import 'package:resonia/infrastructure/audio/reviewed_chord_recording_loader.dart';
+import 'package:resonia/infrastructure/audio/starter_triad_approval_reader.dart';
+
+/// True means declarations match the byte-checked packet, not that the
+/// referred permissions or educator decision were independently verified.
+Future<bool> checkStarterTriadReferences(Directory root) async {
+  final packet = await ReviewedChordBankLoader(
+    root: root,
+  ).loadStarterTriadsForPrivateQa();
+  final approvals = await const StarterTriadApprovalReader().read(root);
+  return starterTriadAccess(
+        packet: packet,
+        distribution: approvals.distribution,
+        educator: approvals.educator,
+        newProfileAtRelease: false,
+        levelAlreadyPassed: false,
+      ) !=
+      StarterTriadAccess.unavailable;
+}
 
 /// A preparation report, deliberately not a reviewed manifest.
 Future<Map<String, Object?>> inventoryStarterTriads(Directory root) async {
@@ -58,15 +77,37 @@ Future<Map<String, Object?>> inventoryStarterTriads(Directory root) async {
 
 Future<void> main(List<String> args) async {
   final inventory = args.length == 2 && args.first == '--inventory';
-  if ((!inventory && args.length != 1) || args.last == '--inventory') {
+  final fingerprint = args.length == 2 && args.first == '--fingerprint';
+  final references = args.length == 2 && args.first == '--check-references';
+  if ((!inventory && !fingerprint && !references && args.length != 1) ||
+      args.last.startsWith('--')) {
     stderr.writeln(
       'Usage: dart tool/benchmark/starter_triad_preflight.dart '
-      '[--inventory] PRIVATE_ROOT',
+      '[--inventory|--fingerprint|--check-references] PRIVATE_ROOT',
     );
     exitCode = 64;
     return;
   }
   try {
+    if (references) {
+      if (await checkStarterTriadReferences(Directory(args.last))) {
+        stdout.writeln(
+          'Declared references match the technical packet; '
+          'human approvals were not verified.',
+        );
+      } else {
+        stderr.writeln('Declared references do not match the packet.');
+        exitCode = 65;
+      }
+      return;
+    }
+    if (fingerprint) {
+      final packet = await ReviewedChordBankLoader(
+        root: Directory(args.last),
+      ).loadStarterTriadsForPrivateQa();
+      stdout.writeln(starterTriadPacketFingerprint(packet));
+      return;
+    }
     if (inventory) {
       final report = await inventoryStarterTriads(Directory(args.last));
       stdout.writeln(const JsonEncoder.withIndent('  ').convert(report));
@@ -81,6 +122,9 @@ Future<void> main(List<String> args) async {
     );
   } on ChordBankLoadException catch (error) {
     stderr.writeln(error);
+    exitCode = 65;
+  } on FormatException {
+    stderr.writeln('Missing or invalid private approval declaration.');
     exitCode = 65;
   } on FileSystemException {
     stderr.writeln('Could not read the private S8–S9 packet.');

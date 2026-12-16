@@ -213,6 +213,9 @@ class _RingPage extends StatelessWidget {
       button: onTap != null,
       label: '${a.title}: ${_value(s)}',
       excludeSemantics: true,
+      // A screen reader activates the node itself: excludeSemantics drops
+      // the inner tap (dogfood 2026-12-07).
+      onTap: onTap,
       child: Material(
         key: Key('radar_${a.name}'),
         color: TC.card,

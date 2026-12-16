@@ -821,17 +821,21 @@ class _BetaChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    void open() => showModalBottomSheet<void>(
+      context: context,
+      builder: (_) => const _BetaSheet(),
+    );
     return Semantics(
       button: true,
       label: 'Beta sürüm hakkında',
       excludeSemantics: true,
+      // A screen reader activates the node itself: excludeSemantics drops
+      // the inner tap (dogfood 2026-12-07).
+      onTap: open,
       child: InkWell(
         key: const Key('beta_info'),
         borderRadius: BorderRadius.circular(999),
-        onTap: () => showModalBottomSheet<void>(
-          context: context,
-          builder: (_) => const _BetaSheet(),
-        ),
+        onTap: open,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
           child: Center(
@@ -1083,6 +1087,9 @@ class _MinuteRing extends StatelessWidget {
       button: true,
       label: 'Günlük çalışma rotası: $target dakikanın $done dakikası',
       excludeSemantics: true,
+      // A screen reader activates the node itself: excludeSemantics drops
+      // the inner tap (dogfood 2026-12-07).
+      onTap: onTap,
       child: InkWell(
         key: const Key('open_daily_plan'),
         customBorder: const CircleBorder(),

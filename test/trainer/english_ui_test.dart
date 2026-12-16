@@ -128,8 +128,10 @@ void main() {
     expect(find.byKey(const Key('mode_choir')), findsNothing);
     await tapKey(tester, 'tab_0');
     // The switch lives in Settings (behind the profile button, at the top).
+    // HOME-DECK-01: Today also holds a horizontal deck; scroll the page.
     tester
-        .state<ScrollableState>(find.byType(Scrollable).last)
+        .stateList<ScrollableState>(find.byType(Scrollable))
+        .lastWhere((s) => s.axisDirection == AxisDirection.down)
         .position
         .jumpTo(0);
     await tester.pump();

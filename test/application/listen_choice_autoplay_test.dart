@@ -36,6 +36,83 @@ void main() {
     expect(c.canAnswer, isTrue);
   });
 
+  test('closing a round only stops a borrowed player', () async {
+    await c.close();
+    await c.close();
+    expect(player.calls, ['stop']);
+    expect(c.canPlay, isFalse);
+  });
+
+  test(
+    'only completed playback counts, including retries and replays',
+    () async {
+      player.playFailure = StateError('failed to load');
+      await c.play();
+      expect(c.plays.first, 0);
+      expect(c.canAnswer, isFalse);
+
+      player.playFailure = null;
+      player.end = Completer<void>();
+      final retry = c.play();
+      await Future<void>.delayed(Duration.zero);
+      expect(c.plays.first, 0);
+      player.end.complete();
+      await retry;
+      expect(c.plays.first, 1);
+      expect(c.canAnswer, isTrue);
+
+      player.end = Completer<void>();
+      final replay = c.play();
+      await Future<void>.delayed(Duration.zero);
+      player.end.completeError(StateError('stopped before the end'));
+      await replay;
+      expect(c.plays.first, 1);
+      expect(c.canAnswer, isTrue, reason: 'the earlier listen remains valid');
+    },
+  );
+
+  test(
+    'backgrounding a listen restores its count and ignores late success',
+    () async {
+      final oldEnd = player.end = Completer<void>();
+      final pending = c.play();
+      await Future<void>.delayed(Duration.zero);
+      c.setAudioActive(false);
+      expect(c.plays.first, 0);
+      expect(c.canPlay, isFalse);
+      expect(c.canAnswer, isFalse);
+      expect(player.calls, ['play', 'stop']);
+      c.setAudioActive(true);
+      expect(c.canPlay, isTrue);
+      expect(plays(), 1, reason: 'no automatic restart');
+
+      player.end = Completer<void>();
+      final retry = c.play();
+      await Future<void>.delayed(Duration.zero);
+      oldEnd.complete();
+      await pending;
+      expect(c.canAnswer, isFalse);
+      player.end.complete();
+      await retry;
+      expect(c.canAnswer, isTrue);
+      expect(c.plays.first, 1);
+    },
+  );
+
+  test('cutting an uncounted replay keeps the completed answer', () async {
+    await heardAndAnswered();
+    player.end = Completer<void>();
+    final replay = c.replayAfterAnswer();
+    await Future<void>.delayed(Duration.zero);
+    c.setAudioActive(false);
+    player.end.complete();
+    await replay;
+    expect(c.extraPlaying, isFalse);
+    expect(c.phase, ListenChoicePhase.feedback);
+    expect(c.answers.first, 0);
+    expect(c.plays.first, 1);
+  });
+
   test('a replay still sounding does not block the new item', () async {
     await heardAndAnswered();
     final replayEnd = player.end = Completer();

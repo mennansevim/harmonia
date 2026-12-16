@@ -60,6 +60,8 @@ void main() {
         isButton: true,
         hasSelectedState: true,
         isSelected: true,
+        // A screen reader's double tap picks it (dogfood 2026-12-07).
+        hasTapAction: true,
       ),
     );
     handle.dispose();

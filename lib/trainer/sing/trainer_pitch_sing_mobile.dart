@@ -1,4 +1,4 @@
-import '../../infrastructure/audio/isolate_recording_pitch_worker.dart';
+import '../../infrastructure/audio/platform_recording_pitch_worker.dart';
 import '../../infrastructure/audio/just_audio_clip_player.dart';
 import '../../infrastructure/audio/plugin_audio_lab_backend.dart';
 import 'trainer_pitch_sing_session.dart';
@@ -13,5 +13,5 @@ TrainerPitchSingSession createMobileTrainerPitchSingSession(
   // analysis are unchanged.
   capture: PluginAudioLabBackend(livePcm: true),
   referencePlayer: JustAudioClipPlayer(),
-  worker: IsolateRecordingPitchWorker(),
+  worker: platformRecordingPitchWorker(),
 );

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/trainer/learn/lesson_flow.dart';
 import 'package:resonia/trainer/prepare/breath_screen.dart';
-import 'package:resonia/trainer/ui/kit.dart';
 
 import 'trainer_app_test.dart' show app, memoryStore, settle, tapKey;
 
@@ -26,7 +25,7 @@ void main() {
 
     final total = _text(tester, 'today_plan_total');
     final next = _text(tester, 'today_next_step');
-    expect(total, 'Bugünkü plan · yaklaşık 10 dk');
+    expect(total, '3 adım, yaklaşık 10 dk');
     expect(next, 'Nefesle başla · 2 dk');
     // Neither borrows the other's number.
     expect(next, isNot(contains('10')));
@@ -45,7 +44,7 @@ void main() {
     await tester.pumpWidget(app(store));
     await settle(tester);
 
-    expect(_text(tester, 'today_plan_total'), 'Bugünkü plan · yaklaşık 10 dk');
+    expect(_text(tester, 'today_plan_total'), '3 adım, yaklaşık 10 dk');
     final next = _text(tester, 'today_next_step');
     expect(next, 'Sırada: Ders · 2 adım kaldı');
     expect(next, isNot(contains('dk')));
@@ -60,7 +59,7 @@ void main() {
     await store.load();
     await tester.pumpWidget(app(store));
     await settle(tester);
-    expect(_text(tester, 'today_plan_total'), 'Bugünkü plan · yaklaşık 3 dk');
+    expect(_text(tester, 'today_plan_total'), '1 adım, yaklaşık 3 dk');
     expect(_text(tester, 'today_next_step'), 'Dersle başla');
   });
 
@@ -75,14 +74,12 @@ void main() {
     await settle(tester);
 
     expect(_text(tester, 'today_title'), 'Bugünlük tamam');
-    expect(_text(tester, 'today_plan_total'), 'Bugünkü plan · yaklaşık 10 dk');
+    expect(_text(tester, 'today_plan_total'), '3 adım, yaklaşık 10 dk');
     final next = _text(tester, 'today_next_step');
     expect(next, '3 adımın hepsi bitti');
     expect(next, isNot(contains('dk')));
-    final begin = tester.widget<BigButton>(
-      find.byKey(const Key('today_begin')),
-    );
-    expect(begin.onPressed, isNull);
+    expect(find.byKey(const Key('today_begin')), findsNothing);
+    expect(find.byKey(const Key('today_plan')), findsOneWidget);
   });
 
   testWidgets('large text keeps both times whole', (tester) async {
@@ -96,7 +93,7 @@ void main() {
     await tester.pumpWidget(app(store));
     await settle(tester);
 
-    expect(_text(tester, 'today_plan_total'), 'Bugünkü plan · yaklaşık 10 dk');
+    expect(_text(tester, 'today_plan_total'), '3 adım, yaklaşık 10 dk');
     expect(_text(tester, 'today_next_step'), 'Nefesle başla · 2 dk');
     final line = tester.widget<Text>(find.byKey(const Key('today_next_step')));
     // Wraps, never cut with an ellipsis.
@@ -111,7 +108,7 @@ void main() {
     await store.load();
     await tester.pumpWidget(app(store));
     await settle(tester);
-    expect(_text(tester, 'today_plan_total'), "Today's plan · about 10 min");
+    expect(_text(tester, 'today_plan_total'), '3 steps, about 10 min');
     expect(_text(tester, 'today_next_step'), 'Start with breath · 2 min');
 
     store.markBreathDone();
