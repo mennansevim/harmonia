@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vocalart Kit Önizleme</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#EEF2F5; --card:#FFFFFF; --ink:#202224; --ink2:#5D5D5D; --nav:#272623;
+  --blue:#0F9AE8; --blue-soft:#C7E8FD; --purple:#B863E9; --purple-deep:#8E31BF;
+  --purple-head:#C880F4; --purple-soft:#ECD6FB; --purple-bar:#F5EAFD; --purple-bar-on:#CC8FF1;
+  --orange:#FB8915; --orange-soft:#FFE8D8; --sun:#FAE438; --page:#DDE3E8;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--page);font-family:"Plus Jakarta Sans",system-ui,sans-serif;color:var(--ink);padding:32px 16px 48px}
+header.top{max-width:1260px;margin:0 auto 28px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+header.top h1{font-size:22px;font-weight:600}
+header.top p{color:var(--ink2);font-size:14px;margin-top:4px}
+.tag{font-size:12px;font-weight:600;background:#fff;border-radius:32px;padding:6px 12px;color:var(--ink2)}
+.row{display:flex;gap:40px;justify-content:center;flex-wrap:wrap}
+.col{display:flex;flex-direction:column;align-items:center;gap:14px}
+.col h2{font-size:14px;font-weight:600;color:var(--ink2)}
+.phone{width:390px;height:844px;border-radius:48px;background:var(--bg);position:relative;overflow:hidden;
+  box-shadow:0 0 0 10px #111,0 30px 60px rgba(0,0,0,.25);flex:none}
+.status{height:53px;display:flex;justify-content:space-between;align-items:center;padding:0 34px 0 44px;font-weight:600;font-size:16px}
+.status .island{width:125px;height:37px;background:#000;border-radius:20px;position:absolute;left:132px;top:8px}
+.status .ic{display:flex;gap:6px;align-items:center}
+.status.light{color:#fff}
+.content{padding:20px 16px 0}
+.bar{display:flex;justify-content:space-between;align-items:center}
+.circle{width:48px;height:48px;border-radius:50%;background:#fff;display:grid;place-items:center;flex:none}
+.sq{width:48px;height:48px;border-radius:24px;background:#fff;display:grid;place-items:center}
+.avatar{background:linear-gradient(135deg,#FFD7B5,#F7A57E);color:#7A3A12;font-weight:700}
+.big{font-size:36px;font-weight:600;line-height:1.25;letter-spacing:-.5px;margin-top:24px}
+.big span{color:var(--ink2);font-weight:500}
+.tabs{display:flex;gap:4px;margin:28px -16px 0;padding:0 16px;border-bottom:1px solid #D7DDE2;overflow:hidden}
+.tabs div{padding:12px 10px;font-size:14px;font-weight:500;color:var(--ink2);white-space:nowrap}
+.tabs .on{color:var(--ink);font-weight:600;border-bottom:2px solid var(--ink)}
+.hero{background:var(--blue);border-radius:32px;padding:20px 16px 20px;color:#fff;margin-top:20px;position:relative;overflow:hidden}
+.hero .meta{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:500}
+.hero .meta .l{display:flex;gap:7px;align-items:center}
+.dots{display:flex;gap:2px}.dots i{width:4px;height:4px;border-radius:50%;background:#fff;display:block}
+.hero h3{font-size:30px;font-weight:600;line-height:1.2;margin-top:22px;max-width:290px}
+.hero .stats{display:flex;gap:28px;margin-top:20px}
+.stat{display:flex;gap:8px;align-items:center}
+.stat .ico{width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.2);display:grid;place-items:center}
+.stat small{display:block;font-size:10px;color:var(--blue-soft)}
+.stat b{font-size:15px;font-weight:500}
+.wave-deco{position:absolute;right:-10px;bottom:-6px;opacity:.18}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.tile{border-radius:32px;height:164px;padding:15px 13px;position:relative;overflow:hidden}
+.tile.p{background:var(--purple);color:#fff}
+.tile.w{background:#fff}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:4px 8px;border-radius:32px}
+.pill.glass{background:rgba(255,255,255,.2);color:#fff}
+.pill.blue{background:var(--blue);color:#fff}
+.tile.p h4{font-size:22px;font-weight:500;line-height:1.25;margin-top:8px}
+.tile .cta{position:absolute;left:13px;right:13px;bottom:13px;background:#fff;color:#A03CDC;border-radius:32px;font-size:12px;font-weight:600;text-align:center;padding:8px}
+.bubbles span{position:absolute;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-size:13px;font-weight:700;color:#fff}
+.nav{position:absolute;left:0;right:0;bottom:0;height:88px;background:#fff;display:grid;grid-template-columns:repeat(4,1fr);padding-top:12px}
+.nav div{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:rgba(39,38,35,.7)}
+.nav .on{color:var(--nav);font-weight:600}
+.nav svg{width:24px;height:24px}
+.home-ind{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:#111}
+/* detail */
+.dhead{position:absolute;inset:0 0 auto 0;height:462px;background:var(--purple-head)}
+.dbar{position:relative;display:flex;justify-content:space-between;align-items:center;padding:24px 16px 0;color:#fff}
+.dbar b{font-size:18px;font-weight:600}
+.illu{position:relative;width:116px;height:116px;border-radius:50%;margin:16px auto 0;background:linear-gradient(160deg,#DFBBF7,#39B4F7);display:grid;place-items:center}
+.illu::after{content:"";position:absolute;inset:-28px;border-radius:50%;background:radial-gradient(circle,rgba(231,170,113,.35),rgba(231,170,113,0) 70%);z-index:-1}
+.dtitle{position:relative;text-align:center;color:#fff;margin-top:16px}
+.dtitle .pill{background:var(--purple-deep);color:#fff}
+.dtitle h3{font-size:24px;font-weight:600;line-height:1.25;margin:8px auto 0;max-width:293px}
+.sheet{position:absolute;left:0;right:0;top:393px;bottom:0;background:#fff;border-radius:32px 32px 0 0;padding:24px 16px}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.three > div{border-radius:24px;height:124px;padding:16px}
+.three b{display:block;font-size:24px;font-weight:600;margin-top:18px}
+.three small{font-size:14px;color:var(--ink2)}
+.desc{font-size:14px;line-height:1.5;color:var(--ink2);margin-top:16px}
+.lh{font-size:16px;font-weight:600;margin-top:18px}
+.lrow{display:flex;align-items:center;gap:12px;background:var(--bg);border-radius:20px;padding:12px;margin-top:8px}
+.lrow .ib{width:40px;height:40px;border-radius:50%;background:#fff;display:grid;place-items:center;flex:none}
+.lrow b{font-size:16px;font-weight:500;display:block}
+.lrow small{font-size:13px;color:var(--ink2)}
+.lrow .chev{margin-left:auto}
+.dbtn{position:absolute;left:0;right:0;bottom:0;height:88px;background:#fff;display:flex;gap:8px;padding:16px 16px 0;box-shadow:0 -8px 24px rgba(0,0,0,.04)}
+.dbtn .ghost{width:56px;height:56px;border-radius:50%;border:1px solid #E3E7EB;display:grid;place-items:center;flex:none}
+.dbtn .go{flex:1;height:56px;border-radius:72px;background:var(--nav);color:#fff;font-weight:600;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px}
+/* stats */
+.stathead{display:flex;justify-content:space-between;align-items:flex-start;margin-top:24px}
+.stathead h3{font-size:36px;font-weight:600;line-height:1.25;max-width:255px;letter-spacing:-.5px}
+.sel{background:#fff;border-radius:40px;padding:8px 12px;font-size:14px;font-weight:500;display:flex;gap:6px;align-items:center;margin-top:6px}
+.chart{background:#fff;border-radius:32px;margin-top:20px;padding:14px 16px 14px;position:relative}
+.bars{display:flex;align-items:flex-end;gap:6px;height:154px;margin-top:22px}
+.bars div{flex:1;border-radius:32px;background:var(--purple-bar)}
+.bars .on{background:var(--purple-bar-on);flex:1.18}
+.tip{position:absolute;top:14px;background:var(--sun);color:var(--nav);font-size:12px;font-weight:600;border-radius:8px;padding:4px 9px}
+.tip::after{content:"";position:absolute;left:50%;bottom:-5px;transform:translateX(-50%);border:5px solid transparent;border-top-color:var(--sun);border-bottom:0}
+.days{display:flex;gap:6px;margin-top:8px}
+.days span{flex:1;text-align:center;font-size:14px;font-weight:300;color:rgba(1,1,1,.6)}
+.days .on{font-weight:600;color:#010101;flex:1.18}
+.duo2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
+.duo2 > div{border-radius:32px;height:164px;padding:16px;color:#fff;display:flex;flex-direction:column;justify-content:space-between}
+.duo2 small{font-size:12px;font-weight:500}
+.duo2 b{display:block;font-size:20px;font-weight:600;margin-top:6px}
+.streak{background:#fff;border-radius:20px;padding:12px;margin-top:8px;display:flex;align-items:center;gap:10px}
+.streak small{font-size:12px;font-weight:500;color:rgba(18,18,18,.6)}
+.streak b{display:block;font-size:16px;font-weight:500}
+.ico-w{width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.22);display:grid;place-items:center}
+.notes{max-width:1260px;margin:36px auto 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.notes div{background:#fff;border-radius:20px;padding:16px 18px;font-size:13px;line-height:1.6;color:var(--ink2)}
+.notes b{color:var(--ink);display:block;margin-bottom:4px;font-size:14px}
+@media (max-width:440px){.phone{transform:scale(.86);transform-origin:top center;margin-bottom:-118px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Vocalart × English Learning UI Kit — örnek uyarlama</h1>
+    <p>Kitin 3 ekranı Vocalart'ın Bugün, Egzersiz detayı ve Gelişim ekranlarına uyarlandı. Sayılar örnek veridir.</p>
+  </div>
+  <span class="tag">Plus Jakarta Sans · #0F9AE8 · #B863E9</span>
+</header>
+
+<div class="row">
+<!-- ============ 1. BUGÜN ============ -->
+<div class="col"><h2>1 · Bugün (ana sayfa)</h2>
+<div class="phone">
+  <div class="status"><span>9:41</span><div class="island"></div><div class="ic">
+    <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2" width="3" height="10" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+    <svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="#000" opacity=".4"/><rect x="2" y="2" width="20" height="9" rx="2"/><rect x="25" y="4" width="2" height="5" rx="1" opacity=".4"/></svg></div></div>
+  <div class="content">
+    <div class="bar">
+      <div class="circle avatar">MS</div>
+      <div style="display:flex;gap:8px">
+        <div class="sq"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#202224" stroke-width="1.6" stroke-linecap="round"><circle cx="11.5" cy="11.5" r="8.5"/><path d="M22 22l-4-4"/></svg></div>
+        <div class="sq"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#202224" stroke-width="1.6" stroke-linecap="round"><path d="M6 10a6 6 0 0 1 12 0v4l2 3H4l2-3z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></div>
+      </div>
+    </div>
+    <div class="big">Kulağını eğit.<br><span>Her gün bir nota.</span></div>
+    <div class="tabs"><div class="on">Tek ses</div><div>Aralık</div><div>Ritim</div><div>Ezgi</div><div>Tiz/Pes</div></div>
+    <div class="hero">
+      <div class="meta"><div class="l">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2" stroke-linecap="round"/></svg>12 dakikalık rota</div>
+        <div class="dots"><i></i><i></i><i></i></div></div>
+      <h3>Günlük hedefinin %80'indesin</h3>
+      <div class="stats">
+        <div class="stat"><div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div><div><small>Egzersiz</small><b>5 / 6</b></div></div>
+        <div class="stat"><div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="#FBA915"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-6 1-9z"/></svg></div><div><small>Seri</small><b>10 gün</b></div></div>
+      </div>
+      <svg class="wave-deco" width="200" height="90" viewBox="0 0 200 90" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"><path d="M10 45v0M30 30v30M50 15v60M70 35v20M90 5v80M110 25v40M130 40v10M150 20v50M170 32v26M190 42v6"/></svg>
+    </div>
+    <div class="duo">
+      <div class="tile p">
+        <span class="pill glass">Orta seviye</span>
+        <h4>Kısa ezgi tekrarı</h4>
+        <div class="cta">Kaldığın yerden devam</div>
+      </div>
+      <div class="tile w bubbles">
+        <div class="pill blue" style="position:relative">Koron</div>
+        <span style="left:13px;top:102px;width:38px;height:38px;background:#F7A57E">A</span>
+        <span style="left:112px;top:24px;width:38px;height:38px;background:#7ECDFB">E</span>
+        <span style="left:69px;top:116px;width:38px;height:38px;background:#FBA915">Z</span>
+        <span style="left:10px;top:50px;width:32px;height:32px;background:#B863E9">S</span>
+        <span style="left:51px;top:54px;width:48px;height:48px;background:#0F9AE8">M</span>
+        <span style="left:108px;top:72px;width:56px;height:56px;background:#C7E8FD;color:#0F9AE8;font-size:11px">+4</span>
+      </div>
+    </div>
+  </div>
+  <nav class="nav">
+    <div class="on"><svg viewBox="0 0 24 24" fill="#272623"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Bugün</div>
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="#272623" stroke-opacity=".7" stroke-width="1.6"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" stroke-linecap="round"/></svg>Pratik</div>
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="#272623" stroke-opacity=".7" stroke-width="1.6" stroke-linecap="round"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></svg>Gelişim</div>
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="#272623" stroke-opacity=".7" stroke-width="1.6"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0" stroke-linecap="round"/></svg>Profil</div>
+  </nav>
+  <div class="home-ind"></div>
+</div></div>
+
+<!-- ============ 2. EGZERSİZ DETAYI ============ -->
+<div class="col"><h2>2 · Egzersiz detayı (Pratik → Tek ses)</h2>
+<div class="phone">
+  <div class="dhead"></div>
+  <div class="status light" style="position:relative"><span>9:41</span><div class="island"></div><div class="ic">
+    <svg width="18" height="12" viewBox="0 0 18 12" fill="#fff"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2" width="3" height="10" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+    <svg width="27" height="13" viewBox="0 0 27 13" fill="#fff"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="#fff" opacity=".5"/><rect x="2" y="2" width="20" height="9" rx="2"/></svg></div></div>
+  <div class="dbar">
+    <div class="circle"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#202224" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></div>
+    <b>Egzersiz detayı</b>
+    <div class="circle"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#202224" stroke-width="1.8" stroke-linecap="round"><path d="M12 15V3M8 7l4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></div>
+  </div>
+  <div class="illu">
+    <svg width="78" height="70" viewBox="0 0 78 70">
+      <rect x="4" y="18" width="70" height="48" rx="8" fill="#8E31BF"/>
+      <rect x="8" y="16" width="62" height="44" rx="6" fill="#fff"/>
+      <path d="M18 42v-6M26 46v-14M34 50v-22M42 44v-10M50 48v-18M58 42v-6" stroke="#B863E9" stroke-width="4" stroke-linecap="round"/>
+      <rect x="2" y="0" width="26" height="26" rx="8" fill="#FB8915"/>
+      <path d="M17 6v10a3 3 0 1 1-2-2.8V6h6v3h-4" fill="#fff"/>
+      <rect x="50" y="6" width="26" height="26" rx="8" fill="#0795E5"/>
+      <rect x="59" y="11" width="8" height="12" rx="4" fill="#fff"/><path d="M56 19a7 7 0 0 0 14 0M63 26v2" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/>
+    </svg>
+  </div>
+  <div class="dtitle"><span class="pill">Başlangıç</span><h3>Tek sesi dinle ve aynısını söyle</h3></div>
+  <div class="sheet">
+    <div class="three">
+      <div style="background:var(--blue-soft)"><svg width="24" height="24" viewBox="0 0 24 24" fill="#0F9AE8"><path d="M9 4v11a3.5 3.5 0 1 1-2-3.2V4h10v4H9z"/></svg><b>8</b><small>Tur</small></div>
+      <div style="background:var(--orange-soft)"><svg width="24" height="24" viewBox="0 0 24 24" fill="#FB8915"><rect x="3" y="3" width="18" height="18" rx="6"/><path d="M8 12l3 3 5-6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><b>2</b><small>Adım</small></div>
+      <div style="background:var(--purple-soft)"><svg width="24" height="24" viewBox="0 0 24 24" fill="#B863E9"><circle cx="12" cy="12" r="10"/><path d="M12 7v5l3 2" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg><b>4 dk</b><small>Süre</small></div>
+    </div>
+    <p class="desc">Piyanodan bir ses duyarsın, aynı yüksekliği söylersin. Ölçüm cihazda yapılır; yanlış oktav doğru sayılmaz, ölçülemeyen tur puan almaz.</p>
+    <div class="lh">Adımlar</div>
+    <div class="lrow"><div class="ib"><svg width="22" height="22" viewBox="0 0 24 24" fill="#0F9AE8"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 8a5 5 0 0 1 0 8" stroke="#0F9AE8" stroke-width="2" fill="none" stroke-linecap="round"/></svg></div><div><b>Referans sesi dinle</b><small>İstediğin kadar tekrar</small></div>
+      <svg class="chev" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#202224" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M10 9l4 3-4 3" fill="#202224"/></svg></div>
+    <div class="lrow"><div class="ib"><svg width="22" height="22" viewBox="0 0 24 24" fill="#0F9AE8"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" stroke="#0F9AE8" stroke-width="2" fill="none" stroke-linecap="round"/></svg></div><div><b>Aynı sesi söyle</b><small>Sesin kayıt edilmez, sadece ölçülür</small></div></div>
+  </div>
+  <div class="dbtn">
+    <div class="ghost"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#202224" stroke-width="1.6" stroke-linecap="round"><path d="M3 12h3l3-7 4 14 3-7h5"/></svg></div>
+    <div class="go">Başla</div>
+  </div>
+  <div class="home-ind"></div>
+</div></div>
+
+<!-- ============ 3. GELİŞİM ============ -->
+<div class="col"><h2>3 · Gelişim</h2>
+<div class="phone">
+  <div class="status"><span>9:41</span><div class="island"></div><div class="ic">
+    <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2" width="3" height="10" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+    <svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="#000" opacity=".4"/><rect x="2" y="2" width="20" height="9" rx="2"/></svg></div></div>
+  <div class="content">
+    <div class="bar">
+      <div class="circle avatar">MS</div>
+      <div class="sq"><svg width="24" height="24" viewBox="0 0 24 24" fill="#202224"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></div>
+    </div>
+    <div class="stathead"><h3>Gelişim özeti</h3>
+      <div class="sel">Haftalık <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#272623" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></div></div>
+    <div class="chart">
+      <div class="tip" style="left:198px">18 dk</div>
+      <div class="bars">
+        <div style="height:95%"></div><div style="height:68%"></div><div style="height:64%"></div><div style="height:46%"></div>
+        <div class="on" style="height:92%"></div><div style="height:54%"></div><div style="height:74%"></div>
+      </div>
+      <div class="days"><span>Pzt</span><span>Sal</span><span>Çar</span><span>Per</span><span class="on">Cum</span><span>Cmt</span><span>Paz</span></div>
+    </div>
+    <div class="duo2">
+      <div style="background:var(--purple)">
+        <div class="ico-w"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg></div>
+        <div><small>Haftalık çalışma</small><b>1 sa 05 dk</b></div>
+      </div>
+      <div style="background:var(--blue)">
+        <div class="ico-w"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l8 5v8l-8 5-8-5V8z"/><path d="M12 7l4 3-1 5h-5l-2-4z" fill="#fff" fill-opacity=".5"/></svg></div>
+        <div><small>En güçlü kas</small><b>Aralık · %80</b></div>
+      </div>
+    </div>
+    <div class="streak">
+      <svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="#FFE8D8"/><path d="M20 8c1.5 6 9 8 9 16a9 9 0 0 1-18 0c0-4.5 3-7.5 4.5-9 0 3 1.5 4.5 3 4.5 0-4.5-1.5-9 1.5-11.5z" fill="#FB8915"/></svg>
+      <div><small>Seri takibi</small><b>10 günlük seri!</b></div>
+      <svg style="margin-left:auto" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#202224" stroke-width="1.8" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg>
+    </div>
+  </div>
+  <nav class="nav">
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="#272623" stroke-opacity=".7" stroke-width="1.6"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Bugün</div>
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="#272623" stroke-opacity=".7" stroke-width="1.6"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" stroke-linecap="round"/></svg>Pratik</div>
+    <div class="on"><svg viewBox="0 0 24 24" fill="none" stroke="#272623" stroke-width="2" stroke-linecap="round"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></svg>Gelişim</div>
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="#272623" stroke-opacity=".7" stroke-width="1.6"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0" stroke-linecap="round"/></svg>Profil</div>
+  </nav>
+  <div class="home-ind"></div>
+</div></div>
+</div>
+
+<section class="notes">
+  <div><b>Ne değişir</b>Font Plus Jakarta Sans (OFL, uygulamaya gömülür). Ana renkler mavi #0F9AE8 ve mor #B863E9; zemin #EEF2F5, kartlar 32 köşe, butonlar tam yuvarlak, alt çubukta siyah "Başla" hapı.</div>
+  <div><b>Ne korunur</b>Sekmeler (Bugün/Pratik/Gelişim/Profil), sonuç renkleri (doğru/yakın/yanlış oktav/ölçülemedi) ve tüm metinler aynı kalır; yalnız görsel kabuk değişir. Koyu tema da bu palete göre türetilir.</div>
+  <div><b>Uygulama sırası (onaylarsan)</b>1) Tema token'ları + font, 2) Bugün ekranı, 3) Egzersiz detay şablonu, 4) Gelişim ekranı, sonra diğer ekranlar ortak bileşenlerden beslenir.</div>
+</section>
+</body>
+</html>

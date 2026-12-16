@@ -2,12 +2,182 @@
 
 **Güncelleme:** 2026-10-11. Bu dosya uygulanmış altyapıyı ve henüz uygulanmamış cihaz işlerini ayırır.
 
+**2026-12-15 — C4 referansında doğal bitiş:** Laboratuvar ve tek ses
+ekranında C4 çalarken sesi yarıda kes. Tamamlanma sayılmamalı; tek ses
+ekranında cevap mikrofonu açılmamalı. Yeni bir denemede referansı sonuna
+kadar dinleyerek normal geçişi fiziksel iOS ve Android'de doğrula.
+Yerel kaydın tekrar dinleme sözleşmesi değişmedi.
+
+**2026-12-15 — Kısa ezgide doğal bitiş:** Fiziksel iOS/Android cihazda
+referansı yarıda kes; dinleme sayısı artmamalı ve mikrofon açılmamalı.
+Yeni denemede referansın sonuna kadar çaldığını ve cevabın ancak bundan
+sonra açıldığını kontrol et. Sahte oynatıcı testi duyulabilirliği doğrulamaz.
+
+**2026-12-15 — Tek ses referansında zaman aşımı:** Sahte oynatıcı
+tutamacı döner ancak bitiş bildirmezse 15 sn sonra oynatma durur;
+mikrofon ve analiz başlamaz. Eski bitiş yeni denemeye geçmez. Klip
+hazırlanması ve fiziksel cihazda bitiş sinyalinin doğruluğu ayrı konulardır.
+
+**2026-12-15 — Tek ses kalibrasyonu ve ses yolu bildirimi:** Fiziksel
+iOS ve Android cihazlarda kalibrasyondan sonra boşta iken çıkışı değiştirip
+eski çıkışa dön. Bildirim ulaştığında yeni deneme referansı çalmadan ve
+cevap kaydını başlatmadan kalibrasyon istemeli. Cevap sırasında değişiklik
+olduğunda puansız kesinti ve yeniden kalibrasyon beklenir. Bildirimin
+ulaşması veya zamanlaması sahte cihazla doğrulanmış sayılmaz.
+
+**2026-12-14 — Laboratuvar oynatma zaman aşımı:** Sahte oynatıcıda bitiş
+sinyali gelmediğinde 15 sn sonra durdurma, yeniden oynatma ve eski hata
+sinyalinin yeni denemeyi bozmaması sınandı. Bu süre oynatma tutamacı
+döndüğünde başlar; yerel klip hazırlama süresini sınırlamaz. Fiziksel
+cihazda normal referans/tekrar oynatma ve kesinti sonrası yeniden deneme açık.
+
+**2026-12-14 — Laboratuvar ses yolu bildirimi:** Kalibrasyondan sonra,
+laboratuvar boşta iken çıkışı değiştirip eski çıkışa dön. Bildirim
+geldiğinde kalibrasyon kaybolmalı; sonraki analiz yeni ölçüm olmadan
+SNR göstermemeli. Aynı denemeyi tamamlanmış bir kayıt varken yap:
+kayıt dinlenebilmeli. Fiziksel cihazda bildirim teslimi doğrulanmadı.
+
+**2026-12-14 — Laboratuvar kapanış denemesi:** Ortam ölçümü ve normal
+kayıt sırasında ayrı ayrı ses çıkışını değiştir. Dosya analiz ve
+tekrar dinlemeye açılmamalı. Sabit ses yoluyla yeniden ölçmeyi de dene.
+Fiziksel cihaz doğrulaması açık.
+
+**2026-12-14 — Tek ses kapanış denemesi:** Kalibrasyon ve cevap
+kaydında ayrı ayrı çıkışı değiştir. Kalibrasyon veya perde sonucu
+gösterilmemeli; sabit çıkışla yeniden ölçülebilmeli. Fiziksel cihaz
+denemesi bekliyor.
+
+**2026-12-14 — Akor kaydında ses yolu:** Onaylı referans ve fiziksel
+cihazla, kalibrasyon ve cevap kaydı sırasında ayrı ayrı ses çıkışını
+değiştir. Sonuç ve kalibrasyon kalmamalı. Değişmeyen giriş/çıkışla
+normal akışı da dene. Aynı rota imzası aradaki kesintileri kanıtlamaz.
+
+**2026-12-13 — Akor tanısı:** Onaylı WAV ve fiziksel cihaz hazır
+olduğunda referansı yarıda kes; sırayla söyleme açılmamalı. Yeniden
+dinle; yalnız tam referans ve hatırlama aralığı sonrasında yanıt açılmalı.
+Sahte oynatıcı testi gerçek duyulabilirlik veya mikrofon kanıtı değildir.
+
+**2026-12-13 — Dinle–seç doğal bitiş:** Fiziksel cihazda ilk
+referansı yarıda kes; cevap açılmamalı. Ardından referansı sonuna
+kadar çal ve cevap açıldıktan sonra bir tekrarı yarıda kes. Tamamlanan
+ilk dinleme kaybolmamalı, tekrar sayılmamalı. Cihaz denemesi açık.
+
+**2026-12-13 — Dinle–seç çıkış denemesi:** İlk ölçü tanıma sorusu
+çalarken geri dön. Eski sesin devam etmediğini, geçici WAV'ın
+silindiğini ve geçmişte yarım tur olmadığını cihazda doğrula.
+Sahte oynatıcı yalnız kapatma çağrısını ve geçmiş davranışını doğruladı.
+
+**2026-12-12 — Dinle–seç arka plan denemesi:** Programdaki ölçü
+tanıma ve süreli dizi turunda ilk referans çalarken uygulamadan çıkıp
+dön. Yarım referans cevapları açmamalı ve süreyi başlatmamalı.
+Yeniden dinleme yalnız kullanıcı eylemiyle başlamalı. Cihaz denemesi açık.
+
+**2026-12-12 — Dikte çıkış temizliği:** Cihazda bir referans çalarken
+ezgi ve ritim diktesinden ayrı ayrı geri çık. Sonraki açılışta eski
+sesin gelmediğini ve eski geçici klibin silindiğini doğrula.
+Sahte oynatıcı yalnız kapatma çağrısını doğrular.
+
+**2026-12-12 — Dikte arka plan denemesi:** Ezgi ve ritim diktelerinde
+ilk klip sürerken uygulamadan çıkıp dön. Eski çalma duyulmamalı, cevap
+açılmamalı ve sınırlı hakkın düşmemesi gerekir. Yeni tam çalma ile
+cevabı aç. Fiziksel cihaz denemesi bekliyor.
+
+**2026-12-12 — Ses hazırlanırken durdurma:** Cihazda bir referansı
+başlatıp açılış sırasında hemen geri dön veya başka klip seç. Eski
+klip sonradan duyulmamalı ve cevabı açmamalı. Bu cihaz denemesi
+bekliyor; gecikmeli sahte işlem testi akustik kanıt değildir.
+
+**2026-12-11 — Usta ritimleri:** Fiziksel cihazda seviye 15–17'nin
+12/14/16 vuruşluk karma desenlerini dinle. Yanıtın tam oynatma sonrasında
+açıldığını ve tamamlanan ilk dinlemeden sonra aynı turda tekrar
+çalınamadığını doğrula. Yarım kalan oynatmayı ayrı dene. Eğitimci
+desenleri ve tek dinleme kuralını incelemeli.
+
+**2026-12-11 — Ölçü tanıma:** Seviye 6'da cihaz üzerinden 2/4 ve 3/4
+örneklerinin tiz ölçü başlarını ayırt edilebilir ses düzeylerinde dinle.
+Soruların aynı tempoda eşit uzunlukta olduğunu; yarım kalan ilk
+oynatmanın cevap açmadığını doğrula. Eğitimci incelemesi bekliyor.
+
+**2026-12-11 — Değişen ölçü:** Seviye 14 alıştırmasında cihazdan
+2+3+2+3 dizisini dinle; tiz tıkların 1., 3., 6. ve 8. vuruşta
+olduğunu ve toplamın 10 vuruş olduğunu doğrula. Eğitimci bu ayrımın
+işitsel olarak anlaşılır olup olmadığını incelemeli.
+
+**2026-12-11 — Dikte tonları:** Fiziksel cihazda Sol/Fa majör ve
+doğal La minör örneklerinin giriş sesini, tek nota önizlemesini ve
+yanlış nota karşılaştırmasını dinle. Fa majörde Si bemol ve Sol
+majörde Fa diyez girişlerini dene. Eğitimci taslak dizileri ve
+ses bölgelerini incelemeli. Widget testleri bu kabulün yerine geçmez.
+
+**2026-12-10 — Bugün / Söyle:** Fiziksel cihazda kayıtlı ses aralığıyla
+sınav veya uzun başlangıç/kulak planı aç. Ana günlük akış mikrofon istemeden
+isteğe bağlı kartı geçmeli; kart açıkça seçilince seviyenin puansız
+alıştırması açılmalı. Kartın açılması mikrofon veya öğrenme kanıtı değildir.
+
+**2026-12-10 — Aksak hazırlık sayımı:** Cihazda 5/8, 7/8 ve 9/8
+alıştırmalarında tiz hazırlık tıklarının grup başlarını ve örneğin
+ayrı girişini duyurup duyurmadığını kontrol et. 7/8 seviye kontrolünde
+hazırlık tıkları duyulmamalı. Yerel PCM ve widget testleri cihaz kanıtı değildir.
+
+**2026-12-10 — Program ritim diktesi:** Fiziksel cihazda çizim seçme ve
+ölçü kurma modlarında ilk çalmayı sayım sırasında ve ölçü sırasında
+ayrı ayrı kes. Cevaplar kapalı kalmalı; tam çalan bir denemeden sonra
+açılmalı. Bu cihaz denemesi bekliyor; sahte oynatıcı testi akustik
+duyulabilirliği doğrulamaz.
+
+**2026-12-09 — Program ezgi diktesi:** Fiziksel cihazda sınırlı dinleme
+hakkı olan bir turda, ilk çalmayı bitmeden kesip cevapların kapalı ve
+hakkın aynı kaldığını; sonra ezgiyi sonuna kadar çalıp cevapların
+açıldığını ve bir hakkın düştüğünü doğrula. Bu cihaz denemesi bekliyor.
+
+**2026-12-08 — AUD-DEV-04 sonuç sınırı:** Sahte işleyici ile PCM
+kaynağı, örnekleme hızı ve örnek sayısı tek tek değiştirilerek tanının
+gösterilmediği ve aynı kaydın yeniden analiz edilebildiği doğrulandı.
+Bu kontrol sesin kaynağını bağımsız doğrulamaz; gerçek cihaz kanıtı değildir.
+
+**2026-12-09 — SESSION-01 sonuç sınırı:** Tek ses oturumu da aynı üç
+uyuşmazlıkta kalite raporunu koruyup tanı ve perde sapmasını göstermeden
+yeniden deneme sunar. Bu, sahte kayıt/sentetik PCM regresyonudur.
+
+**2026-12-07 — İsteğe bağlı ses ısınması:** Animasyon süresi,
+oynatıcı bitişinin yerine geçmez. Cihazda kesip bitirince günlük adımın
+sayılmadığını; yeniden açıp bir kalıbı tamamlayınca yalnız bir kez
+sayıldığını doğrula. Duyulabilirlik ve eğitimci onayı açık.
+Hiç kalıp sona ulaşmadıysa bitiş metni günlük adımın sayılmadığını
+göstermeli; oynatılan kalıplar ses ölçümü olarak sunulmamalı.
+
+**2026-12-08 — Fiziksel cihazda ısınma kesintisi (bekliyor):** iOS ve
+Android'de, henüz sayılmamış bir günde rehber çalarken ses odağını kes;
+ayrı denemelerde kulaklığı çıkar ve Bluetooth çıkışını değiştir. Rehberin
+durduğunu, kendiliğinden başlamadığını ve kalıplar atlanınca adımın
+sayılmadığını doğrula. Ardından Çal'a dokunup bir rehberi sonuna kadar
+dinle ve bitir; adım bir kez sayılmalı. Sahte olay testi işletim sistemi
+sinyalini veya duyulabilirliği kanıtlamaz.
+
+Günlük rota üzerinden yapılan denemede “Isınma atlandı” sonucundaki
+“Bitir” sıradaki adımı açmalı; ısınma yine tamamlandı görünmemeli.
+
 **2026-12-05 — S8–S9 akor kayıt ön kontrolü:** Belgelenen 16 üç ses
 dosyasını ayrı özel kökte `reviewed_chords.json` ve `3-notes/` ile
 hazırla. `dart tool/benchmark/starter_triad_preflight.dart ÖZEL_KÖK`
 dosya adı/MIDI, SHA-256 ve PCM16 mono 48 kHz başlık eşleşmesini
 denetler. `catalog.json` yer tutucusu değişmez. Teknik başarı kaynağı,
 perdeyi, çalım kalitesini, izni veya pedagojik onayı doğrulamaz.
+
+`dart tool/benchmark/starter_triad_preflight.dart --fingerprint ÖZEL_KÖK`
+teknik denetimden sonra, her WAV hash'ini içeren manifestin sıralamadan
+bağımsız özetini verir. Kullanım/dağıtım izni ve eğitimci dinleme
+beyanının ikisi de aynı özete bağlanır. Özet onay veya imza değildir.
+
+Gerçek onayları ayrı yerde doğruladıktan sonra özel kökte
+`starter_triad_approvals.json` içinde `schemaVersion: 1`, `distribution`
+ve `educator` nesnelerini yaz. İki nesnede de yalnız
+`packetFingerprint` (64 küçük hex karakter) ve `reference` (onay
+belgesinin kimlik içermeyen kısa kodu) bulunur.
+`dart tool/benchmark/starter_triad_preflight.dart --check-references ÖZEL_KÖK`
+teknik denetimi tekrarlayıp iki özeti eşleştirir. Komut bu dosyayı
+oluşturmaz, referansın gerçek yetkiyi veya eğitmen kararını temsil
+ettiğini doğrulamaz.
 
 Onaydan önce, `dart tool/benchmark/starter_triad_preflight.dart --inventory ÖZEL_KÖK`
 komutuyla 16 beklenen yol için eksik/biçim/hata durumunu, gözlenen
@@ -20,6 +190,11 @@ paketindeki WAV'lara bağlar. Taklit oynatıcıyla test edilen oturum açık
 eylem ve oynatıcı tamamlanması ister; kesintiyi tamamlanma saymaz.
 Sentetik yedek veya uygulama aktivasyonu yok; 2/3/4 ses bankası şartı
 değişmedi. Oynatıcı tamamlanması cihazda duyulabilirlik kanıtı değildir.
+Özel hedef `play()` dönüşüne ek olarak `ProcessingState.completed`
+ister. Duraklatma veya durdurma cevabı açmamalıdır.
+Ses odağı kesilince veya çıkış aygıtı değişince yeniden dinlemek
+gerekir. Cihazda çağrı ve kulaklık ayrılması senaryolarını ayrıca dene;
+testte gönderilen akış sinyali bunların fiziksel kanıtı değildir.
 
 Bağımsız QA ekranı arka plana geçişte oturumu durdurur ve ekran
 kapanınca oynatıcıyı kapatır. Normal uygulamada erişim verilmedi;

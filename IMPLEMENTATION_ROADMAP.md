@@ -20,6 +20,12 @@ S8–S9 akorları: K5'in 16 kayıtlık başlangıç paketi için yerel teknik
 Oturum ve bağımsız QA ekranı, oynatıcı tamamlanmadan cevap almaz;
 normal uygulama rotasına bağlı değildir.
 Ayrı, açık bayraklı cihaz test hedefi özel K5 paketini yerelden okur.
+Bu hedef, cevap açmadan önce doğal oynatma sonu sinyalini de ister.
+Ses odağı ve çıkış değişiklikleri dinlemeyi geçersiz kılar.
+Yayın kapısı hazırlığı, dağıtım ve eğitimci referansını paket özetine
+bağlar; eski profiller için alıştırmayı isteğe bağlı tutar.
+Yerel denetim komutu iki referansın aynı kayıt paketine ait olduğunu
+kontrol eder; onayları doğrulamaz veya ürün rotasını açmaz.
 Kayıtlar, haklar ve eğitimci onayı gelmeden görevler
 açılmaz; tam 2/3/4 ses bankası ayrı geçiş kapısıdır.
 

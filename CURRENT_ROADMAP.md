@@ -1,5 +1,137 @@
 # Resonia — Current Roadmap
 
+**2026-12-15 — REVIEW-01 öğretmen inceleme panosu (web):**
+`lib/main_teacher_dashboard.dart` tüm eğitim ekranlarını tek düz listede
+(355 satır: hazırlık, 6 paket/seviye/adım + kontrol + pekiştirme, 5 beceri
+yolu, ezgi tekrarı, ritim/alkış merdivenleri, kütüphane) gerçek ekranla
+açar. Öğretmen sırayı değiştirir, durum/not girer; tarayıcıda saklanır,
+Markdown/JSON indirilir. Web için ses: `data:` URI oynatma, bellekte PCM
+kayıt, ana iş parçacığında perde analizi. Sentetik tonla 0 sent doğrulandı;
+gerçek insan sesi/öğretmen kullanımı ve barındırma (HTTPS) açık.
+
+**2026-12-15 — Tek ses ve laboratuvar referansında doğal bitiş:**
+Yerel C4 referansı, durma veya duraklamayla tamamlanmış sayılmaz.
+Tek ses oturumu bu durumda cevap mikrofonunu açmaz. Cihaz kabulü açık.
+
+**2026-12-15 — Kısa ezgide doğal oynatma bitişi:** Mobil ezgi
+alıştırması, referans tamamlanmadan dinlemeyi saymaz veya cevap
+mikrofonunu açmaz. Fiziksel cihaz kabulü açık.
+
+**2026-12-15 — Tek ses referansında zaman aşımı:** Oynatma tutamacı
+döndükten sonra 15 saniye içinde bitiş gelmezse referans durdurulur.
+Mikrofon açılmaz; kullanıcı puansız olarak yeniden deneyebilir.
+Fiziksel cihaz kabulü açık.
+
+**2026-12-15 — Tek ses kalibrasyonu ve ses yolu bildirimi:** Yol
+değişikliği bildirimi ortam ölçümünü sıfırlar; cihaz önceki çıkışa
+dönmüş olsa bile yeni deneme önce kalibrasyon ister. Cihaz kabulü açık.
+
+**2026-12-14 — Laboratuvarda dinleme zaman aşımı:** Oynatma başladıktan
+sonra 15 saniye içinde bitiş gelmezse oynatıcı durdurulur ve yeniden
+deneme sunulur; varsa tamamlanmış kayıt korunur. Cihaz kabulü açık.
+
+**2026-12-14 — Laboratuvarda ses yolu bildirimi:** Ses yolu değişikliği
+bildirimi, laboratuvar boşta olsa veya yol eski haline dönse bile ortam
+kalibrasyonunu sıfırlar. Tamamlanmış kayıt silinmez. Cihaz kabulü açık.
+
+**2026-12-14 — Laboratuvarda kapanış ses yolu kontrolü:** Kayıt
+veya kalibrasyon sırasında bildirimsiz ses yolu değişirse dosya
+silinir ve kullanıcıya yeniden deneme sunulur. Cihaz kabulü açık.
+
+**2026-12-14 — Tek ses kaydında ses yolu kontrolü:** Başlangıç ve
+bitiş bilgileri farklıysa kalibrasyon ve cevap kaydı analiz için
+alınmaz. Cihaz doğrulaması açık.
+
+**2026-12-14 — Akor kaydında ses yolu kontrolü:** Başlangıç ve
+bitişteki giriş/çıkış bilgileri uyuşmazsa kayıt analizciye gönderilmez,
+kalibrasyon geçersiz sayılır. Fiziksel cihaz doğrulaması açık.
+
+**2026-12-13 — Akor referansında bitiş kapısı:** Mobil akor tanısı
+doğal oynatma bitişi olmadan sırayla söyleme adımını açmaz. Bitiş
+gelmezse yeniden dinleme sunulur. Kayıt, eğitimci ve cihaz kabulü açık.
+
+**2026-12-13 — Dinle–seç dinleme sayısı:** Program ve karma dinleme
+turlarında yalnız oynatıcıda sonuna ulaşan referans sayılır ve ilk
+cevabı açar. Başarısız tekrar önceki geçerli dinlemeyi silmez.
+Cihazda duyulabilirlik ve ses kesintisi kabulü açık.
+
+**2026-12-13 — Dinle–seç çıkış temizliği:** Programın dinleme
+turundan çıkıldığında ekrana ait oynatıcı kapatılır. Yarım tur
+geçmişe yazılmaz. Geçici dosya temizliği fiziksel cihazda doğrulanmadı.
+
+**2026-12-12 — Dinle–seç turunda arka plan kesintisi:** Bir soru
+çalmaya devam ederken uygulama etkinliğini kaybederse eski oynatma
+cevabı açmaz ve dinleme sayısına yazılmaz. Cihaz doğrulaması açık.
+
+**2026-12-12 — Program diktesi çıkış temizliği:** Ezgi ve ritim
+diktesinden çıkıldığında sayfaya ait oynatıcı kapatılır ve adaptör
+kendi geçici WAV'ını temizler. Fiziksel cihaz doğrulaması açık.
+
+**2026-12-12 — Diktede arka plan kesintisi:** Programın ezgi ve ritim
+dikteleri uygulama etkinliğini kaybedince çalmayı durdurur. Yarım kalan
+deneme sayılmaz ve dönüşte otomatik başlamaz. Cihaz kabulü açık.
+
+**2026-12-12 — Ses oynatıcısında geç başlayan klip engeli:** WAV
+hazırlanırken gelen durdurma, kapanış veya yeni istek eski klibin
+başlamasını engeller. Başlatma ve temizlik sıraya alınır; oynatmanın
+bitmesi beklenmeden durdurma istenebilir. Fiziksel cihaz kabulü açık.
+
+**2026-12-11 — Seviye 15–17 usta ritimleri:** Programda 12, 14 ve
+16 vuruşluk karma desenler var; vuruş noktaları kapalı ve bir tam
+dinleme hakkı var. Serbest pratik ve geçmiş seviye geçişleri değişmedi.
+Fiziksel cihaz ve eğitimci kabulü açık.
+
+**2026-12-11 — Seviye 6'da ölçüyü tanı:** İsteğe bağlı 2/4–3/4
+dinleme turu, aynı tempo ve uzunluktaki örnekleri grup başı tıklarıyla
+ayırt ettirir. Sonuç yalnız dokunarak verilen cevabı değerlendirir.
+Seviye kontrolü değişmedi; cihaz ve eğitimci kabulü açık.
+
+**2026-12-11 — Seviye 14'te değişen ölçü:** İsteğe bağlı ritim
+alıştırmasında 2/4 ve 3/4 dönüşümlü; tiz tıklar ölçü başlarını duyurur.
+Sonuç yalnız dokunuş zamanını değerlendirir, ölçüyü tanıdığını değil.
+Seviye kontrolü değişmedi; cihaz ve eğitimci kabulü açık.
+
+**2026-12-11 — Program ezgi diktesinde yeni tonlar:** Seviye 10'da
+Sol/Fa majör; 14 ve 17'de bunlara ek olarak doğal La minör turları var.
+Nota ve derece girişleri aynı ezgiyi değerlendirir; sonuç tonu ve içerik
+sürümünü saklar. Cihazda dinleme ve eğitimci onayı açık.
+
+**2026-12-10 — Bugün'ün isteğe bağlı Söyle kartı:** Sınav hedefinde ve
+8 dakika veya daha uzun başlangıç/kulak günlerinde, canlı ses ve kayıtlı
+ses aralığı varsa görünür. Kart yalnız seçildiğinde açılır; günlük
+planı, sınav yankısı sırasını veya ustalık koşullarını değiştirmez.
+
+**2026-12-10 — Programda aksak hazırlık sayımı:** 5/8, 7/8 ve 9/8
+alıştırmalarında örnekten önce grup başlarına bir ölçülük tiz tıklar
+eklendi. Seviye kontrolü, değerlendirilen vuruşlar ve puanlama değişmedi.
+Cihazda duyulabilirlik ve eğitimci onayı açık.
+
+**2026-12-10 — Program ritim diktesinde tam dinleme:** Çizim seçme ve
+ölçü kurma cevapları ilk tamamlanan oynatmadan sonra açılır. Başarısız
+oynatma dinleme sayısına yazılmaz. Fiziksel cihaz ve eğitimci kabulü açık.
+
+**2026-12-09 — Program ezgi diktesinde dinleme hakkı:** Cevaplar ilk
+tamamlanan çalmadan sonra açılır. Tamamlanmayan deneme dinleme hakkı
+tüketmez. Cihazda duyulabilirlik ve eğitimci kabulü açık.
+
+**2026-12-09 — Bugün kartlarının görselleri:** Ders, Nefes, Ses ısınması ve
+Ses aralığı testi kartlarına renkleriyle uyumlu, yumuşak 3B görseller eklendi.
+Açık kart maskot tercihine uyar. Büyük yazıda dekoratif görseller gizlenir.
+390 ve 320 dp Flutter önizlemeleri incelendi. Format, analiz ve 3020 test
+geçti (10 atlandı). Fiziksel cihaz kontrolü açık.
+
+**2026-12-09 — HOME-DECK-01 Bugün ekranı sadeleştirildi (kullanıcı seçimi "C1 · Son hali"):**
+- **Başlık:** "Bugün", altında "N adım, yaklaşık M dk"; sağda plan (takvim), seri (alev + gün) ve günlük XP hedef halkası içinde profil. Selamlama, tarih satırı, büyük iki renkli başlık ve Bugün'deki koyu/açık düğmesi kalktı (görünüm Ayarlar'da).
+- **Yatay deste:** Günün adımları yan yana kartlar; açık adım önde mavi kart (kuş, adım açıklaması, sıradaki satırı, Başla). Diğer kartlar açık renk, kendi adımını açar; biten "Tamam" der. Gün bitince öne "Bugünlük tamam" kartı ve Planı gör gelir. Noktalar desteyi izler.
+- **XP merdiveni:** Toplam XP ve altı pratik seviyesi (Dinleyici 0 … Maestro 15000); dokununca Gelişim. Ses başarısı değil, pratik XP'si.
+- **Kalkanlar:** İkinci "0/3" sayacı (seviye adımları), "Planı gör" düğmesi, adım listesi, Seri/Egzersiz seç kutucukları. Programın seviye ekranı paket akışından açılıyor. Sınav odağı ve günün sorusu ilk ekranın altında kaldı.
+- **Karar (kullanıcı, 2026-12-09):** Alt bardaki ortadaki oynat düğmesi kalıyor; kartın başlat düğmesiyle birlikte iki başlatıcı bilerek var.
+- **Açık:** Gerçek cihazda görsel ve dokunma kontrolü, destenin kaydırma hissi.
+
+**2026-12-09 — SESSION-01 tek ses tanısı:** Kayıtla kaynak, örnekleme
+hızı veya örnek sayısı uyuşmayan sonuç artık perde sapması göstermez;
+yeniden deneme sunar. Fiziksel mikrofon ve benchmark kapıları açık.
+
 **2026-12-09 — Ses eğitimi revizyonu Faz 1–2:**
 - **Söyle adımı:** Her seviyede isteğe bağlı, puansız bir Söyle adımı var. Bugün'deki ses adımı, aralık ölçüldükten sonra bu adım oluyor.
 - **Ölçüt:** 1–2. seviyedeki iki seçenekli turlar 8 soruda 7 doğru.
@@ -8,8 +140,6 @@
 - **Ritim:** Programdaki ritim adımları kavram merdiveninde: sus, uzun değerler, noktalı, 3/4, on altılık, 6/8, senkop, 5/8, 7/8, 9/8, üçleme.
 - **Dikte:** "Önce söyle" uyarısı eklendi; 8. seviyeden itibaren derece cevabı var.
 - **Açık:**
-  - Dikte transpozesi, aksak sayımı, ölçü tanıma ve değişen ölçü.
-  - Söyle adımı için sınav, başlangıç ve kulak hedeflerinin Bugün kuralları.
   - Faz 3'ün kapıları: cihaz ve mikrofon benchmark'ı, eğitimci onayı, piyano kayıtları.
 - **Ayrıntı:** `docs/product/SES_EGITIM_PLANI_REVIZYON_2026-12-09.md` §11.
 
@@ -34,6 +164,78 @@ Egzersiz sekmesi aldı; Kaynaklar koro ana sayfasından açılıyor. Faz 2
 Faz 3 (dem/akor kayıtları, cihaz doğrulaması) açık. 8 karar 2026-12-09'da
 verildi (`docs/product/KORO_EGZERSIZ_PLANI_2026-12-09.md` §7); tolerans,
 aksak adları ve şef ataması eğitimci/benchmark kapısını bekliyor.
+
+**2026-12-08 — AUD-DEV-04 tanı sonucu kayıtla eşleşmeli:** Laboratuvar,
+PCM kaynağı, örnekleme hızı veya örnek sayısı farklı olan işleyici
+sonucunu göstermez. Kayıt korunur ve analiz yeniden denenebilir.
+Fiziksel mikrofon, CAL-02 ve gerçek kayıt benchmark'ı açık.
+
+**2026-12-08 — İsteğe bağlı ısınma günlük dersi kesmez:** Bütün
+kalıplar atlanırsa sonuçtaki “Bitir” günlük rotada sıradaki dersi açar.
+Isınma tamamlanmış sayılmaz; bağımsız açıldığında ekran yalnız kapanır.
+
+**2026-12-08 — Isınma rehberi ses kesintisinde durur:** iOS ve
+Android'de ses odağı kaybı veya ses çıkışı değiştiğinde çalan kalıp
+tamamlandı sayılmaz ve kendiliğinden yeniden başlamaz. Sahte oynatıcı
+regresyonu yeşil; fiziksel iOS/Android ve EDU-01 kabulü açık.
+
+**2026-12-07 — Isınma sonucu ölçüm iddiası taşımıyor:** Bitiş ekranı
+tamamlanan rehber kalıp sayısını veya atlandığını gösterir. Sesin
+ısındığını ya da öğrencinin hazır olduğunu söylemez.
+
+**2026-12-07 — 1.0.57 (57) IPA hazır:** Dogfood düzeltmeleri, isteğe
+bağlı taslak ısınma ve bugüne kadarki commit'lenmemiş işler içinde. IPA
+doğrulaması geçti (`build/ios/ipa-1.0.57+57/`). Yüklenmedi; açık olanlar
+TestFlight yüklemesi ve iPhone'da VoiceOver denemesi.
+
+**2026-12-07 — Taslak ısınmada doğru tamamlanma:** Günlük isteğe bağlı
+adım yalnız ses rehberi oynatıcıda sonuna ulaşırsa sayılır. Animasyonun
+bitmesi, kesinti veya sessiz önizleme yeterli değil. Eğitimci ve cihaz
+kabulü açık.
+
+**2026-12-07 — Dogfood 1.0.52 düzeltmeleri:** Erken bitirilen nefes gerçek
+süre/döngüyü gösteriyor ve bugün sayılmıyor. Kulak satırı ders cevaplarını
+"ölçüm yok" diye açıklıyor; "Bu hafta" son 7 gün. Seviye tarayıcısı
+ayarlanabilir kontrol; hedef/seviye kartları etkin. ~30 düğme ekran
+okuyucuda artık dokunulabiliyor (yeni denetim kuralı). "Sesimi hazırlamak"
+seçilince kartta notu görünüyor. Taslak ses ısınması bu hedefin rotasına
+isteğe bağlı, "eğitimci onayı bekliyor" etiketli bir adım olarak eklendi;
+plan onsuz da tamamlanır. Hedef kartları iOS'ta artık switch değil, seçili
+düğme. Açık: EDU-01 ısınma onayı ve iPhone'da VoiceOver denemesi
+(`docs/qa/voiceover-dogfood-2026-12-07.md`).
+
+**2026-12-07 — S8–S9 yerel onay referansı denetimi:** Ayrı özel dosyada
+dağıtım ve eğitimci referanslarının iki özetinin de doğrulanan kayıt
+paketiyle eşleştiği denetlenir. Araç insan onayını doğrulamaz ve ürün
+rotasını açmaz.
+
+**2026-12-07 — S8–S9 yayın kapısı hazırlığı:** Kullanım/dağıtım
+izni ve eğitimci dinleme beyanı aynı doğrulanmış K5 paketine bağlanıyor.
+Geçilmiş seviyeler yeniden kilitlenmez. Kapı ürün rotasına bağlı değil.
+
+**2026-12-07 — Soru ekranları taşmıyor, zıplamıyor:** Dinle-seç dersleri,
+dikteler ve quiz'de yanıt gelince disk/seçenek/klavye yerinde kalıyor;
+"Sonraki" kaydırmanın dışında, hep ekranda. Kısa ekranda önce yalnız disk
+küçülüyor (yazılar küçülmez), sonra orta kısım kayıyor. 3 boyut × 3 yazı
+ölçeğinde 243 widget testi var; gerçek cihazda bakılmadı. Kullanıcı onayıyla örnek kartlarının yeri
+yalnız ilk soruda tutuluyor.
+
+**2026-12-07 — Bugün ekranında seviye:** Ana kartta "Seviye N · başlık",
+seviyenin öğrenilen zorunlu adımları + kontrol için ilerleme çubuğu ve
+durum satırı var; dokununca Seviyeler açılır. Gün bitince gri "tamam"
+butonu yok, yerine "Yarın: ‹adım›" ve yalnız "Planı gör". Sınav hedefinde
+tarih/alan/veri yokken odak kartı yerine tek satırlık "Sınava hazırlanıyor
+musun?" girişi. Kural, puan, rubrik değişmedi; cihazda bakılmadı.
+
+**2026-12-06 — S8–S9 ses kesintisi kapısı:** Özel testte odak kaybı
+veya ses çıkışı değişirse cevap için yeniden dinlemek gerekir.
+Kesinti izleyicisi çalışmazsa test cevap almaz; cihaz kabulü açık.
+
+**2026-12-06 — Maestro Şapka:** Yerleştirme testi ve program seviye kontrollerinin sonucunda özgün müzik şapkası animasyonu var. Yerleştirmede becerinin yol seviyesi, programda ilgili kontrolün sonucu açıklanıyor. Profil, kayıtlı dinleme yanıtları ve deneysel ses aralığı testinden besleniyor. Fiziksel cihazda sesli duyuru kontrolü açık.
+
+**2026-12-06 — S8–S9 gerçek oynatıcı sinyali:** Özel test,
+`play()` dönüşünü tek başına yeterli saymaz; oynatıcı “tamamlandı”
+durumunu da bildirmelidir. Fiziksel doğrulama açık.
 
 **2026-12-06 — 1.0.55 (55) TestFlight'ta:** Profil toparlama, Halka/Hikâye
 ses kasları ve aralık kartları; 1.0.54'teki sınav içinde prova paketi bu

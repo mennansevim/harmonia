@@ -175,17 +175,32 @@ Kullanıcı "Faz 1-2-3'ü yap sırayla" dedi; 10. maddedeki öneriler onaylanmı
 - Ezgi diktesinde "önce söyle" uyarısı var; yalnız metin, kayıt yok.
 - 8. seviyeden itibaren cevap derece numarasıyla (1–7) da verilebilir. Saklanan cevap aynıdır, puanlama değişmedi.
 
+**2026-12-10 ek:** 5/8, 7/8 ve 9/8 program alıştırmalarında, örnekten
+önce bir ölçülük gruplu hazırlık tıkları var. Seviye kontrolü ve
+puanlama değişmedi. Cihazda dinleme ve eğitimci onayı açık.
+
+**2026-12-10 ek:** Sınav hedefinde ve 8 dakika veya daha uzun
+başlangıç/kulak günlerinde isteğe bağlı Söyle kartı eklenir. Canlı ses
+ve kayıtlı aralık gerektirir. Otomatik akış bu kartı açmaz; Faz 3 kapalıdır.
+
+**2026-12-11 ek:** 10. seviyede Sol/Fa majör, sonraki dikte
+seviyelerinde (14 ve 17) bunlara ek doğal La minör var. Her tur tek tonda;
+ilgili siyah tuşlar açık, sonuç tonu saklanır ve içerik `draft-2`'dir.
+Cihazda dinleme ve eğitimci onayı bekliyor.
+
+**2026-12-11 ek:** Ölçü tanıma (6), isteğe bağlı 2/4–3/4 dinleme
+turu olarak eklendi. Değişen ölçü (14) ayrı bir isteğe bağlı 2/4 → 3/4
+ritim taklididir; o alıştırma ölçüyü tanımayı puanlamaz. Eğitimci ve cihaz
+kabulü açık.
+
+**2026-12-11 ek:** 15–17 karma usta turları 12/14/16 vuruş,
+noktasız ve tek tamamlanan dinlemeli olarak kodlandı. Serbest pratik
+merdiveni ve mevcut seviye kayıtları değişmedi. Cihaz/eğitimci kabulü açık.
+
 **Yapılmadı, ertelendi:**
 
-- **Dikte transpozesi** (10+ Sol/Fa majör, 13+ la minör): Klavye siyah tuşları açmalı, sonuç tonu kaydetmeli ve yeni içerik sürümü gerekir. Ayrı iş.
 - **Ritim:**
-  - Aksak için gruplama sayımı (count-in) yok; ölçüyü yalnız vuruşların gruplaması taşır.
-  - Ölçü türünü tanıma (6) ve değişen ölçü (14) yapılmadı.
   - 10/8 eklenmedi.
-  - Usta turlar karışık kavramlara çevrilmedi.
-- **5. madde:**
-  - Sınav hedefinde ders yanında isteğe bağlı Söyle adımı yok.
-  - Başlangıç ve kulak hedeflerinde 8 dakikalık günlerde Söyle adımı yok.
 
 **Faz 3, kapalı:**
 

@@ -1,5 +1,328 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-15 — REVIEW-01 öğretmen inceleme panosu (Flutter web)
+
+- `web/` platformu eklendi (yalnız `web/`; `flutter create` kilit dosyasını
+  yükseltmişti, geri alındı). Yeni doğrudan bağımlılıklar kilitteki sürümle:
+  `shared_preferences` 2.5.6, `web` 1.1.1 (geçişliydi).
+- `lib/teacher_review/`: katalog uygulamanın kendi verisinden türetilir
+  (`learningPackages`, `consolidationOf`, `trainerPaths`, `echoLevels`,
+  `rhythmLadderPatterns`, `clapLadder`, `phraseLessons`); 355 satır, her
+  kontrolün bölümleri ayrı açılır. Kayıtlı akor, koro modu, düello/günlük
+  meydan okuma, tekrar kartları ve tanıtım akışı gerekçesiyle listelenip
+  dışarıda bırakıldı. Ekranlar sağdaki 390×844 çerçevede, uygulamanın tek
+  `Navigator`'ında açılır; seviye kilidi uygulanmaz. İlerleme ve sonuçlar
+  bellekte (yenileyince sıfır); kayıt/yükleme yok.
+- Öğretmen önerisi (`ReviewNotes`): adım kimliğine bağlı durum (Bakılmadı/
+  Uygun/Değişmeli/Çıkarılmalı) + not + sıra; müfredatı değiştirmez. Taşınan
+  adım en uzun sıralı alt dizi dışı olarak işaretlenir. localStorage'da
+  saklanır; Markdown rapor ve JSON yedek indirilir, yedek içe alınır.
+- Web ses yolu (mobil yollar aynı): `JustAudioClipPlayer`, `UiSounds`,
+  `JustAudioTapSound`, `PluginAudioLabBackend` web'de dosya yerine `data:`
+  URI çalar; arka uç web'de her zaman PCM akışıyla kaydeder, WAV'ı bellekte
+  tutar, `AudioSession` atlanır (record_web PCM'i 48 kHz'e dönüştürür).
+  `platformRecordingPitchWorker()` web'de aynı `RecordingPitchAnalyzer`'ı
+  ana iş parçacığında açıkça çalıştırır (isolate yok); sessiz geri düşüş değil.
+- Doğrulama: tarayıcıda oynatma (`data:audio/wav`, 1,7 sn, hatasız);
+  panel mikrofonu engellediği için `getUserMedia` sentetik tonla değiştirildi:
+  mikrofon kontrolü uçtan uca, "Söyle: tek sesi tut" Do4 için "0 sent".
+  Not/durum/sıra yenilemede korundu, rapor indirildi. 19 hedefli test (her
+  satır ve kontrol bölümü ekranı hatasız kurulur, kimlik tekliği, sıra/not
+  gidiş-dönüş). Gerçek insan sesi, tarayıcı gecikmesinin ritim ölçümüne
+  etkisi, Safari/Firefox ve öğretmen kullanımı doğrulanmadı; tolerans
+  değiştirilmedi. Mikrofon için localhost ya da HTTPS gerekir; barındırma yok.
+
+## 2026-12-15 — Yerel C4 referansında doğal oynatma bitişi
+
+- Laboratuvar bağdaştırıcısı C4 referansını, oynatıcının doğal bitiş
+  durumuyla tamamlar. Durma veya duraklama normal tamamlanma yerine
+  geçmez; tek ses oturumunda mikrofon ve analiz açılmaz. Tamamlanmış
+  kaydın tekrar dinleme davranışı değiştirilmedi.
+- 57 hedefli test, Dart biçimi ve statik analiz geçti. Fiziksel
+  iOS ve Android cihazlarda ses ve kesinti doğrulaması açık.
+
+## 2026-12-15 — Kısa ezgi referansında doğal oynatma bitişi
+
+- Mobil ezgi oynatıcısı, durma veya duraklamayı referansın sonu
+  saymayan bitiş kontrolünü kullanır. Tamamlanmayan referans dinleme
+  sayısını artırmaz; cevap kaydı ve analiz başlamaz.
+- 39 hedefli test, Dart biçimi ve statik analiz geçti. Fiziksel cihazda
+  duyulabilirlik ve kesintiden sonra yeniden deneme doğrulanmadı.
+
+## 2026-12-15 — Tek ses referansında zaman aşımı
+
+- Oynatma tutamacı döndükten sonra 15 sn içinde bitiş bildirilmezse
+  oynatma durdurulur ve puansız yeniden deneme sunulur. Mikrofon ve
+  analiz açılmaz. Eski bitiş yeni denemeyi ilerletmez.
+- 53 hedefli test, Dart biçim kontrolü ve statik analiz geçti.
+  Fiziksel bitiş ve kesinti doğrulaması açık.
+
+## 2026-12-15 — Tek ses kalibrasyonunda ses yolu bildirimi
+
+- Yol değişikliği bildirimi boşta da eski kalibrasyonu temizler.
+  Sonraki denemede eski imza geri gelse bile referans ve cevap kaydı
+  açılmaz. Aktif cevap kesilirse kalibrasyon da geçersiz olur.
+- Sahte cihazla bu iki durum doğrulandı; 50 hedefli test, Dart biçimi
+  ve statik analiz geçti. Fiziksel bildirim teslimi açık.
+
+## 2026-12-14 — Yerel ses laboratuvarında dinleme zaman aşımı
+
+- Referans ve kendi kaydını dinlemede oynatma tutamacı döndükten sonra
+  15 sn içinde bitiş gelmezse oynatıcı durdurulur. Klip silinmez;
+  yeniden oynatma sunulur. Zaman aşımına uğrayan denemenin geç yanıtı
+  yeni denemeye yazılmaz.
+- 60 hedefli test, Dart biçim kontrolü ve statik analiz geçti.
+  Fiziksel cihazda duyulabilirlik ve kesinti doğrulaması açık.
+
+## 2026-12-14 — Yerel ses laboratuvarında ses yolu bildirimi
+
+- Yol değişikliği bildirimi, yol imzası eski değerine dönse bile ortam
+  kalibrasyonunu temizler; yeni analiz eski ölçümle SNR hesaplamaz.
+- Aktif işlem için mevcut iptal davranışı sürer; tamamlanmış yerel
+  kayıt silinmez. Cihazın bildirimi teslim etmesi henüz doğrulanmadı.
+- 58 hedefli test, Dart biçim kontrolü ve statik analiz geçti.
+
+## 2026-12-14 — Yerel ses laboratuvarında kayıt sonu ses yolu
+
+- Kayıt ve ortam ölçümü kapanırken ses yolu yeniden okunur.
+  Başlangıçla uyuşmazsa klip saklanmaz, kalibrasyon geçersiz
+  sayılır ve yeniden deneme mesajı gösterilir.
+- Sahte cihazla bildirimsiz çıkış değişimi ve kapanışta yol bilgisinin
+  kaybolması test edildi. Aynı imza kesintisiz kayıt veya cihaz kanıtı değildir.
+- 56 hedefli test, Dart biçim kontrolü ve statik analiz geçti.
+
+## 2026-12-14 — Tek ses oturumunda kapanış ses yolu kontrolü
+
+- Tek ses kalibrasyonu ve cevabı kapanırken ses yolu tekrar okunur.
+  Bildirimsiz uyuşmazlıkta kayıt silinir; kalibrasyon sıfırlanır ve
+  puansız kesinti sonucu döner. Analiz işleyicisine örnek geçmez.
+- Sahte cihazda farklı yol ve bitişte kaybolan yol bilgisi doğrulandı.
+  Aynı imza kesintisiz fiziksel kayıt veya doğrulanmış ses yolu değildir.
+- 52 hedefli test, Dart biçimi, statik analiz ve Git boşluk kontrolü geçti.
+
+## 2026-12-14 — Akor kaydında kapanış ses yolu kontrolü
+
+- Kalibrasyon ve sırayla söyleme kaydı kapanırken ses yolu imzası
+  yeniden okunur. Başlangıçtan farklıysa, kesinti bildirimi gelmemiş
+  olsa bile dosya silinir; analiz için PCM kopyası oluşturulmaz.
+- Sahte cihazda bildirimsiz değişim, dosya silme ve önceden geçerli
+  kalibrasyonun iptali doğrulandı. 49 hedefli test, biçim ve statik
+  analiz geçti. Eşleşme fiziksel yol veya kesintisiz kayıt kanıtı değildir.
+
+## 2026-12-13 — Akor referans bitişi ve yeniden dinleme
+
+- Mobil akor tanısı oynatıcısı doğal bitiş sinyali ister. Oynatma
+  tutamacından 15 saniye içinde bitiş gelmezse durdurulur; hak
+  tüketilmez, yanıt açılmaz. Eski bitiş yeni denemeye aktarılamaz.
+- Sentetik/sahte oynatıcıyla süre sınırı ve geç bitiş denetlendi.
+  Gerçek 2/3/4 sesli kayıtlar, haklar, cihaz ve eğitimci kabulü açık.
+- 50 hedefli test, Dart biçimi ve statik analiz geçti.
+
+## 2026-12-13 — Dinle–seçte doğal oynatma bitişi
+
+- Program ve karma dinleme turlarının yerel oynatıcısı doğal bitiş
+  sinyali ister. Dinleme sayısı ancak kabul edilen bitişte artar;
+  yükleme hatası, durdurma ve yarım tekrar sayılmaz.
+- Sahte oynatıcıyla ilk hata, geçerli yeniden deneme ve yarım tekrar
+  doğrulandı. Önceki geçerli dinleme korunur. Cihazda duyulabilirlik
+  ve ses oturumu kesintileri doğrulanmadı.
+- 114 hedefli test, Dart biçimi ve statik analiz geçti.
+
+## 2026-12-13 — Dinle–seç oynatıcısının sahipliği
+
+- Program ve karma dinle–seç turları kendileri için oluşturulan
+  oynatıcıyı çıkışta kapatır. Ödünç oynatıcı ve arka plan geçişi
+  kapatma yerine durdurma sözleşmesini korur.
+- Ölçü tanıma sorusu oynarken çıkış, geç tamamlanma ve boş geçmiş
+  sahte oynatıcı ile kontrol edildi. Cihazda geçici WAV temizliği açık.
+- 106 hedefli test, Dart biçimi ve statik analiz geçti.
+
+## 2026-12-12 — Dinle–seç turunda kesilen referans
+
+- Programın dinle–seç ekranı, uygulama etkinliği kaybolunca referansı
+  ve puansız örneği durdurur. Kesilen referans sayılmaz ve geç bitiş
+  yeni soruyu ya da cevabı açmaz; dönüşte kendiliğinden çalmaz.
+- Önceden bitmiş dinlemeler ve verilmiş cevaplar korunur. Sahte
+  oynatıcıyla geç olay ve yeniden çalma doğrulandı; cihaz kabulü açık.
+- 104 hedefli test, biçim ve statik analiz geçti.
+
+## 2026-12-12 — Program diktesinde oynatıcı sahipliği
+
+- Program için oluşturulan ezgi ve ritim diktesi oynatıcıları sayfa
+  çıkışında kapatılır. Alttaki adaptör kendi geçici WAV ve dizinini
+  siler. Arka plana geçiş ve dışarıdan ödünç alınan oynatıcı yalnız durur.
+- Sahte oynatıcıyla etkin dinleme sırasında çıkış, geç tamamlanmanın
+  atılması ve yarım turun geçmişe yazılmaması denetlendi.
+  280 hedefli test, Dart biçimi ve statik analiz geçti.
+  İşletim sistemi dosya temizliği cihazda doğrulanmadı.
+
+## 2026-12-12 — Ezgi ve ritim diktesinde arka plan kesintisi
+
+- İki program diktesi ortak bir oynatma yaşam döngüsü kullanır.
+  Etkinlik kaybında ses durdurulur; eski tamamlanma olayı cevapları
+  açmaz ve dinleme sayılmaz. Kullanıcı döndüğünde yeniden başlatabilir.
+- Sahte oynatıcıyla geç tamamlanmanın yeni oynatmaya karışmadığı
+  doğrulandı. 261 hedefli test, Dart biçimi ve statik analiz geçti.
+  Bu testler işletim sistemi ses davranışını doğrulamaz.
+
+## 2026-12-12 — Referans oynatma ve temizlik sırası
+
+- Yerel oynatıcı WAV yazma ve yüklemeyi durdurma/kapanış ile aynı
+  sırada işletiyor. Geçersizleşen istek her beklemeden sonra yeniden
+  kontrol edilir; eski yükleme tamamlanınca ses başlamaz. Doğal bitiş
+  gereken akışlarda eski isteğin sonucu da geçersizdir.
+- Geciktirilmiş sahte işlemlerle durdurma, kapatma, değiştirme ve
+  yeniden deneme doğrulandı. Fiziksel oynatma ve ses kesintisi kabulü açık.
+- 51 hedefli test, Dart biçimi, statik analiz ve Git boşluk kontrolü geçti.
+
+## 2026-12-11 — Karma usta ritimleri
+
+- Seviye 15–17, mevcut adım ve kontrol kimliklerini koruyarak yeni
+  12/14/16 vuruşluk taslak ritim kimliklerine bağlandı. Eski serbest
+  pratik merdiveni ve puan ölçütü değişmedi.
+- Yeni desenler noktasız ve tek dinlemeli. Doğal oynatma bitişi istenir;
+  oynatma hatası dinleme hakkını geri verir. Eğitimci ve cihaz kabulü açık.
+- 121 hedefli test, Dart biçimi ve statik analiz geçti.
+
+## 2026-12-11 — Seviye 6 ölçü tanıma
+
+- İsteğe bağlı 2/4–3/4 dinleme turu, eşit toplam vuruş sayısı ve
+  eşleştirilmiş dört tempoda sekiz sentetik örnek kullanır. Doğru cevap
+  tekrar eden tiz ölçü başından anlaşılır, uzunluktan veya tempodan değil.
+- İki öğretici örnek tur dışında kalır. Alıştırma ses kaydı veya dokunuş
+  gecikmesi ölçmez; taslak ölçüt 7/8. Seviye kontrolü ve gereklilikler
+  değişmedi. Cihaz ve eğitimci kabulü açık.
+- 100 hedefli test, Dart biçimi ve statik analiz geçti.
+
+## 2026-12-11 — Seviye 14 değişen ölçü alıştırması
+
+- Yeni taslak kimlikle 2/4 → 3/4 → 2/4 → 3/4, on vuruşluk
+  isteğe bağlı pratik eklendi. Yerel sentetik ses yalnız ölçü başlarında
+  tizleşir, referans dokunuş zamanları değişmez.
+- Vurgu, ölçü tanıma veya eğitimci kabulü ölçülmez; seviye kontrolüne
+  yeni gereklilik eklenmedi.
+- 119 hedefli test, Dart biçimi, statik analiz ve Git boşluk kontrolü
+  geçti. Fiziksel duyulabilirlik ve eğitimci incelemesi açık.
+
+## 2026-12-11 — Program ezgi diktesinde ton çeşitliliği
+
+- Seviye 10 Sol/Fa majör; 14 ve 17 Sol/Fa majör veya doğal La minör
+  kullanır. Ton tur boyunca sabittir; tonik ilk nota olarak verilir.
+  Tuş ve derece eşleşmeleri, dinleme ve geri bildirim aynı tona bağlıdır.
+- Etkilenen üç egzersiz `draft-2` oldu. Sonuç hedefinde `G`, `F`
+  veya `Am` saklanır; eski Do majör içerik ve geçme eşiği değişmedi.
+- Fa majörde gerçek widget dokunuşu ile Si bemol ve derece cevapları,
+  ton kaydı ve deterministik kapsam doğrulandı. 295 hedefli test,
+  Dart biçimi ve statik analiz geçti. Eğitimci ve cihaz kabulü açık.
+
+## 2026-12-10 — Bugün planına isteğe bağlı Söyle kartı
+
+- Sınav ile 8 dakika veya daha uzun başlangıç/kulak günlerine, mevcut
+  seviyenin puansız Söyle kartı eklendi. Canlı ses ve kayıtlı ses aralığı
+  gerekir; aralık yoksa bu kart görünmez ve otomatik ölçüm başlamaz.
+- Otomatik rota kartı atlar; kullanıcı kartı kendisi açabilir. Haftalık
+  plan adımı koşullu gösterir. 66 hedefli test geçti; cihaz/mikrofon
+  ve eğitimci kabulü açık.
+
+## 2026-12-10 — Aksak alıştırmalarında gruplu hazırlık sayımı
+
+- Program pratiğinde 5/8 (2+3), 7/8 (2+2+3) ve 9/8 (2+2+2+3)
+  örneklerinin önüne bir ölçü sentetik grup tıkları eklendi. 7/8
+  örneğinin sonraki 3+2+2 ölçüsü değişmedi.
+- Seviye kontrolü, kalıcılık kontrolü ve yönlendirilmiş kısa tekrar
+  önceki sesi kullanır. Hazırlık tıkları cevap veya puanlamaya girmez.
+- PCM karşılaştırması ve sahte oynatıcı dahil 29 hedefli test, Dart
+  biçimi ve statik analiz geçti. Cihaz ve eğitimci doğrulaması yapılmadı.
+
+## 2026-12-10 — Program ritim diktesinde oynatma tamamlanması
+
+- Çizim seçme ve ölçü kurma modları, cevapları açmadan önce sayım
+  ve ölçünün tamamını çalan oynatıcıdan doğal bitiş sinyali ister.
+- Başarısız oynatma sayılmaz ve yeniden denenebilir. Çalma sürerken
+  ikinci dinleme, cevap girişi ve sonraki soruya geçiş kapalıdır.
+- Sahte oynatıcıyla iki cevap modu doğrulandı. 259 hedefli test, Dart
+  biçimi ve statik analiz geçti. Ritim içeriği, puanlama
+  ve eğitimci onayı değişmedi; cihazda duyulabilirlik doğrulanmadı.
+
+## 2026-12-09 — Program ezgi diktesinde oynatma tamamlanması
+
+- Nota ve derece cevapları ilk tamamlanan çalmaya kadar kapalıdır.
+  Çalma sürerken ikinci dinleme ve cevap girişi engellenir; oynatıcı
+  hata verirse dinleme hakkı düşmez ve yeniden denenebilir.
+- Sahte oynatıcıda bekleme, hata ve başarılı yeniden deneme doğrulandı.
+  257 hedefli test, Dart biçimi ve statik analiz geçti. Ölçüt, puan,
+  ezgiler ve kayıt sözleşmesi değişmedi. Bu test fiziksel
+  cihazda duyulabilirliği veya eğitimci kabulünü doğrulamaz.
+
+## 2026-12-09 · 1.0.58 (58) TestFlight'a yüklendi
+
+- Kullanıcı "mevcut için ipa oluştur" dedi. `pubspec.yaml` 1.0.57+57 →
+  1.0.58+58 (commit'siz; 1.0.57 IPA'sı yüklenmemişti, numara yine de
+  atlandı). İçerik: commit'lenmemiş çalışma ağacının tamamı (HOME-DECK-01
+  Bugün destesi ve XP merdiveni, Codex'in eklediği `assets/today/` kart
+  görselleri, koro ve ses eğitimi değişiklikleri). Tam kapı aynı gün,
+  görseller gelmeden önce geçti (3020); görsellerden sonra Bugün testleri
+  (168) geçti.
+- `flutter build ipa --release`; dart define'lar (RESONIA_CHANNEL=beta,
+  Supabase URL ve publishable key) 1.0.57 arşivinden geçici JSON'a alındı,
+  sonra silindi. ExportOptions 1.0.57'ninki. `verify_ios_ipa.py` geçti
+  (Apple Distribution L3Z9U2B39K, yetkiler, 25 gizlilik manifesti), sürüm
+  1.0.58 / 58. `Vocalart.ipa` 51530005 bayt, SHA-256
+  `bab754b4bba9fa2984b27b76938cbb51186381ac5e01de5d58be1acd627dfd14`;
+  kopyası `build/ios/ipa-1.0.58+58/`.
+- Kullanıcı "Evet, yükle" dedi: `xcodebuild -exportArchive
+  -allowProvisioningUpdates` (`destination=upload`) 21:42'de "Upload
+  succeeded"; App Store Connect'te işleniyor.
+- Açık: `assets/today/` görsellerinin kaynağı/lisansı doğrulanmadı;
+  cihaz denemesi yapılmadı.
+
+## 2026-12-09 — Bugün kartlarının görselleri
+
+- `assets/today/` altında dört şeffaf WebP var (toplam 252 KiB). ImageGen
+  için ortak brief, mobil kartta yumuşak ışıklı 3B obje ve şeffaf zemindi.
+  Ders için piyano ve nota, Nefes için turkuaz hava şeridi, Isınma için
+  sıcak tonlu ses çubukları, Ses aralığı testi için mavi mikrofon üretildi.
+- Çizimler kartın etiket ve başlık arasındaki boşluğunu kullanıyor. Açık
+  kartın maskotu ayara bağlı. Büyük yazıda dekoratif görseller gizleniyor.
+  Mikrofon görseli aralık ve söyleme adımlarında gösteriliyor.
+- Görsel kontrol, açık ve koyu 390 dp ile dar 320 dp Flutter önizlemelerinde
+  yapıldı. 320 dp'de 2× yazı ve maskotu kapalı görünüm de kontrol edildi.
+  Fiziksel cihaz kontrolü yapılmadı.
+- `dart tool/quality_check.dart` geçti (784 dosya formatı, temiz analiz,
+  3020 başarılı test, 10 atlanan test).
+
+## 2026-12-09 — HOME-DECK-01 Bugün ekranı: yatay deste ve XP merdiveni
+
+- Kaynak: kullanıcı Bugün ekranını kalabalık buldu; tasarım tuvalinde
+  (claude.ai artifact, 5 yön → C kart destesi → C1 yatay deste → 6 XP
+  seçeneği) "C1 · Son hali"ni seçti: üstte halkalı profil, altta merdiven.
+- `home_shell.dart`: `_TodayGreeting`, `_TodayHeadline`, `_TodayHero`,
+  `_LevelStrip`, `_StepTiles`/`_StepTile`, `_SmallTile` yerine
+  `_TodayHeader` (plan, `_StreakPill`, `_GoalRingProfile`), `_TodayDeck`
+  (tüm kartlar kurulur, `_DeckPhysics` kart kart oturtur, `route_<id>`
+  anahtarları korunur), `_StepCard`/`_DoneCard`/`_DeckStart` ve
+  `_XpLadder`/`_LadderTrack` geldi. `todayPlanLabel` yerine
+  `todaySummaryLine` ("3 adım, yaklaşık 10 dk"). Kartlar adımın açıklamasını
+  (taslak/puansız/isteğe bağlı) her zaman gösterir. Büyük yazıda kartlar
+  sabit yükseklik yerine içerikle büyür.
+- XP merdiveni `store.xp` ve `practiceLevels` eşiklerini okur; ses
+  ölçümü değildir, tıklayınca Gelişim sekmesi. Halka `todayXp/dailyXpGoal`.
+- Testler yeni yapıya göre güncellendi (özet metni, seviye şeridi yerine
+  merdiven, görünüm düğmesi Ayarlar'dan, adım sayacı nokta anlamı).
+- Görsel kontrol: `mobile_hierarchy_test` çekim modunda 390×844 ve
+  320×640, yazı 1.0/2.0; taşma yok. Gerçek cihaz kontrolü yapılmadı.
+- `dart tool/quality_check.dart`: format, analyze ve 3020 test geçti
+  (10 atlanan). Cihaz, ses, eğitimci ve yayın kapıları ayrı ve açık.
+
+## 2026-12-09 — SESSION-01 işleyici sonucu doğrulaması
+
+- Tek ses oturumu, PCM ile kaynak, örnekleme hızı veya örnek sayısı
+  uyuşmayan işleyici sonucunu reddeder. Kalite raporu korunur; tanı ve
+  sapma gösterilmez, yeniden deneme mümkündür.
+- Üç uyuşmazlık ve her birinden sonra başarılı yeniden deneme, sahte
+  kayıt ve sentetik örneklerle doğrulandı. 58 hedefli test, Dart biçimi
+  ve statik analiz geçti. Puanlama, cihaz ve benchmark kapıları değişmedi.
+
 ## 2026-12-09 — Ses eğitimi revizyonu Faz 1–2
 
 - **Söyle hattı:**
@@ -79,6 +402,282 @@
   turu onarıldı (Bugün'de mod düğmesi yok; şef modu ana sekmeden
   değiştiriyor) ve sekmenin görüntüsünü alıyor. `quality_check`: biçim,
   analiz ve 2983 test geçti. Cihaz, mikrofon ve eğitimci kabulü yapılmadı.
+
+## 2026-12-08 — AUD-DEV-04 işleyici sonucunda kaynak kontrolü
+
+- Yerel laboratuvar tanı sonucunu ancak kaynağı, örnekleme hızı ve
+  örnek sayısı işleyiciye verilen PCM ile eşleşirse gösterir. Uyuşmazlık
+  kaydı silmez, puan üretmez ve yeniden analize engel olmaz.
+- Sahte işleyiciyle üç ayrı uyuşmazlık ve başarılı yeniden deneme
+  doğrulandı. 54 hedefli test, Dart biçimi ve statik analiz geçti.
+  Gerçek mikrofon, cihaz kalibrasyonu ve insan kayıt benchmark'ı açık.
+
+## 2026-12-08 — Isınma atlandığında günlük rotaya devam
+
+- Sonuç ekranındaki “Bitir”, günlük rota içindeyken ilerleme sinyali
+  verir. Tamamlanma sinyali bundan ayrı kalır; atlanan ısınma adımı
+  işaretlemez ve XP üretmez. Bağımsız egzersizde “Bitir” ekranı kapatır.
+- Gerçek günlük rota bileşenleriyle widget regresyonu ve toplam 44
+  hedefli test geçti; Dart biçimi ve statik analiz temiz. Bu doğrulama
+  fiziksel cihaz, duyulabilirlik veya EDU-01 kabulü değildir.
+
+## 2026-12-08 — Isınma rehberinde ses oturumu kesintisi
+
+- Mobil ses oturumu kesinti başlangıcı, kulaklık çıkarma ve cihaz
+  değişimi sinyalleri etkin rehberi durdurur. Kesilen oynatma
+  günlük adıma yazılmaz; yeni oynatma kullanıcı dokunuşu ister.
+- Sahte oynatıcı ile kesilme, yeniden başlatmama, doğal bitişten sonra
+  adımı bir kez sayma ve dinleyici temizliği doğrulandı. 36 hedefli
+  test, Dart biçim ve statik analiz kontrolleri geçti. Fiziksel cihaz
+  doğrulaması ve eğitimci onayı yapılmadı.
+
+## 2026-12-07 — Taslak ısınma sonuç metni
+
+- Sonuç bitmiş rehber kalıp sayısını gösterir; tüm kalıplar atlanırsa
+  veya hiçbir ses sona ulaşmazsa günlük adımın sayılmadığı açıklanır.
+- Mikrofon kapalıyken sesin ısındığı veya kişinin hazır olduğu iddiası
+  kaldırıldı. Eğitimci onayı, cihazda duyulabilirlik ve günlük kural değişmedi.
+- 36 hedefli test, Dart formatı, değişen dosyaların statik analizi ve
+  Git boşluk kontrolü geçti.
+
+## 2026-12-07 — İsteğe bağlı ısınma oynatma kanıtı
+
+- Nota animasyonu artık günlük ısınmayı tamamlamaz; doğal oynatma sonu
+  gerekir. Kesilen, başarısız veya sessiz oynatma yeni tamamlanma yazmaz.
+- Arka plana/etkin olmayan duruma geçişte ses durur. Mikrofon, ölçüm,
+  skor ve eğitimci onayı değişmedi; doğrulama taklit oynatıcıyla yapıldı.
+- 31 hedefli test, Dart formatı, değişen dosyaların statik analizi ve
+  Git boşluk kontrolü geçti.
+
+## 2026-12-07 · 1.0.57 (57) IPA oluşturuldu
+
+- Kullanıcı "hazır mı, ipa oluştur" dedi. `pubspec.yaml` 1.0.56+56 →
+  1.0.57+57 (commit'siz). İçerik: commit'lenmemiş çalışma ağacının tamamı
+  (dogfood düzeltmeleri, isteğe bağlı taslak ısınma, soru ekranı
+  yerleşimi, Bugün seviye şeridi, Maestro Şapka, S8–S9 debug araçları).
+  Tam kapı aynı gün geçti (2978 geçti, 10 atlandı).
+- `flutter build ipa --release`; dart define'lar (beta, Supabase URL ve
+  publishable key) 1.0.56 ikilisinden geçici bir JSON'a alındı, sonra
+  silindi. `build/ios/archive/Runner.xcarchive` 1.0.57 (57) oluştu,
+  `codesign --verify --deep --strict` geçti.
+- Dışa aktarma iki kez de "No Accounts" ve "No signing certificate 'iOS
+  Distribution'" hatasıyla durdu (`-allowProvisioningUpdates` ile de).
+  Makinede yalnız Apple Development kimliği var; Xcode'da oturum açık
+  hesap yok.
+- Kullanıcı "tekrar dene" dedi (15:41). Aynı arşiv yeniden derlenmeden
+  `xcodebuild -exportArchive -allowProvisioningUpdates` ile dışa aktarıldı:
+  "EXPORT SUCCEEDED", bulut imzası Apple Distribution: L3Z9U2B39K.
+  `verify_ios_ipa.py` geçti (imza, yetkiler, 25 gizlilik manifesti),
+  sürüm 1.0.57 / 57. `Vocalart.ipa` 51194799 bayt, SHA-256
+  `b5f84fe58c20d3f6b7dd8376a755536a59dcdab8ba9e2d5d9650bd6284dae18f`;
+  kopyası `build/ios/ipa-1.0.57+57/`. Yükleme ve cihaz denemesi yapılmadı.
+
+## 2026-12-07 — Taslak ses ısınması rotada (isteğe bağlı), hedef kartı rolü
+
+- Kullanıcı kararı (2026-12-07, "şimdi ekleyelim"): "Sesimi hazırlamak"
+  rotasına 3 dk'dan uzun günlerde nefesten hemen sonra taslak ses ısınması
+  (`WarmUpScreen`, EDU-01 onayı bekliyor) eklendi. Adım isteğe bağlı
+  (`TodayStep.optional`): plan onsuz tamamlanır, ana düğme onu atlar
+  (`nextRequiredStep`), "0/3" sayacına ve noktalara girmez. Başlık "Bugün 3
+  adım · 1 isteğe bağlı". Rota yürüyüşü yine de adımı sırasında açar;
+  şeritteki "Atla" ile geçilebilir. Kartta, plan özetinde ve 7 günlük
+  planda "İsteğe bağlı · taslak, eğitimci onayı bekliyor" yazıyor.
+- ✓ yalnızca en az bir kalıp sonuna kadar çalınıp bitiş sayfasına
+  ulaşılınca konuyor (`warmUpDay`, `markWarmUpDone`). Hepsi atlanırsa ✓
+  konmuyor. Ölçüm, puan, XP ve ustalık yok; mikrofon kapalı. Koro hedefine
+  eklenmedi.
+- Hedef `pendingContent` metni güncellendi: "Rotadaki ses ısınması taslak:
+  eğitimci onayı bekliyor. İsteğe bağlı; plan onsuz da tamamlanır."
+- Hedef ve koro kartları `checked` yerine `button` + `selected` kullanıyor
+  (grup değil, çoklu seçim). Flutter iOS'ta `checked` düğümü switch olarak
+  bildiriliyordu.
+- VoiceOver kontrol listesi: `docs/qa/voiceover-dogfood-2026-12-07.md`.
+  Gerçek cihaz denemesi henüz yapılmadı.
+
+## 2026-12-07 — Dogfood (1.0.52) bulgularının düzeltmesi
+
+Kaynak: `vocalart-fresh` simülatör incelemesi (5 bulgu). Claude Code
+başladı, limit dolunca Copilot devam etti.
+
+- **Nefes "Erken bitir":** süre artık toplam süreye atlamıyor. Ayrı
+  `_endedEarly` bayrağı var: saat çalışılan süreyi, halka/döngü gerçek
+  sayıyı gösteriyor, başlık "Erken bitirildi". Kullanıcı kararı
+  (2026-12-07): erken bitirilen nefes bugünün adımı **sayılmaz**
+  (`markBreathDone` yok). Cümle dersinde de adım yapılmadı kalır; rota
+  "devam" düğmesiyle sıradaki adıma geçer.
+- **Gelişim/Kulak satırı:** paket dersleri bilerek kulak ölçümüne
+  yazılmıyor (`_creditPackageRound`); bu değişmedi. Ders cevabı varken
+  satır "Ders soruların haftaya sayıldı · kulak ölçümü dinleme
+  alıştırmalarından gelir", etiket "ÖLÇÜM YOK"; yüzde üretilmez. "Bu hafta"
+  kutusu önceden tüm zamanların toplamını gösteriyordu; artık son 7 gün
+  (`questionsInLastDays`, `activeDaysInLast`).
+- **Erişilebilirlik ağacı:** hedef ve koro kartları `enabled` (iOS
+  "switch, disabled" okumuyor); seviye kartları seçilebilir düğme.
+  Egzersizler'deki 17 seviyeli tek etiket kaldırıldı: "Seviyeler"
+  ayarlanabilir kontrol (yukarı/aşağı kaydırınca "Seviye N/17: durum"),
+  gösterilen kart kendi düğmesi.
+- **Dokunma eylemi olmayan düğmeler:** `Semantics(button: true,
+  excludeSemantics: true)` içteki `InkWell` dokunmasını da düşürüyordu;
+  VoiceOver çift dokunması hiçbir şey yapmıyordu. Ana sayfa kısayolları,
+  alt sekmeler, "Hemen çalış", mod çubuğu, rota adımları, seçim çipleri,
+  quiz seçenekleri, rozetler, radar kartları vb. ~30 yerde dış düğüme
+  `onTap` eklendi. Yeni denetim kuralı `ActionableButtonGuideline`
+  (`test/support/actionable_buttons.dart`) etkin her düğmede dokunma
+  eylemi ister. "Hızlı pratik" etiketi artık iki kez okunmuyor.
+- Eylem görünür olunca Android 48 dp denetimi iki 44 pt hedefi yakaladı:
+  mod çubuğu segmenti 48'e çıktı; "Plan ve çalışma düzeni" yuvarlak
+  düğmesi 44 pt daire olarak kaldı, çevresinde 48 pt dokunma alanı var.
+- **"Sesimi hazırlamak" kapsamı:** hedef seçilince kartın içinde
+  "Eğitimci onaylı ses ısınma rutinleri henüz hazır değil" notu görünüyor
+  (önceden yalnız plan ve ana sayfada). Taslak ısınma rotaya eklenmedi:
+  EDU-01 onayı yok, kullanıcı kararı bekliyor. Ses adımının sonrası
+  incelendi: aralık sonucu ölçüleni ve "ses tipi kararı değildir"
+  notunu, rota şeridi "Sırada: …"/"Bitir"i zaten gösteriyor; değişiklik
+  yapılmadı.
+- Test dosyalarındaki eski semantics API'leri (`hasFlag`,
+  `pipelineOwner`) `flagsCollection` ve düğümün `owner`'ı ile değişti.
+- Ölçüm, puan, rubrik, tolerans değişmedi. VoiceOver ve gerçek cihaz
+  denemesi yapılmadı.
+- Doğrulama: `dart tool/quality_check.dart` geçti (format, analyze temiz;
+  2976 test geçti, 10 atlandı). Erişilebilirlik denetimi 12 varyantta
+  temiz.
+- Simülatörde yeniden deneme (iPhone 17 Pro, iOS 26.5, debug derleme,
+  temiz kurulum, agent-device): hedef kartları artık "disabled" değil ve
+  seçilen "Sesimi hazırlamak" kartında not görünüyor. iOS checkbox
+  durumunu hâlâ "switch" rolüyle raporluyor; VoiceOver'ın ne okuduğu
+  cihazda bakılmalı. Erken bitirilen nefes "Erken bitirildi", 00:17 ve
+  1 döngü gösterdi; ana sayfada nefes adımı yapılmamış kaldı. Ders
+  sonrası Kulak satırı yeni metni ve "ÖLÇÜM YOK" etiketini gösterdi.
+  Egzersizler'de "Seviyeler" değeri "Seviye 1/17: Şu an"; seviye kartı
+  ayrı bir düğme. Bugün ve Egzersizler audit'inde küçük dokunma alanı
+  uyarısı yok; tek uyarı Flutter kaydırma kapsayıcısının açıklaması.
+
+## 2026-12-07 — S8–S9 yerel onay referansı okuyucusu
+
+- Salt okunur `--check-references`, teknik kontrol sonrası özel
+  beyan dosyasını sınırlı ve katı şemayla okur. Eksik, bozuk, bağlantı
+  veya eski özete bağlı beyan görevleri açmaz.
+- Çıktı belge kodlarını yazmaz. Gerçek insan onayı, yayın ayarı,
+  hak belgesi ve cihaz denemesi bu komutun kapsamında değildir.
+- 16 hedefli test, format, değişen Dart dosyalarının statik analizi ve
+  Git boşluk kontrolü geçti. Yer tutucu gerçek paket olmadığı için
+  `missingManifest` döndürdü.
+
+## 2026-12-07 — S8–S9 yayın kapısı hazırlığı
+
+- Dağıtım ve eğitimci beyanları teknik olarak doğrulanmış aynı K5
+  paketinin özetine bağlanır. Satır sırası özeti değiştirmez; paket
+  metadatası veya WAV hash'i değişirse önceki beyanlar geçersizdir.
+- K2a hazırlığı: gerekli çalışma yalnız yeni profil ve geçilmemiş
+  seviyede; eski profiller ve geçilmiş seviyelerde isteğe bağlı.
+  Beyanların doğruluğu uygulama dışında denetlenir. Ürün bağlantısı,
+  gerçek kayıt ve gerçek kabul yok.
+- 14 hedefli test, format ve değişen Dart dosyalarının statik analizi
+  geçti. Depo geneli analiz başka dosyalarda 12 bilgi düzeyi uyarı verdi;
+  o dosyalar değiştirilmedi. Yer tutucu paket özet üretmedi.
+
+## 2026-12-07 — Soru ekranlarında taşma ve zıplama denetimi
+
+- Kullanıcı ekran görüntüsü: "Yeni: Büyük ve küçük 3'lü" dersinde yanıt
+  sonrası "Sonraki" düğmesinin yarısı ekran dışındaydı. Ölçüm (320×640,
+  1.0): seçenekler yanıtla 65 px aşağı kayıyordu, düğmenin altı 917 px'teydi.
+  Kök neden: `FitOrScroll` (IntrinsicHeight) diski hiç küçültmüyor, yalnız
+  kaydırıyordu; ezgi çizgisi ve "Diske dokun" satırı yanıtla ekleniyordu.
+- Yeni `lib/trainer/ui/shrink_or_scroll.dart`: `ShrinkOrScroll` (üst ve
+  alt doğal boyda, orta kalan yeri alır ve `minMiddle`'a kadar küçülür,
+  ancak sonra kaydırır) ve `HeldRoom` (gizliyken yer tutar;
+  `Visibility.maintain`'den farklı olarak dokunulamaz, ekran okuyucuya
+  görünmez).
+- `ListenChoiceScreen` (tüm paket dinle-seç görevleri, S17 karışık dahil):
+  yalnız disk `discSize` ile küçülür; ipucu ve alt yazılar kullanıcının
+  yazı boyunda kalır (alt sınır, metnin gerçek genişlikte ölçülen
+  yüksekliğinden). Kilit ipucu ile ezgi çizgisi diskin altında aynı sabit
+  yuvayı paylaşır. "Sonraki" ve "Otomatik çal" kaydırmanın dışında sabit
+  çubukta. 720 pt'den kısa ekranda seçenek kartları daha basık (min 72 pt).
+  Kartta şekil ile yanıt simgesi aynı kutuda; ezgi şekli örnek hapları
+  büyük yazıda küçülür (önceden 7–36 px yatay taşma vardı).
+- Kullanıcı kararı (2026-12-07): örnek kartlarının yeri yalnız ilk soru
+  boyunca tutulur; 2. sorudan itibaren disk o yeri alır (geçiş anında,
+  yanıt anında değil). Önceki "tüm tur boyunca tut" kararının yerini aldı.
+- Durum satırı ("Doğrusu: …", süreli turda "Süre doldu. Doğrusu: …")
+  için yer, harf sayısına göre en uzun etiketle değil, her seçeneğin
+  satırı ölçülerek ayrılır; gizli kopyalar Scaffold altındaki yazı
+  stiliyle ölçülür (önceden bazı turlarda yanıtla bir satır, 21–42 px,
+  kayma vardı; yalnız rastgele bazı sorularda görünüyordu).
+- `ListenDisc`: alt yazı dar ekranda büyük yazıda satır kaydırır.
+- Dikte sayfaları (`dictation_pages.dart`, ezgi + ritim) ve koro diktesi
+  (`koro/dictation.dart`): birincil düğme sabit alt çubukta (yüksekliği
+  sabit); geri bildirim ve "doğrusu" satırlarının yeri baştan tutuluyor;
+  kilit simgesi kutu yüksekliğini değiştirmiyor; koro ritim kartları hep
+  1,5 kenarlıklı.
+- `QuizView`: başlık olası metinlerin en uzunu kadar yer tutar (gizli
+  kopyalar `RichText`, bulucularla çakışmaz). "Farkı dinle" kartı ayrılmış
+  yuvaya sabit; içi kayar, düğmesi dipte kalır; yuva en az 150 pt.
+  320×640 @2.0'daki 73 px (tanı) ve 44 px (evet/hayır) taşma giderildi.
+- Kodda incelenip değişmeyenler: deneme sınavı istasyon listesi, tekrar
+  kartları, ısınma, ezgi yankısı, alkış ritmi (düğmeler zaten kaydırma
+  dışında). Son ikisi mikrofonlu; çalışma anında ölçülmedi.
+- Regresyon: `test/trainer/answer_layout_test.dart` (243 test): 320×640,
+  375×667, 390×844 × yazı 1.0/1.3/2.0; dinle-seç 6 görev türü (normal ve
+  kontrol), 4 dikte sayfası, quiz tanı/süreli/evet-hayır/bul. Hata yok;
+  yanıtta disk/seçenek/klavye kaymıyor; ipucu yazısı küçülmüyor; sonraki
+  düğmesi ekranda; S17'de 2. soruya geçiş temiz. Dinle-seç turları
+  sabit tohumla (1, 2, 7) çizilir; ayrıca bir kez 12 tohumla (648 test)
+  denendi. Kaydırmasız sığma
+  (1.0): 390×844'te 4 seçeneğe kadar, 375×667'de 2 seçenek. Daha küçük
+  ekran, büyük yazı ve 6–12 seçenekli görevlerde orta kısım kayar (yedek).
+  Önceki kayıtta "takılıyor" denen `answer_layout_test` bu oturumun ilk
+  taslağıydı; düzeltildi.
+- Ölçüm, puan, rubrik, tolerans değişmedi. Yalnız widget testi ve test
+  içi ekran görüntüsü; gerçek cihazda bakılmadı.
+- Format ve analiz temiz; tam takım 2969 geçti, 10 atlandı, hata yok.
+
+## 2026-12-07 — Bugün ekranında seviye şeridi
+
+- Kullanıcı geri bildirimi: Bugün ekranında seviye görünmüyor, bilgiler
+  anlaşılır değil. Ana karta `_LevelStrip` eklendi: program merdiveninden
+  (aralıklı tekrarın eski seviyesi değil) seviye adı, öğrenilen zorunlu
+  adım/(adım+kontrol) çubuğu ve "x/y adım öğrenildi", "Sırada seviye
+  kontrolü" veya K9 bekleme satırı. Dokununca `PackageLevelsScreen`.
+- Gün bitince devre dışı "Bugünlük plan tamam" butonu kaldırıldı; paket
+  turu bittiyse alt satır "Yarın: ‹adım›", tek eylem "Planı gör".
+- Sınav hedefinde tarih, alan ve yeterli dinleme verisi yokken
+  `ExamFocusCard` yerine tek satırlık plan girişi (`exam_focus_start`).
+- Seviye/kontrol kuralları, puanlama ve rubrik değişmedi. İlgili testler
+  güncellendi, seviye şeridi testi eklendi. Gerçek cihazda bakılmadı.
+- Format ve analiz temiz. Tam takım: 2718 geçti, 10 atlandı, 2 dosya
+  kırık. `starter_triad_preflight_test` koşu sırasında (23:54) eşzamanlı
+  düzenlendiği için yüklenemedi; tek başına 9/9 geçiyor. `answer_layout_test`
+  Codex'in o an sürdürdüğü izlenmeyen yerleşim işinin parçası (`quiz_view`,
+  `dictation_pages`, `shrink_or_scroll`); dokunulmadı, iş bitince yeniden
+  koşulmalı. Bugün ekranı kodunu kullanmıyor.
+
+## 2026-12-06 — S8–S9 özel testte ses odağı ve çıkış kesintisi
+
+- Debug hedefi odak kesintisi başlangıcını, kulaklık ayrılmasını ve
+  cihaz kümesi değişikliğini dinler. Çalan veya cevap bekleyen öğe
+  durdurulur; ses kendiliğinden yeniden başlamaz.
+- İzleyiciler hazır değilse veya hata verirse oynatma ve cevap
+  kapanır. Ekrandan çıkarken abonelikler iptal edilir. Ürün rotası,
+  gerçek cihaz ve kayıt kabulü değişmedi.
+- 13 hedefli test, Dart formatı, Flutter statik analizi ve Git boşluk
+  kontrolü geçti. Kesinti sinyalleri sentetik akışlardan geldi.
+
+## 2026-12-06 — Maestro Şapka
+
+- Yerleştirme sonunda becerinin kayıtlı yol seviyesi ve bu oturumdaki tamamlanmış turların doğru cevap sayısı görünür. İlk tur yarım kalırsa önceki yerleştirme korunur. Program kontrolü aynı şapkayla kendi geçiş, pekiştirme veya tekrar sonucunu açıklar.
+- Plak siperlikli şapka Flutter'da çizilir. Hareket azaltıldığında sonuç hemen görünür. Sesli arayüz açıkken desteklenen cihaz sesi sonucu okur. Müzik profili, kayıtlı ilk deneme yanıtlarını ve deneysel ses aralığı testinin alt/üst notalarını gösterir.
+- Format ve statik analiz temiz. 2725 Flutter testi geçti, 10 test atlandı. iOS simülatör derlemesi ve Android debug Kotlin derlemesi geçti. Sesin fiziksel cihazdaki duyulabilirliği henüz denenmedi.
+- Örnek seviye duyurusunun uygulamadan alınan hareketli önizlemesi `design-exports/maestro-sapka/seviye-2.gif` dosyasındadır.
+
+## 2026-12-06 — S8–S9 doğal oynatma sonu
+
+- Kilitli just_audio 0.10.6'da `play()` duraklatma/durdurmada da
+  dönebilir. Özel debug akışı ayrıca `ProcessingState.completed`
+  bekler; sinyal gelmezse cevap açılmaz. Genel oynatma davranışı değişmedi.
+- Sinyal sırası ve kesinti taklit akışlarla sınandı. Gerçek cihazda
+  dinleme, odak kaybı ve kayıt kabulü açık.
+- 17 hedefli test, Dart formatı, statik analiz ve Git boşluk kontrolü geçti.
 
 ## 2026-12-06 · 1.0.56 (56) TestFlight'a yüklendi
 
