@@ -23,6 +23,7 @@ import '../../choir/online/online_choir_controller.dart';
 import '../../choir/online/supabase_choir_backend.dart';
 import '../../choir/online/supabase_choir_remote.dart';
 import '../../infrastructure/account/supabase_consent_backend.dart';
+import '../../infrastructure/crash/crash_reporting.dart';
 import '../../application/ranking/ranking_backend.dart'
     show rankingsServerEnabled;
 import '../../application/ranking/ranking_controller.dart';
@@ -119,7 +120,12 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
       : null;
   late final TrainerStore _store =
       widget.store ??
-      TrainerStore(FileTrainerPersistence(), reviewPilot: _reviewPilot);
+      TrainerStore(
+        FileTrainerPersistence(),
+        reviewPilot: _reviewPilot,
+        reportSaveError: (error, stack) =>
+            unawaited(CrashReporting.capture(error, stack)),
+      );
   late final TrainerAudio _audio = widget.audio ?? TrainerAudio();
 
   /// Kept takes live on the device only; without live audio (tests,

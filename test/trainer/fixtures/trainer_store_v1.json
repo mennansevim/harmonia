@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "onboardingDone": true,
+  "setupDone": true,
+  "answers": {
+    "role": ["selfTaught", "singer"],
+    "level": "some",
+    "goal": "exam",
+    "obStep": "ready",
+    "packageEveryDay": true
+  },
+  "dailyMinutes": 20,
+  "dailyXpGoal": 60,
+  "accountLabel": "Apple",
+  "username": "Deniz",
+  "trialAcknowledged": true,
+  "trialReminderDays": 3,
+  "prefs": {
+    "notation": "letter",
+    "transposition": 2,
+    "timbre": "cello",
+    "keyboard": true,
+    "hints": false,
+    "hintsPromptShown": true,
+    "notifications": true,
+    "uiSounds": false,
+    "listenAutoPlay": true,
+    "showMascot": false,
+    "mascotId": "lovebird"
+  },
+  "nodes": {
+    "interval.basics.1": {"stars": 3, "review": false},
+    "interval.basics.2": {"stars": 2, "review": true}
+  },
+  "gateAttempts": {
+    "interval.gate.1": [[5, 6, "2026-12-10"], [6, 6, "2026-12-12"]]
+  },
+  "stats": {
+    "interval": {"M3": [14, 17], "P5": [9, 10], "m2": [3, 7]},
+    "pitch": {"60": [4, 5]}
+  },
+  "days": {
+    "2026-12-16": {"q": 24, "c": 19, "s": 2, "t": {"interval": [24, 19]}},
+    "2026-12-17": {"q": 12, "c": 11, "s": 1, "t": {"interval": [12, 11]}, "r": {"rhythm": [170, 2]}}
+  },
+  "xp": 1840,
+  "lastTrainer": "interval",
+  "appMode": "choir",
+  "choirModeId": "rehearsal",
+  "voicePart": "alto",
+  "seenSheets": ["interval", "pitch"],
+  "lastStreakCelebrated": "2026-12-17",
+  "koroRange": "53-74",
+  "rangeScores": [62, 71],
+  "rangeTests": [
+    {"low": 53, "high": 72, "points": 62, "day": "2026-12-11"},
+    {"low": 52, "high": 74, "points": 71, "day": "2026-12-17"}
+  ],
+  "rangeBestPlace": 2,
+  "rangeNoteMedal": true,
+  "rangeScoreModel": "match-1",
+  "melodyEchoLevel": 4,
+  "rhythmEchoLevel": 3,
+  "clapLevel": 5,
+  "clapLook": "rings",
+  "passPercent": 80,
+  "package": "music-intro",
+  "packages": {
+    "music-intro": {
+      "practice": {
+        "music-intro.l1.s1": [
+          {"a": "att-001", "d": "2026-12-15", "n": 1, "c": true},
+          {"a": "att-004", "d": "2026-12-16", "n": 4, "c": true}
+        ],
+        "music-intro.l1.s2": [
+          {"a": "att-002", "d": "2026-12-15", "n": 2, "c": false, "i": true}
+        ]
+      },
+      "checks": {
+        "music-intro.l1.check": [
+          {"a": ["att-010", "att-011"], "d": "2026-12-17", "n": 6, "p": [true, true]}
+        ]
+      },
+      "imported": true,
+      "seq": 6
+    }
+  },
+  "stepReviews": {
+    "states": {
+      "music-intro.l1.s1": {"b": 1, "d": "2026-12-31", "v": "2026-12-17", "c": "2026-12-17"},
+      "music-intro.l1.s2": {"b": 0, "d": "2026-12-19", "r": true, "v": "2026-12-17", "l": 1}
+    },
+    "day": "2026-12-17",
+    "count": 2
+  },
+  "breathDay": "2026-12-17",
+  "sessionDay": "2026-12-17",
+  "lastRangeDay": "2026-12-17",
+  "sessionPick": 2,
+  "echoLast": "clap",
+  "echoDay": "2026-12-17",
+  "voiceDay": "2026-12-16",
+  "warmUpDay": "2026-12-17",
+  "language": "en",
+  "darkMode": true,
+  "memoryModel": "hlr-lite-2",
+  "memory": {
+    "interval": {
+      "M3": [4.0, 1765958400000, 3, 0],
+      "m2": [1.5, 1765872000000, 1, 2]
+    }
+  },
+  "reviewDay": "2026-12-17",
+  "quietDays": ["2026-12-13", "2026-12-14"],
+  "practiceMinutes": [1140, 1165],
+  "reminderPlan": [["streak", 1766080800000], ["review", 1766167200000]]
+}

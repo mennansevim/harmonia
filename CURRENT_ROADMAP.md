@@ -1,5 +1,10 @@
 # Resonia — Current Roadmap
 
+**2026-12-18 akşam — R1 kayıt güvencesi:** altın belge testi (bütün anahtarlar),
+`version` okuma (daha yeni belgenin üzerine yazılmıyor), yazma hatası Sentry'ye
+yalnız türüyle bir kez, 9 kayıt belgesi için silme koruması. Görünüm değişmedi.
+Sırada R12 (ses oturumu; cihaz testi gerekir).
+
 **2026-12-18 akşam — tasarım aynı kalıyor; R11 düzeltildi:** ASTRA A/B/C
 uygulanmayacak. "Verilerimi sil" artık yerel sıralama kaydını (takma ad, arkadaş
 kodu, skorlar) da siliyor. Sırada görünümü değiştirmeyen işler var: R1 (kayıt

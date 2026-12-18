@@ -1,5 +1,27 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-18 — R1: kayıt güvencesi (görünüm değişmedi)
+
+- Altın belge: `test/trainer/fixtures/trainer_store_v1.json`, `TrainerStore`'un
+  yazdığı bütün anahtarları gerçekçi ve varsayılandan farklı değerlerle
+  taşıyor (paket defteri, adım tekrarları, gün kayıtları, hafıza, aralık
+  testleri, hatırlatma planı...). `store_golden_document_test.dart` belgeyi
+  okuyup aynen geri yazdığını, yeni ya da adı değişen anahtarın belgeye
+  eklenmesi gerektiğini ve öğrencinin gördüğü değerleri sınıyor. Okumada iki
+  anahtar adı geçici olarak bozulunca test kırıldı.
+- `version` okunuyor. Daha yeni bir sürümün belgesi okunmuyor ve üzerine
+  yazılmıyor (`loadFailed`, mevcut kurtarma ekranı). Sürümsüz belge 1 sayılıyor.
+- Yazma hatası artık sessiz değil. Hata zinciri boyunca bir kez
+  `CrashReporting.capture`'a gidiyor; rapor yalnız hatanın türünü taşıyor
+  (`TrainerSaveFailure`), belge içeriği ya da dosya yolu yok. `saveFailed`
+  tutuluyor ve sonraki başarılı yazmada temizleniyor. Arayüz eklenmedi.
+- `delete_data_coverage_test.dart`: lib'deki 9 `JsonFileStore` belgesinin
+  her birinin "Verilerimi sil" içinde bir silme adımı var. Yeni belge
+  eklenirse silme kararı verilene kadar test kırılıyor.
+- Sınırlar: gerçek `ear_trainer.json` boyutu ölçülmedi. Mağaza
+  güncellemesiyle gerçek cihazda denenmedi.
+- Kalite kapısı yeşil: biçim ve analiz temiz, 3099 test geçti, 14 atlandı.
+
 ## 2026-12-18 — R11: "Verilerimi sil" sıralama kaydını da siliyor
 
 - Kullanıcı kararı: tasarım aynı kalıyor (ASTRA A/B/C uygulanmayacak).
