@@ -1,6 +1,6 @@
 # Resonia — Uygulama kaydı
 
-## 2026-12-18 · 1.0.59 (59) IPA üretildi (yüklenmedi)
+## 2026-12-18 · 1.0.59 (59) TestFlight'a yüklendi
 
 - Kaynak: `feat/astra-yenileme` dalı (`618fda7` + sürüm artışı). İçerik:
   ana klasördeki çalışma (baseline ve alkış düzeltmesi) ile R11, R1, R12.
@@ -14,7 +14,10 @@
   gizlilik manifesti, 1.0.59 / 59. `Vocalart.ipa` 51560875 bayt, SHA-256
   `f17c80702035509222f6e51be982707917e24a1340fd18e6e2d97d24e440dbdd`;
   kopyası `../vocalart-astra/build/ios/ipa-1.0.59+59/`.
-- Upload, TestFlight ve fiziksel cihaz denemesi yapılmadı.
+- Kullanıcı "Evet, yükle" dedi: `xcodebuild -exportArchive
+  -allowProvisioningUpdates` (`destination=upload`, 1.0.58'in ExportOptions'ı)
+  19:42'de "Upload succeeded". App Store Connect'te işleniyor.
+- Fiziksel cihaz denemesi yapılmadı.
 
 ## 2026-12-18 — Ana klasördeki alkış değişikliği dala alındı
 
