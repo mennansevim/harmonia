@@ -1,161 +1,389 @@
-// Visual tour for design review, not a regression gate. Renders key screens
-// with the app's real fonts into PNG files:
+// Visual tour for design review, not a regression gate. Renders the app's
+// main screens with its real fonts into numbered PNG files:
 //   flutter test test/trainer/screenshot_tour_test.dart \
 //     --dart-define=TOUR_DIR=/absolute/output/dir
-// Add --dart-define=TOUR_TEXT_SCALE=1.6 to check large system text (older
-// learners); layout overflows are then listed instead of failing the tour.
+// Optional defines (ASTRA-01 review matrix):
+//   TOUR_WIDTH=320       logical width (default 390; height 844, or 640)
+//   TOUR_TEXT_SCALE=2    large system text; overflows are listed, not fatal
+//   TOUR_DARK=true       the dark palette
+//   TOUR_LANG=en         the English interface (default Turkish)
+// The tour walks the app the way a new learner does (first run, first
+// lesson, Today, Exercises, Progress, Profile), then opens every exercise
+// kind of the programme on its own page. A step whose target is gone, or a
+// picture identical to an earlier one, fails the tour: the app moved on and
+// the step has to follow it (the old tour skipped 17 steps silently).
+// Sound is silent, the clap listener is a mock and the sing pages have no
+// microphone: these pictures say nothing about device or audio quality.
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:resonia/domain/audio/audio_capture.dart';
-import 'package:resonia/domain/models/measurement_provenance.dart';
-import 'package:resonia/trainer/koro/clap_rhythm.dart';
+import 'package:resonia/application/listen_choice_controller.dart';
 import 'package:resonia/application/practice_preferences.dart';
 import 'package:resonia/application/practice_reminder.dart';
 import 'package:resonia/application/result_history.dart';
+import 'package:resonia/domain/audio/audio_capture.dart';
+import 'package:resonia/domain/models/measurement_provenance.dart';
+import 'package:resonia/domain/perception/pitch_comparison.dart';
 import 'package:resonia/trainer/app/trainer_app.dart';
 import 'package:resonia/trainer/audio/trainer_audio.dart';
-import 'package:resonia/trainer/domain/curriculum.dart';
+import 'package:resonia/trainer/domain/learning_package.dart';
 import 'package:resonia/trainer/domain/trainers.dart';
-import 'package:resonia/trainer/learn/lesson_flow.dart';
+import 'package:resonia/trainer/koro/clap_rhythm.dart';
+import 'package:resonia/trainer/koro/range_test.dart';
+import 'package:resonia/trainer/learn/package_flow.dart';
 import 'package:resonia/trainer/learn/skill_screen.dart';
-import 'package:resonia/trainer/learn/session_end.dart';
 import 'package:resonia/trainer/practice/practice_setup.dart';
-import 'package:resonia/trainer/quiz/quiz.dart';
-import 'package:resonia/trainer/quiz/quiz_view.dart';
 import 'package:resonia/trainer/settings/membership_screen.dart';
 import 'package:resonia/trainer/stats/stats_tab.dart';
+import 'package:resonia/trainer/stats/streak_screen.dart';
 import 'package:resonia/trainer/state/trainer_store.dart';
 
+import '../support/fake_clip_player.dart';
 import '../support/tour_fonts.dart';
 
 const _dir = String.fromEnvironment('TOUR_DIR');
+const _width = int.fromEnvironment('TOUR_WIDTH', defaultValue: 390);
 const _textScale = String.fromEnvironment('TOUR_TEXT_SCALE');
+const _dark = bool.fromEnvironment('TOUR_DARK');
+const _lang = String.fromEnvironment('TOUR_LANG', defaultValue: 'tr');
+
+/// Seeded rounds: the tour knows each answer, so it can show one right and
+/// one wrong answer on purpose.
+const _seed = 7;
 
 void main() {
   testWidgets('screenshot tour', skip: _dir.isEmpty, (tester) async {
+    final tour = _Tour(tester);
+    await tour.setUp();
+    packagePlayerOverride = () => tour.player;
+    packageRandomOverride = () => math.Random(_seed);
+    addTearDown(() {
+      packagePlayerOverride = null;
+      packageRandomOverride = null;
+    });
+
+    await _firstRun(tour);
+    await _firstLesson(tour);
+    await _today(tour);
+    await _exercises(tour);
+    await _rounds(tour);
+    await _voiceAndRhythm(tour);
+    await _progress(tour);
+    await _profile(tour);
+    await _catalogue(tour);
+    tour.finish();
+  });
+}
+
+/// Welcome → sign-in choice → name, goal, level, minutes → plan ready.
+Future<void> _firstRun(_Tour t) async {
+  await t.start(_Tour.newStore());
+  // The particle intro draws the logo first; the value line and the
+  // button follow.
+  await t.shotOnce('welcome_intro');
+  await t.waitFor('ob_lets_go', seconds: 8);
+  await t.shot('welcome');
+  await t.tap('ob_lets_go');
+  await t.waitFor('ob_login_panel', seconds: 6);
+  await t.shot('welcome_login');
+  await t.tap('get_started');
+  await t.shot('ob_name');
+  await t.enter('ob_name', _lang == 'en' ? 'Ayse' : 'Ayşe');
+  await t.pumpFor(800);
+  await t.shot('ob_name_typed');
+  await t.tap('ob_continue');
+  await t.tap('goal_exam');
+  await t.shot('ob_goal');
+  await t.tap('ob_continue');
+  await t.tap('level_beginner');
+  await t.shot('ob_level');
+  await t.tap('ob_continue');
+  await t.tap('minutes_10');
+  // One picture: scrolling this page would turn the minutes dial.
+  await t.shotOnce('ob_minutes');
+  await t.tap('ob_continue');
+  await t.shot('ob_ready');
+}
+
+/// The first lesson straight from the plan: examples, listening, a right
+/// and a wrong answer, the round's result and the next route step.
+Future<void> _firstLesson(_Tour t) async {
+  await t.tap('today_session_begin', ms: 1200);
+  await t.shot('lesson_examples');
+  final level = draftPitchLevels.first;
+  final round = PitchPairRound(level, math.Random(_seed));
+  // The disc's own circle: under large text it shrinks to its smallest
+  // size above its caption, and the middle of the pair is empty page.
+  final disc = find.descendant(
+    of: t.key('listen_play'),
+    matching: find.byType(FittedBox),
+  );
+  for (var i = 0; i < PitchPairRound.items; i++) {
+    await t.toTop();
+    await t.revealFinder(disc);
+    await t.tapFinder(disc, 'listen disc', ms: 300);
+    if (i == 0) {
+      await t.shotOnce('lesson_listening');
+      t.player.end.complete();
+      await t.pumpFor(600);
+      await t.shotOnce('lesson_answer');
+    }
+    // The fourth answer is wrong on purpose: the review and its result.
+    final pick = i == 3 ? 1 - round.correctOf(i) : round.correctOf(i);
+    await t.tap('listen_option_$pick', ms: 600);
+    if (i == 0) await t.shotOnce('lesson_right');
+    if (i == 3) await t.shot('lesson_wrong');
+    await t.tap('listen_next', ms: 600);
+  }
+  await t.shot('lesson_result');
+  await t.tap('listen_done', ms: 1200);
+  // The route goes on with the breathing guide (no microphone, no score).
+  await t.waitFor('breath_start', seconds: 3);
+  await t.shot('breath_ready');
+  await t.tap('breath_start', ms: 2500);
+  await t.shotOnce('breath_running');
+  await t.popToRoot();
+}
+
+/// Today after the first lesson: the deck, the plan behind "details", the
+/// streak calendar.
+Future<void> _today(_Tour t) async {
+  await t.tap('tab_0');
+  await t.toTop();
+  await t.shot('today');
+  await t.tap('today_details');
+  await t.shot('today_plan');
+  // The plan's second tab: tomorrow's draft.
+  await t.tapFinder(
+    find.descendant(of: t.key('plan_tabs'), matching: find.byType(InkWell)),
+    'plan tab 2',
+    index: 1,
+  );
+  await t.shotOnce('today_plan_tomorrow');
+  await t.popToRoot();
+  t.push(const StreakScreen());
+  await t.shot('streak');
+  await t.popToRoot();
+}
+
+/// Exercises: the programme, the programme map, a level's check.
+Future<void> _exercises(_Tour t) async {
+  await t.tap('tab_1');
+  await t.toTop();
+  await t.shot('exercises');
+  await t.tap('pkg_path');
+  await t.shot('exercises_programme');
+  await t.popToRoot();
+  // The level check's own page (locked on the path until two steps are
+  // clean on a second day).
+  final first = programmeLevels.first;
+  t.push(packageStepPage(packageOfLevel(first), first.check));
+  await t.shot('level_check');
+  await t.popToRoot();
+}
+
+/// Every exercise kind of the programme on its own page, as its step opens
+/// it: the first step of each kind in programme order.
+Future<void> _rounds(_Tour t) async {
+  final seen = <PackageTaskKind>{
+    // Already shown through the first lesson.
+    PackageTaskKind.pitchPair,
+    // Needs a microphone: _voiceAndRhythm shows the singing pages.
+    PackageTaskKind.sing,
+  };
+  for (final level in programmeLevels) {
+    for (final step in level.practice) {
+      final task = step.task!;
+      if (!seen.add(task.kind)) continue;
+      t.push(
+        packageExercise(
+          task,
+          title: step.title,
+          stepLabel: 'Seviye ${level.number}',
+          history: InMemoryResultHistory(),
+        ),
+      );
+      await t.pumpFor(900);
+      await t.shot('round_${task.kind.name}');
+      await t.popToRoot();
+    }
+  }
+}
+
+/// The clap round (ready, count-in, a mock-heard result), the range test's
+/// intro and the unscored singing step without a microphone.
+Future<void> _voiceAndRhythm(_Tour t) async {
+  final ear = _TourEar();
+  final rhythm = clapLadder.first;
+  t.push(ClapRhythmScreen(player: _TourPlayer(), listener: ear));
+  await t.shot('clap_ready');
+  await t.tap('clap_start', ms: 0);
+  await t.tester.pump();
+  await t.tester.pump(
+    Duration(milliseconds: clapLeadInMs + rhythm.onsetsMs.last + 600),
+  );
+  await t.shotOnce('clap_count_in');
+  await t.tester.pump(Duration(milliseconds: (4 * 60000 / rhythm.bpm).round()));
+  await t.tester.pump();
+  await t.tester.pump(const Duration(milliseconds: 300));
+  await t.tester.pump();
+  for (final o in rhythm.onsetsMs) {
+    ear.clap(o + 500);
+    await t.tester.pump(const Duration(milliseconds: 1));
+  }
+  await t.tester.pump();
+  await t.shot('clap_result');
+  await t.popToRoot();
+
+  t.push(const RangeTestScreen());
+  await t.shot('range_intro');
+  await t.popToRoot();
+
+  // The level's singing step from the programme page: without a device
+  // microphone it says so (liveAudio is off in the tour).
+  final sing = programmeLevels.first.singStep!;
+  t.push(packageStepPage(packageOfLevel(programmeLevels.first), sing));
+  await t.shot('sing_step');
+  await t.popToRoot();
+}
+
+/// Progress before and after some answers, a skill's statistics.
+Future<void> _progress(_Tour t) async {
+  await t.tap('tab_2');
+  await t.toTop();
+  await t.shot('progress_first_day');
+  for (final (k, item, ok) in [
+    (TrainerKind.interval, 'M3', true),
+    (TrainerKind.interval, 'M3', true),
+    (TrainerKind.interval, 'm3', false),
+    (TrainerKind.interval, 'P5', true),
+    (TrainerKind.chord, 'maj', true),
+    (TrainerKind.chord, 'min', false),
+  ]) {
+    t.store.recordAnswer(k, item, ok);
+  }
+  await t.pumpFor(600);
+  await t.toTop();
+  await t.shot('progress_some_answers');
+  t.push(const TrainerStatsScreen(trainer: TrainerKind.interval));
+  await t.shot('stats_interval');
+  await t.popToRoot();
+}
+
+/// Profile: the settings list, its pickers and membership.
+Future<void> _profile(_Tour t) async {
+  await t.tap('tab_3');
+  await t.toTop();
+  await t.shot('profile');
+  for (final k in [
+    'settings_goal',
+    'settings_level',
+    'settings_minutes',
+    'settings_language',
+  ]) {
+    await t.tap(k);
+    await t.shotOnce(k);
+    await t.tester.tapAt(const Offset(20, 60));
+    await t.pumpFor(600);
+  }
+  await t.popToRoot();
+  t.push(const MembershipScreen());
+  await t.shot('membership');
+  await t.popToRoot();
+}
+
+/// A learner who left the programme: the exercise catalogue, a skill path,
+/// free practice (where intervals are short names) and a quiz question.
+Future<void> _catalogue(_Tour t) async {
+  await t.start(
+    _Tour.newStore({
+      'onboardingDone': true,
+      'setupDone': true,
+      'package': TrainerStore.noPackage,
+    }),
+  );
+  await t.tap('tab_1');
+  await t.toTop();
+  await t.shot('catalogue');
+  for (final (label, page) in <(String, Widget)>[
+    ('skill_interval', const SkillScreen(trainer: TrainerKind.interval)),
+    (
+      'practice_interval',
+      const PracticeSetupScreen(trainer: TrainerKind.interval),
+    ),
+  ]) {
+    t.push(page);
+    await t.shot(label);
+    await t.popToRoot();
+  }
+  t.push(const PracticeSetupScreen(trainer: TrainerKind.interval));
+  await t.pumpFor(600);
+  await t.tap('practice_now', ms: 900);
+  await t.shotOnce('practice_quiz');
+  await t.popToRoot();
+}
+
+class _Tour {
+  _Tour(this.tester);
+  final WidgetTester tester;
+  final boundary = GlobalKey();
+  final player = FakeClipPlayer();
+  late TrainerStore store;
+  var _n = 0;
+  final _missing = <String>[];
+  final _overflows = <String>[];
+  final _hashes = <String, String>{};
+  final _repeats = <String>[];
+
+  static TrainerStore newStore([Map<String, Object?>? doc]) => TrainerStore(
+    MemoryTrainerPersistence({
+      if (_dark) 'darkMode': true,
+      'language': _lang,
+      ...?doc,
+    }),
+    clock: () => DateTime(2026, 10, 29, 9),
+  );
+
+  Future<void> setUp() async {
     await tester.runAsync(loadTourFonts);
     final view = tester.view;
-    view.physicalSize = const Size(1170, 2532);
+    final height = _width < 360 ? 640 : 844;
     view.devicePixelRatio = 3;
+    view.physicalSize = Size(_width * 3.0, height * 3.0);
     addTearDown(view.reset);
-    var n = 0;
-    final overflows = <String>[];
     if (_textScale.isNotEmpty) {
       tester.platformDispatcher.textScaleFactorTestValue = double.parse(
         _textScale,
       );
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final previous = FlutterError.onError;
-      FlutterError.onError = (details) {
-        final text = details.exceptionAsString();
-        if (text.contains('overflowed')) {
-          final at = details
-              .toString()
-              .split('\n')
-              .firstWhere((l) => l.contains('lib/'), orElse: () => '');
-          overflows.add('${n + 1}: ${text.split('\n').first} $at');
-        } else {
-          previous?.call(details);
-        }
-      };
-      addTearDown(() => FlutterError.onError = previous);
     }
+    // Overflows are what this tour looks for at large text: list them
+    // with the screen they happened on instead of stopping.
+    final previous = FlutterError.onError;
+    FlutterError.onError = (details) {
+      final text = details.exceptionAsString();
+      if (text.contains('overflowed')) {
+        final at = details
+            .toString()
+            .split('\n')
+            .firstWhere((l) => l.contains('lib/'), orElse: () => '');
+        _overflows.add('${_n + 1}: ${text.split('\n').first} $at');
+      } else {
+        previous?.call(details);
+      }
+    };
+    addTearDown(() => FlutterError.onError = previous);
+  }
 
-    final boundary = GlobalKey();
-    final skipped = <String>[];
-    Future<void> shotOnce(String name) async {
-      for (var i = 0; i < 8; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
-        // Mascot images decode on real I/O, which fake time cannot advance.
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
-        );
-      }
-      final render =
-          boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-      await tester.runAsync(() async {
-        final image = await render.toImage(pixelRatio: 1.5);
-        final png = await image.toByteData(format: ui.ImageByteFormat.png);
-        File(
-          '$_dir/${(++n).toString().padLeft(2, '0')}_$name.png',
-        ).writeAsBytesSync(png!.buffer.asUint8List());
-      });
-    }
-
-    // A long page is shot in parts: scroll by most of a screen until the
-    // end (at most four parts).
-    Future<void> shot(String name) async {
-      await shotOnce(name);
-      for (var part = 2; part <= 4; part++) {
-        final lists = find
-            .byWidgetPredicate(
-              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-            )
-            .hitTestable();
-        if (lists.evaluate().isEmpty) return;
-        final state = tester.state<ScrollableState>(lists.last);
-        final pos = state.position;
-        if (pos.pixels >= pos.maxScrollExtent - 4) break;
-        pos.jumpTo(
-          math.min(
-            pos.maxScrollExtent,
-            pos.pixels + pos.viewportDimension * 0.8,
-          ),
-        );
-        await shotOnce('$name-$part');
-      }
-      final lists = find.byWidgetPredicate(
-        (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-      );
-      for (final e in lists.evaluate()) {
-        final st = (e as StatefulElement).state as ScrollableState;
-        if (st.position.pixels != 0) st.position.jumpTo(0);
-      }
-      await tester.pump();
-    }
-
-    Future<void> tap(Finder f, {int ms = 700}) async {
-      // Off-screen list items are not built: drag the page until it is.
-      for (var i = 0; i < 12 && f.hitTestable().evaluate().isEmpty; i++) {
-        if (find.byType(Scrollable).hitTestable().evaluate().isEmpty) break;
-        await tester.drag(
-          find.byType(Scrollable).hitTestable().first,
-          const Offset(0, -250),
-        );
-        await tester.pump(const Duration(milliseconds: 200));
-      }
-      if (f.evaluate().isEmpty) {
-        // The app moved on since this step was written: note it, go on.
-        skipped.add(f.toString());
-        return;
-      }
-      await tester.tap(f.first, warnIfMissed: false);
-      for (var i = 0; i < ms ~/ 100; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
-      }
-    }
-
-    Finder key(String k) => find.byKey(Key(k));
-
-    // tap() may have dragged the page while hunting for its target.
-    Future<void> toTop() async {
-      for (final e in find.byType(Scrollable).evaluate()) {
-        final st = (e as StatefulElement).state as ScrollableState;
-        if (st.position.pixels != 0) st.position.jumpTo(0);
-      }
-      await tester.pump(const Duration(milliseconds: 300));
-    }
-
-    final store = TrainerStore(
-      MemoryTrainerPersistence(),
-      clock: () => DateTime(2026, 10, 29, 9),
-    );
+  Future<void> start(TrainerStore next) async {
+    store = next;
     await store.load();
+    await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(
       RepaintBoundary(
         key: boundary,
@@ -172,307 +400,159 @@ void main() {
         ),
       ),
     );
-    await shot('welcome');
-    await tap(key('ob_lets_go'));
-    await shot('welcome_login');
-    await tap(key('get_started'));
-    await shot('ob_name');
-    await tester.enterText(key('ob_name'), 'Ayşe');
+    await pumpFor(600);
+  }
+
+  Finder key(String k) => find.byKey(Key(k));
+
+  NavigatorState get nav =>
+      tester.state<NavigatorState>(find.byType(Navigator).first);
+
+  Future<void> pumpFor(int ms) async {
+    for (var i = 0; i < ms ~/ 100; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  /// Pumps until [k] is on screen; a target that never comes is missing.
+  Future<void> waitFor(String k, {int seconds = 3}) async {
+    for (var i = 0; i < seconds * 10; i++) {
+      if (key(k).evaluate().isNotEmpty) return;
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    _missing.add('wait $k');
+  }
+
+  Future<void> tap(String k, {int ms = 700}) async {
+    final f = key(k);
+    await reveal(k);
+    if (f.evaluate().isEmpty) {
+      _missing.add('tap $k');
+      return;
+    }
+    await tester.tap(f.first, warnIfMissed: false);
+    await pumpFor(ms);
+  }
+
+  /// Off-screen list items are not built: drag the page until [k] is.
+  Future<void> reveal(String k) => revealFinder(key(k));
+
+  Future<void> revealFinder(Finder f) async {
+    for (var i = 0; i < 12 && f.hitTestable().evaluate().isEmpty; i++) {
+      final lists = find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .hitTestable();
+      if (lists.evaluate().isEmpty) break;
+      await tester.drag(lists.last, const Offset(0, -250));
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+  }
+
+  Future<void> enter(String k, String text) async {
+    await reveal(k);
+    if (key(k).evaluate().isEmpty) {
+      _missing.add('enter $k');
+      return;
+    }
+    await tester.enterText(key(k), text);
+  }
+
+  Future<void> tapFinder(
+    Finder f,
+    String label, {
+    int index = 0,
+    int ms = 700,
+  }) async {
+    if (f.evaluate().length <= index) {
+      _missing.add('tap $label');
+      return;
+    }
+    await tester.tap(f.at(index), warnIfMissed: false);
+    await pumpFor(ms);
+  }
+
+  void push(Widget page) =>
+      nav.push(MaterialPageRoute<void>(builder: (_) => page));
+
+  Future<void> popToRoot() async {
+    nav.popUntil((r) => r.isFirst);
+    await pumpFor(800);
+  }
+
+  /// tap() may have dragged the page while hunting for its target.
+  Future<void> toTop() async {
+    for (final e in find.byType(Scrollable).evaluate()) {
+      final st = (e as StatefulElement).state as ScrollableState;
+      if (st.position.pixels != 0) st.position.jumpTo(0);
+    }
+    await pumpFor(300);
+  }
+
+  /// [part]: a later part of a scrolled page, whose end may well look
+  /// the same on two visits; only first parts must differ.
+  Future<void> shotOnce(String name, {bool part = false}) async {
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(milliseconds: 100));
+      // Mascot images decode on real I/O, which fake time cannot advance.
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
     }
-    await shot('ob_name_typed');
-    await tap(key('ob_continue'));
-    await tap(key('goal_choir'));
-    await shot('ob_goal');
-    await tap(key('ob_continue'));
-    await tap(key('level_beginner'));
-    await shot('ob_level');
-    await tap(key('ob_continue'));
-    await tap(key('minutes_10'));
-    await shot('ob_minutes');
-    await tap(key('ob_continue'));
-    await shot('ob_ready');
-    await tap(find.text('Ana sayfaya git'));
-    await shot('home');
+    final render =
+        boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final file = '${(++_n).toString().padLeft(3, '0')}_$name.png';
+    await tester.runAsync(() async {
+      final image = await render.toImage(pixelRatio: 1.5);
+      final png = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      final bytes = png!.buffer.asUint8List();
+      final hash = md5.convert(bytes).toString();
+      final earlier = _hashes[hash];
+      if (earlier != null && !part) _repeats.add('$file = $earlier');
+      _hashes[hash] = file;
+      File('$_dir/$file').writeAsBytesSync(bytes);
+    });
+  }
 
-    await tap(key('tab_1'));
-    await tap(key('skill_interval'));
-    await shot('skill_interval');
-    await tap(key('skill_next'));
-    await shot('intro_slide');
-    // The intro has three slides; the last "next" returns to the path.
-    await tap(key('lesson_next'));
-    await tap(key('lesson_next'));
-    await tap(key('lesson_next'));
-    await tap(key('skill_next'));
-    // A lesson opens on its first question; Explain and Sing are chips.
-    await shot('lesson_practice');
-    await tap(key('lead_learn'));
-    await shot('lesson_listen');
-    await tap(key('lesson_next'));
-    await tap(key('lead_sing'));
-    await shot('lesson_sing');
-    await tap(key('lesson_next'), ms: 1200);
-    // Leave the lesson.
-    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
-    nav.popUntil((r) => r.isFirst);
-    await tester.pump(const Duration(seconds: 1));
-
-    // Today's route: the unmeasured breathing guide, mid-cycle.
-    await tap(key('tab_0'));
-    await tap(key('today_begin'));
-    for (var i = 0; i < 25; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    await shot('breath');
-    nav.popUntil((r) => r.isFirst);
-    await tester.pump(const Duration(seconds: 1));
-
-    // Session end: measured vs not measured, details collapsed.
-    const endConfig = QuizConfig(
-      trainer: TrainerKind.interval,
-      pool: ['m3', 'M3', 'P5'],
-      length: 8,
-    );
-    final endQuestions = QuizGenerator(
-      endConfig,
-      random: math.Random(3),
-    ).session();
-    store.markBreathDone();
-    nav.push(
-      MaterialPageRoute<void>(
-        builder: (_) => SessionEnd(
-          summary: QuizSummary([
-            for (var i = 0; i < endQuestions.length; i++)
-              AnswerRecord(endQuestions[i], i != 2),
-          ]),
-          title: 'Aralıklar',
-          retryConfig: endConfig,
-          onDone: () {},
-        ),
-      ),
-    );
-    await shot('session_end');
-    nav.popUntil((r) => r.isFirst);
-    await tester.pump(const Duration(seconds: 1));
-
-    await tap(key('tab_1'));
-    await tap(key('skill_pitch'));
-    await tap(key('skill_free'));
-    await shot('practice_setup_pitch');
-    await tap(key('practice_now'), ms: 400);
-    await shot('quiz_identify_playing');
-    await tap(find.bySemanticsLabel('Sol'), ms: 300);
-    await shot('quiz_feedback');
-    nav.popUntil((r) => r.isFirst);
-    await tester.pump(const Duration(seconds: 3));
-
-    nav.push(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            const PracticeSetupScreen(trainer: TrainerKind.progression),
-      ),
-    );
-    await shot('practice_setup_progressions');
-    nav.popUntil((r) => r.isFirst);
-    await tester.pump(const Duration(seconds: 1));
-
-    // Seed some evidence so the stats screens have data.
-    for (final (k, item, ok) in [
-      (TrainerKind.chord, 'maj', true),
-      (TrainerKind.chord, 'maj', true),
-      (TrainerKind.chord, 'min', false),
-      (TrainerKind.chord, 'min', true),
-      (TrainerKind.chord, 'dim', false),
-      (TrainerKind.interval, 'P5', true),
-    ]) {
-      store.recordAnswer(k, item, ok);
-    }
-    await tap(key('tab_2'));
-    await shot('progress');
-    nav.push(
-      MaterialPageRoute<void>(
-        builder: (_) => const TrainerStatsScreen(trainer: TrainerKind.chord),
-      ),
-    );
-    await shot('stats_chord');
-    nav.popUntil((r) => r.isFirst);
-    await tester.pump(const Duration(seconds: 1));
-    await tap(key('open_settings'));
-    await shot('settings');
-    nav.push(MaterialPageRoute<void>(builder: (_) => const MembershipScreen()));
-    await shot('membership');
-    nav.popUntil((r) => r.isFirst);
-    await tester.pump(const Duration(seconds: 1));
-
-    await tap(key('tab_1'));
-    await shot('voice_hub');
-    // STRAT-04 design 2: the ear block (with "Kaç ses") opens the tab and
-    // the voice block (range test) follows it.
-    // The tap helper drags the first scrollable, which here is the
-    // horizontal chip row; bring library cards into view on the list.
-    Future<void> reveal(Finder f) async {
-      final list = find
-          .descendant(
-            of: find.byType(ListView),
-            matching: find.byType(Scrollable),
+  /// A long page is shot in parts: scroll by most of a screen until the
+  /// end (at most four parts).
+  Future<void> shot(String name) async {
+    await shotOnce(name);
+    for (var part = 2; part <= 4; part++) {
+      final lists = find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
           )
-          .first;
-      for (final delta in [-300.0, 300.0]) {
-        if (f.hitTestable().evaluate().isNotEmpty) return;
-        try {
-          await tester.scrollUntilVisible(f, delta, scrollable: list);
-        } on StateError {
-          // Not in this direction; try the other one.
-        }
-      }
-      await tester.pump(const Duration(milliseconds: 300));
+          .hitTestable();
+      if (lists.evaluate().isEmpty) return;
+      final pos = tester.state<ScrollableState>(lists.last).position;
+      if (pos.pixels >= pos.maxScrollExtent - 4) break;
+      pos.jumpTo(
+        math.min(pos.maxScrollExtent, pos.pixels + pos.viewportDimension * 0.8),
+      );
+      await shotOnce('$name-$part', part: true);
     }
-
-    await reveal(key('koro_voices'));
-    await tap(key('koro_voices'));
-    await shot('voice_count');
-    nav.popUntil((r) => r.isFirst);
-    await tester.pump(const Duration(seconds: 3));
-    await tap(key('cat_voice'));
-    await reveal(key('koro_range'));
-    await tap(key('koro_range'));
-    await shot('range_intro');
-    nav.popUntil((r) => r.isFirst);
-    await tester.pump(const Duration(seconds: 3));
-
-    // DESIGN-20: the note trainer's first intro page and its "Hangisi Do?"
-    // question: chosen key, then a wrong answer's comparison.
-    nav.push(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            LessonFlow(node: trainerPaths[TrainerKind.pitch]!.nodes.first),
-      ),
-    );
-    await shot('pitch_intro');
-    nav.popUntil((r) => r.isFirst);
-    await tester.pump(const Duration(milliseconds: 600));
-    final findQ = QuizGenerator(
-      const QuizConfig(trainer: TrainerKind.pitch, pool: ['0', '2', '4']),
-      random: math.Random(5),
-    ).find(target: '0', choices: 3);
-    nav.push(
-      MaterialPageRoute<void>(
-        builder: (_) => QuizView(
-          title: 'Ayırt et',
-          questions: [findQ, findQ],
-          forceHints: true,
-          record: false,
-          onFinished: (_) {},
-        ),
-      ),
-    );
-    await shot('pitch_find');
-    await tap(key('quiz_find_reference'));
-    await shot('pitch_find_choices');
-    final wrongKey = findQ.correctIndex == 1 ? 'A' : 'B';
-    await tap(find.bySemanticsLabel('Ses $wrongKey'), ms: 300);
-    await shot('pitch_find_chosen');
-    await tap(key('quiz_find_submit'), ms: 600);
-    await shot('pitch_find_review');
-    nav.popUntil((r) => r.isFirst);
-    await tester.pump(const Duration(seconds: 1));
-
-    // Lesson lead above an identify question: the sound strip, the quiet
-    // Anlat/Söyle links and the answer grid (a new item, then a review).
-    final scaleNodes = trainerPaths[TrainerKind.scale]!.nodes;
-    for (final node in [
-      scaleNodes.firstWhere((n) => n.newItems.contains('harmonic_minor')),
-      scaleNodes.firstWhere((n) => n.newItems.isEmpty && n.items.length > 2),
-    ]) {
-      nav.push(MaterialPageRoute<void>(builder: (_) => LessonFlow(node: node)));
-      await shot('lesson_lead_${node.newItems.isEmpty ? 'review' : 'new'}');
-      // The explanation page behind "Anlat", and the sing page.
-      if (node.newItems.isNotEmpty) {
-        await tap(key('lead_learn'));
-        await shot('lesson_meet');
-        await tap(key('lesson_next'));
-        await tap(key('lead_sing'));
-        await shot('lesson_sing_page');
-      }
-      nav.popUntil((r) => r.isFirst);
-      await tester.pump(const Duration(milliseconds: 600));
-    }
-
-    // DESIGN-23: clap rhythm ready, count-in and a passed round.
-    final ear = _TourEar();
-    final rhythm = clapLadder.first;
-    nav.push(
-      MaterialPageRoute<void>(
-        builder: (_) => ClapRhythmScreen(player: _TourPlayer(), listener: ear),
-      ),
-    );
-    await shot('clap_ready');
-    await tap(key('clap_start'), ms: 0);
-    await tester.pump();
-    await tester.pump(
-      Duration(milliseconds: clapLeadInMs + rhythm.onsetsMs.last + 600),
-    );
-    await shotOnce('clap_count_in');
-    await tester.pump(Duration(milliseconds: (4 * 60000 / rhythm.bpm).round()));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.pump();
-    for (final o in rhythm.onsetsMs) {
-      ear.clap(o + 500);
-      await tester.pump(const Duration(milliseconds: 1));
-    }
-    await tester.pump();
-    await shot('clap_result');
-    nav.popUntil((r) => r.isFirst);
-    await tester.pump(const Duration(seconds: 1));
-
-    // STRAT-03: every ear trainer's path, free practice and statistics.
-    for (final kind in TrainerKind.values) {
-      for (final (label, page) in <(String, Widget)>[
-        ('skill', SkillScreen(trainer: kind)),
-        ('practice', PracticeSetupScreen(trainer: kind)),
-        ('stats', TrainerStatsScreen(trainer: kind)),
-      ]) {
-        nav.push(MaterialPageRoute<void>(builder: (_) => page));
-        await shot('${label}_${kind.id}');
-        nav.popUntil((r) => r.isFirst);
-        await tester.pump(const Duration(milliseconds: 600));
-      }
-    }
-
-    // Settings and its pickers.
-    await tap(key('tab_0'));
     await toTop();
-    await tap(key('open_settings'));
-    for (final k in [
-      'settings_goal',
-      'settings_level',
-      'settings_minutes',
-      'settings_part',
-      'settings_language',
-    ]) {
-      await tap(key(k));
-      await shotOnce(k);
-      await tester.tapAt(const Offset(20, 60));
-      await tester.pump(const Duration(milliseconds: 600));
-    }
-    nav.popUntil((r) => r.isFirst);
-    await tester.pump(const Duration(seconds: 1));
+  }
+
+  void finish() {
     // ignore: avoid_print
-    print('TOUR shots: $n, skipped steps: ${skipped.length}');
-    if (_textScale.isNotEmpty) {
+    print(
+      'TOUR ${_width}px text ${_textScale.isEmpty ? 1 : _textScale} '
+      '${_dark ? 'dark' : 'light'} $_lang: $_n shots, '
+      '${_missing.length} missing, ${_repeats.length} repeats, '
+      '${_overflows.length} overflows',
+    );
+    // ignore: avoid_print
+    for (final line in [..._missing, ..._repeats, ..._overflows]) {
       // ignore: avoid_print
-      print('TOUR overflows at ${_textScale}x: ${overflows.length}');
-      // ignore: avoid_print
-      overflows.forEach(print);
+      print('TOUR $line');
     }
-    for (final k in skipped) {
-      // ignore: avoid_print
-      print('TOUR skipped: $k');
-    }
-  });
+    expect(_missing, isEmpty, reason: 'steps whose target is gone');
+    expect(_repeats, isEmpty, reason: 'shots identical to an earlier one');
+  }
 }
 
 class _TourEar implements ClapListener {
