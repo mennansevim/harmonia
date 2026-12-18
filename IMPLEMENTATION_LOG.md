@@ -1,5 +1,21 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-18 · 1.0.59 (59) IPA üretildi (yüklenmedi)
+
+- Kaynak: `feat/astra-yenileme` dalı (`618fda7` + sürüm artışı). İçerik:
+  ana klasördeki çalışma (baseline ve alkış düzeltmesi) ile R11, R1, R12.
+  Görünüm değişmedi. Kalite kapısı aynı kod üzerinde geçti (3107 test).
+- `pubspec.yaml` 1.0.58+58 → 1.0.59+59. `flutter build ipa --release`;
+  define'lar (RESONIA_CHANNEL=beta, Supabase URL ve publishable key)
+  1.0.58'in derleme ayarından geçici JSON'a alındı, sonra silindi.
+  ExportOptions 1.0.58'inki. `SENTRY_DSN` önceki derlemelerde olduğu gibi
+  yok; R1'in yazma hatası raporu bu derlemede bir şey göndermez.
+- `verify_ios_ipa.py` geçti: Apple Distribution L3Z9U2B39K, yetkiler, 25
+  gizlilik manifesti, 1.0.59 / 59. `Vocalart.ipa` 51560875 bayt, SHA-256
+  `f17c80702035509222f6e51be982707917e24a1340fd18e6e2d97d24e440dbdd`;
+  kopyası `../vocalart-astra/build/ios/ipa-1.0.59+59/`.
+- Upload, TestFlight ve fiziksel cihaz denemesi yapılmadı.
+
 ## 2026-12-18 — Ana klasördeki alkış değişikliği dala alındı
 
 - `3fb8dcd baseline`'dan sonra ana klasörde yalnız `lib/trainer/koro/clap_rhythm.dart`
