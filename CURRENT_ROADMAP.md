@@ -1,5 +1,11 @@
 # Resonia — Current Roadmap
 
+**2026-12-18 akşam — tasarım aynı kalıyor; R11 düzeltildi:** ASTRA A/B/C
+uygulanmayacak. "Verilerimi sil" artık yerel sıralama kaydını (takma ad, arkadaş
+kodu, skorlar) da siliyor. Sırada görünümü değiştirmeyen işler var: R1 (kayıt
+güvencesi ve bütün belgeleri sınayan silme testi) ve R12 (ses oturumu; cihaz testi
+gerekir).
+
 **2026-12-18 akşam — ASTRA-01 mimari ikinci geçiş:** kanıt `docs/product/astra-kanit/`
 altına alındı; yeni R11 (silme `ranking.json`'u atlıyor, R1 ile birlikte) ve R12
 (tek ses oturumu sahibi, cihaz testi gerekir). Karar hâlâ bekliyor: yön, kapsam.

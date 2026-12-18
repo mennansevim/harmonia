@@ -1,3 +1,6 @@
+// Archived evidence script (ASTRA-01); prints its report by design.
+// ignore_for_file: avoid_print
+
 import 'package:resonia/trainer/domain/learning_package.dart';
 import 'package:resonia/domain/perception/melodic_contour.dart';
 

@@ -389,6 +389,7 @@ Bu geçiş yalnız okuma ve belge işidir. `lib/` değişmedi. Önceki ölçüm 
 - Hedef: `RankingController`'a yeni bir `forget()` metodu eklenir. Bu metot dosyayı siler ve bellekteki profili, skorları temizler. Silme listesi bu metodu çağırır. Yeni bir test bütün `JsonFileStore` adlarını listeler (`ear_trainer`, `ranking`, choir, results, research, kept takes, review pilot, practice prefs) ve silmeden sonra hiçbirinin kalmadığını sınar. Böylece ileride eklenen bir belge de unutulmaz.
 - Sınır: sunucudaki sıralama ve düello kayıtlarının hesap silmeyle temizlenip temizlenmediği bu geçişte incelenmedi.
 - Boyut S, risk düşük. **R1 ile aynı dilimde yapılmasını öneriyorum.**
+- **Durum (18.12 akşam): düzeltildi.** `RankingController.forget()` eklendi ve silme listesine bağlandı (`settings_tab.dart`). Kayıtlar artık sırayla yazılıyor, böylece yazılmakta olan bir kayıt silmeden sonra dosyayı geri getiremiyor. Üç yeni test var: denetleyicide iki, uygulama düzeyinde bir. Uygulama düzeyindeki test, düzeltme çıkarılınca kırılıyor. Silme ekranının görünümü ve metni değişmedi. Bütün `JsonFileStore` belgelerini listeleyip sınayan genel test henüz yazılmadı; R1 ile birlikte yazılacak.
 
 **R12 · Ses oturumunun tek sahibi yok [D, statik; davranış [C]].**
 - Sorun: iki ayrı kayıt motoru var: `infrastructure/audio/plugin_audio_lab_backend.dart` (alıştırmalar) ve `choir/audio/plugin_take_engine.dart` (koro). Ayarları farklı:
@@ -509,6 +510,8 @@ Her biri tek başına çalışan dilim; her dilimde kalite kapısı, 320/390 × 
 ---
 
 ## 9. Vermen gereken kararlar
+
+> **18.12 akşam kararı:** tasarım aynı kalıyor. A/B/C yönlerinin hiçbiri uygulanmayacak. Bundan sonraki işler görünümü değiştirmeyen kod, veri ve gizlilik işleri (R1, R11, R12 ve benzerleri). Aşağıdaki yön ve kapsam maddeleri bu kararla kapandı.
 
 1. **Tasarım yönü:** A Deste · B Şerit (önerim) · C Merdiven.
 2. **Bölüm 2 kapsamı:** §8'deki işlerin hangileri. Önerim ilk onayda 1–7; 8–10 aynı onaya da girebilir.

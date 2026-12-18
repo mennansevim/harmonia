@@ -1,3 +1,6 @@
+// Archived evidence script (ASTRA-01); prints its report by design.
+// ignore_for_file: avoid_print
+
 // Read-only simulation of the Vocalart programme ladder (no repo writes).
 // Run: dart --packages=<worktree>/.dart_tool/package_config.json sim.dart
 import 'dart:math';

@@ -1,5 +1,22 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-18 — R11: "Verilerimi sil" sıralama kaydını da siliyor
+
+- Kullanıcı kararı: tasarım aynı kalıyor (ASTRA A/B/C uygulanmayacak).
+- `RankingController.forget()` yerel `ranking.json`'u siler ve bellekteki takma
+  adı, arkadaş kodunu, en iyi skorları ve günün denemelerini temizler. Sunucuya
+  istek göndermez. Ayarlar'daki silme akışı bu metodu çağırıyor.
+- Sıralama kayıtları artık sırayla yazılıyor. Önceden eşzamanlı yazmalar aynı
+  geçici dosyayı paylaşıyordu; ayrıca yazılmakta olan bir kayıt silmeden sonra
+  dosyayı geri getirebiliyordu.
+- Testler: `ranking_controller_test` 2 yeni, `trainer_app_test` 1 yeni.
+  Uygulama düzeyindeki test düzeltme çıkarılınca kırılıyor.
+  Kalite kapısı yeşil: biçim ve analiz temiz, 3091 test geçti, 14 atlandı.
+- Görünüm değişmedi. Sunucudaki sıralama ve düello verilerinin hesap
+  silmeyle temizlenmesi incelenmedi. Gerçek cihazda denenmedi.
+- Arşivlenen iki kanıt betiğine `avoid_print` susturması eklendi; önceki
+  commit analiz kapısını bozmuştu.
+
 ## 2026-12-18 — ASTRA-01 mimari ikinci geçiş (belge, kod değişmedi)
 
 - `/tmp` altındaki ölçüm raporları ve betikler `docs/product/astra-kanit/`

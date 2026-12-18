@@ -131,7 +131,37 @@ class RankingController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _save() async {
+  /// Writes run one after another, so [forget] can wait for the last one
+  /// before it deletes the record.
+  /// Null while nothing is being written; no future is made before the
+  /// first write, so the chain runs in the zone that saves.
+  Future<void>? _writing;
+
+  Future<void> _save() {
+    final previous = _writing;
+    late final Future<void> current;
+    current = (previous == null ? _write() : previous.then((_) => _write()))
+        .whenComplete(() {
+          if (identical(_writing, current)) _writing = null;
+        });
+    return _writing = current;
+  }
+
+  /// "Delete my data": the device record and everything read from it go
+  /// (nickname, friend code, bests, daily attempts). Nothing is sent to the
+  /// shared boards. Throws when the record cannot be deleted; safe to repeat.
+  Future<void> forget() async {
+    profile = null;
+    best.clear();
+    dailyFirst.clear();
+    _bySession.clear();
+    lastError = null;
+    notifyListeners();
+    await _writing;
+    await _persistence.delete();
+  }
+
+  Future<void> _write() async {
     final cutoff = DateTime.now().toUtc().subtract(
       const Duration(days: keepDays),
     );
