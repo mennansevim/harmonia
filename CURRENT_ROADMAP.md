@@ -1,5 +1,15 @@
 # Resonia — Current Roadmap
 
+**2026-12-18 — ASTRA-01 yenileme analizi (Bölüm 1, karar bekliyor):**
+Worktree `../vocalart-astra`, dal `feat/astra-yenileme`. Ekran turu onarıldı
+(17 atlanan adım ve 11 tekrar kare → 0; 320/390, büyük yazı, koyu, EN
+seçenekleri). `docs/product/VOCALART_YENILEME_ANALIZI.md`: pazar güncellemesi
+(App Store TR'de ≥10 Türkçe sınav hazırlık uygulaması), ölçülebilir "ilk 3"
+hedefi, eğitim modeli, kullanım bulguları, sıralı refactor (önce kayıt
+güvencesi) ve üç tasarım yönü (A Deste, B Şerit önerilen, C Merdiven;
+`design-exports/astra-yonler/`). Üretim kodu değişmedi; cihaz, eğitimci ve
+kullanıcı kapıları açık. Bölüm 2 yön ve kapsam kararını bekliyor.
+
 **2026-12-18 — Mikrofonlu alkışta ses bitiş kapısı:** Referans, dört
 sayma sesi ve başlangıç işareti tamamlanmadan cevap mikrofonu açılmaz.
 Yarıda kesilen ses sonrası yeniden deneme sunulur. Cihaz kabulü açık.

@@ -1,5 +1,23 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-18 — ASTRA-01 Bölüm 1: analiz, ekran turu, tasarım yönleri
+
+- Ana klasördeki 13 kirli izlenen dosya `../vocalart-astra` worktree'sine
+  taşındı (`3fb8dcd baseline`); ana klasöre dokunulmadı. Başlangıç kalite
+  kapısı: biçim ve analiz temiz, 3088 test geçti, 10 atlandı.
+- `test/trainer/screenshot_tour_test.dart` yeniden yazıldı: ilk açılıştan
+  ilk derse, Bugün, program, her alıştırma türü, alkış, Gelişim, Profil,
+  üyelik ve kataloğa ulaşıyor; eksik hedef ya da aynı kare turu düşürüyor.
+  Matris: 390/320 × 1/2 yazı × açık/koyu × TR/EN; 320 px + 2× yazıda 5
+  üretim taşması bulundu (raporda dosya:satır). Taban görüntüler
+  `design-exports/astra-yonler/once/`.
+- Üç tasarım yönü `test/astra/` altında prototip (lib'e bağlı değil), aynı
+  program verisi ve örnek senaryoyla, açık ve koyu; 320 px + 2× yazıda 0
+  taşma. Görüntüler `design-exports/astra-yonler/{A,B,C}`.
+- `COMPETITOR_RESEARCH.md` başına 2026-12-18 mağaza güncellemesi eklendi.
+- Üretim kodu, puan, ölçüt, tolerans, fiyat ve satış değişmedi. Görüntüler
+  test ortamında; cihaz, mikrofon, eğitimci ve kullanıcı kapıları açık.
+
 ## 2026-12-18 — Mikrofonlu alkışta ses bitiş kapısı
 
 - Referans ve sayma animasyonu tek başına cevap kaydını açmaz;
