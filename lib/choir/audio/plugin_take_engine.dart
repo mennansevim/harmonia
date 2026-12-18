@@ -1,12 +1,11 @@
 import 'dart:async';
-import 'dart:io';
 
-import 'package:audio_session/audio_session.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:record/record.dart';
 
 import '../../domain/audio/capture_quality.dart';
-import '../../infrastructure/audio/audio_route_mapping.dart';
+import '../../domain/audio/audio_session_port.dart';
+import '../../infrastructure/audio/platform_audio_session.dart';
 import 'take_engine.dart';
 
 class PluginChoirPlayer implements ChoirPlayer {
@@ -48,6 +47,11 @@ class PluginChoirPlayer implements ChoirPlayer {
 /// player must not touch it. Hands-free Bluetooth is left out so the phone's
 /// own microphone keeps full quality and earbuds stay on A2DP.
 class PluginTakeCapture implements TakeCapture {
+  PluginTakeCapture({AudioSessionPort? session})
+    : _session = session ?? PlatformAudioSession.instance;
+
+  /// The platform audio session (R12: one owner for the whole app).
+  final AudioSessionPort _session;
   final _recorder = AudioRecorder();
   final _player = AudioPlayer(
     handleInterruptions: false,
@@ -87,30 +91,21 @@ class PluginTakeCapture implements TakeCapture {
 
   @override
   Future<AudioRouteSnapshot> route() async {
-    final devices = await (await AudioSession.instance).getDevices();
-    return routeFromDevices(devices, activeRouteReported: Platform.isIOS);
+    return _session.currentRoute();
   }
 
   Future<void> _watch() async {
     if (_watching) return;
     _watching = true;
-    final session = await AudioSession.instance;
-    _subscriptions
-      ..add(
-        session.interruptionEventStream.listen((event) {
-          if (event.begin) _events.add(TakeInterruption.focusLost);
+    _subscriptions.add(
+      (await _session.events()).listen(
+        (event) => _events.add(switch (event.kind) {
+          AudioSessionEventKind.focusLost => TakeInterruption.focusLost,
+          AudioSessionEventKind.becameNoisy ||
+          AudioSessionEventKind.devicesChanged => TakeInterruption.routeChanged,
         }),
-      )
-      ..add(
-        session.becomingNoisyEventStream.listen(
-          (_) => _events.add(TakeInterruption.routeChanged),
-        ),
-      )
-      ..add(
-        session.devicesChangedEventStream.listen(
-          (_) => _events.add(TakeInterruption.routeChanged),
-        ),
-      );
+      ),
+    );
   }
 
   @override

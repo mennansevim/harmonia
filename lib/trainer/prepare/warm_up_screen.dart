@@ -1,13 +1,13 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/theme/resonia_theme.dart';
+import '../../domain/audio/audio_session_port.dart';
 import '../../domain/lang.dart';
 import '../app/scope.dart';
 import '../audio/trainer_audio.dart';
@@ -197,19 +197,19 @@ class _WarmUpScreenState extends State<WarmUpScreen>
         !kIsWeb &&
         (defaultTargetPlatform == TargetPlatform.iOS ||
             defaultTargetPlatform == TargetPlatform.android)) {
-      unawaited(_watchPlatformFocus());
+      unawaited(_watchPlatformFocus(TrainerScope.read(context).audioSession));
     } else {
       _focusReady = true;
     }
   }
 
-  Future<void> _watchPlatformFocus() async {
+  Future<void> _watchPlatformFocus(AudioSessionPort? session) async {
     try {
-      final session = await AudioSession.instance;
+      // Without a session there is no interruption monitor: no guide.
+      if (session == null) throw StateError('No audio session');
+      final events = await session.events();
       if (!mounted) return;
-      _watch(session.interruptionEventStream.where((event) => event.begin));
-      _watch(session.becomingNoisyEventStream);
-      _watch(session.devicesChangedEventStream);
+      _watch(events);
       _focusReady = true;
     } catch (_) {
       // Do not start a guide without an interruption monitor on mobile.

@@ -23,6 +23,7 @@ import '../../choir/online/online_choir_controller.dart';
 import '../../choir/online/supabase_choir_backend.dart';
 import '../../choir/online/supabase_choir_remote.dart';
 import '../../infrastructure/account/supabase_consent_backend.dart';
+import '../../infrastructure/audio/platform_audio_session.dart';
 import '../../infrastructure/crash/crash_reporting.dart';
 import '../../application/ranking/ranking_backend.dart'
     show rankingsServerEnabled;
@@ -429,6 +430,7 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
     coach: _coach,
     keptTakes: _keptTakes,
     liveAudio: widget.liveAudio,
+    audioSession: PlatformAudioSession.instance,
     child: AppServices(
       history: _history,
       cleanup: _cleanup,

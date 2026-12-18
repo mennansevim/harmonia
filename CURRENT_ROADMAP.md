@@ -1,5 +1,10 @@
 # Resonia — Current Roadmap
 
+**2026-12-18 akşam — R12 tek ses oturumu sahibi:** platform ses oturumu yalnız
+`PlatformAudioSession`'dan açılıyor. Alıştırma ve koro kayıt motorları, ısınma ve
+nabız aynı portu kullanıyor. Kategori ve Bluetooth politikası değişmedi; HFP
+farkı ve kesinti davranışı cihaz günü listesinde (`AUDIO_TESTING.md`).
+
 **2026-12-18 akşam — R1 kayıt güvencesi:** altın belge testi (bütün anahtarlar),
 `version` okuma (daha yeni belgenin üzerine yazılmıyor), yazma hatası Sentry'ye
 yalnız türüyle bir kez, 9 kayıt belgesi için silme koruması. Görünüm değişmedi.

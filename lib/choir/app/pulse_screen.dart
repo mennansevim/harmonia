@@ -1,13 +1,11 @@
 import 'dart:async';
-import 'dart:io';
 
-import 'package:audio_session/audio_session.dart';
 import 'package:flutter/material.dart';
 
 import '../../domain/audio/audio_capture.dart';
 import '../../domain/audio/capture_quality.dart';
 import '../../domain/lang.dart';
-import '../../infrastructure/audio/audio_route_mapping.dart';
+import '../../infrastructure/audio/platform_audio_session.dart';
 import '../../infrastructure/audio/click_track.dart';
 import '../../infrastructure/audio/just_audio_clip_player.dart';
 import '../../trainer/app/scope.dart';
@@ -19,10 +17,8 @@ import '../domain/pulse_measure.dart';
 /// Where the sound goes, for the Bluetooth note. Device-unverified mapping.
 typedef RouteProbe = Future<AudioRouteSnapshot> Function();
 
-Future<AudioRouteSnapshot> _systemRoute() async {
-  final devices = await (await AudioSession.instance).getDevices();
-  return routeFromDevices(devices, activeRouteReported: Platform.isIOS);
-}
+Future<AudioRouteSnapshot> _systemRoute() =>
+    PlatformAudioSession.instance.currentRoute();
 
 /// Silence before the first click, so the clip does not start clipped.
 const pulseLeadInMs = 300;

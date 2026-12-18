@@ -1,5 +1,26 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-18 — R12: tek ses oturumu sahibi (davranış ve görünüm değişmedi)
+
+- `AudioSessionPort` (`lib/domain/audio/audio_session_port.dart`) ve tek
+  uyarlayıcı `PlatformAudioSession` (`lib/infrastructure/audio/`) eklendi.
+  Port kesinti başlangıcını, kulaklık çıkarılmasını ve cihaz değişikliğini
+  bildiriyor; rotayı ve alıştırma ön ayarını da veriyor.
+- Porta taşınanlar: `PluginAudioLabBackend`, `PluginTakeCapture`, nabız
+  ekranının rota sorgusu ve ısınma ekranı. Isınma portu
+  `TrainerScope.audioSession` üzerinden alıyor, artık eklentiyi doğrudan
+  içe aktarmıyor.
+- Olayların her motordaki anlamı korundu. Alıştırma motoru cihaz
+  değişikliğine yalnız cihaz eklenip çıkınca tepki veriyor; diğerleri her
+  bildirime. iOS kategori ve Bluetooth/HFP farkı bilerek bırakıldı;
+  tekleştirme cihaz ölçümünü bekliyor (`AUDIO_TESTING.md`).
+- Testler: ısınmada üç olay türü rehberi durduruyor; port yokken ya da
+  açılamazken rehber başlamıyor. Eklentiyi yalnız izinli dosyaların içe
+  aktarmasını sınayan koruma testi eklendi. Ulaşılmayan
+  `melody_practice_screen` ve QA girişi dokunulmadan izinli listede.
+- Kalite kapısı yeşil: biçim ve analiz temiz, 3105 test geçti, 14 atlandı.
+  Gerçek cihazda denenmedi.
+
 ## 2026-12-18 — R1: kayıt güvencesi (görünüm değişmedi)
 
 - Altın belge: `test/trainer/fixtures/trainer_store_v1.json`, `TrainerStore`'un

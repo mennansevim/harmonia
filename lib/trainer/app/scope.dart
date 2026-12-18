@@ -4,6 +4,7 @@ import '../../application/coach_service.dart';
 import '../../application/practice_reminder.dart';
 import '../../application/research_log.dart';
 import '../../application/result_history.dart';
+import '../../domain/audio/audio_session_port.dart';
 import '../../infrastructure/audio/orphan_audio_cleaner.dart';
 import '../../infrastructure/storage/file_review_pilot_log.dart';
 import '../audio/trainer_audio.dart';
@@ -25,6 +26,7 @@ class TrainerScope extends InheritedNotifier<TrainerStore> {
     this.coach,
     this.keptTakes,
     this.liveAudio = true,
+    this.audioSession,
     required super.child,
   }) : super(notifier: store);
 
@@ -50,6 +52,10 @@ class TrainerScope extends InheritedNotifier<TrainerStore> {
 
   /// False in widget tests: choir screens must not open real microphones.
   final bool liveAudio;
+
+  /// The platform audio session (R12). Null where none is wired (widget
+  /// tests): a screen that must watch interruptions then does not start.
+  final AudioSessionPort? audioSession;
 
   static TrainerScope of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<TrainerScope>()!;

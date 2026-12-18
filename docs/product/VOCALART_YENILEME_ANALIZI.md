@@ -407,6 +407,13 @@ Bu geçiş yalnız okuma ve belge işidir. `lib/` değişmedi. Önceki ölçüm 
 - Hedef: `domain/audio` altında tek bir `AudioSessionPort`, `infrastructure` altında tek bir uyarlayıcı. Kategori, Bluetooth politikası, rota ve kesinti olaylarını bu ikisi yönetir. Ekran ve kontrolcüler yalnız olay akışına abone olur. Egzersizin arka plana geçme ve kesinti politikası (turu durdur, puan üretme, "Tekrar dene") R3'teki iskeletin kontrolcü tarafına girer; her ekran kendi kopyasını yazmaz. Yeni paket gerekmez.
 - Geçiş: önce bugünkü davranışı sabitleyen sahte oturum testleri, sonra motor motor taşıma. Bluetooth politikasının seçimi ve sonuç **gerçek cihazda** doğrulanmalı **[C]**.
 - Boyut M, risk orta. R3'ten önce ya da onunla birlikte yapılmalı. Cihaz günü listesine eklenmeli.
+- **Durum (18.12 akşam): ortak oturum yapıldı, politika değişmedi.**
+  - `domain/audio/audio_session_port.dart` (port) ve `infrastructure/audio/platform_audio_session.dart` (tek uyarlayıcı) eklendi.
+  - Alıştırma motoru, koro kayıt motoru, ısınma ekranı ve nabız ekranının rota sorgusu porta taşındı. Isınma ekranı portu `TrainerScope.audioSession` üzerinden alıyor.
+  - Olayların davranışı korundu. Alıştırma motoru cihaz değişikliğine yalnız cihaz eklenip çıkınca tepki veriyor; koro motoru ve ısınma her bildirime tepki veriyor.
+  - Yeni testler: ısınmada üç olay türü, port yokken ve port açılamazken. Ayrıca eklentiyi yalnız izinli dosyaların içe aktarmasını sınayan koruma testi var.
+  - Kategori ve Bluetooth (HFP) farkı bilerek bırakıldı. Tekleştirme cihaz ölçümünden sonra yapılacak (`AUDIO_TESTING.md`) **[C]**.
+  - Ekranların kendi yaşam döngüsü kodu henüz ortak iskelete alınmadı; bu iş R3'ün parçası.
 
 **Güncellenmiş sıra:**
 1. R1 + R11 (kayıt güvencesi ve eksiksiz silme)

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/domain/audio/audio_capture.dart';
+import 'package:resonia/domain/audio/audio_session_port.dart';
+import 'package:resonia/domain/audio/capture_quality.dart';
 import 'package:resonia/trainer/app/scope.dart';
 import 'package:resonia/trainer/audio/synth.dart';
 import 'package:resonia/trainer/audio/trainer_audio.dart';
@@ -27,6 +29,26 @@ class _GuidePlayer implements ReferenceClipPlayer {
   @override
   Future<void> close() => stop();
 }
+
+/// The app's audio session for the screen (R12), driven by the test.
+class _Session implements AudioSessionPort {
+  _Session({this.fails = false});
+  final bool fails;
+  final events_ = StreamController<AudioSessionEvent>();
+  @override
+  Future<Stream<AudioSessionEvent>> events() async {
+    if (fails) throw StateError('no session');
+    return events_.stream;
+  }
+
+  @override
+  Future<AudioRouteSnapshot> currentRoute() async =>
+      const AudioRouteSnapshot.unknown();
+  @override
+  Future<void> configureForExerciseCapture() async {}
+}
+
+final _phone = TargetPlatformVariant.only(TargetPlatform.iOS);
 
 TrainerAudio _guideAudio(_GuidePlayer player) =>
     TrainerAudio(player: player, ui: UiSounds.silent())..timbre = Timbre.sine;
@@ -242,6 +264,62 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     expect(interruptions.hasListener, isFalse);
     unawaited(interruptions.close());
+  });
+
+  group('on a phone, the guide watches the app audio session', () {
+    Future<(_GuidePlayer, TrainerAudio)> open(
+      WidgetTester tester,
+      AudioSessionPort? session,
+    ) async {
+      final store = memoryStore({'koroRange': '48-67'});
+      await store.load();
+      final player = _GuidePlayer();
+      final audio = _guideAudio(player);
+      await tester.pumpWidget(
+        TrainerScope(
+          store: store,
+          audio: audio,
+          audioSession: session,
+          child: const MaterialApp(home: WarmUpScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('warmup_start')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(Key('warmup_play_${warmUpPatterns.first.id}')),
+      );
+      await tester.pump();
+      return (player, audio);
+    }
+
+    for (final kind in AudioSessionEventKind.values) {
+      testWidgets('${kind.name} stops the guide', (tester) async {
+        final session = _Session();
+        final (player, audio) = await open(tester, session);
+        final playing = player.playing!;
+        session.events_.add(AudioSessionEvent(kind));
+        await tester.pumpAndSettle();
+        expect(playing.isCompleted, isTrue);
+        expect(audio.playing.value, isFalse);
+        expect(find.text('Ses tamamlanmadı. Yeniden dene.'), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+        expect(session.events_.hasListener, isFalse);
+      }, variant: _phone);
+    }
+
+    testWidgets('no session wired: the guide does not start', (tester) async {
+      final (player, _) = await open(tester, null);
+      expect(player.playing, isNull);
+      expect(find.text('Ses tamamlanmadı. Yeniden dene.'), findsOneWidget);
+    }, variant: _phone);
+
+    testWidgets('a session that cannot open: the guide does not start', (
+      tester,
+    ) async {
+      final (player, _) = await open(tester, _Session(fails: true));
+      expect(player.playing, isNull);
+    }, variant: _phone);
   });
 
   testWidgets('silent preview and skipping do not count as a warm-up', (
