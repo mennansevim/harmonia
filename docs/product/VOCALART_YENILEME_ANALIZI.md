@@ -162,7 +162,7 @@ Arama terimine göre gösterim, ürün sayfası görüntüleme ve dönüşüm (A
 
 ## 4. Eğitim modeli
 
-Kanıt: kodun satır satır okunması ve uygulamanın kendi imleç ve defter kodunu Dart VM'de çalıştıran iki salt-okur betik (`/tmp/astra-edu/inventory.dart`, `sim.dart`; ayrıntı `/tmp/astra-edu/RAPOR.md`). Simülasyon öğrenci verisi değildir, kuralların sonucudur.
+Kanıt: kodun satır satır okunması ve uygulamanın kendi imleç ve defter kodunu Dart VM'de çalıştıran iki salt-okur betik (`docs/product/astra-kanit/egitim/inventory.dart`, `sim.dart`; ayrıntı `docs/product/astra-kanit/egitim/RAPOR.md`). Simülasyon öğrenci verisi değildir, kuralların sonucudur.
 
 ### 4.1 Uygulama öğretiyor mu, sınıyor mu?
 
@@ -275,7 +275,7 @@ Kanıt: `design-exports/astra-yonler/once/` (390 px, TR, açık; dosya adındaki
 
 | # | Önem | Ekran / kanıt | Bulgu | Düzeltme |
 |---|---|---|---|---|
-| 1 | P1 | Dinleme 011–016, ritim 030, dikte 034, alkış 040, serbest 071 | **Beş farklı egzersiz düzeni.** Başlık üç biçimde (CrumbBar büyük harf / iki satırlı ExerciseHeader / X + nokta şeridi), oynat beş biçimde (orta disk, alt "Dinle (0/3)", "Dinle ve başla", "Ezgiyi dinle", halka), ilerleme dört biçimde; 12 farklı alt çubuk boşluğu (`/tmp/astra-arch` §7) | Tek egzersiz iskeleti: üstte geri + başlık + tek sayaç; ortada sahne; altta sabit cevap bölgesi ve tek ana eylem |
+| 1 | P1 | Dinleme 011–016, ritim 030, dikte 034, alkış 040, serbest 071 | **Beş farklı egzersiz düzeni.** Başlık üç biçimde (CrumbBar büyük harf / iki satırlı ExerciseHeader / X + nokta şeridi), oynat beş biçimde (orta disk, alt "Dinle (0/3)", "Dinle ve başla", "Ezgiyi dinle", halka), ilerleme dört biçimde; 12 farklı alt çubuk boşluğu (`docs/product/astra-kanit/mimari/RAPOR.md` §7) | Tek egzersiz iskeleti: üstte geri + başlık + tek sayaç; ortada sahne; altta sabit cevap bölgesi ve tek ana eylem |
 | 2 | P1 | Dinleme 015 | Yanlışta yalnız "Doğrusu: Daha pes"; seçilen cevap çalınmıyor; doğru yönün çizgisi **mercan** | "▶ Seçtiğin / ▶ Doğrusu" puansız çift; doğru çizgi yeşil ya da nötr |
 | 3 | P1 | Sonuç 016 | "Temiz tur: ölçüt karşılandı", "Ölçüt (taslak)", "0 sn" süre, sıralama kartı; ikinci günün gerektiği ve sıradaki adım yok; hangi maddenin yanlış olduğu yok | Büyük 7/8 → "İlk temiz gün · yarın bir tur daha" → hatalı madde listesi → tek eylem "Sıradaki: Nefes" |
 | 4 | P1 | Egzersizler 025–026 | Satır ikonları sıraya göre mavi/mercan, çoğu aynı nota simgesi; mercan "Aralık/Ritim" anlamında (`exercise_tab_parts.dart:373-376`, `kit.dart:502-505`), Ses yeşil. DESIGN.md mercanı kendi içinde de iki farklı tanımlıyor (:253-255 ve :295-297) | Simge = eylem (dinle, dokun, söyle, yaz, kontrol), nötr renk. DESIGN.md'de mercan tek anlama insin |
@@ -305,7 +305,7 @@ Gök/lacivert palet ve koyu okyanus teması; kart destesi; ortadaki oynat; kuş 
 
 ## 6. Mimari ve refactor
 
-Kanıt: `/tmp/astra-arch/RAPOR.md` (betiklerle ölçüm, dosya:satır). Kullanıcının verdiği sayılar doğrulandı: `home_shell.dart` 3.626, `kit.dart` 2.448, `learning_package.dart` 2.384, `package_flow.dart` 2.035 satır; üretimde 246 sayısal `fontSize` (34 farklı değer, 125 kullanım DESIGN ölçeği dışında), 26 farklı köşe yarıçapı; `TrainerStore` **186 üye** (77 alan, 41 getter, 66 metot; "156" değil); altı giriş noktasından ulaşılmayan **98 dosya / 20.878 satır** (85'i yalnız testlerden, 9'u `tool/benchmark`'tan, 4'ü hiçbir yerden). [D]
+Kanıt: `docs/product/astra-kanit/mimari/RAPOR.md` (betiklerle ölçüm, dosya:satır). Kullanıcının verdiği sayılar doğrulandı: `home_shell.dart` 3.626, `kit.dart` 2.448, `learning_package.dart` 2.384, `package_flow.dart` 2.035 satır; üretimde 246 sayısal `fontSize` (34 farklı değer, 125 kullanım DESIGN ölçeği dışında), 26 farklı köşe yarıçapı; `TrainerStore` **186 üye** (77 alan, 41 getter, 66 metot; "156" değil); altı giriş noktasından ulaşılmayan **98 dosya / 20.878 satır** (85'i yalnız testlerden, 9'u `tool/benchmark`'tan, 4'ü hiçbir yerden). [D]
 
 Durum: harici durum kütüphanesi yok (`ChangeNotifier` + `InheritedNotifier`), ve **yenisini önermiyorum**: sorun kütüphane değil, yazma yollarının dağınıklığı. ARB'ye geçişi de şimdi önermiyorum: `tr('TR','EN')` 3.259 çağrıda tutarlı çalışıyor.
 
@@ -370,6 +370,58 @@ Sıra kullanıcıya etkisine, riske ve büyüklüğe göre (S küçük, M orta, 
 **R9 · Ulaşılmayan kodu aşamalı sil.** Toplu silme yok. Sıra: (1) hiç kullanılmayan 3 dosya (`domain/models/user.dart`, `exercise_attempt.dart`, `trainer/content/did_you_know.dart`); (2) üretim dosyalarındaki ≈700 satır ölü widget (`HeroPill`, `BulletCard`, `PageGlow`, `StageSquare`…); (3) yalnız kendi testi olan ölü kod; (4) eski `ResoniaApp` kabuğu (48 dosya / 12.211 satır) yapraktan köke, önce onu kullanan 4 karışık test üretim ekranları üzerinden yeniden yazılarak. Dokunulmaz: **akor dosyaları (16 + 9)**, `tool/benchmark`'ın kullandığı ses dosyaları, test mock'ları, insan inceleme/öğretim alan modelleri (ürün kararı). `data_export` yalnız eski kabukta: silmek ürün kararı **[K]**. `piano_chord_renderer.dart` tekil sample karışımı yapıyor; akor kayıtları incelenirken ayrıca konuşulmalı.
 
 **R10 · Katman ihlalleri.** `trainer_store.dart:29` yalnız `passPercentChoices` için arayüz kitine bağlanıyor; `daily_route.dart` ve `range_score.dart` saf mantık olduğu hâlde arayüz klasörlerinde; 15 üretim arayüz dosyası altyapıyı doğrudan import ediyor. Ayrı iş olarak değil, o dosyaya dokunulan dilimde düzeltilir.
+
+### 6.1 İkinci geçiş (18 Aralık akşamı): doğrulama ve yeni bulgular
+
+Bu geçiş yalnız okuma ve belge işidir. `lib/` değişmedi. Önceki ölçüm ad eşleşmesiyle yapılmıştı. Sıranın dayandığı iddialar bu kez satır satır kaynaktan okundu.
+
+**Doğrulananlar**
+- R1 [D]: `version` yalnız yazılıyor (`trainer_store.dart:1384`); okuyan kod yok. Yazma hatası `_flush` içinde yakalanıp bırakılıyor (`:755-760`), sonraki kayıtta yeniden deneniyor. `JsonFileStore.write` geçici dosyaya yazıp yeniden adlandırıyor (`json_file_store.dart:35-43`), yani yarım yazılmış belge kalmıyor. Okunamayan belgenin üzerine yazılmıyor; kenara alınıyor (`:747`, `:776-780`). **Düzeltme:** asıl risk "yazma hatası yutuluyor" değil. Belge 1 MB'ı aşarsa her yazma aynı hatayla düşer ve kullanıcı bunu hiç görmez. `days` günde bir kayıt büyüyor ve hiç budanmıyor, ama bu yolla 1 MB'a yıllar içinde ulaşılır **[Y]**; gerçek belge boyutu ölçülmedi. R1'in ilk sırada olmasının gerekçesi boyut değil, göç noktası ve tam gidiş-dönüş testinin eksikliği. Sıra değişmedi.
+- R2 [D, statik]: `exercise_catalog.dart:110` ritim ekranını yalnız katalogdan açılınca `Theme(data: ResoniaTheme.light())` ile sarıyor. Program yolu (`package_flow.dart:403`) sarmıyor. Yani aynı ekran girişe göre iki farklı temayla açılıyor. Ekran `resonia_ui.dart`'tan `LevelPicker` kullanıyor, o da `Theme.of(context).colorScheme` okuyor (`resonia_ui.dart:645-647`). Koyu temada katalogdan açılınca açık Material renkleri koyu `TC` zemine düşer. Bu statik çıkarım; ekran turu katalog yolunu çekmiyor, görüntüyle doğrulanmadı.
+- R8 [D, yaklaşık]: `TrainerScope.of(` 101 çağrıda kullanılıyor. `save()` her çağrıda `notifyListeners()` yapıyor (`:744-745`), dolayısıyla her kayıt bütün bağımlıları yeniden kuruyor. Arayüzden mağaza alanlarına doğrudan yazma ve `save()` sayıları ad eşleşmesiyle önceki ölçümle aynı büyüklükte (36 yazma, 43 `save` çağrısı; başka mağazaları da sayan geniş arama).
+
+**Ana klasörde baseline'dan sonra değişenler.** `3fb8dcd`'den sonra ana klasörde `lib/trainer/koro/clap_rhythm.dart` ve `test/trainer/clap_and_language_test.dart` değişti (18.12 17:00). Alkış ekranına uygulama arka plana geçince turu durduran yaşam döngüsü kodu eklenmiş (`WidgetsBindingObserver`, `_permissionPending`, `_interruptCleanup`). Diğer 8 kod/test dosyası baseline ile aynı. Bu worktree'deki ölçümler o dosya için eski. Bölüm 2'ye başlamadan önce o değişiklik buraya alınmalı (`../vocalart`'tan worktree'ye geçici kopya, ana klasöre dokunmadan).
+
+**Yeni bulgular (önceki ölçümde yoktu)**
+
+**R11 · "Verilerimi sil" sıralama kaydını silmiyor [D, statik] — öncelik yüksek.**
+- Sorun: Ayarlar'daki silme (`settings_tab.dart:781-795`) hatırlatıcıyı, sonuç geçmişini, araştırma günlüğünü, koroyu, saklanan kayıtları, geçici sesi ve `TrainerStore`'u siliyor. `ranking.json` silinmiyor. Bu belgede takma ad, arkadaş kodu, en iyi skorlar ve günün ilk denemeleri duruyor (`ranking_controller.dart:98-129, 140-150`). `RankingPersistence.delete()` tanımlı (`file_ranking_persistence.dart:15`), ama hiçbir yerden çağrılmıyor. Bellekteki `RankingController.profile` da silmeden sonra yerinde kalıyor. Kullanıcıların bir kısmı reşit değil, bu yüzden önemli.
+- Hedef: silme listesine `ranking?.forget()` eklenir. Bu adım dosyayı ve bellekteki profili temizler. Yeni bir test bütün `JsonFileStore` adlarını listeler (`ear_trainer`, `ranking`, choir, results, research, kept takes, review pilot, practice prefs) ve silmeden sonra hiçbirinin kalmadığını sınar. Böylece ileride eklenen bir belge de unutulmaz.
+- Sınır: sunucudaki sıralama ve düello kayıtlarının hesap silmeyle temizlenip temizlenmediği bu geçişte incelenmedi.
+- Boyut S, risk düşük. **R1 ile aynı dilimde yapılmasını öneriyorum.**
+
+**R12 · Ses oturumunun tek sahibi yok [D, statik; davranış [C]].**
+- Sorun: iki ayrı kayıt motoru var: `infrastructure/audio/plugin_audio_lab_backend.dart` (alıştırmalar) ve `choir/audio/plugin_take_engine.dart` (koro). Ayarları farklı:
+  - Alıştırma motoru önce `AudioSessionConfiguration.music()` kuruyor (`:110`), sonra `record`'u iOS ayarı vermeden başlatıyor. Eklentinin varsayılanı `allowBluetooth`'u da içeriyor, yani mikrofon Bluetooth kulaklığın HFP hattına düşebilir.
+  - Koro motoru HFP'yi dışarıda bırakıyor (`:60-73`).
+  
+  Kesinti/rota dinleme kodu en az dört yerde ayrı ayrı yazılmış (iki motor, `warm_up_screen.dart:206-215`, `melody_practice_screen.dart:78-90`). Üretimde 12'den fazla ekranın kendi `WidgetsBindingObserver`'ı var. Ana klasördeki son değişiklik alkış ekranına bir kopya daha ekledi.
+- Neden önemli: mikrofonlu perde ve alkış doğruluğu cihazda doğrulanmadı. Oturum kategorisi, rota ve kesinti davranışı ekrandan ekrana değişirse cihaz testindeki bir hatanın kaynağı bulunamaz.
+- Hedef: `domain/audio` altında tek bir `AudioSessionPort`, `infrastructure` altında tek bir uyarlayıcı. Kategori, Bluetooth politikası, rota ve kesinti olaylarını bu ikisi yönetir. Ekran ve kontrolcüler yalnız olay akışına abone olur. Egzersizin arka plana geçme ve kesinti politikası (turu durdur, puan üretme, "Tekrar dene") R3'teki iskeletin kontrolcü tarafına girer; her ekran kendi kopyasını yazmaz. Yeni paket gerekmez.
+- Geçiş: önce bugünkü davranışı sabitleyen sahte oturum testleri, sonra motor motor taşıma. Bluetooth politikasının seçimi ve sonuç **gerçek cihazda** doğrulanmalı **[C]**.
+- Boyut M, risk orta. R3'ten önce ya da onunla birlikte yapılmalı. Cihaz günü listesine eklenmeli.
+
+**Güncellenmiş sıra:**
+1. R1 + R11 (kayıt güvencesi ve eksiksiz silme)
+2. R2
+3. R12 + R3 (ses oturumu ve iskelet)
+4. R4
+5. R5
+6. R6
+7. R7
+8. R8
+9. R9
+10. R10 (dokunulan dosyada)
+
+**Hâlâ ölçülmeyenler:**
+- çalışma zamanı davranışı ve cihazda ses rotası
+- gerçek `ear_trainer.json` boyutu
+- test kapsamı (coverage)
+- analyzer düzeyinde ölü semboller (önceki sayım ad eşleşmesiyle yapıldı)
+- sunucu tarafı silme
+- uygulama boyutu
+
+Kanıt arşivi: `docs/product/astra-kanit/` (önceden `/tmp` altındaydı).
 
 
 ---
@@ -469,10 +521,10 @@ Her biri tek başına çalışan dilim; her dilimde kalite kapısı, 320/390 × 
 
 ---
 
-## 11. Sınırlar
+## 10. Sınırlar
 
 - Uygulama gerçek cihazda veya simülatörde açılmadı. Bütün ekran kanıtları `flutter test` ortamında, sessiz sesle, sahte alkış dinleyicisiyle ve mikrofonsuz çizildi. Perde, alkış, gecikme ve ses kalitesi hakkında hiçbir şey kanıtlamaz.
-- Gerçek kullanıcı, eğitimci ya da pilot verisi yok. Süreler uygulamanın kendi kurallarının simülasyonu ve taslak tahminlerdir (`/tmp/astra-edu/sim.dart`, `measured_exercise.dart:26-28`).
+- Gerçek kullanıcı, eğitimci ya da pilot verisi yok. Süreler uygulamanın kendi kurallarının simülasyonu ve taslak tahminlerdir (`docs/product/astra-kanit/egitim/sim.dart`, `measured_exercise.dart:26-28`).
 - Mağaza verisi 18.12.2026'da okunan anlık görüntüdür; arama sırası API sırasıyla yaklaşık gösterilir, telefondaki sıra değildir.
 - Tasarım yönleri statik prototiptir: gezinme, ses motoru, ölçüm yok; sayılar örnek senaryodur.
 - Hiçbir cihaz, mikrofon, eğitimci veya insan kapısı bu çalışmayla geçilmiş sayılmaz.

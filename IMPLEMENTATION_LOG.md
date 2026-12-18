@@ -1,5 +1,18 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-18 — ASTRA-01 mimari ikinci geçiş (belge, kod değişmedi)
+
+- `/tmp` altındaki ölçüm raporları ve betikler `docs/product/astra-kanit/`
+  altına taşındı; analizdeki atıflar düzeltildi.
+- R1/R2/R8 iddiaları kaynaktan okundu. R1 düzeltmesi: yazma atomik, asıl
+  risk 1 MB aşımında sessiz kalıcı yazma hatası ve göç noktasının yokluğu.
+- Yeni: "Verilerimi sil" `ranking.json`'u (takma ad, arkadaş kodu, skorlar)
+  silmiyor; `RankingPersistence.delete()` çağrılmıyor (R11). Ses oturumunun
+  tek sahibi yok: iki kayıt motoru farklı iOS/Bluetooth ayarıyla, kesinti
+  kodu en az dört yerde (R12, cihaz testi gerekir).
+- Ana klasörde baseline'dan sonra `clap_rhythm.dart` + testi değişti; Bölüm 2
+  öncesi worktree'ye alınmalı. Test çalıştırılmadı (yalnız belge).
+
 ## 2026-12-18 — ASTRA-01 Bölüm 1: analiz, ekran turu, tasarım yönleri
 
 - Ana klasördeki 13 kirli izlenen dosya `../vocalart-astra` worktree'sine

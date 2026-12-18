@@ -1,5 +1,9 @@
 # Resonia — Current Roadmap
 
+**2026-12-18 akşam — ASTRA-01 mimari ikinci geçiş:** kanıt `docs/product/astra-kanit/`
+altına alındı; yeni R11 (silme `ranking.json`'u atlıyor, R1 ile birlikte) ve R12
+(tek ses oturumu sahibi, cihaz testi gerekir). Karar hâlâ bekliyor: yön, kapsam.
+
 **2026-12-18 — ASTRA-01 yenileme analizi (Bölüm 1, karar bekliyor):**
 Worktree `../vocalart-astra`, dal `feat/astra-yenileme`. Ekran turu onarıldı
 (17 atlanan adım ve 11 tekrar kare → 0; 320/390, büyük yazı, koyu, EN
