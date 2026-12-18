@@ -298,6 +298,45 @@ void main() {
     session.dispose();
   });
 
+  test(
+    'incomplete reference cannot start a new take or pitch analysis',
+    () async {
+      final backend = FakeRoutedAudioLabBackend()..nextClip(_noise(2));
+      final player = _Player();
+      final worker = FakeRecordingPitchWorker();
+      final session = TrainerPitchSingSession(
+        target: TrainerPitchSingTarget.forNode(
+          node: _pitchNode(),
+          itemId: '0',
+          register: Register.medium,
+        ),
+        capture: backend,
+        referencePlayer: player,
+        worker: worker,
+        calibrationDuration: const Duration(milliseconds: 1),
+      );
+      addTearDown(() async {
+        await session.close();
+        session.dispose();
+      });
+      await session.calibrate();
+      backend.calls.clear();
+      final run = session.startAttempt();
+      await Future<void>.delayed(Duration.zero);
+      expect(session.phase, SingleToneSessionPhase.referencePlaying);
+      player.completion.completeError(
+        StateError('Playback did not reach the end'),
+      );
+      await run;
+      expect(session.diagnosticOutcome?.needsRetry, isTrue);
+      expect(session.diagnosticOutcome?.evidence, isNull);
+      expect(backend.calls, isNot(contains('start')));
+      expect(session.canListenBack, isFalse);
+      expect(worker.calls, 0);
+      expect(player.calls, containsAllInOrder(['play', 'stop']));
+    },
+  );
+
   test('cancel during playback cannot publish a late diagnostic', () async {
     final backend = FakeRoutedAudioLabBackend();
     final player = _Player();

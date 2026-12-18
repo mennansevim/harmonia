@@ -19,10 +19,12 @@ class JustAudioClipPlayer implements ReferenceClipPlayer {
   JustAudioClipPlayer({
     this.fadeOnInterrupt = false,
     this.requireNaturalCompletion = false,
+    this.naturalCompletionTimeout = const Duration(seconds: 15),
   });
 
   final bool fadeOnInterrupt;
   final bool requireNaturalCompletion;
+  final Duration naturalCompletionTimeout;
   AudioPlayer? _player;
   Directory? _directory;
   final _queue = ClipPlaybackQueue();
@@ -46,7 +48,7 @@ class JustAudioClipPlayer implements ReferenceClipPlayer {
   Future<PlaybackHandle> playWav(
     List<int> wavBytes, {
     bool naturalCompletion = false,
-    Duration naturalCompletionTimeout = const Duration(seconds: 15),
+    Duration? naturalCompletionTimeout,
   }) => _queue.prepare((requireCurrent) async {
     if (!kIsWeb) {
       _directory ??= await (await getTemporaryDirectory()).createTemp(
@@ -69,7 +71,7 @@ class JustAudioClipPlayer implements ReferenceClipPlayer {
         ? confirmNaturalClipCompletion(
             states: player.processingStateStream,
             play: player.play,
-            timeout: naturalCompletionTimeout,
+            timeout: naturalCompletionTimeout ?? this.naturalCompletionTimeout,
           ).then<void>((_) => requireCurrent())
         : player.play();
     completed.ignore();

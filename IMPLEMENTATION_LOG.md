@@ -1,5 +1,46 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-18 — Mikrofonlu alkışta ses bitiş kapısı
+
+- Referans ve sayma animasyonu tek başına cevap kaydını açmaz;
+  oynatıcı doğal bitişi bildirmeli. Başlangıç işareti de bitmeli.
+  Üç sesin her birinin kesilmesi sahte oynatıcıyla ayrı ayrı sınandı;
+  tamamlanmayan aşamada mikrofon açılmaz ve yeniden deneme sunulur.
+- 37 hedefli test, Dart biçimi ve statik analiz geçti. Fiziksel
+  zamanlama, mikrofon ve ses sızıntısı kabulü açık.
+
+## 2026-12-17 — Koro ezgi diktesinde dinleme kapısı
+
+- Sesli modda ilk referans doğal bitişe ulaşmadan klavye ve kontrol
+  açılmaz. Ekran kendi referans oynatıcısını kapatır; arka plan
+  kesintisinden gelen geç bitişi yok sayar. Sessiz önizleme değişmedi.
+- 23 hedefli test, Dart biçim kontrolü ve statik analiz geçti.
+  Fiziksel iOS ve Android doğrulaması bekliyor.
+
+## 2026-12-17 — Koro ritim diktesinde dinleme kapısı
+
+- Sesli modda ilk doğal bitiş gelene kadar seçenekler kapalı kalır.
+  Hata veya arka plan geçişi yarım dinlemeyi geçersiz kılar; yeni soru
+  önceki dinlemeyi devralmaz. Sessiz önizleme davranışı değişmedi.
+- 22 hedefli test, Dart biçim kontrolü ve statik analiz geçti.
+  Fiziksel iOS ve Android'de kesinti ve yeniden deneme doğrulanmadı.
+
+## 2026-12-17 — Ritim taklidinde doğal oynatma bitişi
+
+- Doğal bitiş koşulu tüm ritim taklidi desenlerine uygulandı. Uzun
+  referanslar için ritim oynatıcısına ayrı üst süre verildi. Başarısız
+  oynatma durdurulur; ilk dinlemede vuruşlar kilitli kalır, başarısız
+  tekrarda önceki geçerli dinleme korunur.
+- 26 hedefli test, Dart biçimi ve statik analiz geçti. Fiziksel iOS ve
+  Android'de referans bitişi ve kesinti doğrulanmadı.
+
+## 2026-12-17 — Eğitim rotasında nota söyleme referansının bitişi
+
+- Mobil oynatıcı tamamlanma sinyali ister. Yarıda kalan referans nötr
+  yeniden deneme verir; cevap kaydı, analiz ve tekrar dinleme açılmaz.
+- 30 hedefli test, Dart biçimi ve statik analiz geçti. Fiziksel iOS ve
+  Android'de normal bitiş ve kesinti denemesi yapılmadı.
+
 ## 2026-12-15 — REVIEW-01 öğretmen inceleme panosu (Flutter web)
 
 - `web/` platformu eklendi (yalnız `web/`; `flutter create` kilit dosyasını

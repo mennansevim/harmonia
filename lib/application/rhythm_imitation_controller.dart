@@ -259,6 +259,12 @@ class RhythmImitationController extends ChangeNotifier {
       await Future.any([handle.completed, wake.future]);
     } catch (_) {
       if (epoch != _epoch || _closed) return;
+      try {
+        await player.stop();
+      } catch (_) {
+        // Still reject the incomplete reference if the player fails to stop.
+      }
+      if (epoch != _epoch || _closed) return;
       playbackFailed = true;
       // A stopped or failed clip does not spend the learner's only listen.
       referencePlays--;

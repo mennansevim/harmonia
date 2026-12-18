@@ -37,9 +37,15 @@ class _Ear implements ClapListener {
 
 class _Player implements ReferenceClipPlayer {
   final played = <List<int>>[];
+  int? failOn;
   @override
   Future<PlaybackHandle> playWav(List<int> wavBytes) async {
     played.add(wavBytes);
+    if (played.length == failOn) {
+      final end = Future<void>.error(StateError('Playback cut'));
+      end.ignore();
+      return PlaybackHandle(end);
+    }
     return PlaybackHandle(Future.value());
   }
 
@@ -401,6 +407,42 @@ void main() {
     expect(find.byKey(const Key('clap_count_pips')), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
+
+  for (final failedClip in [1, 2, 3]) {
+    testWidgets('cut clip $failedClip never opens the clap microphone', (
+      tester,
+    ) async {
+      final store = memoryStore({'onboardingDone': true, 'setupDone': true});
+      await store.load();
+      await tester.pumpWidget(app(store));
+      await settle(tester);
+      final player = _Player()..failOn = failedClip;
+      final ear = _Ear();
+      Navigator.of(tester.element(find.byType(HomeShell))).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ClapRhythmScreen(player: player, listener: ear),
+        ),
+      );
+      await settle(tester);
+      await tester.tap(find.byKey(const Key('clap_start')));
+      await tester.pump();
+      await tester.pump();
+      final rhythm = clapRhythmsEasyToHard.first;
+      await tester.pump(
+        Duration(milliseconds: clapLeadInMs + rhythm.onsetsMs.last + 600),
+      );
+      await tester.pump();
+      for (var beat = 0; beat < 4; beat++) {
+        await tester.pump(Duration(milliseconds: (60000 / rhythm.bpm).round()));
+      }
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(ear._onClap, isNull);
+      expect(player.played, hasLength(failedClip));
+      expect(find.byKey(const Key('clap_start')), findsOneWidget);
+      expect(find.byKey(const Key('your_turn')), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
 
   testWidgets('a slow but exact echo passes and says it was slow', (
     tester,

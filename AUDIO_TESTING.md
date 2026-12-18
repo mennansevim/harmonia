@@ -2,6 +2,32 @@
 
 **Güncelleme:** 2026-10-11. Bu dosya uygulanmış altyapıyı ve henüz uygulanmamış cihaz işlerini ayırır.
 
+**2026-12-18 — Mikrofonlu alkış:** Fiziksel iOS ve Android'de ritim,
+dört sayma sesi ve başlangıç işaretini ayrı ayrı kes. Cevap mikrofonu
+açılmamalı ve yeni deneme sunulmalı. Tam akışta başlangıç işaretinin
+ses sızıntısı ve gerçek algılama zamanlaması ayrıca doğrulanmalı.
+
+**2026-12-17 — Koro ezgi diktesi:** iOS ve Android'de ilk referans
+sırasında arka plana geç. Dönüşte nota girişi kapalı kalmalı; yeniden
+dinlemenin doğal bitişinden sonra açılmalı. Yeni ezgi önceki dinlemeyi
+devralmamalı. Fiziksel doğrulama bekliyor.
+
+**2026-12-17 — Koro ritim diktesi:** Fiziksel iOS ve Android'de ilk
+dinleme sırasında uygulamayı arka plana al. Dönüşte seçenekler kapalı,
+yeniden dinleme mümkün olmalı. Tam dinlemeden sonra seçenekler açılmalı;
+yeni soruda önceki dinleme kullanılmamalı. Fiziksel doğrulama bekliyor.
+
+**2026-12-17 — Ritim taklidinde doğal bitiş:** iOS ve Android'de standart
+ritim, eğitim adımı ve kısa düzeltme referansını ayrı ayrı yarıda kes.
+İlk dinleme geçerli sayılmamalı; tam dinlemeden sonra yarıda kalan bir
+tekrar önceki geçerli dinlemeyi silmemeli. Sahte oynatıcı testleri fiziksel
+duyulabilirlik veya zamanlama kanıtı değildir.
+
+**2026-12-17 — Eğitim rotasında tek nota:** Fiziksel iOS ve Android'de
+nota söyleme adımının referansını yarıda kes. Cevap kaydı, analiz ve
+tekrar dinlenebilir kayıt oluşmamalı. Yeni denemede referans tamamlandığında
+normal cevap akışını doğrula; sahte oynatıcı duyulabilirlik kanıtı değildir.
+
 **2026-12-15 — C4 referansında doğal bitiş:** Laboratuvar ve tek ses
 ekranında C4 çalarken sesi yarıda kes. Tamamlanma sayılmamalı; tek ses
 ekranında cevap mikrofonu açılmamalı. Yeni bir denemede referansı sonuna

@@ -1,5 +1,25 @@
 # Resonia — Current Roadmap
 
+**2026-12-18 — Mikrofonlu alkışta ses bitiş kapısı:** Referans, dört
+sayma sesi ve başlangıç işareti tamamlanmadan cevap mikrofonu açılmaz.
+Yarıda kesilen ses sonrası yeniden deneme sunulur. Cihaz kabulü açık.
+
+**2026-12-17 — Koro ezgi diktesinde dinleme kapısı:** Sesli modda
+klavye ilk referans bitmeden açılmaz. Arka plandan gelen gecikmiş
+bitiş dinleme sayılmaz; kullanıcı yeniden dinleyebilir. Cihaz kabulü açık.
+
+**2026-12-17 — Koro ritim diktesinde dinleme kapısı:** Sesli modda
+ilk referans tamamlanmadan seçenekler açılmaz. Kesinti sonrası yeniden
+dinlenebilir. Cihaz kabulü açık.
+
+**2026-12-17 — Ritim taklidinde doğal bitiş:** İlk referans yarıda
+kalırsa vuruş girişi açılmaz ve dinleme hakkı harcanmaz. Kesilen bir
+tekrar, daha önce tamamlanmış dinlemenin hakkını silmez. Cihaz kabulü açık.
+
+**2026-12-17 — Eğitim rotasında tek nota referansı:** Mobil nota söyleme
+adımı artık referans yarıda kesilirse cevap mikrofonunu açmaz. Fiziksel
+cihaz kabulü açık.
+
 **2026-12-15 — REVIEW-01 öğretmen inceleme panosu (web):**
 `lib/main_teacher_dashboard.dart` tüm eğitim ekranlarını tek düz listede
 (355 satır: hazırlık, 6 paket/seviye/adım + kontrol + pekiştirme, 5 beceri

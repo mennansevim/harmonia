@@ -98,9 +98,9 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
       player:
           widget.player ??
           JustAudioClipPlayer(
-            requireNaturalCompletion: masterConceptIds.contains(
-              initial.exercise.exercise.id,
-            ),
+            requireNaturalCompletion: true,
+            // The reference clock allows onsets through 30 seconds.
+            naturalCompletionTimeout: const Duration(seconds: 40),
           ),
       renderReference: _renderReference,
       initialPattern: initial,

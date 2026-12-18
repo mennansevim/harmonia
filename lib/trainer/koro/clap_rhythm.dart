@@ -576,6 +576,7 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
   /// Times the current rhythm was played this round (the aksak screen's
   /// "reference plays"); reset when the rhythm changes.
   int _plays = 0;
+  bool _playbackFailed = false;
   bool _details = false;
   final RoundStreak _streak = RoundStreak();
 
@@ -621,14 +622,41 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
   bool get _sound =>
       TrainerScope.read(context).liveAudio || widget.player != null;
 
-  Future<void> _playWav(List<int> bytes) async {
-    if (!_sound) return;
+  Future<PlaybackHandle?> _playWav(List<int> bytes) async {
+    if (!_sound) return PlaybackHandle(Future<void>.value());
     try {
-      _player ??= widget.player ?? JustAudioClipPlayer();
-      await _player!.playWav(bytes);
+      _player ??=
+          widget.player ??
+          JustAudioClipPlayer(
+            requireNaturalCompletion: true,
+            naturalCompletionTimeout: const Duration(seconds: 40),
+          );
+      final handle = await _player!.playWav(bytes);
+      handle.completed.ignore();
+      return handle;
     } catch (_) {
-      // The animation still shows the rhythm without sound.
+      return null;
     }
+  }
+
+  Future<bool> _completed(PlaybackHandle? handle) async {
+    if (handle == null) return false;
+    try {
+      await handle.completed;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void _rejectPlayback(int run) {
+    if (!mounted || run != _run) return;
+    _player?.stop().ignore();
+    setState(() {
+      _step = _Step.ready;
+      _playbackFailed = true;
+      _hit = -1;
+    });
   }
 
   void _bang() => _cue.strike();
@@ -663,7 +691,7 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
     }
     final onsets = [for (final o in _rhythm.onsetsMs) o + clapLeadInMs];
     setState(() {
-      _plays++;
+      _playbackFailed = false;
       _details = false;
       _step = _Step.listening;
       _next = 0;
@@ -671,8 +699,15 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
       _result = null;
       _claps.clear();
     });
-    await _playWav(renderClapTrack(onsets, clap: _sample).encode());
+    final reference = await _playWav(
+      renderClapTrack(onsets, clap: _sample).encode(),
+    );
     if (!mounted || run != _run) return;
+    if (reference == null) {
+      _rejectPlayback(run);
+      return;
+    }
+    final completed = _completed(reference);
     final done = Completer<void>();
     _ticker = createTicker((elapsed) {
       final ms = elapsed.inMilliseconds;
@@ -695,21 +730,34 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
       }
     })..start();
     await done.future;
+    final heard = await completed;
     if (!mounted || run != _run) return;
-    await _countIn(run);
+    if (!heard) {
+      _rejectPlayback(run);
+      return;
+    }
+    _plays++;
+    final counted = await _countIn(run);
     if (!mounted || run != _run) return;
+    if (!counted) {
+      _rejectPlayback(run);
+      return;
+    }
     await _listen(run);
   }
 
-  Future<void> _countIn(int run) async {
+  Future<bool> _countIn(int run) async {
     final step = Duration(milliseconds: (60000 / _rhythm.bpm).round());
     setState(() => _step = _Step.countIn);
-    unawaited(_playWav(renderCountIn(_rhythm.bpm).encode()));
+    final completed = _playWav(
+      renderCountIn(_rhythm.bpm).encode(),
+    ).then(_completed);
     for (var b = 1; b <= 4; b++) {
-      if (!mounted || run != _run) return;
+      if (!mounted || run != _run) return false;
       setState(() => _count = b);
       await Future<void>.delayed(step);
     }
+    return completed;
   }
 
   Future<void> _listen(int run) async {
@@ -717,7 +765,11 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
     // The hand-over: a felt and heard "go" before the microphone opens, so
     // the cue itself is never taken for a clap.
     HapticFeedback.heavyImpact();
-    await _playWav(renderGoCue().encode());
+    final cue = await _playWav(renderGoCue().encode());
+    if (!await _completed(cue)) {
+      _rejectPlayback(run);
+      return;
+    }
     await Future<void>.delayed(const Duration(milliseconds: 300));
     if (!mounted || run != _run) return;
     try {
@@ -1179,7 +1231,12 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
   String _baseHint(RhythmAnalysisResult? result) {
     switch (_step) {
       case _Step.ready:
-        return _readyHint();
+        return _playbackFailed
+            ? tr(
+                'Ses tamamlanmadı. Yeniden dinle ve dene.',
+                'Playback did not finish. Listen and try again.',
+              )
+            : _readyHint();
       case _Step.listening:
         return tr(
           'Alkışları say, aralıkları hisset.',
