@@ -62,6 +62,18 @@ class _DelayedPermissionEar extends _Ear {
   Future<bool> requestPermission() => permission.future;
 }
 
+class _DelayedStartEar extends _Ear {
+  final opening = Completer<void>();
+  bool openingStarted = false;
+
+  @override
+  Future<void> start(void Function(int ms) onClap) async {
+    openingStarted = true;
+    await opening.future;
+    await super.start(onClap);
+  }
+}
+
 void main() {
   group('clap rhythms', () {
     test('the pool mixes Western and Turkish rhythms', () {
@@ -443,6 +455,101 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
   }
+
+  testWidgets('background during native mic start stops late capture', (
+    tester,
+  ) async {
+    final store = memoryStore({'onboardingDone': true, 'setupDone': true});
+    await store.load();
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+    final player = _Player();
+    final ear = _DelayedStartEar();
+    var rounds = 0;
+    Navigator.of(tester.element(find.byType(HomeShell))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ClapRhythmScreen(
+          player: player,
+          listener: ear,
+          onRoundFinished: () => rounds++,
+        ),
+      ),
+    );
+    await settle(tester);
+    final rhythm = clapRhythmsEasyToHard.first;
+    await tester.tap(find.byKey(const Key('clap_start')));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(
+      Duration(milliseconds: clapLeadInMs + rhythm.onsetsMs.last + 600),
+    );
+    await tester.pump(Duration(milliseconds: (4 * 60000 / rhythm.bpm).round()));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    expect(ear.openingStarted, isTrue);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('clap_start')));
+    await tester.pump();
+    expect(player.played, hasLength(3));
+    ear.opening.complete();
+    await tester.pump();
+    expect(ear.stopped, isTrue);
+    expect(find.byKey(const Key('your_turn')), findsNothing);
+    expect(rounds, 0);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('background drops an active clap round without history', (
+    tester,
+  ) async {
+    final store = memoryStore({'onboardingDone': true, 'setupDone': true});
+    await store.load();
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+    final player = _Player();
+    final ear = _Ear();
+    var rounds = 0;
+    Navigator.of(tester.element(find.byType(HomeShell))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ClapRhythmScreen(
+          player: player,
+          listener: ear,
+          onRoundFinished: () => rounds++,
+        ),
+      ),
+    );
+    await settle(tester);
+    final rhythm = clapRhythmsEasyToHard.first;
+    await tester.tap(find.byKey(const Key('clap_start')));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(
+      Duration(milliseconds: clapLeadInMs + rhythm.onsetsMs.last + 600),
+    );
+    await tester.pump(Duration(milliseconds: (4 * 60000 / rhythm.bpm).round()));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    expect(find.byKey(const Key('your_turn')), findsOneWidget);
+    ear.clap(1000);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    for (final onset in rhythm.onsetsMs) {
+      ear.clap(2000 + onset);
+    }
+    await tester.pump(const Duration(seconds: 4));
+    expect(ear.stopped, isTrue);
+    expect(rounds, 0);
+    expect(player.played, hasLength(3));
+    expect(find.byKey(const Key('clap_start')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets('a slow but exact echo passes and says it was slow', (
     tester,

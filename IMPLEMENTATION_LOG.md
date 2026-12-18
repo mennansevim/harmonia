@@ -1,5 +1,14 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-18 — Ana klasördeki alkış değişikliği dala alındı
+
+- `3fb8dcd baseline`'dan sonra ana klasörde yalnız `lib/trainer/koro/clap_rhythm.dart`
+  ve `test/trainer/clap_and_language_test.dart` değişmişti. İkisi de olduğu
+  gibi kopyalandı; worktree bu iki dosyaya dokunmamıştı, çakışma yok.
+  Değişiklik: uygulama arka plana geçince alkış turu durur ve izin istemi
+  sırasındaki kısa "inactive" geçişi turu kesmez. Ana klasöre dokunulmadı.
+- Kalite kapısı yeşil: 3107 test geçti, 14 atlandı. Gerçek cihazda denenmedi.
+
 ## 2026-12-18 — R12: tek ses oturumu sahibi (davranış ve görünüm değişmedi)
 
 - `AudioSessionPort` (`lib/domain/audio/audio_session_port.dart`) ve tek

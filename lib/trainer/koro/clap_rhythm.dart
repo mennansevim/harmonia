@@ -552,7 +552,7 @@ class ClapRhythmScreen extends StatefulWidget {
 }
 
 class _ClapRhythmScreenState extends State<ClapRhythmScreen>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   late final List<ClapRhythm> _ladder = clapLadder;
   late int _level;
   late ClapRhythm _rhythm;
@@ -568,6 +568,12 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
   int _count = 0;
   final List<int> _claps = [];
   Timer? _finish;
+  Completer<void>? _referenceAnimation;
+  Future<void>? _earOpening;
+  Future<void>? _interruptCleanup;
+  bool _permissionPending = false;
+  bool _active = true;
+  bool _judging = false;
   RhythmAnalysisResult? _result;
   double? _spanRatio;
   int _run = 0;
@@ -583,6 +589,9 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
   @override
   void initState() {
     super.initState();
+    final state = WidgetsBinding.instance.lifecycleState;
+    _active = state == null || state == AppLifecycleState.resumed;
+    WidgetsBinding.instance.addObserver(this);
     _level = 0;
     _rhythm = _ladder.first;
     loadClapSample().then((s) => _sample = s);
@@ -608,14 +617,78 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // An OS permission prompt can briefly inactivate the app.
+    if (state == AppLifecycleState.inactive && _permissionPending) return;
+    _active = state == AppLifecycleState.resumed;
+    if (_active || _interruptCleanup != null) return;
+    if (!_permissionPending &&
+        (_step == _Step.ready ||
+            _step == _Step.denied ||
+            _step == _Step.result)) {
+      return;
+    }
+    ++_run;
+    _ticker?.dispose();
+    _ticker = null;
+    _finish?.cancel();
+    _completeReferenceAnimation();
+    setState(() {
+      _step = _Step.ready;
+      _playbackFailed = true;
+      _claps.clear();
+      _plays = 0;
+      _hit = -1;
+      _result = null;
+      _judging = false;
+    });
+    _interruptCleanup = _stopInterruptedTurn().whenComplete(() {
+      _interruptCleanup = null;
+      if (mounted) setState(() {});
+    });
+  }
+
+  void _completeReferenceAnimation() {
+    final animation = _referenceAnimation;
+    if (animation != null && !animation.isCompleted) animation.complete();
+    _referenceAnimation = null;
+  }
+
+  Future<void> _stopInterruptedTurn() async {
+    try {
+      await _player?.stop();
+    } catch (_) {}
+    await _stopEar();
+  }
+
+  Future<void> _stopEar({bool close = false}) async {
+    try {
+      await _earOpening;
+    } catch (_) {
+      // A failed native start may still have acquired resources.
+    }
+    final ear = _ear;
+    if (ear == null) return;
+    try {
+      await ear.stop();
+    } catch (_) {
+      // Closing still needs to be attempted.
+    } finally {
+      if (close) await ear.close();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _run++;
     _ticker?.dispose();
     _finish?.cancel();
+    _completeReferenceAnimation();
     _cue.dispose();
-    _player?.close();
-    final ear = _ear;
-    if (ear != null) unawaited(ear.stop().whenComplete(ear.close));
+    _player?.close().ignore();
+    final cleanup = _interruptCleanup ?? Future<void>.value();
+    cleanup.then((_) => _stopEar(close: true)).ignore();
     super.dispose();
   }
 
@@ -674,15 +747,20 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
 
   /// Listen → count-in → your turn, as one run.
   Future<void> _go() async {
+    if (!_active || _permissionPending || _interruptCleanup != null) return;
     final run = ++_run;
+    _judging = false;
     _ticker?.dispose();
     _finish?.cancel();
     final ear = _ear ??= widget.listener ?? MicClapListener();
     bool granted;
+    _permissionPending = true;
     try {
       granted = await ear.requestPermission();
     } catch (_) {
       granted = false;
+    } finally {
+      _permissionPending = false;
     }
     if (!mounted || run != _run) return;
     if (!granted) {
@@ -708,7 +786,7 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
       return;
     }
     final completed = _completed(reference);
-    final done = Completer<void>();
+    final done = _referenceAnimation = Completer<void>();
     _ticker = createTicker((elapsed) {
       final ms = elapsed.inMilliseconds;
       var hit = false;
@@ -726,10 +804,11 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
       }
       if (ms >= onsets.last + 500) {
         _ticker?.stop();
-        if (!done.isCompleted) done.complete();
+        _completeReferenceAnimation();
       }
     })..start();
     await done.future;
+    if (!mounted || run != _run) return;
     final heard = await completed;
     if (!mounted || run != _run) return;
     if (!heard) {
@@ -773,8 +852,10 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
     await Future<void>.delayed(const Duration(milliseconds: 300));
     if (!mounted || run != _run) return;
     try {
-      await ear.start((ms) {
-        if (!mounted || run != _run || _step != _Step.yourTurn) return;
+      final opening = _earOpening = ear.start((ms) {
+        if (!mounted || run != _run || _step != _Step.yourTurn || _judging) {
+          return;
+        }
         _bang();
         setState(() => _claps.add(ms));
         // Every clap is in: judge now, so a sound after the last clap
@@ -785,9 +866,12 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
           _armFinish(run);
         }
       });
+      await opening;
     } catch (_) {
-      if (mounted) setState(() => _step = _Step.denied);
+      if (mounted && run == _run) setState(() => _step = _Step.denied);
       return;
+    } finally {
+      _earOpening = null;
     }
     if (!mounted || run != _run) return;
     // No clock yet: the turn waits for the learner, and the first clap
@@ -819,7 +903,8 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
 
   Future<void> _judge(int run) async {
     _finish?.cancel();
-    if (!mounted || run != _run || _step != _Step.yourTurn) return;
+    if (!mounted || run != _run || _step != _Step.yourTurn || _judging) return;
+    _judging = true;
     await _ear?.stop();
     if (!mounted || run != _run) return;
     final reference = _rhythm.onsetsMs;
@@ -887,6 +972,7 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
   /// unjudged (claps so far are discarded, no round is reported), the
   /// microphone closes before the rhythm plays, then the full run restarts.
   Future<void> _relisten() async {
+    if (_judging || !_active) return;
     _run++;
     _finish?.cancel();
     await _ear?.stop();
