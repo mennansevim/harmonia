@@ -1,0 +1,193 @@
+members: 186
+field public= 67 private= 9
+getter public= 41 private= 0
+setter public= 1 private= 0
+method public= 55 private= 11
+ctor public= 1 private= 0
+? public= 1 private= 0
+  155 ctor           TrainerStore                       TrainerStore(
+  161 field          _persistence                       final TrainerPersistence _persistence;
+  162 field          _reviewPilot                       final ReviewPilotSink? _reviewPilot;
+  163 field          _pilotCaptureStopped               bool _pilotCaptureStopped = false;
+  164 field          Function                           final DateTime Function() _clock;
+  165 getter         now                                DateTime get now => _clock();
+  167 field          loaded                             bool loaded = false;
+  173 field          loadFailed                         bool loadFailed = false;
+  176 field          onboardingDone                     bool onboardingDone = false;
+  177 field          setupDone                          bool setupDone = false;
+  178 field          answers                            final Map<String, Object?> answers = {};
+  182 getter         roles                              Set<String> get roles => switch (answers['    ']) {
+  189 getter         inChoir                            bool get inChoir => roles.contains('      ') || roles.contains('         ');
+  190 field          dailyMinutes                       int dailyMinutes = 10;
+  194 field          dailyXpGoalOverride                int? dailyXpGoalOverride;
+  195 getter         dailyXpGoal                        int get dailyXpGoal => dailyXpGoalOverride ?? xpGoalForMinutes(dailyMinutes);
+  196 field          accountLabel                       String? accountLabel;
+  197 field          username                           String username = '';
+  198 field          trialAcknowledged                  bool trialAcknowledged = false;
+  199 field          trialReminderDays                  int trialReminderDays = 2;
+  202 field          _notation                          NoteNotation _notation = NoteNotation.solfege;
+  205 getter         notation                           NoteNotation get notation => _notation;
+  206 setter         notation                           set notation(NoteNotation value) {
+  211 field          transposition                      int transposition = 0;
+  212 field          timbre                             Timbre timbre = Timbre.piano;
+  213 field          keyboard                           bool keyboard = false;
+  214 field          hints                              bool hints = true;
+  215 field          hintsPromptShown                   bool hintsPromptShown = false;
+  216 field          notifications                      bool notifications = false;
+  219 field          uiSounds                           bool uiSounds = true;
+  223 field          listenAutoPlay                     bool listenAutoPlay = false;
+  228 field          showMascot                         bool showMascot = true;
+  234 field          mascotId                           String mascotId = '        ';
+  236 field          _ownedMascots                      ValueListenable<Set<String>>? _ownedMascots;
+  241 method         attachMascotOwnership              void attachMascotOwnership(ValueListenable<Set<String>>? source) {
+  251 getter         ownedMascots                       Set<String> get ownedMascots => _ownedMascots?.value ?? const {};
+  254 field          nodes                              final Map<String, NodeProgress> nodes = {};
+  255 field          stats                              final Map<String, Map<String, ItemStat>> stats = {};
+  258 field          memory                             final Map<String, Map<String, ItemMemory>> memory = {};
+  261 field          reviewDay                          String? reviewDay;
+  265 field          practiceMinutes                    final List<int> practiceMinutes = [];
+  269 ?              final List<(String, DateTime)> reminderP final List<(String, DateTime)> reminderPlan = [];
+  270 field          days                               final Map<String, DayActivity> days = {};
+  271 field          xp                                 int xp = 0;
+  272 field          lastTrainer                        String? lastTrainer;
+  276 field          appMode                            String appMode = '     ';
+  279 field          choirModeId                        String? choirModeId;
+  282 field          voicePart                          String? voicePart;
+  284 getter         part                               VoicePart? get part => VoicePart.values.asNameMap()[voicePart];
+  288 field          seenTrainerSheets                  final Set<String> seenTrainerSheets = {};
+  291 method         tipSeen                            bool tipSeen(String id) => seenTrainerSheets.contains(id);
+  294 method         markTipSeen                        void markTipSeen(String id) {
+  298 field          lastStreakCelebrated               String? lastStreakCelebrated;
+  299 field          koroRange                          String? koroRange;
+  302 field          rangeScores                        final List<int> rangeScores = [];
+  303 field   static maxRangeScores                     static const maxRangeScores = 50;
+  307 field          lastRangeDay                       String? lastRangeDay;
+  310 getter         daysSinceRangeTest                 int? get daysSinceRangeTest {
+  319 field   static rangeRetestDays                    static const rangeRetestDays = 7;
+  320 getter         rangeRetestDue                     bool get rangeRetestDue => (daysSinceRangeTest ?? -1) >= rangeRetestDays;
+  325 method         addRangeScore                      void addRangeScore(int points, {int? lowMidi, int? highMidi}) {
+  349 field          rangeTests                         final List<RangeTestRecord> rangeTests = [];
+  353 field          rangeBestPlace                     int? rangeBestPlace;
+  356 field          rangeNoteMedal                     bool rangeNoteMedal = false;
+  359 method         recordRangeAward                   bool recordRangeAward({int? place, bool noteMedal = false}) {
+  377 field          melodyEchoLevel                    int melodyEchoLevel = 0;
+  380 field          rhythmEchoLevel                    int rhythmEchoLevel = 0;
+  383 field          clapLevel                          int clapLevel = 0;
+  388 field          clapLook                           String? clapLook;
+  393 field          passPercent                        int passPercent = 100;
+  399 field          packageChoice                      String? packageChoice;
+  400 field   static noPackage                          static const noPackage = '    ';
+  404 field          packageLedgers                     final Map<String, PackageLedger> packageLedgers = {};
+  406 method         ledgerOf                           PackageLedger ledgerOf(String packageId) =>
+  411 field          stepReviews                        StepReviews stepReviews = StepReviews();
+  420 getter         activePackage                      LearningPackage? get activePackage {
+  427 method         _pinAutoPackage                    void _pinAutoPackage() {
+  436 method         choosePackage                      void choosePackage(String? packageId, {bool everyDay = false}) {
+  449 getter         packageCursor                      PackageCursor? get packageCursor => packageChoice == noPackage
+  455 getter         packageInToday                     bool get packageInToday => activePackage != null && route.lesson;
+  467 getter         packageDoneToday                   bool get packageDoneToday {
+  491 method         recordPackagePractice              bool recordPackagePractice(
+  525 field          _creditedRounds                    final Set<String> _creditedRounds = {};
+  530 method         recordChallengeRound               bool recordChallengeRound(ExerciseResult r) {
+  542 method         _creditPackageRound                void _creditPackageRound(
+  571 method         recordPackageCheck                 CheckMark? recordPackageCheck(
+  608 method         importPackageHistory               void importPackageHistory(List<ResultHistoryEntry> entries) {
+  643 field          language                           String? language;
+  647 field          darkMode                           bool darkMode = false;
+  651 field          breathDay                          String? breathDay;
+  652 getter         breathedToday                      bool get breathedToday => breathDay == dayKey(now);
+  653 method         markBreathDone                     void markBreathDone() {
+  660 getter         route                              DailyRoute get route => routeFor(
+  671 field          sessionDay                         String? sessionDay;
+  672 field          sessionPick                        int? sessionPick;
+  673 getter         sessionPickedToday                 bool get sessionPickedToday =>
+  675 getter         sessionMinutes                     int get sessionMinutes => sessionPickedToday ? sessionPick! : dailyMinutes;
+  676 getter         sessionChoice                      int get sessionChoice =>
+  678 method         pickSession                        void pickSession(int minutes) {
+  688 method         weakPracticeTrainer                TrainerKind? weakPracticeTrainer(TrainerKind lessonTrainer) => progressInsight
+  695 method         answersToday                       int answersToday(TrainerKind trainer) =>
+  701 field          echoLast                           EchoStep? echoLast;
+  702 field          echoDay                            String? echoDay;
+  703 getter         echoedToday                        bool get echoedToday => echoDay == dayKey(now);
+  704 method         markEchoDone                       void markEchoDone(EchoStep kind) {
+  712 field          voiceDay                           String? voiceDay;
+  713 getter         voicedToday                        bool get voicedToday => voiceDay == dayKey(now);
+  714 method         markVoiceDone                      void markVoiceDone() {
+  721 field          warmUpDay                          String? warmUpDay;
+  722 getter         warmedUpToday                      bool get warmedUpToday => warmUpDay == dayKey(now);
+  723 method         markWarmUpDone                     void markWarmUpDone() {
+  728 method         load                               Future<void> load() async {
+  740 field          _pending                           Future<void>? _pending;
+  741 field          _dirty                             bool _dirty = false;
+  744 method         save                               void save() {
+  752 method         _flush                             Future<void> _flush() async {
+  767 method         flush                              Future<void> flush() async {
+  776 method         startFresh                         Future<void> startFresh() async {
+  785 method         clockMoved                         void clockMoved() {
+  789 method         resetAll                           Future<void> resetAll() async {
+  863 method         progressOf                         NodeProgress? progressOf(String nodeId) => nodes[nodeId];
+  864 method         isComplete                         bool isComplete(String nodeId) => nodes.containsKey(nodeId);
+  868 method         isUnlocked                         bool isUnlocked(LessonNode node) {
+  878 field          proGate                            bool proGate = ProPlan.gateEnabled;
+  880 field          _premium                           ValueListenable<bool>? _premium;
+  885 method         attachPremium                      void attachPremium(ValueListenable<bool>? source) {
+  898 getter         hasPro                             bool get hasPro => _premium?.value ?? false;
+  903 method         isProLocked                        bool isProLocked(LessonNode node) =>
+  914 method         isFeatureLocked                    bool isFeatureLocked(ProFeature feature, {int level = 0}) =>
+  918 getter         playableMelodyLevel                int get playableMelodyLevel {
+  929 getter         playableRhythmLevel                int get playableRhythmLevel {
+  939 method         nextNode                           LessonNode? nextNode(TrainerKind trainer) {
+  947 method         nextNodeAfterIntro                 LessonNode? nextNodeAfterIntro(TrainerKind trainer) => trainerPaths[trainer]!
+  952 method         completedCount                     int completedCount(TrainerKind trainer) =>
+  955 method         mastery                            double mastery(TrainerKind trainer) =>
+  959 method         pathLevelOf                        int pathLevelOf(TrainerKind trainer) {
+  973 getter         progressInsight                    ProgressInsight get progressInsight => ProgressInsight.from([
+  983 getter         skillAxisSummary                   List<AxisSummary> get skillAxisSummary {
+ 1017 method         _roundDays                         List<RoundDay> _roundDays(SkillAxis axis, DateTime today) => [
+ 1027 method         dueCountOf                         int dueCountOf(TrainerKind trainer) =>
+ 1035 field   static threeStarAccuracy                  static const threeStarAccuracy = 0.9;
+ 1036 field   static twoStarAccuracy                    static const twoStarAccuracy = 0.8;
+ 1038 method  static starsFor                           static int starsFor(double accuracy) => accuracy >= threeStarAccuracy
+ 1050 method         completeNode                       bool completeNode(
+ 1090 field          gateAttempts                       final Map<String, List<GateAttempt>> gateAttempts = {};
+ 1091 field   static maxGateAttempts                    static const maxGateAttempts = 3;
+ 1093 method         _logGateAttempt                    void _logGateAttempt(String nodeId, int correct, int total) {
+ 1112 method         gateEvidence                       GateEvidence? gateEvidence(String nodeId) {
+ 1126 getter         canOfferReviewPilotObservation     bool get canOfferReviewPilotObservation =>
+ 1131 method         observeReviewPilotIntroduction     void observeReviewPilotIntroduction(
+ 1150 method         recordAnswer                       void recordAnswer(
+ 1188 method  static _pilotCode                         static String _pilotCode(List<String> parts) => sha256
+ 1193 method         _recordPilot                       void _recordPilot(Future<void> Function(ReviewPilotSink) record) {
+ 1204 method         recordMicRound                     void recordMicRound(SkillAxis axis, double ratio) {
+ 1214 method         recordSession                      void recordSession() {
+ 1220 method         _notePracticeTime                  void _notePracticeTime() {
+ 1226 getter         lastPracticeDay                    DateTime? get lastPracticeDay {
+ 1235 getter         activeDayCount                     int get activeDayCount => days.values.where((d) => d.questions > 0).length;
+ 1238 method         activeDaysInLast                   int activeDaysInLast(int n) => [
+ 1243 method         questionsInLastDays                int questionsInLastDays(int n) =>
+ 1246 method         _lastDays                          Iterable<DateTime> _lastDays(int n) {
+ 1252 getter         dueReview                          List<ReviewCard> get dueReview => dueCards(memory, now);
+ 1254 getter         reviewedToday                      bool get reviewedToday => reviewDay == dayKey(now);
+ 1256 method         markReviewDone                     void markReviewDone() {
+ 1262 getter         practicedToday                     bool get practicedToday => (days[dayKey(now)]?.questions ?? 0) > 0;
+ 1263 getter         sessionToday                       bool get sessionToday => (days[dayKey(now)]?.sessions ?? 0) > 0;
+ 1267 getter         streak                             int get streak {
+ 1287 field          quietDays                          final Set<String> quietDays = {};
+ 1289 method         quietOn                            bool quietOn(DateTime d) => quietDays.contains(dayKey(d));
+ 1290 getter         quietToday                         bool get quietToday => quietOn(now);
+ 1293 getter         quietDayThisWeek                   DateTime? get quietDayThisWeek {
+ 1304 getter         canTakeQuietDay                    bool get canTakeQuietDay =>
+ 1307 method         takeQuietDay                       void takeQuietDay() {
+ 1314 method         undoQuietDay                       void undoQuietDay() {
+ 1320 method         activeOn                           bool activeOn(DateTime d) => (days[dayKey(d)]?.questions ?? 0) > 0;
+ 1322 getter         totalQuestions                     int get totalQuestions => days.values.fold(0, (sum, d) => sum + d.questions);
+ 1324 method         weeklyXp                           int weeklyXp() {
+ 1335 method         xpOn                               int xpOn(DateTime d) {
+ 1340 getter         todayXp                            int get todayXp => xpOn(now);
+ 1343 getter         todayQuests                        List<DailyQuest> get todayQuests {
+ 1354 getter         bestStreak                         int get bestStreak => bestStreakOf(
+ 1362 method         itemStats                          Map<String, ItemStat> itemStats(TrainerKind trainer) =>
+ 1365 method         trainerReps                        int trainerReps(TrainerKind trainer) =>
+ 1369 method         trend                              List<double?> trend(TrainerKind trainer, {int span = 14}) {
+ 1383 method         _encode                            Map<String, Object?> _encode() => {
+ 1475 method         _decode                            void _decode(Map<String, Object?> doc) {

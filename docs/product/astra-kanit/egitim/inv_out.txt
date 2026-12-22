@@ -1,0 +1,116 @@
+L1 Yön ve vuruş
+   pitchPair:draft-perc-highlow-200 ex=2 items=8
+   pitchPair:draft-perc-highlow-100 ex=2 items=8
+   rhythm:draft-rhythm-quarters ex=0 items=1 taps=4 bpm=80.0 meter=4/4 dots=true plays=3
+   rhythm:draft-rhythm-eighths ex=0 items=1 taps=5 bpm=80.0 meter=4/4 dots=true plays=3
+   rhythm:ladder-rhythm-6 ex=0 items=1 taps=6 bpm=80.0 meter=4/4 dots=true plays=3
+   sing:sing-hold
+   CHECK(pitchPair:draft-perc-highlow-100+rhythm:draft-rhythm-eighths)
+L2 Kısa motifler
+   contour:draft-contour-3 ex=2 items=8 notes=3 shapes=2
+   rhythm:concept-rest-a ex=0 items=1 taps=7 bpm=80.0 meter=4/4 dots=true plays=3
+   contour:draft-contour-4 ex=4 items=8 notes=4 shapes=4
+   rhythm:concept-rest-b ex=0 items=1 taps=8 bpm=80.0 meter=4/4 dots=true plays=3
+   rhythm:concept-rest-c ex=0 items=1 taps=9 bpm=80.0 meter=4/4 dots=true plays=3
+   sing:sing-s2-rise
+   CHECK(contour:draft-contour-4+rhythm:concept-rest-b)
+L3 Tam ses, yarım ses
+   (opt)pitchPair:draft-perc-highlow-50 ex=2 items=8
+   stepSize:draft-step-size-12 ex=2 items=4 steps=2 dir=up reg=middle tonicCtx=true
+   rhythm:concept-long ex=0 items=1 taps=8 bpm=80.0 meter=4/4 dots=true plays=3
+   sing:sing-s3-steps
+   CHECK(stepSize:draft-step-size-12+rhythm:concept-long)
+L4 Üçlüler
+   stepSize:draft-interval-thirds ex=2 items=6 steps=4 dir=up reg=middle tonicCtx=true
+   rhythm:draft-rhythm-syncopation ex=0 items=1 taps=4 bpm=80.0 meter=4/4 dots=true plays=3
+   rhythm:concept-offbeat ex=0 items=1 taps=10 bpm=80.0 meter=4/4 dots=true plays=3
+   sing:sing-s4-triad
+   CHECK(stepSize:draft-interval-thirds+rhythm:draft-rhythm-syncopation)
+L5 Beşli ve dörtlü
+   stepSize:draft-interval-fifth ex=1 items=6 steps=5 dir=up reg=middle tonicCtx=true
+   stepSize:draft-interval-fourth ex=2 items=6 steps=6 dir=up reg=middle tonicCtx=true
+   rhythm:concept-dotted ex=0 items=1 taps=9 bpm=80.0 meter=4/4 dots=true plays=3
+   sing:sing-s5-fifth
+   CHECK(stepSize:draft-interval-fourth+rhythm:concept-dotted)
+L6 Tonun 1., 3. ve 5. derecesi
+   scaleDegree:draft-degree-135 ex=3 items=6 degrees=[0, 4, 7] reg=middle sec=null
+   stepSize:draft-interval-six-down ex=6 items=6 steps=6 dir=down reg=middle tonicCtx=false
+   melodicDictation:draft-dictation-3 ex=0 items=4 notes=3 keys=[C] maxListens=null degreeAns=false
+   rhythm:concept-three-four ex=0 items=1 taps=10 bpm=80.0 meter=3/4 dots=true plays=3
+   (opt)meterChoice:draft-meter-choice-2-4-3-4 ex=2 items=8
+   sing:sing-s6-degrees
+   CHECK(scaleDegree:draft-degree-135+stepSize:draft-interval-six-down)
+L7 Dizinin basamakları
+   scaleDegree:draft-degree-six ex=3 items=6 degrees=[0, 2, 4, 5, 7, 9] reg=middle sec=null
+   rhythmDictation:draft-rhythm-dictation-b1 ex=0 items=6 mode=choose boxes=3
+   melodicDictation:draft-dictation-4 ex=0 items=4 notes=4 keys=[C] maxListens=null degreeAns=false
+   rhythm:concept-sixteenths ex=0 items=1 taps=12 bpm=70.0 meter=4/4 dots=true plays=3
+   sing:sing-s7-scale
+   CHECK(scaleDegree:draft-degree-six+rhythm:concept-sixteenths)
+L8 Yeden ses ve oktav
+   scaleDegree:draft-degree-seven ex=1 items=6 degrees=[0, 2, 4, 5, 7, 9, 11] reg=middle sec=null
+   stepSize:draft-interval-octave ex=1 items=6 steps=7 dir=up reg=middle tonicCtx=false
+   melodicDictation:draft-dictation-5 ex=0 items=4 notes=5 keys=[C] maxListens=null degreeAns=true
+   (opt)rhythm:concept-six-eight ex=0 items=1 taps=11 bpm=176.0 meter=6/8 dots=true plays=3
+   sing:sing-s8-leading
+   CHECK(scaleDegree:draft-degree-seven+stepSize:draft-interval-octave)
+L9 Altılılar ve ilk diziler
+   stepSize:draft-interval-sixths ex=2 items=6 steps=9 dir=up reg=middle tonicCtx=false
+   scaleChoice:draft-scale-major-minor ex=2 items=8 scales=2 reg=middle sec=null
+   rhythm:concept-syncopation ex=0 items=1 taps=11 bpm=80.0 meter=4/4 dots=false plays=3
+   sing:sing-s9-minor
+   CHECK(stepSize:draft-interval-sixths+scaleChoice:draft-scale-major-minor)
+L10 Armonik minör, iki yön
+   scaleChoice:draft-scale-harmonic ex=1 items=6 scales=3 reg=middle sec=null
+   stepSize:draft-interval-nine-mixed ex=0 items=6 steps=9 dir=mixed reg=middle tonicCtx=false
+   melodicDictation:draft-dictation-6 ex=0 items=4 notes=6 keys=[G, F] maxListens=null degreeAns=true
+   (opt)rhythm:concept-aksak-5-8 ex=0 items=1 taps=9 bpm=220.0 meter=5/8 dots=false plays=3
+   sing:sing-s10-down
+   CHECK(scaleChoice:draft-scale-harmonic+stepSize:draft-interval-nine-mixed)
+L11 Yedililer
+   stepSize:draft-interval-sevenths ex=2 items=6 steps=11 dir=up reg=middle tonicCtx=false
+   scaleChoice:draft-scale-pentatonic ex=2 items=6 scales=5 reg=middle sec=null
+   rhythm:concept-aksak-7-8 ex=0 items=1 taps=10 bpm=220.0 meter=7/8 dots=false plays=3
+   sing:sing-s11-penta
+   CHECK(stepSize:draft-interval-sevenths+rhythm:concept-aksak-7-8)
+L12 Triton ve iki mod
+   stepSize:draft-interval-tritone ex=1 items=6 steps=12 dir=up reg=middle tonicCtx=false
+   scaleChoice:draft-scale-modes ex=2 items=6 scales=7 reg=middle sec=null
+   rhythmDictation:draft-rhythm-dictation-b2 ex=0 items=4 mode=build boxes=4
+   (opt)rhythm:concept-aksak-9-8 ex=0 items=1 taps=9 bpm=220.0 meter=9/8 dots=false plays=3
+   sing:l11-wave
+   CHECK(stepSize:draft-interval-tritone+scaleChoice:draft-scale-modes)
+L13 Değiştirilmiş dereceler
+   scaleDegree:draft-degree-altered ex=3 items=6 degrees=[0, 2, 3, 4, 5, 6, 7, 9, 10, 11] reg=middle sec=null
+   scaleChoice:draft-scale-nine ex=2 items=6 scales=9 reg=middle sec=null
+   rhythm:concept-triplets ex=0 items=1 taps=11 bpm=72.0 meter=4/4 dots=false plays=3
+   sing:l11-minor
+   CHECK(scaleDegree:draft-degree-altered+rhythm:concept-triplets)
+L14 Pes ve tiz
+   scaleDegree:draft-degree-register ex=0 items=6 degrees=[0, 2, 3, 4, 5, 6, 7, 9, 10, 11] reg=lowAndHigh sec=null
+   scaleChoice:draft-scale-register ex=0 items=6 scales=9 reg=lowAndHigh sec=null
+   melodicDictation:draft-dictation-7 ex=0 items=4 notes=7 keys=[G, F, Am] maxListens=null degreeAns=true
+   (opt)rhythm:concept-changing-two-three ex=0 items=1 taps=10 bpm=80.0 meter=2/4 dots=false plays=3
+   sing:l12-bowl
+   CHECK(scaleDegree:draft-degree-register+scaleChoice:draft-scale-register)
+L15 Karışık havuz
+   stepSize:draft-interval-twelve-mixed ex=0 items=6 steps=12 dir=mixed reg=all tonicCtx=false
+   rhythm:concept-master-mixed-12 ex=0 items=1 taps=12 bpm=80.0 meter=4/4 dots=false plays=1
+   rhythmDictation:draft-rhythm-dictation-b3 ex=0 items=4 mode=build boxes=6
+   sing:l13-turn
+   CHECK(stepSize:draft-interval-twelve-mixed+rhythm:concept-master-mixed-12)
+L16 Süreli
+   scaleDegree:draft-degree-timed ex=0 items=6 degrees=[0, 2, 3, 4, 5, 6, 7, 9, 10, 11] reg=middle sec=15
+   scaleChoice:draft-scale-timed ex=0 items=6 scales=9 reg=middle sec=15
+   rhythm:concept-master-mixed-14 ex=0 items=1 taps=14 bpm=80.0 meter=4/4 dots=false plays=1
+   sing:l13-arch
+   CHECK(scaleDegree:draft-degree-timed+scaleChoice:draft-scale-timed)
+L17 Karma işitme denemesi
+   mixed:draft-mixed ex=0 items=6
+   mixed:draft-mixed-timed ex=0 items=6
+   rhythm:concept-master-mixed-16 ex=0 items=1 taps=16 bpm=80.0 meter=4/4 dots=false plays=1
+   melodicDictation:draft-dictation-7-two-listens ex=0 items=4 notes=7 keys=[G, F, Am] maxListens=2 degreeAns=true
+   sing:l14-major
+   CHECK(mixed:draft-mixed-timed+rhythm:concept-master-mixed-16)
+practice steps with examples=24, without=39, example clips=52
+scored rounds (practice+check parts)=97, scored items=422

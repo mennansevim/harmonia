@@ -1,5 +1,11 @@
 # Resonia — Current Roadmap
 
+**2026-12-22 — 1.0.60 (60) TestFlight'a yüklendi:** Ana klasörün
+commit'siz işleri ile `feat/astra-yenileme`'nin düzeltmeleri (R1, R11, R12)
+geçici bir worktree'de birleşip derlendi ve `main`'e alındı. **Sonraki işler
+ve sürüm `main`'den ilerlemeli;** `feat/revenuecat-observer` çalışma ağacında
+astra düzeltmeleri yok. Cihaz denemesi açık.
+
 **2026-12-22 — KULLANIM-01, kullanım önerisinin ilk paketi (kullanıcı
 onaylı):** İlk açılış sorulardan önce iki nota dinletir (ilk ses 3.
 dokunuşta). Bugün'de sıradaki iş ve günün sırası önde; puan merdiveni
@@ -115,6 +121,37 @@ ekranı kapatıp açmaya yönlendirilir. Cihaz kabulü açık.
 arka plana geçince sonuç yazmadan iptal edilir. Bekleyen mikrofon
 açılışı tamamlanınca durdurulur; temizlik sırasında yeni tur açılmaz.
 Fiziksel cihaz kabulü açık.
+
+**2026-12-18 akşam — R12 tek ses oturumu sahibi:** platform ses oturumu yalnız
+`PlatformAudioSession`'dan açılıyor. Alıştırma ve koro kayıt motorları, ısınma ve
+nabız aynı portu kullanıyor. Kategori ve Bluetooth politikası değişmedi; HFP
+farkı ve kesinti davranışı cihaz günü listesinde (`AUDIO_TESTING.md`).
+
+**2026-12-18 akşam — R1 kayıt güvencesi:** altın belge testi (bütün anahtarlar),
+`version` okuma (daha yeni belgenin üzerine yazılmıyor), yazma hatası Sentry'ye
+yalnız türüyle bir kez, 9 kayıt belgesi için silme koruması. Görünüm değişmedi.
+Sırada R12 (ses oturumu; cihaz testi gerekir).
+
+**2026-12-18 akşam — tasarım aynı kalıyor; R11 düzeltildi:** ASTRA A/B/C
+uygulanmayacak. "Verilerimi sil" artık yerel sıralama kaydını (takma ad, arkadaş
+kodu, skorlar) da siliyor. Sırada görünümü değiştirmeyen işler var: R1 (kayıt
+güvencesi ve bütün belgeleri sınayan silme testi) ve R12 (ses oturumu; cihaz testi
+gerekir).
+
+**2026-12-18 akşam — ASTRA-01 mimari ikinci geçiş:** kanıt `docs/product/astra-kanit/`
+altına alındı; yeni R11 (silme `ranking.json`'u atlıyor, R1 ile birlikte) ve R12
+(tek ses oturumu sahibi, cihaz testi gerekir). Karar hâlâ bekliyor: yön, kapsam.
+
+**2026-12-18 — ASTRA-01 yenileme analizi (Bölüm 1, karar bekliyor):**
+Worktree `../vocalart-astra`, dal `feat/astra-yenileme`. Ekran turu onarıldı
+(17 atlanan adım ve 11 tekrar kare → 0; 320/390, büyük yazı, koyu, EN
+seçenekleri). `docs/product/VOCALART_YENILEME_ANALIZI.md`: pazar güncellemesi
+(App Store TR'de ≥10 Türkçe sınav hazırlık uygulaması), ölçülebilir "ilk 3"
+hedefi, eğitim modeli, kullanım bulguları, sıralı refactor (önce kayıt
+güvencesi) ve üç tasarım yönü (A Deste, B Şerit önerilen, C Merdiven;
+`design-exports/astra-yonler/`). Üretim kodu değişmedi; cihaz, eğitimci ve
+kullanıcı kapıları açık. Bölüm 2 yön ve kapsam kararını bekliyor.
+
 
 **2026-12-18 — Mikrofonlu alkışta ses bitiş kapısı:** Referans, dört
 sayma sesi ve başlangıç işareti tamamlanmadan cevap mikrofonu açılmaz.

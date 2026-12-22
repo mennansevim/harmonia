@@ -1,18 +1,18 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
-import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import '../../domain/audio/audio_capture.dart';
+import '../../domain/audio/audio_session_port.dart';
 import '../../domain/audio/capture_quality.dart';
 import '../../domain/models/measurement_provenance.dart';
-import 'audio_route_mapping.dart';
 import 'live_pcm_buffer.dart';
 import 'natural_clip_completion.dart';
 import 'pcm16_wav.dart';
+import 'platform_audio_session.dart';
 import 'read_lab_wav.dart';
 import 'web_wav_source.dart';
 
@@ -33,7 +33,14 @@ class PluginAudioLabBackend
   /// [voiceProcessing]: the platform's echo cancellation and noise
   /// suppression on, auto gain off — the microphone setting of the Agora
   /// Voice web range test (PITCH-MPM-01). Off for every other measurement.
-  PluginAudioLabBackend({this.livePcm = false, this.voiceProcessing = false});
+  PluginAudioLabBackend({
+    this.livePcm = false,
+    this.voiceProcessing = false,
+    AudioSessionPort? session,
+  }) : _session = session ?? PlatformAudioSession.instance;
+
+  /// The platform audio session (R12: one owner for the whole app).
+  final AudioSessionPort _session;
   final bool livePcm;
   final bool voiceProcessing;
   static const _rateHz = 48000;
@@ -108,22 +115,18 @@ class PluginAudioLabBackend
     );
     _recorder = AudioRecorder();
     _player = AudioPlayer(handleInterruptions: false);
-    final session = await AudioSession.instance;
-    await session.configure(const AudioSessionConfiguration.music());
+    await _session.configureForExerciseCapture();
     _subscriptions.add(
-      session.interruptionEventStream.listen((event) {
-        if (event.begin) _events.add(AudioLabInterruption.audioFocusLost);
-      }),
-    );
-    _subscriptions.add(
-      session.becomingNoisyEventStream.listen(
-        (_) => _events.add(AudioLabInterruption.routeChanged),
-      ),
-    );
-    _subscriptions.add(
-      session.devicesChangedEventStream.listen((event) {
-        if (event.devicesAdded.isNotEmpty || event.devicesRemoved.isNotEmpty) {
-          _events.add(AudioLabInterruption.routeChanged);
+      (await _session.events()).listen((event) {
+        switch (event.kind) {
+          case AudioSessionEventKind.focusLost:
+            _events.add(AudioLabInterruption.audioFocusLost);
+          case AudioSessionEventKind.becameNoisy:
+            _events.add(AudioLabInterruption.routeChanged);
+          case AudioSessionEventKind.devicesChanged:
+            if (event.devicesAddedOrRemoved) {
+              _events.add(AudioLabInterruption.routeChanged);
+            }
         }
       }),
     );
@@ -141,8 +144,7 @@ class PluginAudioLabBackend
   Future<AudioRouteSnapshot> currentRoute() async {
     await _initialize();
     if (_web) return const AudioRouteSnapshot.unknown();
-    final devices = await (await AudioSession.instance).getDevices();
-    return routeFromDevices(devices, activeRouteReported: Platform.isIOS);
+    return _session.currentRoute();
   }
 
   File _file(String name) => File('${_directory!.path}/$name.wav');

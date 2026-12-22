@@ -2,6 +2,7 @@
 
 **Güncelleme:** 2026-10-11. Bu dosya uygulanmış altyapıyı ve henüz uygulanmamış cihaz işlerini ayırır.
 
+
 **2026-12-21 — SESSION-01:** Tek nota ve ezgi sırasında ses
 kaynakları kapanamazsa puan/kanıt ve tekrar dinleme oluşmamalı;
 aynı ekranda tekrar kayıt açılmamalı. Ekranı kapatıp açmanın
@@ -80,6 +81,22 @@ sayma, mikrofon açılışı ve cevap sırasında ayrı ayrı arka plana geç.
 Dönüşte otomatik devam veya yarım tur sonucu olmamalı; mikrofon
 göstergesi ve yeni turun güvenle başlayabildiği ayrıca kontrol edilmeli.
 İzin diyaloğunun geçici inactive durumunu ayrı dene.
+
+**2026-12-18 — Tek ses oturumu sahibi (R12, cihaz kapısı açık):**
+Platform ses oturumu artık yalnız `PlatformAudioSession` üzerinden açılıyor.
+Alıştırma motoru, koro kayıt motoru, ısınma ve nabız ekranı aynı olayları
+ve rotayı okuyor. Kategori ve Bluetooth politikası **değişmedi**: alıştırmalar
+`music` ön ayarı ile kaydedicinin varsayılan iOS seçeneklerini kullanıyor;
+bunlar HFP'ye izin veriyor. Koro kayıtları HFP'yi dışarıda bırakıyor.
+Fiziksel iOS ve Android'de şunlar denenmeli:
+1. Her motorda arama ya da başka bir uygulamanın sesi, kulaklığın çıkarılması
+   ve Bluetooth bağlanıp kopması turu durdurmalı. Puan ve otomatik devam
+   olmamalı.
+2. Bluetooth kulaklıkla alıştırma kaydında mikrofonun HFP hattına düşüp
+   düşmediği ve bunun örnekleme hızına ve gecikmeye etkisi ölçülmeli.
+   Politikanın tekleştirilmesi bu ölçümden sonra karara bağlanır.
+3. Isınmada rehber kesintiyle durmalı; dönüşte "Yeniden dene" görünmeli.
+
 
 **2026-12-18 — Mikrofonlu alkış:** Fiziksel iOS ve Android'de ritim,
 dört sayma sesi ve başlangıç işaretini ayrı ayrı kes. Cevap mikrofonu

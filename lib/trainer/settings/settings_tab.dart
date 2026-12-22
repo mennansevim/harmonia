@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../application/practice_preferences.dart';
 import '../../application/practice_reminder.dart';
+import '../../application/ranking/ranking_controller.dart';
 import '../../application/research_log.dart';
 import '../../choir/app/choir_scope.dart';
 import '../../choir/app/choir_tab.dart';
@@ -20,6 +21,7 @@ import '../stats/stats_tab.dart';
 import '../ui/kit.dart';
 import '../ui/round_streak.dart';
 import '../prepare/mic_check_screen.dart';
+import '../ranking/ranking_scope.dart';
 import 'mascot_picker_screen.dart';
 import 'premium_sheet.dart';
 import 'review_pilot_screen.dart';
@@ -793,6 +795,7 @@ class SettingsTab extends StatelessWidget {
     final deleted = await _wipe(
       TrainerScope.read(context),
       ChoirScope.maybeOf(context)?.store,
+      RankingScope.maybeRead(context),
     );
     // The app is back at onboarding underneath; leave this page too.
     if (deleted) {
@@ -813,7 +816,11 @@ class SettingsTab extends StatelessWidget {
 
   /// The trainer store goes last: emptying it leaves this screen, so a failure
   /// stays visible here. Every step is safe to repeat on retry.
-  static Future<bool> _wipe(TrainerScope scope, ChoirStore? choir) async {
+  static Future<bool> _wipe(
+    TrainerScope scope,
+    ChoirStore? choir,
+    RankingController? ranking,
+  ) async {
     try {
       final reminder = await scope.reminders?.wipe();
       if (reminder == ReminderUpdateOutcome.failed ||
@@ -824,6 +831,7 @@ class SettingsTab extends StatelessWidget {
       await scope.research?.clear();
       await choir?.clearAll();
       await scope.keptTakes?.deleteAll();
+      await ranking?.forget();
       final temp = await scope.purgeTempAudio?.call();
       if (temp != null && !temp.clean) return false;
       await scope.store.resetAll();

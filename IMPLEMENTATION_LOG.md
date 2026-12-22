@@ -1,5 +1,31 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-22 · 1.0.60 (60) TestFlight'a yüklendi
+
+- Kullanıcı "bekleyen commit varsa maine at", "ipa oluştur" ve "testler
+  geçince TestFlight'a yükle" dedi. Yerel `main` `9903e8c`'ye ileri sarıldı.
+  Sonra kullanıcı "Main'e al ve push'la" dedi: birleşim commit'lenip `main`'e
+  alındı ve GitHub'a gönderildi.
+- Kaynak (kullanıcı kararı): ana klasörün commit'siz hâli +
+  `feat/astra-yenileme` (`5cceac6`; R1, R11, R12), geçici worktree'de
+  birleşti. Birleşim `main`'de; ana klasörün çalışma ağacına alınmadı.
+- Çakışmalar: alkış ekranı ve testinde ana klasörün hâli; ses sürücüsünde
+  yalnız import'lar; ekran turunda astra'nın yapısı + `ob_listen` adımı (tur
+  isteğe bağlı, koşulmadı). `trainer_store_v1.json` örneğine
+  `wrongNoteLevel` eklendi.
+- Doğrulama: biçim ve analiz temiz. Tam paket üç parçada koştu, 5 test düştü:
+  2'si eksik `wrongNoteLevel`, 3'ü yük altında (yük ortalaması ~35) sabit
+  süre bekleyen testler (`melody_session`, `audio_lab_calibration`,
+  `range_result_share`). Örnek düzeltildikten sonra bu dört dosya art arda üç
+  kez 36/36 geçti; tam paket baştan koşulmadı.
+- `flutter build ipa --release`; define'lar (RESONIA_CHANNEL=beta, Supabase
+  URL ve publishable key) 1.0.59'un derleme ayarından geçici JSON'a alındı,
+  sonra silindi. `verify_ios_ipa.py` geçti: Apple Distribution L3Z9U2B39K,
+  yetkiler, 25 gizlilik manifesti, 1.0.60 / 60. `Vocalart.ipa` 51710593 bayt,
+  SHA-256 `ccbb5a59763fc351cedb558d37cd4dc3f45ce468c4e305be015a75188bf2af9d`.
+- `xcodebuild -exportArchive` (`destination=upload`) 11:42'de "Upload
+  succeeded"; App Store Connect'te işleniyor. Fiziksel cihaz denemesi yok.
+
 ## 2026-12-22 — KULLANIM-01: ilk açılış, Bugün, tur sonucu, koro uyarısı
 
 - Kullanıcı kararı: puan merdiveni Bugün'den çıksın, "Taslak" uyarıları
@@ -284,6 +310,126 @@
 - Aktif kayıt ve bekleyen mikrofon açılışı sahte kaynaklarla sınandı.
   36 hedefli test, Dart biçimi ve statik analiz geçti. Fiziksel
   iOS/Android kaynak temizliği ve izin diyaloğu kabulü açık.
+
+## 2026-12-18 · 1.0.59 (59) TestFlight'a yüklendi
+
+- Kaynak: `feat/astra-yenileme` dalı (`618fda7` + sürüm artışı). İçerik:
+  ana klasördeki çalışma (baseline ve alkış düzeltmesi) ile R11, R1, R12.
+  Görünüm değişmedi. Kalite kapısı aynı kod üzerinde geçti (3107 test).
+- `pubspec.yaml` 1.0.58+58 → 1.0.59+59. `flutter build ipa --release`;
+  define'lar (RESONIA_CHANNEL=beta, Supabase URL ve publishable key)
+  1.0.58'in derleme ayarından geçici JSON'a alındı, sonra silindi.
+  ExportOptions 1.0.58'inki. `SENTRY_DSN` önceki derlemelerde olduğu gibi
+  yok; R1'in yazma hatası raporu bu derlemede bir şey göndermez.
+- `verify_ios_ipa.py` geçti: Apple Distribution L3Z9U2B39K, yetkiler, 25
+  gizlilik manifesti, 1.0.59 / 59. `Vocalart.ipa` 51560875 bayt, SHA-256
+  `f17c80702035509222f6e51be982707917e24a1340fd18e6e2d97d24e440dbdd`;
+  kopyası `../vocalart-astra/build/ios/ipa-1.0.59+59/`.
+- Kullanıcı "Evet, yükle" dedi: `xcodebuild -exportArchive
+  -allowProvisioningUpdates` (`destination=upload`, 1.0.58'in ExportOptions'ı)
+  19:42'de "Upload succeeded". App Store Connect'te işleniyor.
+- Fiziksel cihaz denemesi yapılmadı.
+
+## 2026-12-18 — Ana klasördeki alkış değişikliği dala alındı
+
+- `3fb8dcd baseline`'dan sonra ana klasörde yalnız `lib/trainer/koro/clap_rhythm.dart`
+  ve `test/trainer/clap_and_language_test.dart` değişmişti. İkisi de olduğu
+  gibi kopyalandı; worktree bu iki dosyaya dokunmamıştı, çakışma yok.
+  Değişiklik: uygulama arka plana geçince alkış turu durur ve izin istemi
+  sırasındaki kısa "inactive" geçişi turu kesmez. Ana klasöre dokunulmadı.
+- Kalite kapısı yeşil: 3107 test geçti, 14 atlandı. Gerçek cihazda denenmedi.
+
+## 2026-12-18 — R12: tek ses oturumu sahibi (davranış ve görünüm değişmedi)
+
+- `AudioSessionPort` (`lib/domain/audio/audio_session_port.dart`) ve tek
+  uyarlayıcı `PlatformAudioSession` (`lib/infrastructure/audio/`) eklendi.
+  Port kesinti başlangıcını, kulaklık çıkarılmasını ve cihaz değişikliğini
+  bildiriyor; rotayı ve alıştırma ön ayarını da veriyor.
+- Porta taşınanlar: `PluginAudioLabBackend`, `PluginTakeCapture`, nabız
+  ekranının rota sorgusu ve ısınma ekranı. Isınma portu
+  `TrainerScope.audioSession` üzerinden alıyor, artık eklentiyi doğrudan
+  içe aktarmıyor.
+- Olayların her motordaki anlamı korundu. Alıştırma motoru cihaz
+  değişikliğine yalnız cihaz eklenip çıkınca tepki veriyor; diğerleri her
+  bildirime. iOS kategori ve Bluetooth/HFP farkı bilerek bırakıldı;
+  tekleştirme cihaz ölçümünü bekliyor (`AUDIO_TESTING.md`).
+- Testler: ısınmada üç olay türü rehberi durduruyor; port yokken ya da
+  açılamazken rehber başlamıyor. Eklentiyi yalnız izinli dosyaların içe
+  aktarmasını sınayan koruma testi eklendi. Ulaşılmayan
+  `melody_practice_screen` ve QA girişi dokunulmadan izinli listede.
+- Kalite kapısı yeşil: biçim ve analiz temiz, 3105 test geçti, 14 atlandı.
+  Gerçek cihazda denenmedi.
+
+## 2026-12-18 — R1: kayıt güvencesi (görünüm değişmedi)
+
+- Altın belge: `test/trainer/fixtures/trainer_store_v1.json`, `TrainerStore`'un
+  yazdığı bütün anahtarları gerçekçi ve varsayılandan farklı değerlerle
+  taşıyor (paket defteri, adım tekrarları, gün kayıtları, hafıza, aralık
+  testleri, hatırlatma planı...). `store_golden_document_test.dart` belgeyi
+  okuyup aynen geri yazdığını, yeni ya da adı değişen anahtarın belgeye
+  eklenmesi gerektiğini ve öğrencinin gördüğü değerleri sınıyor. Okumada iki
+  anahtar adı geçici olarak bozulunca test kırıldı.
+- `version` okunuyor. Daha yeni bir sürümün belgesi okunmuyor ve üzerine
+  yazılmıyor (`loadFailed`, mevcut kurtarma ekranı). Sürümsüz belge 1 sayılıyor.
+- Yazma hatası artık sessiz değil. Hata zinciri boyunca bir kez
+  `CrashReporting.capture`'a gidiyor; rapor yalnız hatanın türünü taşıyor
+  (`TrainerSaveFailure`), belge içeriği ya da dosya yolu yok. `saveFailed`
+  tutuluyor ve sonraki başarılı yazmada temizleniyor. Arayüz eklenmedi.
+- `delete_data_coverage_test.dart`: lib'deki 9 `JsonFileStore` belgesinin
+  her birinin "Verilerimi sil" içinde bir silme adımı var. Yeni belge
+  eklenirse silme kararı verilene kadar test kırılıyor.
+- Sınırlar: gerçek `ear_trainer.json` boyutu ölçülmedi. Mağaza
+  güncellemesiyle gerçek cihazda denenmedi.
+- Kalite kapısı yeşil: biçim ve analiz temiz, 3099 test geçti, 14 atlandı.
+
+## 2026-12-18 — R11: "Verilerimi sil" sıralama kaydını da siliyor
+
+- Kullanıcı kararı: tasarım aynı kalıyor (ASTRA A/B/C uygulanmayacak).
+- `RankingController.forget()` yerel `ranking.json`'u siler ve bellekteki takma
+  adı, arkadaş kodunu, en iyi skorları ve günün denemelerini temizler. Sunucuya
+  istek göndermez. Ayarlar'daki silme akışı bu metodu çağırıyor.
+- Sıralama kayıtları artık sırayla yazılıyor. Önceden eşzamanlı yazmalar aynı
+  geçici dosyayı paylaşıyordu; ayrıca yazılmakta olan bir kayıt silmeden sonra
+  dosyayı geri getirebiliyordu.
+- Testler: `ranking_controller_test` 2 yeni, `trainer_app_test` 1 yeni.
+  Uygulama düzeyindeki test düzeltme çıkarılınca kırılıyor.
+  Kalite kapısı yeşil: biçim ve analiz temiz, 3091 test geçti, 14 atlandı.
+- Görünüm değişmedi. Sunucudaki sıralama ve düello verilerinin hesap
+  silmeyle temizlenmesi incelenmedi. Gerçek cihazda denenmedi.
+- Arşivlenen iki kanıt betiğine `avoid_print` susturması eklendi; önceki
+  commit analiz kapısını bozmuştu.
+
+## 2026-12-18 — ASTRA-01 mimari ikinci geçiş (belge, kod değişmedi)
+
+- `/tmp` altındaki ölçüm raporları ve betikler `docs/product/astra-kanit/`
+  altına taşındı; analizdeki atıflar düzeltildi.
+- R1/R2/R8 iddiaları kaynaktan okundu. R1 düzeltmesi: yazma atomik, asıl
+  risk 1 MB aşımında sessiz kalıcı yazma hatası ve göç noktasının yokluğu.
+- Yeni: "Verilerimi sil" `ranking.json`'u (takma ad, arkadaş kodu, skorlar)
+  silmiyor; `RankingPersistence.delete()` çağrılmıyor (R11). Ses oturumunun
+  tek sahibi yok: iki kayıt motoru farklı iOS/Bluetooth ayarıyla, kesinti
+  kodu en az dört yerde (R12, cihaz testi gerekir).
+- Ana klasörde baseline'dan sonra `clap_rhythm.dart` + testi değişti; Bölüm 2
+  öncesi worktree'ye alınmalı. Test çalıştırılmadı (yalnız belge).
+
+## 2026-12-18 — ASTRA-01 Bölüm 1: analiz, ekran turu, tasarım yönleri
+
+- Ana klasördeki 13 kirli izlenen dosya `../vocalart-astra` worktree'sine
+  taşındı (`3fb8dcd baseline`); ana klasöre dokunulmadı. Başlangıç kalite
+  kapısı: biçim ve analiz temiz, 3088 test geçti, 10 atlandı.
+- `test/trainer/screenshot_tour_test.dart` yeniden yazıldı: ilk açılıştan
+  ilk derse, Bugün, program, her alıştırma türü, alkış, Gelişim, Profil,
+  üyelik ve kataloğa ulaşıyor; eksik hedef ya da aynı kare turu düşürüyor.
+  Matris: 390/320 × 1/2 yazı × açık/koyu × TR/EN; 320 px + 2× yazıda 5
+  üretim taşması bulundu (raporda dosya:satır). Taban görüntüler
+  `design-exports/astra-yonler/once/`.
+- Üç tasarım yönü `test/astra/` altında prototip (lib'e bağlı değil), aynı
+  program verisi ve örnek senaryoyla, açık ve koyu; 320 px + 2× yazıda 0
+  taşma. Görüntüler `design-exports/astra-yonler/{A,B,C}`.
+- `COMPETITOR_RESEARCH.md` başına 2026-12-18 mağaza güncellemesi eklendi.
+- Üretim kodu, puan, ölçüt, tolerans, fiyat ve satış değişmedi. Görüntüler
+  test ortamında; cihaz, mikrofon, eğitimci ve kullanıcı kapıları açık.
+
 
 ## 2026-12-18 — Mikrofonlu alkışta ses bitiş kapısı
 

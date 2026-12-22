@@ -149,6 +149,15 @@ class DayActivity {
 String dayKey(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
+/// A failed write of the trainer document, as crash reports see it: the
+/// failure's type only, so no path or stored value leaves the device.
+class TrainerSaveFailure implements Exception {
+  TrainerSaveFailure(Object error) : kind = error.runtimeType.toString();
+  final String kind;
+  @override
+  String toString() => 'TrainerSaveFailure($kind)';
+}
+
 /// The whole ear-trainer state: onboarding answers, preferences, lesson
 /// progress and practice evidence. Stored only on this device.
 class TrainerStore extends ChangeNotifier {
@@ -156,9 +165,22 @@ class TrainerStore extends ChangeNotifier {
     this._persistence, {
     DateTime Function()? clock,
     this._reviewPilot,
+    this._reportSaveError,
   }) : _clock = clock ?? DateTime.now;
 
+  /// The document format this build writes and reads. A later format adds
+  /// its upgrade step in [load]; it never changes what version 1 means.
+  static const documentVersion = 1;
+
   final TrainerPersistence _persistence;
+
+  /// Told once when saving starts to fail (a full disk, a document over its
+  /// budget). It gets only the failure's type, never the document or path.
+  final void Function(Object error, StackTrace stack)? _reportSaveError;
+
+  /// The last write failed; progress is kept in memory and every later
+  /// save retries. Cleared by the next write that succeeds.
+  bool saveFailed = false;
   final ReviewPilotSink? _reviewPilot;
   bool _pilotCaptureStopped = false;
   final DateTime Function() _clock;
@@ -742,7 +764,15 @@ class TrainerStore extends ChangeNotifier {
   Future<void> load() async {
     try {
       final doc = await _persistence.read();
-      if (doc != null) _decode(doc);
+      if (doc != null) {
+        // A document from a newer build (after a downgrade) is not read and
+        // never written over: its newer fields would be lost.
+        final version = doc['version'];
+        if (version is int && version > documentVersion) {
+          throw StateError('Newer trainer document');
+        }
+        _decode(doc);
+      }
       loadFailed = false;
     } catch (_) {
       loadFailed = true;
@@ -769,8 +799,14 @@ class TrainerStore extends ChangeNotifier {
         _dirty = false;
         try {
           await _persistence.write(_encode());
-        } catch (_) {
-          // Kept in memory; the next save retries.
+          saveFailed = false;
+        } catch (error, stack) {
+          // Kept in memory; the next save retries. Reported once per run of
+          // failures, by type only.
+          if (!saveFailed) {
+            _reportSaveError?.call(TrainerSaveFailure(error), stack);
+          }
+          saveFailed = true;
         }
       }
     } finally {
@@ -1396,7 +1432,7 @@ class TrainerStore extends ChangeNotifier {
   // ---- Encoding ----
 
   Map<String, Object?> _encode() => {
-    'version': 1,
+    'version': documentVersion,
     'onboardingDone': onboardingDone,
     'setupDone': setupDone,
     'answers': answers,

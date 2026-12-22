@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:resonia/application/ranking/ranking_backend.dart';
 import 'package:resonia/application/ranking/ranking_controller.dart';
 import 'package:resonia/domain/models/exercise.dart';
 import 'package:resonia/domain/models/exercise_result.dart';
@@ -36,6 +39,18 @@ ExerciseResult _r(
 );
 
 const _board = 'ex:draft-mixed:draft-1';
+
+/// Holds each write until [release], like a slow disk.
+class _SlowDisk extends MemoryRankingPersistence {
+  final _gate = Completer<void>();
+  void release() => _gate.complete();
+  @override
+  Future<void> write(Map<String, Object?> d) async {
+    await _gate.future;
+    await super.write(d);
+  }
+}
+
 const _daily = 'daily:2026-12-04:orta:v1';
 
 void main() {
@@ -173,4 +188,36 @@ void main() {
       expect(server.weeks[DateTime(2026, 11, 30)], 140);
     },
   );
+
+  test('forget (delete my data) removes the record and what was read '
+      'from it', () async {
+    final c = make();
+    await c.join('Ada');
+    c.record(_r(5, 40000));
+    c.record(_r(4, 30000), dailyChallengeId: _daily);
+    await Future<void>.delayed(Duration.zero);
+    expect(disk.doc, isNotNull);
+    await c.forget();
+    expect(disk.doc, isNull);
+    expect(c.profile, isNull);
+    expect(c.joined, isFalse);
+    expect(c.best, isEmpty);
+    expect(c.dailyFirst, isEmpty);
+    final again = make();
+    await again.load();
+    expect(again.joined, isFalse);
+    expect(again.best, isEmpty);
+  });
+
+  test('a write still in flight does not bring the record back after '
+      'forget', () async {
+    final slow = _SlowDisk();
+    final c = RankingController(persistence: slow);
+    c.profile = const RankingProfile(nickname: 'Ada', friendCode: 'ABC123');
+    c.record(_r(5, 40000));
+    final forgetting = c.forget();
+    slow.release();
+    await forgetting;
+    expect(slow.doc, isNull);
+  });
 }

@@ -8,8 +8,10 @@ import 'package:resonia/application/account_consent_controller.dart';
 import 'package:resonia/application/practice_preferences.dart';
 import 'package:resonia/application/practice_reminder.dart';
 import 'package:resonia/application/premium_entitlement.dart';
+import 'package:resonia/application/ranking/ranking_backend.dart';
 import 'package:resonia/application/result_history.dart';
 import 'package:resonia/choir/data/choir_store.dart';
+import 'package:resonia/domain/ranking/ranked_attempt.dart';
 import 'package:resonia/domain/account_consent.dart';
 import 'package:resonia/infrastructure/audio/orphan_audio_cleaner.dart';
 import 'package:resonia/infrastructure/purchases/purchase_service.dart';
@@ -18,6 +20,7 @@ import 'package:resonia/trainer/audio/trainer_audio.dart';
 import 'package:resonia/trainer/domain/curriculum.dart';
 import 'package:resonia/trainer/domain/trainers.dart';
 import 'package:resonia/trainer/domain/kept_takes.dart';
+import 'package:resonia/trainer/ranking/ranking_scope.dart';
 import 'package:resonia/trainer/state/trainer_store.dart';
 import 'package:resonia/trainer/ui/kit.dart';
 
@@ -564,6 +567,35 @@ void main() {
     await settle(tester, 1200);
     expect(await kept.list(), isEmpty);
     expect(find.byKey(const Key('ob_lets_go')), findsOneWidget);
+  });
+
+  testWidgets('delete my data also forgets the rankings nickname and bests', (
+    tester,
+  ) async {
+    final store = memoryStore({'onboardingDone': true, 'setupDone': true});
+    await store.load();
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+    await tapKey(tester, 'open_settings');
+    final ranking = RankingScope.maybeRead(
+      tester.element(find.byKey(const Key('settings_part'))),
+    )!;
+    ranking.profile = const RankingProfile(
+      nickname: 'Ada',
+      friendCode: 'ABC123',
+    );
+    ranking.best['ex:draft-mixed:draft-1'] = RankedAttempt(
+      correct: 5,
+      total: 6,
+      answerMs: 40000,
+      at: DateTime.utc(2026, 12, 18),
+    );
+    await tapKey(tester, 'delete_data');
+    await tester.tap(find.text('Sil'));
+    await settle(tester, 1200);
+    expect(find.byKey(const Key('ob_lets_go')), findsOneWidget);
+    expect(ranking.profile, isNull);
+    expect(ranking.best, isEmpty);
   });
 
   testWidgets('delete my data also clears results and reminders', (
