@@ -1,5 +1,23 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-22 — CONS-02f referans/cevap ses yolu
+
+- Sıralı 2/3/4 ses oturumunda referans öncesi ve doğal bitiş/hatırlama
+  gecikmesi sonrasında yol probu okunur. Cevap öncesi aynı imza
+  aranır. Bildirimsiz değişim veya bilinen yol bilgisinin kaybı
+  dinleme hakkını geri vermeden cevap açılışını reddeder;
+  kalibrasyon geçersizleşir.
+- Kayıt/oynatıcı temizliği başarısızsa aynı oturumda kalibrasyon,
+  referans ve cevap yeniden açılamaz; tekrar iptal hatayı silmez.
+  Eski epoch tamamlanınca yeni işlemin meşguliyetini temizlemez;
+  iptal sonrası geç başlatma/okuma komutları engellenir.
+- 4 yeni regresyon dahil 66 hedefli test, 855 dosyalık biçim
+  kontrolü (0 değişiklik) ve tam statik analiz geçti.
+  Tam Flutter koşusu: 3358 başarılı, 14 atlanan, 0 başarısız
+  (10 dk 11 sn).
+  Sahte kaynak ve tanı testleri; lisanslı gerçek piyano bankası,
+  fiziksel iOS/Android ve eğitimci doğrulaması yok.
+
 ## 2026-12-22 · KORO-REF-01 F2: eserler ve zor yer
 
 - Kullanıcı "F2'ye başla" dedi. Migration yazıldı; canlıya alma ayrı izin.

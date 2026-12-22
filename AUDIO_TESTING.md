@@ -2,6 +2,13 @@
 
 **Güncelleme:** 2026-10-11. Bu dosya uygulanmış altyapıyı ve henüz uygulanmamış cihaz işlerini ayırır.
 
+**2026-12-22 — CONS-02f referans/cevap:** Onaylı özel piyano
+paketiyle fiziksel cihazda referans sırasında ve cevap başlamadan
+önce çıkışı değiştir. Farklı imza/okunamayan prob dinlemeyi
+geçersiz kılmalı ve mikrofonu açmamalı. Başarısız kaynak
+kapatmada yeni kalibrasyon veya kayıt olmamalı. Sahte olaylar
+gerçek ses yolu veya piyano paketi kabulü yerine geçmez.
+
 **2026-12-22 — SESSION-01 kayıt öncesi:** İzin diyaloğu sırasında
 ve referans sonu–cevap başı arasında kulaklık/çıkış değiştir.
 Bilinen ses yolu değişmişse veya prob artık okunamıyorsa cevap

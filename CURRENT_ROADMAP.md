@@ -1,5 +1,13 @@
 # Resonia — Current Roadmap
 
+**2026-12-22 — CONS-02f referans/cevap ses yolu güvenliği:** Akor
+referansının başı, doğal bitişi ve cevap kaydı öncesindeki ses yolu
+imzaları eşleşmezse dinleme geçersizleşir, mikrofon açılmaz.
+Temizlik başarısızlığında kalibrasyon ve yeni denemeler kilitlenir.
+66 hedefli test, biçim ve statik analiz geçti. Gerçek piyano bankası,
+eğitimci ve fiziksel cihaz kabulü açık.
+Tam Flutter koşusu: 3358 başarılı, 14 atlanan, 0 başarısız.
+
 **2026-12-22 — SESSION-01 kayıt öncesi ses yolu:** Tek nota ve
 kısa ezgide izin sonrası, referans öncesi ve cevap mikrofonu
 açılmadan önce ses yolu yeniden kontrol edilir. Bildirimsiz değişim

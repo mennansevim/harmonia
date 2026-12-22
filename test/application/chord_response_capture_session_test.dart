@@ -14,15 +14,21 @@ class _Player implements ReferenceClipPlayer {
   _Player(this.timeline);
   final List<String> timeline;
   Completer<void> completed = Completer<void>();
+  final started = Completer<void>();
+  bool stopFails = false;
 
   @override
   Future<PlaybackHandle> playWav(List<int> wavBytes) async {
     timeline.add('reference');
+    if (!started.isCompleted) started.complete();
     return PlaybackHandle(completed.future);
   }
 
   @override
-  Future<void> stop() async => timeline.add('reference-stop');
+  Future<void> stop() async {
+    timeline.add('reference-stop');
+    if (stopFails) throw StateError('reference cleanup failed');
+  }
 
   @override
   Future<void> close() async => timeline.add('reference-close');
@@ -78,10 +84,12 @@ class _RoutedBackend extends _Backend implements AudioRouteProbe {
     input: AudioRouteKind.builtIn,
     output: AudioRouteKind.wired,
   );
+  bool routeUnavailable = false;
 
   @override
   Future<AudioRouteSnapshot> currentRoute() async {
     timeline.add('route');
+    if (routeUnavailable) throw StateError('route unavailable');
     return route;
   }
 }
@@ -142,6 +150,27 @@ void main() {
     player.completed.complete();
     await run;
     expect(session.phase, ChordResponseCapturePhase.readyForResponse);
+  }
+
+  Future<_RoutedBackend> useRoutedBackend() async {
+    await session.close();
+    session.dispose();
+    final routed = _RoutedBackend(timeline);
+    backend = routed;
+    reference = ChordReferenceSession(
+      recording: _recording(),
+      wavBytes: const [1, 2, 3],
+      player: player,
+      maxReferencePlays: 2,
+      wait: (_) async {},
+    );
+    session = ChordResponseCaptureSession(
+      reference: reference,
+      backend: routed,
+      wait: (_) async {},
+    );
+    timeline.clear();
+    return routed;
   }
 
   test(
@@ -476,6 +505,57 @@ void main() {
   });
 
   test(
+    'silent route change during reference prevents response readiness',
+    () async {
+      final routed = await useRoutedBackend();
+      final listen = session.playReference();
+      await player.started.future;
+      routed.route = const AudioRouteSnapshot(
+        input: AudioRouteKind.builtIn,
+        output: AudioRouteKind.builtIn,
+      );
+      player.completed.complete();
+      await listen;
+      expect(session.failure, ChordResponseCaptureFailure.interrupted);
+      expect(reference.canStartSequentialResponse, isFalse);
+      expect(session.canStartResponse, isFalse);
+      await session.startResponse();
+      expect(timeline, isNot(contains('capture-start')));
+    },
+  );
+
+  for (final unavailable in [false, true]) {
+    test(
+      'route drift before response rejects capture (unavailable=$unavailable)',
+      () async {
+        final routed = await useRoutedBackend();
+        routed.nextClip(
+          List<double>.filled(32000, 0.0001),
+          sampleRateHz: 16000,
+        );
+        await session.calibrateEnvironment();
+        expect(session.calibration?.isUsable, isTrue);
+        await makeReady();
+        timeline.clear();
+        if (unavailable) {
+          routed.routeUnavailable = true;
+        } else {
+          routed.route = const AudioRouteSnapshot(
+            input: AudioRouteKind.builtIn,
+            output: AudioRouteKind.bluetooth,
+          );
+        }
+        await session.startResponse();
+        expect(session.failure, ChordResponseCaptureFailure.interrupted);
+        expect(session.response, isNull);
+        expect(session.calibration, isNull);
+        expect(reference.canStartSequentialResponse, isFalse);
+        expect(timeline, isNot(contains('capture-start')));
+      },
+    );
+  }
+
+  test(
     'cleanup failure blocks the attempt without playing reference',
     () async {
       backend.cleanupFails = true;
@@ -487,9 +567,31 @@ void main() {
       expect(timeline.where((item) => item == 'reference'), isEmpty);
       expect(session.canStartResponse, isFalse);
       expect(session.canPlayReference, isFalse);
+      expect(session.canCalibrateEnvironment, isFalse);
       backend.cleanupFails = false;
+      timeline.clear();
+      await session.cancel();
+      await session.calibrateEnvironment();
+      await session.playReference();
+      expect(timeline, isEmpty);
+      expect(session.failure, ChordResponseCaptureFailure.cleanupFailed);
     },
   );
+
+  test('reference stop failure locks calibration and response', () async {
+    final listen = session.playReference();
+    await player.started.future;
+    player.stopFails = true;
+    player.completed.complete();
+    await listen;
+    expect(session.failure, ChordResponseCaptureFailure.cleanupFailed);
+    expect(session.canStartResponse, isFalse);
+    expect(session.canPlayReference, isFalse);
+    expect(session.canCalibrateEnvironment, isFalse);
+    player.stopFails = false;
+    await session.cancel();
+    expect(session.failure, ChordResponseCaptureFailure.cleanupFailed);
+  });
 
   test('close owns reference and capture resources exactly once', () async {
     final close = session.close();

@@ -103,6 +103,8 @@ class ChordResponseCaptureSession extends ChangeNotifier {
   int _epoch = 0;
   bool _busy = false;
   bool _permissionGranted = false;
+  bool _cleanupFailed = false;
+  AudioRouteSnapshot? _referenceRoute;
   AudioRouteSnapshot _captureRoute = const AudioRouteSnapshot.unknown();
 
   ReviewedChordRecording get recording => reference.recording;
@@ -112,7 +114,7 @@ class ChordResponseCaptureSession extends ChangeNotifier {
       !isClosed &&
       !_busy &&
       reference.canPlayReference &&
-      failure != ChordResponseCaptureFailure.cleanupFailed &&
+      !_cleanupFailed &&
       phase != ChordResponseCapturePhase.startingCapture &&
       phase != ChordResponseCapturePhase.capturing &&
       phase != ChordResponseCapturePhase.finalizing &&
@@ -121,6 +123,7 @@ class ChordResponseCaptureSession extends ChangeNotifier {
   bool get canCalibrateEnvironment =>
       !isClosed &&
       !_busy &&
+      !_cleanupFailed &&
       reference.canPlayReference &&
       (phase == ChordResponseCapturePhase.idle ||
           phase == ChordResponseCapturePhase.calibrationReady ||
@@ -129,6 +132,7 @@ class ChordResponseCaptureSession extends ChangeNotifier {
   bool get canStartResponse =>
       !isClosed &&
       !_busy &&
+      !_cleanupFailed &&
       phase == ChordResponseCapturePhase.readyForResponse &&
       _permissionGranted &&
       reference.canStartSequentialResponse;
@@ -189,11 +193,10 @@ class ChordResponseCaptureSession extends ChangeNotifier {
       final route = await _queueCapture(_readRoute);
       if (!_current(epoch)) return;
       _set(ChordResponseCapturePhase.calibrating);
-      await _queueCapture(backend.startCapture);
-      if (!_current(epoch)) {
-        await _queueCapture(backend.discardCapture);
-        return;
-      }
+      await _queueCapture(() async {
+        if (_current(epoch)) await backend.startCapture();
+      });
+      if (!_current(epoch)) return;
       await _wait(calibrationDuration);
       if (!_current(epoch)) return;
       final result = await _queueCapture(() => _stopAndRead(epoch, route));
@@ -236,8 +239,10 @@ class ChordResponseCaptureSession extends ChangeNotifier {
         );
       }
     } finally {
-      _busy = false;
-      if (_current(epoch)) notifyListeners();
+      if (_current(epoch)) {
+        _busy = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -258,6 +263,7 @@ class ChordResponseCaptureSession extends ChangeNotifier {
     final epoch = ++_epoch;
     _busy = true;
     response = null;
+    _referenceRoute = null;
     failure = null;
     try {
       await _queueCapture(backend.discardCapture);
@@ -277,15 +283,31 @@ class ChordResponseCaptureSession extends ChangeNotifier {
         }
         _permissionGranted = true;
       }
+      final route = await _queueCapture(_readRoute);
+      if (!_current(epoch)) return;
       _set(ChordResponseCapturePhase.referencePlaying);
+      if (!_current(epoch)) return;
       await reference.playReference();
       if (!_current(epoch)) return;
       if (reference.canStartSequentialResponse) {
+        final endRoute = await _queueCapture(_readRoute);
+        if (!_current(epoch)) return;
+        if (endRoute.signature != route.signature) {
+          await _rejectReferenceRoute(epoch);
+          return;
+        }
+        _referenceRoute = route;
         _set(ChordResponseCapturePhase.readyForResponse);
       } else {
+        if (reference.failure == ChordReferenceFailure.cleanupFailed) {
+          _cleanupFailed = true;
+          calibration = null;
+        }
         _set(
           ChordResponseCapturePhase.failed,
-          error: ChordResponseCaptureFailure.referenceUnavailable,
+          error: _cleanupFailed
+              ? ChordResponseCaptureFailure.cleanupFailed
+              : ChordResponseCaptureFailure.referenceUnavailable,
         );
       }
     } catch (_) {
@@ -296,8 +318,10 @@ class ChordResponseCaptureSession extends ChangeNotifier {
         );
       }
     } finally {
-      _busy = false;
-      if (_current(epoch)) notifyListeners();
+      if (_current(epoch)) {
+        _busy = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -309,13 +333,25 @@ class ChordResponseCaptureSession extends ChangeNotifier {
     _set(ChordResponseCapturePhase.startingCapture);
     try {
       _captureRoute = await _queueCapture(_readRoute);
-      if (!_current(epoch) || !reference.canStartSequentialResponse) return;
-      await _queueCapture(backend.startCapture);
-      if (!_current(epoch) || !reference.canStartSequentialResponse) {
-        await _queueCapture(backend.discardCapture);
+      if (!_current(epoch)) return;
+      if (!reference.canStartSequentialResponse) {
+        await _rejectReferenceRoute(epoch);
+        return;
+      }
+      if (_referenceRoute?.signature != _captureRoute.signature) {
+        await _rejectReferenceRoute(epoch);
+        return;
+      }
+      await _queueCapture(() async {
+        if (_current(epoch)) await backend.startCapture();
+      });
+      if (!_current(epoch)) return;
+      if (!reference.canStartSequentialResponse) {
+        await _failAndDiscard(epoch, ChordResponseCaptureFailure.interrupted);
         return;
       }
       _set(ChordResponseCapturePhase.capturing);
+      if (!_current(epoch)) return;
       _limitTimer = Timer(maxResponseDuration, () {
         unawaited(stopResponse());
       });
@@ -327,8 +363,10 @@ class ChordResponseCaptureSession extends ChangeNotifier {
         );
       }
     } finally {
-      _busy = false;
-      if (_current(epoch)) notifyListeners();
+      if (_current(epoch)) {
+        _busy = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -382,20 +420,26 @@ class ChordResponseCaptureSession extends ChangeNotifier {
         );
       }
     } finally {
-      _busy = false;
-      if (_current(epoch)) notifyListeners();
+      if (_current(epoch)) {
+        _busy = false;
+        notifyListeners();
+      }
     }
   }
 
   Future<({CapturedAudio metadata, CapturedAudioSamples samples})?>
   _stopAndRead(int epoch, AudioRouteSnapshot startRoute) async {
+    if (!_current(epoch)) return null;
     final metadata = await backend.stopCapture();
+    if (!_current(epoch)) return null;
     final endRoute = await _readRoute();
-    if (!_current(epoch) || endRoute.signature != startRoute.signature) {
+    if (!_current(epoch)) return null;
+    if (endRoute.signature != startRoute.signature) {
       await backend.discardCapture();
       return null;
     }
     final samples = await (backend as AudioRecordingReader).readRecording();
+    if (!_current(epoch)) return null;
     await backend.discardCapture();
     return (metadata: metadata, samples: samples);
   }
@@ -408,11 +452,30 @@ class ChordResponseCaptureSession extends ChangeNotifier {
     try {
       await _queueCapture(backend.discardCapture);
     } catch (_) {
+      _cleanupFailed = true;
+      calibration = null;
       resolved = ChordResponseCaptureFailure.cleanupFailed;
     }
     if (_current(epoch)) {
       response = null;
       _set(ChordResponseCapturePhase.failed, error: resolved);
+    }
+  }
+
+  Future<void> _rejectReferenceRoute(int epoch) async {
+    _referenceRoute = null;
+    calibration = null;
+    await reference.stop();
+    if (reference.failure == ChordReferenceFailure.cleanupFailed) {
+      _cleanupFailed = true;
+    }
+    if (_current(epoch)) {
+      _set(
+        ChordResponseCapturePhase.failed,
+        error: _cleanupFailed
+            ? ChordResponseCaptureFailure.cleanupFailed
+            : ChordResponseCaptureFailure.interrupted,
+      );
     }
   }
 
@@ -429,13 +492,14 @@ class ChordResponseCaptureSession extends ChangeNotifier {
   Future<void> cancel() => _cancel(interrupted: false);
 
   Future<void> _cancel({required bool interrupted}) async {
-    if (isClosed) return;
+    if (isClosed || _cleanupFailed) return;
     final epoch = ++_epoch;
     _busy = true;
     _limitTimer?.cancel();
     final revokedResponse = response != null;
     response = null;
     calibration = null;
+    _referenceRoute = null;
     if (revokedResponse) {
       // The diagnostic owner must stop using this snapshot before media
       // cleanup completes, even if a platform stop callback is delayed.
@@ -445,6 +509,9 @@ class ChordResponseCaptureSession extends ChangeNotifier {
     Object? cleanupFailure;
     try {
       await reference.stop();
+      if (reference.failure == ChordReferenceFailure.cleanupFailed) {
+        _cleanupFailed = true;
+      }
     } catch (error) {
       cleanupFailure = error;
     }
@@ -453,9 +520,10 @@ class ChordResponseCaptureSession extends ChangeNotifier {
     } catch (error) {
       cleanupFailure ??= error;
     }
+    if (cleanupFailure != null) _cleanupFailed = true;
     if (_current(epoch)) {
       _busy = false;
-      if (cleanupFailure != null) {
+      if (_cleanupFailed) {
         _set(
           ChordResponseCapturePhase.failed,
           error: ChordResponseCaptureFailure.cleanupFailed,
