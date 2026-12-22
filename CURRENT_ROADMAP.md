@@ -1,5 +1,15 @@
 # Resonia — Current Roadmap
 
+**2026-12-22 — KORO-REF-01 koro refactor planı (yalnız plan, onay
+bekliyor):** Şefin aracı, prova, eser kaydı ve sesli ısınma eksikleri
+çıkarıldı; altı faz yazıldı. Önerilen ilk işler F0 (güncel veri, ödev
+düzenleme) ve F1 (piyanoyla sesli ısınma), ikisi de sunucu değişikliği
+istemez. F2 migration'ı ve canlıya alma ayrı izin ister. Pilot kapısı F2'den
+sonra. Belge: `docs/product/KORO_REFACTOR_PLANI_2026-12-22.md`.
+
+**2026-12-22 — 1.0.61 (61) IPA hazır, yüklenmedi:** `main`'den derlendi;
+uygulama kodu TestFlight'taki 1.0.60 ile aynı.
+
 **2026-12-22 — 1.0.60 (60) TestFlight'a yüklendi:** Ana klasörün
 commit'siz işleri ile `feat/astra-yenileme`'nin düzeltmeleri (R1, R11, R12)
 geçici bir worktree'de birleşip derlendi ve `main`'e alındı. Ana klasör

@@ -1,5 +1,28 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-22 · KORO-REF-01 koro refactor planı (yalnız plan)
+
+- Kullanıcı koro modülünün baştan tasarlanmasını, ses açma çalışmalarının
+  YouTube videolarından incelenmesini ve kapsamlı bir refactor planı istedi.
+- Koro kodu, sunucu şeması ve önceki koro planları okundu. Videoların
+  altyazıları ve bazı görüntüleri incelendi; ses duyulmadı, dosya indirilmedi.
+- `docs/product/KORO_REFACTOR_PLANI_2026-12-22.md` yazıldı. Görsel dil
+  değişmiyor; akış, veri ve kod düzeni yeniden tasarlanıyor.
+- Uygulama kodu, test ve sunucu değişmedi; test koşulmadı. Fazlar kullanıcı
+  onayı, içerik ise eğitimci/şef onayı bekliyor.
+
+## 2026-12-22 · 1.0.61 (61) IPA oluşturuldu
+
+- Kullanıcı "ipa oluştur" dedi. Kaynak `main` (`fb70627`) + sürüm artışı;
+  uygulama kodu 1.0.60 ile aynı, bu yüzden testler yeniden koşulmadı.
+- `flutter build ipa --release`; define'lar 1.0.60'takilerle aynı, geçici
+  JSON silindi. `verify_ios_ipa.py` geçti: Apple Distribution L3Z9U2B39K,
+  yetkiler, 25 gizlilik manifesti, 1.0.61 / 61. `Vocalart.ipa` 51709816
+  bayt, SHA-256
+  `506303da02c378a566ea051b04ef856780223ebdac5289f5aa5cfebee6b169d9`;
+  kopyası `build/ios/ipa-1.0.61+61/`.
+- TestFlight'a yüklenmedi; fiziksel cihaz denemesi yok.
+
 ## 2026-12-22 · 1.0.60 (60) TestFlight'a yüklendi
 
 - Kullanıcı "bekleyen commit varsa maine at", "ipa oluştur" ve "testler
