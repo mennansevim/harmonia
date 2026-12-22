@@ -169,15 +169,21 @@ void main() {
     expect(find.textContaining('hesabınla giriş yap'), findsOneWidget);
   });
 
-  testWidgets('the card shows today\'s result once played', (tester) async {
-    await pump(tester, const Scaffold(body: DailyChallengeCard()));
-    expect(find.textContaining('herkese aynı sorular'), findsOneWidget);
+  testWidgets('the tile shows today\'s result once played', (tester) async {
+    await pump(
+      tester,
+      const Scaffold(body: Center(child: DailyChallengeTile())),
+    );
+    String line() => tester
+        .widget<Text>(find.byKey(const Key('daily_challenge_line')))
+        .data!;
+    expect(line(), '8 soru');
     await tester.tap(find.byKey(const Key('daily_challenge_card')));
     await tester.pumpAndSettle();
     await playChallenge(tester, challengeTierOf(store));
     await tap(tester, 'listen_done');
     await tester.pumpAndSettle();
-    expect(find.textContaining('Bugünkü sonucun: 8/8'), findsOneWidget);
+    expect(line(), startsWith('8/8'));
   });
 
   testWidgets('rankings screen: join, friend code, a friend, leave', (

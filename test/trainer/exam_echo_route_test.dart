@@ -195,10 +195,12 @@ void main() {
       expect(
         text,
         contains(
-          'Makam melodileri, solfej ve dikte henüz hazır değil; 2/3/4 sesli '
+          'solfej ve makam melodileri henüz hazır değil; 2/3/4 sesli '
           'tekrar kayıt bekliyor.',
         ),
       );
+      // The programme has dictation from Seviye 6: never listed as missing.
+      expect(text.toLowerCase(), isNot(contains('dikte')));
     });
   });
 
@@ -312,13 +314,17 @@ void main() {
       expect(find.byKey(const Key('route_breath')), findsOneWidget);
       expect(find.byKey(const Key('route_lesson')), findsOneWidget);
       expect(find.byKey(const Key('route_echo')), findsOneWidget);
-      expect(find.text('Tekrar alıştırması · melodi yankısı'), findsOneWidget);
-      expect(find.text('taslak ölçüm · mikrofon isteğe bağlı'), findsOneWidget);
-      expect(find.byKey(const Key('route_voice')), findsNothing);
       expect(
-        find.textContaining('2/3/4 sesli tekrar kayıt bekliyor'),
+        find.descendant(
+          of: find.byKey(const Key('daily_plan')),
+          matching: find.text('Tekrar alıştırması · melodi yankısı'),
+        ),
         findsOneWidget,
       );
+      expect(find.text('taslak ölçüm · mikrofon isteğe bağlı'), findsOneWidget);
+      expect(find.byKey(const Key('route_voice')), findsNothing);
+      // The note about missing content moved to the profile.
+      expect(find.byKey(const Key('route_pending')), findsNothing);
     });
 
     testWidgets('yesterday melody → today clap; 5 minutes has none', (
@@ -328,7 +334,13 @@ void main() {
         tester,
         extra: {'echoLast': 'melody', 'echoDay': '2026-11-08'},
       );
-      expect(find.text('Tekrar alıştırması · alkışla ritim'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('daily_plan')),
+          matching: find.text('Tekrar alıştırması · alkışla ritim'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('5 minutes: no echo step', (tester) async {
@@ -364,7 +376,13 @@ void main() {
       // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
       store.notifyListeners(); // rebuild the card in English
       await tester.pump();
-      expect(find.text('Repeat practice · melody echo'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('daily_plan')),
+          matching: find.text('Repeat practice · melody echo'),
+        ),
+        findsOneWidget,
+      );
       expect(
         find.text('draft measurement · microphone optional'),
         findsOneWidget,

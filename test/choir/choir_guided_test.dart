@@ -2,17 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/choir/app/choir_routine_screen.dart';
 import 'package:resonia/choir/app/guided_block_screen.dart';
-import 'package:resonia/choir/domain/choir.dart';
 import 'package:resonia/choir/domain/guided_blocks.dart';
+import 'package:resonia/choir/domain/guided_practice_blocks.dart';
 import 'package:resonia/choir/domain/part_ladder.dart';
+import 'package:resonia/domain/lang.dart';
 
 /// KORO-EX-01 Faz 2a: guided blocks and ready routines. No microphone, no
 /// sound, no score; these tests only check the flow and its honesty.
 void main() {
-  const blocks = [bodyBlock, strawBlock, sirenBlock, coolDownBlock];
-
   test('every block has timed steps with unique ids', () {
-    final all = [...blocks, for (final p in ChoirPart.values) partBlock(p)];
+    final all = allGuidedBlocks;
+    expect(practiceBlocks, hasLength(22));
     final blockIds = {for (final b in all) b.id};
     expect(blockIds, hasLength(all.length));
     for (final b in all) {
@@ -24,7 +24,7 @@ void main() {
         expect(s.howEn, isNotEmpty);
       }
     }
-    // Only the movement step carries the pain note; only the cool-down
+    // Movement and register-change steps carry the pain note; only the cool-down
     // ends with the self-check.
     expect(
       [
@@ -32,7 +32,16 @@ void main() {
           for (final s in b.steps)
             if (s.skipIfPain) s.id,
       ],
-      ['loosen'],
+      [
+        'loosen',
+        'passage-down',
+        'passage-shift',
+        'passage-up',
+        'aksak-step-five',
+        'aksak-step-seven-a',
+        'aksak-step-seven-b',
+        'aksak-step-nine',
+      ],
     );
     expect(
       [
@@ -41,6 +50,57 @@ void main() {
       ],
       ['cooldown'],
     );
+  });
+
+  test('every practice block sits in a group; odd metres carry no usul', () {
+    expect([
+      for (final a in BlockArea.values)
+        for (final b in practiceBlocksOf(a)) b.id,
+    ], unorderedEquals([for (final b in practiceBlocks) b.id]));
+    final text = [
+      for (final b in practiceBlocks) ...[
+        b.titleTr,
+        b.introTr,
+        for (final s in b.steps) ...[s.titleTr, s.howTr],
+      ],
+    ].join(' ').toLowerCase();
+    // KORO-EX-01 decision 5; 10/8 waits for an educator (KORO-YIL-01 §7).
+    for (final word in ['usul', 'semai', 'sofyan', 'karşılama', '10/8']) {
+      expect(text, isNot(contains(word)));
+    }
+  });
+
+  testWidgets('every block runs on a small screen with large text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    addTearDown(() => Lang.use('tr'));
+    for (final lang in ['tr', 'en']) {
+      Lang.use(lang);
+      for (final b in practiceBlocks) {
+        await tester.pumpWidget(
+          MaterialApp(
+            key: ValueKey('$lang-${b.id}'),
+            home: GuidedBlockScreen(block: b),
+          ),
+        );
+        for (final key in [
+          'guided_start',
+          for (final _ in b.steps) 'guided_next',
+        ]) {
+          await tester.ensureVisible(find.byKey(Key(key)));
+          await tester.pump();
+          await tester.tap(find.byKey(Key(key)));
+          await tester.pump();
+          expect(tester.takeException(), isNull, reason: '$lang ${b.id}');
+        }
+        expect(find.byKey(const Key('guided_finished')), findsOneWidget);
+      }
+    }
   });
 
   test('the routines fit their minutes and keep breath as it is', () {

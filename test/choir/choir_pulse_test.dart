@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/choir/app/pulse_screen.dart';
@@ -20,6 +22,7 @@ class _Ear implements ClapListener {
   var stops = 0;
   var permissionAsked = 0;
   bool granted = true;
+  bool failStop = false;
   void hear(int ms) => _onset?.call(ms);
   @override
   Future<bool> requestPermission() async {
@@ -35,6 +38,7 @@ class _Ear implements ClapListener {
 
   @override
   Future<void> stop() async {
+    if (failStop) throw StateError('Stop failed');
     stops++;
     _onset = null;
   }
@@ -45,16 +49,36 @@ class _Ear implements ClapListener {
 
 class _Player implements ReferenceClipPlayer {
   var plays = 0;
+  Completer<void>? ending;
   @override
   Future<PlaybackHandle> playWav(List<int> wavBytes) async {
     plays++;
-    return PlaybackHandle(Future.value());
+    return PlaybackHandle(ending?.future ?? Future.value());
   }
 
   @override
   Future<void> stop() async {}
   @override
   Future<void> close() async {}
+}
+
+class _InterruptibleEar extends _Ear implements ClapInterruptionSource {
+  final events = StreamController<AudioLabInterruption>.broadcast(sync: true);
+  Completer<void>? opening;
+  bool openingStarted = false;
+
+  @override
+  Stream<AudioLabInterruption> get interruptions => events.stream;
+
+  @override
+  Future<void> start(void Function(int ms) onClap) async {
+    openingStarted = true;
+    await opening?.future;
+    await super.start(onClap);
+  }
+
+  @override
+  Future<void> close() => events.close();
 }
 
 const _wired = AudioRouteSnapshot(
@@ -175,6 +199,117 @@ void main() {
         await tester.pumpWidget(const SizedBox());
       }
     });
+
+    testWidgets('inner tempo waits for actual click completion', (
+      tester,
+    ) async {
+      final ear = _Ear();
+      final player = _Player()..ending = Completer<void>();
+      await open(tester, PulseDrill.inner, ear: ear, player: player);
+      await toSilence(tester, 72);
+      expect(ear.starts, 0);
+      expect(find.byKey(const Key('pulse_clicks')), findsOneWidget);
+      player.ending!.complete();
+      await tester.pump();
+      await tester.pump();
+      expect(ear.starts, 1);
+      expect(find.byKey(const Key('pulse_silent')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('interrupted click playback never opens the microphone', (
+      tester,
+    ) async {
+      final ear = _Ear();
+      final player = _Player()..ending = Completer<void>();
+      await open(tester, PulseDrill.inner, ear: ear, player: player);
+      await toSilence(tester, 72);
+      player.ending!.completeError(StateError('Interrupted clip'));
+      await tester.pump();
+      await tester.pump();
+      expect(ear.starts, 0);
+      expect(find.byKey(const Key('pulse_setup')), findsOneWidget);
+      expect(find.byKey(const Key('pulse_result')), findsNothing);
+      expect(find.textContaining('Dinleme tamamlanmadı'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('stop failure blocks a pulse reading and a new attempt', (
+      tester,
+    ) async {
+      final ear = _Ear();
+      await open(tester, PulseDrill.inner, ear: ear);
+      await toSilence(tester, 72);
+      for (var i = 0; i < 8; i++) {
+        ear.hear(i * 833);
+      }
+      ear.failStop = true;
+      await tester.pump(Duration(milliseconds: innerSilentBeats * beatMs(72)));
+      await tester.pump();
+      expect(find.byKey(const Key('pulse_result')), findsNothing);
+      expect(
+        find.textContaining('Ses kaynakları kapatılamadı'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('pulse_start')));
+      await tester.pump();
+      expect(ear.starts, 1);
+      ear.failStop = false;
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets(
+      'background during pending microphone open stops late capture',
+      (tester) async {
+        final ear = _InterruptibleEar()..opening = Completer<void>();
+        final player = _Player();
+        await open(tester, PulseDrill.inner, ear: ear, player: player);
+        await toSilence(tester, 72);
+        expect(ear.openingStarted, isTrue);
+        expect(ear.starts, 0);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('pulse_start')));
+        await tester.pump();
+        expect(player.plays, 1);
+        ear.opening!.complete();
+        await tester.pump();
+        await tester.pump();
+        expect(ear.starts, 1);
+        expect(ear.stops, 1);
+        expect(find.byKey(const Key('pulse_setup')), findsOneWidget);
+        expect(find.byKey(const Key('pulse_result')), findsNothing);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+
+    for (final event in AudioLabInterruption.values) {
+      testWidgets('pulse interruption $event drops the active measurement', (
+        tester,
+      ) async {
+        final ear = _InterruptibleEar();
+        await open(tester, PulseDrill.inner, ear: ear);
+        await toSilence(tester, 72);
+        expect(find.byKey(const Key('pulse_silent')), findsOneWidget);
+        for (var i = 0; i < 5; i++) {
+          ear.hear(i * 833);
+        }
+        ear.events.add(event);
+        await tester.pump();
+        await tester.pump(
+          Duration(milliseconds: innerSilentBeats * beatMs(72)),
+        );
+        expect(ear.stops, 1);
+        expect(find.byKey(const Key('pulse_result')), findsNothing);
+        expect(find.byKey(const Key('pulse_setup')), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
 
     testWidgets('inner tempo reads only the silent bars, shown not stored', (
       tester,

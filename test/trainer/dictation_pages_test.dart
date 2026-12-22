@@ -13,6 +13,7 @@ import 'package:resonia/trainer/learn/package_flow.dart';
 import 'package:resonia/trainer/quiz/quiz_view.dart';
 
 import '../support/fake_clip_player.dart';
+import '../support/tour_fonts.dart';
 
 Future<void> _tap(WidgetTester t, String key) async {
   final f = find.byKey(Key(key));
@@ -22,6 +23,10 @@ Future<void> _tap(WidgetTester t, String key) async {
 }
 
 Widget _host(Widget page) => MaterialApp(home: page);
+Widget _appFontHost(Widget page) => MaterialApp(
+  theme: ThemeData(fontFamily: 'Inter'),
+  home: page,
+);
 
 void main() {
   for (final (kind, exerciseId, listenKey) in [
@@ -356,6 +361,121 @@ void main() {
     await _tap(tester, 'dictation_degree_2');
     expect(player.calls, ['play', 'play', 'play']);
   });
+
+  for (final (size, scale) in const [
+    (Size(320, 640), 1.0),
+    (Size(320, 640), 2.0),
+    (Size(390, 844), 1.0),
+  ]) {
+    Future<void> phone(WidgetTester tester) async {
+      // Real widths: the test font is wider and would wrap the labels.
+      await tester.runAsync(loadTourFonts);
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    }
+
+    Future<void> compare(WidgetTester tester, FakeClipPlayer player) async {
+      final before = player.calls.length;
+      for (final (i, side) in ['chosen', 'correct'].indexed) {
+        final f = find.byKey(Key('compare_$side'));
+        final r = tester.getRect(f);
+        expect(r.bottom, lessThanOrEqualTo(size.height), reason: 'on screen');
+        expect(r.height, greaterThanOrEqualTo(48));
+        await tester.tap(f);
+        await tester.pumpAndSettle();
+        expect(player.calls.length, before + i + 1);
+      }
+      expect(tester.takeException(), isNull);
+    }
+
+    testWidgets('a wrong melody is compared, uncounted: $size x$scale', (
+      tester,
+    ) async {
+      await phone(tester);
+      final level = melodicDictationLevels.last; // two listens
+      final round = MelodicDictationRound.generate(level, Random(5));
+      final player = FakeClipPlayer()..end.complete();
+      await tester.pumpWidget(
+        _appFontHost(
+          MelodicDictationPage(
+            level: level,
+            title: 'Ezgi diktesi',
+            player: player,
+            isClean: MelodicDictationMeasuredExercise(level).isClean,
+            random: Random(5),
+          ),
+        ),
+      );
+      await tester.ensureVisible(find.text('Derece (1–7)'));
+      await tester.tap(find.text('Derece (1–7)'));
+      await tester.pumpAndSettle();
+      await _tap(tester, 'dictation_listen');
+      expect(find.byKey(const Key('compare_chosen')), findsNothing);
+      // The first note every time: never the melody.
+      for (var i = 1; i < round.melodies.first.length; i++) {
+        await _tap(tester, 'dictation_degree_1');
+      }
+      final bar = tester.getRect(find.byKey(const Key('dictation_listen'))).top;
+      await _tap(tester, 'dictation_check');
+      if (scale == 1) {
+        expect(
+          tester.getRect(find.byKey(const Key('dictation_next'))).top,
+          bar,
+          reason: 'the bar does not move',
+        );
+      }
+      await compare(tester, player);
+      // A comparison left running is cut by the next melody.
+      player.end = Completer<void>();
+      await tester.tap(find.byKey(const Key('compare_chosen')));
+      await tester.pump();
+      await _tap(tester, 'dictation_next');
+      expect(player.calls.last, 'stop');
+      expect(find.textContaining('2 hak kaldı'), findsOneWidget);
+      player.end.complete();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('2 hak kaldı'), findsOneWidget);
+    });
+
+    testWidgets('a wrong rhythm is compared, uncounted: $size x$scale', (
+      tester,
+    ) async {
+      await phone(tester);
+      const level = draftRhythmDictationB1;
+      final history = InMemoryResultHistory();
+      final round = RhythmDictationRound.generate(level, Random(3));
+      final player = FakeClipPlayer()..end.complete();
+      await tester.pumpWidget(
+        _appFontHost(
+          RhythmDictationPage(
+            level: level,
+            title: 'Ritim diktesi',
+            player: player,
+            history: history,
+            isClean: RhythmDictationMeasuredExercise(level).isClean,
+            random: Random(3),
+          ),
+        ),
+      );
+      for (final (i, item) in round.items.indexed) {
+        await _tap(tester, 'rhythm_dictation_listen');
+        final pick = i == 0 ? (item.answerIndex + 1) % 3 : item.answerIndex;
+        await _tap(tester, 'rhythm_dictation_option_$pick');
+        if (i == 0) {
+          await compare(tester, player);
+        } else {
+          expect(find.byKey(const Key('compare_chosen')), findsNothing);
+        }
+        await _tap(tester, 'rhythm_dictation_next');
+      }
+      final r = (await history.load()).single.result;
+      expect(r.measurements['referencePlays'], 1);
+      expect(r.measurements['correct'], 5);
+    });
+  }
 
   testWidgets('rhythm dictation B1: pick from three, recorded at the end', (
     tester,

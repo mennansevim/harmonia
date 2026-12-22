@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -5,7 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/theme/resonia_theme.dart';
+import '../../infrastructure/audio/click_track.dart' show renderTonePair;
 import '../app/scope.dart';
+import '../audio/trainer_audio.dart';
 import '../audio/ui_sounds.dart';
 import '../domain/daily_goals.dart';
 import '../domain/learning_package.dart';
@@ -13,6 +16,7 @@ import '../domain/music.dart';
 import '../domain/placement.dart';
 import '../domain/trainers.dart';
 import '../home/daily_route.dart';
+import '../quiz/listen_disc.dart';
 import '../state/trainer_store.dart';
 import '../ui/arc_picker.dart';
 import '../ui/celebration.dart';
@@ -28,7 +32,10 @@ import '../../choir/online/online_section.dart';
 enum ObExit { home, lesson, placement }
 
 /// Vocalart's short first run (WIDE-01, UX-MOTION-01, PLACE-01): welcome →
-/// name → goal → level → daily minutes → range, first session or placement. A guide orb talks the learner
+/// one listen → name → goal → level → daily minutes → range, first session
+/// or placement. The first thing the app does is play a sound the learner
+/// asked for (user decision 2026-12-22); the welcome itself stays silent.
+/// A guide orb talks the learner
 /// through each step; letters, choices and steps answer with short notes.
 /// The name is optional and stays on this device. The range hook is offered
 /// after setup, but microphone permission remains behind its explicit Start
@@ -44,7 +51,7 @@ class OnboardingFlow extends StatefulWidget {
   State<OnboardingFlow> createState() => _OnboardingFlowState();
 }
 
-enum Ob { welcome, name, goal, level, minutes, ready }
+enum Ob { welcome, listen, name, goal, level, minutes, ready }
 
 /// Where a run saved by an older build resumes. Earlier answers (role,
 /// focus, range) are kept; only the position maps onto the shorter flow.
@@ -180,10 +187,11 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   String _guide(TrainerStore store) {
     final name = store.username.trim();
     return switch (_step) {
-      Ob.name => tr(
-        'Merhaba! Ben ses rehberin. Önce tanışalım.',
-        'Hi! I\'m your voice guide. Let\'s meet first.',
+      Ob.listen => tr(
+        'Merhaba! Ben ses rehberin. Sorulardan önce bir ses dinle.',
+        'Hi! I\'m your voice guide. Before any questions, hear a sound.',
       ),
+      Ob.name => tr('Şimdi tanışalım.', 'Now let\'s meet.'),
       Ob.goal =>
         name.isEmpty
             ? tr(
@@ -208,6 +216,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   /// The bird's pose per step: it waves hello, gets to work on the plan,
   /// listens to where the learner is, and cheers the daily habit on.
   MascotState get _pose => switch (_step) {
+    Ob.listen => MascotState.listening,
     Ob.name => MascotState.welcome,
     Ob.goal => MascotState.lessonStart,
     Ob.level => MascotState.listening,
@@ -277,6 +286,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
           _next();
         },
       ),
+      Ob.listen => _ListenStep(onNext: _next),
       Ob.name => _NameStep(
         initial: store.username,
         onDone: (name) {
@@ -355,8 +365,8 @@ class _ObHeader extends StatelessWidget {
   final Ob step;
   final VoidCallback onBack;
 
-  /// Steps between welcome and ready: name, goal, level and minutes.
-  static const _count = 4;
+  /// Steps between welcome and ready: listen, name, goal, level, minutes.
+  static final _count = Ob.ready.index - 1;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -880,6 +890,255 @@ class _LanguagePick extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// The first sound of the app: two notes and one question, before anything
+/// is asked about the learner. It plays only on the learner's tap, needs no
+/// microphone, can be skipped, and writes nothing (no XP, no ledger, no
+/// streak): it shows what a lesson feels like.
+class _ListenStep extends StatefulWidget {
+  const _ListenStep({required this.onNext});
+  final VoidCallback onNext;
+
+  /// Do4 and the Sol above it: far enough apart to be clear at first try.
+  static const firstHz = 261.63, secondHz = 392.0;
+
+  @override
+  State<_ListenStep> createState() => _ListenStepState();
+}
+
+class _ListenStepState extends State<_ListenStep> {
+  TrainerAudio? _audio;
+  Timer? _whole;
+
+  /// The pair is sounding and has not reached its end yet.
+  bool _waiting = false;
+  bool _heard = false;
+  bool _cut = false;
+
+  /// The answer: true = "higher"; null before one is given.
+  bool? _higher;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_audio != null) return;
+    _audio = TrainerScope.of(context).audio..playing.addListener(_follow);
+  }
+
+  @override
+  void dispose() {
+    _whole?.cancel();
+    _audio?.playing.removeListener(_follow);
+    // Leaving the step ends the sound with it.
+    unawaited(_audio?.stop());
+    super.dispose();
+  }
+
+  void _play() {
+    final audio = _audio!;
+    _whole?.cancel();
+    setState(() {
+      _waiting = true;
+      _cut = false;
+    });
+    unawaited(
+      audio.playRecording(
+        renderTonePair(_ListenStep.firstHz, _ListenStep.secondHz),
+      ),
+    );
+    _whole = Timer(audio.playLength, () {
+      if (!mounted) return;
+      setState(() {
+        _waiting = false;
+        _heard = true;
+      });
+    });
+  }
+
+  /// The player went quiet before the pair was over (it failed, or the app
+  /// left the screen): said plainly, never counted as heard.
+  void _follow() {
+    if (_audio!.playing.value || !_waiting || !mounted) return;
+    _whole?.cancel();
+    setState(() {
+      _waiting = false;
+      _cut = true;
+    });
+  }
+
+  void _answer(bool higher) {
+    uiFeedback(context, UiCue.select);
+    setState(() => _higher = higher);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final answered = _higher != null;
+    final open = _heard && !answered;
+    final big = MediaQuery.textScalerOf(context).scale(16) > 21;
+    final options = [
+      for (final up in [true, false])
+        _EarOption(
+          key: Key(up ? 'ob_listen_higher' : 'ob_listen_lower'),
+          label: up ? tr('Daha tiz', 'Higher') : tr('Daha pes', 'Lower'),
+          icon: up ? Ic.trendingUp : Ic.trendingDown,
+          right: answered && up,
+          chosen: _higher == up,
+          onTap: open ? () => _answer(up) : null,
+        ),
+    ];
+    final note = _cut
+        ? tr(
+            'Ses tamamlanmadı. Telefonun sesini açıp yeniden dinle ya da '
+                'şimdilik atla.',
+            'The sound did not finish. Turn the volume up and listen again, '
+                'or skip for now.',
+          )
+        : answered
+        ? (_higher!
+              ? tr(
+                  'Doğru, ikinci nota daha tizdi. Dersler de böyle: dinle, '
+                      'karar ver.',
+                  'Right, the second note was higher. Lessons work like this '
+                      'too: listen, then decide.',
+                )
+              : tr(
+                  'İkinci nota daha tizdi. Yeniden dinle: ses yukarı çıkıyor.',
+                  'The second note was higher. Listen again: the sound goes '
+                      'up.',
+                ))
+        : _heard
+        ? null
+        : tr(
+            'Mikrofon açılmaz, puan yok. Telefonunun sesi açık olsun.',
+            'No microphone, no score. Keep your volume up.',
+          );
+    return _Frame(
+      onNext: widget.onNext,
+      nextLabel: answered ? null : tr('Şimdilik atla', 'Skip for now'),
+      title: tr(
+        'İkinci nota daha tiz mi, daha pes mi?',
+        'Is the second note higher or lower?',
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Entrance(
+            index: 1,
+            child: Center(
+              child: KeyedSubtree(
+                key: const Key('ob_listen_play'),
+                child: ListenDisc(
+                  color: TC.primary,
+                  playing: _audio!.playing,
+                  discSize: 104,
+                  label: _heard
+                      ? tr('Yeniden dinle', 'Listen again')
+                      : tr('Dokun, dinle', 'Tap to listen'),
+                  onTap: _play,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          if (big) ...[
+            options[0],
+            const SizedBox(height: 10),
+            options[1],
+          ] else
+            Row(
+              children: [
+                Expanded(child: options[0]),
+                const SizedBox(width: 10),
+                Expanded(child: options[1]),
+              ],
+            ),
+          if (note != null) ...[
+            const SizedBox(height: 16),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                note,
+                key: const Key('ob_listen_note'),
+                textAlign: TextAlign.center,
+                style: answered || _cut
+                    ? TT.body.copyWith(color: TC.ink)
+                    : TT.small,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// One of the two answers; closed until the pair was heard to its end.
+class _EarOption extends StatelessWidget {
+  const _EarOption({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.right,
+    required this.chosen,
+    required this.onTap,
+  });
+  final String label;
+  final IconData icon;
+
+  /// The true answer, once one was given.
+  final bool right;
+  final bool chosen;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final lit = right || chosen || onTap != null;
+    final ink = right ? TC.green : (lit ? TC.ink : TC.muted);
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      selected: chosen,
+      label: right ? tr('$label, doğru cevap', '$label, right answer') : label,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Material(
+        color: TC.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(
+            color: right ? TC.green : (chosen ? TC.ink : TC.line),
+            width: right || chosen ? 2 : 1,
+          ),
+        ),
+        child: InkWell(
+          customBorder: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 76),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(right ? Ic.check : icon, size: 24, color: ink),
+                  const SizedBox(height: 4),
+                  Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: TT.title.copyWith(color: ink),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

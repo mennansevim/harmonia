@@ -84,7 +84,11 @@ class _YourTurnCueState extends State<YourTurnCue>
                             color: TC.ink,
                             shape: BoxShape.circle,
                           ),
-                          child: Icon(widget.icon, color: TC.sunInk, size: 24),
+                          child: Icon(
+                            widget.icon,
+                            color: TC.contrastOn(TC.ink),
+                            size: 24,
+                          ),
                         ),
                       ),
                     ),

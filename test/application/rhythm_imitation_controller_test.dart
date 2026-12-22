@@ -169,6 +169,34 @@ void main() {
     expect(c.canListen, isTrue);
   });
 
+  test(
+    'incomplete initial reference leaves taps locked; replay preserves credit',
+    () async {
+      Future<void> interruptPlayback() async {
+        final run = c.listen();
+        await _flush();
+        player.end.completeError(StateError('Playback did not reach the end'));
+        await run;
+        player.end = Completer();
+      }
+
+      await interruptPlayback();
+      expect(c.playbackFailed, isTrue);
+      expect(c.referencePlays, 0);
+      expect(c.acceptsTaps, isFalse);
+      expect(player.calls, ['play', 'stop']);
+
+      await listen();
+      expect(c.referencePlays, 1);
+      expect(c.canListen, isTrue);
+      await interruptPlayback();
+      expect(c.playbackFailed, isTrue);
+      expect(c.referencePlays, 1);
+      expect(c.acceptsTaps, isTrue);
+      expect(player.calls, ['play', 'stop', 'play', 'play', 'stop']);
+    },
+  );
+
   test('pattern change only before tapping and resets evidence', () async {
     final run = c.listen();
     await _flush();

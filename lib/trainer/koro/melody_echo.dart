@@ -53,6 +53,7 @@ class MelodyEchoScreen extends StatefulWidget {
     this.placement,
     this.onPlaced,
     this.lessonMelodyId,
+    this.category,
     this.drillFirst = false,
     this.duelMelodyId,
     this.onDuelScored,
@@ -76,6 +77,9 @@ class MelodyEchoScreen extends StatefulWidget {
   /// A phrase lesson's step: this one melody in the learner's range, with
   /// no level change and no "next melody" (the lesson leads on).
   final String? lessonMelodyId;
+
+  /// Heading above the title; the choir's by default.
+  final String? category;
 
   /// Opens "practise two notes" as soon as the screen is up.
   final bool drillFirst;
@@ -689,7 +693,7 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
           children: [
             ExerciseHeader(
               title: tr('Ezgi tekrarı', 'Melody echo'),
-              category: tr('Koro · Ezgi', 'Choir · Melody'),
+              category: widget.category ?? tr('Koro · Ezgi', 'Choir · Melody'),
               progress: (_level + 1) / echoLevels.length,
               progressColor: TC.koro,
               onInfo: () => showExerciseInfoSheet(
@@ -1246,6 +1250,10 @@ String _retry(SessionRetryReason reason) => switch (reason) {
   SessionRetryReason.captureFailed || SessionRetryReason.analysisFailed => tr(
     'Kayıt işlenemedi; tekrar dene.',
     'The recording could not be processed; try again.',
+  ),
+  SessionRetryReason.cleanupFailed => tr(
+    'Ses kaynakları kapatılamadı. Çalışmayı kapatıp yeniden aç.',
+    'Audio resources could not be closed. Close and reopen the exercise.',
   ),
   SessionRetryReason.quality => tr(
     'Kayıt net değildi. Sessiz bir yerde, mikrofon açıldıktan sonra söyle. Bu senin hatan değil.',

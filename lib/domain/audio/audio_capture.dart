@@ -1,7 +1,7 @@
 import '../models/measurement_provenance.dart';
 import 'capture_quality.dart';
 
-enum AudioLabInterruption { routeChanged, audioFocusLost }
+enum AudioLabInterruption { routeChanged, audioFocusLost, captureFailed }
 
 class CapturedAudio {
   CapturedAudio({required this.sampleRateHz, required this.sampleCount}) {

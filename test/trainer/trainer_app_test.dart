@@ -254,6 +254,7 @@ void main() {
 
     // The skill grid lives on the Exercises tab.
     await tapKey(tester, 'tab_1');
+    await tapKey(tester, 'cat_ear');
     await tapKey(tester, 'skill_interval');
     expect(find.text('BASAMAK 1'), findsOneWidget);
     expect(find.text('Başlarken'), findsWidgets);
@@ -275,6 +276,7 @@ void main() {
     await settle(tester);
 
     await tapKey(tester, 'tab_1');
+    await tapKey(tester, 'cat_ear');
     await tapKey(tester, 'skill_pitch');
     await tapKey(tester, 'skill_free');
     await tapKey(tester, 'practice_now');
@@ -312,6 +314,7 @@ void main() {
     await tester.pumpWidget(app(store));
     await settle(tester);
     await tapKey(tester, 'tab_1');
+    await tapKey(tester, 'cat_ear');
     await tapKey(tester, 'skill_pitch');
     await tapKey(tester, 'skill_free');
     await tapKey(tester, 'practice_now');
@@ -369,28 +372,18 @@ void main() {
     await settle(tester);
     await tapKey(tester, 'tab_1');
     expect(find.text('Egzersizler'), findsWidgets);
-    expect(find.byKey(const Key('skill_pitch')), findsOneWidget);
-    // The library list, not the horizontal category row.
-    final list = find
-        .byWidgetPredicate(
-          (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-        )
-        .last;
-    // ENVATO-ADAPT-01: one area at a time; the range test is in the voice
-    // area and the chord placeholder waits in the exam area as a muted
-    // "coming soon" line.
+    // SERBEST-01: areas are pages; the chord placeholder waits in the exam
+    // one as a muted "coming soon" line.
     expect(find.text('Ses aralığını ölç'), findsNothing);
     await tapKey(tester, 'cat_voice');
     expect(find.text('Ses aralığını ölç'), findsOneWidget);
+    await tester.tap(find.byTooltip('Geri').last);
+    await settle(tester);
     await tapKey(tester, 'cat_exam');
     expect(find.text('YAKINDA'), findsOneWidget);
+    await tester.tap(find.byTooltip('Geri').last);
+    await settle(tester);
     await tapKey(tester, 'cat_ear');
-    // Ready work sits in its area.
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('koro_voices')),
-      -200,
-      scrollable: list,
-    );
     await tapKey(tester, 'koro_voices');
     expect(find.text('Kaç ses duyuyorsun?'), findsOneWidget);
     await tapKey(tester, 'voices_3', settleMs: 1500);
@@ -403,9 +396,9 @@ void main() {
     await tester.pumpWidget(app(store));
     await settle(tester);
     await tapKey(tester, 'tab_1');
-    // Ear is the open area; circle and heading share one name.
-    expect(find.text('Kulak'), findsNWidgets(2));
-    expect(find.textContaining('Kulak ve solfej:'), findsNothing);
+    expect(find.byKey(const Key('free_hero')), findsOneWidget);
+    expect(find.byKey(const Key('lib_recent')), findsNothing);
+    await tapKey(tester, 'cat_ear');
     expect(find.byKey(const Key('skill_pitch')), findsOneWidget);
     // The lesson Today would open is named on its own path.
     expect(
@@ -417,14 +410,11 @@ void main() {
     expect(find.byKey(const Key('koro_range')), findsNothing);
     expect(find.byKey(const Key('lib_mock_exam')), findsNothing);
     expect(find.byKey(const Key('lib_breath')), findsNothing);
-    await tapKey(tester, 'cat_voice');
-    expect(find.byKey(const Key('koro_range')), findsOneWidget);
-    expect(find.byKey(const Key('lib_breath')), findsOneWidget);
-    expect(find.byKey(const Key('skill_pitch')), findsNothing);
-    await tapKey(tester, 'cat_exam');
-    expect(find.byKey(const Key('lib_mock_exam')), findsOneWidget);
-    expect(find.byKey(const Key('lib_soon_chords')), findsOneWidget);
-    // The search looks through every area by name.
+    await tester.tap(find.byTooltip('Geri').last);
+    await settle(tester);
+
+    // The full list looks through every area by name.
+    await tapKey(tester, 'lib_all');
     await tester.enterText(find.byKey(const Key('lib_search')), 'nefes');
     await settle(tester);
     expect(find.byKey(const Key('lib_breath')), findsOneWidget);
@@ -433,6 +423,16 @@ void main() {
     await tester.enterText(find.byKey(const Key('lib_search')), 'zzz');
     await settle(tester);
     expect(find.text('Egzersiz bulunamadı'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('lib_search')), 'yanlış');
+    await settle(tester);
+    await tapKey(tester, 'koro_wrong_note');
+    expect(find.byKey(const Key('wrong_note_start')), findsOneWidget);
+    await tester.tap(find.byTooltip('Geri').last);
+    await settle(tester);
+    await tester.tap(find.byTooltip('Geri').last);
+    await settle(tester);
+    // What was opened last waits on the first page.
+    expect(find.byKey(const Key('recent_koro_wrong_note')), findsOneWidget);
   });
 
   testWidgets('progress shows the range only as a draft and suggests '

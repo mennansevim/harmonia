@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/domain/content/rhythm_patterns.dart';
 import 'package:resonia/domain/lang.dart';
+import 'package:resonia/choir/domain/guided_practice_blocks.dart';
 import 'package:resonia/teacher_review/review_catalog.dart';
 import 'package:resonia/trainer/domain/curriculum.dart';
 import 'package:resonia/trainer/domain/learning_package.dart';
@@ -89,6 +90,13 @@ void main() {
       (i) => i.id == 'step.${sing.id}',
     );
     expect(row.input, ReviewInput.microphone);
+  });
+
+  test('every guided choir block is on the board', () {
+    final ids = {for (final i in buildReviewCatalog()) i.id};
+    for (final b in allGuidedBlocks) {
+      expect(ids, contains('guided.${b.id}'));
+    }
   });
 
   test('left-out screens are named with a reason', () {

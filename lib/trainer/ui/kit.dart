@@ -1614,7 +1614,8 @@ class TiltTag extends StatelessWidget {
     child: Text(
       text,
       style: TextStyle(
-        color: TC.ink,
+        // Read against its own fill: the accent is a dark blue now.
+        color: TC.contrastOn(color),
         fontSize: 11,
         fontWeight: FontWeight.w600,
       ),

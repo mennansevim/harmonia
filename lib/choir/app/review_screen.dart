@@ -377,7 +377,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
               Expanded(
                 child: Align(
                   alignment: AlignmentDirectional.centerEnd,
-                  child: TiltTag(assignment.title, color: Colors.white),
+                  child: TiltTag(assignment.title, color: TC.card),
                 ),
               ),
           ],

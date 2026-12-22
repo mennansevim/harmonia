@@ -31,6 +31,7 @@ enum SessionRetryReason {
   routeUnsupported,
   interrupted,
   captureFailed,
+  cleanupFailed,
   quality,
   analysisFailed,
 }
@@ -114,6 +115,7 @@ class SingleToneSessionController extends ChangeNotifier {
   Completer<void>? _wake;
   bool _workerBusy = false;
   bool _cancelling = false;
+  bool _cleanupFailed = false;
   Future<void> _mediaTail = Future.value();
   Future<void>? _closing;
 
@@ -121,6 +123,7 @@ class SingleToneSessionController extends ChangeNotifier {
   bool get canStart =>
       !_workerBusy &&
       !_cancelling &&
+      !_cleanupFailed &&
       (phase == SingleToneSessionPhase.idle ||
           phase == SingleToneSessionPhase.finished);
   bool get canFinishResponse => phase == SingleToneSessionPhase.responding;
@@ -260,7 +263,10 @@ class SingleToneSessionController extends ChangeNotifier {
     } catch (_) {
       if (!_current(epoch)) return;
       await _safeCleanup();
-      _finish(epoch, _retry(SessionRetryReason.captureFailed, decision));
+      _finish(
+        epoch,
+        _retry(_afterCleanup(SessionRetryReason.captureFailed), decision),
+      );
     }
   }
 
@@ -317,7 +323,10 @@ class SingleToneSessionController extends ChangeNotifier {
       if (!_current(epoch)) return;
       if (!completed) {
         await _safeCleanup();
-        _finish(epoch, _retry(SessionRetryReason.interrupted, decision));
+        _finish(
+          epoch,
+          _retry(_afterCleanup(SessionRetryReason.interrupted), decision),
+        );
         return;
       }
       final delay = _sleep(responseDelay);
@@ -354,7 +363,10 @@ class SingleToneSessionController extends ChangeNotifier {
     } catch (_) {
       if (!_current(epoch)) return;
       await _safeCleanup();
-      _finish(epoch, _retry(SessionRetryReason.captureFailed, decision));
+      _finish(
+        epoch,
+        _retry(_afterCleanup(SessionRetryReason.captureFailed), decision),
+      );
     }
   }
 
@@ -424,9 +436,15 @@ class SingleToneSessionController extends ChangeNotifier {
     try {
       await _media(_cleanup);
     } catch (_) {
-      // Surfaced as captureFailed by the caller; nothing else to release.
+      // Ownership is uncertain. Require a new controller rather than
+      // opening another microphone or player on this backend.
+      _cleanupFailed = true;
+      calibration = null;
     }
   }
+
+  SessionRetryReason _afterCleanup(SessionRetryReason fallback) =>
+      _cleanupFailed ? SessionRetryReason.cleanupFailed : fallback;
 
   void _interrupt({bool invalidateCalibration = false}) {
     if (_closed) return;
@@ -454,7 +472,7 @@ class SingleToneSessionController extends ChangeNotifier {
         if (epoch != _epoch || _closed) return;
         _cancelling = false;
         outcome = _retry(
-          SessionRetryReason.interrupted,
+          _afterCleanup(SessionRetryReason.interrupted),
           RouteDecision.unverified,
         );
         _set(SingleToneSessionPhase.finished);
@@ -471,7 +489,7 @@ class SingleToneSessionController extends ChangeNotifier {
 
   /// User cancel: stops audio and analysis, deletes capture, returns to idle.
   Future<void> cancel() async {
-    if (_closed) return;
+    if (_closed || _cleanupFailed) return;
     final epoch = ++_epoch;
     _cancelling = true;
     _cancelAnalysis();
@@ -480,7 +498,14 @@ class SingleToneSessionController extends ChangeNotifier {
     await _safeCleanup();
     if (!_current(epoch)) return;
     _cancelling = false;
-    _set(SingleToneSessionPhase.idle);
+    if (_cleanupFailed) {
+      _finish(
+        epoch,
+        _retry(SessionRetryReason.cleanupFailed, RouteDecision.unverified),
+      );
+    } else {
+      _set(SingleToneSessionPhase.idle);
+    }
   }
 
   Future<void> close() {

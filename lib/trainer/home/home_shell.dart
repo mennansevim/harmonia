@@ -44,6 +44,7 @@ import '../ui/mascot_catalog.dart';
 import '../ui/study_page_header.dart';
 import 'daily_route.dart';
 import 'today_steps.dart';
+import 'today_tile.dart';
 import 'week_plan_screen.dart';
 import '../../domain/lang.dart';
 
@@ -150,10 +151,7 @@ class _HomeShellState extends State<HomeShell> {
       'tab_0',
       Ic.house,
       tr('Bugün', 'Today'),
-      PlayTab(
-        onSeeAll: () => setState(() => _tab = 'tab_1'),
-        onSeeProgress: () => setState(() => _tab = 'tab_2'),
-      ),
+      PlayTab(onSeeAll: () => setState(() => _tab = 'tab_1')),
     ),
     ShellTab(
       'tab_1',
@@ -763,13 +761,10 @@ Future<void> startTodaySession(TrainerStore store, NavigatorState nav) async {
 }
 
 class PlayTab extends StatefulWidget {
-  const PlayTab({super.key, this.onSeeAll, this.onSeeProgress});
+  const PlayTab({super.key, this.onSeeAll});
 
   /// "Egzersiz seç": switches to the Exercises tab.
   final VoidCallback? onSeeAll;
-
-  /// The XP ladder: switches to the Progress tab.
-  final VoidCallback? onSeeProgress;
   @override
   State<PlayTab> createState() => _PlayTabState();
 }
@@ -909,13 +904,13 @@ List<TodayStep> todaySteps(TrainerStore store, {required bool liveAudio}) {
         id: 'lesson',
         short: tr('Ders', 'Lesson'),
         startWith: lesson == null
-            ? tr('Serbest pratikle başla', 'Start with free practice')
+            ? tr('Serbest çalışmayla başla', 'Start with free practice')
             : tr('Dersle başla', 'Start with the lesson'),
         title: lesson == null
             ? tr('${trainer.title} tamam', '${trainer.title} done')
             : '${trainer.shortTitle}: ${lesson.title}',
         subtitle: lesson == null
-            ? tr('Serbest pratikle devam et', 'Keep going with free practice')
+            ? tr('Serbest çalışmayla devam et', 'Keep going with free practice')
             : lesson.kind == NodeKind.intro
             ? tr(
                 'Kısa tanıtım, sonra ilk ders',
@@ -1078,6 +1073,27 @@ List<TodayStep> todaySteps(TrainerStore store, {required bool liveAudio}) {
   return steps;
 }
 
+/// "Yarın: İki sesin yönünü bul · 2. gün": the lesson the programme opens
+/// tomorrow, once today's is done. Null when tomorrow has no lesson on the
+/// plan or nothing can be named; never a guess.
+String? tomorrowLessonLine(TrainerStore store) {
+  if (store.activePackage == null || !store.packageDoneToday) return null;
+  if (!WeekPlanScreen.daysOf(store)[1].route.lesson) return null;
+  final cursor = store.tomorrowCursor;
+  final step = cursor?.step;
+  if (cursor == null || step == null) return null;
+  if (cursor.dueReview) {
+    return tr(
+      'Yarın: ${step.title} · 2. gün',
+      'Tomorrow: ${step.title} · day 2',
+    );
+  }
+  return tr(
+    'Yarın: ${step.title} · Seviye ${cursor.level.number}',
+    'Tomorrow: ${step.title} · Level ${cursor.level.number}',
+  );
+}
+
 /// Today's lesson step from the active package's cursor. Done once a
 /// package attempt finished today; the strip's skip only leaves it for this
 /// walk, so the step is still there on return.
@@ -1108,7 +1124,7 @@ TodayStep _packageStep(TrainerStore store) {
         ? tr('Kontrol tekrarıyla başla', 'Start with the check review')
         : step.isCheck
         ? tr('Seviye kontrolüyle başla', 'Start with the level check')
-        : tr('Paket adımıyla başla', 'Start with the package step'),
+        : tr('Sıradaki dersinle başla', 'Start with your next lesson'),
     title: doneToday
         ? (over
               ? tr('Bugünkü tekrar tamam', "Today's review is done")
@@ -1126,10 +1142,7 @@ TodayStep _packageStep(TrainerStore store) {
                         '$coming · new reviews tomorrow',
                       )
                     : coming)
-              : tr(
-                  'Yarın: ${step.title} · $level',
-                  'Tomorrow: ${step.title} · $level',
-                ))
+              : level)
         : step == null
         ? tr('Önceki çalışmalara dön', 'Back to earlier steps')
         : cursor.spaced != null
@@ -1202,9 +1215,9 @@ class _PlayTabState extends State<PlayTab> {
   @override
   Widget build(BuildContext context) {
     final store = TrainerScope.of(context).store;
-    // HOME-DECK-01: "Bugün" with the plan, streak and XP-ring buttons, the
-    // steps as a horizontal deck, then the practice-level ladder. The plan
-    // and its preferences sit behind the calendar button.
+    // HOME-DECK-01: "Bugün" with the plan and streak buttons, the steps as a
+    // horizontal deck and the day's order under it. The plan and its
+    // preferences sit behind the calendar button; XP lives on Progress.
     return DecoratedBox(
       decoration: BoxDecoration(gradient: softStageGradient()),
       child: SoftHaze(
@@ -1218,12 +1231,7 @@ class _PlayTabState extends State<PlayTab> {
             32,
           ),
           children: [
-            _TodayBoard(
-              store: store,
-              onBegin: _beginToday,
-              onSeeProgress: widget.onSeeProgress,
-            ),
-            if (reminderNudgeDue(store)) const _ReminderNudge(),
+            _TodayBoard(store: store, onBegin: _beginToday),
             const _ChoirDue(),
             const _ChoirEvent(),
           ],
@@ -1342,6 +1350,19 @@ String todaySummaryLine(List<TodayStep> steps, int minutes) {
   return tr('$count, yaklaşık $minutes dk', '$count, about $minutes min');
 }
 
+/// "1/3 adım tamam" once something is done; null before, when the plan's
+/// size says more. Optional steps are not counted.
+String? todayProgressLine(List<TodayStep> steps, List<bool> done) {
+  var count = 0, ticked = 0;
+  for (var i = 0; i < steps.length; i++) {
+    if (steps[i].optional) continue;
+    count++;
+    if (done[i]) ticked++;
+  }
+  if (ticked == 0) return null;
+  return tr('$ticked/$count adım tamam', '$ticked of $count steps done');
+}
+
 /// The line under the step on today's card, from the real order: how the
 /// day starts, what is next and how many steps remain, or that it is done.
 /// A time appears only for a step that knows its own ([TodayStep.duration]).
@@ -1379,23 +1400,18 @@ MascotState _stepMascot(String? id) => switch (id) {
 };
 
 /// HOME-DECK-01 Today body (design canvas "C1 · Son hali", 2026-12-09):
-/// a short header (plan, streak, the profile inside today's XP ring), the
-/// day's steps as a horizontal deck with the open step in front, the
-/// practice-level ladder, then the notes the route may need below the fold.
+/// a short header (plan, streak, profile), the day's steps as a horizontal
+/// deck with the open step in front, the day's order as a ticked list, then
+/// the optional things in one row of small tiles (usability review
+/// 2026-12-22: the next step comes first, points moved to Progress).
 class _TodayBoard extends StatelessWidget {
-  const _TodayBoard({
-    required this.store,
-    required this.onBegin,
-    required this.onSeeProgress,
-  });
+  const _TodayBoard({required this.store, required this.onBegin});
   final TrainerStore store;
   final void Function(int from) onBegin;
-  final VoidCallback? onSeeProgress;
 
   @override
   Widget build(BuildContext context) {
     final route = store.route;
-    final pending = route.goal?.pendingContent;
     final hasRange = store.koroRange != null;
     final steps = todaySteps(
       store,
@@ -1419,7 +1435,9 @@ class _TodayBoard extends StatelessWidget {
       children: [
         _TodayHeader(
           store: store,
-          summary: todaySummaryLine(steps, store.sessionMinutes),
+          summary:
+              todayProgressLine(steps, done) ??
+              todaySummaryLine(steps, store.sessionMinutes),
         ),
         const SizedBox(height: 20),
         _TodayDeck(
@@ -1431,33 +1449,48 @@ class _TodayBoard extends StatelessWidget {
           onOpen: open,
         ),
         const SizedBox(height: 18),
-        _XpLadder(store: store, onTap: onSeeProgress),
-        const SizedBox(height: 18),
-        // Below the first screen: the week's exam focus (P5) and the daily
-        // challenge stay on Today, out of the way of the deck.
-        const ExamFocusCard(),
-        const SizedBox(height: 12),
-        // Something new every day, the programme finished or not.
-        const DailyChallengeCard(),
-        // The route already offers the test when it has a voice step.
-        if (store.part == null && !(route.voiceStep && !hasRange))
-          // Measured, not asked (ADR-040).
-          Align(
-            alignment: Alignment.center,
-            child: _PartLink(
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const RangeTestScreen(),
-                ),
+        _TodayOrder(steps: steps, done: done, current: current, onOpen: open),
+        // Said once: the done card names tomorrow when the day is over.
+        if (current >= 0)
+          if (tomorrowLessonLine(store) case final line?)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
+              child: Text(
+                line,
+                key: const Key('today_tomorrow'),
+                style: TT.small,
               ),
             ),
-          ),
+        const SizedBox(height: 18),
+        TodayTileRow(
+          tiles: [
+            // Something new every day, the programme finished or not.
+            const DailyChallengeTile(),
+            if (examPlanEmpty(store)) const ExamPlanTile(),
+            // The route already offers the test when it has a voice step.
+            if (store.part == null && !(route.voiceStep && !hasRange))
+              // Measured, not asked (ADR-040).
+              TodayTile(
+                tapKey: const Key('part_chip'),
+                icon: Ic.audioLines,
+                label: tr('Ses aralığı', 'Vocal range'),
+                detail: tr('Ölç', 'Measure'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const RangeTestScreen(),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        // Only once there is a date or an area: the week's focus (P5).
+        const ExamFocusCard(),
         if (store.rangeRetestDue) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 14),
           _RetestCard(days: store.daysSinceRangeTest!),
         ],
-        const SizedBox(height: 12),
-        if (pending != null) _PendingContent(text: pending),
+        // Asked after the day's work, never in the middle of it.
+        if (current < 0 && reminderNudgeDue(store)) const _ReminderNudge(),
       ],
     );
   }
@@ -1504,7 +1537,7 @@ class _TodayHeader extends StatelessWidget {
       const SizedBox(width: 6),
       _StreakPill(store: store),
       const SizedBox(width: 6),
-      _GoalRingProfile(store: store),
+      const ProfileButton(),
     ];
     return LayoutBuilder(
       builder: (context, box) {
@@ -1584,46 +1617,95 @@ class _StreakPill extends StatelessWidget {
   }
 }
 
-/// The profile button inside today's XP goal ring.
-class _GoalRingProfile extends StatelessWidget {
-  const _GoalRingProfile({required this.store});
-  final TrainerStore store;
+/// The day's steps in order under the deck: what is done, what is next and
+/// what is left, at one glance. Every open row starts its own step.
+class _TodayOrder extends StatelessWidget {
+  const _TodayOrder({
+    required this.steps,
+    required this.done,
+    required this.current,
+    required this.onOpen,
+  });
+  final List<TodayStep> steps;
+  final List<bool> done;
+  final int current;
+  final void Function(int i) onOpen;
 
   @override
-  Widget build(BuildContext context) {
-    final xp = store.todayXp;
-    final goal = store.dailyXpGoal;
-    final value = goal <= 0 ? 1.0 : (xp / goal).clamp(0.0, 1.0);
-    return SizedBox.square(
-      key: const Key('today_goal_ring'),
-      dimension: 58,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Semantics(
-            label: tr(
-              'Günlük hedef: $xp / $goal XP',
-              'Daily goal: $xp of $goal XP',
-            ),
-            excludeSemantics: true,
-            child: SizedBox.square(
-              dimension: 58,
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(end: value),
-                duration: ResoniaMotion.slow,
-                curve: Curves.easeOutCubic,
-                builder: (context, v, _) => CircularProgressIndicator(
-                  value: v,
-                  strokeWidth: 4,
-                  strokeCap: StrokeCap.round,
-                  color: TC.amber,
-                  backgroundColor: TC.line,
-                ),
-              ),
-            ),
+  Widget build(BuildContext context) => Column(
+    key: const Key('today_order'),
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Semantics(
+        header: true,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+          child: Text(
+            tr('Bugünün sırası', "Today's order"),
+            style: TT.title.copyWith(fontWeight: FontWeight.w800),
           ),
-          const ProfileButton(),
+        ),
+      ),
+      RowGroup(
+        children: [
+          for (var i = 0; i < steps.length; i++)
+            _row(steps[i], done[i], i == current, () => onOpen(i)),
         ],
+      ),
+    ],
+  );
+
+  Widget _row(TodayStep step, bool done, bool now, VoidCallback open) {
+    final note = done
+        ? null
+        : step.optional
+        ? tr('İsteğe bağlı', 'Optional')
+        : step.duration == null || step.duration == Duration.zero
+        ? null
+        : stepDurationLabel(step.duration!);
+    final state = done
+        ? tr('tamam', 'done')
+        : now
+        ? tr('şimdi', 'now')
+        : tr('sırada', 'to do');
+    return Semantics(
+      button: !done,
+      label: [step.title, ?note, state].join(', '),
+      excludeSemantics: true,
+      onTap: done ? null : open,
+      child: ColoredBox(
+        color: now ? TC.primarySoft : Colors.transparent,
+        child: GroupRow(
+          key: Key('today_row_${step.id}'),
+          leading: Icon(
+            done
+                ? Ic.circleCheckFilled
+                : now
+                ? Ic.circleDot
+                : Ic.circle,
+            size: 24,
+            color: done
+                ? TC.green
+                : now
+                ? TC.primary
+                : TC.muted,
+          ),
+          title: step.title,
+          subtitle: note,
+          dim: done,
+          trailing: now
+              ? Text(
+                  tr('Şimdi', 'Now'),
+                  style: TT.small.copyWith(
+                    color: TC.primary,
+                    fontWeight: FontWeight.w800,
+                  ),
+                )
+              : done
+              ? const SizedBox.shrink()
+              : Icon(Ic.chevronRight, size: 18, color: TC.muted),
+          onTap: done ? null : open,
+        ),
       ),
     );
   }
@@ -1750,9 +1832,7 @@ class _TodayDeckState extends State<_TodayDeck> {
         if (!steps[i].optional) i,
     ];
     final doneCount = required.where((i) => done[i]).length;
-    final tomorrow = allDone && widget.store.packageDoneToday
-        ? widget.store.packageCursor?.step
-        : null;
+    final tomorrow = allDone ? tomorrowLessonLine(widget.store) : null;
     final cardCount = steps.length + (allDone ? 1 : 0);
     _place(allDone ? 0 : widget.current);
     return Column(
@@ -1764,8 +1844,13 @@ class _TodayDeckState extends State<_TodayDeck> {
             final width = (box.maxWidth * 0.84).floorToDouble();
             const gap = 12.0;
             _extent = width + gap;
-            // With large text the cards grow with their words instead.
-            final height = bigText ? null : 400.0;
+            // Short enough for the day's order to show under it; a larger
+            // text size gets the room its lines need, and with very large
+            // text the cards grow with their words instead.
+            final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+            final height = bigText
+                ? null
+                : 340.0 + 170 * (scale - 1).clamp(0.0, 0.4);
             return SingleChildScrollView(
               key: const Key('daily_plan'),
               controller: _scroll,
@@ -1782,12 +1867,9 @@ class _TodayDeckState extends State<_TodayDeck> {
                       child: _DoneCard(
                         showBird: showBird,
                         fixed: !bigText,
-                        next: tomorrow != null
-                            ? tr(
-                                'Yarın: ${tomorrow.title}',
-                                'Tomorrow: ${tomorrow.title}',
-                              )
-                            : todayNextLine(steps, done, widget.current),
+                        next:
+                            tomorrow ??
+                            todayNextLine(steps, done, widget.current),
                       ),
                     ),
                     const SizedBox(width: gap),
@@ -2225,255 +2307,6 @@ class _DoneCard extends StatelessWidget {
   }
 }
 
-/// The practice level as a ladder of the six levels (Dinleyici … Maestro):
-/// the level's name, total XP against the next level's threshold, a node
-/// per level and the bar to the next one. Total XP only: it is earned for
-/// practice and says nothing measured about the voice. Opens Progress.
-class _XpLadder extends StatelessWidget {
-  const _XpLadder({required this.store, required this.onTap});
-  final TrainerStore store;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final levels = practiceLevels;
-    final xp = store.xp;
-    var at = 0;
-    while (at + 1 < levels.length && xp >= levels[at + 1].$1) {
-      at++;
-    }
-    final next = at + 1 < levels.length ? levels[at + 1] : null;
-    final progress = next == null
-        ? 1.0
-        : ((xp - levels[at].$1) / (next.$1 - levels[at].$1)).clamp(0.0, 1.0);
-    final label = next == null
-        ? tr(
-            'Pratik seviyesi ${at + 1}, ${levels[at].$2}, $xp XP',
-            'Practice level ${at + 1}, ${levels[at].$2}, $xp XP',
-          )
-        : tr(
-            'Pratik seviyesi ${at + 1}, ${levels[at].$2}, $xp XP. '
-                '${next.$2} için ${next.$1 - xp} XP',
-            'Practice level ${at + 1}, ${levels[at].$2}, $xp XP. '
-                '${next.$1 - xp} XP to ${next.$2}',
-          );
-    return Semantics(
-      button: onTap != null,
-      label: label,
-      excludeSemantics: true,
-      onTap: onTap,
-      child: Material(
-        color: TC.card,
-        borderRadius: BorderRadius.circular(24),
-        child: InkWell(
-          key: const Key('today_xp'),
-          borderRadius: BorderRadius.circular(24),
-          onTap: onTap == null
-              ? null
-              : () {
-                  tapHaptic(context);
-                  onTap!();
-                },
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Side by side; with large text the total wraps under the
-                // name instead of overflowing.
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.end,
-                  spacing: 8,
-                  runSpacing: 2,
-                  children: [
-                    Text(
-                      levels[at].$2,
-                      key: const Key('today_xp_level'),
-                      style: TT.title.copyWith(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    Text.rich(
-                      TextSpan(
-                        text: '$xp',
-                        children: [
-                          TextSpan(
-                            text: next == null ? ' XP' : ' / ${next.$1} XP',
-                            style: TT.small.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                      key: const Key('today_xp_total'),
-                      style: TT.title.copyWith(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                _LadderTrack(levels: levels, at: at, progress: progress),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The ladder's nodes, the bars between them and the labels under the
-/// current, the next and the last level.
-class _LadderTrack extends StatelessWidget {
-  const _LadderTrack({
-    required this.levels,
-    required this.at,
-    required this.progress,
-  });
-  final List<(int, String, IconData)> levels;
-  final int at;
-  final double progress;
-
-  @override
-  Widget build(BuildContext context) {
-    const node = 28.0;
-    const labelWidth = 76.0;
-    final n = levels.length;
-    final gold = TC.amber;
-    final labelStyle = TT.small.copyWith(fontSize: 12);
-    final labelHeight = MediaQuery.textScalerOf(context).scale(12) * 1.4;
-    return LayoutBuilder(
-      builder: (context, box) {
-        final w = box.maxWidth;
-        final step = (w - node) / (n - 1);
-        double center(int k) => node / 2 + k * step;
-        Widget label(int k, String text) {
-          final left = (center(k) - labelWidth / 2).clamp(0.0, w - labelWidth);
-          final align = left <= 0
-              ? TextAlign.left
-              : left >= w - labelWidth
-              ? TextAlign.right
-              : TextAlign.center;
-          return Positioned(
-            left: left,
-            top: node + 8,
-            width: labelWidth,
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: align,
-              style: labelStyle,
-            ),
-          );
-        }
-
-        final labels = <int, String>{
-          at: tr('Şimdi', 'Now'),
-          if (at + 1 < n) at + 1: levels[at + 1].$2,
-          if (at + 1 < n - 1) n - 1: levels[n - 1].$2,
-        };
-        return SizedBox(
-          height: node + 8 + labelHeight,
-          child: Stack(
-            children: [
-              for (var k = 0; k + 1 < n; k++)
-                Positioned(
-                  left: center(k) + node / 2 + 4,
-                  width: step - node - 8,
-                  top: node / 2 - 2,
-                  height: 4,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(2),
-                    child: LinearProgressIndicator(
-                      value: k < at ? 1 : (k == at ? progress : 0),
-                      minHeight: 4,
-                      color: gold,
-                      backgroundColor: TC.line,
-                    ),
-                  ),
-                ),
-              for (var k = 0; k < n; k++)
-                Positioned(
-                  left: center(k) - node / 2,
-                  top: 0,
-                  width: node,
-                  height: node,
-                  child: _LadderNode(
-                    number: k + 1,
-                    last: k == n - 1,
-                    reached: k < at,
-                    current: k == at,
-                    next: k == at + 1,
-                  ),
-                ),
-              for (final e in labels.entries) label(e.key, e.value),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _LadderNode extends StatelessWidget {
-  const _LadderNode({
-    required this.number,
-    required this.last,
-    required this.reached,
-    required this.current,
-    required this.next,
-  });
-  final int number;
-  final bool last;
-  final bool reached;
-  final bool current;
-  final bool next;
-
-  @override
-  Widget build(BuildContext context) {
-    final gold = TC.amber;
-    final onGold = TC.contrastOn(gold);
-    final lit = reached || current;
-    final fill = lit ? gold : (last ? TC.ink : (next ? TC.card : TC.line));
-    final ink = lit
-        ? onGold
-        : last
-        ? gold
-        : next
-        ? gold
-        : TC.heroMuted;
-    return Container(
-      decoration: BoxDecoration(
-        color: fill,
-        shape: BoxShape.circle,
-        border: next && !last ? Border.all(color: gold, width: 2) : null,
-        boxShadow: current
-            ? [BoxShadow(color: gold.withValues(alpha: 0.25), spreadRadius: 4)]
-            : null,
-      ),
-      alignment: Alignment.center,
-      child: last
-          ? Icon(Ic.crown, size: 15, color: ink)
-          : reached
-          ? Icon(Ic.check, size: 15, color: ink)
-          : Text(
-              '$number',
-              textScaler: TextScaler.noScaling,
-              style: TextStyle(
-                color: ink,
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-    );
-  }
-}
-
 /// A white pill action beside the blue one on the Today card.
 class _GhostPill extends StatelessWidget {
   const _GhostPill({super.key, required this.label, required this.onTap});
@@ -2534,14 +2367,11 @@ class _TodayDetailsState extends State<_TodayDetails> {
       builder: (context, _) {
         final scope = TrainerScope.of(context);
         final today = todaySteps(store, liveAudio: scope.liveAudio);
-        final days = weekPlan(
-          store.answers,
-          store.dailyMinutes,
-          today: store.now,
-          hasLesson: (k) => store.nextNode(k) != null,
+        final tomorrow = WeekPlanScreen.daysOf(store)[1];
+        final tomorrowSteps = WeekPlanScreen.stepNames(
+          tomorrow,
+          lesson: WeekPlanScreen.programmeLesson(store, 1),
         );
-        final tomorrow = days[1];
-        final tomorrowSteps = WeekPlanScreen.stepNames(tomorrow);
         final title = switch (_tab) {
           0 => tr('Bugünkü\nplanın', 'Your plan\nfor today'),
           1 => tr('Yarınki\nplanın', 'Your plan\nfor tomorrow'),
@@ -3565,62 +3395,6 @@ class _RetestCard extends StatelessWidget {
         ),
         Icon(Ic.chevronRight, color: TC.muted),
       ],
-    ),
-  );
-}
-
-/// Content the learner's goal needs but that is not ready yet: said plainly,
-/// never offered as a step.
-class _PendingContent extends StatelessWidget {
-  const _PendingContent({required this.text});
-  final String text;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
-    child: AppCard(
-      key: const Key('route_pending'),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Ic.hourglass, color: TC.muted),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(tr('Hazırlanıyor', 'In preparation'), style: TT.title),
-                const SizedBox(height: 2),
-                Text(text, style: TT.small),
-              ],
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-class _PartLink extends StatelessWidget {
-  const _PartLink({required this.onTap});
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 2),
-    child: TextButton.icon(
-      key: const Key('part_chip'),
-      onPressed: onTap,
-      style: TextButton.styleFrom(
-        foregroundColor: TC.sunInk,
-        padding: EdgeInsets.zero,
-        minimumSize: const Size(0, 44),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-      icon: const Icon(Ic.audioLines, size: 18),
-      label: Text(
-        tr('Ses aralığını ölç', 'Measure your range'),
-        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-      ),
     ),
   );
 }

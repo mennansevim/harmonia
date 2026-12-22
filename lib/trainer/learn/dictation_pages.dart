@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
+import '../../application/listen_choice_controller.dart' show CompareSide;
 import '../../application/result_history.dart';
 import '../../domain/audio/audio_capture.dart';
 import '../../domain/lang.dart';
@@ -16,6 +17,7 @@ import '../domain/music.dart';
 import '../quiz/quiz_view.dart' show PianoAnswer;
 import '../ui/kit.dart';
 import '../ui/shrink_or_scroll.dart';
+import 'compare_buttons.dart';
 
 // Seviye 6+ dictation pages (design doc 2026-12-04 §4). Tap answers only:
 // nothing here opens the microphone. A finished round is one result in the
@@ -61,6 +63,7 @@ mixin _DictationPlayback<T extends StatefulWidget>
       _audioActive = active;
       if (!active && _listening) {
         _listening = false;
+        _comparing = null;
         _listenFailed = true;
       }
     });
@@ -68,6 +71,27 @@ mixin _DictationPlayback<T extends StatefulWidget>
       _playRevision++;
       _clipPlayer.stop().ignore();
     }
+  }
+
+  /// The side of the wrong-answer comparison sounding now.
+  CompareSide? _comparing;
+
+  /// Plays the learner's answer or the right one: no credit, no budget.
+  /// Tapping during a comparison switches to the new sound.
+  Future<void> _compare(CompareSide side, List<int> wav) async {
+    if (_listening && _comparing == null) return;
+    _listening = false;
+    _comparing = side;
+    await _listenTo(() => wav, () {});
+  }
+
+  /// Leaves a running comparison before the next question.
+  void _cutComparison() {
+    if (_comparing == null) return;
+    _playRevision++;
+    _listening = false;
+    _comparing = null;
+    _clipPlayer.stop().ignore();
   }
 
   Future<void> _listenTo(
@@ -90,6 +114,7 @@ mixin _DictationPlayback<T extends StatefulWidget>
     if (!mounted || revision != _playRevision) return;
     setState(() {
       _listening = false;
+      _comparing = null;
       _listenFailed = !completed;
       if (completed) credit();
     });
@@ -334,6 +359,7 @@ class _MelodicDictationPageState extends State<MelodicDictationPage>
   });
 
   Future<void> _next() async {
+    _cutComparison();
     if (_index < _round.melodies.length - 1) {
       setState(() {
         _index++;
@@ -626,14 +652,32 @@ class _MelodicDictationPageState extends State<MelodicDictationPage>
             onPressed: _next,
           ),
           // The check button's room stays, so the bar keeps its height and
-          // the page above does not move when the answer is checked.
+          // the page above does not move when the answer is checked. A wrong
+          // answer uses that room to compare the two melodies.
           const SizedBox(height: 8),
-          HeldRoom(
-            visible: false,
-            child: SoftButton(
-              label: tr('Kontrol et', 'Check'),
-              onPressed: null,
-            ),
+          Stack(
+            alignment: Alignment.center,
+            children: [
+              HeldRoom(
+                visible: false,
+                child: SoftButton(
+                  label: tr('Kontrol et', 'Check'),
+                  onPressed: null,
+                ),
+              ),
+              if (_marks!.right != _melody.length)
+                CompareButtons(
+                  playing: _comparing,
+                  written: true,
+                  onPlay: (side) => _compare(
+                    side,
+                    renderMelody(
+                      side == CompareSide.chosen ? _answers[_index]! : _melody,
+                      key: _round.key,
+                    ),
+                  ),
+                ),
+            ],
           ),
         ],
       ],
@@ -963,6 +1007,7 @@ class _RhythmDictationPageState extends State<RhythmDictationPage>
   }
 
   Future<void> _next() async {
+    _cutComparison();
     if (_listening) return;
     if (_index < _round.items.length - 1) {
       setState(() {
@@ -1027,13 +1072,36 @@ class _RhythmDictationPageState extends State<RhythmDictationPage>
             if (result == null && _answered)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-                child: BigButton(
-                  key: const Key('rhythm_dictation_next'),
-                  label: _index < _round.items.length - 1
-                      ? tr('Sonraki', 'Next')
-                      : tr('Sonucu gör', 'See the result'),
-                  icon: Ic.arrowRight,
-                  onPressed: _listening ? null : _next,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!sameRhythm(_answers[_index]!, _item.measure)) ...[
+                      CompareButtons(
+                        playing: _comparing,
+                        written: _build,
+                        onPlay: (side) => _compare(
+                          side,
+                          renderRhythmMeasure(
+                            side == CompareSide.chosen
+                                ? _answers[_index]!
+                                : _item.measure,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    BigButton(
+                      key: const Key('rhythm_dictation_next'),
+                      label: _index < _round.items.length - 1
+                          ? tr('Sonraki', 'Next')
+                          : tr('Sonucu gör', 'See the result'),
+                      icon: Ic.arrowRight,
+                      onPressed: _listening && _comparing == null
+                          ? null
+                          : _next,
+                    ),
+                  ],
                 ),
               ),
           ],
@@ -1066,7 +1134,7 @@ class _RhythmDictationPageState extends State<RhythmDictationPage>
         const SizedBox(height: 12),
         BigButton(
           key: const Key('rhythm_dictation_listen'),
-          label: _listening
+          label: _listening && _comparing == null
               ? tr('Ritim çalıyor…', 'Playing rhythm…')
               : tr('Dinle', 'Listen'),
           icon: Ic.play,
@@ -1118,8 +1186,12 @@ class _RhythmDictationPageState extends State<RhythmDictationPage>
             key: Key('rhythm_dictation_option_$i'),
             onTap: heard && !_answered ? () => _answer(o) : null,
             child: AppCard(
-              color: _answered && i == _item.answerIndex
+              color: !_answered
+                  ? TC.card
+                  : i == _item.answerIndex
                   ? TC.greenSoft
+                  : sameRhythm(o, _answers[_index]!)
+                  ? TC.coralSoft
                   : TC.card,
               child: RhythmStrip(o),
             ),

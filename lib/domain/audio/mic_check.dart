@@ -31,6 +31,9 @@ enum MicCheckGap {
 
   /// Recorder failed or the session was interrupted.
   captureFailed,
+
+  /// Audio resources could not be released; do not start another check here.
+  cleanupFailed,
 }
 
 class MicCheckResult {
@@ -41,6 +44,10 @@ class MicCheckResult {
 
   const MicCheckResult.captureFailed()
     : this._(MicCheckStatus.notMeasured, gap: MicCheckGap.captureFailed);
+  const MicCheckResult.cleanupFailed()
+    : this._(MicCheckStatus.notMeasured, gap: MicCheckGap.cleanupFailed);
+  const MicCheckResult.routeChanged()
+    : this._(MicCheckStatus.notMeasured, gap: MicCheckGap.calibrationLost);
 
   /// Result of the silence step alone. Null means the floor is usable and
   /// the voice step should run.

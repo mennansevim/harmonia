@@ -24,7 +24,11 @@ class SingNoteStationScreen extends StatefulWidget {
     super.key,
     this.onRoundFinished,
     this.sessionFactory,
+    this.category,
   });
+
+  /// Heading above the title; the mock exam's by default.
+  final String? category;
 
   /// Called once, the first time a round reaches its finished phase
   /// (a measured attempt or one that must be retried).
@@ -150,7 +154,7 @@ class _SingNoteStationScreenState extends State<SingNoteStationScreen>
           children: [
             ExerciseHeader(
               title: tr('Tek ses', 'Single note'),
-              category: tr('Deneme sınavı', 'Mock exam'),
+              category: widget.category ?? tr('Deneme sınavı', 'Mock exam'),
               chips: [ExerciseChip(tr('Puansız', 'Unscored'))],
               onInfo: _info,
             ),
@@ -212,6 +216,7 @@ class _SingNoteStationScreenState extends State<SingNoteStationScreen>
         active: active,
         calibrated: calibrated,
         tried: outcome != null,
+        blocked: outcome?.retryReason == SessionRetryReason.cleanupFailed,
         onCancel: () => session.cancel(),
         onCalibrate: () => unawaited(session.calibrate()),
         onStart: () => unawaited(session.startAttempt()),

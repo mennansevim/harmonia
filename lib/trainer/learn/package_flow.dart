@@ -35,6 +35,7 @@ import '../ranking/daily_challenge_view.dart';
 import 'dictation_pages.dart';
 import 'level_path.dart';
 import 'listen_choice_screen.dart';
+import 'listen_result.dart';
 
 /// Test hook: the player package exercises use. Null = the device player.
 @visibleForTesting
@@ -92,6 +93,7 @@ Widget packageExercise(
   required String title,
   required ResultHistoryRepository history,
   String? stepLabel,
+  String? category,
   bool inCheck = false,
 }) {
   final criterion34 = _criterion(4);
@@ -357,9 +359,13 @@ Widget packageExercise(
         builder: (context) {
           final store = TrainerScope.read(context).store;
           return task.exerciseId == singLineHoldId
-              ? SingNoteStationScreen(onRoundFinished: store.markVoiceDone)
+              ? SingNoteStationScreen(
+                  category: category,
+                  onRoundFinished: store.markVoiceDone,
+                )
               : MelodyEchoScreen(
                   lessonMelodyId: task.exerciseId,
+                  category: category,
                   feedsSkillAxis: false,
                   onRoundFinished: store.markVoiceDone,
                 );
@@ -635,6 +641,10 @@ class _PackagePracticePageState extends State<PackagePracticePage> {
     _page = packageExercise(
       widget.step.task!,
       title: widget.step.title,
+      category: tr(
+        'Seviye ${widget.package.levelOf(widget.step.id).number} · Söyle',
+        'Level ${widget.package.levelOf(widget.step.id).number} · Sing',
+      ),
       history: PackageHistoryTap(
         _historyOf(context),
         (e) => store.recordPackagePractice(widget.package, widget.step, e),
@@ -643,7 +653,12 @@ class _PackagePracticePageState extends State<PackagePracticePage> {
   }
 
   @override
-  Widget build(BuildContext context) => _page;
+  Widget build(BuildContext context) => StepDays(
+    cleanDays: () => TrainerScope.read(
+      context,
+    ).store.ledgerOf(widget.package.id).cleanDays(widget.step.id).length,
+    child: _page,
+  );
 }
 
 /// Level check: what it measures, then each part once, then the verdict.
@@ -1401,7 +1416,7 @@ class PackageCompleteScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   TextLink(
-                    tr('Serbest pratik', 'Free practice'),
+                    freePracticeTitle,
                     onTap: () => Navigator.of(context).pushReplacement(
                       MaterialPageRoute<void>(
                         builder: (_) => const KoroHub(freePractice: true),
@@ -1604,7 +1619,7 @@ Future<void> _confirmStart(
       content: Text(
         tr(
           'Günlük dersin bu paketten gelir ve Egzersizler önce paketi '
-              'gösterir. Diğer derslerin Serbest pratik\'te açık kalır; '
+              'gösterir. Diğer derslerin Serbest çalışma\'da açık kalır; '
               'paketi istediğin zaman bırakabilirsin.',
           'Your daily lesson comes from this package and Exercises shows it '
               'first. Your other lessons stay open in Free practice; you can '
@@ -1921,18 +1936,21 @@ class _LevelCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Text(
-                    trCaps(
-                      tr(
-                        'Seviye ${level.number} · ${levelStateWord(state)}',
-                        'Level ${level.number} · ${levelStateWord(state)}',
+                  Expanded(
+                    child: Text(
+                      trCaps(
+                        tr(
+                          'Seviye ${level.number} · ${levelStateWord(state)}',
+                          'Level ${level.number} · ${levelStateWord(state)}',
+                        ),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TT.caps.copyWith(
+                        color: current ? TC.contrastOn(TC.primary) : TC.muted,
                       ),
                     ),
-                    style: TT.caps.copyWith(
-                      color: current ? TC.contrastOn(TC.primary) : TC.muted,
-                    ),
                   ),
-                  const Spacer(),
                   if (locked)
                     Icon(Ic.lock, size: 18, color: TC.muted)
                   else if (state == LevelState.passed)

@@ -176,6 +176,8 @@ void main() {
     await tap(key('ob_lets_go'));
     await shot('welcome_login');
     await tap(key('get_started'));
+    await shot('ob_listen');
+    await tap(key('ob_continue'));
     await shot('ob_name');
     await tester.enterText(key('ob_name'), 'Ayşe');
     for (var i = 0; i < 8; i++) {
@@ -197,6 +199,7 @@ void main() {
     await shot('home');
 
     await tap(key('tab_1'));
+    await tap(key('cat_ear'));
     await tap(key('skill_interval'));
     await shot('skill_interval');
     await tap(key('skill_next'));
@@ -258,6 +261,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     await tap(key('tab_1'));
+    await tap(key('cat_ear'));
     await tap(key('skill_pitch'));
     await tap(key('skill_free'));
     await shot('practice_setup_pitch');
@@ -330,6 +334,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
     }
 
+    await tap(key('cat_ear'));
     await reveal(key('koro_voices'));
     await tap(key('koro_voices'));
     await shot('voice_count');

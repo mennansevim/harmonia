@@ -198,6 +198,7 @@ void main() {
       await tester.pumpWidget(app(store));
       await settle(tester);
       await tapKey(tester, 'get_started');
+      await tapKey(tester, 'ob_continue'); // The first listen can wait.
       await tapKey(tester, 'ob_continue');
       await tapKey(tester, 'goal_ear');
       await tapKey(tester, 'ob_continue');

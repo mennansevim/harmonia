@@ -1,37 +1,68 @@
 import 'package:flutter/material.dart';
 
+import '../../domain/content/rhythm_concepts.dart';
+import '../../features/rhythm_imitation/rhythm_imitation_screen.dart';
 import '../../trainer/app/scope.dart';
+import '../../trainer/koro/clap_rhythm.dart';
 import '../../trainer/koro/exercise_catalog.dart';
 import '../../trainer/koro/exercise_tab_parts.dart';
+import '../../trainer/sing/sing_note_station_screen.dart';
 import '../../trainer/ui/kit.dart';
 import '../domain/guided_blocks.dart';
+import '../domain/guided_practice_blocks.dart';
 import '../domain/pulse_measure.dart';
+import 'choir_mode.dart';
 import 'choir_routine_screen.dart';
 import 'choir_scope.dart';
 import 'choir_text.dart';
+import 'choir_week_card.dart';
 import 'guided_block_screen.dart';
 import 'pulse_screen.dart';
 
 /// The singer's "Egzersiz" tab in the choir mode (KORO-EX-01,
-/// docs/product/KORO_EGZERSIZ_PLANI_2026-12-09.md): ready routines on top,
+/// docs/product/KORO_EGZERSIZ_PLANI_2026-12-09.md): this week's work
+/// (KORO-YIL-01) and the ready routines on top,
 /// then the exercises grouped by what a chorister works on. Catalog rows
-/// open the same screens with the same status tags; the guided blocks
+/// open the same screens; the guided blocks
 /// (Faz 2a) play no sound and give no score. Nothing here is scored by the
-/// choir.
+/// choir. That it is all a draft is said once, at the top.
 class ChoirExercisesTab extends StatelessWidget {
   const ChoirExercisesTab({super.key, required this.choirId});
   final String choirId;
 
+  /// Existing screens the shared catalog does not list on their own: the
+  /// voice side reaches them through its lessons (KORO-YIL-01 §10 step 2).
+  static const _singleNote = 'single_note';
+  static const _syncopation = 'syncopation';
+
   /// Catalog keys, guided blocks and pulse drills per group, in the order
-  /// a session runs: get ready, your part, ear, rhythm, cool down. Reading
-  /// waits for staff rendering.
-  static const _groups = <(String, List<Object>)>[
+  /// a session runs: get ready, voice, words, your part, ear, rhythm, cool
+  /// down. Reading waits for staff rendering.
+  static final _groups = <(String, List<Object>)>[
     (
       'prepare',
-      [bodyBlock, 'lib_breath', strawBlock, sirenBlock, 'lib_warmup'],
+      [
+        bodyBlock,
+        ...practiceBlocksOf(BlockArea.prepare),
+        'lib_breath',
+        strawBlock,
+        sirenBlock,
+        'lib_warmup',
+      ],
     ),
-    ('part', []),
-    ('ear', ['koro_melody_echo', 'koro_voices', 'koro_melodic_dictation']),
+    ('voice', practiceBlocksOf(BlockArea.voice)),
+    ('diction', practiceBlocksOf(BlockArea.diction)),
+    ('part', practiceBlocksOf(BlockArea.part)),
+    (
+      'ear',
+      [
+        _singleNote,
+        'koro_melody_echo',
+        'koro_voices',
+        'koro_melodic_dictation',
+        'koro_wrong_note',
+      ],
+    ),
     (
       'rhythm',
       [
@@ -41,12 +72,15 @@ class ChoirExercisesTab extends StatelessWidget {
         PulseDrill.count,
         PulseDrill.inner,
         'koro_rhythm_dictation',
+        _syncopation,
+        ...practiceBlocksOf(BlockArea.rhythm),
       ],
     ),
     ('cooldown', [coolDownBlock]),
   ];
 
   static IconData _blockIcon(GuidedBlock b) => switch (b.id) {
+    _ when b.area == BlockArea.rhythm => Ic.timer,
     'body' => Ic.user,
     'straw' => Ic.wind,
     'siren' => Ic.audioLines,
@@ -69,6 +103,8 @@ class ChoirExercisesTab extends StatelessWidget {
     };
     String title(String group) => switch (group) {
       'prepare' => text.exPrepare,
+      'voice' => text.exVoice,
+      'diction' => text.exDiction,
       'part' => text.exPart,
       'ear' => text.exEar,
       'rhythm' => text.exRhythm,
@@ -77,21 +113,136 @@ class ChoirExercisesTab extends StatelessWidget {
     void push(Widget screen) => Navigator.of(
       context,
     ).push(MaterialPageRoute<Object?>(builder: (_) => screen));
-    Widget blockRow(GuidedBlock b) => ExerciseRow(
-      key: Key('choir_ex_${b.id}'),
+    ExerciseRow blockRow(GuidedBlock b) => ExerciseRow(
       icon: _blockIcon(b),
       fill: TC.primarySoft,
       ink: TC.primary,
       title: text.blockTitle(b),
       subtitle: text.blockSub(b),
-      tag: text.caps(text.exDraft),
       onTap: () => push(GuidedBlockScreen(block: b)),
     );
+    ExerciseRow plain(
+      IconData icon,
+      String title,
+      String subtitle,
+      VoidCallback onTap, {
+      String? tag,
+    }) => ExerciseRow(
+      icon: icon,
+      fill: TC.primarySoft,
+      ink: TC.primary,
+      title: title,
+      subtitle: subtitle,
+      tag: tag == null ? null : text.caps(tag),
+      onTap: onTap,
+    );
+    ExerciseRow work(IconData icon, String title) => plain(
+      icon,
+      title,
+      text.weekFromWork,
+      () => push(ChoirWorkTab(choirId: choirId)),
+    );
+    // The one way from an exercise to its screen, shared by the groups and
+    // the week card; null when it has none here.
+    ExerciseRow? rowOf(Object item) => switch (item) {
+      final GuidedBlock b => blockRow(b),
+      final PulseDrill d => plain(
+        d == PulseDrill.count ? Ic.hash : Ic.timer,
+        pulseTitle(d),
+        pulseSubtitle(d),
+        () => push(ChoirPulseScreen(drill: d)),
+        tag: d == PulseDrill.inner ? text.exExperimental : null,
+      ),
+      _singleNote => plain(
+        Ic.micVocal,
+        text.exSingleNote,
+        text.exSingleNoteSub,
+        () => pushExercise(
+          context,
+          SingNoteStationScreen(category: text.exEar),
+          deviceOnly: true,
+        ),
+        tag: text.exExperimental,
+      ),
+      _syncopation => plain(
+        Ic.pointer,
+        text.exSyncopation,
+        text.exSyncopationSub,
+        () => push(
+          RhythmImitationScreen(
+            title: text.exSyncopation,
+            patterns: [
+              rhythmConceptPatterns.firstWhere(
+                (p) => p.exercise.exercise.id == 'concept-syncopation',
+              ),
+            ],
+            history: TrainerScope.read(context).history,
+          ),
+        ),
+      ),
+      'range' => plain(
+        Ic.ruler,
+        text.exRangeTitle,
+        text.exRangeSub(part == null ? null : text.partName(part), range),
+        () => openRangeTest(context),
+        tag: text.exExperimental,
+      ),
+      'part' => part == null ? null : blockRow(partBlock(part)),
+      'work_ladder' => work(Ic.layers, text.weekLadder),
+      'work_duet' => work(Ic.users, text.weekDuet),
+      'work_self_duet' => work(Ic.users, text.weekSelfDuet),
+      'work_record' => work(Ic.headphones, text.weekRecord),
+      final String s when s.startsWith('clap_') => plain(
+        Ic.hand,
+        text.weekClap,
+        '',
+        () => push(ClapRhythmScreen(lessonRhythmId: s.substring(5))),
+      ),
+      final String s when s.startsWith('pulse_') => rowOf(
+        PulseDrill.values.byName(s.substring(6)),
+      ),
+      _ when byKey[item] != null => ExerciseRow.entry(
+        byKey[item]!,
+        without: text.caps(text.exDraft),
+      ),
+      _ => switch (allGuidedBlocks.where((b) => b.id == item).firstOrNull) {
+        final b? => blockRow(b),
+        null => null,
+      },
+    };
     return ChoirPage(
       title: text.tabExercises,
       crumb: choir.name,
       subtitle: text.exSubtitle,
       children: [
+        // Said once, first, for the whole tab (user decision 2026-12-22):
+        // no DRAFT tag on every row. EXPERIMENTAL stays on its own rows,
+        // and each exercise says it again on its own screen.
+        Padding(
+          key: const Key('choir_ex_draft_note'),
+          padding: const EdgeInsets.only(top: 4, bottom: 4),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Ic.info, size: 18, color: TC.primary),
+              const SizedBox(width: 8),
+              Expanded(child: Text(text.exDraftNote, style: TT.small)),
+            ],
+          ),
+        ),
+        Caption(text.caps(text.weekCaption)),
+        ChoirWeekCard(
+          choirId: choirId,
+          part: part,
+          opener: plain(
+            Ic.timer,
+            text.weekOpener,
+            text.weekOpenerSub(choirRoutines.first.minutes),
+            () => push(ChoirRoutineScreen(routine: choirRoutines.first)),
+          ),
+          rowFor: rowOf,
+        ),
+        const SizedBox(height: 18),
         Caption(text.caps(text.exRoutines)),
         for (final r in choirRoutines)
           ExerciseRow(
@@ -101,28 +252,21 @@ class ChoirExercisesTab extends StatelessWidget {
             ink: TC.primary,
             title: text.routineTitle(r.minutes),
             subtitle: text.routineSub(r.items.length),
-            tag: text.caps(text.exDraft),
             onTap: () => push(ChoirRoutineScreen(routine: r)),
           ),
         const SizedBox(height: 8),
         for (final (group, items) in _groups) ...[
           Caption(text.caps(title(group))),
           if (group == 'part') ...[
-            ExerciseRow(
+            KeyedSubtree(
               key: const Key('choir_ex_range'),
-              icon: Ic.ruler,
-              fill: TC.primarySoft,
-              ink: TC.primary,
-              title: text.exRangeTitle,
-              subtitle: text.exRangeSub(
-                part == null ? null : text.partName(part),
-                range,
-              ),
-              tag: text.caps(text.exExperimental),
-              onTap: () => openRangeTest(context),
+              child: rowOf('range')!,
             ),
             if (part != null)
-              blockRow(partBlock(part))
+              KeyedSubtree(
+                key: Key('choir_ex_${partBlock(part).id}'),
+                child: blockRow(partBlock(part)),
+              )
             else
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
@@ -134,25 +278,16 @@ class ChoirExercisesTab extends StatelessWidget {
               ),
           ],
           for (final item in items)
-            if (item is GuidedBlock)
-              blockRow(item)
-            else if (item is PulseDrill)
-              ExerciseRow(
-                key: Key('choir_ex_pulse_${item.name}'),
-                icon: item == PulseDrill.count ? Ic.hash : Ic.timer,
-                fill: TC.primarySoft,
-                ink: TC.primary,
-                title: pulseTitle(item),
-                subtitle: pulseSubtitle(item),
-                tag: text.caps(
-                  item == PulseDrill.inner ? text.exExperimental : text.exDraft,
-                ),
-                onTap: () => push(ChoirPulseScreen(drill: item)),
-              )
-            else if (byKey[item] case final e?)
+            if (rowOf(item) case final row?)
               KeyedSubtree(
-                key: Key('choir_ex_$item'),
-                child: ExerciseRow.entry(e),
+                key: Key(
+                  'choir_ex_${switch (item) {
+                    GuidedBlock(:final id) => id,
+                    PulseDrill(:final name) => 'pulse_$name',
+                    _ => item,
+                  }}',
+                ),
+                child: row,
               ),
           if (group == 'cooldown')
             Padding(
@@ -169,7 +304,6 @@ class ChoirExercisesTab extends StatelessWidget {
             ),
           const SizedBox(height: 8),
         ],
-        Text(draftNoteText, style: TT.small),
       ],
     );
   }

@@ -521,6 +521,8 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
     final inCount = _elapsed < count;
     final time = clockText(inCount ? Duration.zero : _elapsed - count);
     final stage = inCount ? text.countIn : text.recording;
+    final disc = inCount ? TC.navPill : TC.sun;
+    final ink = TC.contrastOn(disc);
     final part = ChoirScope.of(
       context,
     ).store.meIn(widget.assignment.choirId)?.part;
@@ -574,7 +576,7 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: inCount ? TC.navPill : TC.sun,
+                    color: disc,
                   ),
                   child: Semantics(
                     liveRegion: true,
@@ -583,11 +585,12 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Ic.mic, color: TC.ink, size: 26),
+                        Icon(Ic.mic, color: ink, size: 26),
                         const SizedBox(height: 12),
                         Text(
                           time,
                           style: TT.h1.copyWith(
+                            color: ink,
                             fontSize: 55,
                             letterSpacing: -3,
                           ),
@@ -596,7 +599,7 @@ class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
                         Text(
                           stage,
                           style: TextStyle(
-                            color: TC.ink,
+                            color: ink,
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
                           ),

@@ -148,10 +148,13 @@ class _PracticeSetupScreenState extends State<PracticeSetupScreen> {
             id,
             notation: store.notation,
             transposition: store.transposition,
+            // "Büyük 3'lü", not "M3": the short forms are explained in the
+            // quiz's help sheet, a beginner meets the name here.
+            long: kind == TrainerKind.interval,
           );
     final columns = switch (kind) {
-      TrainerKind.pitch || TrainerKind.interval => 4,
-      TrainerKind.scale => 2,
+      TrainerKind.pitch => 4,
+      TrainerKind.scale || TrainerKind.interval => 2,
       _ => 3,
     };
     return Scaffold(
@@ -168,7 +171,7 @@ class _PracticeSetupScreenState extends State<PracticeSetupScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
                 children: [
-                  PageTitle(tr('Serbest çalışma', 'Free practice')),
+                  PageTitle(tr('Kendin ayarla', 'Set it up yourself')),
                   const SizedBox(height: 10),
                   if (kind == TrainerKind.pitch) ...[
                     _Section(tr('DİZİ', 'SCALE')),

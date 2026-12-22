@@ -102,6 +102,13 @@ abstract final class PitchClass {
     return notation == NoteNotation.letter ? letters[i] : solfege[i];
   }
 
+  /// [name] with a black key written as [sharp] or flat: "Do♯" or "Re♭".
+  static String spelled(int pc, NoteNotation notation, {required bool sharp}) {
+    final i = pc % 12;
+    if (!blackKeys.contains(i)) return name(i, notation);
+    return sharp ? '${name(i - 1, notation)}♯' : '${name(i + 1, notation)}♭';
+  }
+
   /// "Do4"/"C4" style label for a MIDI number (C4 = 60).
   static String midiName(int midi, NoteNotation notation) =>
       '${name(midi % 12, notation)}${midi ~/ 12 - 1}';

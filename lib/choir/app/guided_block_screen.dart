@@ -33,6 +33,13 @@ class _GuidedBlockScreenState extends State<GuidedBlockScreen> {
   final _checks = <int, bool?>{};
 
   GuidedBlock get _block => widget.block;
+  String get _areaLabel => switch (_block.area) {
+    BlockArea.prepare => tr('HAZIRLA', 'PREPARE'),
+    BlockArea.voice => tr('SES KALİTESİ', 'VOICE QUALITY'),
+    BlockArea.diction => tr('SÖZ', 'WORDS'),
+    BlockArea.part => tr('PARTİM', 'MY PART'),
+    BlockArea.rhythm => tr('RİTİM', 'RHYTHM'),
+  };
   int get _checkPage => _block.steps.length;
   int get _finishPage => _block.selfCheck ? _checkPage + 1 : _checkPage;
 
@@ -83,7 +90,7 @@ class _GuidedBlockScreenState extends State<GuidedBlockScreen> {
         child: Column(
           children: [
             ExerciseHeader(
-              category: widget.stepLabel ?? tr('HAZIRLA', 'PREPARE'),
+              category: widget.stepLabel ?? _areaLabel,
               title: title,
               onBack: () => Navigator.of(context).pop(_page >= _finishPage),
               progress: _page < 0

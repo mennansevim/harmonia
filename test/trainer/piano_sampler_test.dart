@@ -176,4 +176,28 @@ void main() {
     expect(worst, lessThan(0.01));
     expect(x.sublist(4800).every((v) => v == 0), isTrue);
   });
+
+  test('even levels: a quiet take no longer sounds quieter in a melody, and '
+      'the default mix is unchanged', () async {
+    // D4 was recorded about 6 dB under C4 and E4 (measured 2026-12-22).
+    const spec = SoundSpec([
+      ToneEvent(0, 0.6, [60]),
+      ToneEvent(1, 0.6, [62]),
+      ToneEvent(2, 0.6, [64]),
+    ]);
+    double spread(List<double> x, int rate) {
+      final levels = [
+        for (var i = 0; i < 3; i++)
+          20 *
+              math.log(_rms(x.sublist(i * rate, i * rate + rate ~/ 2))) /
+              math.ln10,
+      ];
+      return levels.reduce(math.max) - levels.reduce(math.min);
+    }
+
+    final plain = (await sampler.render(spec))!;
+    final even = (await sampler.render(spec, evenLevels: true))!;
+    expect(spread(plain.samples, plain.sampleRateHz), greaterThan(4));
+    expect(spread(even.samples, even.sampleRateHz), lessThan(1));
+  });
 }

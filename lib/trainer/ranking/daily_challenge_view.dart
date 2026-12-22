@@ -5,6 +5,7 @@ import '../../domain/ranking/daily_challenge.dart';
 import '../../domain/ranking/seeded_random.dart';
 import '../app/scope.dart';
 import '../domain/learning_package.dart';
+import '../home/today_tile.dart';
 import '../learn/package_flow.dart';
 import '../state/trainer_store.dart';
 import '../ui/kit.dart';
@@ -81,55 +82,38 @@ class _DailyChallengePageState extends State<DailyChallengePage> {
   Widget build(BuildContext context) => _page;
 }
 
-/// The Today / programme-end card: what today's challenge is and how the
+/// Today's challenge as a small tile on Today: what it is, or how the
 /// learner did on it.
-class DailyChallengeCard extends StatelessWidget {
-  const DailyChallengeCard({super.key});
+class DailyChallengeTile extends StatelessWidget {
+  const DailyChallengeTile({super.key});
 
   @override
   Widget build(BuildContext context) {
     final store = TrainerScope.of(context).store;
     final ranking = RankingScope.maybeOf(context);
     final tier = challengeTierOf(store);
-    final id = challengeId(store.now, tier);
-    final first = ranking?.dailyFirst[id];
-    return AppCard(
+    final first = ranking?.dailyFirst[challengeId(store.now, tier)];
+    final detail = first == null
+        ? tr('$dailyChallengeItems soru', '$dailyChallengeItems items')
+        : attemptText(first);
+    return TodayTile(
       key: const Key('daily_challenge_card'),
-      onTap: () => openDailyChallenge(context),
-      child: Row(
-        children: [
-          Icon(Ic.zap, color: TC.sunInk, size: 28),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  tr('Günün meydan okuması', "Today's challenge"),
-                  style: TT.title,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  first == null
-                      ? tr(
-                          '${challengeTierName(tier)} · $dailyChallengeItems '
-                              'soru · herkese aynı sorular',
-                          '${challengeTierName(tier)} · $dailyChallengeItems '
-                              'items · the same for everyone',
-                        )
-                      : tr(
-                          'Bugünkü sonucun: ${attemptText(first)}',
-                          'Today: ${attemptText(first)}',
-                        ),
-                  key: const Key('daily_challenge_line'),
-                  style: TT.small,
-                ),
-              ],
+      icon: Ic.zap,
+      label: tr('Meydan okuma', 'Challenge'),
+      detail: detail,
+      detailKey: const Key('daily_challenge_line'),
+      semantics: first == null
+          ? tr(
+              'Günün meydan okuması. ${challengeTierName(tier)}, '
+                  '$dailyChallengeItems soru, herkese aynı sorular',
+              "Today's challenge. ${challengeTierName(tier)}, "
+                  '$dailyChallengeItems items, the same for everyone',
+            )
+          : tr(
+              'Günün meydan okuması. Bugünkü sonucun: $detail',
+              "Today's challenge. Today: $detail",
             ),
-          ),
-          Icon(Ic.chevronRight, color: TC.muted),
-        ],
-      ),
+      onTap: () => openDailyChallenge(context),
     );
   }
 }

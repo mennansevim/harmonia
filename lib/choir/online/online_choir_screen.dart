@@ -298,10 +298,13 @@ class _OnlineChoirScreenState extends State<OnlineChoirScreen> {
           title: text.openOnlineWork,
           subtitle: text.openOnlineWorkSub,
           trailing: _opening
-              ? const SizedBox(
+              ? SizedBox(
                   width: 20,
                   height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: TC.onSun,
+                  ),
                 )
               : null,
           onTap: _opening ? null : _openWork,

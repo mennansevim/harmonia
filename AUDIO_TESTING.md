@@ -2,6 +2,111 @@
 
 **Güncelleme:** 2026-10-11. Bu dosya uygulanmış altyapıyı ve henüz uygulanmamış cihaz işlerini ayırır.
 
+**2026-12-21 — SESSION-01:** Tek nota ve ezgi sırasında ses
+kaynakları kapanamazsa puan/kanıt ve tekrar dinleme oluşmamalı;
+aynı ekranda tekrar kayıt açılmamalı. Ekranı kapatıp açmanın
+gerçek kaynakları serbest bıraktığı fiziksel iOS/Android'de
+doğrulanmalı. Sahte kapatma hatası regresyonları geçti.
+
+**2026-12-21 — MIC-01 arka planı:** Mikrofon açılışı, sessizlik ve
+cevap sırasında arka plana geç. Dönüşte sonuç veya otomatik kayıt
+olmamalı. İzin diyaloğu geçişini ayrı fiziksel cihazda doğrula.
+
+**2026-12-21 — MIC-01:** Sessizlik ve cevap sırasında cihazın ses
+yolunu değiştir; geçersiz ölçüm hazır görünmemeli. Bekleyen açılışta
+iptal et ve mikrofonun gerçekten kapandığını kontrol et. Cihaz kabulü açık.
+
+**2026-12-21 — Canlı PCM akışı:** Fiziksel cihazda kayıt kesintisi,
+erken akış kapanışı ve uzun kayıt bütçesini ayrı ayrı dene. Eksik
+dosya veya eski kayıt yeni denemenin sonucu olmamalı; mikrofon
+kapanışı doğrulanmalı. Saf PCM bayt ve sahte kesinti testleri geçti.
+
+**2026-12-21 — Aralık kayıt biçimi:** Sahte ardışık kayıtlarda hız ve
+kaynak değişimi ile boş/geçersiz PCM reddedildi. Fiziksel cihazda
+gerçek örnekleme hızı ve ardışık kayıt tutarlılığı doğrulanmalı.
+
+**2026-12-20 — Aralık teknik hata:** İki kabul edilen hedeften
+sonra kayıt/PCM okuma hatası oluşursa bütün tur sonuçsuz kalmalı.
+Bu davranış sahte kaynakta doğrulandı; cihaz doğrulaması açık.
+
+**2026-12-20 — Aralık kayıtları arası ses yolu:** İlk uygun kayıttan
+sonra iki hedef nota arasında ses çıkışını değiştir. Farklı imza yeni
+kaydı ve önceki yarım aralık sonucunu engellemeli; açık yeni deneme
+yeni yolu kullanabilmeli. Fiziksel cihaz doğrulaması açık.
+
+**2026-12-20 — Aralık kayıt sonu ses yolu:** Rahat nota veya hedef
+cevap kaydı sırasında çıkışı değiştir. Yol imzası farklıysa ses
+analizi ve aralık sonucu oluşmamalı. Aynı imza fiziksel sürekliliği
+kanıtlamaz; cihaz doğrulaması açık.
+
+**2026-12-20 — Aralık kesintisi:** Fiziksel iOS/Android'de rahat nota,
+referans ve hedef cevap sırasında arka plana geç veya ses yolunu
+değiştir. Yarım ölçüm kaydedilmemeli, mikrofon otomatik açılmamalı;
+izin diyaloğunun geçici inactive geçişi ayrıca sınanmalı.
+
+**2026-12-20 — Aralık kayıt temizliği:** Fiziksel cihazda açılış
+beklerken ve cevap alınırken ekrandan çık. Mikrofonun kapanması ve
+geçici kaydın temizlenmesi incelenmeli. Stop/read/temizlik hataları
+sahte kaynakla sınandı; fiziksel doğrulama açık.
+
+**2026-12-19 — Aralık referansı:** Fiziksel iOS ve Android'de hedef
+notayı yarıda kes. Yarım deneme aralık/geçmiş sonucu üretmemeli ve
+cevap mikrofonu açılmamalı. Normal bitişte gerçek ses ve cevap
+kayıt zamanlaması ayrıca doğrulanmalı.
+
+**2026-12-19 — İç tempo kesintisi:** Fiziksel iOS ve Android'de
+tıklar, mikrofon açılışı ve sessiz cevap sırasında arka plan veya ses
+yolu/odak değişimi oluştur. Yarım ölçüm sonucu olmayacak; dönüşte
+mikrofon otomatik açılmayacak. Cihaz doğrulaması bekliyor.
+
+**2026-12-19 — Koro iç tempo:** Fiziksel cihazda metronom tıklarını
+yarıda kes ve normal sonuna kadar çal. İlkinde mikrofon açılmamalı,
+ikincide ses sızıntısı ve gerçek açılış zamanı ayrıca ölçülmeli.
+Mikrofon durdurma hatasında tempo sonucu gösterilmemeli; kod testleri
+bu davranışı sahte kaynakla doğruladı.
+
+**2026-12-19 — Alkış ses yolu ve odak:** Fiziksel iOS/Android'de
+referans ve cevap sırasında ayrı ayrı kulaklık değişimi ve ses odağı
+kesintisi üret. Bildirim ulaştığında tur sonuçsuz iptal edilmeli;
+otomatik mikrofon açılışı olmamalı. Bildirim teslimi henüz doğrulanmadı.
+
+**2026-12-18 — Alkış kapatma hatası:** Sahte kaynakla cevap bitiminde
+ve arka plan temizliğinde mikrofon durdurma hatası üretildi. Sonuç ve
+yeni tur açılmadı. Fiziksel cihazda ses kaynağının gerçekten kapanması,
+ekrandan çıkış ve yeniden açılış ayrı kabul denemeleridir.
+
+**2026-12-18 — Alkış arka planı:** Fiziksel cihazda referans,
+sayma, mikrofon açılışı ve cevap sırasında ayrı ayrı arka plana geç.
+Dönüşte otomatik devam veya yarım tur sonucu olmamalı; mikrofon
+göstergesi ve yeni turun güvenle başlayabildiği ayrıca kontrol edilmeli.
+İzin diyaloğunun geçici inactive durumunu ayrı dene.
+
+**2026-12-18 — Mikrofonlu alkış:** Fiziksel iOS ve Android'de ritim,
+dört sayma sesi ve başlangıç işaretini ayrı ayrı kes. Cevap mikrofonu
+açılmamalı ve yeni deneme sunulmalı. Tam akışta başlangıç işaretinin
+ses sızıntısı ve gerçek algılama zamanlaması ayrıca doğrulanmalı.
+
+**2026-12-17 — Koro ezgi diktesi:** iOS ve Android'de ilk referans
+sırasında arka plana geç. Dönüşte nota girişi kapalı kalmalı; yeniden
+dinlemenin doğal bitişinden sonra açılmalı. Yeni ezgi önceki dinlemeyi
+devralmamalı. Fiziksel doğrulama bekliyor.
+
+**2026-12-17 — Koro ritim diktesi:** Fiziksel iOS ve Android'de ilk
+dinleme sırasında uygulamayı arka plana al. Dönüşte seçenekler kapalı,
+yeniden dinleme mümkün olmalı. Tam dinlemeden sonra seçenekler açılmalı;
+yeni soruda önceki dinleme kullanılmamalı. Fiziksel doğrulama bekliyor.
+
+**2026-12-17 — Ritim taklidinde doğal bitiş:** iOS ve Android'de standart
+ritim, eğitim adımı ve kısa düzeltme referansını ayrı ayrı yarıda kes.
+İlk dinleme geçerli sayılmamalı; tam dinlemeden sonra yarıda kalan bir
+tekrar önceki geçerli dinlemeyi silmemeli. Sahte oynatıcı testleri fiziksel
+duyulabilirlik veya zamanlama kanıtı değildir.
+
+**2026-12-17 — Eğitim rotasında tek nota:** Fiziksel iOS ve Android'de
+nota söyleme adımının referansını yarıda kes. Cevap kaydı, analiz ve
+tekrar dinlenebilir kayıt oluşmamalı. Yeni denemede referans tamamlandığında
+normal cevap akışını doğrula; sahte oynatıcı duyulabilirlik kanıtı değildir.
+
 **2026-12-15 — C4 referansında doğal bitiş:** Laboratuvar ve tek ses
 ekranında C4 çalarken sesi yarıda kes. Tamamlanma sayılmamalı; tek ses
 ekranında cevap mikrofonu açılmamalı. Yeni bir denemede referansı sonuna

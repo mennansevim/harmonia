@@ -71,6 +71,27 @@ void main() {
     session.finishResponse();
   }
 
+  test('failed cleanup stays visible after repeated melody cancel', () async {
+    await calibrate();
+    backend.cleanupFails = true;
+    final playing = Completer<void>();
+    session.addListener(() {
+      if (session.phase == SingleToneSessionPhase.referencePlaying &&
+          !playing.isCompleted) {
+        playing.complete();
+      }
+    });
+    final run = session.startAttempt();
+    await playing.future;
+    await session.cancel();
+    await run;
+    expect(session.outcome?.retryReason, SessionRetryReason.cleanupFailed);
+    expect(session.canStart, isFalse);
+    await session.cancel();
+    expect(session.outcome?.retryReason, SessionRetryReason.cleanupFailed);
+    expect(worker.calls, 0);
+  });
+
   test('reference bounded, immutable and clearly diagnostic', () {
     final frequencies = [440.0, 550.0, 660.0];
     final r = DiagnosticMelodyReference(

@@ -88,6 +88,7 @@ void main() {
     await launch(tester);
     expect(find.byKey(const Key('get_started')), findsOneWidget);
     await tapKey(tester, 'get_started');
+    await tapKey(tester, 'ob_continue'); // The first listen can wait.
     await tapKey(tester, 'ob_continue'); // Name is optional.
     await tapKey(tester, 'goal_choir');
     await tapKey(tester, 'ob_continue');
@@ -102,7 +103,8 @@ void main() {
 
     expect(find.byKey(const Key('daily_plan')), findsOneWidget);
     await tapKey(tester, 'tab_1');
-    expect(find.byKey(const Key('koro_range')), findsOneWidget);
+    await tapKey(tester, 'side_free');
+    expect(find.byKey(const Key('lib_categories')), findsOneWidget);
     await tapKey(tester, 'tab_2');
     // Settings sits behind the profile button on each tab (DESIGN-09).
     await tapKey(tester, 'open_settings');
@@ -124,8 +126,9 @@ void main() {
     tester,
   ) async {
     await launch(tester);
-    // Welcome → name → goal → level (WIDE-01 order); quit on the level step.
+    // Welcome → listen → name → goal → level (WIDE-01 order); quit on the level step.
     await tapKey(tester, 'get_started');
+    await tapKey(tester, 'ob_continue'); // The first listen can wait.
     await tapKey(tester, 'ob_continue'); // Name is optional.
     await tapKey(tester, 'goal_choir');
     await tapKey(tester, 'ob_continue');
@@ -164,6 +167,7 @@ void main() {
     await launch(tester);
     // The skills live on the Exercises tab since DESIGN-09.
     await tapKey(tester, 'tab_1');
+    await tapKey(tester, 'cat_ear');
     await tapKey(tester, 'skill_pitch');
     await tapKey(tester, 'skill_free');
     await tapKey(tester, 'practice_now', settleMs: 1500);
@@ -196,11 +200,15 @@ void main() {
     await seedStore(_returning);
     await launch(tester);
     await tapKey(tester, 'tab_1');
+    await tapKey(tester, 'cat_voice');
     await tapKey(tester, 'koro_range');
     // Intro only: starting would ask for the microphone.
     expect(find.byKey(const Key('range_title')), findsOneWidget);
-    await tester.tap(find.byTooltip('Geri').first);
+    await tester.tap(find.byTooltip('Geri').last);
     await settle(tester);
+    await tester.tap(find.byTooltip('Geri').last);
+    await settle(tester);
+    await tapKey(tester, 'cat_ear');
     await tapKey(tester, 'koro_voices');
     expect(find.text('Kaç ses duyuyorsun?'), findsOneWidget);
     await tapKey(tester, 'voices_3', settleMs: 2000);

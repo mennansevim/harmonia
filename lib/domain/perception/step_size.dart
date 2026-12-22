@@ -300,6 +300,19 @@ class StepSizeItem {
   double get secondHz => down ? lowHz : highHz;
 }
 
+/// [item]'s two tones if the interval were [step]: same first tone, same
+/// direction. Only where that would fall below 80 Hz (a wide step down in
+/// the low register) the second tone stays and the first one moves.
+(double, double) stepSizeAs(StepSizeItem item, StepSize step) {
+  if (step == item.step) return (item.firstHz, item.secondHz);
+  final ratio = math.pow(2, step.semitones / 12).toDouble();
+  if (!item.down) return (item.firstHz, item.firstHz * ratio);
+  final low = item.firstHz / ratio;
+  return low >= 80
+      ? (item.firstHz, low)
+      : (item.secondHz * ratio, item.secondHz);
+}
+
 class StepSizeRound {
   StepSizeRound._(this.level, this.items);
 

@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
@@ -11,6 +10,7 @@ import '../../domain/audio/audio_capture.dart';
 import '../../domain/audio/capture_quality.dart';
 import '../../domain/models/measurement_provenance.dart';
 import 'audio_route_mapping.dart';
+import 'live_pcm_buffer.dart';
 import 'natural_clip_completion.dart';
 import 'pcm16_wav.dart';
 import 'read_lab_wav.dart';
@@ -39,8 +39,9 @@ class PluginAudioLabBackend
   static const _rateHz = 48000;
   final _live = StreamController<List<double>>.broadcast();
   StreamSubscription<Uint8List>? _pcmSubscription;
-  final _pcm = BytesBuilder(copy: false);
-  int? _carry;
+  final _pcm = LivePcmBuffer(maxBytes: _maxPcmBytes);
+  bool _streamFailed = false;
+  bool _stoppingStream = false;
 
   /// Live mono samples (−1…1, 48 kHz) while capturing; [livePcm] only.
   /// Display use: nothing here is measured or kept beyond the capture.
@@ -73,6 +74,7 @@ class PluginAudioLabBackend
   AudioPlayer? _player;
   Directory? _directory;
   bool _capturing = false;
+  bool _hasCompletedCapture = false;
   Future<void>? _initialized;
   @override
   Stream<AudioLabInterruption> get interruptions => _events.stream;
@@ -152,6 +154,7 @@ class PluginAudioLabBackend
 
   @override
   Future<void> startCapture() async {
+    _hasCompletedCapture = false;
     await _initialize();
     _capturing = true;
     final config = RecordConfig(
@@ -164,8 +167,9 @@ class PluginAudioLabBackend
     );
     if (_streamCapture) {
       await _stopLevels();
-      _pcm.clear();
-      _carry = null;
+      _pcm.reset();
+      _streamFailed = false;
+      _stoppingStream = false;
       final stream = await _recorder!.startStream(
         RecordConfig(
           encoder: AudioEncoder.pcm16bits,
@@ -176,7 +180,13 @@ class PluginAudioLabBackend
           noiseSuppress: voiceProcessing,
         ),
       );
-      _pcmSubscription = stream.listen(_onPcm, onError: (Object _) {});
+      _pcmSubscription = stream.listen(
+        _onPcm,
+        onError: (Object _) => _markStreamFailed(),
+        onDone: () {
+          if (!_stoppingStream && _capturing) _markStreamFailed();
+        },
+      );
       return;
     }
     await _recorder!.start(config, path: _file('recording').path);
@@ -191,25 +201,27 @@ class PluginAudioLabBackend
         }, onError: (Object _) {});
   }
 
-  /// Little-endian 16-bit mono; a byte split across chunks is carried over.
-  /// Bounded by the WAV read budget: later audio is dropped, not grown.
+  void _markStreamFailed() {
+    if (_streamFailed || !_capturing) return;
+    _streamFailed = true;
+    _pcm.invalidate();
+    if (!_events.isClosed) _events.add(AudioLabInterruption.captureFailed);
+  }
+
+  /// Little-endian 16-bit mono; split samples are carried over.
   void _onPcm(Uint8List chunk) {
-    var bytes = chunk;
-    if (_carry != null) {
-      bytes = Uint8List(chunk.length + 1)
-        ..[0] = _carry!
-        ..setRange(1, chunk.length + 1, chunk);
-      _carry = null;
+    if (_streamFailed || !_capturing) return;
+    final Uint8List bytes;
+    try {
+      bytes = _pcm.append(chunk);
+    } on FormatException {
+      _markStreamFailed();
+      return;
     }
-    final even = bytes.length & ~1;
-    if (even < bytes.length) _carry = bytes[even];
-    if (even == 0) return;
-    if (_pcm.length + even <= _maxPcmBytes) {
-      _pcm.add(Uint8List.sublistView(bytes, 0, even));
-    }
-    final view = ByteData.sublistView(bytes, 0, even);
+    if (bytes.isEmpty) return;
+    final view = ByteData.sublistView(bytes);
     final samples = List<double>.generate(
-      even ~/ 2,
+      bytes.length ~/ 2,
       (i) => view.getInt16(i * 2, Endian.little) / 32768,
     );
     var sum = 0.0;
@@ -229,7 +241,7 @@ class PluginAudioLabBackend
   static const _maxPcmBytes = 4224044 - 44;
 
   Future<void> _writePcmWav() async {
-    final data = _pcm.takeBytes();
+    final data = _pcm.finish();
     final header = ByteData(44)
       ..setUint32(0, 0x52494646) // RIFF
       ..setUint32(4, 36 + data.length, Endian.little)
@@ -258,8 +270,10 @@ class PluginAudioLabBackend
 
   @override
   Future<CapturedAudio> stopCapture() async {
+    _hasCompletedCapture = false;
     await _stopLevels();
     if (_streamCapture) {
+      _stoppingStream = true;
       await _recorder!.stop();
       await _pcmSubscription?.cancel();
       _pcmSubscription = null;
@@ -273,15 +287,19 @@ class PluginAudioLabBackend
       }
     }
     final wav = await _readOwnedRecording();
-    return CapturedAudio(
+    final captured = CapturedAudio(
       sampleRateHz: wav.sampleRateHz,
       sampleCount: wav.samples.length,
     );
+    _hasCompletedCapture = true;
+    return captured;
   }
 
   @override
   Future<CapturedAudioSamples> readRecording() async {
-    if ((_web ? _webRecording == null : _directory == null) || _capturing) {
+    if (!_hasCompletedCapture ||
+        (_web ? _webRecording == null : _directory == null) ||
+        _capturing) {
       throw StateError('No completed local recording');
     }
     final wav = await _readOwnedRecording();
@@ -303,10 +321,12 @@ class PluginAudioLabBackend
 
   @override
   Future<void> discardCapture() async {
+    _hasCompletedCapture = false;
     await _stopLevels();
+    _stoppingStream = true;
     await _pcmSubscription?.cancel();
     _pcmSubscription = null;
-    _pcm.clear();
+    _pcm.reset();
     if (_capturing) {
       await _recorder!.cancel();
       _capturing = false;
@@ -339,6 +359,9 @@ class PluginAudioLabBackend
 
   @override
   Future<PlaybackHandle> playRecording() async {
+    if (!_hasCompletedCapture || _capturing) {
+      throw StateError('No completed local recording');
+    }
     await _initialize();
     if (_web) {
       final bytes = _webRecording;

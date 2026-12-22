@@ -48,14 +48,15 @@ void main() {
     // ENVATO-ADAPT-01: "pick up where you left" lives on Today only.
     expect(find.byKey(const Key('lib_continue')), findsNothing);
     expect(find.text('KALDIĞIN YER'), findsNothing);
+    // No review is due on a fresh install: no review tile.
+    expect(store.dueReview, isEmpty);
+    expect(find.byKey(const Key('lib_review')), findsNothing);
+    await tapKey(tester, 'cat_ear');
     // Paths stay reachable by their keys (tour, tests, navigation).
     for (final kind in TrainerKind.values) {
       expect(find.byKey(Key('skill_${kind.id}')), findsOneWidget);
     }
     expect(find.textContaining('Sıradaki:'), findsOneWidget);
-    // No review is due on a fresh install: no review tile.
-    expect(store.dueReview, isEmpty);
-    expect(find.byKey(const Key('lib_review')), findsNothing);
   });
 
   testWidgets('due review cards show as a tile that opens the review', (

@@ -12,6 +12,7 @@ TrainerPitchSingSession createMobileTrainerPitchSingSession(
   // Live PCM only feeds the display-only pitch hint; the owned WAV and its
   // analysis are unchanged.
   capture: PluginAudioLabBackend(livePcm: true),
-  referencePlayer: JustAudioClipPlayer(),
+  // A stopped or paused reference must not open the answer microphone.
+  referencePlayer: JustAudioClipPlayer(requireNaturalCompletion: true),
   worker: platformRecordingPitchWorker(),
 );

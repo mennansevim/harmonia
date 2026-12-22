@@ -20,6 +20,7 @@ class _Ear implements ClapListener {
   final MeasurementSource source = MeasurementSource.microphone;
   void Function(int ms)? _onClap;
   bool stopped = false;
+  bool failStop = false;
   void clap(int ms) => _onClap?.call(ms);
   @override
   Future<bool> requestPermission() async => true;
@@ -30,16 +31,26 @@ class _Ear implements ClapListener {
   }
 
   @override
-  Future<void> stop() async => stopped = true;
+  Future<void> stop() async {
+    if (failStop) throw StateError('Microphone stop failed');
+    stopped = true;
+  }
+
   @override
   Future<void> close() async {}
 }
 
 class _Player implements ReferenceClipPlayer {
   final played = <List<int>>[];
+  int? failOn;
   @override
   Future<PlaybackHandle> playWav(List<int> wavBytes) async {
     played.add(wavBytes);
+    if (played.length == failOn) {
+      final end = Future<void>.error(StateError('Playback cut'));
+      end.ignore();
+      return PlaybackHandle(end);
+    }
     return PlaybackHandle(Future.value());
   }
 
@@ -54,6 +65,28 @@ class _DelayedPermissionEar extends _Ear {
 
   @override
   Future<bool> requestPermission() => permission.future;
+}
+
+class _DelayedStartEar extends _Ear {
+  final opening = Completer<void>();
+  bool openingStarted = false;
+
+  @override
+  Future<void> start(void Function(int ms) onClap) async {
+    openingStarted = true;
+    await opening.future;
+    await super.start(onClap);
+  }
+}
+
+class _InterruptibleEar extends _Ear implements ClapInterruptionSource {
+  final events = StreamController<AudioLabInterruption>.broadcast(sync: true);
+
+  @override
+  Stream<AudioLabInterruption> get interruptions => events.stream;
+
+  @override
+  Future<void> close() => events.close();
 }
 
 void main() {
@@ -401,6 +434,245 @@ void main() {
     expect(find.byKey(const Key('clap_count_pips')), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
+
+  for (final failedClip in [1, 2, 3]) {
+    testWidgets('cut clip $failedClip never opens the clap microphone', (
+      tester,
+    ) async {
+      final store = memoryStore({'onboardingDone': true, 'setupDone': true});
+      await store.load();
+      await tester.pumpWidget(app(store));
+      await settle(tester);
+      final player = _Player()..failOn = failedClip;
+      final ear = _Ear();
+      Navigator.of(tester.element(find.byType(HomeShell))).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ClapRhythmScreen(player: player, listener: ear),
+        ),
+      );
+      await settle(tester);
+      await tester.tap(find.byKey(const Key('clap_start')));
+      await tester.pump();
+      await tester.pump();
+      final rhythm = clapRhythmsEasyToHard.first;
+      await tester.pump(
+        Duration(milliseconds: clapLeadInMs + rhythm.onsetsMs.last + 600),
+      );
+      await tester.pump();
+      for (var beat = 0; beat < 4; beat++) {
+        await tester.pump(Duration(milliseconds: (60000 / rhythm.bpm).round()));
+      }
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(ear._onClap, isNull);
+      expect(player.played, hasLength(failedClip));
+      expect(find.byKey(const Key('clap_start')), findsOneWidget);
+      expect(find.byKey(const Key('your_turn')), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('background during native mic start stops late capture', (
+    tester,
+  ) async {
+    final store = memoryStore({'onboardingDone': true, 'setupDone': true});
+    await store.load();
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+    final player = _Player();
+    final ear = _DelayedStartEar();
+    var rounds = 0;
+    Navigator.of(tester.element(find.byType(HomeShell))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ClapRhythmScreen(
+          player: player,
+          listener: ear,
+          onRoundFinished: () => rounds++,
+        ),
+      ),
+    );
+    await settle(tester);
+    final rhythm = clapRhythmsEasyToHard.first;
+    await tester.tap(find.byKey(const Key('clap_start')));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(
+      Duration(milliseconds: clapLeadInMs + rhythm.onsetsMs.last + 600),
+    );
+    await tester.pump(Duration(milliseconds: (4 * 60000 / rhythm.bpm).round()));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    expect(ear.openingStarted, isTrue);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('clap_start')));
+    await tester.pump();
+    expect(player.played, hasLength(3));
+    ear.opening.complete();
+    await tester.pump();
+    expect(ear.stopped, isTrue);
+    expect(find.byKey(const Key('your_turn')), findsNothing);
+    expect(rounds, 0);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  for (final event in [null, ...AudioLabInterruption.values]) {
+    testWidgets(
+      'interruption $event drops an active clap round without history',
+      (tester) async {
+        final store = memoryStore({'onboardingDone': true, 'setupDone': true});
+        await store.load();
+        await tester.pumpWidget(app(store));
+        await settle(tester);
+        final player = _Player();
+        final ear = _InterruptibleEar();
+        var rounds = 0;
+        Navigator.of(tester.element(find.byType(HomeShell))).push(
+          MaterialPageRoute<void>(
+            builder: (_) => ClapRhythmScreen(
+              player: player,
+              listener: ear,
+              onRoundFinished: () => rounds++,
+            ),
+          ),
+        );
+        await settle(tester);
+        final rhythm = clapRhythmsEasyToHard.first;
+        await tester.tap(find.byKey(const Key('clap_start')));
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(
+          Duration(milliseconds: clapLeadInMs + rhythm.onsetsMs.last + 600),
+        );
+        await tester.pump(
+          Duration(milliseconds: (4 * 60000 / rhythm.bpm).round()),
+        );
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump();
+        expect(find.byKey(const Key('your_turn')), findsOneWidget);
+        ear.clap(1000);
+        if (event == null) {
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.inactive,
+          );
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          );
+        } else {
+          ear.events.add(event);
+        }
+        await tester.pump();
+        for (final onset in rhythm.onsetsMs) {
+          ear.clap(2000 + onset);
+        }
+        await tester.pump(const Duration(seconds: 4));
+        expect(ear.stopped, isTrue);
+        expect(rounds, 0);
+        expect(player.played, hasLength(3));
+        expect(find.byKey(const Key('clap_start')), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+  }
+
+  testWidgets(
+    'route event during clap reference prevents a late microphone start',
+    (tester) async {
+      final store = memoryStore({'onboardingDone': true, 'setupDone': true});
+      await store.load();
+      await tester.pumpWidget(app(store));
+      await settle(tester);
+      final player = _Player();
+      final ear = _InterruptibleEar();
+      Navigator.of(tester.element(find.byType(HomeShell))).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ClapRhythmScreen(player: player, listener: ear),
+        ),
+      );
+      await settle(tester);
+      await tester.tap(find.byKey(const Key('clap_start')));
+      await tester.pump();
+      await tester.pump();
+      expect(player.played, hasLength(1));
+      ear.events.add(AudioLabInterruption.routeChanged);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 20));
+      expect(ear._onClap, isNull);
+      expect(player.played, hasLength(1));
+      expect(find.byKey(const Key('clap_start')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  for (final interrupted in [false, true]) {
+    testWidgets(
+      'failed microphone stop blocks a new turn (interrupted: $interrupted)',
+      (tester) async {
+        final store = memoryStore({'onboardingDone': true, 'setupDone': true});
+        await store.load();
+        await tester.pumpWidget(app(store));
+        await settle(tester);
+        final player = _Player();
+        final ear = _Ear();
+        var rounds = 0;
+        Navigator.of(tester.element(find.byType(HomeShell))).push(
+          MaterialPageRoute<void>(
+            builder: (_) => ClapRhythmScreen(
+              player: player,
+              listener: ear,
+              onRoundFinished: () => rounds++,
+            ),
+          ),
+        );
+        await settle(tester);
+        final rhythm = clapRhythmsEasyToHard.first;
+        await tester.tap(find.byKey(const Key('clap_start')));
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(
+          Duration(milliseconds: clapLeadInMs + rhythm.onsetsMs.last + 600),
+        );
+        await tester.pump(
+          Duration(milliseconds: (4 * 60000 / rhythm.bpm).round()),
+        );
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump();
+        expect(find.byKey(const Key('your_turn')), findsOneWidget);
+        ear.failStop = true;
+        ear.clap(1000);
+        if (interrupted) {
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.inactive,
+          );
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          );
+        } else {
+          await tester.tap(find.byKey(const Key('clap_done')));
+        }
+        await tester.pump();
+        expect(
+          find.textContaining('Ses kaynakları kapatılamadı'),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('your_turn')), findsNothing);
+        expect(rounds, 0);
+        await tester.tap(find.byKey(const Key('clap_start')));
+        await tester.pump();
+        expect(player.played, hasLength(3));
+        ear.failStop = false;
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump();
+        expect(ear.stopped, isTrue);
+      },
+    );
+  }
 
   testWidgets('a slow but exact echo passes and says it was slow', (
     tester,

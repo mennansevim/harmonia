@@ -25,6 +25,7 @@ Future<TrainerStore> _toName(WidgetTester tester, {bool sounds = true}) async {
   await tester.pumpWidget(app(store));
   await settle(tester);
   await tapKey(tester, 'get_started');
+  await tapKey(tester, 'ob_continue'); // The first listen can wait.
   return store;
 }
 
@@ -87,7 +88,7 @@ void main() {
     expect(cues, contains('advance'));
     expect(find.text('Sana nasıl seslenelim?'), findsOneWidget);
     // The guide's line arrives after its typing beat, without a sound.
-    expect(find.text('Merhaba! Ben ses rehberin. Önce tanışalım.'), findsOne);
+    expect(find.text('Şimdi tanışalım.'), findsOne);
     expect(cues, isNot(contains('chatter')));
     expect(find.text('Şimdilik atla'), findsOneWidget);
 
@@ -203,7 +204,10 @@ void main() {
     await tester.tap(find.byKey(const Key('get_started')));
     await tester.pump();
     await tester.pump();
-    expect(find.text('Merhaba! Ben ses rehberin. Önce tanışalım.'), findsOne);
+    expect(
+      find.text('Merhaba! Ben ses rehberin. Sorulardan önce bir ses dinle.'),
+      findsOne,
+    );
   });
 
   testWidgets('no interface cue sounds over a playing reference', (

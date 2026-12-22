@@ -27,6 +27,11 @@ abstract interface class ListenChoiceRound {
   int correctOf(int item);
   List<int> wavOf(int item);
 
+  /// The item as it would sound if [option] were its answer, as close to
+  /// the item as possible (same start, key or tempo). The right option
+  /// gives [wavOf]. For comparing after a wrong answer; never scored.
+  List<int> wavAs(int item, int option);
+
   /// The item's tones in Hz, in order (drawn as its shape after answering).
   List<double> notesOf(int item);
 
@@ -66,6 +71,9 @@ class MeterListenChoiceRound implements ListenChoiceRound {
   List<int> wavOf(int item) =>
       reference(round.items[item].$1, round.items[item].$2);
   @override
+  List<int> wavAs(int item, int option) =>
+      reference(SimpleMeter.values[option], round.items[item].$2);
+  @override
   ExerciseResult toResult(
     List<int?> answers,
     List<int> plays, {
@@ -99,6 +107,17 @@ class PitchPairRound implements ListenChoiceRound {
   List<int> wavOf(int item) {
     final i = round.items[item];
     return renderTonePair(i.firstHz, i.secondHz).encode();
+  }
+
+  @override
+  List<int> wavAs(int item, int option) {
+    if (option == correctOf(item)) return wavOf(item);
+    // The other direction by the same distance, from the same first tone.
+    final i = round.items[item];
+    return renderTonePair(
+      i.firstHz,
+      i.firstHz * i.firstHz / i.secondHz,
+    ).encode();
   }
 
   @override
@@ -150,9 +169,16 @@ class ContourChoiceRound implements ListenChoiceRound {
   List<double> notesOf(int item) => round.items[item].hz;
 
   @override
-  List<int> wavOf(int item) => renderToneSequence([
-    for (final hz in round.items[item].hz) (hz, 0.45),
-  ], gapsAfter: List.filled(round.items[item].hz.length, 0.12)).encode();
+  List<int> wavOf(int item) => _render(round.items[item].hz);
+
+  @override
+  List<int> wavAs(int item, int option) => _render(
+    contourAs(round.level, round.items[item], round.level.shapes[option]),
+  );
+
+  static List<int> _render(List<double> hz) => renderToneSequence([
+    for (final f in hz) (f, 0.45),
+  ], gapsAfter: List.filled(hz.length, 0.12)).encode();
 
   @override
   ExerciseResult toResult(
@@ -189,15 +215,15 @@ class StepSizeChoiceRound implements ListenChoiceRound {
   ];
 
   @override
-  List<int> wavOf(int item) => round.level.tonicContext
-      ? renderTonicThenPair(
-          round.items[item].firstHz,
-          round.items[item].secondHz,
-        )
-      : renderTonePair(
-          round.items[item].firstHz,
-          round.items[item].secondHz,
-        ).encode();
+  List<int> wavOf(int item) => wavAs(item, correctOf(item));
+
+  @override
+  List<int> wavAs(int item, int option) {
+    final (a, b) = stepSizeAs(round.items[item], round.level.steps[option]);
+    return round.level.tonicContext
+        ? renderTonicThenPair(a, b)
+        : renderTonePair(a, b).encode();
+  }
 
   @override
   ExerciseResult toResult(
@@ -262,6 +288,10 @@ class ScaleDegreeChoiceRound implements ListenChoiceRound {
   List<int> wavOf(int item) => renderDegreeItem(round.items[item]);
 
   @override
+  List<int> wavAs(int item, int option) =>
+      _degreeAs(round.items[item], round.level.degrees[option]);
+
+  @override
   ExerciseResult toResult(
     List<int?> answers,
     List<int> plays, {
@@ -291,6 +321,15 @@ List<int> renderDegreeItem(ScaleDegreeItem item) {
   ).encode();
 }
 
+/// [item]'s key and context, then [degree] as the target.
+List<int> _degreeAs(ScaleDegreeItem item, int degree) => renderDegreeItem(
+  ScaleDegreeItem(
+    tonicHz: item.tonicHz,
+    degree: degree,
+    contextEnd: item.contextEnd,
+  ),
+);
+
 /// Seviye 9+ scales: options are [ScaleChoiceLevel.scales] in order.
 class ScaleChoiceChoiceRound implements ListenChoiceRound {
   ScaleChoiceChoiceRound(ScaleChoiceLevel level, Random rng)
@@ -313,6 +352,10 @@ class ScaleChoiceChoiceRound implements ListenChoiceRound {
   List<int> wavOf(int item) => renderScale(round.items[item].hz);
 
   @override
+  List<int> wavAs(int item, int option) =>
+      _scaleAs(round.items[item], round.level.scales[option]);
+
+  @override
   ExerciseResult toResult(
     List<int?> answers,
     List<int> plays, {
@@ -333,6 +376,10 @@ class ScaleChoiceChoiceRound implements ListenChoiceRound {
 List<int> renderScale(List<double> hz) => renderToneSequence([
   for (final f in hz) (f, 0.3),
 ], gapsAfter: List.filled(hz.length, 0.04)).encode();
+
+/// [scale] from [item]'s first note.
+List<int> _scaleAs(ScaleChoiceItem item, ScaleKind scale) =>
+    renderScale(ScaleChoiceItem(rootHz: item.rootHz, scale: scale).hz);
 
 /// Seviye 17 mixed round: each item is an interval, degree or scale
 /// question; [correctOf] is the index within that item's own kind's
@@ -375,6 +422,21 @@ class MixedChoiceRound implements ListenChoiceRound {
   }
 
   @override
+  List<int> wavAs(int item, int option) {
+    final i = round.items[item];
+    final level = round.level;
+    switch (i.kind) {
+      case MixedKind.interval:
+        final (a, b) = stepSizeAs(i.interval!, level.intervals.steps[option]);
+        return renderTonePair(a, b).encode();
+      case MixedKind.degree:
+        return _degreeAs(i.degree!, level.degrees.degrees[option]);
+      case MixedKind.scale:
+        return _scaleAs(i.scale!, level.scales.scales[option]);
+    }
+  }
+
+  @override
   ExerciseResult toResult(
     List<int?> answers,
     List<int> plays, {
@@ -388,6 +450,9 @@ class MixedChoiceRound implements ListenChoiceRound {
     timedOut: timedOut,
   ).toResult(sessionId: sessionId, createdAt: createdAt);
 }
+
+/// After a wrong answer: the learner's own answer or the right one.
+enum CompareSide { chosen, correct }
 
 enum ListenChoicePhase { idle, playing, answering, feedback, finished, closed }
 
@@ -463,8 +528,7 @@ class ListenChoiceController extends ChangeNotifier {
       return;
     }
     ++_epoch;
-    ++_extraEpoch;
-    extraPlaying = false;
+    _cutExtra();
     timedOut[item] = true;
     answerMs[item] = round.answerTime!.inMilliseconds;
     deadline = null;
@@ -534,6 +598,7 @@ class ListenChoiceController extends ChangeNotifier {
   void restart() {
     if (phase != ListenChoicePhase.finished) return;
     ++_epoch;
+    stopCompare();
     _start();
     _set(ListenChoicePhase.idle);
   }
@@ -580,6 +645,64 @@ class ListenChoiceController extends ChangeNotifier {
   Future<void> replayAfterAnswer() =>
       phase == ListenChoicePhase.feedback ? _extra(round.wavOf(index)) : _done;
 
+  /// The side of the wrong-answer comparison sounding now.
+  CompareSide? comparing;
+
+  /// A wrong pick can be compared with the right answer; a right one or a
+  /// timeout has nothing to compare.
+  bool get canCompare =>
+      phase == ListenChoicePhase.feedback &&
+      answers[index] != null &&
+      !lastCorrect;
+
+  /// Plays the item as the learner answered it, or as it was. Not counted
+  /// and never in the result. Tapping while a sound plays switches to the
+  /// new one (the player cuts the old clip).
+  Future<void> compare(CompareSide side) {
+    if (!canCompare || !_audioActive) return _done;
+    _cutExtra();
+    final option = side == CompareSide.chosen
+        ? answers[index]!
+        : round.correctOf(index);
+    return _extra(round.wavAs(index, option), side: side);
+  }
+
+  /// The items the finished round got wrong (a timeout too), in order.
+  List<int> get missedItems => phase == ListenChoicePhase.finished
+      ? [
+          for (var i = 0; i < answers.length; i++)
+            if (answers[i] != round.correctOf(i)) i,
+        ]
+      : const [];
+
+  /// Plays a missed item on the result: as it was, or as the learner
+  /// answered it (a timeout has no answer to play). Changes neither the
+  /// result nor the listen counts.
+  Future<void> compareMiss(int item, CompareSide side) {
+    if (!missedItems.contains(item) || !_audioActive) return _done;
+    final option = side == CompareSide.chosen
+        ? answers[item]
+        : round.correctOf(item);
+    if (option == null) return _done;
+    _cutExtra();
+    return _extra(round.wavAs(item, option), side: side);
+  }
+
+  /// Ends a comparison still sounding (the learner moved on from it).
+  void stopCompare() {
+    if (comparing == null) return;
+    _cutExtra();
+    player.stop().ignore();
+    if (!_closed) notifyListeners();
+  }
+
+  /// Drops the running extra sound's claim; its late end changes nothing.
+  void _cutExtra() {
+    ++_extraEpoch;
+    extraPlaying = false;
+    comparing = null;
+  }
+
   /// Plays an unscored example before answering (the "listen first"
   /// panel). Not counted and never in the result.
   Future<void> playExample(List<int> wav) =>
@@ -589,10 +712,11 @@ class ListenChoiceController extends ChangeNotifier {
 
   static final Future<void> _done = Future<void>.value();
 
-  Future<void> _extra(List<int> wav) async {
+  Future<void> _extra(List<int> wav, {CompareSide? side}) async {
     if (!_audioActive || extraPlaying || _closed) return;
     final extra = ++_extraEpoch;
     extraPlaying = true;
+    comparing = side;
     lastSoundLength = _lengthOf(wav);
     notifyListeners();
     try {
@@ -603,6 +727,7 @@ class ListenChoiceController extends ChangeNotifier {
     }
     if (_closed || extra != _extraEpoch) return;
     extraPlaying = false;
+    comparing = null;
     notifyListeners();
   }
 
@@ -612,8 +737,7 @@ class ListenChoiceController extends ChangeNotifier {
     if (_closed || _audioActive == active) return;
     _audioActive = active;
     if (!active) {
-      ++_extraEpoch;
-      extraPlaying = false;
+      _cutExtra();
       if (phase == ListenChoicePhase.playing) {
         ++_epoch;
         playbackFailed = true;
@@ -643,6 +767,12 @@ class ListenChoiceController extends ChangeNotifier {
   Future<void> next({bool autoPlay = false}) async {
     if (phase != ListenChoicePhase.feedback) return;
     _stopTimer();
+    // A comparison left behind must not sound over the next item or the
+    // result, nor keep its listen button closed.
+    if (comparing != null) {
+      _cutExtra();
+      player.stop().ignore();
+    }
     if (index < round.length - 1) {
       index++;
       _heard = false;
@@ -717,8 +847,7 @@ class ListenChoiceController extends ChangeNotifier {
     if (_closed) return;
     _stopTimer();
     ++_epoch;
-    ++_extraEpoch;
-    extraPlaying = false;
+    _cutExtra();
     phase = ListenChoicePhase.closed;
     try {
       if (ownsPlayer) {

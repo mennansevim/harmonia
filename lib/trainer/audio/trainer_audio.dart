@@ -47,7 +47,14 @@ class TrainerAudio {
 
   /// [onPresented] is for an explicit lesson demo. It observes successful
   /// player completion, not hearing, volume, or physical output.
-  Future<void> play(SoundSpec spec, {VoidCallback? onPresented}) async {
+  ///
+  /// [evenLevels] evens out the loudness of the recorded notes; for melodies
+  /// where one loud or quiet note would be a false clue.
+  Future<void> play(
+    SoundSpec spec, {
+    VoidCallback? onPresented,
+    bool evenLevels = false,
+  }) async {
     final epoch = ++_epoch;
     _timer?.cancel();
     playLength = Duration(milliseconds: (spec.durationSeconds * 1000).round());
@@ -60,7 +67,7 @@ class TrainerAudio {
     );
     if (_silent) return;
     try {
-      final wav = (await render(spec)).encode();
+      final wav = (await render(spec, evenLevels: evenLevels)).encode();
       // A newer sound or a stop arrived while the recording loaded.
       if (epoch != _epoch) return;
       final player = _player ??= JustAudioClipPlayer(fadeOnInterrupt: true);
@@ -92,9 +99,9 @@ class TrainerAudio {
   /// sounds come from the cleared piano recordings; chords, harmonic
   /// intervals and notes the recordings cannot reach stay on the synth as
   /// a whole, so one sound never mixes the two.
-  Future<Pcm16Wav> render(SoundSpec spec) async {
+  Future<Pcm16Wav> render(SoundSpec spec, {bool evenLevels = false}) async {
     if (timbre == Timbre.piano) {
-      final recorded = await _piano.render(spec);
+      final recorded = await _piano.render(spec, evenLevels: evenLevels);
       if (recorded != null) return recorded;
     }
     return synth.render(spec, timbre);

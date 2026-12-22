@@ -67,11 +67,19 @@ void main() {
     final lesson = store.nextNode(TrainerKind.pitch)!;
     expect(lesson.kind, NodeKind.intro);
     // The lesson is named by its path and title, not just "Ders".
-    expect(
-      find.text('${TrainerKind.pitch.shortTitle}: ${lesson.title}'),
-      findsOneWidget,
-    );
-    expect(find.text('Ses aralığı testi'), findsOneWidget);
+    final deck = find.byKey(const Key('daily_plan'));
+    final order = find.byKey(const Key('today_order'));
+    final name = '${TrainerKind.pitch.shortTitle}: ${lesson.title}';
+    for (final place in [deck, order]) {
+      expect(
+        find.descendant(of: place, matching: find.text(name)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: place, matching: find.text('Ses aralığı testi')),
+        findsOneWidget,
+      );
+    }
     // The open step is the deck's front card, with the start button.
     expect(
       find.descendant(

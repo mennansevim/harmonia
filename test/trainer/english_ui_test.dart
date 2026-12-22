@@ -94,6 +94,11 @@ void main() {
 
     expectEnglish(visibleWording(tester), 'welcome');
     await tapKey(tester, 'get_started');
+    expectEnglish(visibleWording(tester), 'listen');
+    await tapKey(tester, 'ob_listen_play', settleMs: 2200);
+    await tapKey(tester, 'ob_listen_lower');
+    expectEnglish(visibleWording(tester), 'listen answered');
+    await tapKey(tester, 'ob_continue');
     expectEnglish(visibleWording(tester), 'name');
     await tapKey(tester, 'ob_continue');
     expectEnglish(visibleWording(tester), 'goal');

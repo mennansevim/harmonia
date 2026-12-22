@@ -29,6 +29,9 @@ class GuidedStep {
   final bool skipIfPain;
 }
 
+/// Where a block sits in the exercises tab, and its page's heading.
+enum BlockArea { prepare, voice, diction, part, rhythm }
+
 class GuidedBlock {
   const GuidedBlock({
     required this.id,
@@ -38,8 +41,10 @@ class GuidedBlock {
     required this.introEn,
     required this.steps,
     this.selfCheck = false,
+    this.area = BlockArea.prepare,
   });
   final String id;
+  final BlockArea area;
   final String titleTr, titleEn;
 
   /// What the block needs and is for, shown before the first step.

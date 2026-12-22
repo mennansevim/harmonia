@@ -65,8 +65,8 @@ extension PracticeGoalInfo on PracticeGoal {
       'Breath guide for now; text content is in preparation',
     ),
     PracticeGoal.exam => tr(
-      'Aralık dersiyle başla; porte ve dikte hazırlanıyor',
-      'Start with intervals; staff and dictation are in preparation',
+      'Aralık dersiyle başla; porte okuma hazırlanıyor',
+      'Start with intervals; staff reading is in preparation',
     ),
   };
 
@@ -117,12 +117,11 @@ extension PracticeGoalInfo on PracticeGoal {
           'guide only.',
     ),
     PracticeGoal.exam => tr(
-      'Porte okuma, deşifre ve dikte içerikleri henüz hazır değil. '
-          'Makam melodileri, solfej ve dikte henüz hazır değil; 2/3/4 sesli '
-          'tekrar kayıt bekliyor.',
-      'Staff reading, sight-reading and dictation content is not ready yet. '
-          'Makam melodies, solfège and dictation are not ready; 2/3/4-voice '
-          'repetition is waiting for recordings.',
+      // Dictation is not listed: the programme has it from Seviye 6 on.
+      'Porte okuma, deşifre, solfej ve makam melodileri henüz hazır değil; '
+          '2/3/4 sesli tekrar kayıt bekliyor.',
+      'Staff reading, sight-reading, solfège and makam melodies are not '
+          'ready yet; 2/3/4-voice repetition is waiting for recordings.',
     ),
     PracticeGoal.voice => tr(
       'Rotadaki ses ısınması taslak: eğitimci onayı bekliyor. İsteğe '

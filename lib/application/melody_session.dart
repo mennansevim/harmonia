@@ -187,7 +187,9 @@ class MelodySessionController extends ChangeNotifier {
   }
 
   Future<void> cancel() async {
-    if (_closed) return;
+    if (_closed || outcome?.retryReason == SessionRetryReason.cleanupFailed) {
+      return;
+    }
     ++_epoch;
     outcome = null;
     await _session.cancel();

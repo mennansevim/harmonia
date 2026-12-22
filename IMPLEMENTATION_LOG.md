@@ -1,5 +1,331 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-22 — KULLANIM-01: ilk açılış, Bugün, tur sonucu, koro uyarısı
+
+- Kullanıcı kararı: puan merdiveni Bugün'den çıksın, "Taslak" uyarıları
+  toplansın, ilk açılışta önce ses olsun. Renk, yazı, deste ve kuş aynı.
+- İlk açılış: `Ob.listen` adımı isimden önce. İki nota yalnız dokununca
+  çalar, cevaplar dinleyince açılır, atlanabilir; XP, seri ve kayıt yazmaz.
+- Bugün: "Bugünün sırası" listesi ve üç kutu (`today_tile.dart`). XP
+  merdiveni Gelişim'in seviye kartında, "Hazırlanıyor" notu Profil'de.
+  Günlük XP hedefi seri ekranında ve oturum sonunda duruyor.
+- Yarın: `TrainerStore.tomorrowCursor` programı yarının tarihiyle okur;
+  kart, Yarın sekmesi ve 7 günlük plan aynı dersi söyler.
+- Tur sonucu (`listen_result.dart`): büyük puan, soru başına işaret, "1. gün
+  tamam", kaçan sorularda iki sesi dinleme (`compareMiss`; sayılmaz).
+  Gün kartı yalnız kaydedilen temiz program turunda çıkar; seviye
+  kontrolünde ve meydan okumada çıkmaz. Sıralama kartı tek satıra iner,
+  kayıt aynı. Düğmeler hep ekranda.
+- Koro Egzersiz: satırlardaki TASLAK etiketi yerine üstte tek uyarı;
+  DENEYSEL etiketleri ve sağlık notu duruyor. Mavi kutulardaki yazı rengi
+  zemine göre seçiliyor (`TC.contrastOn`).
+- Söyle adımının başlığı, sınav hedefinin hazır olmayanlar cümlesi ve
+  serbest aralık çalışmasının tam adları düzeltildi.
+- "(ince)/(kalın)" 1. seviyenin ilk örneğinde duruyor: onaylı ses planı böyle.
+- Açık: ritim ve dikte sonuçları, Program ve Gelişim düzeni, soru
+  ekranları. Gerçek telefonda denenmedi, eğitimci görmedi.
+- Serbest aralık sorusunun cevap düğmelerinde P4/P5 kısaltmaları duruyor;
+  soru ekranı işine kaldı.
+- Doğrulama: biçim ve statik analiz temiz. Tam paket üç grupta 3227 geçti,
+  10 atlandı, 2 zaman aşımı (`range_ladder`, `range_result_share`; yük
+  altında, tek başına 27/27 geçti). Paketten sonraki son iki düzeltme
+  (dikte ekranlarına taslak notu, büyük yazıda alt alta dinleme düğmeleri)
+  ilgili 292 testle denendi. `integration_test/app_journeys_test.dart`
+  güncellendi, yalnız analiz edildi, çalıştırılmadı. Test çiziminde açık ve
+  koyu tema, 320 px ve 1,6× yazı ile koro ekranları görüldü.
+
+## 2026-12-22 — KORO-YIL-01 adım 3: "Bu hafta" kartı (ilk sürüm)
+
+- `lib/choir/domain/year_program.dart` ve üretilen `year_program_data.dart`
+  (52 hafta, TR/EN; kaynak `app_data.py`). Ekranı olmayan işler ve 10/8
+  karta girmez.
+- `ChoirWeekCard`: hafta seçimi `TrainerStore.answers['choirWeek']` içinde,
+  koro başına; her pazartesi ilerler, 52. haftadan sonra yeniden sorulur.
+  Ölçüm, puan ve "yapıldı" işareti yok. Ses dinlenmesi haftalarında (40, 41)
+  ve boş haftada (47) söyleme işi yok.
+- `ChoirExercisesTab`: satırlar tek çözücüden (`rowOf`) geliyor; kart ve
+  gruplar aynı ekranları açıyor. Eser işleri Ödevler sayfasını açar.
+- Doğrulama: koro ve öğretmen panosu testleri 251 geçti, 5 atlandı; koro
+  analizi ve biçimi temiz. Tam paket çalıştırılmadı. Test çiziminde
+  (gerçek yazı tipleri) seçimsiz, 9. ve 41. hafta ile seçim sayfası görüldü.
+  Cihaz denemesi ve eğitimci onayı yok. İngilizce metinler gözden geçirilmedi.
+
+## 2026-12-22 — KORO-YIL-01 adım 2: üç egzersiz koro sekmesine bağlandı
+
+- `ChoirExercisesTab`: Tek ses eşleme (`SingNoteStationScreen`, deneysel ve
+  puansız), Yanlış notayı bul (ortak katalogdan), Senkop
+  (`RhythmImitationScreen`, yalnız `concept-syncopation`).
+- `SingNoteStationScreen.category` eklendi; varsayılan "Deneme sınavı" kaldı.
+- Rehberli blokların giriş ve adım sayfası panoda (web) gözle görüldü;
+  yalnız bir blok açıldı. Koro sekmesinin kendisine ekranda bakılmadı.
+- Doğrulama: koro, öğretmen panosu, sınav ve söyleme testleri geçti; analiz
+  ve biçim temiz. Tam paket adım 2'den sonra yinelenmedi. Cihaz denemesi yok.
+
+## 2026-12-22 — KARSILASTIR-01: yanlış cevapta iki sesi dinleme
+
+- Programın bütün dinle-seç soruları (yön, ezgi şekli, aralık, derece,
+  dizi, ölçü, karma tur) ile ezgi ve ritim diktesinde yanlış cevaptan sonra
+  "Senin seçtiğin / Doğrusu" düğmeleri çıkar. Diktede "Senin yazdığın".
+- Seçilen cevap aynı başlangıç notası, ton, yön ve tempoyla üretilir
+  (`wavAs`). Yalnız pes bölgede 80 Hz altına inecek aralıkta ikinci nota
+  sabit kalır.
+- Dinleme sayısına, puana, hakka ve kayda girmez. Süre dolduysa seçim
+  olmadığı için düğme çıkmaz. Sonraki soru ve arka plan sesi keser.
+- Doğrulama: biçim ve statik analiz temiz; dinleme, dikte, paket ve ekran
+  düzeni testleri geçti (320 px ve 2× yazı dahil). Disk azlığı nedeniyle
+  ilgisiz test dosyaları bu değişiklikten sonra yeniden koşulmadı.
+- Gerçek cihazda dinlenmedi.
+
+## 2026-12-22 — KORO-YIL-01 adım 1: 22 rehberli metin
+
+- `lib/choir/domain/guided_practice_blocks.dart`: 22 `GuidedBlock`, TR ve EN.
+  `BlockArea` hem sekmedeki grubu hem sayfa başlığını belirler.
+- Bloklar ses çalmadığı için aksak adımlama "dinle" yerine sayarak yapılır;
+  "Hangi harfi kaçırdım?" telefonun kendi ses kaydedicisini kullandırır.
+- Aksakta yalnız ölçü ve gruplama var; 10/8 ve usul adı yok (test denetler).
+- Geçiş bölgesi ve adımlama "ağrın varsa atla" notunu gösterir.
+- Öğretmen panosu 30 rehberli bloğu listeler; hariç tutulanlar notu düzeltildi.
+- Doğrulama: koro, öğretmen panosu ve `single_tone_session` testleri 276
+  geçti, 5 atlandı; analiz ve biçim temiz. Kalan bütün test
+  klasörleri küçük parçalarla çalıştırıldı: 2951 geçti, 5 atlandı, hata yok.
+  Yoğun yükte `single_tone_session_test` içinde bir zamanlama testi bir kez
+  düştü, tek başına geçti. Cihaz denemesi yok.
+
+## 2026-12-22 — KORO-YIL-01: koro için 52 haftalık program (yalnız belge)
+
+- `docs/product/KORO_YILLIK_PROGRAM_2026-12-22.md` ve kaynağı
+  `design-exports/koro-yillik-program-2026-12-22/` (`build_program.py`,
+  `program.template.md`, `program.json`) eklendi. Üretici 52 haftanın ve
+  28 haftalık S/A/T/B tablosunun tam olduğunu, her egzersizin katalogda
+  bulunduğunu, konser ve festival haftalarında yeni egzersiz açılmadığını
+  ve ses dinlenmesi haftalarında şarkı olmadığını denetler.
+- 70 egzersiz: 26'sının koro modunda ekranı var, 3'ü bağlanacak, 22'sinin
+  metni yazılacak, 10'u kodlanacak, 2'si kilitli, 7'si yalnız provada.
+- Kodla karşılaştırmada bulunan sınır: Alkışla ritim, ritim diktesi ve
+  ezgi tekrarı kendi seviye sırasıyla ilerliyor; haftanın kalıbı doğrudan
+  seçilemiyor. Alkış ekranında `lessonRhythmId` bunun için kullanılabilir.
+- Karar 5'e uymayan bir ad bulundu, değiştirilmedi: `clap_rhythm.dart`
+  içindeki 4/4 kalıbın başlığı "Sofyan".
+- `lib/` ve `test/` değişmedi; format, analiz ve test çalıştırılmadı.
+  Program eğitimci, şef ve korist denemesinden geçmedi; geçme sınırı
+  yazılmadı.
+
+## 2026-12-22 — OYUN-HATA-01, SERBEST-01 ve derin inceleme
+
+- Oyun: tanıdık ezgide tek nota değişir, öğrenci kaçıncı ses olduğunu bulur;
+  sonra hatalı ve doğru hâli dinler. Kaynak sayfa ve sürümü her ezginin
+  yanında. Yalnız zorluk (`wrongNoteLevel`) ve çalışma günü saklanır.
+- Serbest çalışma: oyun, dört iş kartı, son açılanlar, en altta tam liste ve
+  arama. Koro ödevi doğrudan serbest tarafı açar.
+- Piyano kayıtlarında şiddet dengeleme (`evenLevels`) yalnız oyunda açık;
+  öteki çalışmaların sesi değişmedi.
+- Düzeltmeler: seviye 15 kontrol metni (on iki vuruş), "Ritim tekrarı" koyu
+  temada, dar ekran ve 2× yazıda seviye kartı taşması.
+- Doğrulama: biçim ve statik analiz temiz. Testler gruplar hâlinde koşuldu; bir
+  tanesi dışında hepsi geçti. `range_result_share_test.dart` içindeki
+  "unverified link…" toplu koşuda iki kez zaman aşımına uğradı, tek başına
+  geçti: resim çizimi için sabit 150 ms bekliyor, yük altında yetmiyor.
+- Simülatörde (iPhone 17) yeni sekme, oyunun ilk sorusu ve koyu tema denendi.
+- Yapılmadı: gerçek cihazda ses, eğitimci dinlemesi. `integration_test/app_journeys_test.dart` güncellendi, koşulmadı.
+  `feat/astra-yenileme` ile birleştirmede `wrongNoteLevel` o daldaki kayıt
+  belgesi testine eklenmeli.
+
+## 2026-12-21 — SESSION-01 temizlik güvenliği
+
+- İptal, kesinti ve kayıt hatasında medya temizliği başarısızsa
+  oturum kalıcı olarak yeniden başlatmaya kapanır; kalibrasyon ve
+  tanı kanıtı bırakılmaz. Ezgi sarmalayıcısı tekrar iptalde
+  hata durumunu silmez. Ders/deneme ekranları kapatıp açmayı söyler.
+- 123 hedefli test (5 yeni regresyon dahil), 801 dosyalık biçim
+  kontrolü (0 değişiklik) ve statik analiz geçti. Kaynaklar sahte ve
+  sentetik; cihazda kapanış ve yeniden açılış henüz doğrulanmadı.
+- İlk tam koşu ara sürümde bir ezgi regresyonunda başarısız oldu.
+  Yeni testlerde süre beklemek yerine faz bildirimi kullanıldı;
+  son sabit sürümde tam Flutter paketi 3142 başarılı, 10 atlanan,
+  0 başarısız (3 dk 16 sn).
+
+## 2026-12-21 — MIC-01 arka plan kesintisi
+
+- Mikrofon testi ekranı arka plan/odak kaybında aktif kontrolü
+  iptal eder ve dönüşte otomatik kayıt açmaz. İzin diyaloğu
+  sırasında geçici inactive geçişi korunur; gerçek paused iptal eder.
+- 23 hedefli test, Dart biçimi ve statik analiz geçti. Sahte geç
+  mikrofon açılışı ve izin diyaloğu senaryosu sınandı; fiziksel
+  iOS/Android doğrulaması açık.
+
+## 2026-12-21 — MIC-01 kayıt ve ses yolu güvenliği
+
+- Mikrofon kontrolünde native komutlar sıralandı; bekleyen açılış
+  iptalden sonra temizlenmeden yeni test başlayamaz. Sessizlik ve
+  cevap kaydı sonunda ses yolu kontrol edilir; adımlar arası değişimde
+  cevap mikrofonu açılmaz. Temizlik hatası yeni denemeyi engeller.
+- 21 hedefli test, Dart biçimi ve statik analiz geçti. Fiziksel
+  mikrofon/izin/route doğrulaması açık.
+
+## 2026-12-21 — Canlı PCM akış bütünlüğü
+
+- PCM16 biriktirici bölünmüş örnekleri birleştirir; akış hatası,
+  bayt bütçesi aşımı, boş veya yarım örnekli veri WAV'a çevrilmez.
+  Beklenmeyen akış kapanışı veya hata aktif oturuma kesinti bildirir.
+  Başarılı stop olmadan eski kayıt okunamaz/çalınamaz.
+- 109 hedefli test, Dart biçimi ve statik analiz geçti. Bayt dizileri
+  sentetik, kesinti olayları sahte; fiziksel record akışı doğrulanmadı.
+
+## 2026-12-21 — Aralık kayıt biçimi ve kanıt kaynağı
+
+- Örnekleme hızı ve PCM kaynağı ilk kabul edilen kayda bağlanır.
+  Hız değişimi, örnek sayısı yetersizliği, desteklenmeyen hız ve
+  geçersiz PCM değerleri teknik hata olarak reddedilir. Dokunma kanıtı
+  ses kaydı olarak kabul edilmez. Yeni oturum bağı sıfırlar.
+- 51 hedefli test, Dart biçimi ve statik analiz geçti. Ses örnekleri
+  sentetik/sahte; fiziksel kayıt ve eğitimci kabulü açık.
+
+## 2026-12-20 — Aralıkta teknik kayıt hatası
+
+- Kayıt/okuma/analiz istisnası, normal ölçülemeyen perde sonucundan
+  ayrılır; merdiven nötr olarak iptal edilir. İki geçerli hedef
+  notadan sonra sahte PCM hatasında aralık, skor ve geçmiş yazılmadı.
+  Mevcut perde eşikleri ve puan formülü değiştirilmedi.
+- 44 hedefli test, Dart biçimi ve statik analiz geçti.
+  Fiziksel mikrofon ve insan sesi doğrulaması açık.
+
+## 2026-12-20 — Ses aralığında kayıtlar arası ses yolu
+
+- Tek aralık merdiveninin kayıtları ilk kabul edilen ses yolu imzasına
+  bağlıdır. Sonraki kayıt başlamadan farklı imza görülürse tur iptal
+  edilir. Yeni açık izin/başlatma veya iptal bağı sıfırlar.
+- Sentetik sessizlik ile değişim ve yeni tur testi çalıştırıldı.
+  28 hedefli test, Dart biçimi ve statik analiz geçti. Aynı imza
+  veya sentetik kayıt gerçek mikrofon doğrulaması değildir.
+
+## 2026-12-20 — Ses aralığında kapanış ses yolu
+
+- Her rahat nota veya hedef kayıt öncesi ve sonu ses yolu probu okunur.
+  Bildirimsiz imza değişimi veya bilinen yol bilgisinin kaybolması
+  PCM okumasından önce kaydı reddeder; merdiven ve geçmiş sonuçsuz kalır.
+  Aynı imza kesintisiz fiziksel kayıt kanıtı değildir.
+- 27 hedefli test, Dart biçimi ve statik analiz geçti. Fiziksel
+  ses yolu, mikrofon ve insan sesi kabulü açık.
+
+## 2026-12-20 — Ses aralığında kesinti
+
+- Aktif aralık turu arka plana geçildiğinde veya ses yolu/odak
+  bildirildiğinde iptal edilir. Kayıt ve referans durdurma, izin/açılış
+  ve temizlik tamamlanana kadar yeni turu engeller. Geç sonuç ve
+  referans bitişi ölçüm/geçmiş üretmez.
+- 24 hedefli test, Dart biçimi ve statik analiz geçti. Fiziksel
+  yol/odak bildirimi, izin diyaloğu ve mikrofon kabulü açık.
+
+## 2026-12-20 — Ses aralığı kayıt temizliği
+
+- Kayıt ve kapanış sıralandı; iptal kayıt zamanlayıcısını uyandırır,
+  geç açılışın ardından yerel kayıt temizlenir. Stop/read hataları ve
+  PCM boyut uyuşmazlığında da temizleme denenir. PCM dosyası DSP'den
+  önce silinir. Geç analiz sonucu iptal edilen turdan dönmez.
+- Temizleme hatasında yeni mikrofon ve aralık sonucu engellenir.
+  Ekrandan çıkışta kaynak kapatma denenir.
+- 21 hedefli test, Dart biçimi ve statik analiz geçti. Fiziksel
+  mikrofon/yerel dosya doğrulaması açık.
+
+## 2026-12-19 — Ses aralığı referans bitişi
+
+- Aralık merdiveni mevcut ses üretimini kullanır, ancak kendi
+  oynatıcısında doğal bitiş ister. Yarım referans cevap mikrofonunu
+  açmaz; önceki adımlardan aralık sonucu yazılmaz. Oynatıcı kapatma
+  hatasında tekrar yerine ekranı kapatma sunulur.
+- 18 hedefli test, Dart biçimi ve statik analiz geçti. Sahte oynatıcı
+  kesintisi ve önceki aralık regresyonları doğrulandı; cihaz ve insan
+  sesi doğrulaması açık.
+
+## 2026-12-19 — Koro iç tempoda kesinti temizliği
+
+- Mikrofon izin/açılış/durdurma/kapama komutları sıralanır.
+  Arka plan ile bildirilen yol/odak değişimi yarım turu iptal eder.
+  Mikrofon açılışı bitene ve temizlik tamamlanana kadar yeni tur yoktur;
+  geç callback'ler tempo sonucu üretemez.
+- 43 hedefli test, Dart biçimi ve statik analiz geçti. Fiziksel
+  cihazda bildirim teslimi, mikrofon ve gerçek ses zamanlaması açık.
+
+## 2026-12-19 — Koro iç tempoda oynatma ve kayıt kapısı
+
+- Tık animasyonu kendi zamanında ilerler ancak mikrofon için doğal
+  oynatma bitişi de gerekir. Yarım referans tekrar denemeye döner.
+  Ölçüm sonucu yalnız mikrofon durdurma başarılıysa gösterilir.
+  Bluetooth notu doğrulanmamış fiziksel gecikmeyi garanti etmez.
+- 17 hedefli test, Dart biçimi ve statik analiz geçti. Sahte geç
+  bitiş, oynatma hatası ve durdurma hatası sınandı; gerçek ses,
+  gecikme ve fiziksel mikrofon kabulü açık.
+
+## 2026-12-19 — Mikrofonlu alkışta ses yolu ve odak bildirimi
+
+- Mobil alkış dinleyicisi ses bağdaştırıcısının kesinti bildirimlerini
+  ekrana iletir. Yol/odak değişimi veya bildirim hatası aktif turu
+  iptal eder; eski alkış ve oynatma callback'leri sonuç üretemez.
+- Sahte yol/odak değişimi cevap sırasında, yol değişimi referans
+  sırasında sınandı. 52 hedefli test, Dart biçimi ve statik analiz geçti.
+  Fiziksel bildirim teslimi ve mikrofon zamanlaması açık.
+
+## 2026-12-18 — Mikrofonlu alkışta kapatma hatası
+
+- Durdurma çağrıları tek bekleyen işlemde birleşir; izin/açılış
+  tamamlanmadan kapatma denenmez. Cevap değerlendirmesinde veya arka
+  plan temizliğinde durdurma hatası oluşursa yeni tur ve sonuç engellenir.
+  Ekrandan çıkış yine kaynakları kapatmayı dener.
+- Sahte mikrofon durdurma hatası iki ayrı senaryoda sınandı.
+  38 hedefli test, Dart biçimi ve statik analiz geçti.
+  Fiziksel cihazda kapatma ve kurtarma doğrulaması bekliyor.
+
+## 2026-12-18 — Mikrofonlu alkışta arka plan temizliği
+
+- Arka plan kesintisi referans animasyonunu ve cevap süresini keser,
+  eski callback'leri geçersiz kılar. Mikrofonun geç açılması halinde
+  durdurma açılışın arkasından yapılır; temizlik bitene kadar yeni tur
+  başlatılmaz. Aynı cevap için ikinci değerlendirme engellendi.
+- Aktif kayıt ve bekleyen mikrofon açılışı sahte kaynaklarla sınandı.
+  36 hedefli test, Dart biçimi ve statik analiz geçti. Fiziksel
+  iOS/Android kaynak temizliği ve izin diyaloğu kabulü açık.
+
+## 2026-12-18 — Mikrofonlu alkışta ses bitiş kapısı
+
+- Referans ve sayma animasyonu tek başına cevap kaydını açmaz;
+  oynatıcı doğal bitişi bildirmeli. Başlangıç işareti de bitmeli.
+  Üç sesin her birinin kesilmesi sahte oynatıcıyla ayrı ayrı sınandı;
+  tamamlanmayan aşamada mikrofon açılmaz ve yeniden deneme sunulur.
+- 37 hedefli test, Dart biçimi ve statik analiz geçti. Fiziksel
+  zamanlama, mikrofon ve ses sızıntısı kabulü açık.
+
+## 2026-12-17 — Koro ezgi diktesinde dinleme kapısı
+
+- Sesli modda ilk referans doğal bitişe ulaşmadan klavye ve kontrol
+  açılmaz. Ekran kendi referans oynatıcısını kapatır; arka plan
+  kesintisinden gelen geç bitişi yok sayar. Sessiz önizleme değişmedi.
+- 23 hedefli test, Dart biçim kontrolü ve statik analiz geçti.
+  Fiziksel iOS ve Android doğrulaması bekliyor.
+
+## 2026-12-17 — Koro ritim diktesinde dinleme kapısı
+
+- Sesli modda ilk doğal bitiş gelene kadar seçenekler kapalı kalır.
+  Hata veya arka plan geçişi yarım dinlemeyi geçersiz kılar; yeni soru
+  önceki dinlemeyi devralmaz. Sessiz önizleme davranışı değişmedi.
+- 22 hedefli test, Dart biçim kontrolü ve statik analiz geçti.
+  Fiziksel iOS ve Android'de kesinti ve yeniden deneme doğrulanmadı.
+
+## 2026-12-17 — Ritim taklidinde doğal oynatma bitişi
+
+- Doğal bitiş koşulu tüm ritim taklidi desenlerine uygulandı. Uzun
+  referanslar için ritim oynatıcısına ayrı üst süre verildi. Başarısız
+  oynatma durdurulur; ilk dinlemede vuruşlar kilitli kalır, başarısız
+  tekrarda önceki geçerli dinleme korunur.
+- 26 hedefli test, Dart biçimi ve statik analiz geçti. Fiziksel iOS ve
+  Android'de referans bitişi ve kesinti doğrulanmadı.
+
+## 2026-12-17 — Eğitim rotasında nota söyleme referansının bitişi
+
+- Mobil oynatıcı tamamlanma sinyali ister. Yarıda kalan referans nötr
+  yeniden deneme verir; cevap kaydı, analiz ve tekrar dinleme açılmaz.
+- 30 hedefli test, Dart biçimi ve statik analiz geçti. Fiziksel iOS ve
+  Android'de normal bitiş ve kesinti denemesi yapılmadı.
+
 ## 2026-12-15 — REVIEW-01 öğretmen inceleme panosu (Flutter web)
 
 - `web/` platformu eklendi (yalnız `web/`; `flutter create` kilit dosyasını

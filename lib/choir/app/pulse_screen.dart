@@ -11,7 +11,8 @@ import '../../infrastructure/audio/audio_route_mapping.dart';
 import '../../infrastructure/audio/click_track.dart';
 import '../../infrastructure/audio/just_audio_clip_player.dart';
 import '../../trainer/app/scope.dart';
-import '../../trainer/koro/clap_rhythm.dart' show ClapListener, MicClapListener;
+import '../../trainer/koro/clap_rhythm.dart'
+    show ClapListener, ClapInterruptionSource, MicClapListener;
 import '../../trainer/ui/exercise_header.dart';
 import '../../trainer/ui/kit.dart';
 import '../domain/pulse_measure.dart';
@@ -76,7 +77,8 @@ class ChoirPulseScreen extends StatefulWidget {
   State<ChoirPulseScreen> createState() => _ChoirPulseScreenState();
 }
 
-class _ChoirPulseScreenState extends State<ChoirPulseScreen> {
+class _ChoirPulseScreenState extends State<ChoirPulseScreen>
+    with WidgetsBindingObserver {
   var _step = _Step.setup;
   var _bpm = pulseTempos[1];
   var _beat = -1;
@@ -87,6 +89,13 @@ class _ChoirPulseScreenState extends State<ChoirPulseScreen> {
   final _timers = <Timer>[];
   final _onsets = <int>[];
   PulseReading? _reading;
+  bool _playbackFailed = false;
+  bool _cleanupFailed = false;
+  bool _starting = false;
+  bool _active = true;
+  Future<void> _earTail = Future.value();
+  Future<void>? _cleanup;
+  StreamSubscription<AudioLabInterruption>? _interruptions;
 
   PulseDrill get _drill => widget.drill;
   bool get _measured => _drill == PulseDrill.inner;
@@ -96,7 +105,53 @@ class _ChoirPulseScreenState extends State<ChoirPulseScreen> {
   @override
   void initState() {
     super.initState();
+    final state = WidgetsBinding.instance.lifecycleState;
+    _active = state == null || state == AppLifecycleState.resumed;
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_probeRoute());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive && _starting) return;
+    _active = state == AppLifecycleState.resumed;
+    if (!_active) _interrupt();
+  }
+
+  Future<T> _earCommand<T>(Future<T> Function() action) {
+    final result = _earTail.then((_) => action());
+    _earTail = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    return result;
+  }
+
+  void _interrupt() {
+    if (!mounted || _cleanup != null) return;
+    if (!_starting && _step != _Step.clicks && _step != _Step.silent) return;
+    ++_run;
+    _cancelTimers();
+    setState(() {
+      _step = _Step.setup;
+      _playbackFailed = true;
+      _reading = null;
+      _onsets.clear();
+      _beat = -1;
+    });
+    _cleanup = _releaseTurn()
+        .catchError((Object _) {
+          _cleanupFailed = true;
+        })
+        .whenComplete(() {
+          _cleanup = null;
+          if (mounted) setState(() {});
+        });
+  }
+
+  Future<void> _releaseTurn() async {
+    try {
+      await _player?.stop();
+    } finally {
+      await _earCommand(() async => _ear?.stop());
+    }
   }
 
   Future<void> _probeRoute() async {
@@ -113,11 +168,26 @@ class _ChoirPulseScreenState extends State<ChoirPulseScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _interruptions?.cancel().ignore();
     _run++;
     _cancelTimers();
-    _player?.close();
+    _player?.close().ignore();
     final ear = _ear;
-    if (ear != null) unawaited(ear.stop().whenComplete(ear.close));
+    if (ear != null) {
+      final cleanup = _cleanup ?? Future<void>.value();
+      cleanup
+          .then(
+            (_) => _earCommand(() async {
+              try {
+                await ear.stop();
+              } finally {
+                await ear.close();
+              }
+            }),
+          )
+          .ignore();
+    }
     super.dispose();
   }
 
@@ -131,32 +201,59 @@ class _ChoirPulseScreenState extends State<ChoirPulseScreen> {
   void _after(int ms, void Function() action) =>
       _timers.add(Timer(Duration(milliseconds: ms), action));
 
-  Future<void> _playClicks() async {
+  Future<PlaybackHandle?> _playClicks() async {
     final sound =
         (TrainerScope.maybeRead(context)?.liveAudio ?? true) ||
         widget.player != null;
-    if (!sound) return;
+    if (!sound) {
+      // Silent preview may animate guided drills, not open a real microphone.
+      return _measured ? null : PlaybackHandle(Future<void>.value());
+    }
     try {
-      _player ??= widget.player ?? JustAudioClipPlayer();
+      _player ??=
+          widget.player ??
+          JustAudioClipPlayer(
+            requireNaturalCompletion: true,
+            naturalCompletionTimeout: const Duration(seconds: 25),
+          );
       final onsets = [
         for (var i = 0; i < _clickBeats; i++) pulseLeadInMs + i * _beatMs,
       ];
-      await _player!.playWav(renderClickTrack(onsets).encode());
+      final handle = await _player!.playWav(renderClickTrack(onsets).encode());
+      handle.completed.ignore();
+      return handle;
     } catch (_) {
-      // The beat lights still run without sound.
+      return null;
     }
   }
 
   Future<void> _start() async {
+    if (!_active ||
+        _cleanup != null ||
+        _starting ||
+        _cleanupFailed ||
+        _step == _Step.clicks ||
+        _step == _Step.silent) {
+      return;
+    }
+    _starting = true;
     final run = ++_run;
     _cancelTimers();
     if (_measured) {
       final ear = _ear ??= widget.listener ?? MicClapListener();
+      if (ear is ClapInterruptionSource) {
+        _interruptions ??= (ear as ClapInterruptionSource).interruptions.listen(
+          (_) => _interrupt(),
+          onError: (Object _) => _interrupt(),
+        );
+      }
       bool granted;
       try {
-        granted = await ear.requestPermission();
+        granted = await _earCommand(ear.requestPermission);
       } catch (_) {
         granted = false;
+      } finally {
+        _starting = false;
       }
       if (!mounted || run != _run) return;
       if (!granted) {
@@ -165,45 +262,75 @@ class _ChoirPulseScreenState extends State<ChoirPulseScreen> {
       }
     }
     setState(() {
+      _playbackFailed = false;
       _step = _Step.clicks;
       _beat = -1;
       _onsets.clear();
       _reading = null;
     });
-    await _playClicks();
+    _starting = false;
+    final handle = await _playClicks();
     if (!mounted || run != _run) return;
+    if (handle == null) {
+      await _rejectPlayback(run);
+      return;
+    }
     for (var i = 0; i < _clickBeats; i++) {
       _after(pulseLeadInMs + i * _beatMs, () {
         if (mounted && run == _run) setState(() => _beat = i);
       });
     }
     final lastClick = pulseLeadInMs + (_clickBeats - 1) * _beatMs;
-    if (_measured) {
-      // Half a beat after the last click (timed from when playback was
-      // asked for, not from the speaker): meant to let the click tail and
-      // the output delay pass before the microphone opens. Not verified on
-      // a device; the detector's own warm-up adds a little margin.
-      _after(lastClick + _beatMs ~/ 2, () => _listen(run));
-    } else {
-      _after(lastClick + _beatMs, () {
-        if (mounted && run == _run) setState(() => _step = _Step.result);
+    // Keep the beat animation, but elapsed UI time is not playback evidence.
+    _after(lastClick + (_measured ? _beatMs ~/ 2 : _beatMs), () async {
+      try {
+        await handle.completed;
+      } catch (_) {
+        await _rejectPlayback(run);
+        return;
+      }
+      if (!mounted || run != _run) return;
+      if (_measured) {
+        await _listen(run);
+      } else {
+        setState(() => _step = _Step.result);
+      }
+    });
+  }
+
+  Future<void> _rejectPlayback(int run) async {
+    if (!mounted || run != _run) return;
+    _cancelTimers();
+    try {
+      await _player?.stop();
+    } catch (_) {
+      _cleanupFailed = true;
+    }
+    if (mounted && run == _run) {
+      setState(() {
+        _step = _Step.setup;
+        _playbackFailed = true;
       });
     }
   }
 
   Future<void> _listen(int run) async {
     if (!mounted || run != _run) return;
-    setState(() => _step = _Step.silent);
+    // Keep the click state until the native microphone is actually open.
     final ear = _ear!;
     try {
-      await ear.start((ms) {
-        if (mounted && run == _run && _step == _Step.silent) _onsets.add(ms);
+      await _earCommand(() async {
+        if (!mounted || run != _run) return;
+        await ear.start((ms) {
+          if (mounted && run == _run && _step == _Step.silent) _onsets.add(ms);
+        });
       });
     } catch (_) {
-      if (mounted && run == _run) setState(() => _step = _Step.denied);
+      if (mounted && run == _run) _interrupt();
       return;
     }
     if (!mounted || run != _run) return;
+    setState(() => _step = _Step.silent);
     final window = innerSilentBeats * _beatMs;
     _after(window, () async {
       if (!mounted || run != _run) return;
@@ -211,6 +338,20 @@ class _ChoirPulseScreenState extends State<ChoirPulseScreen> {
         for (final o in _onsets)
           if (o <= window) o,
       ];
+      // Stop before showing a result or allowing another attempt.
+      try {
+        await _earCommand(ear.stop);
+      } catch (_) {
+        if (mounted && run == _run) {
+          setState(() {
+            _cleanupFailed = true;
+            _step = _Step.setup;
+            _onsets.clear();
+          });
+        }
+        return;
+      }
+      if (!mounted || run != _run) return;
       setState(() {
         _reading = readInnerPulse(heard, targetBpm: _bpm);
         _onsets
@@ -218,11 +359,6 @@ class _ChoirPulseScreenState extends State<ChoirPulseScreen> {
           ..addAll(heard);
         _step = _Step.result;
       });
-      try {
-        await ear.stop();
-      } catch (_) {
-        // The reading is already shown; a failed stop changes nothing.
-      }
     });
   }
 
@@ -342,12 +478,10 @@ class _ChoirPulseScreenState extends State<ChoirPulseScreen> {
               child: Text(
                 _measured
                     ? tr(
-                        'Bluetooth kulaklıkta tıklar gecikmeli duyulur. '
-                            'Yalnız tıklar sustuktan sonrası okunduğu için '
-                            'gecikme sonuca girmez.',
-                        'Clicks reach Bluetooth headphones late. Only what '
-                            'comes after the clicks is read, so the delay is '
-                            'not in the reading.',
+                        'Bluetooth kulaklıkta tıklar gecikmeli duyulabilir. '
+                            'Sesin gerçekten bittiği an cihazda doğrulanmadı.',
+                        'Bluetooth may delay the clicks. The actual audible '
+                            'end has not been validated on the device.',
                       )
                     : tr(
                         'Bluetooth kulaklıkta tıklar gecikmeli duyulur. '
@@ -377,10 +511,23 @@ class _ChoirPulseScreenState extends State<ChoirPulseScreen> {
         ],
       ),
       const SizedBox(height: 20),
+      if (_cleanupFailed || _playbackFailed)
+        Text(
+          _cleanupFailed
+              ? tr(
+                  'Ses kaynakları kapatılamadı. Ekranı kapatıp yeniden aç.',
+                  'Audio cleanup failed. Close and reopen this screen.',
+                )
+              : tr(
+                  'Dinleme tamamlanmadı. Yeniden dene.',
+                  'Playback did not finish. Try again.',
+                ),
+          style: TT.small,
+        ),
       BigButton(
         key: const Key('pulse_start'),
         label: tr('Başla', 'Start'),
-        onPressed: _start,
+        onPressed: _cleanupFailed ? null : _start,
       ),
     ],
   );

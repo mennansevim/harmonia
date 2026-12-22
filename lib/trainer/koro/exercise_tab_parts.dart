@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../app/theme/resonia_theme.dart';
 import '../../domain/lang.dart';
 import '../app/scope.dart';
 import '../state/trainer_store.dart';
@@ -370,7 +369,12 @@ class ExerciseRow extends StatelessWidget {
     this.trailing,
   });
 
-  factory ExerciseRow.entry(ExerciseEntry e) {
+  /// [without]: a tag the list around the row already says once for all.
+  factory ExerciseRow.entry(
+    ExerciseEntry e, {
+    VoidCallback? onTap,
+    String? without,
+  }) {
     final (fill, ink) = e.skill != null
         ? skillTone(e.skill!)
         : _areaTone(e.category);
@@ -381,9 +385,9 @@ class ExerciseRow extends StatelessWidget {
       ink: ink,
       title: e.title,
       subtitle: e.subtitle,
-      tag: e.tag,
+      tag: e.tag == without ? null : e.tag,
       progress: e.progress,
-      onTap: e.onTap,
+      onTap: onTap ?? e.onTap,
     );
   }
 
@@ -462,20 +466,18 @@ class ExerciseRow extends StatelessWidget {
   );
 }
 
-/// ENVATO-ADAPT-01: one area of the Exercises tab as a round, tinted
-/// button with its name and how many exercises it holds; keys stay
-/// `cat_<area>`. The selected one carries a primary ring.
-class AreaCircle extends StatelessWidget {
-  const AreaCircle({
+/// SERBEST-01: one thing to do in free practice, as a card with its name and
+/// a few words on what is inside; keys stay `cat_<area>`.
+class AreaTile extends StatelessWidget {
+  const AreaTile({
     super.key,
     required this.area,
-    required this.count,
-    required this.selected,
+    required this.title,
+    required this.detail,
     required this.onTap,
   });
   final ExerciseArea area;
-  final int count;
-  final bool selected;
+  final String title, detail;
   final VoidCallback onTap;
 
   @override
@@ -483,50 +485,32 @@ class AreaCircle extends StatelessWidget {
     final (fill, ink) = _areaTone(area);
     return Semantics(
       button: true,
-      selected: selected,
-      label: tr(
-        '${area.label}, $count egzersiz',
-        '${area.label}, $count exercises',
-      ),
+      label: '$title, $detail',
       excludeSemantics: true,
       // A screen reader activates the node itself: excludeSemantics drops
       // the inner tap (dogfood 2026-12-07).
       onTap: onTap,
-      child: InkWell(
-        key: Key('cat_${area.name}'),
+      child: Material(
+        color: TC.card,
         borderRadius: BorderRadius.circular(20),
-        onTap: () {
-          tapHaptic(context);
-          onTap();
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AnimatedContainer(
-                duration: ResoniaMotion.quick,
-                width: 58,
-                height: 58,
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: selected ? TC.primary : Colors.transparent,
-                    width: 2,
-                  ),
-                ),
-                child: DecoratedBox(
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: Key('cat_${area.name}'),
+          onTap: () {
+            tapHaptic(context);
+            onTap();
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
                   decoration: BoxDecoration(
                     color: fill,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: TC.cardShadow,
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
+                    borderRadius: BorderRadius.circular(14),
                   ),
                   child: Icon(
                     CategorySquare.iconOf(area),
@@ -534,22 +518,12 @@ class AreaCircle extends StatelessWidget {
                     size: 22,
                   ),
                 ),
-              ),
-              const SizedBox(height: 6),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  area.label,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: selected ? TC.primary : TC.ink,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              Text('$count', style: TT.small),
-            ],
+                const SizedBox(height: 12),
+                Text(title, style: TT.section),
+                const SizedBox(height: 2),
+                Text(detail, style: TT.small),
+              ],
+            ),
           ),
         ),
       ),

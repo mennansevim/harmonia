@@ -379,6 +379,9 @@ class TrainerStore extends ChangeNotifier {
   /// Rhythm echo ladder level reached (0-based). Practice progress only.
   int rhythmEchoLevel = 0;
 
+  /// "Yanlış notayı bul" level reached (0-based). Practice progress only.
+  int wrongNoteLevel = 0;
+
   /// Clap-back rhythm reached (0-based, easy to hard). Practice progress only.
   int clapLevel = 0;
 
@@ -449,6 +452,17 @@ class TrainerStore extends ChangeNotifier {
   PackageCursor? get packageCursor => packageChoice == noPackage
       ? null
       : programmeCursor(ledgerOf, today: dayKey(now), reviews: stepReviews);
+
+  /// What the programme opens tomorrow if nothing else is done today: the
+  /// two-day rule brings a step learned today back first, so this is often
+  /// not [packageCursor]'s next step.
+  PackageCursor? get tomorrowCursor => packageChoice == noPackage
+      ? null
+      : programmeCursor(
+          ledgerOf,
+          today: addDays(dayKey(now), 1),
+          reviews: stepReviews,
+        );
 
   /// Whether today's route lesson is the package step: for every learner
   /// with an active package, on every day whose route has a lesson.
@@ -834,6 +848,7 @@ class TrainerStore extends ChangeNotifier {
     rangeNoteMedal = false;
     melodyEchoLevel = 0;
     rhythmEchoLevel = 0;
+    wrongNoteLevel = 0;
     clapLevel = 0;
     clapLook = null;
     passPercent = 100;
@@ -1441,6 +1456,7 @@ class TrainerStore extends ChangeNotifier {
     'rangeScoreModel': rangeScoreModelVersion,
     'melodyEchoLevel': melodyEchoLevel,
     'rhythmEchoLevel': rhythmEchoLevel,
+    'wrongNoteLevel': wrongNoteLevel,
     'clapLevel': clapLevel,
     'clapLook': clapLook,
     'passPercent': passPercent,
@@ -1621,6 +1637,7 @@ class TrainerStore extends ChangeNotifier {
     rangeNoteMedal = get<bool>(doc, 'rangeNoteMedal') ?? false;
     melodyEchoLevel = (get<int>(doc, 'melodyEchoLevel') ?? 0).clamp(0, 99);
     rhythmEchoLevel = (get<int>(doc, 'rhythmEchoLevel') ?? 0).clamp(0, 99);
+    wrongNoteLevel = (get<int>(doc, 'wrongNoteLevel') ?? 0).clamp(0, 99);
     clapLevel = (get<int>(doc, 'clapLevel') ?? 0).clamp(0, 99);
     clapLook = get<String>(doc, 'clapLook');
     passPercent = passPercentChoices.contains(get<int>(doc, 'passPercent'))

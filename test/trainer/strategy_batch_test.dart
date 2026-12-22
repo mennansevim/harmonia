@@ -17,59 +17,36 @@ void main() {
     // No folded lab any more: every exercise is in its own area.
     expect(find.byKey(const Key('lib_lab_toggle')), findsNothing);
 
-    // ENVATO-ADAPT-01: one area at a time, each holding its own work;
-    // unfinished work sits under the area's "Laboratuvar" heading.
-    for (final (cat, area, item) in [
-      ('cat_ear', 'area_ear', 'koro_melody_echo'),
-      ('cat_rhythm', 'area_rhythm', 'koro_rhythm_echo'),
-      ('cat_rhythm', 'area_rhythm', 'koro_clap'),
-      ('cat_rhythm', 'area_rhythm', 'koro_rhythm_dictation'),
-      ('cat_voice', 'area_voice', 'lib_warmup'),
-      ('cat_exam', 'area_exam', 'lib_soon_chords'),
+    // SERBEST-01: four things to do, each on its own page; unfinished work
+    // sits under "Deneme aşamasında" with its tag.
+    for (final (area, items) in [
+      ('ear', ['koro_wrong_note', 'koro_voices', 'koro_melodic_dictation']),
+      ('voice', ['lib_breath', 'koro_melody_echo', 'lib_warmup']),
+      ('exam', ['lib_mock_exam', 'lib_soon_chords']),
+      ('rhythm', ['koro_rhythm_echo', 'koro_clap', 'koro_rhythm_dictation']),
     ]) {
-      await tapKey(tester, cat);
-      final list = find
-          .byWidgetPredicate(
-            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-          )
-          .last;
-      await tester.scrollUntilVisible(
-        find.byKey(Key(item)),
-        200,
-        scrollable: list,
-      );
-      expect(find.byKey(Key(item)), findsOneWidget, reason: item);
-      expect(find.byKey(Key(area)), findsWidgets, reason: area);
+      await tapKey(tester, 'cat_$area');
+      expect(find.byKey(Key('area_$area')), findsOneWidget);
+      for (final item in items) {
+        expect(find.byKey(Key(item)), findsOneWidget, reason: item);
+      }
+      if (area == 'exam') {
+        // The chord placeholder is named, never opened (AGENTS.md).
+        expect(find.text('YAKINDA'), findsOneWidget);
+        await tester.ensureVisible(find.byKey(const Key('lib_soon_chords')));
+        await tester.tap(find.byKey(const Key('lib_soon_chords')));
+        await settle(tester);
+        expect(find.byKey(const Key('area_exam')), findsOneWidget);
+      }
+      if (area != 'rhythm') {
+        await tester.tap(find.byTooltip('Geri').last);
+        await settle(tester);
+      }
     }
-    // The chord placeholder is named, never opened (AGENTS.md).
-    expect(find.text('YAKINDA'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('lib_soon_chords')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('area_exam')), findsOneWidget);
-
-    // The rhythm area shows the rhythm work only, all of it in the lab,
-    // with an honest note.
-    final list = find
-        .byWidgetPredicate(
-          (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-        )
-        .last;
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('cat_rhythm')),
-      -400,
-      scrollable: list,
-    );
-    await tapKey(tester, 'cat_rhythm');
-    expect(find.byKey(const Key('koro_rhythm_echo')), findsOneWidget);
-    expect(find.byKey(const Key('koro_clap')), findsOneWidget);
+    // The rhythm page shows the rhythm work only, with an honest note.
     expect(find.byKey(const Key('koro_melody_echo')), findsNothing);
-    expect(find.text('Laboratuvar'), findsOneWidget);
-    expect(find.text('3 egzersiz'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('lib_draft_note')),
-      200,
-      scrollable: list,
-    );
+    expect(find.text('Deneme aşamasında'), findsOneWidget);
+    expect(find.byKey(const Key('lib_draft_note')), findsOneWidget);
     expect(find.textContaining('puan ya da sınav notu değildir'), findsOne);
   });
 

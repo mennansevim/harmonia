@@ -18,9 +18,14 @@ class RankResultCard extends StatefulWidget {
     super.key,
     required this.result,
     this.dailyChallengeId,
+    this.compact = false,
   });
   final ExerciseResult result;
   final String? dailyChallengeId;
+
+  /// One line until tapped (a programme round: the comparison is a side
+  /// note there). The round is recorded and ranked either way.
+  final bool compact;
 
   @override
   State<RankResultCard> createState() => _RankResultCardState();
@@ -29,6 +34,7 @@ class RankResultCard extends StatefulWidget {
 class _RankResultCardState extends State<RankResultCard> {
   RankRecord? _rec;
   Future<(BoardStanding?, BoardStanding?)>? _standing;
+  late bool _open = !widget.compact;
 
   @override
   void initState() {
@@ -66,6 +72,38 @@ class _RankResultCardState extends State<RankResultCard> {
     final c = RankingScope.maybeOf(context);
     final rec = _rec;
     if (c == null || rec == null) return const SizedBox.shrink();
+    final best = rec.improved
+        ? tr(
+            'Yeni en iyin: ${attemptText(rec.personalBest)}',
+            'New personal best: ${attemptText(rec.personalBest)}',
+          )
+        : tr(
+            'En iyin: ${attemptText(rec.personalBest)}',
+            'Your best: ${attemptText(rec.personalBest)}',
+          );
+    if (!_open) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: AppCard(
+          key: const Key('rank_line'),
+          onTap: () => setState(() => _open = true),
+          child: Row(
+            children: [
+              Icon(Ic.trophy, size: 18, color: TC.primary),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  best,
+                  key: const Key('rank_best'),
+                  style: TT.small.copyWith(color: TC.ink),
+                ),
+              ),
+              Icon(Ic.chevronDown, size: 18, color: TC.muted),
+            ],
+          ),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: AppCard(
@@ -93,19 +131,7 @@ class _RankResultCardState extends State<RankResultCard> {
               ),
               style: TT.body,
             ),
-            Text(
-              rec.improved
-                  ? tr(
-                      'Yeni en iyin: ${attemptText(rec.personalBest)}',
-                      'New personal best: ${attemptText(rec.personalBest)}',
-                    )
-                  : tr(
-                      'En iyin: ${attemptText(rec.personalBest)}',
-                      'Your best: ${attemptText(rec.personalBest)}',
-                    ),
-              key: const Key('rank_best'),
-              style: TT.small,
-            ),
+            Text(best, key: const Key('rank_best'), style: TT.small),
             if (rec.daily)
               Text(
                 rec.ranked

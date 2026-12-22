@@ -11,6 +11,7 @@ import 'package:resonia/application/research_log.dart';
 import 'package:resonia/application/result_history.dart';
 import 'package:resonia/choir/data/choir_store.dart';
 import 'package:resonia/domain/models/exercise.dart';
+import 'package:resonia/domain/audio/audio_capture.dart';
 import 'package:resonia/domain/models/measurement_provenance.dart';
 import 'package:resonia/domain/models/score_metric.dart';
 import 'package:resonia/infrastructure/audio/orphan_audio_cleaner.dart';
@@ -23,6 +24,8 @@ import 'package:resonia/trainer/koro/range_ladder.dart';
 import 'package:resonia/trainer/koro/range_result_share.dart';
 import 'package:resonia/trainer/koro/range_test.dart';
 import 'package:resonia/trainer/state/trainer_store.dart';
+
+import '../support/fake_clip_player.dart';
 
 /// Sings whatever the voice can reach: [low]..[high] in tune, everything
 /// else an octave off (the classic wrong-octave answer).
@@ -40,6 +43,8 @@ class _Singer implements RangeProbe {
   int? playing;
   int? comfortMidi = 57;
   final played = <int>[];
+  int recordCalls = 0;
+  bool failTargetCleanup = false;
 
   @override
   Future<bool> requestPermission() async => true;
@@ -47,6 +52,7 @@ class _Singer implements RangeProbe {
   Stream<double> get levelDb => const Stream.empty();
   @override
   Future<RangeTake> record(Duration duration, {double? targetHz}) async {
+    recordCalls++;
     final comfort = comfortMidi;
     if (comfort != null) {
       comfortMidi = null;
@@ -56,6 +62,14 @@ class _Singer implements RangeProbe {
         analyzerVersion: analyzerVersion,
       );
     }
+    if (targetHz == null) {
+      return RangeTake.failed(
+        'No clear comfort pitch',
+        source: source,
+        analyzerVersion: analyzerVersion,
+      );
+    }
+    if (failTargetCleanup) throw RangeCaptureCleanupFailure();
     final target = playing!;
     if (target >= low && target <= high) {
       return RangeTake.pitch(
@@ -79,6 +93,41 @@ class _Singer implements RangeProbe {
     playing = midi;
     played.add(midi);
   }
+}
+
+class _InterruptibleSinger extends _Singer implements InterruptibleRangeProbe {
+  _InterruptibleSinger() : super(53, 69, source: MeasurementSource.microphone);
+  final events = StreamController<AudioLabInterruption>.broadcast(sync: true);
+  Completer<void>? targetGate;
+  bool targetStarted = false;
+  bool failTargetRoute = false;
+  int? failAfterRecords;
+  int cancels = 0;
+
+  @override
+  Stream<AudioLabInterruption> get interruptions => events.stream;
+
+  @override
+  Future<RangeTake> record(Duration duration, {double? targetHz}) async {
+    if (targetHz != null) {
+      targetStarted = true;
+      await targetGate?.future;
+      if (failTargetRoute) throw RangeCaptureRouteChanged();
+      if (recordCalls == failAfterRecords) {
+        throw const FormatException('PCM read failed');
+      }
+    }
+    return super.record(duration, targetHz: targetHz);
+  }
+
+  @override
+  Future<void> cancel() async {
+    cancels++;
+    await targetGate?.future;
+  }
+
+  @override
+  Future<void> close() => events.close();
 }
 
 class _Bundle extends CachingAssetBundle {
@@ -246,6 +295,195 @@ void main() {
       expect(doc['kind'], 'prerecorded_piano_notes');
       expect(doc['rightsReference'], contains('Mennan Sevim'));
     });
+  });
+
+  testWidgets('range reference interruption never begins a target take', (
+    tester,
+  ) async {
+    final history = InMemoryResultHistory();
+    final store = await _pumpHome(tester, history: history);
+    final singer = _Singer(53, 69, source: MeasurementSource.microphone);
+    final player = FakeClipPlayer();
+    Navigator.of(tester.element(find.byType(HomeShell))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RangeTestScreen(
+          probe: singer,
+          referencePlayer: player,
+          pause: const Duration(milliseconds: 10),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Başla'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(player.calls, ['play']);
+    expect(singer.recordCalls, 1, reason: 'only the comfort take');
+    player.end.completeError(StateError('Interrupted reference'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Ölçülemedi'), findsOneWidget);
+    expect(find.textContaining('Referans tamamlanmadı'), findsOneWidget);
+    expect(singer.recordCalls, 1);
+    expect(store.rangeTests, isEmpty);
+    expect(await history.load(), isEmpty);
+    expect(player.calls, ['play', 'stop']);
+    await tester.pumpWidget(const SizedBox());
+    expect(player.calls.last, 'close');
+  });
+
+  testWidgets('range background invalidates a pending target take', (
+    tester,
+  ) async {
+    final store = await _pumpHome(tester);
+    final singer = _InterruptibleSinger()..targetGate = Completer<void>();
+    Navigator.of(tester.element(find.byType(HomeShell))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RangeTestScreen(
+          probe: singer,
+          playNote: singer.play,
+          pause: const Duration(milliseconds: 10),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Başla'));
+    await tester.pump();
+    expect(singer.targetStarted, isTrue);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(singer.cancels, 1);
+    expect(find.textContaining('Ölçüm kesildi'), findsOneWidget);
+    await tester.tap(find.text('Tekrar dene'));
+    await tester.pump();
+    expect(singer.played, hasLength(1));
+    singer.targetGate!.complete();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(singer.played, hasLength(1));
+    expect(store.rangeTests, isEmpty);
+    expect(find.textContaining('Ölçüm kesildi'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  for (final event in AudioLabInterruption.values) {
+    testWidgets('range $event invalidates a pending reference', (tester) async {
+      final store = await _pumpHome(tester);
+      final singer = _InterruptibleSinger();
+      final end = Completer<void>();
+      Navigator.of(tester.element(find.byType(HomeShell))).push(
+        MaterialPageRoute<void>(
+          builder: (_) => RangeTestScreen(
+            probe: singer,
+            playNote: (midi) async {
+              await singer.play(midi);
+              await end.future;
+            },
+            pause: const Duration(milliseconds: 10),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Başla'));
+      await tester.pump();
+      expect(singer.played, hasLength(1));
+      singer.events.add(event);
+      await tester.pump();
+      end.complete();
+      await tester.pump();
+      expect(singer.recordCalls, 1);
+      expect(singer.cancels, 1);
+      expect(singer.played, hasLength(1));
+      expect(store.rangeTests, isEmpty);
+      expect(find.textContaining('Ölçüm kesildi'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('range route mismatch without event aborts the ladder', (
+    tester,
+  ) async {
+    final store = await _pumpHome(tester);
+    final singer = _InterruptibleSinger()..failTargetRoute = true;
+    Navigator.of(tester.element(find.byType(HomeShell))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RangeTestScreen(
+          probe: singer,
+          playNote: singer.play,
+          pause: const Duration(milliseconds: 10),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Başla'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(find.textContaining('Ölçüm kesildi'), findsOneWidget);
+    expect(singer.cancels, 1);
+    expect(singer.played, hasLength(1));
+    expect(store.rangeTests, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('record transport failure does not save a partial range', (
+    tester,
+  ) async {
+    final history = InMemoryResultHistory();
+    final store = await _pumpHome(tester, history: history);
+    final singer = _InterruptibleSinger()..failAfterRecords = 3;
+    Navigator.of(tester.element(find.byType(HomeShell))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RangeTestScreen(
+          probe: singer,
+          playNote: singer.play,
+          pause: const Duration(milliseconds: 10),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Başla'));
+    for (
+      var i = 0;
+      i < 50 && find.textContaining('Kayıt işlenemedi').evaluate().isEmpty;
+      i++
+    ) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(singer.played, hasLength(3));
+    expect(singer.recordCalls, 3, reason: 'comfort and two valid target takes');
+    expect(find.textContaining('Kayıt işlenemedi'), findsOneWidget);
+    expect(singer.cancels, 1);
+    expect(store.rangeTests, isEmpty);
+    expect(store.rangeScores, isEmpty);
+    expect(await history.load(), isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('range capture cleanup failure blocks further notes and result', (
+    tester,
+  ) async {
+    final store = await _pumpHome(tester);
+    final singer = _Singer(53, 69, source: MeasurementSource.microphone)
+      ..failTargetCleanup = true;
+    Navigator.of(tester.element(find.byType(HomeShell))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RangeTestScreen(
+          probe: singer,
+          playNote: singer.play,
+          pause: const Duration(milliseconds: 10),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Başla'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(find.textContaining('Ses kaynakları kapatılamadı'), findsOneWidget);
+    expect(singer.recordCalls, 2);
+    expect(singer.played, hasLength(1));
+    expect(store.rangeTests, isEmpty);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('play-and-listen run saves the range and the practice register', (

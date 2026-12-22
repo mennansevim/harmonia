@@ -21,6 +21,7 @@ import 'package:resonia/choir/domain/part_ladder.dart';
 import 'package:resonia/choir/domain/submission.dart';
 import 'package:resonia/domain/audio/capture_quality.dart';
 import 'package:resonia/trainer/app/scope.dart';
+import 'package:resonia/features/rhythm_imitation/rhythm_imitation_screen.dart';
 import 'package:resonia/trainer/audio/trainer_audio.dart';
 import 'package:resonia/trainer/home/home_shell.dart';
 import 'package:resonia/trainer/state/trainer_store.dart';
@@ -517,6 +518,15 @@ void main() {
       await tester.tap(find.byKey(const Key('choir_tab_exercises')));
       await tester.pumpAndSettle();
       expect(find.text('Egzersiz'), findsWidgets);
+      // Said once at the top, not on every row (user decision 2026-12-22).
+      expect(find.byKey(const Key('choir_ex_draft_note')), findsOneWidget);
+      // KORO-YIL-01: no week is assumed until the singer picks one.
+      expect(find.byKey(const Key('choir_week_empty')), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('NEFES VE ISINMA'),
+        60,
+        scrollable: find.byType(Scrollable).last,
+      );
       expect(find.text('NEFES VE ISINMA'), findsOneWidget);
       // Faz 2a: ready routines on top, guided blocks in the groups.
       expect(find.text('HAZIR RUTİN'), findsOneWidget);
@@ -524,31 +534,53 @@ void main() {
         'choir_ex_routine-5',
         'choir_ex_routine-10',
         'choir_ex_body',
+        'choir_ex_palate',
         'choir_ex_lib_breath',
         'choir_ex_straw',
         'choir_ex_siren',
         'choir_ex_lib_warmup',
+        'choir_ex_nasal',
+        'choir_ex_vowel-set',
+        'choir_ex_missed-letter',
       ]) {
         await tester.scrollUntilVisible(
           find.byKey(Key(key)),
-          200,
+          60, // Less than a row, or a short row is stepped over.
           scrollable: find.byType(Scrollable).last,
         );
         expect(find.byKey(Key(key)), findsOneWidget, reason: key);
+        expect(find.text('TASLAK'), findsNothing, reason: key);
       }
       // The alto gets the range row and the alto block, not another part's.
-      for (final key in ['choir_ex_range', 'choir_ex_part-alto']) {
+      for (final key in [
+        'choir_ex_range',
+        'choir_ex_part-alto',
+        'choir_ex_memory',
+      ]) {
         await tester.scrollUntilVisible(
           find.byKey(Key(key)),
-          200,
+          60, // Less than a row, or a short row is stepped over.
           scrollable: find.byType(Scrollable).last,
         );
         expect(find.byKey(Key(key)), findsOneWidget, reason: key);
       }
       expect(find.byKey(const Key('choir_ex_part-bass')), findsNothing);
+      for (final key in ['choir_ex_single_note', 'choir_ex_koro_wrong_note']) {
+        await tester.scrollUntilVisible(
+          find.byKey(Key(key)),
+          60, // Less than a row, or a short row is stepped over.
+          scrollable: find.byType(Scrollable).last,
+        );
+        expect(find.byKey(Key(key)), findsOneWidget, reason: key);
+      }
       await tester.scrollUntilVisible(
         find.byKey(const Key('choir_ex_koro_rhythm_echo')),
-        200,
+        60,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.scrollUntilVisible(
+        find.text('RİTİM VE AKSAK'),
+        -50,
         scrollable: find.byType(Scrollable).last,
       );
       expect(find.text('RİTİM VE AKSAK'), findsOneWidget);
@@ -559,7 +591,7 @@ void main() {
       ]) {
         await tester.scrollUntilVisible(
           find.byKey(Key(key)),
-          200,
+          60, // Less than a row, or a short row is stepped over.
           scrollable: find.byType(Scrollable).last,
         );
         expect(find.byKey(Key(key)), findsOneWidget, reason: key);
@@ -567,12 +599,34 @@ void main() {
       expect(find.text('İç tempo (tıksız)'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.byKey(const Key('choir_ex_koro_rhythm_dictation')),
-        200,
+        60,
+        scrollable: find.byType(Scrollable).last,
+      );
+      // Syncopation opens the existing echo screen with that one pattern.
+      final syncopation = find.byKey(const Key('choir_ex_syncopation'));
+      await tester.scrollUntilVisible(
+        syncopation,
+        60,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.ensureVisible(syncopation);
+      await tester.pumpAndSettle();
+      await tester.tap(syncopation);
+      await tester.pumpAndSettle();
+      final echo = tester.widget<RhythmImitationScreen>(
+        find.byType(RhythmImitationScreen),
+      );
+      expect(echo.patterns!.single.exercise.exercise.id, 'concept-syncopation');
+      Navigator.of(tester.element(find.byType(RhythmImitationScreen))).pop();
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('choir_ex_aksak-part')),
+        60,
         scrollable: find.byType(Scrollable).last,
       );
       await tester.scrollUntilVisible(
         find.byKey(const Key('choir_ex_health')),
-        200,
+        60,
         scrollable: find.byType(Scrollable).last,
       );
       expect(find.byKey(const Key('choir_ex_cooldown')), findsOneWidget);
@@ -588,7 +642,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.byKey(const Key('today_choir_due')),
-        200,
+        60,
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.text('Hafta ödevi'), findsOneWidget);

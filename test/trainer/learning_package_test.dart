@@ -1096,27 +1096,36 @@ void main() {
       }
     }
 
-    testWidgets('Today shows the level, its progress and opens the ladder', (
+    testWidgets('the practice ladder sits on Progress, not on Today', (
       tester,
     ) async {
       player = FakeClipPlayer();
       final store = await _store();
       await tester.pumpWidget(app(store));
       await settle(tester);
-      // HOME-DECK-01: Today shows the practice-level ladder (total XP,
-      // never a voice score); the programme level stays on its own screen.
-      String text(String k) => tester.widget<Text>(find.byKey(Key(k))).data!;
-      expect(text('today_xp_level'), 'Dinleyici');
-      expect(
-        tester
-            .widget<Text>(find.byKey(const Key('today_xp_total')))
-            .textSpan!
-            .toPlainText(),
-        '0 / 500 XP',
+      // User decision 2026-12-22: Today keeps the streak only; XP (total
+      // practice, never a voice score) has one home, on Progress.
+      expect(find.byKey(const Key('today_streak')), findsOneWidget);
+      expect(find.byKey(const Key('today_xp')), findsNothing);
+      expect(find.byKey(const Key('today_goal_ring')), findsNothing);
+      expect(find.textContaining('XP'), findsNothing);
+      store.recordPackagePractice(
+        musicIntro,
+        musicIntro.levels.first.practice.first,
+        _pitch('draft-perc-highlow-200'),
       );
-      expect(find.byKey(const Key('today_level')), findsNothing);
-      await tapKey(tester, 'today_xp');
-      expect(find.byKey(const Key('level_card')), findsOneWidget);
+      await tapKey(tester, 'tab_2');
+      final card = find.byKey(const Key('level_card'));
+      await tester.scrollUntilVisible(
+        card,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(card, findsOneWidget);
+      expect(
+        find.descendant(of: card, matching: find.text('Maestro')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a new beginner reaches step 1 with one action from Today', (
@@ -1201,6 +1210,17 @@ void main() {
       );
       expect(find.byKey(const Key('pkg_free_practice')), findsNothing);
       expect(find.byKey(const Key('lib_categories')), findsNothing);
+      // SERBEST-01: free practice is one tap away, the programme waits.
+      await tapKey(tester, 'side_free');
+      expect(find.byKey(const Key('lib_categories')), findsOneWidget);
+      expect(find.byKey(const Key('pkg_start_card')), findsNothing);
+      await tapKey(tester, 'cat_exam');
+      expect(find.byKey(const Key('lib_mock_exam')), findsOneWidget);
+      await tester.tap(find.byTooltip('Geri').last);
+      await settle(tester);
+      await tapKey(tester, 'side_programme');
+      expect(find.byKey(const Key('pkg_hero')), findsOneWidget);
+      expect(store.packageCursor!.step!.id, 'music-intro.l1.s2');
     });
 
     testWidgets('a step finished from Exercises ticks Today', (tester) async {
@@ -1227,11 +1247,16 @@ void main() {
       expect(find.text('Bugünlük tamam'), findsOneWidget);
       // The ticked row says what is true: a round was done today (not that
       // it passed); the step that opens tomorrow is named, not as done.
-      expect(find.text('Bugünkü tur yapıldı'), findsOneWidget);
       expect(
-        find.text('Yarın: Daha yakın iki ses · Seviye 1 · Yön ve vuruş'),
+        find.descendant(
+          of: find.byKey(const Key('daily_plan')),
+          matching: find.text('Bugünkü tur yapıldı'),
+        ),
         findsOneWidget,
       );
+      // The two-day rule: the step learned today comes back tomorrow, so
+      // the next new step is never promised (2026-12-22).
+      expect(find.text('Yarın: İki sesin yönünü bul · 2. gün'), findsOneWidget);
       expect(find.text('Daha yakın iki ses'), findsNothing);
     });
 
@@ -1250,7 +1275,7 @@ void main() {
         );
         await settle(tester);
         expect(find.byKey(const Key('lib_categories')), findsOneWidget);
-        expect(find.text('Serbest pratik'), findsWidgets);
+        expect(find.text('Serbest çalışma'), findsWidgets);
         expect(find.byKey(const Key('pkg_start_card')), findsNothing);
         expect(store.packageCursor!.step!.id, 'music-intro.l1.s1');
       },

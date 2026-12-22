@@ -248,7 +248,8 @@ class TrainerPitchSingSession extends ChangeNotifier {
           take != null &&
           take.samples.isNotEmpty &&
           _session.phase == SingleToneSessionPhase.finished &&
-          _session.outcome?.retryReason != SessionRetryReason.interrupted) {
+          _session.outcome?.retryReason != SessionRetryReason.interrupted &&
+          _session.outcome?.retryReason != SessionRetryReason.cleanupFailed) {
         _take = take;
       }
     } finally {

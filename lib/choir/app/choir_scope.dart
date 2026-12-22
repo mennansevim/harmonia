@@ -210,6 +210,8 @@ class DueShape extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = CT.of(context);
     final count = text.dueCount(now, due);
+    final fill = now.isAfter(due) ? TC.primarySoft : TC.sun;
+    final ink = TC.contrastOn(fill);
     return Semantics(
       label: text.dueLabel(now, due),
       excludeSemantics: true,
@@ -218,7 +220,7 @@ class DueShape extends StatelessWidget {
         padding: const EdgeInsets.all(8),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: now.isAfter(due) ? TC.primarySoft : TC.sun,
+          color: fill,
           borderRadius: BorderRadius.circular(20),
         ),
         child: Column(
@@ -228,7 +230,7 @@ class DueShape extends StatelessWidget {
               Text(
                 count.$1,
                 style: TextStyle(
-                  color: TC.ink,
+                  color: ink,
                   fontSize: 27,
                   fontWeight: FontWeight.w700,
                   height: 1.1,
@@ -237,7 +239,7 @@ class DueShape extends StatelessWidget {
               Text(
                 count.$2,
                 style: TextStyle(
-                  color: TC.ink,
+                  color: ink,
                   fontSize: 9,
                   fontWeight: FontWeight.w600,
                 ),
@@ -249,7 +251,7 @@ class DueShape extends StatelessWidget {
                   text.dueLabel(now, due),
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: TC.ink,
+                    color: ink,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
@@ -394,11 +396,11 @@ class LimePlay extends StatelessWidget {
               ? Padding(
                   padding: EdgeInsets.all(14),
                   child: CircularProgressIndicator(
-                    color: TC.ink,
+                    color: TC.onSun,
                     strokeWidth: 2.4,
                   ),
                 )
-              : Icon(playing ? Ic.pause : Ic.play, color: TC.ink, size: 20),
+              : Icon(playing ? Ic.pause : Ic.play, color: TC.onSun, size: 20),
         ),
       ),
     ),
@@ -444,6 +446,7 @@ class ChoirRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final plain = color == TC.card;
+    final ink = TC.contrastOn(tint ?? color);
     return Padding(
       padding: const EdgeInsets.only(bottom: 9),
       child: AppCard(
@@ -468,7 +471,7 @@ class ChoirRow extends StatelessWidget {
                 child: Icon(icon, color: TC.primary, size: 18),
               )
             else
-              Icon(icon, color: TC.ink, size: 29),
+              Icon(icon, color: ink, size: 29),
             SizedBox(
               width: leading == null && tint != null ? 0 : (plain ? 13 : 14),
             ),
@@ -476,13 +479,13 @@ class ChoirRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: TT.title),
+                  Text(title, style: TT.title.copyWith(color: ink)),
                   if (subtitle != null) ...[
                     const SizedBox(height: 3),
                     Text(
                       subtitle!,
                       style: TT.small.copyWith(
-                        color: plain ? TC.muted : TC.ink,
+                        color: plain ? TC.muted : ink,
                         fontSize: plain ? 11 : 12,
                         height: 1.5,
                       ),
@@ -508,7 +511,7 @@ class ChoirRow extends StatelessWidget {
                           size: 16,
                         ),
                       )
-                    : Icon(Ic.arrowUpRight, color: TC.ink, size: 20)),
+                    : Icon(Ic.arrowUpRight, color: ink, size: 20)),
           ],
         ),
       ),

@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../choir/app/guided_block_screen.dart';
+import '../choir/domain/guided_practice_blocks.dart';
 import '../domain/content/rhythm_patterns.dart';
 import '../domain/lang.dart';
+import '../domain/perception/famous_tunes.dart';
 import '../features/rhythm_imitation/rhythm_imitation_screen.dart';
 import '../trainer/app/scope.dart';
 import '../trainer/domain/curriculum.dart';
@@ -15,6 +18,7 @@ import '../trainer/koro/melody_echo.dart';
 import '../trainer/koro/melody_echo_levels.dart';
 import '../trainer/koro/range_test.dart';
 import '../trainer/koro/voice_count.dart';
+import '../trainer/koro/wrong_note_screen.dart';
 import '../trainer/learn/lesson_flow.dart';
 import '../trainer/learn/package_flow.dart';
 import '../trainer/learn/phrase_lesson_screen.dart';
@@ -379,6 +383,19 @@ List<ReviewItem> buildReviewCatalog() {
       open: (_) => const VoiceCountScreen(),
     ),
     ReviewItem(
+      id: 'library.wrong-note',
+      group: library,
+      path: lib,
+      title: tr('Yanlış notayı bul', 'Find the wrong note'),
+      subtitle: tr(
+        '${famousTunes.length} bilinen ezgi, dört zorluk',
+        '${famousTunes.length} well-known tunes, four difficulties',
+      ),
+      kind: tr('Oyun', 'Game'),
+      input: ReviewInput.screen,
+      open: (_) => const WrongNoteScreen(),
+    ),
+    ReviewItem(
       id: 'library.mock-exam',
       group: library,
       path: lib,
@@ -392,6 +409,28 @@ List<ReviewItem> buildReviewCatalog() {
       open: (_) => const MockExamScreen(),
     ),
   ]);
+
+  final choir = ReviewGroup(
+    'choir-guided',
+    tr('Koro · rehberli çalışmalar', 'Choir · guided exercises'),
+  );
+  for (final b in allGuidedBlocks) {
+    items.add(
+      ReviewItem(
+        id: 'guided.${b.id}',
+        group: choir,
+        path: tr('Koro · Egzersiz', 'Choir · Exercises'),
+        title: tr(b.titleTr, b.titleEn),
+        subtitle: tr(
+          '${b.steps.length} adım · ${b.minutes} dk · ölçüm yok',
+          '${b.steps.length} steps · ${b.minutes} min · not measured',
+        ),
+        kind: tr('Rehber', 'Guide'),
+        input: ReviewInput.none,
+        open: (_) => GuidedBlockScreen(block: b),
+      ),
+    );
+  }
   return items;
 }
 
@@ -450,12 +489,14 @@ List<ReviewExclusion> get reviewExclusions => [
   ),
   ReviewExclusion(
     tr(
-      'Koro modu (Egzersiz, Nabız, Kayıt)',
-      'Choir mode (Exercises, Pulse, Takes)',
+      'Koro modu (Nabız, Kayıt, Ödev)',
+      'Choir mode (Pulse, Takes, Assignments)',
     ),
     tr(
-      'Koro hesabı ve sunucu ister; ayrı bir inceleme olarak ele alınmalı.',
-      'Needs a choir account and the server; a separate review.',
+      'Koro hesabı ve sunucu ister; ayrı bir inceleme olarak ele alınmalı. '
+          'Rehberli çalışma metinleri yukarıdaki listede.',
+      'Needs a choir account and the server; a separate review. The guided '
+          'texts are in the list above.',
     ),
   ),
   ReviewExclusion(

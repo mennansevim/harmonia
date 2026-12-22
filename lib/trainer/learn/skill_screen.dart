@@ -162,7 +162,7 @@ class _SkillScreenState extends State<SkillScreen> {
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
               child: SoftButton(
                 key: const Key('skill_free'),
-                label: tr('Serbest çalışma', 'Free practice'),
+                label: tr('Kendin ayarla', 'Set it up yourself'),
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => PracticeSetupScreen(trainer: kind),

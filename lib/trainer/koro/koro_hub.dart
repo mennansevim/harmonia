@@ -2,30 +2,33 @@ import 'package:flutter/material.dart';
 
 import '../../domain/lang.dart';
 import '../app/scope.dart';
-import '../settings/settings_tab.dart';
-import '../ui/kit.dart';
-import '../ui/study_page_header.dart';
-import '../ui/mascot_catalog.dart';
-import 'exercise_catalog.dart';
 import '../domain/learning_package.dart';
 import '../learn/package_flow.dart';
+import '../settings/settings_tab.dart';
+import '../state/trainer_store.dart';
+import '../ui/kit.dart';
+import '../ui/mascot_catalog.dart';
+import '../ui/study_page_header.dart';
+import 'exercise_catalog.dart';
 import 'exercise_tab_parts.dart';
+import 'wrong_note_screen.dart';
 
-/// Exercise library ("Egzersizler" tab, for every learner — ADR-035): ear
-/// training paths plus single-voice and 2/3/4-voice work built on the
-/// Resonia capture/pitch core, filtered by category. Status tags stay honest
-/// about what is experimental, draft or still waiting for recordings.
+/// The "Egzersizler" tab (every learner, ADR-035) with its two sides:
+/// "Programım" (the package's one next step) and "Serbest çalışma".
 ///
-/// MOBILE-IA-01: compact shared title over DESIGN-EX10's category squares
-/// and list rows; scheduling belongs to Today and its plan detail page.
+/// SERBEST-01 (2026-12-22): free practice used to be a catalog that a
+/// learner with a programme could not reach from the tab. It now sits one
+/// tap away and asks one question at a time: a game to start at once, then
+/// four things to do; the lists wait behind them. Status tags stay honest
+/// about what is experimental, draft or still waiting for recordings.
 class KoroHub extends StatefulWidget {
   const KoroHub({super.key, this.asTab = false, this.freePractice = false});
 
   /// Shown as the home "Egzersizler" tab: no back button, a profile button.
   final bool asTab;
 
-  /// The whole catalog ("Serbest pratik"), opened from the package card.
-  /// With an active package the tab itself shows the package first.
+  /// Opens on "Serbest çalışma" alone, without the switch: for links that
+  /// mean free practice.
   final bool freePractice;
 
   @override
@@ -33,17 +36,371 @@ class KoroHub extends StatefulWidget {
 }
 
 class _KoroHubState extends State<KoroHub> {
-  var _area = ExerciseArea.ear;
+  var _free = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final cursor = TrainerScope.of(context).store.packageCursor;
+    final both = !widget.freePractice && cursor != null;
+    final free = !both || _free;
+    return _Page(
+      title: widget.freePractice
+          ? freePracticeTitle
+          : tr('Egzersizler', 'Exercises'),
+      subtitle: free
+          ? tr('Canın ne çalışmak istiyor?', 'What do you feel like doing?')
+          : tr('Programın', 'Your programme'),
+      asTab: widget.asTab,
+      children: [
+        if (both) ...[
+          _SideSwitch(free: free, onChanged: (v) => setState(() => _free = v)),
+          const SizedBox(height: 18),
+        ],
+        if (free)
+          _FreePractice(cursor: cursor)
+        else
+          PackageHero(cursor: cursor),
+      ],
+    );
+  }
+}
+
+/// One name for it everywhere.
+String get freePracticeTitle => tr('Serbest çalışma', 'Free practice');
+
+/// The areas in the order they are offered, each as something to do.
+const _areas = [
+  ExerciseArea.ear,
+  ExerciseArea.rhythm,
+  ExerciseArea.voice,
+  ExerciseArea.exam,
+];
+
+extension _AreaAction on ExerciseArea {
+  String get action => switch (this) {
+    ExerciseArea.rhythm => tr('Ritim tut', 'Keep the beat'),
+    ExerciseArea.voice => tr('Sesini çalıştır', 'Use your voice'),
+    ExerciseArea.exam => tr('Sınava hazırlan', 'Prepare for an exam'),
+    _ => tr('Dinle ve bul', 'Listen and find'),
+  };
+
+  String get detail => switch (this) {
+    ExerciseArea.rhythm => tr('Dokun, alkışla, yaz', 'Tap, clap, write'),
+    ExerciseArea.voice => tr('Nefes, ısınma, ezgi', 'Breath, warm-up, melody'),
+    ExerciseArea.exam => tr('Deneme sınavı, eser', 'Mock exam, piece'),
+    _ => tr('Oyunlar, nota, aralık', 'Games, notes, intervals'),
+  };
+}
+
+/// Shared frame of the tab and its lists.
+class _Page extends StatelessWidget {
+  const _Page({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.children,
+    this.asTab = false,
+  });
+  final String title, subtitle;
+  final List<Widget> children;
+  final bool asTab;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: TC.canvas,
+    body: DecoratedBox(
+      decoration: BoxDecoration(gradient: softStageGradient()),
+      child: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          SoftPageHeader(
+            title: title,
+            subtitle: subtitle,
+            leading: asTab
+                ? null
+                : BackSquare(onTap: () => Navigator.of(context).maybePop()),
+            actions: asTab ? const [ProfileButton()] : const [],
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// "Programım | Serbest çalışma". Its own widget because the labels must
+/// shrink, not wrap, with very large text.
+class _SideSwitch extends StatelessWidget {
+  const _SideSwitch({required this.free, required this.onChanged});
+  final bool free;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(4),
+    decoration: BoxDecoration(
+      color: TC.card,
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Row(
+      children: [
+        for (final v in const [false, true])
+          Expanded(
+            child: Semantics(
+              button: true,
+              selected: v == free,
+              child: GestureDetector(
+                key: Key(v ? 'side_free' : 'side_programme'),
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  tapHaptic(context);
+                  onChanged(v);
+                },
+                child: Container(
+                  height: 48,
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  decoration: BoxDecoration(
+                    color: v == free ? TC.primarySoft : null,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      v ? freePracticeTitle : tr('Programım', 'My programme'),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                        color: v == free ? TC.primary : TC.body,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+/// First screen of free practice: start a game now, or pick what to do.
+class _FreePractice extends StatelessWidget {
+  const _FreePractice({required this.cursor});
+  final PackageCursor? cursor;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = _rows(context);
+    final recent = [
+      for (final id in _recentIds(TrainerScope.of(context).store))
+        for (final r in rows)
+          if (r.id == id && r.open != null) r,
+    ];
+    final review = rows.where((r) => r.id == 'lib_review').firstOrNull;
+    // Two tiles side by side need room for their names.
+    final wide =
+        MediaQuery.sizeOf(context).width /
+            (MediaQuery.textScalerOf(context).scale(16) / 16) >=
+        300;
+    Widget tile(ExerciseArea a) => AreaTile(
+      area: a,
+      title: a.action,
+      detail: a.detail,
+      onTap: () => _push(context, _AreaPage(area: a)),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _GameHero(level: TrainerScope.of(context).store.wrongNoteLevel),
+        if (review != null) ...[const SizedBox(height: 6), review.child],
+        _Section(tr('Ne yapmak istersin?', 'What would you like to do?'), ''),
+        Column(
+          key: const Key('lib_categories'),
+          children: [
+            if (wide)
+              for (var i = 0; i < _areas.length; i += 2)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: tile(_areas[i])),
+                        const SizedBox(width: 10),
+                        Expanded(child: tile(_areas[i + 1])),
+                      ],
+                    ),
+                  ),
+                )
+            else
+              for (final a in _areas)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: tile(a),
+                ),
+          ],
+        ),
+        if (recent.isNotEmpty) ...[
+          _Section(tr('Son açtıkların', 'Opened recently'), ''),
+          Wrap(
+            key: const Key('lib_recent'),
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final r in recent)
+                _RecentPill(
+                  key: Key('recent_${r.id}'),
+                  title: r.title,
+                  onTap: r.open!,
+                ),
+            ],
+          ),
+        ],
+        // PKG-01: a learner who left the package can start it again here
+        // (with a confirmation).
+        if (cursor == null) ...[
+          const SizedBox(height: 14),
+          const PackageStartCard(),
+        ],
+        const SizedBox(height: 6),
+        Center(
+          child: TextLink(
+            key: const Key('lib_all'),
+            tr('Tüm egzersizler ve arama', 'All exercises and search'),
+            onTap: () => _push(context, const _AllPage()),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+void _push(BuildContext context, Widget page) =>
+    Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => page));
+
+/// The game that needs nothing but ears, one tap away.
+class _GameHero extends StatelessWidget {
+  const _GameHero({required this.level});
+  final int level;
+
+  @override
+  Widget build(BuildContext context) => HeroCard(
+    key: const Key('free_hero'),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          trCaps(
+            tr('Oyun · zorluk ${level + 1}', 'Game · difficulty ${level + 1}'),
+          ),
+          style: TT.heroCaps,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          tr('Yanlış notayı bul', 'Find the wrong note'),
+          style: TT.title.copyWith(
+            color: TC.onHero,
+            fontSize: 20,
+            height: 1.25,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          tr(
+            'Bildiğin ezgide tek nota değişti. Hangisi?',
+            'One note changed in a tune you know. Which one was it?',
+          ),
+          style: TextStyle(color: TC.heroMuted, fontSize: 13, height: 1.4),
+        ),
+        const SizedBox(height: 14),
+        BigButton(
+          key: const Key('free_hero_start'),
+          label: tr('Oyna', 'Play'),
+          icon: Ic.play,
+          onPressed: () {
+            _remember(TrainerScope.of(context).store, 'koro_wrong_note');
+            pushExercise(context, const WrongNoteScreen());
+          },
+        ),
+      ],
+    ),
+  );
+}
+
+class _RecentPill extends StatelessWidget {
+  const _RecentPill({super.key, required this.title, required this.onTap});
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => TextButton.icon(
+    onPressed: () {
+      tapHaptic(context);
+      onTap();
+    },
+    style: TextButton.styleFrom(
+      backgroundColor: TC.card,
+      foregroundColor: TC.ink,
+      minimumSize: const Size(48, 48),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+    icon: Icon(Ic.history, size: 16, color: TC.primary),
+    label: Text(title, style: TT.title.copyWith(height: 1.2)),
+  );
+}
+
+/// One area's exercises: games first, unfinished work last and named so.
+class _AreaPage extends StatelessWidget {
+  const _AreaPage({required this.area});
+  final ExerciseArea area;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = [
+      for (final r in _rows(context))
+        if (r.area == area) r,
+    ];
+    return _Page(
+      key: Key('area_${area.name}'),
+      title: area.action,
+      subtitle: area.detail,
+      children: [
+        for (final (kind, label) in [
+          (_Kind.game, tr('Oyunlar', 'Games')),
+          (_Kind.path, tr('Konu seç', 'Pick a topic')),
+          (_Kind.practice, tr('Alıştırmalar', 'Practice')),
+          (_Kind.lab, tr('Deneme aşamasında', 'Still being tested')),
+          (_Kind.soon, null),
+        ])
+          if (rows.any((r) => r.kind == kind)) ...[
+            if (label != null) _SubSection(label),
+            for (final r in rows)
+              if (r.kind == kind) r.child,
+          ],
+        if (rows.any((r) => r.kind == _Kind.lab)) const _DraftNote(),
+      ],
+    );
+  }
+}
+
+/// Everything in one list, with a search by name.
+class _AllPage extends StatefulWidget {
+  const _AllPage();
+  @override
+  State<_AllPage> createState() => _AllPageState();
+}
+
+class _AllPageState extends State<_AllPage> {
   final _search = TextEditingController();
   var _query = '';
-
-  /// The round area buttons, in the study's order (ENVATO-ADAPT-01).
-  static const _areas = [
-    ExerciseArea.ear,
-    ExerciseArea.voice,
-    ExerciseArea.rhythm,
-    ExerciseArea.exam,
-  ];
 
   @override
   void dispose() {
@@ -51,253 +408,205 @@ class _KoroHubState extends State<KoroHub> {
     super.dispose();
   }
 
-  static String _countLabel(int n) =>
-      tr('$n egzersiz', n == 1 ? '1 exercise' : '$n exercises');
-
   /// Turkish-aware lower case for the search ("İ" → "i", "I" → "ı").
   static String _fold(String s) =>
       s.replaceAll('İ', 'i').replaceAll('I', 'ı').toLowerCase();
 
-  /// Every row of the tab with its area and kind: the catalog plus the
-  /// rows that are not plain catalog entries (review, range test, mock exam
-  /// and the closed 2/3/4-part echo).
-  List<_Row> _rows(BuildContext context) {
-    final store = TrainerScope.of(context).store;
-    final rangeText = rangeLabel(store);
-    final due = store.dueReview.length;
-    return [
-      for (final e in exerciseEntries(context))
-        _Row(
-          e.category,
-          e.title,
-          e.skill != null
-              ? _Kind.path
-              : e.lab
-              ? _Kind.lab
-              : _Kind.practice,
-          ExerciseRow.entry(e),
-        ),
-      if (due > 0)
-        _Row(
-          ExerciseArea.ear,
-          tr('Tekrar', 'Review'),
-          _Kind.practice,
-          ExerciseRow(
-            key: const Key('lib_review'),
-            icon: Ic.repeat,
-            fill: TC.sun,
-            ink: TC.onSun,
-            title: tr('Tekrar', 'Review'),
-            subtitle: tr('$due kart hazır', '$due cards ready'),
-            onTap: () async {
-              await openReview(context);
-              setState(() {});
-            },
-          ),
-        ),
-      _Row(
-        ExerciseArea.voice,
-        tr('Ses aralığını ölç', 'Measure your range'),
-        _Kind.practice,
-        ExerciseRow(
-          key: const Key('koro_range'),
-          icon: Ic.ruler,
-          fill: TC.primarySoft,
-          ink: TC.primary,
-          title: tr('Ses aralığını ölç', 'Measure your range'),
-          subtitle: rangeText == null
-              ? tr(
-                  'Piyanoyu dinle, tekrar et · mikrofon gerekli',
-                  'Hear the piano, repeat it · microphone needed',
-                )
-              : tr(
-                  'Son ölçüm: $rangeText · taslak',
-                  'Last measured: $rangeText · draft',
-                ),
-          tag: tr('DENEYSEL', 'EXPERIMENTAL'),
-          onTap: () => openRangeTest(context),
-        ),
-      ),
-      _Row(
-        ExerciseArea.exam,
-        tr('Konservatuvar denemesi', 'Conservatory mock exam'),
-        _Kind.practice,
-        ExerciseRow(
-          key: const Key('lib_mock_exam'),
-          icon: Ic.graduationCap,
-          fill: TC.warnSoft,
-          ink: TC.warn,
-          eyebrow: trCaps(
-            tr('Deneme sınavı · puansız', 'Mock exam · unscored'),
-          ),
-          title: tr('Konservatuvar denemesi', 'Conservatory mock exam'),
-          subtitle: tr(
-            'Tek ses, çok ses, ezgi, ritim ve eser; jüri sırasıyla',
-            'Single note, chords, melody, rhythm and piece; in jury order',
-          ),
-          onTap: () => openMockExam(context),
-        ),
-      ),
-      // Waits for the recorded piano chords (AGENTS.md): named, never
-      // opened.
-      _Row(
-        ExerciseArea.exam,
-        tr('2 / 3 / 4 sesli tekrar', '2 / 3 / 4-part echo'),
-        _Kind.soon,
-        const _SoonRow(),
-      ),
-    ];
-  }
-
   @override
   Widget build(BuildContext context) {
-    final store = TrainerScope.of(context).store;
-    final cursor = store.packageCursor;
-    if (!widget.freePractice && cursor != null) {
-      return _PackageHome(cursor: cursor, asTab: widget.asTab);
-    }
     final rows = _rows(context);
     final query = _fold(_query.trim());
-    final found = query.isEmpty
-        ? const <_Row>[]
-        : [
-            for (final r in rows)
-              if (_fold(r.title).contains(query) ||
-                  _fold(r.area.label).contains(query))
-                r,
-          ];
-    final inArea = [
+    final found = [
       for (final r in rows)
-        if (r.area == _area) r,
+        if (_fold(r.title).contains(query) ||
+            _fold(r.area.label).contains(query) ||
+            _fold(r.area.action).contains(query))
+          r,
     ];
-    final shown = query.isEmpty ? inArea : found;
-    final anyLab = shown.any((r) => r.kind == _Kind.lab);
-    return Scaffold(
-      backgroundColor: TC.canvas,
-      body: DecoratedBox(
-        decoration: BoxDecoration(gradient: softStageGradient()),
-        child: ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            SoftPageHeader(
-              title: widget.freePractice
-                  ? tr('Serbest pratik', 'Free practice')
-                  : tr('Egzersizler', 'Exercises'),
-              subtitle: tr(
-                'Bir alan seç, çalışmaya başla.',
-                'Pick an area and start practising.',
-              ),
-              leading: widget.asTab
-                  ? null
-                  : BackSquare(onTap: () => Navigator.of(context).maybePop()),
-              actions: widget.asTab ? const [ProfileButton()] : const [],
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // PKG-01: a learner who left the package can start it
-                  // again here (with a confirmation).
-                  if (cursor == null && query.isEmpty) ...[
-                    const SizedBox(height: 8),
-                    const PackageStartCard(),
-                  ],
-                  _SearchField(
-                    controller: _search,
-                    onChanged: (v) => setState(() => _query = v),
-                  ),
-                  if (query.isEmpty) ...[
-                    _Section(tr('Alanlar', 'Areas'), ''),
-                    // One row of four; two rows of two only with large
-                    // text, so an area never sits alone on a line.
-                    LayoutBuilder(
-                      key: const Key('lib_categories'),
-                      builder: (context, box) {
-                        final scale =
-                            MediaQuery.textScalerOf(context).scale(16) / 16;
-                        final perRow = scale > 1.4 && box.maxWidth < 360
-                            ? 2
-                            : 4;
-                        final circles = [
-                          for (final a in _areas)
-                            AreaCircle(
-                              area: a,
-                              count: rows.where((r) => r.area == a).length,
-                              selected: a == _area,
-                              onTap: () => setState(() => _area = a),
-                            ),
-                        ];
-                        return Column(
-                          children: [
-                            for (var r = 0; r < circles.length; r += perRow)
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  for (var i = r; i < r + perRow; i++)
-                                    Expanded(child: circles[i]),
-                                ],
-                              ),
-                          ],
-                        );
-                      },
-                    ),
-                    _Section(
-                      _area.label,
-                      _countLabel(inArea.length),
-                      key: Key('area_${_area.name}'),
-                      big: true,
-                    ),
-                    for (final (kind, label) in [
-                      (_Kind.path, tr('Ders yolları', 'Lesson paths')),
-                      (_Kind.practice, tr('Alıştırmalar', 'Practice')),
-                      (_Kind.soon, null),
-                      (_Kind.lab, tr('Laboratuvar', 'Lab')),
-                    ])
-                      if (inArea.any((r) => r.kind == kind)) ...[
-                        if (label != null)
-                          _SubSection(
-                            label,
-                            kind == _Kind.lab
-                                ? tr('henüz bitmedi', 'not finished yet')
-                                : null,
-                          ),
-                        for (final r in inArea)
-                          if (r.kind == kind) r.child,
-                      ],
-                  ] else ...[
-                    _Section(
-                      tr('Arama', 'Search'),
-                      tr('${found.length} sonuç', '${found.length} results'),
-                      key: const Key('lib_search_results'),
-                    ),
-                    if (found.isEmpty) const _Empty(),
-                    for (final r in found) r.child,
-                  ],
-                  if (anyLab)
-                    Padding(
-                      key: const Key('lib_draft_note'),
-                      padding: const EdgeInsets.only(top: 18),
-                      child: Text(draftNoteText, style: TT.small),
-                    ),
-                ],
-              ),
-            ),
-          ],
+    return _Page(
+      title: tr('Tüm egzersizler', 'All exercises'),
+      subtitle: tr('Adını yaz ya da listeden seç', 'Type a name or pick one'),
+      children: [
+        _SearchField(
+          controller: _search,
+          onChanged: (v) => setState(() => _query = v),
         ),
-      ),
+        if (query.isEmpty)
+          for (final a in _areas) ...[
+            _Section(a.action, ''),
+            for (final r in rows)
+              if (r.area == a) r.child,
+          ]
+        else ...[
+          _Section(
+            tr('Arama', 'Search'),
+            tr('${found.length} sonuç', '${found.length} results'),
+            key: const Key('lib_search_results'),
+          ),
+          if (found.isEmpty) const _Empty(),
+          for (final r in found) r.child,
+        ],
+        if (found.any((r) => r.kind == _Kind.lab)) const _DraftNote(),
+      ],
     );
   }
 }
 
-enum _Kind { path, practice, soon, lab }
+class _DraftNote extends StatelessWidget {
+  const _DraftNote();
+  @override
+  Widget build(BuildContext context) => Padding(
+    key: const Key('lib_draft_note'),
+    padding: const EdgeInsets.only(top: 18),
+    child: Text(draftNoteText, style: TT.small),
+  );
+}
+
+const _recentKey = 'free_recent';
+
+/// The last three exercises opened from free practice, newest first. Opened,
+/// not finished: nothing about practice is claimed from it.
+List<String> _recentIds(TrainerStore store) =>
+    switch (store.answers[_recentKey]) {
+      final List<Object?> ids => ids.whereType<String>().take(3).toList(),
+      _ => const [],
+    };
+
+void _remember(TrainerStore store, String id) {
+  store.answers[_recentKey] = [
+    id,
+    ..._recentIds(store).where((e) => e != id).take(2),
+  ];
+  store.save();
+}
+
+enum _Kind { game, path, practice, soon, lab }
 
 class _Row {
-  const _Row(this.area, this.title, this.kind, this.child);
+  const _Row(this.id, this.area, this.title, this.kind, this.child, this.open);
+
+  /// The row's key as text, also what "Son açtıkların" stores.
+  final String id;
   final ExerciseArea area;
   final String title;
   final _Kind kind;
   final Widget child;
+
+  /// Null for work that is not open yet.
+  final VoidCallback? open;
+}
+
+/// Every row with its area and kind: the catalog plus the rows that are not
+/// plain catalog entries (review, range test, mock exam and the closed
+/// 2/3/4-part echo).
+List<_Row> _rows(BuildContext context) {
+  final store = TrainerScope.of(context).store;
+  final rangeText = rangeLabel(store);
+  final due = store.dueReview.length;
+  _Row row(
+    String id,
+    ExerciseArea area,
+    _Kind kind,
+    String title,
+    VoidCallback onTap,
+    ExerciseRow Function(VoidCallback open) child,
+  ) {
+    void open() {
+      _remember(store, id);
+      onTap();
+    }
+
+    return _Row(id, area, title, kind, child(open), open);
+  }
+
+  return [
+    for (final e in exerciseEntries(context))
+      row(
+        (e.key! as ValueKey<String>).value,
+        e.category,
+        e.game
+            ? _Kind.game
+            : e.skill != null
+            ? _Kind.path
+            : e.lab
+            ? _Kind.lab
+            : _Kind.practice,
+        e.title,
+        e.onTap,
+        (open) => ExerciseRow.entry(e, onTap: open),
+      ),
+    if (due > 0)
+      row(
+        'lib_review',
+        ExerciseArea.ear,
+        _Kind.practice,
+        tr('Tekrar', 'Review'),
+        () => openReview(context),
+        (open) => ExerciseRow(
+          key: const Key('lib_review'),
+          icon: Ic.repeat,
+          fill: TC.sun,
+          ink: TC.onSun,
+          title: tr('Tekrar', 'Review'),
+          subtitle: tr('$due kart hazır', '$due cards ready'),
+          onTap: open,
+        ),
+      ),
+    row(
+      'koro_range',
+      ExerciseArea.voice,
+      _Kind.practice,
+      tr('Ses aralığını ölç', 'Measure your range'),
+      () => openRangeTest(context),
+      (open) => ExerciseRow(
+        key: const Key('koro_range'),
+        icon: Ic.ruler,
+        fill: TC.primarySoft,
+        ink: TC.primary,
+        title: tr('Ses aralığını ölç', 'Measure your range'),
+        subtitle: rangeText == null
+            ? tr(
+                'Piyanoyu dinle, tekrar et · mikrofon gerekli',
+                'Hear the piano, repeat it · microphone needed',
+              )
+            : tr(
+                'Son ölçüm: $rangeText · taslak',
+                'Last measured: $rangeText · draft',
+              ),
+        tag: tr('DENEYSEL', 'EXPERIMENTAL'),
+        onTap: open,
+      ),
+    ),
+    row(
+      'lib_mock_exam',
+      ExerciseArea.exam,
+      _Kind.practice,
+      tr('Konservatuvar denemesi', 'Conservatory mock exam'),
+      () => openMockExam(context),
+      (open) => ExerciseRow(
+        key: const Key('lib_mock_exam'),
+        icon: Ic.graduationCap,
+        fill: TC.warnSoft,
+        ink: TC.warn,
+        eyebrow: trCaps(tr('Deneme sınavı · puansız', 'Mock exam · unscored')),
+        title: tr('Konservatuvar denemesi', 'Conservatory mock exam'),
+        subtitle: tr(
+          'Tek ses, çok ses, ezgi, ritim ve eser; jüri sırasıyla',
+          'Single note, chords, melody, rhythm and piece; in jury order',
+        ),
+        onTap: open,
+      ),
+    ),
+    // Waits for the recorded piano chords (AGENTS.md): named, never opened.
+    _Row(
+      'lib_soon_chords',
+      ExerciseArea.exam,
+      tr('2 / 3 / 4 sesli tekrar', '2 / 3 / 4-part echo'),
+      _Kind.soon,
+      const _SoonRow(),
+      null,
+    ),
+  ];
 }
 
 class _SearchField extends StatelessWidget {
@@ -348,24 +657,14 @@ class _SearchField extends StatelessWidget {
 }
 
 class _SubSection extends StatelessWidget {
-  const _SubSection(this.text, this.note);
+  const _SubSection(this.text);
   final String text;
-  final String? note;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 6, bottom: 10),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
-      children: [
-        Expanded(
-          child: Semantics(
-            header: true,
-            child: Text(text, style: TT.title.copyWith(color: TC.body)),
-          ),
-        ),
-        if (note != null) Text(note!, style: TT.small),
-      ],
+    padding: const EdgeInsets.only(top: 12, bottom: 10),
+    child: Semantics(
+      header: true,
+      child: Text(text, style: TT.title.copyWith(color: TC.body)),
     ),
   );
 }
@@ -396,20 +695,16 @@ class _Empty extends StatelessWidget {
 }
 
 class _Section extends StatelessWidget {
-  const _Section(this.text, this.count, {super.key, this.big = false});
+  const _Section(this.text, this.count, {super.key});
   final String text;
   final String count;
-  final bool big;
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 20, bottom: 12),
     child: Row(
       children: [
         Expanded(
-          child: Semantics(
-            header: true,
-            child: Text(text, style: big ? TT.h3 : TT.section),
-          ),
+          child: Semantics(header: true, child: Text(text, style: TT.section)),
         ),
         Text(count, style: TT.small),
       ],
@@ -439,40 +734,6 @@ class _SoonRow extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Tag(tr('YAKINDA', 'COMING SOON'), color: TC.muted),
-        ],
-      ),
-    ),
-  );
-}
-
-/// Exercises with an active package (PKG-01): the package's one next step
-/// first, then its level and free practice; the catalog sits behind
-/// "Serbest pratik".
-class _PackageHome extends StatelessWidget {
-  const _PackageHome({required this.cursor, required this.asTab});
-  final PackageCursor cursor;
-  final bool asTab;
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: TC.canvas,
-    body: DecoratedBox(
-      decoration: BoxDecoration(gradient: softStageGradient()),
-      child: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          SoftPageHeader(
-            title: tr('Egzersizler', 'Exercises'),
-            subtitle: tr('Programın', 'Your programme'),
-            leading: asTab
-                ? null
-                : BackSquare(onTap: () => Navigator.of(context).maybePop()),
-            actions: asTab ? const [ProfileButton()] : const [],
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
-            child: PackageHero(cursor: cursor),
-          ),
         ],
       ),
     ),

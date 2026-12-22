@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -149,6 +150,7 @@ void main() {
       final backend = _QueuedBackend([_noise(2), _voice(0.2)])
         ..routes.addAll([
           _wired,
+          _wired,
           const AudioRouteSnapshot(
             input: AudioRouteKind.bluetooth,
             output: AudioRouteKind.bluetooth,
@@ -158,6 +160,62 @@ void main() {
       await c.start();
       expect(c.result!.status, MicCheckStatus.notMeasured);
       expect(c.result!.gap, MicCheckGap.calibrationLost);
+      expect(backend.calls.where((call) => call == 'start'), hasLength(1));
+      await c.close();
+    });
+
+    for (final inVoice in [false, true]) {
+      test(
+        'closing route mismatch rejects the clip (voice: $inVoice)',
+        () async {
+          final backend = _QueuedBackend([_noise(2), _voice(0.2)]);
+          final changed = const AudioRouteSnapshot(
+            input: AudioRouteKind.bluetooth,
+            output: AudioRouteKind.bluetooth,
+          );
+          backend.routes.addAll(
+            inVoice ? [_wired, _wired, _wired, changed] : [_wired, changed],
+          );
+          final c = _controller(backend);
+          await c.start();
+          expect(c.result?.gap, MicCheckGap.calibrationLost);
+          expect(
+            backend.calls.where((call) => call == 'read'),
+            hasLength(inVoice ? 1 : 0),
+          );
+          expect(backend.calls.last, 'discard');
+          await c.close();
+        },
+      );
+    }
+
+    test('cancel waits for a late native start before discarding', () async {
+      final backend = _QueuedBackend([_noise(2)])
+        ..startGate = Completer<void>();
+      final c = _controller(backend);
+      final run = c.start();
+      await Future<void>.delayed(Duration.zero);
+      expect(backend.capturing, isTrue);
+      final cancel = c.cancel();
+      expect(c.canStart, isFalse);
+      expect(backend.calls, isNot(contains('discard')));
+      backend.startGate!.complete();
+      await Future.wait([run, cancel]);
+      expect(backend.capturing, isFalse);
+      expect(backend.calls, isNot(contains('read')));
+      expect(c.phase, MicCheckPhase.idle);
+      await c.close();
+    });
+
+    test('failed cleanup prevents another microphone check', () async {
+      final backend = _QueuedBackend([_noise(2)])..cleanupFails = true;
+      final c = _controller(backend);
+      await c.start();
+      expect(c.result?.gap, MicCheckGap.cleanupFailed);
+      expect(c.canStart, isFalse);
+      await c.start();
+      expect(backend.calls.where((call) => call == 'start'), hasLength(1));
+      backend.cleanupFails = false;
       await c.close();
     });
 

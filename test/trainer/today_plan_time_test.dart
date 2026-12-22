@@ -44,7 +44,7 @@ void main() {
     await tester.pumpWidget(app(store));
     await settle(tester);
 
-    expect(_text(tester, 'today_plan_total'), '3 adım, yaklaşık 10 dk');
+    expect(_text(tester, 'today_plan_total'), '1/3 adım tamam');
     final next = _text(tester, 'today_next_step');
     expect(next, 'Sırada: Ders · 2 adım kaldı');
     expect(next, isNot(contains('dk')));
@@ -74,7 +74,7 @@ void main() {
     await settle(tester);
 
     expect(_text(tester, 'today_title'), 'Bugünlük tamam');
-    expect(_text(tester, 'today_plan_total'), '3 adım, yaklaşık 10 dk');
+    expect(_text(tester, 'today_plan_total'), '3/3 adım tamam');
     final next = _text(tester, 'today_next_step');
     expect(next, '3 adımın hepsi bitti');
     expect(next, isNot(contains('dk')));
@@ -114,6 +114,7 @@ void main() {
     store.markBreathDone();
     await tester.pumpWidget(app(store));
     await settle(tester);
+    expect(_text(tester, 'today_plan_total'), '1 of 3 steps done');
     expect(_text(tester, 'today_next_step'), 'Up next: Lesson · 2 steps left');
   });
 }

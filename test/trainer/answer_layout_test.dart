@@ -147,7 +147,19 @@ void main() {
             // Nothing moves when the feedback comes.
             expect(tester.getRect(last), optBefore);
             expect(r('listen_play'), discBefore);
-            expect(r('listen_again_hint').height, greaterThanOrEqualTo(line));
+            // Right: the listen-again hint. Wrong: the two answers to
+            // compare, big enough to tap and inside the held room.
+            if (find.byKey(const Key('compare_chosen')).evaluate().isEmpty) {
+              expect(r('listen_again_hint').height, greaterThanOrEqualTo(line));
+            } else {
+              for (final side in ['compare_chosen', 'compare_correct']) {
+                expect(r(side).height, greaterThanOrEqualTo(48));
+                expect(
+                  r(side).bottom,
+                  lessThanOrEqualTo(r('listen_option_0').top),
+                );
+              }
+            }
             // The next button is fully on screen.
             final next = r('listen_next');
             expect(next.top, greaterThanOrEqualTo(0));

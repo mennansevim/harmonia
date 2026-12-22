@@ -35,6 +35,35 @@ String? _rangeLabel(TrainerStore store) {
   return '${PitchClass.midiName(r[0]!, store.notation)} – ${PitchClass.midiName(r[1]!, store.notation)}';
 }
 
+/// Content the learner's goal needs but that is not ready yet: said plainly,
+/// never offered as a step.
+class _PendingContent extends StatelessWidget {
+  const _PendingContent({required this.text});
+  final String text;
+  @override
+  Widget build(BuildContext context) => AppCard(
+    key: const Key('route_pending'),
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(Ic.hourglass, color: TC.muted),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(tr('Hazırlanıyor', 'In preparation'), style: TT.title),
+              const SizedBox(height: 2),
+              Text(text, style: TT.small),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 /// Turns the daily reminder on/off and mirrors the outcome in the store.
 Future<String?> setReminder(BuildContext context, bool on) async {
   final scope = TrainerScope.of(context);
@@ -375,6 +404,12 @@ class SettingsTab extends StatelessWidget {
                     },
                   ),
                 ]),
+                // What the chosen goal still lacks: said next to the goal
+                // it belongs to, not between today's steps.
+                if (store.route.goal?.pendingContent case final text?) ...[
+                  const SizedBox(height: 12),
+                  _PendingContent(text: text),
+                ],
                 _Caption(tr('UYGULAMA', 'APP')),
                 _Group([
                   _Item(

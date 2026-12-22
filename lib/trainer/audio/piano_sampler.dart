@@ -69,7 +69,8 @@ class PianoSampler {
   }
 
   /// The recorded rendering of [spec], or null when it must stay synthetic.
-  Future<Pcm16Wav?> render(SoundSpec spec) async {
+  /// [evenLevels] brings the recordings to one loudness first (see [mix]).
+  Future<Pcm16Wav?> render(SoundSpec spec, {bool evenLevels = false}) async {
     if (spec.events.isEmpty ||
         spec.events.any((e) => e.midiNotes.length != 1)) {
       return null;
@@ -82,7 +83,7 @@ class PianoSampler {
       if (source == null) return null;
       sources[midi] = source;
     }
-    return mix(spec, sources);
+    return mix(spec, sources, evenLevels: evenLevels);
   }
 
   /// Drops the silence before the attack (recordings start 0–0.4 s late),
@@ -101,7 +102,16 @@ class PianoSampler {
   /// Places each event's note at its start, moved by its shift, cut with a
   /// short fade at its written length; peak-normalised to 0.8 like the synth.
   /// Null when sources disagree on sample rate.
-  static Pcm16Wav? mix(SoundSpec spec, Map<int, PianoSource> sources) {
+  ///
+  /// The takes were not played equally loud (D4 is about 6 dB under its
+  /// neighbours). With [evenLevels] each one is moved to the average level,
+  /// so in a melody no note stands out for its loudness alone. Off by
+  /// default: every other exercise sounds as before.
+  static Pcm16Wav? mix(
+    SoundSpec spec,
+    Map<int, PianoSource> sources, {
+    bool evenLevels = false,
+  }) {
     final rates = sources.values.map((s) => s.sampleRateHz).toSet();
     if (rates.length != 1) return null;
     final rate = rates.single;
@@ -110,8 +120,10 @@ class PianoSampler {
     final total = ((spec.durationSeconds + releaseSeconds + 0.02) * rate)
         .ceil();
     final out = List<double>.filled(total, 0);
+    final gains = evenLevels ? _evenGains(sources) : const <int, double>{};
     for (final e in spec.events) {
       final source = sources[e.midiNotes.single]!;
+      final gain = gains[e.midiNotes.single] ?? 1.0;
       final step = math.pow(2, source.shift / 12).toDouble();
       final start = (e.startSeconds * rate).round();
       final src = source.samples;
@@ -136,7 +148,7 @@ class PianoSampler {
         // pops on a speaker, so every note eases in and out on a cosine.
         if (i < fadeIn) v *= _ease(i / fadeIn);
         if (i >= hold) v *= _ease(1 - (i - hold) / fadeOut);
-        out[at] += v;
+        out[at] += v * gain;
       }
     }
     var peak = 0.0;
@@ -149,6 +161,26 @@ class PianoSampler {
       samples: [for (final s in out) (s * scale).clamp(-1.0, 1.0)],
     );
   }
+}
+
+/// Per note, the gain that brings its first half second to the average level
+/// (in dB) of all [sources]; at most 12 dB either way.
+Map<int, double> _evenGains(Map<int, PianoSource> sources) {
+  final levels = <int, double>{};
+  for (final MapEntry(:key, :value) in sources.entries) {
+    final n = math.min(value.samples.length, value.sampleRateHz ~/ 2);
+    var sum = 0.0;
+    for (var i = 0; i < n; i++) {
+      sum += value.samples[i] * value.samples[i];
+    }
+    if (sum > 0) levels[key] = 10 * math.log(sum / n) / math.ln10;
+  }
+  if (levels.isEmpty) return const {};
+  final mean = levels.values.reduce((a, b) => a + b) / levels.length;
+  return {
+    for (final MapEntry(:key, :value) in levels.entries)
+      key: math.pow(10, (mean - value).clamp(-12.0, 12.0) / 20).toDouble(),
+  };
 }
 
 class _Recorded {

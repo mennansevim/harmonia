@@ -623,10 +623,19 @@ class SingRingAction {
     required bool active,
     required bool calibrated,
     required bool tried,
+    bool blocked = false,
     required VoidCallback onCancel,
     required VoidCallback onCalibrate,
     required VoidCallback onStart,
   }) {
+    if (blocked) {
+      return SingRingAction(
+        key: const Key('sing_cleanup_failed'),
+        label: tr('Çalışmayı yeniden aç', 'Reopen exercise'),
+        icon: Ic.micOff,
+        onPressed: null,
+      );
+    }
     if (active) {
       return SingRingAction(
         key: const Key('sing_cancel'),

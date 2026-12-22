@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -125,6 +126,49 @@ String _status(WidgetTester tester) =>
 
 void main() {
   setUp(popped.clear);
+
+  testWidgets('background during native start stops the late capture', (
+    tester,
+  ) async {
+    final backend = await _open(tester, [_noise(2), _voice(0.2)]);
+    backend.startGate = Completer<void>();
+    await tester.tap(find.byKey(const Key('mic_check_start')));
+    await tester.pump();
+    expect(backend.capturing, isTrue);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(backend.calls, isNot(contains('discard')));
+    backend.startGate!.complete();
+    await tester.pumpAndSettle();
+    expect(backend.capturing, isFalse);
+    expect(backend.calls, isNot(contains('read')));
+    expect(backend.calls.where((call) => call == 'start'), hasLength(1));
+    expect(find.byKey(const Key('mic_check_start')), findsOneWidget);
+    expect(_status(tester), 'Hazır olduğunda başlat');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+    'foreground permission-dialog inactive does not cancel the check',
+    (tester) async {
+      final backend = await _open(tester, [_noise(2), _voice(0.2)]);
+      backend.permissionGate = Completer<bool>();
+      await tester.tap(find.byKey(const Key('mic_check_start')));
+      await tester.pump();
+      expect(backend.calls, ['permission']);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      backend.permissionGate!.complete(true);
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      await tester.pumpAndSettle();
+      expect(_status(tester), 'Hazır');
+      expect(backend.calls.where((call) => call == 'start'), hasLength(2));
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   testWidgets('quiet room and clear voice is ready, unscored', (tester) async {
     final backend = await _open(tester, [_noise(2), _voice(0.2)]);

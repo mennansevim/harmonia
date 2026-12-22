@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../domain/lang.dart';
+import '../app/scope.dart';
 import '../ui/kit.dart';
 
 /// One step of today's route as the walk sees it: how to tell it is done
@@ -188,6 +189,9 @@ class TodayStepFrameState extends State<TodayStepFrame> {
   late Widget _child = widget.child;
   int _generation = 0;
 
+  /// Short name of the step this one leads to; null = the last one.
+  String? get nextStep => widget.next;
+
   /// Leaves this step and ends today's walk.
   void stopWalk() => Navigator.of(context).pop(todayStop);
 
@@ -199,6 +203,9 @@ class TodayStepFrameState extends State<TodayStepFrame> {
 
   @override
   Widget build(BuildContext context) {
+    // The store tells the strip the moment the step is done, so "skip"
+    // does not stay under a finished round.
+    context.dependOnInheritedWidgetOfExactType<TrainerScope>();
     final done = widget.isDone();
     final next = widget.next;
     final label = next == null

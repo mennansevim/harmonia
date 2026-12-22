@@ -6,6 +6,10 @@ import '../domain/audio/audio_capture.dart';
 import '../domain/audio/capture_quality.dart';
 import '../domain/audio/mic_check.dart';
 
+class _MicCheckRouteChanged implements Exception {
+  const _MicCheckRouteChanged();
+}
+
 enum MicCheckPhase {
   idle,
   permission,
@@ -71,11 +75,20 @@ class MicCheckController extends ChangeNotifier {
   Timer? _timer;
   Completer<void>? _wake;
   bool _capturing = false;
+  bool _cleaning = false;
+  bool _cleanupFailed = false;
+  Future<void> _mediaTail = Future.value();
+  Future<void>? _closing;
 
   bool get _closed => phase == MicCheckPhase.closed;
   bool get canStart =>
-      phase == MicCheckPhase.idle || phase == MicCheckPhase.finished;
-  bool get isRunning => !canStart && !_closed;
+      !_cleaning &&
+      !_cleanupFailed &&
+      (phase == MicCheckPhase.idle || phase == MicCheckPhase.finished);
+  bool get isRunning =>
+      !_closed &&
+      (_cleaning ||
+          (phase != MicCheckPhase.idle && phase != MicCheckPhase.finished));
 
   /// True when the live meter is available for this backend.
   bool get hasLevel => _levels != null;
@@ -87,6 +100,15 @@ class MicCheckController extends ChangeNotifier {
   }
 
   bool _stale(int epoch) => epoch != _epoch || _closed;
+
+  Future<T> _media<T>(Future<T> Function() action) {
+    final result = _mediaTail.then((_) => action());
+    _mediaTail = result.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    return result;
+  }
 
   Future<AudioRouteSnapshot> _route() async {
     final probe = backend;
@@ -120,22 +142,39 @@ class MicCheckController extends ChangeNotifier {
   }
 
   /// Records [duration], reads the PCM once and deletes the clip.
-  Future<CapturedAudioSamples?> _record(int epoch, Duration duration) async {
-    await backend.startCapture();
-    _capturing = true;
+  Future<CapturedAudioSamples?> _record(
+    int epoch,
+    Duration duration,
+    AudioRouteSnapshot startRoute,
+  ) async {
+    await _media(() async {
+      if (_stale(epoch)) return;
+      await backend.startCapture();
+      _capturing = !_stale(epoch);
+    });
     if (_stale(epoch)) return null;
     await _sleep(duration);
     if (_stale(epoch)) return null;
     _capturing = false;
-    final wav = await backend.stopCapture();
-    final pcm = await (backend as AudioRecordingReader).readRecording();
-    await backend.discardCapture();
-    if (_stale(epoch)) return null;
-    if (pcm.sampleRateHz != wav.sampleRateHz ||
-        pcm.samples.length != wav.sampleCount) {
-      throw const FormatException('Mic check metadata mismatch');
-    }
-    return pcm;
+    return _media(() async {
+      if (_stale(epoch)) return null;
+      final wav = await backend.stopCapture();
+      if (_stale(epoch)) return null;
+      final endRoute = await _route();
+      if (_stale(epoch)) return null;
+      if (endRoute.signature != startRoute.signature) {
+        throw const _MicCheckRouteChanged();
+      }
+      final pcm = await (backend as AudioRecordingReader).readRecording();
+      if (_stale(epoch)) return null;
+      await backend.discardCapture();
+      if (_stale(epoch)) return null;
+      if (pcm.sampleRateHz != wav.sampleRateHz ||
+          pcm.samples.length != wav.sampleCount) {
+        throw const FormatException('Mic check metadata mismatch');
+      }
+      return pcm;
+    });
   }
 
   Future<void> start() async {
@@ -145,16 +184,17 @@ class MicCheckController extends ChangeNotifier {
     level = null;
     _set(MicCheckPhase.permission);
     try {
-      final allowed = await backend.requestMicrophonePermission();
+      if (_stale(epoch)) return;
+      final allowed = await _media(backend.requestMicrophonePermission);
       if (_stale(epoch)) return;
       if (!allowed) {
         _finish(epoch, const MicCheckResult.permissionDenied());
         return;
       }
-      final route = await _route();
+      final route = await _media(_route);
       if (_stale(epoch)) return;
       _set(MicCheckPhase.silence);
-      final silence = await _record(epoch, silenceDuration);
+      final silence = await _record(epoch, silenceDuration, route);
       if (silence == null) return;
       final floor = NoiseFloorCalibrator.measure(
         samples: silence.samples,
@@ -168,13 +208,18 @@ class MicCheckController extends ChangeNotifier {
         return;
       }
       _set(MicCheckPhase.getReady);
+      if (_stale(epoch)) return;
       await _sleep(getReadyDuration);
       if (_stale(epoch)) return;
       // Re-read: a route change between the steps invalidates the floor.
-      final voiceRoute = await _route();
+      final voiceRoute = await _media(_route);
       if (_stale(epoch)) return;
+      if (voiceRoute.signature != route.signature) {
+        _finish(epoch, const MicCheckResult.routeChanged());
+        return;
+      }
       _set(MicCheckPhase.voice);
-      final voice = await _record(epoch, voiceDuration);
+      final voice = await _record(epoch, voiceDuration, voiceRoute);
       if (voice == null) return;
       _set(MicCheckPhase.assessing);
       final report = CaptureQualityAssessor.assess(
@@ -185,29 +230,41 @@ class MicCheckController extends ChangeNotifier {
         calibration: floor,
       );
       _finish(epoch, MicCheckResult.afterVoice(floor, report));
-    } catch (_) {
+    } catch (error) {
+      if (_stale(epoch)) return;
       await _safeCleanup();
-      _finish(epoch, const MicCheckResult.captureFailed());
+      _finish(
+        epoch,
+        _cleanupFailed
+            ? const MicCheckResult.cleanupFailed()
+            : error is _MicCheckRouteChanged
+            ? const MicCheckResult.routeChanged()
+            : const MicCheckResult.captureFailed(),
+      );
     }
   }
 
   Future<void> _safeCleanup() async {
     _capturing = false;
     try {
-      await backend.discardCapture();
+      await _media(backend.discardCapture);
     } catch (_) {
-      // Reported as captureFailed; nothing else to release.
+      _cleanupFailed = true;
     }
   }
 
   void _interrupt() {
-    if (!isRunning) return;
+    if (!isRunning || _cleaning) return;
     final epoch = ++_epoch;
+    _cleaning = true;
     _wakeUp();
     unawaited(
       _safeCleanup().then((_) {
         if (epoch != _epoch || _closed) return;
-        result = const MicCheckResult.captureFailed();
+        _cleaning = false;
+        result = _cleanupFailed
+            ? const MicCheckResult.cleanupFailed()
+            : const MicCheckResult.captureFailed();
         level = null;
         _set(MicCheckPhase.finished);
       }),
@@ -216,17 +273,26 @@ class MicCheckController extends ChangeNotifier {
 
   /// User cancel: deletes any capture and returns to idle without a result.
   Future<void> cancel() async {
-    if (_closed) return;
+    if (_closed || _cleaning) return;
     final epoch = ++_epoch;
+    _cleaning = true;
     _wakeUp();
     result = null;
     level = null;
     await _safeCleanup();
-    if (epoch == _epoch) _set(MicCheckPhase.idle);
+    if (epoch == _epoch && !_closed) {
+      _cleaning = false;
+      if (_cleanupFailed) {
+        _finish(epoch, const MicCheckResult.cleanupFailed());
+      } else {
+        _set(MicCheckPhase.idle);
+      }
+    }
   }
 
-  Future<void> close() async {
-    if (_closed) return;
+  Future<void> close() => _closing ??= _close();
+
+  Future<void> _close() async {
     ++_epoch;
     _wakeUp();
     _capturing = false;
@@ -235,9 +301,9 @@ class MicCheckController extends ChangeNotifier {
     final levels = _levels?.cancel();
     final interruptions = _interruptions.cancel();
     try {
-      await backend.discardCapture();
+      await _media(backend.discardCapture);
     } finally {
-      await backend.close();
+      await _media(backend.close);
       await levels;
       await interruptions;
     }

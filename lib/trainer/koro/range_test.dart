@@ -8,16 +8,19 @@ import '../../app/theme/resonia_theme.dart';
 import '../../application/koro_round_history.dart';
 import '../../application/microphone_permission_recovery.dart';
 import '../../domain/audio/audio_capture.dart';
+import '../../domain/audio/capture_quality.dart';
 import '../../domain/audio/live_pitch_tracker.dart';
 import '../../domain/audio/target_pitch_analyzer.dart';
 import '../../domain/analytics/product_event.dart';
 import '../../domain/models/measurement_provenance.dart';
+import '../../infrastructure/audio/just_audio_clip_player.dart';
 import '../../infrastructure/audio/plugin_audio_lab_backend.dart';
 import '../../infrastructure/permissions/permission_handler_microphone_recovery.dart';
 import '../../choir/app/choir_scope.dart';
 import '../../choir/app/range_share_card.dart';
 import '../app/scope.dart';
 import '../domain/music.dart';
+import '../domain/trainers.dart';
 import '../ui/audio_reactive_orb.dart';
 import '../ui/first_time_tip.dart';
 import '../ui/kit.dart';
@@ -72,6 +75,19 @@ abstract interface class LivePitchProbe {
   Stream<double?> get livePitchHz;
 }
 
+class RangeCaptureCleanupFailure extends StateError {
+  RangeCaptureCleanupFailure() : super('Range capture cleanup failed');
+}
+
+class RangeCaptureRouteChanged extends StateError {
+  RangeCaptureRouteChanged() : super('Range capture route changed');
+}
+
+abstract interface class InterruptibleRangeProbe {
+  Stream<AudioLabInterruption> get interruptions;
+  Future<void> cancel();
+}
+
 /// PITCH-MPM-01: a take is judged the way the Agora Voice web range test
 /// judges it — MPM frames around the target, the median of the clear ones.
 /// The spread is kept for display, never a reason to reject a held note
@@ -107,62 +123,218 @@ RangeTake evaluateRangeTake(TargetPitchResult result) {
   );
 }
 
-class MicRangeProbe implements RangeProbe, LivePitchProbe {
-  MicRangeProbe() {
-    _samples = _backend.liveSamples.listen(
-      (chunk) => _tracker.add(chunk, 48000),
-    );
+class MicRangeProbe
+    implements RangeProbe, LivePitchProbe, InterruptibleRangeProbe {
+  MicRangeProbe({AudioLabBackend? backend})
+    : _backend =
+          backend ??
+          PluginAudioLabBackend(livePcm: true, voiceProcessing: true) {
+    if (_backend is! AudioRecordingReader) {
+      throw ArgumentError('Range capture must expose its owned PCM');
+    }
+    if (_backend case final LiveSampleSource live) {
+      _samples = live.liveSamples.listen(
+        (chunk) => _tracker.add(chunk, live.liveSampleRateHz),
+      );
+    }
   }
-  final _backend = PluginAudioLabBackend(livePcm: true, voiceProcessing: true);
+  final AudioLabBackend _backend;
   final _pitch = StreamController<double?>.broadcast();
   late final _tracker = LivePitchTracker(
     onPitch: (hz) {
       if (!_pitch.isClosed) _pitch.add(hz);
     },
   );
-  late final StreamSubscription<List<double>> _samples;
+  StreamSubscription<List<double>>? _samples;
+  Future<bool>? _permission;
+  Future<RangeTake>? _take;
+  Future<void>? _closing;
+  Timer? _timer;
+  Completer<void>? _wake;
+  int _epoch = 0;
+  bool _cleanupFailed = false;
+  String? _sessionRoute;
+  int? _sessionSampleRate;
+  MeasurementSource? _sessionSource;
+
+  void _resetSessionFormat() {
+    _sessionRoute = null;
+    _sessionSampleRate = null;
+    _sessionSource = null;
+  }
 
   @override
   Stream<double?> get livePitchHz => _pitch.stream;
 
   @override
-  Stream<double> get levelDb => _backend.inputLevelDb;
+  Stream<AudioLabInterruption> get interruptions => _backend.interruptions;
 
   @override
-  Future<bool> requestPermission() => _backend.requestMicrophonePermission();
+  Stream<double> get levelDb => switch (_backend) {
+    final InputLevelSource levels => levels.inputLevelDb,
+    _ => const Stream.empty(),
+  };
 
   @override
-  Future<RangeTake> record(Duration duration, {double? targetHz}) async {
-    _tracker.reset();
-    await _backend.startCapture();
-    await Future<void>.delayed(duration);
-    await _backend.stopCapture();
-    final CapturedAudioSamples samples = await _backend.readRecording();
-    try {
-      final pcm = List<double>.unmodifiable(samples.samples);
-      final rate = samples.sampleRateHz;
-      final source = samples.source;
-      final result = await Isolate.run(
-        () => TargetPitchAnalyzer().analyze(
-          samples: pcm,
-          sampleRateHz: rate,
-          targetHz: targetHz,
-          source: source,
-        ),
-        debugName: 'resonia-range-pitch',
-      );
-      return evaluateRangeTake(result);
-    } finally {
-      await _backend.discardCapture();
+  Future<bool> requestPermission() {
+    if (_closing != null || _cleanupFailed || _take != null) {
+      return Future.value(false);
     }
+    return _permission ??= _backend
+        .requestMicrophonePermission()
+        .then((granted) {
+          if (granted) _resetSessionFormat();
+          return granted;
+        })
+        .whenComplete(() => _permission = null);
   }
 
   @override
-  Future<void> close() async {
-    await _samples.cancel();
-    await _tracker.close();
-    await _pitch.close();
-    await _backend.close();
+  Future<RangeTake> record(Duration duration, {double? targetHz}) {
+    if (_cleanupFailed) return Future.error(RangeCaptureCleanupFailure());
+    if (_closing != null ||
+        _cleanupFailed ||
+        _take != null ||
+        _permission != null) {
+      return Future.error(StateError('Range probe is busy or closed'));
+    }
+    final epoch = ++_epoch;
+    return _take = _record(
+      duration,
+      targetHz,
+      epoch,
+    ).whenComplete(() => _take = null);
+  }
+
+  void _requireCurrent(int epoch) {
+    if (epoch != _epoch) throw StateError('Range take cancelled');
+  }
+
+  Future<AudioRouteSnapshot> _route() async {
+    final backend = _backend;
+    if (backend is! AudioRouteProbe) return const AudioRouteSnapshot.unknown();
+    try {
+      return await (backend as AudioRouteProbe).currentRoute();
+    } catch (_) {
+      return const AudioRouteSnapshot.unknown();
+    }
+  }
+
+  Future<RangeTake> _record(
+    Duration duration,
+    double? targetHz,
+    int epoch,
+  ) async {
+    _tracker.reset();
+    final CapturedAudioSamples samples;
+    try {
+      final startRoute = await _route();
+      _requireCurrent(epoch);
+      if (_sessionRoute != null && _sessionRoute != startRoute.signature) {
+        throw RangeCaptureRouteChanged();
+      }
+      await _backend.startCapture();
+      _requireCurrent(epoch);
+      final wake = _wake = Completer<void>();
+      _timer = Timer(duration, wake.complete);
+      await wake.future;
+      _requireCurrent(epoch);
+      final wav = await _backend.stopCapture();
+      _requireCurrent(epoch);
+      final endRoute = await _route();
+      _requireCurrent(epoch);
+      if (startRoute.signature != endRoute.signature) {
+        throw RangeCaptureRouteChanged();
+      }
+      if (wav.sampleRateHz > 48000 ||
+          wav.sampleCount <
+              TargetPitchAnalyzer.windowFor(null, wav.sampleRateHz) ||
+          (_sessionSampleRate != null &&
+              _sessionSampleRate != wav.sampleRateHz)) {
+        throw const FormatException(
+          'Unsupported or changed range capture format',
+        );
+      }
+      samples = await (_backend as AudioRecordingReader).readRecording();
+      _requireCurrent(epoch);
+      if (wav.sampleRateHz != samples.sampleRateHz ||
+          wav.sampleCount != samples.samples.length) {
+        throw const FormatException('Range capture metadata mismatch');
+      }
+      if (samples.source == MeasurementSource.touch ||
+          (_sessionSource != null && _sessionSource != samples.source) ||
+          samples.samples.any((x) => !x.isFinite || x.abs() > 1)) {
+        throw const FormatException(
+          'Invalid or changed range capture evidence',
+        );
+      }
+      // Bind subsequent takes to the first accepted recording's format/origin.
+      _sessionRoute ??= startRoute.signature;
+      _sessionSampleRate ??= wav.sampleRateHz;
+      _sessionSource ??= samples.source;
+    } finally {
+      _timer?.cancel();
+      _wake = null;
+      try {
+        await _backend.discardCapture();
+      } catch (_) {
+        _cleanupFailed = true;
+        throw RangeCaptureCleanupFailure();
+      }
+    }
+    _requireCurrent(epoch);
+    final pcm = samples.samples;
+    final rate = samples.sampleRateHz;
+    final source = samples.source;
+    final result = await Isolate.run(
+      () => TargetPitchAnalyzer().analyze(
+        samples: pcm,
+        sampleRateHz: rate,
+        targetHz: targetHz,
+        source: source,
+      ),
+      debugName: 'resonia-range-pitch',
+    );
+    _requireCurrent(epoch);
+    return evaluateRangeTake(result);
+  }
+
+  @override
+  Future<void> cancel() async {
+    ++_epoch;
+    _resetSessionFormat();
+    _timer?.cancel();
+    final wake = _wake;
+    if (wake != null && !wake.isCompleted) wake.complete();
+    try {
+      await _permission;
+    } catch (_) {}
+    try {
+      await _take;
+    } catch (_) {
+      // The cancelled take must not be published.
+    }
+    if (_cleanupFailed) throw RangeCaptureCleanupFailure();
+  }
+
+  @override
+  Future<void> close() => _closing ??= _close();
+
+  Future<void> _close() async {
+    try {
+      try {
+        await _permission;
+      } catch (_) {}
+      await cancel();
+    } finally {
+      try {
+        await _samples?.cancel();
+        await _tracker.close();
+        await _pitch.close();
+      } finally {
+        await _backend.close();
+      }
+    }
   }
 }
 
@@ -188,6 +360,7 @@ enum _Stage {
   denied,
   comfortListening,
   comfortFailed,
+  referenceFailed,
   playing,
   listening,
   feedback,
@@ -204,6 +377,7 @@ class RangeTestScreen extends StatefulWidget {
     this.probe,
     this.recovery,
     this.playNote,
+    this.referencePlayer,
     this.pause = const Duration(milliseconds: 900),
     this.measuredByMicrophone,
   });
@@ -218,6 +392,7 @@ class RangeTestScreen extends StatefulWidget {
   /// Plays one reference note and completes when it is over; defaults to
   /// the shared trainer audio (recorded piano when cleared, else synth).
   final Future<void> Function(int midi)? playNote;
+  final ReferenceClipPlayer? referencePlayer;
 
   /// How long feedback stays before the next note.
   final Duration pause;
@@ -230,8 +405,9 @@ class RangeTestScreen extends StatefulWidget {
 const _takeLength = Duration(seconds: 3);
 
 class _RangeTestScreenState extends State<RangeTestScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   RangeProbe? _probe;
+  ReferenceClipPlayer? _player;
   _Stage _stage = _Stage.intro;
   RangeLadder? _ladder;
   RangeAttempt? _last;
@@ -241,6 +417,11 @@ class _RangeTestScreenState extends State<RangeTestScreen>
   int? _tests;
   DateTime? _finishedAt;
   String? _failure;
+  bool _referenceCleanupFailed = false;
+  bool _active = true;
+  bool _permissionPending = false;
+  Future<void>? _interruptCleanup;
+  StreamSubscription<AudioLabInterruption>? _interruptions;
   double _level = -60;
   StreamSubscription<double>? _levels;
   StreamSubscription<double?>? _pitches;
@@ -259,6 +440,9 @@ class _RangeTestScreenState extends State<RangeTestScreen>
   @override
   void initState() {
     super.initState();
+    final state = WidgetsBinding.instance.lifecycleState;
+    _active = state == null || state == AppLifecycleState.resumed;
+    WidgetsBinding.instance.addObserver(this);
     // Decode the mascot clips' first frames now, so none appears late.
     final store = TrainerScope.read(context).store;
     if (store.showMascot) {
@@ -275,29 +459,125 @@ class _RangeTestScreenState extends State<RangeTestScreen>
   bool _saved = false;
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive && _permissionPending) return;
+    _active = state == AppLifecycleState.resumed;
+    if (!_active) _interrupt();
+  }
+
+  void _interrupt({String? failure}) {
+    if (!mounted || _interruptCleanup != null) return;
+    if (!_permissionPending &&
+        !const {
+          _Stage.comfortListening,
+          _Stage.playing,
+          _Stage.listening,
+          _Stage.feedback,
+          _Stage.turn,
+        }.contains(_stage)) {
+      return;
+    }
+    ++_run;
+    _flash.stop();
+    setState(() {
+      _ladder = null;
+      _last = null;
+      _score = null;
+      _skip = false;
+      _failure =
+          failure ??
+          tr(
+            'Ölçüm kesildi. Bu deneme kaydedilmedi.',
+            'The measurement was interrupted. This attempt was not saved.',
+          );
+      _stage = _Stage.referenceFailed;
+    });
+    _interruptCleanup = _releaseInterruptedRun()
+        .catchError((Object _) {
+          _referenceCleanupFailed = true;
+          _failure = tr(
+            'Ses kaynakları kapatılamadı. Ekranı kapatıp yeniden aç.',
+            'Audio cleanup failed. Close and reopen this screen.',
+          );
+        })
+        .whenComplete(() {
+          _interruptCleanup = null;
+          if (mounted) setState(() {});
+        });
+  }
+
+  Future<void> _releaseInterruptedRun() async {
+    final probe = _probe;
+    await Future.wait<void>([
+      if (_player != null) _player!.stop(),
+      if (probe is InterruptibleRangeProbe)
+        (probe as InterruptibleRangeProbe).cancel()
+      else if (probe != null)
+        probe.close().then((_) => throw RangeCaptureCleanupFailure()),
+    ]);
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _interruptions?.cancel().ignore();
     _run++;
     _levels?.cancel();
     _pitches?.cancel();
     _flash.dispose();
-    _probe?.close();
+    _player?.close().ignore();
+    final cleanup = _interruptCleanup ?? Future<void>.value();
+    cleanup.then((_) async => _probe?.close()).ignore();
     super.dispose();
   }
 
-  RangeProbe _ensureProbe() => _probe ??= widget.probe ?? MicRangeProbe();
+  RangeProbe _ensureProbe() {
+    final probe = _probe ??= widget.probe ?? MicRangeProbe();
+    if (probe is InterruptibleRangeProbe) {
+      _interruptions ??= (probe as InterruptibleRangeProbe).interruptions
+          .listen((_) => _interrupt(), onError: (Object _) => _interrupt());
+    }
+    return probe;
+  }
 
-  Future<void> _play(int midi) =>
-      (widget.playNote ?? TrainerScope.read(context).audio.playNote)(midi);
+  Future<void> _play(int midi, int run) async {
+    if (widget.playNote case final play?) {
+      await play(midi);
+      return;
+    }
+    final audio = TrainerScope.read(context).audio;
+    final wav = await audio.render(
+      SoundSpec([
+        ToneEvent(0, 1.3, [midi]),
+      ]),
+    );
+    if (!_live(run)) return;
+    final player = _player ??=
+        widget.referencePlayer ??
+        JustAudioClipPlayer(requireNaturalCompletion: true);
+    final handle = await player.playWav(wav.encode());
+    await handle.completed;
+  }
 
   Future<void> _start() async {
+    if (!_active ||
+        _permissionPending ||
+        _interruptCleanup != null ||
+        _referenceCleanupFailed) {
+      return;
+    }
+    final run = ++_run;
     final probe = _ensureProbe();
     bool granted;
+    _permissionPending = true;
     try {
       granted = await probe.requestPermission();
     } catch (_) {
       granted = false;
+    } finally {
+      _permissionPending = false;
     }
-    if (!mounted) return;
+    if (!_live(run)) return;
     if (!granted) {
       setState(() => _stage = _Stage.denied);
       return;
@@ -321,28 +601,53 @@ class _RangeTestScreenState extends State<RangeTestScreen>
     await _comfort();
   }
 
-  Future<RangeTake> _take({int? targetMidi}) async {
+  Future<RangeTake?> _take({int? targetMidi}) async {
+    final run = _run;
     try {
       return await _ensureProbe().record(
         _takeLength,
         targetHz: targetMidi == null ? null : midiToHz(targetMidi),
       );
+    } on RangeCaptureRouteChanged {
+      if (_live(run)) _interrupt();
+      return null;
+    } on RangeCaptureCleanupFailure {
+      if (_live(run)) {
+        setState(() {
+          _referenceCleanupFailed = true;
+          _failure = tr(
+            'Ses kaynakları kapatılamadı. Ekranı kapatıp yeniden aç.',
+            'Audio cleanup failed. Close and reopen this screen.',
+          );
+          _stage = _Stage.referenceFailed;
+        });
+      }
+      return null;
     } catch (_) {
-      return RangeTake.failed(
-        tr(
-          'Kayıt başlatılamadı. Mikrofonu başka bir uygulama kullanıyor olabilir.',
-          'Recording could not start. Another app may be using the microphone.',
-        ),
-      );
+      // Transport/decoder errors aren't measured misses. In particular they
+      // must not end a direction and save earlier reached notes as a range.
+      if (_live(run)) {
+        _interrupt(
+          failure: tr(
+            'Kayıt işlenemedi. Bu deneme kaydedilmedi; yeniden dene.',
+            'The recording could not be processed. This attempt was not saved; try again.',
+          ),
+        );
+      }
+      return null;
     }
   }
 
   /// A comfortable "aa" sets the first note, instead of asking for a voice
   /// group or gender.
   Future<void> _comfort() async {
+    if (!_active || _interruptCleanup != null || _referenceCleanupFailed) {
+      return;
+    }
+    final run = ++_run;
     setState(() => _stage = _Stage.comfortListening);
     final take = await _take();
-    if (!mounted) return;
+    if (!_live(run) || take == null) return;
     if (take.hz == null) {
       setState(() {
         _failure = take.failure;
@@ -354,6 +659,9 @@ class _RangeTestScreenState extends State<RangeTestScreen>
   }
 
   void _begin(int startMidi) {
+    if (!_active || _interruptCleanup != null || _referenceCleanupFailed) {
+      return;
+    }
     _ladder = RangeLadder.start(startMidi);
     _last = null;
     _saved = false;
@@ -370,7 +678,35 @@ class _RangeTestScreenState extends State<RangeTestScreen>
         continue;
       }
       setState(() => _stage = _Stage.playing);
-      await _play(_ladder!.currentMidi);
+      try {
+        await _play(_ladder!.currentMidi, run);
+      } catch (_) {
+        if (!_live(run)) return;
+        try {
+          await _player?.stop();
+        } catch (_) {
+          // No microphone may be opened after a failed reference.
+          if (!_live(run)) return;
+          setState(() {
+            _failure = tr(
+              'Ses kaynakları kapatılamadı. Ekranı kapatıp yeniden aç.',
+              'Audio cleanup failed. Close and reopen this screen.',
+            );
+            _referenceCleanupFailed = true;
+            _stage = _Stage.referenceFailed;
+          });
+          return;
+        }
+        if (!_live(run)) return;
+        setState(() {
+          _failure = tr(
+            'Referans tamamlanmadı. Bu ölçüm kaydedilmedi.',
+            'The reference did not finish. This measurement was not saved.',
+          );
+          _stage = _Stage.referenceFailed;
+        });
+        return;
+      }
       if (!_live(run)) return;
       if (_consumeSkip()) {
         if (_ladder!.done) break;
@@ -383,7 +719,7 @@ class _RangeTestScreenState extends State<RangeTestScreen>
         _stage = _Stage.listening;
       });
       final take = await _take(targetMidi: _ladder!.currentMidi);
-      if (!_live(run)) return;
+      if (!_live(run) || take == null) return;
       if (_consumeSkip()) {
         if (_ladder!.done) break;
         await _turn(run);
@@ -464,14 +800,21 @@ class _RangeTestScreenState extends State<RangeTestScreen>
   }
 
   void _restart() {
+    if (!_active ||
+        _permissionPending ||
+        _interruptCleanup != null ||
+        _referenceCleanupFailed) {
+      return;
+    }
     _run++;
     setState(() {
       _ladder = null;
       _last = null;
       _score = null;
       _tests = null;
+      _skip = false;
     });
-    unawaited(_comfort());
+    unawaited(_start());
   }
 
   double get _progress => switch (_stage) {
@@ -576,6 +919,18 @@ class _RangeTestScreenState extends State<RangeTestScreen>
             'Start from ${name(neutralStartMidi)}',
           ),
           onSecondary: () => _begin(neutralStartMidi),
+        );
+      case _Stage.referenceFailed:
+        return _Page(
+          icon: Ic.circleHelp,
+          title: tr('Ölçülemedi', 'Not measured'),
+          body: _failure ?? '',
+          button: _referenceCleanupFailed
+              ? tr('Kapat', 'Close')
+              : tr('Tekrar dene', 'Try again'),
+          onPressed: _referenceCleanupFailed
+              ? () => Navigator.maybePop(context)
+              : _restart,
         );
       case _Stage.playing:
       case _Stage.listening:
@@ -1809,7 +2164,7 @@ class _IconTile extends StatelessWidget {
         color: TC.sun,
         borderRadius: BorderRadius.circular(40),
       ),
-      child: Icon(icon, color: TC.ink, size: 34),
+      child: Icon(icon, color: TC.onSun, size: 34),
     ),
   );
 }

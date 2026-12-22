@@ -119,6 +119,8 @@ void main() {
           await tap('ob_lets_go');
           await audit('karsilama_giris');
           await tap('get_started');
+          await audit('ilk-dinleme');
+          await tap('ob_continue');
           await audit('isim');
           await tap('ob_continue');
           await audit('hedef');

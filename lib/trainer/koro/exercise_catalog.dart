@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../app/theme/resonia_theme.dart';
 import '../../domain/content/rhythm_patterns.dart';
 import '../../domain/lang.dart';
+import '../../domain/perception/famous_tunes.dart';
 import '../../features/rhythm_imitation/rhythm_imitation_screen.dart';
 import '../app/scope.dart';
 import '../domain/curriculum.dart';
@@ -25,6 +25,7 @@ import 'dictation.dart';
 import 'melody_echo.dart';
 import 'range_test.dart';
 import 'voice_count.dart';
+import 'wrong_note_screen.dart';
 
 /// The one exercise catalog behind the Exercises tab ([KoroHub]) and the
 /// ten design studies (`exercise_designs/`): the same entries, keys, status
@@ -57,6 +58,7 @@ class ExerciseEntry {
     this.progress,
     this.skill,
     this.lab = false,
+    this.game = false,
   });
   final Key? key;
   final ExerciseArea category;
@@ -74,24 +76,26 @@ class ExerciseEntry {
   /// A lesson path: drawn as a coloured tile in the skill grid.
   final TrainerKind? skill;
 
-  /// Tagged DENEYSEL or TASLAK: listed under the area's "Laboratuvar"
+  /// Tagged DENEYSEL or TASLAK: listed under "Deneme aşamasında"
   /// heading, its tag kept (ENVATO-ADAPT-01).
   final bool lab;
+
+  /// A short game: offered first in its area.
+  final bool game;
 
   /// Practice work that is not finished yet (has a status tag, no path).
   bool get unfinished => tag != null && skill == null;
 }
 
-/// Opens an exercise screen. Legacy and device-only work does not open in
-/// widget tests or previews without live audio.
+/// Opens an exercise screen. Device-only work does not open in widget tests
+/// or previews without live audio.
 void pushExercise(
   BuildContext context,
   Widget screen, {
-  bool legacy = false,
   bool deviceOnly = false,
 }) {
   final scope = TrainerScope.of(context);
-  if (!scope.liveAudio && (legacy || deviceOnly)) {
+  if (!scope.liveAudio && deviceOnly) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -104,20 +108,15 @@ void pushExercise(
     );
     return;
   }
-  Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) =>
-          legacy ? Theme(data: ResoniaTheme.light(), child: screen) : screen,
-    ),
-  );
+  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
 }
 
 /// Every exercise of the library, in the tab's order.
 List<ExerciseEntry> exerciseEntries(BuildContext context) {
   final scope = TrainerScope.of(context);
   final store = scope.store;
-  void push(Widget screen, {bool legacy = false, bool deviceOnly = false}) =>
-      pushExercise(context, screen, legacy: legacy, deviceOnly: deviceOnly);
+  void push(Widget screen, {bool deviceOnly = false}) =>
+      pushExercise(context, screen, deviceOnly: deviceOnly);
   final focus = focusTrainer(store);
   final experimental = tr('DENEYSEL', 'EXPERIMENTAL');
   final draft = tr('TASLAK', 'DRAFT');
@@ -175,7 +174,7 @@ List<ExerciseEntry> exerciseEntries(BuildContext context) {
     // moved into the learner's range. The mock exam keeps its own station.
     ExerciseEntry(
       key: const Key('koro_melody_echo'),
-      category: ExerciseArea.ear,
+      category: ExerciseArea.voice,
       icon: Ic.music2,
       title: tr('Ezgi tekrarı', 'Melody echo'),
       subtitle: tr('Dinle, söyle, karşılaştır', 'Listen, sing, compare'),
@@ -211,7 +210,7 @@ List<ExerciseEntry> exerciseEntries(BuildContext context) {
             }
           },
         ),
-        legacy: true,
+        deviceOnly: true,
       ),
     ),
     ExerciseEntry(
@@ -258,12 +257,25 @@ List<ExerciseEntry> exerciseEntries(BuildContext context) {
       onTap: () => push(const RhythmDictationScreen()),
     ),
     ExerciseEntry(
+      key: const Key('koro_wrong_note'),
+      category: ExerciseArea.ear,
+      icon: Ic.crosshair,
+      title: tr('Yanlış notayı bul', 'Find the wrong note'),
+      subtitle: tr(
+        '${famousTunes.length} bilinen ezgi · mikrofonsuz',
+        '${famousTunes.length} well-known tunes · no microphone',
+      ),
+      game: true,
+      onTap: () => push(const WrongNoteScreen()),
+    ),
+    ExerciseEntry(
       key: const Key('koro_voices'),
       category: ExerciseArea.ear,
       icon: Ic.layers,
       title: tr('Kaç ses duyuyorsun?', 'How many voices do you hear?'),
       subtitle: tr('2, 3 ya da 4 ses', '2, 3 or 4 parts'),
       tag: tr('DİNLEME', 'LISTENING'),
+      game: true,
       onTap: () => push(const VoiceCountScreen()),
     ),
   ];

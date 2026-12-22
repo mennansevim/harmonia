@@ -928,6 +928,7 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
         active: active,
         calibrated: calibrated,
         tried: outcome != null,
+        blocked: outcome?.retryReason == SessionRetryReason.cleanupFailed,
         onCancel: () => session!.cancel(),
         onCalibrate: () => _calibrateSing(item),
         onStart: () => _startSing(item),
@@ -1142,6 +1143,10 @@ String singOutcomeLabel(TrainerPitchSingSession session) {
       SessionRetryReason.captureFailed => tr(
         'Kayıt alınamadı · sonuç sayılmadı',
         'Nothing was recorded · not counted',
+      ),
+      SessionRetryReason.cleanupFailed => tr(
+        'Ses kaynakları kapatılamadı · çalışmayı kapatıp yeniden aç',
+        'Audio resources could not be closed · close and reopen the exercise',
       ),
       SessionRetryReason.quality => tr(
         'Ses yeterince ayrışmadı · sonuç sayılmadı',

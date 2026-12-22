@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../application/mic_check_session.dart';
@@ -40,9 +42,33 @@ class MicCheckScreen extends StatefulWidget {
   State<MicCheckScreen> createState() => _MicCheckScreenState();
 }
 
-class _MicCheckScreenState extends State<MicCheckScreen> {
+class _MicCheckScreenState extends State<MicCheckScreen>
+    with WidgetsBindingObserver {
   MicCheckController? _controller;
   bool _unavailable = false;
+  bool _active = true;
+
+  @override
+  void initState() {
+    super.initState();
+    final state = WidgetsBinding.instance.lifecycleState;
+    _active = state == null || state == AppLifecycleState.resumed;
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The foreground OS permission sheet may temporarily inactivate iOS.
+    final controller = _controller;
+    if (state == AppLifecycleState.inactive &&
+        controller?.phase == MicCheckPhase.permission) {
+      return;
+    }
+    _active = state == AppLifecycleState.resumed;
+    if (!_active && controller?.isRunning == true) {
+      unawaited(controller!.cancel());
+    }
+  }
 
   MicCheckController? _ensure() {
     if (_controller != null || _unavailable) return _controller;
@@ -63,6 +89,7 @@ class _MicCheckScreenState extends State<MicCheckScreen> {
   }
 
   Future<void> _start() async {
+    if (!_active) return;
     final controller = _ensure();
     if (controller == null) {
       setState(() {});
@@ -84,6 +111,7 @@ class _MicCheckScreenState extends State<MicCheckScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controller
       ?..removeListener(_changed)
       ..dispose();
@@ -191,7 +219,7 @@ class _MicCheckScreenState extends State<MicCheckScreen> {
                 ? tr('Testi başlat', 'Start the check')
                 : tr('Tekrar dene', 'Try again'),
             icon: Ic.mic,
-            onPressed: _unavailable ? null : _start,
+            onPressed: _unavailable || c?.canStart == false ? null : _start,
           ),
         TextLink(
           result?.isReady == true
@@ -604,6 +632,10 @@ class _ResultCard extends StatelessWidget {
           MicCheckGap.calibrationLost => tr(
             'Ses yolu değişti (ör. kulaklık takıldı). Testi baştan yap.',
             'The audio route changed (e.g. headphones). Start the check again.',
+          ),
+          MicCheckGap.cleanupFailed => tr(
+            'Ses kaynakları kapatılamadı. Ekranı kapatıp yeniden aç.',
+            'Audio cleanup failed. Close and reopen this screen.',
           ),
           MicCheckGap.invalidCapture || MicCheckGap.captureFailed || null => tr(
             'Kayıt alınamadı ya da kesildi. Tekrar dene.',

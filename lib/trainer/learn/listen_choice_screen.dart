@@ -15,7 +15,10 @@ import '../quiz/listen_disc.dart';
 import '../ranking/rank_result_card.dart';
 import '../ui/kit.dart';
 import '../ui/shrink_or_scroll.dart';
+import 'compare_buttons.dart';
 import 'contour_glyph.dart';
+import 'listen_result.dart';
+import 'tone_shape.dart';
 
 /// One answer button: its words and icon. A melody answer also carries its
 /// [shape], drawn in place of the icon.
@@ -166,9 +169,19 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
               ),
               Expanded(
                 child: finished
-                    ? SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-                        child: _result(context),
+                    ? Column(
+                        children: [
+                          Expanded(
+                            child: SingleChildScrollView(
+                              padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+                              child: _result(context),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                            child: _resultActions(context),
+                          ),
+                        ],
                       )
                     // The question fills the screen like a lesson question:
                     // prompt on top, the listen disc in the middle, the
@@ -260,8 +273,9 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
     return const SizedBox.shrink();
   }
 
-  List<ListenOption> get _options =>
-      widget.optionsFor?.call(c.index) ?? widget.options;
+  List<ListenOption> _optionsOf(int item) =>
+      widget.optionsFor?.call(item) ?? widget.options;
+  List<ListenOption> get _options => _optionsOf(c.index);
 
   /// Every line the status can show for this item.
   Iterable<String> _feedbackLines() => {
@@ -378,7 +392,9 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
     return [
       lines(_volumeHint),
       lines(_lockedHint),
-      _Shape.height + 4 + lines(_againHint),
+      ToneShape.height +
+          4 +
+          max(lines(_againHint), CompareButtons.heightFor(context, width)),
     ].reduce(max);
   }
 
@@ -467,18 +483,28 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
                         children: [
                           // The item's shape, drawn: what the ear just
                           // heard, seen.
-                          _Shape(
+                          ToneShape(
                             key: const Key('listen_shape'),
                             notes: c.round.notesOf(c.index),
                             color: c.lastCorrect ? TC.green : TC.coralDeep,
                           ),
                           const SizedBox(height: 4),
-                          Text(
-                            _againHint,
-                            key: const Key('listen_again_hint'),
-                            textAlign: TextAlign.center,
-                            style: TT.small,
-                          ),
+                          // A wrong pick: hear it beside the right one.
+                          if (c.canCompare)
+                            CompareButtons(
+                              playing: c.comparing,
+                              onPlay: c.compare,
+                              chosenName: _options[c.answers[c.index]!].label,
+                              correctName:
+                                  _options[c.round.correctOf(c.index)].label,
+                            )
+                          else
+                            Text(
+                              _againHint,
+                              key: const Key('listen_again_hint'),
+                              textAlign: TextAlign.center,
+                              style: TT.small,
+                            ),
                         ],
                       ),
                   ],
@@ -543,109 +569,110 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
     ],
   );
 
+  bool _cleanRound(ExerciseResult r) =>
+      widget.challengeId != null || widget.isClean(r);
+
   Widget _result(BuildContext context) {
     final r = c.result!;
-    final challenge = widget.challengeId != null;
-    final clean = challenge || widget.isClean(r);
-    final total = c.round.length;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SizedBox(height: 12),
-        AppCard(
-          color: clean ? TC.greenSoft : TC.card,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                tr(
-                  '$total sorudan ${c.correctCount} doğru',
-                  '${c.correctCount} of $total correct',
-                ),
-                key: const Key('listen_score'),
-                style: TT.h2,
-              ),
-              const SizedBox(height: 6),
-              if (!challenge)
-                Text(
-                  clean
-                      ? tr(
-                          'Temiz tur: ölçüt karşılandı.',
-                          'Clean round: the criterion is met.',
-                        )
-                      : tr(
-                          'Bu turda ölçüte ulaşmadın. İlk turlarda bu çok '
-                              'olağan; kulak tekrarla alışır.',
-                          'Not at the criterion this round. That is common '
-                              'early on; the ear gets there with practice.',
-                        ),
-                  style: TT.body,
-                ),
-              const SizedBox(height: 4),
-              Text(widget.criterion, style: TT.small),
-            ],
-          ),
-        ),
-        // Accuracy and answer time beside the criterion (never instead of
-        // it): the learner's best and, once joined, their place.
-        RankResultCard(
-          key: ValueKey(r.sessionId),
-          result: r,
-          dailyChallengeId: widget.challengeId,
-        ),
-        if (c.historyFailed || c.recordOutcome == RecordOutcome.storageFull)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              tr(
-                'Sonuç cihaza kaydedilemedi; bu tur ilerlemeye sayılmadı.',
-                'The result could not be saved; this round did not count.',
-              ),
-              style: TT.small.copyWith(color: TC.red),
-            ),
-          ),
-        const SizedBox(height: 18),
-        // Below the criterion the step is not passed yet, so one more round
-        // is the main action; leaving stays possible.
-        if (!clean && widget.allowRestart) ...[
-          Text(
-            tr(
-              'Bu adımı geçmek için bir turda ölçüte ulaşman yeterli. '
-                  'İstersen şimdi bir tur daha dene, istersen yarın devam et.',
-              'To pass this step, meet the criterion in one round. Try '
-                  'another round now, or carry on tomorrow.',
-            ),
-            style: TT.body,
-          ),
-          const SizedBox(height: 12),
-          BigButton(
-            key: const Key('listen_again'),
-            label: tr('Bir tur daha', 'One more round'),
-            icon: Ic.repeat,
-            onPressed: c.restart,
-          ),
-          const SizedBox(height: 10),
-          SoftButton(
-            key: const Key('listen_done'),
-            label: tr('Şimdilik bitir', 'Stop for now'),
-            onPressed: () => stopForNow(context),
-          ),
-        ] else ...[
-          BigButton(
-            key: const Key('listen_done'),
-            label: clean ? tr('Devam et', 'Continue') : tr('Bitti', 'Done'),
-            onPressed: () => Navigator.of(context).pop(true),
-          ),
-          if (widget.allowRestart) ...[
-            const SizedBox(height: 10),
-            SoftButton(
-              key: const Key('listen_again'),
-              label: tr('Bir tur daha', 'One more round'),
-              onPressed: c.restart,
-            ),
-          ],
-        ],
+    final failed =
+        c.historyFailed || c.recordOutcome == RecordOutcome.storageFull;
+    final saved =
+        c.recordOutcome == RecordOutcome.recorded ||
+        c.recordOutcome == RecordOutcome.duplicate;
+    final clean = _cleanRound(r);
+    return ListenRoundResult(
+      correct: c.correctCount,
+      marks: [
+        for (var i = 0; i < c.round.length; i++)
+          c.timedOut[i]
+              ? ListenMark.timeout
+              : c.answers[i] == c.round.correctOf(i)
+              ? ListenMark.right
+              : ListenMark.wrong,
       ],
+      grade: widget.challengeId != null
+          ? null
+          : clean
+          ? ListenGrade.clean
+          : ListenGrade.below,
+      canRestart: widget.allowRestart,
+      criterion: widget.criterion,
+      saveFailed: failed,
+      // Only a round the programme really took: a check or a challenge has
+      // no step days, a round that was not kept adds none.
+      cleanDays: clean && saved && !failed
+          ? StepDays.maybeOf(context)?.cleanDays()
+          : null,
+      misses: [
+        for (final i in c.missedItems)
+          ListenMiss(
+            item: i,
+            notes: c.round.notesOf(i),
+            correct: _optionsOf(i)[c.round.correctOf(i)].label,
+            chosen: switch (c.answers[i]) {
+              final a? => _optionsOf(i)[a].label,
+              null => null,
+            },
+          ),
+      ],
+      playing: c.comparing,
+      onPlay: c.compareMiss,
+      onLeaveMiss: c.stopCompare,
+      // Accuracy and answer time beside the criterion (never instead of
+      // it): the learner's best and, once joined, their place.
+      rank: RankResultCard(
+        key: ValueKey(r.sessionId),
+        result: r,
+        dailyChallengeId: widget.challengeId,
+        compact: widget.challengeId == null,
+      ),
+    );
+  }
+
+  /// The result's ways on, always on screen. Below the criterion the step
+  /// is not passed yet, so one more round is the main action; leaving stays
+  /// possible.
+  Widget _resultActions(BuildContext context) {
+    final clean = _cleanRound(c.result!);
+    final next = TodayStepFrame.maybeOf(context)?.nextStep;
+    final again = tr('Bir tur daha', 'One more round');
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: !clean && widget.allowRestart
+          ? [
+              BigButton(
+                key: const Key('listen_again'),
+                label: again,
+                icon: Ic.repeat,
+                onPressed: c.restart,
+              ),
+              const SizedBox(height: 10),
+              SoftButton(
+                key: const Key('listen_done'),
+                label: tr('Şimdilik bitir', 'Stop for now'),
+                onPressed: () => stopForNow(context),
+              ),
+            ]
+          : [
+              BigButton(
+                key: const Key('listen_done'),
+                label: !clean
+                    ? tr('Bitti', 'Done')
+                    : next != null
+                    ? tr('Sıradaki: $next', 'Next: $next')
+                    : tr('Devam et', 'Continue'),
+                onPressed: () => Navigator.of(context).pop(true),
+              ),
+              if (widget.allowRestart) ...[
+                const SizedBox(height: 10),
+                SoftButton(
+                  key: const Key('listen_again'),
+                  label: again,
+                  onPressed: c.restart,
+                ),
+              ],
+            ],
     );
   }
 }
@@ -1004,59 +1031,4 @@ class _AnswerTile extends StatelessWidget {
       ),
     );
   }
-}
-
-/// The answered item's tones as dots at their relative heights, joined:
-/// up, down, a peak or a dip, made visible.
-class _Shape extends StatelessWidget {
-  const _Shape({super.key, required this.notes, required this.color});
-  static const height = 44.0;
-  final List<double> notes;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: SizedBox(
-      width: 40.0 + 36 * notes.length,
-      height: height,
-      child: CustomPaint(painter: _ShapePainter(notes, color)),
-    ),
-  );
-}
-
-class _ShapePainter extends CustomPainter {
-  _ShapePainter(this.notes, this.color);
-  final List<double> notes;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (notes.length < 2) return;
-    // Semitone-like scale: log of the frequency.
-    final ys = [for (final n in notes) log(n)];
-    final lo = ys.reduce(min), hi = ys.reduce(max);
-    final span = hi - lo == 0 ? 1.0 : hi - lo;
-    const r = 6.0;
-    final points = [
-      for (var i = 0; i < notes.length; i++)
-        Offset(
-          r + (size.width - 2 * r) * i / (notes.length - 1),
-          size.height - r - (size.height - 2 * r) * (ys[i] - lo) / span,
-        ),
-    ];
-    final line = Paint()
-      ..color = color.withValues(alpha: 0.5)
-      ..strokeWidth = 2.5
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-    canvas.drawPath(Path()..addPolygon(points, false), line);
-    final dot = Paint()..color = color;
-    for (final p in points) {
-      canvas.drawCircle(p, r, dot);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_ShapePainter old) =>
-      old.color != color || old.notes != notes;
 }

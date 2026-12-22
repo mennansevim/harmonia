@@ -132,6 +132,31 @@ void main() {
     },
   );
 
+  testWidgets('cleanup failure asks to reopen and removes capture controls', (
+    tester,
+  ) async {
+    final backend = FakeRoutedAudioLabBackend()
+      ..nextClip(_noise(2))
+      ..cleanupFails = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SingleToneSessionScreen(
+          backend: backend,
+          worker: FakeRecordingPitchWorker(),
+        ),
+      ),
+    );
+    await _tap(tester, 'session_calibrate');
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Çalışmayı kapatıp yeniden aç'), findsOneWidget);
+    expect(find.byKey(const Key('session_calibrate')), findsNothing);
+    expect(find.byKey(const Key('session_start')), findsNothing);
+    expect(find.byKey(const Key('session_cancel')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+  });
+
   testWidgets(
     'dark reduced-motion large-text permission denial remains neutral',
     (tester) async {

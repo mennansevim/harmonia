@@ -103,6 +103,30 @@ List<double> contourExample(ContourLevel level, ContourShape shape) => [
     261.63 * math.pow(2, s / 12).toDouble(),
 ];
 
+/// How [item] would sound with [shape] instead, from the same first note:
+/// what a learner who picked [shape] can compare it with. The mirror shape
+/// is the tune turned upside down; any other uses the level's first motif.
+List<double> contourAs(
+  ContourLevel level,
+  ContourItem item,
+  ContourShape shape,
+) {
+  if (shape == item.shape) return item.hz;
+  final first = item.hz.first;
+  final mirror = switch (item.shape) {
+    ContourShape.up => ContourShape.down,
+    ContourShape.down => ContourShape.up,
+    ContourShape.arch => ContourShape.valley,
+    ContourShape.valley => ContourShape.arch,
+  };
+  if (shape == mirror) return [for (final f in item.hz) first * first / f];
+  final steps = _templates(shape, level.noteCount).first;
+  return [
+    for (final s in steps)
+      first * math.pow(2, (s - steps.first) / 12).toDouble(),
+  ];
+}
+
 class ContourRound {
   ContourRound._(this.level, this.items);
 

@@ -1688,8 +1688,8 @@ LearningPackage _mixedRehearsal(int first) => LearningPackage(
           'mixed-rehearsal.l1.check',
           first,
           tr(
-            'İki bölüm: on iki aralık, ardından on bir vuruşluk usta ritim.',
-            'Two parts: twelve intervals, then the eleven-beat master '
+            'İki bölüm: on iki aralık, ardından on iki vuruşluk usta ritim.',
+            'Two parts: twelve intervals, then the twelve-beat master '
                 'rhythm.',
           ),
           [

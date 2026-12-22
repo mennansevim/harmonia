@@ -378,7 +378,7 @@ class _ViewTab extends StatelessWidget {
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: TiltTag(label, color: selected ? TC.sun : Colors.white),
+      child: TiltTag(label, color: selected ? TC.sun : TC.card),
     ),
   );
 }
@@ -572,7 +572,7 @@ class FeedbackView extends StatelessWidget {
       MaterialPageRoute<void>(
         builder: (_) => area == 'breath'
             ? const BreathScreen(totalSeconds: 120, stepLabel: '')
-            : const KoroHub(),
+            : const KoroHub(freePractice: true),
       ),
     );
   }

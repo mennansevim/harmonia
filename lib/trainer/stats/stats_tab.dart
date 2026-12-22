@@ -363,13 +363,16 @@ class _LevelCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          ProgressBar(
-            value: progress,
-            color: TC.sun,
-            height: 10,
-            track: TC.heroTrack,
+          // The whole path with today's place on it (moved from Today,
+          // 2026-12-22): the line below says the same in words.
+          ExcludeSemantics(
+            child: _LadderTrack(
+              levels: practiceLevels,
+              at: i,
+              progress: progress.clamp(0.0, 1.0),
+            ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           Text(
             next == null
                 ? tr(
@@ -396,6 +399,154 @@ class _LevelCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The ladder's nodes, the bars between them and the labels under the
+/// current, the next and the last level.
+class _LadderTrack extends StatelessWidget {
+  const _LadderTrack({
+    required this.levels,
+    required this.at,
+    required this.progress,
+  });
+  final List<(int, String, IconData)> levels;
+  final int at;
+  final double progress;
+
+  @override
+  Widget build(BuildContext context) {
+    const node = 28.0;
+    const labelWidth = 76.0;
+    final n = levels.length;
+    final gold = TC.amber;
+    final labelStyle = TT.small.copyWith(fontSize: 12);
+    final labelHeight = MediaQuery.textScalerOf(context).scale(12) * 1.4;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final w = box.maxWidth;
+        final step = (w - node) / (n - 1);
+        double center(int k) => node / 2 + k * step;
+        Widget label(int k, String text) {
+          final left = (center(k) - labelWidth / 2).clamp(0.0, w - labelWidth);
+          final align = left <= 0
+              ? TextAlign.left
+              : left >= w - labelWidth
+              ? TextAlign.right
+              : TextAlign.center;
+          return Positioned(
+            left: left,
+            top: node + 8,
+            width: labelWidth,
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: align,
+              style: labelStyle,
+            ),
+          );
+        }
+
+        final labels = <int, String>{
+          at: tr('Şimdi', 'Now'),
+          if (at + 1 < n) at + 1: levels[at + 1].$2,
+          if (at + 1 < n - 1) n - 1: levels[n - 1].$2,
+        };
+        return SizedBox(
+          height: node + 8 + labelHeight,
+          child: Stack(
+            children: [
+              for (var k = 0; k + 1 < n; k++)
+                Positioned(
+                  left: center(k) + node / 2 + 4,
+                  width: step - node - 8,
+                  top: node / 2 - 2,
+                  height: 4,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(2),
+                    child: LinearProgressIndicator(
+                      value: k < at ? 1 : (k == at ? progress : 0),
+                      minHeight: 4,
+                      color: gold,
+                      backgroundColor: TC.heroTrack,
+                    ),
+                  ),
+                ),
+              for (var k = 0; k < n; k++)
+                Positioned(
+                  left: center(k) - node / 2,
+                  top: 0,
+                  width: node,
+                  height: node,
+                  child: _LadderNode(
+                    number: k + 1,
+                    last: k == n - 1,
+                    reached: k < at,
+                    current: k == at,
+                    next: k == at + 1,
+                  ),
+                ),
+              for (final e in labels.entries) label(e.key, e.value),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _LadderNode extends StatelessWidget {
+  const _LadderNode({
+    required this.number,
+    required this.last,
+    required this.reached,
+    required this.current,
+    required this.next,
+  });
+  final int number;
+  final bool last;
+  final bool reached;
+  final bool current;
+  final bool next;
+
+  @override
+  Widget build(BuildContext context) {
+    final gold = TC.amber;
+    final onGold = TC.contrastOn(gold);
+    final lit = reached || current;
+    final fill = lit ? gold : (last ? TC.ink : (next ? TC.card : TC.heroTrack));
+    final ink = lit
+        ? onGold
+        : last
+        ? gold
+        : next
+        ? gold
+        : TC.heroMuted;
+    return Container(
+      decoration: BoxDecoration(
+        color: fill,
+        shape: BoxShape.circle,
+        border: next && !last ? Border.all(color: gold, width: 2) : null,
+        boxShadow: current
+            ? [BoxShadow(color: gold.withValues(alpha: 0.25), spreadRadius: 4)]
+            : null,
+      ),
+      alignment: Alignment.center,
+      child: last
+          ? Icon(Ic.crown, size: 15, color: ink)
+          : reached
+          ? Icon(Ic.check, size: 15, color: ink)
+          : Text(
+              '$number',
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(
+                color: ink,
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
     );
   }
 }

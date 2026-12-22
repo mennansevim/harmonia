@@ -260,7 +260,10 @@ class _SingleToneSessionScreenState extends State<SingleToneSessionScreen>
               ),
               const SizedBox(height: ResoniaSpacing.sm),
             ],
-            if (busy && session.phase != SingleToneSessionPhase.closed)
+            if (busy &&
+                session.phase != SingleToneSessionPhase.closed &&
+                session.outcome?.retryReason !=
+                    SessionRetryReason.cleanupFailed)
               ChunkyButton(
                 key: const Key('session_cancel'),
                 onPressed: session.cancel,
@@ -426,6 +429,10 @@ String _retryText(
   SessionRetryReason.captureFailed => tr(
     'Kayıt alınamadı. Yeniden deneyebilirsin.',
     'Nothing was recorded. You can try again.',
+  ),
+  SessionRetryReason.cleanupFailed => tr(
+    'Ses kaynakları kapatılamadı. Çalışmayı kapatıp yeniden aç.',
+    'Audio resources could not be closed. Close and reopen the exercise.',
   ),
   SessionRetryReason.analysisFailed => tr(
     'Analiz tamamlanamadı. Yeniden deneyebilirsin.',

@@ -44,6 +44,7 @@ Future<TrainerStore> _onboard(
   await tester.pumpWidget(app(store));
   await settle(tester);
   await tapKey(tester, 'get_started');
+  await tapKey(tester, 'ob_continue'); // The first listen can wait.
   await tapKey(tester, 'ob_continue'); // Name is optional.
   await tapKey(tester, 'goal_$goal');
   if (toggleChoir) await tapKey(tester, 'ob_choir');
@@ -228,6 +229,7 @@ void main() {
     await settle(tester);
     await passWelcomeWords(tester);
     await tapKey(tester, 'get_started');
+    await tapKey(tester, 'ob_continue'); // The first listen can wait.
     await tapKey(tester, 'ob_continue'); // Name is optional.
     await tapKey(tester, 'ob_continue');
     await tapKey(tester, 'goal_beginner');
@@ -250,10 +252,11 @@ void main() {
     await passWelcomeWords(tester);
     expect(find.text('Kulağını ve sesini her gün geliştir'), findsOneWidget);
     await tapKey(tester, 'get_started');
+    await tapKey(tester, 'ob_continue'); // The first listen can wait.
     await tapKey(tester, 'ob_continue'); // Name is optional.
     await tapKey(tester, 'ob_continue'); // Name is optional.
     expect(find.text('Ne için çalışıyorsun?'), findsOneWidget);
-    expect(find.text('2/4'), findsOneWidget);
+    expect(find.text('3/5'), findsOneWidget);
     // Continue stays disabled until a goal is picked.
     await tapKey(tester, 'ob_continue');
     expect(find.text('Ne için çalışıyorsun?'), findsOneWidget);
@@ -269,14 +272,14 @@ void main() {
     );
     await tapKey(tester, 'ob_continue');
     expect(find.text('Müzikte neredesin?'), findsOneWidget);
-    expect(find.text('3/4'), findsOneWidget);
+    expect(find.text('4/5'), findsOneWidget);
     // Continue stays disabled until a level is picked.
     await tapKey(tester, 'ob_continue');
     expect(find.text('Müzikte neredesin?'), findsOneWidget);
     await tapKey(tester, 'level_beginner');
     await tapKey(tester, 'ob_continue');
     expect(find.text('Günde kaç dakika ayırabilirsin?'), findsOneWidget);
-    expect(find.text('4/4'), findsOneWidget);
+    expect(find.text('5/5'), findsOneWidget);
     _expectNoMovedStep();
     await tapKey(tester, 'minutes_10');
     await tapKey(tester, 'ob_continue');
@@ -325,6 +328,7 @@ void main() {
     await tester.pumpWidget(app(store));
     await settle(tester);
     await tapKey(tester, 'get_started');
+    await tapKey(tester, 'ob_continue'); // The first listen can wait.
     await tapKey(tester, 'ob_continue'); // Name is optional.
     await tapKey(tester, 'goal_ear');
     await tapKey(tester, 'ob_continue');
@@ -350,6 +354,7 @@ void main() {
     await tester.pumpWidget(app(store));
     await settle(tester);
     await tapKey(tester, 'get_started');
+    await tapKey(tester, 'ob_continue'); // The first listen can wait.
     await tapKey(tester, 'ob_continue'); // Name is optional.
     await tapKey(tester, 'ob_continue'); // Name is optional.
     await tapKey(tester, 'goal_ear');
@@ -385,6 +390,7 @@ void main() {
     await tester.pumpWidget(app(store));
     await settle(tester);
     await tapKey(tester, 'get_started');
+    await tapKey(tester, 'ob_continue'); // The first listen can wait.
     await tapKey(tester, 'ob_continue'); // Name is optional.
     await tapKey(tester, 'ob_continue');
     await tapKey(tester, 'goal_ear');
@@ -479,8 +485,18 @@ void main() {
     expect(store.answers['focus'], isNull);
     expect(find.byKey(const Key('route_lesson')), findsNothing);
     expect(find.byKey(const Key('route_breath')), findsOneWidget);
-    expect(find.byKey(const Key('route_pending')), findsOneWidget);
     expect(find.text('Hazırlığa başla'), findsOneWidget);
+    // What the goal still lacks is said on the profile, next to the goal.
+    expect(find.byKey(const Key('route_pending')), findsNothing);
+    await tapKey(tester, 'open_settings');
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('route_pending')),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.byKey(const Key('route_pending')), findsOneWidget);
+    await tester.tap(find.byTooltip('Geri').first);
+    await settle(tester);
 
     // The guide's exits say "finish", not "go to the lesson".
     await tapKey(tester, 'today_begin');
@@ -593,7 +609,7 @@ void main() {
     await tester.pumpWidget(app(store));
     await settle(tester);
     expect(find.text('Günde kaç dakika ayırabilirsin?'), findsOneWidget);
-    expect(find.text('4/4'), findsOneWidget);
+    expect(find.text('5/5'), findsOneWidget);
   });
 
   testWidgets('a run saved on the old reminder step resumes at ready and '
@@ -615,20 +631,21 @@ void main() {
     expect(store.lastTrainer, TrainerKind.chord.id);
   });
 
-  testWidgets('the reminder is offered once, after the first practice', (
+  testWidgets('the reminder is offered once, after the day\'s work', (
     tester,
   ) async {
     final store = memoryStore({
       'onboardingDone': true,
       'setupDone': true,
-      'dailyMinutes': 10,
-      'answers': {'goal': 'voice', 'reminderAsked': false},
+      'dailyMinutes': 5,
+      'answers': {'goal': 'stage', 'reminderAsked': false},
     });
     await store.load();
     await tester.pumpWidget(app(store));
     await settle(tester);
     expect(find.byKey(const Key('reminder_nudge')), findsNothing);
 
+    // The stage day is the breathing guide alone: done with it.
     store.markBreathDone();
     await settle(tester);
     final nudge = find.byKey(const Key('reminder_nudge'));
@@ -752,6 +769,7 @@ void main() {
     await tester.pumpWidget(app(store));
     await settle(tester);
     await tapKey(tester, 'get_started');
+    await tapKey(tester, 'ob_continue'); // The first listen can wait.
     await tapKey(tester, 'ob_continue');
     final goal = find.byKey(const Key('goal_voice'));
     expect(

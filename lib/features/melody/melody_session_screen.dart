@@ -397,7 +397,9 @@ class _MelodySessionScreenState extends State<MelodySessionScreen>
             ),
             const SizedBox(height: ResoniaSpacing.sm),
           ],
-          if (!session.canStart && !_openingPractice)
+          if (!session.canStart &&
+              !_openingPractice &&
+              session.outcome?.retryReason != SessionRetryReason.cleanupFailed)
             ChunkyButton(
               key: const Key('melody_cancel'),
               onPressed: session.cancel,
@@ -466,6 +468,10 @@ String _retry(SessionRetryReason reason) => switch (reason) {
   SessionRetryReason.captureFailed => tr(
     'Kayıt alınamadı. Yeniden deneyebilirsin.',
     'Nothing was recorded. You can try again.',
+  ),
+  SessionRetryReason.cleanupFailed => tr(
+    'Ses kaynakları kapatılamadı. Çalışmayı kapatıp yeniden aç.',
+    'Audio resources could not be closed. Close and reopen the exercise.',
   ),
   SessionRetryReason.analysisFailed => tr(
     'Analiz tamamlanamadı. Yeniden deneyebilirsin.',

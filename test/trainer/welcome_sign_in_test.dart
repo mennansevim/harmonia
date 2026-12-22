@@ -112,8 +112,8 @@ void main() {
       expect(find.byKey(const Key('sign_in_consent')), findsNothing);
 
       await tapKey(tester, 'get_started');
-      expect(find.byKey(const Key('ob_name')), findsOneWidget);
-      expect(store.answers['obStep'], 'name');
+      expect(find.byKey(const Key('ob_listen_play')), findsOneWidget);
+      expect(store.answers['obStep'], 'listen');
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
@@ -145,7 +145,7 @@ void main() {
     expect(find.byKey(const Key('ob_welcome_hero')), findsOneWidget);
     await settle(tester, 1500);
     expect(find.byKey(const Key('sign_in_google')), findsNothing);
-    expect(find.byKey(const Key('ob_name')), findsOneWidget);
+    expect(find.byKey(const Key('ob_listen_play')), findsOneWidget);
     expect(store.username, isEmpty);
   });
 
@@ -160,7 +160,7 @@ void main() {
     expect(backend.googleCalls, 1);
     expect(backend.userId, 'google:ada@gmail.com');
     await settle(tester, 1500);
-    expect(find.byKey(const Key('ob_name')), findsOneWidget);
+    expect(find.byKey(const Key('ob_listen_play')), findsOneWidget);
   });
 
   testWidgets('closing the Google sheet signs no one in and stays put', (
@@ -205,8 +205,8 @@ void main() {
       expect(find.text('Hesapsız başla'), findsOneWidget);
 
       await tapKey(tester, 'get_started');
-      expect(find.byKey(const Key('ob_name')), findsOneWidget);
-      expect(store.answers['obStep'], 'name');
+      expect(find.byKey(const Key('ob_listen_play')), findsOneWidget);
+      expect(store.answers['obStep'], 'listen');
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
@@ -235,7 +235,7 @@ void main() {
       expect(store.username, 'Ada');
       expect(find.byKey(const Key('ob_welcome_hero')), findsOneWidget);
       await settle(tester, 1500);
-      expect(find.byKey(const Key('ob_name')), findsOneWidget);
+      expect(find.byKey(const Key('ob_listen_play')), findsOneWidget);
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }

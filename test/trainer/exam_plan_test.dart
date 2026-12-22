@@ -186,7 +186,7 @@ void main() {
       // 2026-12-06): a single prompt opens the plan sheet.
       await reveal(tester, find.byKey(const Key('exam_focus_start')));
       expect(find.byKey(const Key('exam_focus_card')), findsNothing);
-      expect(find.text('Sınava hazırlanıyor musun?'), findsOneWidget);
+      expect(find.text('Sınav tarihi'), findsOneWidget);
       expect(find.byKey(const Key('exam_days_left')), findsNothing);
       await tester.tap(find.byKey(const Key('exam_plan_edit')));
       await settle(tester);

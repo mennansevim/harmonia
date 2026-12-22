@@ -479,12 +479,21 @@ abstract interface class ClapListener {
   Future<void> close();
 }
 
-class MicClapListener implements ClapListener {
+/// Optional device interruption stream; a reported route or focus change
+/// invalidates the turn, never masquerades as a learner's missed claps.
+abstract interface class ClapInterruptionSource {
+  Stream<AudioLabInterruption> get interruptions;
+}
+
+class MicClapListener implements ClapListener, ClapInterruptionSource {
   final _backend = PluginAudioLabBackend(livePcm: true);
   StreamSubscription<List<double>>? _samples;
 
   @override
   MeasurementSource get source => MeasurementSource.microphone;
+
+  @override
+  Stream<AudioLabInterruption> get interruptions => _backend.interruptions;
 
   @override
   Future<bool> requestPermission() => _backend.requestMicrophonePermission();
@@ -552,7 +561,7 @@ class ClapRhythmScreen extends StatefulWidget {
 }
 
 class _ClapRhythmScreenState extends State<ClapRhythmScreen>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   late final List<ClapRhythm> _ladder = clapLadder;
   late int _level;
   late ClapRhythm _rhythm;
@@ -562,12 +571,22 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
   Ticker? _ticker;
   ReferenceClipPlayer? _player;
   ClapListener? _ear;
+  StreamSubscription<AudioLabInterruption>? _earInterruptions;
   _Step _step = _Step.ready;
   int _next = 0;
   int _hit = -1;
   int _count = 0;
   final List<int> _claps = [];
   Timer? _finish;
+  Completer<void>? _referenceAnimation;
+  Future<void>? _earOpening;
+  Future<void>? _earStopping;
+  Future<bool>? _permissionOpening;
+  Future<void>? _interruptCleanup;
+  bool _cleanupFailed = false;
+  bool _permissionPending = false;
+  bool _active = true;
+  bool _judging = false;
   RhythmAnalysisResult? _result;
   double? _spanRatio;
   int _run = 0;
@@ -576,12 +595,16 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
   /// Times the current rhythm was played this round (the aksak screen's
   /// "reference plays"); reset when the rhythm changes.
   int _plays = 0;
+  bool _playbackFailed = false;
   bool _details = false;
   final RoundStreak _streak = RoundStreak();
 
   @override
   void initState() {
     super.initState();
+    final state = WidgetsBinding.instance.lifecycleState;
+    _active = state == null || state == AppLifecycleState.resumed;
+    WidgetsBinding.instance.addObserver(this);
     _level = 0;
     _rhythm = _ladder.first;
     loadClapSample().then((s) => _sample = s);
@@ -607,28 +630,139 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // An OS permission prompt can briefly inactivate the app.
+    if (state == AppLifecycleState.inactive && _permissionPending) return;
+    _active = state == AppLifecycleState.resumed;
+    if (!_active) _interruptTurn();
+  }
+
+  void _interruptTurn() {
+    if (!mounted || _interruptCleanup != null) return;
+    if (!_permissionPending &&
+        (_step == _Step.ready ||
+            _step == _Step.denied ||
+            _step == _Step.result)) {
+      return;
+    }
+    ++_run;
+    _ticker?.dispose();
+    _ticker = null;
+    _finish?.cancel();
+    _completeReferenceAnimation();
+    setState(() {
+      _step = _Step.ready;
+      _playbackFailed = true;
+      _claps.clear();
+      _plays = 0;
+      _hit = -1;
+      _result = null;
+      _judging = false;
+    });
+    _beginCleanup();
+  }
+
+  void _beginCleanup() {
+    if (_interruptCleanup != null) return;
+    _interruptCleanup = _stopInterruptedTurn()
+        .catchError((Object _) {
+          _cleanupFailed = true;
+        })
+        .whenComplete(() {
+          _interruptCleanup = null;
+          if (mounted) setState(() {});
+        });
+  }
+
+  void _completeReferenceAnimation() {
+    final animation = _referenceAnimation;
+    if (animation != null && !animation.isCompleted) animation.complete();
+    _referenceAnimation = null;
+  }
+
+  Future<void> _stopInterruptedTurn() async {
+    try {
+      await _player?.stop();
+    } finally {
+      await _stopEar();
+    }
+  }
+
+  Future<void> _stopEar() => _earStopping ??= _stopEarOnce().whenComplete(() {
+    _earStopping = null;
+  });
+
+  Future<void> _stopEarOnce() async {
+    try {
+      await _permissionOpening;
+      await _earOpening;
+    } catch (_) {
+      // A failed native start may still have acquired resources.
+    }
+    await _ear?.stop();
+  }
+
+  Future<void> _closeEar() async {
+    try {
+      await _stopEar();
+    } finally {
+      await _ear?.close();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _earInterruptions?.cancel().ignore();
     _run++;
     _ticker?.dispose();
     _finish?.cancel();
+    _completeReferenceAnimation();
     _cue.dispose();
-    _player?.close();
-    final ear = _ear;
-    if (ear != null) unawaited(ear.stop().whenComplete(ear.close));
+    _player?.close().ignore();
+    final cleanup = _interruptCleanup ?? Future<void>.value();
+    cleanup.then((_) => _closeEar()).ignore();
     super.dispose();
   }
 
   bool get _sound =>
       TrainerScope.read(context).liveAudio || widget.player != null;
 
-  Future<void> _playWav(List<int> bytes) async {
-    if (!_sound) return;
+  Future<PlaybackHandle?> _playWav(List<int> bytes) async {
+    if (!_sound) return PlaybackHandle(Future<void>.value());
     try {
-      _player ??= widget.player ?? JustAudioClipPlayer();
-      await _player!.playWav(bytes);
+      _player ??=
+          widget.player ??
+          JustAudioClipPlayer(
+            requireNaturalCompletion: true,
+            naturalCompletionTimeout: const Duration(seconds: 40),
+          );
+      final handle = await _player!.playWav(bytes);
+      handle.completed.ignore();
+      return handle;
     } catch (_) {
-      // The animation still shows the rhythm without sound.
+      return null;
     }
+  }
+
+  Future<bool> _completed(PlaybackHandle? handle) async {
+    if (handle == null) return false;
+    try {
+      await handle.completed;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void _rejectPlayback(int run) {
+    if (!mounted || run != _run) return;
+    _beginCleanup();
+    setState(() {
+      _step = _Step.ready;
+      _playbackFailed = true;
+      _hit = -1;
+    });
   }
 
   void _bang() => _cue.strike();
@@ -646,15 +780,33 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
 
   /// Listen → count-in → your turn, as one run.
   Future<void> _go() async {
+    if (!_active ||
+        _permissionPending ||
+        _interruptCleanup != null ||
+        _cleanupFailed) {
+      return;
+    }
     final run = ++_run;
+    _judging = false;
     _ticker?.dispose();
     _finish?.cancel();
     final ear = _ear ??= widget.listener ?? MicClapListener();
+    if (ear is ClapInterruptionSource) {
+      _earInterruptions ??= (ear as ClapInterruptionSource).interruptions
+          .listen(
+            (_) => _interruptTurn(),
+            onError: (Object _) => _interruptTurn(),
+          );
+    }
     bool granted;
+    _permissionPending = true;
     try {
-      granted = await ear.requestPermission();
+      granted = await (_permissionOpening = ear.requestPermission());
     } catch (_) {
       granted = false;
+    } finally {
+      _permissionPending = false;
+      _permissionOpening = null;
     }
     if (!mounted || run != _run) return;
     if (!granted) {
@@ -663,7 +815,7 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
     }
     final onsets = [for (final o in _rhythm.onsetsMs) o + clapLeadInMs];
     setState(() {
-      _plays++;
+      _playbackFailed = false;
       _details = false;
       _step = _Step.listening;
       _next = 0;
@@ -671,9 +823,16 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
       _result = null;
       _claps.clear();
     });
-    await _playWav(renderClapTrack(onsets, clap: _sample).encode());
+    final reference = await _playWav(
+      renderClapTrack(onsets, clap: _sample).encode(),
+    );
     if (!mounted || run != _run) return;
-    final done = Completer<void>();
+    if (reference == null) {
+      _rejectPlayback(run);
+      return;
+    }
+    final completed = _completed(reference);
+    final done = _referenceAnimation = Completer<void>();
     _ticker = createTicker((elapsed) {
       final ms = elapsed.inMilliseconds;
       var hit = false;
@@ -691,25 +850,39 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
       }
       if (ms >= onsets.last + 500) {
         _ticker?.stop();
-        if (!done.isCompleted) done.complete();
+        _completeReferenceAnimation();
       }
     })..start();
     await done.future;
     if (!mounted || run != _run) return;
-    await _countIn(run);
+    final heard = await completed;
     if (!mounted || run != _run) return;
+    if (!heard) {
+      _rejectPlayback(run);
+      return;
+    }
+    _plays++;
+    final counted = await _countIn(run);
+    if (!mounted || run != _run) return;
+    if (!counted) {
+      _rejectPlayback(run);
+      return;
+    }
     await _listen(run);
   }
 
-  Future<void> _countIn(int run) async {
+  Future<bool> _countIn(int run) async {
     final step = Duration(milliseconds: (60000 / _rhythm.bpm).round());
     setState(() => _step = _Step.countIn);
-    unawaited(_playWav(renderCountIn(_rhythm.bpm).encode()));
+    final completed = _playWav(
+      renderCountIn(_rhythm.bpm).encode(),
+    ).then(_completed);
     for (var b = 1; b <= 4; b++) {
-      if (!mounted || run != _run) return;
+      if (!mounted || run != _run) return false;
       setState(() => _count = b);
       await Future<void>.delayed(step);
     }
+    return completed;
   }
 
   Future<void> _listen(int run) async {
@@ -717,12 +890,18 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
     // The hand-over: a felt and heard "go" before the microphone opens, so
     // the cue itself is never taken for a clap.
     HapticFeedback.heavyImpact();
-    await _playWav(renderGoCue().encode());
+    final cue = await _playWav(renderGoCue().encode());
+    if (!await _completed(cue)) {
+      _rejectPlayback(run);
+      return;
+    }
     await Future<void>.delayed(const Duration(milliseconds: 300));
     if (!mounted || run != _run) return;
     try {
-      await ear.start((ms) {
-        if (!mounted || run != _run || _step != _Step.yourTurn) return;
+      final opening = _earOpening = ear.start((ms) {
+        if (!mounted || run != _run || _step != _Step.yourTurn || _judging) {
+          return;
+        }
         _bang();
         setState(() => _claps.add(ms));
         // Every clap is in: judge now, so a sound after the last clap
@@ -733,9 +912,12 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
           _armFinish(run);
         }
       });
+      await opening;
     } catch (_) {
-      if (mounted) setState(() => _step = _Step.denied);
+      if (mounted && run == _run) _rejectPlayback(run);
       return;
+    } finally {
+      _earOpening = null;
     }
     if (!mounted || run != _run) return;
     // No clock yet: the turn waits for the learner, and the first clap
@@ -767,8 +949,9 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
 
   Future<void> _judge(int run) async {
     _finish?.cancel();
-    if (!mounted || run != _run || _step != _Step.yourTurn) return;
-    await _ear?.stop();
+    if (!mounted || run != _run || _step != _Step.yourTurn || _judging) return;
+    _judging = true;
+    if (!await _stopForResult(run)) return;
     if (!mounted || run != _run) return;
     final reference = _rhythm.onsetsMs;
     final result = _claps.isEmpty
@@ -835,11 +1018,30 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
   /// unjudged (claps so far are discarded, no round is reported), the
   /// microphone closes before the rhythm plays, then the full run restarts.
   Future<void> _relisten() async {
+    if (_judging || !_active) return;
     _run++;
     _finish?.cancel();
-    await _ear?.stop();
-    if (!mounted) return;
+    final run = _run;
+    _judging = true;
+    if (!await _stopForResult(run)) return;
     _go();
+  }
+
+  Future<bool> _stopForResult(int run) async {
+    try {
+      await _stopEar();
+    } catch (_) {
+      _cleanupFailed = true;
+      if (mounted && run == _run) {
+        setState(() {
+          _step = _Step.ready;
+          _claps.clear();
+          _result = null;
+        });
+      }
+      return false;
+    }
+    return mounted && run == _run;
   }
 
   double? _ratio(RhythmAnalysisResult? r) => r == null
@@ -1179,7 +1381,18 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
   String _baseHint(RhythmAnalysisResult? result) {
     switch (_step) {
       case _Step.ready:
-        return _readyHint();
+        if (_cleanupFailed) {
+          return tr(
+            'Ses kaynakları kapatılamadı. Bu ekranı kapatıp yeniden aç.',
+            'Audio cleanup failed. Close and reopen this screen.',
+          );
+        }
+        return _playbackFailed
+            ? tr(
+                'Ses tamamlanmadı. Yeniden dinle ve dene.',
+                'Playback did not finish. Listen and try again.',
+              )
+            : _readyHint();
       case _Step.listening:
         return tr(
           'Alkışları say, aralıkları hisset.',
@@ -1258,7 +1471,7 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
             key: const Key('clap_start'),
             label: tr('Dinle ve başla', 'Listen and start'),
             icon: Ic.volume2,
-            onPressed: _go,
+            onPressed: _cleanupFailed ? null : _go,
           ),
         ];
       case _Step.listening:

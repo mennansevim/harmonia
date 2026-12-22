@@ -636,6 +636,49 @@ void main() {
     expect(backend.capturing, isFalse);
   });
 
+  for (final exit in ['cancel', 'interrupt', 'capture error']) {
+    test('$exit with failed cleanup locks the audio session', () async {
+      await calibrate();
+      backend.nextClip(_answer(_c4));
+      backend.cleanupFails = true;
+      final playing = Completer<void>();
+      session.addListener(() {
+        if (session.phase == SingleToneSessionPhase.referencePlaying &&
+            !playing.isCompleted) {
+          playing.complete();
+        }
+      });
+      final run = session.startAttempt();
+      await playing.future;
+      switch (exit) {
+        case 'cancel':
+          await session.cancel();
+        case 'interrupt':
+          backend.events.add(AudioLabInterruption.routeChanged);
+          await _settle();
+        case 'capture error':
+          backend.playbackEnd.complete();
+      }
+      await run;
+      expect(session.phase, SingleToneSessionPhase.finished);
+      expect(session.outcome?.retryReason, SessionRetryReason.cleanupFailed);
+      expect(session.outcome?.evidence, isNull);
+      expect(session.calibration, isNull);
+      expect(worker.calls, 0);
+      expect(session.canStart, isFalse);
+
+      // Even if the fake backend later recovers, this controller has
+      // uncertain resource ownership and cannot open a second capture.
+      backend.cleanupFails = false;
+      backend.calls.clear();
+      await session.cancel();
+      await session.calibrate();
+      await session.startAttempt();
+      expect(backend.calls, isEmpty);
+      expect(session.outcome?.retryReason, SessionRetryReason.cleanupFailed);
+    });
+  }
+
   test('constructor rejects non-reader backends and bad targets', () {
     expect(
       () => SingleToneSessionController(

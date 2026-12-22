@@ -1,5 +1,141 @@
 # Resonia — Current Roadmap
 
+**2026-12-22 — KULLANIM-01, kullanım önerisinin ilk paketi (kullanıcı
+onaylı):** İlk açılış sorulardan önce iki nota dinletir (ilk ses 3.
+dokunuşta). Bugün'de sıradaki iş ve günün sırası önde; puan merdiveni
+Gelişim'de. Dinleme turunun sonucu puanı, gün durumunu ve kaçan soruları
+gösterir. Koro Egzersiz'de taslak uyarısı bir kez, en üstte. Yarın sözü
+programdan okunur. Ölçüt ve toleranslar değişmedi. Ritim ve dikte
+sonuçları eski düzende. Cihaz denemesi ve eğitimci onayı açık.
+
+**2026-12-22 — KARSILASTIR-01:** Programda yanlış cevaptan sonra
+"Senin seçtiğin / Doğrusu" dinlenir; diktede "Senin yazdığın". Puana ve
+kayda girmez. Cihazda dinleme açık.
+
+**2026-12-22 — KORO-YIL-01 adım 3, "Bu hafta" kartı (ilk sürüm):** Koro
+Egzersiz sekmesinin başında haftanın işleri, günlük açılış ve ses grubu işi
+tek kartta. Korist haftasını kendisi seçer, hafta her pazartesi ilerler,
+seçim telefonda kalır. Şefin sezon tarihi (sunucu), cihaz denemesi ve
+eğitimci onayı açık.
+
+**2026-12-22 — KORO-YIL-01 adım 2, bağlantılar:** Tek ses eşleme
+(deneysel, puansız), Yanlış notayı bul ve Senkop koro Egzersiz
+sekmesinden açılıyor; ekranlar kişisel tarafla ortak. Cihaz denemesi açık.
+
+**2026-12-22 — KORO-YIL-01 adım 1, rehberli metinler:** Programın 22
+egzersizi TR/EN metniyle koro Egzersiz sekmesine eklendi (yeni gruplar:
+Ses kalitesi, Söz ve artikülasyon). Ses çalmaz, kayıt ve puan yok, hepsi
+TASLAK. 30 rehberli blok öğretmen inceleme panosunda da listeleniyor.
+Eğitimci onayı ve cihaz denemesi açık.
+
+**2026-12-22 — KORO-YIL-01 koro yıllık programı (yalnız plan):**
+52 haftanın her biri için ses, kulak-okuma, ritim-aksak, parti ve prova
+işi yazıldı; 28 öğrenme haftası için S/A/T/B'ye ayrı iş, okuma ve aksak
+basamakları ve CP0–CP4 eklendi. Kod değişmedi. Haftalık tablolarda evde
+yapılacak işlerin %76'sının koro modunda (adım 2 sonrası)
+ekranı var; kalanı yeni ekran ya da piyano kaydı
+bekliyor. Şef ve eğitimci onayı yok, kimse denemedi. Önerilen sıra §10:
+`docs/product/KORO_YILLIK_PROGRAM_2026-12-22.md`.
+
+**2026-12-22 — OYUN-HATA-01 ve SERBEST-01:** "Yanlış notayı bul"
+oyunu 34 bilinen ezgi ve 4 zorlukla eklendi; Egzersizler sekmesi
+"Programım | Serbest çalışma" olarak ikiye ayrıldı ve program sürerken de
+açık. Ezgiler ve 5/6 geçiş ölçütü taslak, eğitimci onayı bekliyor.
+Simülatörde kısa deneme yapıldı; gerçek cihazda ses denenmedi. İnceleme ve öncelik
+listesi: `docs/product/DERIN_INCELEME_2026-12-22.md`.
+
+**2026-12-21 — SESSION-01 temizlik güvenliği:** Tek nota ve kısa ezgi
+oturumunda kapatma/temizleme başarısızsa sonuç puansız kalır,
+kalibrasyon geçersizleşir ve aynı oturumda yeni kayıt açılmaz.
+Tekrar dinleme ve yeniden deneme kapalı; ekranı kapatıp açma
+yönlendirmesi görünür. Fiziksel kabul açık.
+Son sabit sürümde 3142 test geçti, 10 test atlandı; biçim ve
+statik analiz temiz.
+
+**2026-12-21 — MIC-01 arka plan kesintisi:** Mikrofon testi arka
+planda iptal edilir; geç açılış temizlenir, otomatik devam yoktur.
+Geçici izin diyaloğu inactive geçişi ayrı tutulur. Cihaz kabulü açık.
+
+**2026-12-21 — MIC-01 kayıt ve ses yolu güvenliği:** İzin/açılış,
+kayıt sonu ve temizlik sıralanır. Sessizlik veya cevapta ses yolu
+değişirse ölçüm reddedilir; kapatma hatasında yeni test engellenir.
+Fiziksel kabul açık.
+
+**2026-12-21 — Canlı PCM bütünlüğü:** Akış hatası, erken kapanma veya
+boyut sınırı aşımı aktif turu keser; eksik PCM geçerli WAV olmaz.
+Başarısız kayıttan sonra eski kayıt okunamaz. Cihaz kabulü açık.
+
+**2026-12-21 — Ses aralığında kayıt biçimi:** Tek merdivende örnekleme
+hızı ve kanıt kaynağı değişemez. Boş, bozuk veya desteklenmeyen PCM
+teknik hata sayılır; kayıt ve sonuç reddedilir. Cihaz kabulü açık.
+
+**2026-12-20 — Ses aralığında kayıt hatası:** Teknik kayıt/okuma
+hatası nota kaçırma olarak sayılmaz; önceki başarılı notalardan
+yarım aralık sonucu veya geçmiş kaydı üretilmez. Cihaz kabulü açık.
+
+**2026-12-20 — Ses aralığında kayıtlar arası ses yolu:** İlk kabul
+edilen kaydın ses yolu sonraki hedef kayıtlarına bağlanır. Bildirimsiz
+değişimde yeni mikrofon açılmaz; yeni tur yeni yol oluşturabilir.
+Fiziksel doğrulama açık.
+
+**2026-12-20 — Ses aralığında kapanış ses yolu:** Kayıt başı ve
+sonu ses yolu imzaları uyuşmazsa PCM analiz edilmeden silinir,
+aralık turu sonuçsuz iptal edilir. Cihaz kabulü açık.
+
+**2026-12-20 — Ses aralığında kesinti:** Arka plan veya bildirilen ses
+yolu/odak değişimi ölçümü sonuçsuz iptal eder. Temizlik bitmeden yeni
+deneme başlatılmaz. Cihaz kabulü açık.
+
+**2026-12-20 — Ses aralığı kayıt temizliği:** Ekran kapanınca
+bekleyen kayıt iptal edilir, geç açılış sonrası kaynak temizlenir.
+Başarısız dosya temizliği yeni ölçümü ve aralık sonucunu engeller.
+Fiziksel cihaz kabulü açık.
+
+**2026-12-19 — Ses aralığı referans bitişi:** Hedef nota doğal bitiş
+bildirmeden cevap kaydı açılmaz. Kesilen referans aralık ölçümünü
+sonuçsuz bitirir; fiziksel cihaz kabulü açık.
+
+**2026-12-19 — Koro iç tempoda kesinti temizliği:** Arka plan, ses yolu
+ve odak bildirimi yarım ölçümü iptal eder. Bekleyen mikrofon açılışı
+tamamlanınca durdurulur; sonuç oluşmaz. Cihaz kabulü açık.
+
+**2026-12-19 — Koro iç tempo referans bitişi:** Tıkların doğal bitiş
+bildirimi olmadan mikrofon açılmaz. Mikrofon durdurma hatasında tempo
+sonucu gösterilmez ve yeni deneme engellenir. Cihaz kabulü açık.
+
+**2026-12-19 — Mikrofonlu alkışta ses yolu/odak kesintisi:** Ses
+bağdaştırıcısının değişiklik bildirimi aktif turu iptal eder ve
+yarım cevap değerlendirilmez. Cihaz bildirim doğrulaması açık.
+
+**2026-12-18 — Mikrofonlu alkışta kapatma hatası:** Ses kaynaklarının
+durdurulması başarısızsa sonuç verilmez ve yeni tur kilitlenir. Kullanıcı
+ekranı kapatıp açmaya yönlendirilir. Cihaz kabulü açık.
+
+**2026-12-18 — Mikrofonlu alkışta arka plan kesintisi:** Aktif tur
+arka plana geçince sonuç yazmadan iptal edilir. Bekleyen mikrofon
+açılışı tamamlanınca durdurulur; temizlik sırasında yeni tur açılmaz.
+Fiziksel cihaz kabulü açık.
+
+**2026-12-18 — Mikrofonlu alkışta ses bitiş kapısı:** Referans, dört
+sayma sesi ve başlangıç işareti tamamlanmadan cevap mikrofonu açılmaz.
+Yarıda kesilen ses sonrası yeniden deneme sunulur. Cihaz kabulü açık.
+
+**2026-12-17 — Koro ezgi diktesinde dinleme kapısı:** Sesli modda
+klavye ilk referans bitmeden açılmaz. Arka plandan gelen gecikmiş
+bitiş dinleme sayılmaz; kullanıcı yeniden dinleyebilir. Cihaz kabulü açık.
+
+**2026-12-17 — Koro ritim diktesinde dinleme kapısı:** Sesli modda
+ilk referans tamamlanmadan seçenekler açılmaz. Kesinti sonrası yeniden
+dinlenebilir. Cihaz kabulü açık.
+
+**2026-12-17 — Ritim taklidinde doğal bitiş:** İlk referans yarıda
+kalırsa vuruş girişi açılmaz ve dinleme hakkı harcanmaz. Kesilen bir
+tekrar, daha önce tamamlanmış dinlemenin hakkını silmez. Cihaz kabulü açık.
+
+**2026-12-17 — Eğitim rotasında tek nota referansı:** Mobil nota söyleme
+adımı artık referans yarıda kesilirse cevap mikrofonunu açmaz. Fiziksel
+cihaz kabulü açık.
+
 **2026-12-15 — REVIEW-01 öğretmen inceleme panosu (web):**
 `lib/main_teacher_dashboard.dart` tüm eğitim ekranlarını tek düz listede
 (355 satır: hazırlık, 6 paket/seviye/adım + kontrol + pekiştirme, 5 beceri

@@ -13,6 +13,7 @@ import '../domain/guided_blocks.dart';
 import '../domain/range_result.dart';
 import '../domain/resource.dart';
 import '../domain/submission.dart';
+import '../domain/year_program.dart';
 
 /// Choir module wording. Turkish on Turkish devices, English everywhere else,
 /// so a choir abroad can use the module today; the rest of the app is still
@@ -1118,9 +1119,63 @@ class CT {
     'Warm up, get your part ready, train your ear and rhythm.',
   );
   String get exPrepare => _('Nefes ve ısınma', 'Breath and warm-up');
+  String get exVoice => _('Ses kalitesi', 'Voice quality');
+  String get exDiction => _('Söz ve artikülasyon', 'Words and articulation');
   String get exPart => _('Partim', 'My part');
   String get exEar => _('Kulak ve akort', 'Ear and tuning');
   String get exRhythm => _('Ritim ve aksak', 'Rhythm and odd metres');
+  // KORO-YIL-01 step 3: the "This week" card
+  String get weekCaption => _('Bu hafta', 'This week');
+  String get weekPick => _('Haftanı seç', 'Pick your week');
+  String get weekPickSub => _(
+    'Koronun 52 haftalık çalışma programı',
+    'The 52-week choir practice programme',
+  );
+  String get weekPickNote => _(
+    'Sezona yeni başladıysan 1. haftayı seç. Hafta her pazartesi ilerler; '
+        'istediğinde değiştirirsin. Seçimin yalnız bu telefonda kalır.',
+    'New season? Pick week 1. The week moves on every Monday; you can change '
+        'it any time. Your pick stays on this phone.',
+  );
+  String get weekChange => _('Haftayı değiştir', 'Change week');
+  String weekNumber(int n) => _('$n. hafta', 'Week $n');
+  String weekTitle(ProgramWeek w) => _(w.titleTr, w.titleEn);
+  String weekAim(ProgramWeek w) => _(w.aimTr, w.aimEn);
+
+  /// The programme says "Kart:" for the section's own block; here it is
+  /// named as its row is.
+  String weekTask((String, String) task, String card) => _(
+    task.$1.replaceAll('Kart:', '“$card”:'),
+    task.$2.replaceAll('Card:', '“$card”:'),
+  );
+  String? weekDetail(ProgramItem i) =>
+      i.detailTr == null ? null : _(i.detailTr!, i.detailEn!);
+  String get weekEmpty => _(
+    'Bu hafta boş. Dinlen, istersen müzik dinle.',
+    'Nothing this week. Rest, and listen to music if you like.',
+  );
+  String get weekOpener => _('Günlük açılış', 'Daily opener');
+  String weekOpenerSub(int minutes) => _(
+    '$minutes dk · şarkı söylediğin güne bununla başla',
+    '$minutes min · start each singing day with it',
+  );
+  String get weekFromWork =>
+      _('Ödevlerdeki eserinle', 'With the piece in your assignments');
+  String get weekLadder => _('Parti merdiveni', 'Part ladder');
+  String get weekDuet => _('Düet', 'Duet');
+  String get weekSelfDuet => _('Kendinle düet', 'Duet with yourself');
+  String get weekRecord => _('Kaydet ve dinle', 'Record and listen');
+  String get weekClap => _('Aksak alkışla', 'Clap the odd metre');
+  String get exSingleNote => _('Tek ses eşleme', 'Match one note');
+  String get exSingleNoteSub => _(
+    'Duy, bekle, söyle · mikrofon gerekli, puansız',
+    'Hear it, wait, sing it · microphone needed, unscored',
+  );
+  String get exSyncopation => _('Senkop', 'Syncopation');
+  String get exSyncopationSub => _(
+    'Kısa–uzun–kısa · dokunarak tekrar et',
+    'Short–long–short · tap it back',
+  );
   String get exRangeTitle => _('Ses aralığını ölç', 'Measure your range');
   String get exExperimental => _('Deneysel', 'Experimental');
   // Faz 2a: guided blocks, routines, cool-down (no microphone, no score)
@@ -1128,6 +1183,12 @@ class CT {
       _('Soğuma ve öz kontrol', 'Cool-down and self-check');
   String get exRoutines => _('Hazır rutin', 'Ready routines');
   String get exDraft => _('Taslak', 'Draft');
+  String get exDraftNote => _(
+    'Buradaki çalışmalar ve haftalık program taslak: eğitimci onayı '
+        'bekliyor. Sonuçları puan ya da not sayılmaz.',
+    'The exercises and the weekly programme here are drafts, waiting for an '
+        'educator. Their results are not scores or marks.',
+  );
   String blockTitle(GuidedBlock b) => _(b.titleTr, b.titleEn);
   String blockSub(GuidedBlock b) => _(
     '${b.steps.length} adım · ${b.minutes} dk · mikrofonsuz',

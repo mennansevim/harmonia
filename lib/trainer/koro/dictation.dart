@@ -113,22 +113,67 @@ void _saveLevel(TrainerScope scope, String key, int level) {
   scope.store.save();
 }
 
+/// Said on the page itself: the choir list has no tag per row.
+String get _draftNote => tr(
+  'Taslak: eğitimci onayı bekliyor, sonucu not sayılmaz.',
+  'Draft: awaiting an educator, the result is not a mark.',
+);
+
 /// Hear a short melody starting on Do, then tap its notes in order.
 class MelodicDictationScreen extends StatefulWidget {
-  const MelodicDictationScreen({super.key, this.random});
+  const MelodicDictationScreen({super.key, this.random, this.player});
   final math.Random? random;
+  final ReferenceClipPlayer? player;
 
   @override
   State<MelodicDictationScreen> createState() => _MelodicDictationState();
 }
 
-class _MelodicDictationState extends State<MelodicDictationScreen> {
+class _MelodicDictationState extends State<MelodicDictationScreen>
+    with WidgetsBindingObserver {
   late final math.Random _random = widget.random ?? math.Random();
   int _level = 0;
   List<int> _melody = const [];
   final List<int> _answer = [];
   List<bool>? _marks;
   bool _ready = false;
+  ReferenceClipPlayer? _player;
+  bool _heard = false;
+  bool _listening = false;
+  bool _listenFailed = false;
+  bool _active = true;
+  int _playRevision = 0;
+
+  bool get _requiresListening =>
+      TrainerScope.read(context).liveAudio || widget.player != null;
+  bool get _canAnswer => !_listening && (!_requiresListening || _heard);
+
+  @override
+  void initState() {
+    super.initState();
+    final state = WidgetsBinding.instance.lifecycleState;
+    _active = state == null || state == AppLifecycleState.resumed;
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _active = state == AppLifecycleState.resumed;
+    if (_active || !_listening) return;
+    ++_playRevision;
+    setState(() {
+      _listening = false;
+      _listenFailed = true;
+    });
+    _player?.stop().ignore();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _player?.close().ignore();
+    super.dispose();
+  }
 
   @override
   void didChangeDependencies() {
@@ -146,13 +191,47 @@ class _MelodicDictationState extends State<MelodicDictationScreen> {
     _melody = dictationMelody(_random, melodicDictationLengths[_level]);
     _answer.clear();
     _marks = null;
+    _heard = false;
+    _listenFailed = false;
   }
 
-  void _play() =>
-      unawaited(TrainerScope.read(context).audio.play(dictationSound(_melody)));
+  void _play() => unawaited(_listen());
+
+  Future<void> _listen() async {
+    if (!_requiresListening || !_active || _listening) return;
+    final audio = TrainerScope.read(context).audio;
+    final revision = ++_playRevision;
+    setState(() {
+      _listening = true;
+      _listenFailed = false;
+    });
+    bool current() => mounted && revision == _playRevision;
+    var completed = false;
+    try {
+      final wav = await audio.render(dictationSound(_melody));
+      if (!current()) return;
+      final player = _player ??=
+          widget.player ?? JustAudioClipPlayer(requireNaturalCompletion: true);
+      final handle = await player.playWav(wav.encode());
+      await handle.completed;
+      completed = true;
+    } catch (_) {
+      if (current()) _player?.stop().ignore();
+    } finally {
+      if (current()) {
+        setState(() {
+          _listening = false;
+          _listenFailed = !completed;
+          if (completed) _heard = true;
+        });
+      }
+    }
+  }
 
   void _tap(int pc) {
-    if (_marks != null || _answer.length >= _melody.length) return;
+    if (!_canAnswer || _marks != null || _answer.length >= _melody.length) {
+      return;
+    }
     setState(() => _answer.add(pc));
     unawaited(
       TrainerScope.read(
@@ -162,6 +241,7 @@ class _MelodicDictationState extends State<MelodicDictationScreen> {
   }
 
   void _check() {
+    if (!_canAnswer || _answer.length != _melody.length) return;
     final marks = dictationMarks(_answer, _melody);
     setState(() => _marks = marks);
     if (marks.every((m) => m) && _level + 1 < melodicDictationLengths.length) {
@@ -169,11 +249,18 @@ class _MelodicDictationState extends State<MelodicDictationScreen> {
     }
   }
 
-  void _next() => setState(() {
-    _level = _levelOf(TrainerScope.read(context));
-    _newMelody();
+  void _next() {
+    if (_listening) {
+      ++_playRevision;
+      _listening = false;
+      _player?.stop().ignore();
+    }
+    setState(() {
+      _level = _levelOf(TrainerScope.read(context));
+      _newMelody();
+    });
     _play();
-  });
+  }
 
   void _retry() => setState(() {
     _answer.clear();
@@ -205,6 +292,8 @@ class _MelodicDictationState extends State<MelodicDictationScreen> {
                         ),
                         color: TC.koro,
                       ),
+                      const SizedBox(height: 8),
+                      Text(_draftNote, style: TT.small),
                       const SizedBox(height: 10),
                       Text(
                         tr(
@@ -230,7 +319,7 @@ class _MelodicDictationState extends State<MelodicDictationScreen> {
                         correct: null,
                         wrong: const {},
                         notation: notation,
-                        onTap: marks == null ? _tap : null,
+                        onTap: marks == null && _canAnswer ? _tap : null,
                       ),
                       const SizedBox(height: 16),
                       if (marks != null)
@@ -249,6 +338,14 @@ class _MelodicDictationState extends State<MelodicDictationScreen> {
                           ),
                         ),
                       const SizedBox(height: 8),
+                      if (_listenFailed)
+                        Text(
+                          tr(
+                            'Dinleme tamamlanmadı. Yeniden dinleyebilirsin.',
+                            'Playback did not finish. You can listen again.',
+                          ),
+                          style: TT.small,
+                        ),
                       ..._links(allRight),
                       Text(
                         tr(
@@ -272,7 +369,7 @@ class _MelodicDictationState extends State<MelodicDictationScreen> {
                       key: const Key('dictation_check'),
                       label: tr('Kontrol et', 'Check'),
                       icon: Ic.check,
-                      onPressed: _answer.length == _melody.length
+                      onPressed: _canAnswer && _answer.length == _melody.length
                           ? _check
                           : null,
                     )
@@ -393,7 +490,8 @@ class RhythmDictationScreen extends StatefulWidget {
   State<RhythmDictationScreen> createState() => _RhythmDictationState();
 }
 
-class _RhythmDictationState extends State<RhythmDictationScreen> {
+class _RhythmDictationState extends State<RhythmDictationScreen>
+    with WidgetsBindingObserver {
   late final math.Random _random = widget.random ?? math.Random();
   ReferenceClipPlayer? _player;
   int _level = 0;
@@ -406,6 +504,32 @@ class _RhythmDictationState extends State<RhythmDictationScreen> {
   final ValueNotifier<bool> _playing = ValueNotifier(false);
   Duration _playLength = Duration.zero;
   int _playRun = 0;
+  bool _heard = false;
+  bool _listenFailed = false;
+  bool _inFlight = false;
+  bool _audioActive = true;
+
+  bool get _requiresListening =>
+      TrainerScope.read(context).liveAudio || widget.player != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final state = WidgetsBinding.instance.lifecycleState;
+    _audioActive = state == null || state == AppLifecycleState.resumed;
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _audioActive = state == AppLifecycleState.resumed;
+    if (_audioActive || !_inFlight) return;
+    ++_playRun;
+    _inFlight = false;
+    _playing.value = false;
+    setState(() => _listenFailed = true);
+    _player?.stop().ignore();
+  }
 
   @override
   void didChangeDependencies() {
@@ -424,37 +548,46 @@ class _RhythmDictationState extends State<RhythmDictationScreen> {
 
   @override
   void dispose() {
-    _player?.close();
+    WidgetsBinding.instance.removeObserver(this);
+    _player?.close().ignore();
     _playing.dispose();
     super.dispose();
   }
 
   Future<void> _play() async {
-    final scope = TrainerScope.read(context);
-    if (!scope.liveAudio && widget.player == null) return;
+    if (!_requiresListening || !_audioActive || _inFlight) return;
+    final run = ++_playRun;
+    _inFlight = true;
+    setState(() => _listenFailed = false);
     try {
-      _player ??= widget.player ?? JustAudioClipPlayer();
+      _player ??=
+          widget.player ?? JustAudioClipPlayer(requireNaturalCompletion: true);
       final wav = renderClapTrack([
         for (final o in _question.played.onsetsMs) o + clapLeadInMs,
       ]);
-      final run = ++_playRun;
       _playLength = Duration(
         microseconds: wav.samples.length * 1000000 ~/ wav.sampleRateHz,
       );
       _playing.value = false;
       final handle = await _player!.playWav(wav.encode());
-      if (!mounted || run != _playRun) return;
-      _playing.value = true;
+      if (mounted && run == _playRun) _playing.value = true;
       await handle.completed;
-      if (mounted && run == _playRun) _playing.value = false;
+      if (mounted && run == _playRun) setState(() => _heard = true);
     } catch (_) {
-      // The drawn options still work without sound.
-      if (mounted) _playing.value = false;
+      if (mounted && run == _playRun) {
+        _player?.stop().ignore();
+        setState(() => _listenFailed = true);
+      }
+    } finally {
+      if (mounted && run == _playRun) {
+        _inFlight = false;
+        _playing.value = false;
+      }
     }
   }
 
   void _pick(int i) {
-    if (_chosen != null) return;
+    if (_chosen != null || (_requiresListening && !_heard)) return;
     final right = i == _question.answer;
     setState(() {
       _chosen = i;
@@ -469,10 +602,18 @@ class _RhythmDictationState extends State<RhythmDictationScreen> {
   }
 
   void _next() {
+    if (_inFlight) {
+      ++_playRun;
+      _inFlight = false;
+      _playing.value = false;
+      _player?.stop().ignore();
+    }
     setState(() {
       _level = _level0();
       _question = rhythmDictationQuestion(_random, _level);
       _chosen = null;
+      _heard = false;
+      _listenFailed = false;
     });
     unawaited(_play());
   }
@@ -480,6 +621,7 @@ class _RhythmDictationState extends State<RhythmDictationScreen> {
   @override
   Widget build(BuildContext context) {
     final chosen = _chosen;
+    final canPick = chosen == null && (!_requiresListening || _heard);
     return Scaffold(
       backgroundColor: TC.canvas,
       body: SafeArea(
@@ -500,6 +642,8 @@ class _RhythmDictationState extends State<RhythmDictationScreen> {
                         ),
                         color: TC.koro,
                       ),
+                      const SizedBox(height: 8),
+                      Text(_draftNote, style: TT.small),
                       const SizedBox(height: 10),
                       const SizedBox(height: 6),
                       // The listen disc shows there is a sound to hear and
@@ -517,6 +661,14 @@ class _RhythmDictationState extends State<RhythmDictationScreen> {
                           discSize: 112,
                         ),
                       ),
+                      if (_listenFailed)
+                        Text(
+                          tr(
+                            'Dinleme tamamlanmadı. Yeniden dinleyebilirsin.',
+                            'Playback did not finish. You can listen again.',
+                          ),
+                          style: TT.small,
+                        ),
                       const SizedBox(height: 20),
                       Text(
                         tr(
@@ -554,7 +706,7 @@ class _RhythmDictationState extends State<RhythmDictationScreen> {
                                 horizontal: 16,
                                 vertical: 20,
                               ),
-                              onTap: chosen == null ? () => _pick(i) : null,
+                              onTap: canPick ? () => _pick(i) : null,
                               child: Row(
                                 children: [
                                   Container(
