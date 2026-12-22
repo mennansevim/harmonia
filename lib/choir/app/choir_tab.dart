@@ -329,7 +329,10 @@ class _ChoirCard extends StatelessWidget {
     final store = ChoirScope.of(context).store;
     final text = CT.of(context);
     final conductor = store.isConductor(choir);
-    final work = store.assignmentsOf(choir.id).firstOrNull;
+    final work = store
+        .assignmentsOf(choir.id)
+        .where((a) => !a.isClosed)
+        .firstOrNull;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

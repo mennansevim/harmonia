@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../choir/app/choir_warm_up_screen.dart';
 import '../choir/app/guided_block_screen.dart';
+import '../choir/app/rehearsal_warm_up_screen.dart';
+import '../choir/domain/choir_warm_ups.dart';
 import '../choir/domain/guided_practice_blocks.dart';
 import '../domain/content/rhythm_patterns.dart';
 import '../domain/lang.dart';
@@ -431,6 +434,39 @@ List<ReviewItem> buildReviewCatalog() {
       ),
     );
   }
+  // KORO-REF-01 F1: the sung warm-ups, singer's and conductor's.
+  items.addAll([
+    for (final w in singerWarmUps)
+      ReviewItem(
+        id: 'choir.${w.id}',
+        group: choir,
+        path: tr('Koro · Isınmaya başla', 'Choir · Start warming up'),
+        title: tr(
+          '${w.minutes} dakikalık sesli ısınma',
+          '${w.minutes}-minute sung warm-up',
+        ),
+        subtitle: tr(
+          '${w.steps.length} adım · kesintisiz · mikrofonsuz',
+          '${w.steps.length} steps · runs on · no microphone',
+        ),
+        kind: tr('Rehber', 'Guide'),
+        input: ReviewInput.none,
+        open: (_) => ChoirWarmUpScreen(warmUp: w),
+      ),
+    ReviewItem(
+      id: 'choir.warmup-rehearsal',
+      group: choir,
+      path: tr('Koro · Prova', 'Choir · Rehearsal'),
+      title: tr('Prova ısınması (şef)', 'Rehearsal warm-up (conductor)'),
+      subtitle: tr(
+        '${rehearsalWarmUp.steps.length} adım · tonu şef yürütür',
+        '${rehearsalWarmUp.steps.length} steps · the conductor moves the key',
+      ),
+      kind: tr('Rehber', 'Guide'),
+      input: ReviewInput.none,
+      open: (_) => const RehearsalWarmUpScreen(),
+    ),
+  ]);
   return items;
 }
 

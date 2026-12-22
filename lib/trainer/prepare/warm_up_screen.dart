@@ -1,144 +1,22 @@
 import 'dart:async';
-import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/theme/resonia_theme.dart';
-import '../../domain/audio/audio_session_port.dart';
 import '../../domain/lang.dart';
 import '../app/scope.dart';
-import '../audio/trainer_audio.dart';
-import '../domain/trainers.dart';
+import '../domain/music.dart' show VoicePart;
 import '../home/today_steps.dart';
 import '../koro/melody_echo_levels.dart' show echoRange;
 import '../ui/exercise_header.dart';
 import '../ui/kit.dart';
 import '../ui/mascot_catalog.dart';
+import 'pattern_contour.dart';
+import 'pattern_guide.dart';
+import 'sung_pattern.dart';
 
-/// One guided warm-up pattern: a short note shape sung on a syllable, then
-/// moved up a semitone for each repeat.
-class WarmUpPattern {
-  const WarmUpPattern({
-    required this.id,
-    required this.titleTr,
-    required this.titleEn,
-    required this.howTr,
-    required this.howEn,
-    required this.syllable,
-    required this.steps,
-    this.noteSeconds = 0.55,
-    this.repeats = 3,
-  });
-  final String id;
-  final String titleTr, titleEn, howTr, howEn;
-
-  /// What is sung, shown large on the step page ("mmm", "brrr").
-  final String syllable;
-
-  /// Semitones above the starting note, in order.
-  final List<int> steps;
-  final double noteSeconds;
-  final int repeats;
-
-  String get title => tr(titleTr, titleEn);
-  String get how => tr(howTr, howEn);
-  int get span => steps.reduce((a, b) => a > b ? a : b);
-}
-
-/// Draft warm-up set (developer proposal; EDU-01 educator review pending).
-/// Common gentle shapes only: no range-stretching, no technique diagnosis.
-const warmUpPatterns = [
-  WarmUpPattern(
-    id: 'hum-down',
-    titleTr: 'Mırıldanma',
-    titleEn: 'Humming',
-    howTr:
-        'Dudaklar kapalı, "mmm" diye yukarıdan aşağı in. Rahat bir sesle, '
-        'bağırmadan.',
-    howEn:
-        'Lips closed, hum "mmm" from the top note down. Easy volume, no '
-        'pushing.',
-    syllable: 'mmm',
-    steps: [7, 5, 4, 2, 0],
-  ),
-  WarmUpPattern(
-    id: 'lip-trill',
-    titleTr: 'Dudak titretme',
-    titleEn: 'Lip trill',
-    howTr:
-        'Dudakları gevşek bırakıp "brrr" diye titret; çıkıp geri in. Zor '
-        'gelirse "vvv" de olur.',
-    howEn:
-        'Let your lips flutter on "brrr", up and back down. If it is hard, '
-        '"vvv" works too.',
-    syllable: 'brrr',
-    steps: [0, 4, 7, 4, 0],
-  ),
-  WarmUpPattern(
-    id: 'five-note',
-    titleTr: 'Beş nota "mi-a"',
-    titleEn: 'Five notes on "mee-ah"',
-    howTr: '"Mi" ile çık, "a" ile in. Çene serbest, ağız rahat açık.',
-    howEn: 'Go up on "mee", come down on "ah". Loose jaw, mouth easily open.',
-    syllable: 'mi · a',
-    steps: [0, 2, 4, 5, 7, 5, 4, 2, 0],
-    noteSeconds: 0.45,
-  ),
-];
-
-/// Gap between notes and between repeats, in seconds.
-const _noteGap = 0.08, _repeatGap = 1.2;
-
-/// How many rising repeats fit inside [range] with two semitones spare at
-/// each edge: at most [WarmUpPattern.repeats], at least one.
-int warmUpRepeats(WarmUpPattern p, (int, int) range) {
-  final (low, high) = range;
-  final room = (high - 2) - (low + 2) - p.span + 1;
-  return room.clamp(1, p.repeats);
-}
-
-/// First note of a pattern in the learner's practice range: two semitones
-/// above the bottom when every repeat fits, else centred so a narrow range
-/// is shared evenly above and below.
-int warmUpStart(WarmUpPattern p, (int, int) range) {
-  final (low, high) = range;
-  final repeats = warmUpRepeats(p, range);
-  final top = high - 2 - p.span - (repeats - 1);
-  final start = low + 2;
-  return start <= top
-      ? start
-      : ((low + high) / 2 - (p.span + repeats - 1) / 2).round();
-}
-
-/// The whole guided pattern: each repeat a semitone higher than the last.
-SoundSpec warmUpSpec(WarmUpPattern p, int startMidi, {int? repeats}) {
-  final events = <ToneEvent>[];
-  var t = 0.0;
-  for (var r = 0; r < (repeats ?? p.repeats); r++) {
-    for (final s in p.steps) {
-      events.add(ToneEvent(t, p.noteSeconds, [startMidi + r + s]));
-      t += p.noteSeconds + _noteGap;
-    }
-    t += _repeatGap;
-  }
-  return SoundSpec(events);
-}
-
-/// Index of the note sounding at [seconds] into [spec], counting the gap
-/// after a note as part of it; null before the first and after the last.
-int? warmUpNoteAt(SoundSpec spec, double seconds) {
-  if (seconds < 0) return null;
-  for (var i = spec.events.length - 1; i >= 0; i--) {
-    final e = spec.events[i];
-    if (seconds >= e.startSeconds) {
-      return seconds < e.startSeconds + e.durationSeconds + _noteGap ? i : null;
-    }
-  }
-  return null;
-}
+export 'sung_pattern.dart';
 
 /// Guided vocal warm-up (redesign 2026-12-01): an overview of the steps,
 /// then one focused page per pattern with its note shape lighting up as the
@@ -147,7 +25,16 @@ int? warmUpNoteAt(SoundSpec spec, double seconds) {
 /// The microphone stays off; nothing is measured, scored or stored. Draft
 /// content until an educator reviews it.
 class WarmUpScreen extends StatefulWidget {
-  const WarmUpScreen({super.key, this.onFinished, this.interruptions});
+  const WarmUpScreen({
+    super.key,
+    this.onFinished,
+    this.interruptions,
+    this.part,
+  });
+
+  /// The part sung in the choir this was opened from; the personal choice
+  /// otherwise. A measured range goes before either.
+  final VoicePart? part;
 
   /// Called once when the finish page is reached with at least one pattern
   /// played through (today's optional route step); skipping every pattern
@@ -166,155 +53,37 @@ const _intro = -1;
 final _done = warmUpPatterns.length;
 
 class _WarmUpScreenState extends State<WarmUpScreen>
-    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
-  TrainerAudio? _audio;
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin, PatternGuide {
   int _stage = _intro;
 
   /// Patterns played through at least once (unlocks "next" as the main act).
   final _played = <String>{};
 
-  /// What is sounding now, and since when.
-  SoundSpec? _spec;
   int _repeats = 1;
-  late final Ticker _ticker;
-  Duration _elapsed = Duration.zero;
-  bool _playFailed = false;
-  int _playEpoch = 0;
-  final _focusSubscriptions = <StreamSubscription<dynamic>>[];
-  bool _focusReady = false;
-
-  bool get _playing => _spec != null;
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _ticker = createTicker(_tick);
-    if (widget.interruptions case final events?) {
-      _watch(events);
-      _focusReady = true;
-    } else if (TrainerScope.read(context).liveAudio &&
-        !kIsWeb &&
-        (defaultTargetPlatform == TargetPlatform.iOS ||
-            defaultTargetPlatform == TargetPlatform.android)) {
-      unawaited(_watchPlatformFocus(TrainerScope.read(context).audioSession));
-    } else {
-      _focusReady = true;
-    }
-  }
+  Stream<void>? get guideInterruptions => widget.interruptions;
 
-  Future<void> _watchPlatformFocus(AudioSessionPort? session) async {
-    try {
-      // Without a session there is no interruption monitor: no guide.
-      if (session == null) throw StateError('No audio session');
-      final events = await session.events();
-      if (!mounted) return;
-      _watch(events);
-      _focusReady = true;
-    } catch (_) {
-      // Do not start a guide without an interruption monitor on mobile.
-      _focusReady = false;
-    }
-  }
-
-  void _watch<T>(Stream<T> stream) {
-    _focusSubscriptions.add(
-      stream.listen(
-        (_) => _interruptGuide(),
-        onError: (Object _) => _focusUnavailable(),
-        onDone: _focusUnavailable,
-      ),
-    );
-  }
-
-  void _focusUnavailable() {
-    _focusReady = false;
-    _interruptGuide();
-  }
-
-  void _interruptGuide() {
-    if (!mounted || !_playing) return;
-    _stop();
-    setState(() => _playFailed = true);
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) {
-      _stop();
-    }
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    for (final subscription in _focusSubscriptions) {
-      unawaited(subscription.cancel());
-    }
-    _ticker.dispose();
-    // Never leave guide tones sounding into a screen that opens the mic.
-    final audio = _audio;
-    if (audio != null) unawaited(audio.stop());
-    super.dispose();
-  }
-
-  void _tick(Duration elapsed) {
-    final spec = _spec;
-    if (spec == null) return;
-    if (elapsed.inMilliseconds / 1000 >= spec.durationSeconds) {
-      _ticker.stop();
-      setState(() => _elapsed = elapsed);
-      return;
-    }
-    setState(() => _elapsed = elapsed);
-  }
-
-  void _stop() {
-    _playEpoch++;
-    final audio = _audio;
-    if (audio != null) unawaited(audio.stop());
-    if (_ticker.isActive) _ticker.stop();
-    if (mounted && _spec != null) setState(() => _spec = null);
-  }
-
-  Future<void> _play(WarmUpPattern p) async {
-    if (!_focusReady) {
-      setState(() => _playFailed = true);
-      return;
-    }
-    final scope = TrainerScope.read(context);
-    final audio = _audio = scope.audio;
-    final range = echoRange(scope.store.koroRange, scope.store.part);
+  Future<void> _play(SungPattern p) async {
+    final store = TrainerScope.read(context).store;
+    final range = echoRange(store.koroRange, widget.part ?? store.part);
     final repeats = warmUpRepeats(p, range);
-    final spec = warmUpSpec(p, warmUpStart(p, range), repeats: repeats);
-    final epoch = ++_playEpoch;
-    if (_ticker.isActive) _ticker.stop();
-    setState(() {
-      _spec = spec;
-      _repeats = repeats;
-      _elapsed = Duration.zero;
-      _playFailed = false;
-    });
-    _ticker.start();
-    var completed = false;
-    await audio.play(spec, onPresented: () => completed = true);
-    if (!mounted || epoch != _playEpoch) return;
-    if (_ticker.isActive) _ticker.stop();
-    setState(() {
-      _spec = null;
-      _playFailed = !completed;
-      if (completed) _played.add(p.id);
-    });
-    if (completed) HapticFeedback.lightImpact();
+    _repeats = repeats;
+    final end = await playGuide(
+      warmUpSpec(p, warmUpStart(p, range), repeats: repeats),
+    );
+    if (!mounted || end != GuideEnd.completed) return;
+    setState(() => _played.add(p.id));
+    HapticFeedback.lightImpact();
   }
 
   bool _reported = false;
 
   void _go(int stage) {
-    _stop();
+    stopGuide();
     setState(() {
       _stage = stage;
-      _playFailed = false;
+      guideFailed = false;
     });
     if (stage == _done && _played.isNotEmpty && !_reported) {
       _reported = true;
@@ -333,7 +102,7 @@ class _WarmUpScreenState extends State<WarmUpScreen>
   }
 
   void _leave({Object? result}) {
-    _stop();
+    stopGuide();
     Navigator.of(context).pop(result);
   }
 
@@ -345,7 +114,7 @@ class _WarmUpScreenState extends State<WarmUpScreen>
 
   void _showInfo() {
     // A modal must never leave guide tones playing behind instructions.
-    _stop();
+    stopGuide();
     unawaited(
       showExerciseInfoSheet(
         context,
@@ -451,11 +220,11 @@ class _WarmUpScreenState extends State<WarmUpScreen>
     );
   }
 
-  Widget _stepPage(WarmUpPattern p) {
-    final spec = _spec;
+  Widget _stepPage(SungPattern p) {
+    final spec = guideSpec;
     final index = spec == null
         ? null
-        : warmUpNoteAt(spec, _elapsed.inMicroseconds / 1e6);
+        : warmUpNoteAt(spec, guideElapsed.inMicroseconds / 1e6);
     final repeat = index == null ? null : index ~/ p.steps.length;
     final note = index == null ? null : index % p.steps.length;
     final played = _played.contains(p.id);
@@ -478,16 +247,16 @@ class _WarmUpScreenState extends State<WarmUpScreen>
                       fontSize: 56,
                       height: 1.05,
                       letterSpacing: -1,
-                      color: _playing ? TC.primary : TC.ink,
+                      color: guidePlaying ? TC.primary : TC.ink,
                     ),
                   ),
                   const SizedBox(height: 4),
                   AnimatedSwitcher(
                     duration: ResoniaMotion.quick,
                     child: Text(
-                      _playing
+                      guidePlaying
                           ? tr('Birlikte söyle', 'Sing along')
-                          : _playFailed
+                          : guideFailed
                           ? tr(
                               'Ses tamamlanmadı. Yeniden dene.',
                               'Audio did not finish. Try again.',
@@ -501,7 +270,7 @@ class _WarmUpScreenState extends State<WarmUpScreen>
                               'Önce dinle, sonra birlikte söyle',
                               'Listen, then sing along',
                             ),
-                      key: ValueKey('$_playing$played$_playFailed'),
+                      key: ValueKey('$guidePlaying$played$guideFailed'),
                       textAlign: TextAlign.center,
                       style: TT.small.copyWith(fontWeight: FontWeight.w600),
                     ),
@@ -517,7 +286,7 @@ class _WarmUpScreenState extends State<WarmUpScreen>
                           height: 190,
                           width: double.infinity,
                           child: CustomPaint(
-                            painter: _ContourPainter(
+                            painter: PatternContourPainter(
                               steps: p.steps,
                               current: note,
                               line: TC.line,
@@ -529,7 +298,7 @@ class _WarmUpScreenState extends State<WarmUpScreen>
                         ),
                         const SizedBox(height: 12),
                         _RepeatDots(
-                          total: _playing ? _repeats : p.repeats,
+                          total: guidePlaying ? _repeats : p.repeats,
                           current: repeat,
                         ),
                       ],
@@ -562,12 +331,12 @@ class _WarmUpScreenState extends State<WarmUpScreen>
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
           child: Column(
             children: [
-              _playing
+              guidePlaying
                   ? BigButton(
                       key: Key('warmup_stop_${p.id}'),
                       label: tr('Durdur', 'Stop'),
                       icon: Ic.square,
-                      onPressed: _stop,
+                      onPressed: stopGuide,
                     )
                   : played
                   ? Row(
@@ -604,7 +373,7 @@ class _WarmUpScreenState extends State<WarmUpScreen>
               // The skip line keeps its room in every state so the page
               // never jumps when the guide starts or ends.
               Visibility(
-                visible: !_playing && !played,
+                visible: !guidePlaying && !played,
                 maintainSize: true,
                 maintainAnimation: true,
                 maintainState: true,
@@ -625,7 +394,7 @@ class _WarmUpScreenState extends State<WarmUpScreen>
 }
 
 /// Seconds a pattern takes with every repeat, rounded up to five.
-int _approxSeconds(WarmUpPattern p) {
+int _approxSeconds(SungPattern p) {
   final s = warmUpSpec(p, 60).durationSeconds;
   return ((s / 5).ceil() * 5).toInt();
 }
@@ -727,7 +496,7 @@ class _Overview extends StatelessWidget {
 class _OverviewRow extends StatelessWidget {
   const _OverviewRow({required this.index, required this.pattern});
   final int index;
-  final WarmUpPattern pattern;
+  final SungPattern pattern;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -772,7 +541,7 @@ class _OverviewRow extends StatelessWidget {
           width: 56,
           height: 28,
           child: CustomPaint(
-            painter: _ContourPainter(
+            painter: PatternContourPainter(
               steps: pattern.steps,
               line: TC.line,
               idle: TC.primary,
@@ -921,94 +690,4 @@ class _RepeatDots extends StatelessWidget {
       ],
     ),
   );
-}
-
-/// The pattern's note shape: one dot per note at its height, joined by a
-/// line. Notes already sung in this repeat fill, the sounding one glows.
-class _ContourPainter extends CustomPainter {
-  _ContourPainter({
-    required this.steps,
-    required this.line,
-    required this.idle,
-    required this.lit,
-    required this.glow,
-    this.current,
-    this.dot = 7,
-  });
-  final List<int> steps;
-  final int? current;
-  final Color line, idle, lit, glow;
-  final double dot;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final lo = steps.reduce(math.min), hi = steps.reduce(math.max);
-    final pad = dot * 2.2;
-    Offset at(int i) {
-      final x = steps.length == 1
-          ? size.width / 2
-          : pad + (size.width - 2 * pad) * i / (steps.length - 1);
-      final f = hi == lo ? 0.5 : (steps[i] - lo) / (hi - lo);
-      return Offset(x, size.height - pad - (size.height - 2 * pad) * f);
-    }
-
-    final path = Path()..moveTo(at(0).dx, at(0).dy);
-    for (var i = 1; i < steps.length; i++) {
-      path.lineTo(at(i).dx, at(i).dy);
-    }
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = current == null && dot < 4
-            ? idle.withValues(alpha: 0.5)
-            : line
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = dot < 4 ? 1.5 : 3
-        ..strokeJoin = StrokeJoin.round
-        ..strokeCap = StrokeCap.round,
-    );
-    if (current != null && current! > 0) {
-      final sung = Path()..moveTo(at(0).dx, at(0).dy);
-      for (var i = 1; i <= current!; i++) {
-        sung.lineTo(at(i).dx, at(i).dy);
-      }
-      canvas.drawPath(
-        sung,
-        Paint()
-          ..color = lit
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3
-          ..strokeJoin = StrokeJoin.round
-          ..strokeCap = StrokeCap.round,
-      );
-    }
-    for (var i = 0; i < steps.length; i++) {
-      final c = at(i);
-      if (i == current) {
-        canvas.drawCircle(c, dot * 2.2, Paint()..color = glow);
-        canvas.drawCircle(c, dot * 1.4, Paint()..color = lit);
-      } else if (current != null && i < current!) {
-        canvas.drawCircle(c, dot, Paint()..color = lit);
-      } else if (dot < 4) {
-        canvas.drawCircle(c, dot, Paint()..color = idle);
-      } else {
-        canvas.drawCircle(c, dot, Paint()..color = TC.card);
-        canvas.drawCircle(
-          c,
-          dot,
-          Paint()
-            ..color = idle
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.5,
-        );
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_ContourPainter old) =>
-      old.current != current ||
-      old.steps != steps ||
-      old.lit != lit ||
-      old.line != line;
 }

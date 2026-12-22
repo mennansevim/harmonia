@@ -7,6 +7,7 @@ import '../../trainer/ui/kit.dart';
 import '../audio/take_engine.dart';
 import '../domain/submission.dart';
 import '../online/choir_backend.dart';
+import 'choir_refresh.dart';
 import 'choir_scope.dart';
 import 'choir_text.dart';
 import 'piece_audio.dart';
@@ -23,7 +24,7 @@ class ReviewScreen extends StatefulWidget {
   State<ReviewScreen> createState() => _ReviewScreenState();
 }
 
-class _ReviewScreenState extends State<ReviewScreen> {
+class _ReviewScreenState extends State<ReviewScreen> with ChoirRefreshHold {
   late final ChoirPlayer _player;
   late final TakeCapture _capture;
   final _comment = TextEditingController();

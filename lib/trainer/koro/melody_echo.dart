@@ -58,7 +58,12 @@ class MelodyEchoScreen extends StatefulWidget {
     this.duelMelodyId,
     this.onDuelScored,
     this.feedsSkillAxis = true,
+    this.part,
   });
+
+  /// The part sung in the choir this was opened from; the personal choice
+  /// otherwise. A measured range goes before either.
+  final VoicePart? part;
 
   /// False on the programme's singing step (2026-12-09 revision): the
   /// round feeds no skill axis, so the step stays fully unscored.
@@ -311,7 +316,7 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
     if (found == null) return false;
     final (i, m) = found;
     final store = TrainerScope.read(context).store;
-    final (low, high) = echoRange(store.koroRange, store.part);
+    final (low, high) = echoRange(store.koroRange, widget.part ?? store.part);
     _level = i;
     _melody = m;
     _place(placeMelody(m, low, high, shift: 0));
@@ -320,7 +325,7 @@ class _MelodyEchoScreenState extends State<MelodyEchoScreen>
 
   void _pick() {
     final store = TrainerScope.read(context).store;
-    final (low, high) = echoRange(store.koroRange, store.part);
+    final (low, high) = echoRange(store.koroRange, widget.part ?? store.part);
     final melody = pickEchoMelody(_random, _level, after: _melody?.id);
     _melody = melody;
     _place(placeMelody(melody, low, high, shift: _random.nextInt(5) - 2));

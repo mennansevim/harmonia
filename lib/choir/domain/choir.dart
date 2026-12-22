@@ -1,3 +1,4 @@
+import '../../trainer/domain/music.dart' show VoicePart;
 import 'choir_json.dart';
 
 /// Pure choir-module domain (CHOIR-M1, ADR-035). No IO, no backend: these
@@ -15,6 +16,10 @@ enum ChoirPart {
 
   const ChoirPart(this.title);
   final String title;
+
+  /// The same part on the voice training side: inside a choir the choir's
+  /// own record says what I sing, not the personal setting.
+  VoicePart get voice => VoicePart.values.byName(name);
 }
 
 class Choir {

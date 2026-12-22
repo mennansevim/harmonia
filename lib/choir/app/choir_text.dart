@@ -5,6 +5,7 @@ import '../../domain/lang.dart';
 import '../data/choir_bundle.dart';
 import '../online/choir_backend.dart';
 import '../domain/assignment.dart';
+import '../domain/assignment_edit.dart';
 import '../domain/choir.dart';
 import '../domain/event.dart';
 import '../domain/festival.dart';
@@ -1181,6 +1182,19 @@ class CT {
   // Faz 2a: guided blocks, routines, cool-down (no microphone, no score)
   String get exCoolDown =>
       _('Soğuma ve öz kontrol', 'Cool-down and self-check');
+  // KORO-REF-01 F1: the sung warm-up
+  String get warmUpCaption => _('Isınmaya başla', 'Start warming up');
+  String warmUpTitle(int minutes) =>
+      _('$minutes dakikalık sesli ısınma', '$minutes-minute sung warm-up');
+  String warmUpSub(int steps) => _(
+    '$steps adım · piyano çalar, sen söylersin',
+    '$steps steps · the piano plays, you sing',
+  );
+  String get rehearsalWarmUp => _('Prova ısınması', 'Rehearsal warm-up');
+  String get rehearsalWarmUpSub => _(
+    '10–12 dk · piyano çalar, tonu sen yürütürsün',
+    '10–12 min · the piano plays, you move the key',
+  );
   String get exRoutines => _('Hazır rutin', 'Ready routines');
   String get exDraft => _('Taslak', 'Draft');
   String get exDraftNote => _(
@@ -1199,6 +1213,11 @@ class CT {
   String routineSub(int items) => _(
     '$items bölüm sırayla · ölçüm yok',
     '$items parts in order · not measured',
+  );
+  String get exOtherParts => _('Öteki ses grupları', 'Other voice parts');
+  String get exOtherPartsSub => _(
+    'Başka bir partiyi de söylüyorsan onun çalışması',
+    'The exercise of another part, if you sing that too',
   );
   String get exNoPart => _(
     'Partin seçilince partine özel çalışma burada görünür.',
@@ -1384,6 +1403,101 @@ class CT {
     'Hatırlatma açık · 30, 7 ve 1 gün önce',
     'Reminder on · 30, 7 and 1 days before',
   );
+  // Freshness of an online choir (KORO-REF-01 F0)
+
+  String syncedAt(String? time) => time == null
+      ? _('Henüz yenilenmedi', 'Not updated yet')
+      : _('Son yenileme: $time', 'Last updated: $time');
+  String syncFailed(String? time) => time == null
+      ? _('Yenilenemedi.', 'Could not update.')
+      : _('Yenilenemedi. Son bilgi: $time', 'Could not update. Showing: $time');
+  String get syncNow => _('Yenile', 'Update');
+  String get syncing => _('Yenileniyor…', 'Updating…');
+
+  // Changing an assignment (KORO-REF-01 F0)
+
+  String get editAssignment => _('Ödevi düzenle', 'Edit assignment');
+  String get saveChanges => _('Değişiklikleri kaydet', 'Save changes');
+  String get editPiece => _('Eseri düzenle', 'Edit piece');
+  String get savePieceChanges => _('Eseri kaydet', 'Save piece');
+  String get closeAssignment => _('Ödevi kapat', 'Close assignment');
+  String get closeAssignmentBody => _(
+    'Koristler artık kayıt gönderemez. Gelen kayıtlar ve notların durur. '
+        'İstediğinde yeniden açabilirsin.',
+    'Singers can no longer send takes. Takes and your notes stay. You can '
+        'open it again any time.',
+  );
+  String get reopenAssignment => _('Yeniden aç', 'Open again');
+  String get deleteAssignment => _('Ödevi sil', 'Delete assignment');
+  String get deleteAssignmentBody => _(
+    'Henüz kayıt gelmedi. Ödev herkesten silinir; koristlerin göndermediği '
+        'taslak kayıtlar artık gönderilemez.',
+    'No takes have arrived. It is deleted for everyone; takes singers have '
+        'not sent yet can no longer be sent.',
+  );
+  String get closedTag => _('Kapalı', 'Closed');
+  String get closedWork => _('Kapanan ödevler', 'Closed assignments');
+  String get closedForSinger => _(
+    'Şef bu ödevi kapattı. Yeni kayıt gönderilemez.',
+    'The conductor closed this assignment. No new takes can be sent.',
+  );
+  String get assignmentGone => _(
+    'Bu ödev artık yok. Şef silmiş olabilir.',
+    'This assignment is no longer here. The conductor may have deleted it.',
+  );
+  String get pieceLocked => _(
+    'Bu esere kayıt geldi. Yalnız adı ve ses dizilişi değişir. Başka ölçüler '
+        'ya da başka bir dosya için yeni eser ekle.',
+    'This piece has takes. Only its title and voicing can change. For other '
+        'measures or another file, add a new piece.',
+  );
+  String get hasTakesTag => _('kayıt geldi', 'has takes');
+  String editProblem(AssignmentEditProblem p) => switch (p) {
+    AssignmentEditProblem.passage => _(
+      'Kayıt gelen eserin ölçüleri ya da dosyası değiştirilemez. Yeni eser '
+          'ekle.',
+      'A piece with takes keeps its measures and file. Add a new piece.',
+    ),
+    AssignmentEditProblem.removed => _(
+      'Kayıt gelen eser ya da ses grubu çıkarılamaz. Ödevi kapatabilirsin.',
+      'A piece or part with takes cannot be removed. You can close the '
+          'assignment.',
+    ),
+    AssignmentEditProblem.shorter => _(
+      'Kayıt geldikten sonra süre kısaltılamaz.',
+      'The time limit cannot be cut once takes arrive.',
+    ),
+    AssignmentEditProblem.hasTakes => _(
+      'Bu ödeve kayıt gelmiş. Silmek yerine kapat.',
+      'This assignment has takes. Close it instead.',
+    ),
+    AssignmentEditProblem.gone => assignmentGone,
+  };
+  String get dueInPast => _(
+    'Son gönderim zamanı ileride olmalı.',
+    'The due time must be in the future.',
+  );
+  String get noDueChosen => _('Son tarihi kaldır', 'Remove the due date');
+  String get reuseMidi => _('Yüklediklerinden seç', 'Pick one you uploaded');
+  String get reuseMidiTitle => _('Yüklü MIDI dosyaları', 'Uploaded MIDI files');
+  String get reusedMap =>
+      _('Ses grupları bu dosyadan geliyor', 'Parts come with this file');
+  String get strayDrafts => _('Gönderilemeyen kayıtların', 'Unsendable takes');
+  String get strayDraftsHint => _(
+    'Şef bu kayıtların ödevini değiştirdi ya da sildi. Dinleyip silebilirsin.',
+    'The conductor changed or deleted their assignment. You can listen and '
+        'delete them.',
+  );
+  String get strayDeleteBody => _(
+    'Kayıt bu telefondan kalıcı olarak silinir.',
+    'The take is deleted from this phone for good.',
+  );
+  String get more => _('Diğer', 'More');
+  String get moreSub => _(
+    'Ses aralığı, haftalık lig, festivaller',
+    'Voice range, weekly league, festivals',
+  );
+
   String get reminderNeedsNotifications => _(
     'Bildirimler Ayarlar\'da açıksa gelir.',
     'Arrives if notifications are on in Settings.',

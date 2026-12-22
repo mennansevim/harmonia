@@ -3,12 +3,15 @@
 // as raw errors, which `runOnline` does not catch: the screen stayed busy
 // with no message.
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:resonia/choir/data/choir_remote.dart';
+import 'package:resonia/choir/domain/assignment.dart';
+import 'package:resonia/choir/domain/choir.dart';
 import 'package:resonia/choir/online/choir_backend.dart';
 import 'package:resonia/choir/online/supabase_choir_remote.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -54,6 +57,50 @@ void main() {
     }
     fail('upload should have been refused');
   }
+
+  test('deleting an assignment asks the server for that one item', () async {
+    http.Request? asked;
+    final db = SupabaseClient(
+      'http://127.0.0.1:9',
+      'test-key',
+      authOptions: const AuthClientOptions(
+        autoRefreshToken: false,
+        authFlowType: AuthFlowType.implicit,
+      ),
+      httpClient: MockClient((r) async {
+        asked = r;
+        return http.Response(
+          'null',
+          200,
+          headers: {'content-type': 'application/json'},
+          request: r,
+        );
+      }),
+    );
+    addTearDown(db.dispose);
+    await SupabaseChoirRemote(
+      db,
+      functionsUrl: 'http://127.0.0.1:9/functions/v1',
+      apiKey: 'test-key',
+    ).deleteAssignment(
+      Assignment(
+        id: 'a1',
+        choirId: 'c1',
+        title: 'Gloria',
+        parts: const [ChoirPart.alto],
+        pieces: [
+          AssignmentPiece(id: 'p1', title: 'Gloria', mode: PieceMode.lyrics),
+        ],
+        createdAt: DateTime.utc(2026, 12, 22),
+      ),
+    );
+    expect(asked!.url.path, endsWith('/rpc/delete_item'));
+    expect(jsonDecode(asked!.body), {
+      'c': 'c1',
+      'k': 'assignment',
+      'item_id': 'a1',
+    });
+  });
 
   test('a gateway error page is a plain refusal, not a crash', () async {
     final r = remote(

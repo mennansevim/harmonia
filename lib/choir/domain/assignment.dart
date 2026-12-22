@@ -176,6 +176,7 @@ class Assignment {
     this.note = '',
     this.dueAt,
     this.maxRecordingSeconds = defaultMaxRecordingSeconds,
+    this.closedAt,
   }) : parts = List.unmodifiable(parts.toSet().toList()..sort(_byIndex)),
        pieces = List.unmodifiable(pieces) {
     if (id.trim().isEmpty || choirId.trim().isEmpty) {
@@ -213,6 +214,44 @@ class Assignment {
   final String note;
   final DateTime? dueAt;
   final int maxRecordingSeconds;
+
+  /// The conductor closed it: no new takes; what was sent stays. App
+  /// versions before this field show it as open.
+  final DateTime? closedAt;
+  bool get isClosed => closedAt != null;
+
+  /// The same assignment with its editable fields replaced.
+  Assignment revised({
+    required String title,
+    required List<ChoirPart> parts,
+    required List<AssignmentPiece> pieces,
+    required String note,
+    required DateTime? dueAt,
+  }) => Assignment(
+    id: id,
+    choirId: choirId,
+    title: title,
+    parts: parts,
+    pieces: pieces,
+    createdAt: createdAt,
+    note: note,
+    dueAt: dueAt,
+    maxRecordingSeconds: maxRecordingSeconds,
+    closedAt: closedAt,
+  );
+
+  Assignment withClosedAt(DateTime? at) => Assignment(
+    id: id,
+    choirId: choirId,
+    title: title,
+    parts: parts,
+    pieces: pieces,
+    createdAt: createdAt,
+    note: note,
+    dueAt: dueAt,
+    maxRecordingSeconds: maxRecordingSeconds,
+    closedAt: at,
+  );
 
   bool includes(ChoirPart part) => parts.contains(part);
 
@@ -260,6 +299,7 @@ class Assignment {
     'note': note,
     'dueAt': dueAt == null ? null : writeTime(dueAt!),
     'maxRecordingSeconds': maxRecordingSeconds,
+    if (closedAt != null) 'closedAt': writeTime(closedAt!),
   };
 
   factory Assignment.fromJson(Map<String, Object?> json) => Assignment(
@@ -278,5 +318,6 @@ class Assignment {
     note: req<String>(json, 'note'),
     dueAt: optTime(json, 'dueAt'),
     maxRecordingSeconds: req<int>(json, 'maxRecordingSeconds'),
+    closedAt: optTime(json, 'closedAt'),
   );
 }

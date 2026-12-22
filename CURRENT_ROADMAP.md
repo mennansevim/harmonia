@@ -1,6 +1,25 @@
 # Resonia — Current Roadmap
 
-**2026-12-22 — KORO-REF-01 koro refactor planı (yalnız plan, onay
+**2026-12-22 — KORO-REF-01 F1 sesli ısınma kodlandı (kullanıcı onaylı;
+yayımlanmadı):** Koro Egzersiz'de **Isınmaya başla** (5 ve 10 dakika):
+piyano kalıbı çalar, korist söyler, ton yarım ses yürür, adımlar kendiliğinden
+ilerler. Şefte **Prova ısınması**, prova kartından ve koro ana sayfasından
+açılır; tonu şef yürütür, ses kapatılabilir. Ekran açık kalır; arama ya da
+kulaklık değişince durur. Kalıp modeli ve çalıcı kişisel ısınmayla ortak.
+Sunucu değişmedi, paket eklenmedi. Açık: gerçek telefonda ve prova odasında
+dinleme, şef ya da eğitimci onayı, tam Android derlemesi. Sıradaki F2,
+migration izni (karar 2) ister.
+
+**2026-12-22 — KORO-REF-01 F0 kodlandı (kullanıcı onaylı; yayımlanmadı):**
+Çevrimiçi koro, uygulama öne gelince ve sekme değişince yenilenir (en sık
+dakikada bir; kayıt, çalışma ve dinleme sırasında bekler). Son yenileme
+saati ve bağlantı sorunu görünür. Şef ödevi düzenler, kapatır, yeniden açar;
+kayıt gelmemişse siler; yüklü MIDI'yi yeniden seçer. Koro ısınması ve melodi
+tekrarı korodaki ses grubunu kullanır. Koro ana sayfası kısaldı, seyrek
+işler **Diğer** altında. Sunucu değişmedi. Açık: gerçek sunucuyla iki
+telefon denemesi.
+
+**2026-12-22 — KORO-REF-01 koro refactor planı (F2–F5 onay
 bekliyor):** Şefin aracı, prova, eser kaydı ve sesli ısınma eksikleri
 çıkarıldı; altı faz yazıldı. Önerilen ilk işler F0 (güncel veri, ödev
 düzenleme) ve F1 (piyanoyla sesli ısınma), ikisi de sunucu değişikliği

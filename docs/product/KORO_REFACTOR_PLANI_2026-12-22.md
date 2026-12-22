@@ -1,6 +1,8 @@
 # Koro modülü refactor planı
 
-**Tarih:** 2026-12-22 · **Kod:** KORO-REF-01 · **Durum:** öneri. Kod değişmedi, hiçbir faz onaylanmadı.
+**Tarih:** 2026-12-22 · **Kod:** KORO-REF-01 · **Durum:** F0 ve F1 kodlandı (kullanıcı onayı 2026-12-22; F1 için karar 7 onaylandı). İkisinin de gerçek cihaz denemesi, F1'in prova odası ve eğitimci kapısı açık. F2–F5 öneri, onaylanmadı.
+
+**Not:** §1–§5 ve kod satırı bağlantıları F0 ve F1 öncesini anlatır.
 
 **Dayanak:** koro kodunun ve sunucu şemasının okunması (`fb70627`), önceki koro planları ve YouTube'daki koro ısınma/prova videoları.
 
@@ -15,7 +17,7 @@ Plan dört şeyi değiştirir:
 3. **Modül prova etrafında toplanır.** Eserler, prova planı, ödev ve ısınma birbirine bağlanır.
 4. **Büyük dosyalar parçalanır**, ama davranış değişmeden ve adım adım.
 
-**Önerilen ilk iş:** F0 (güncel veri ve ödev düzeltme), hemen ardından F1 (sesli ısınma). İkisi de sunucu değişikliği istemez; F1 başlamadan karar 7 gerekir.
+**Önerilen ilk iş:** F0 (güncel veri ve ödev düzeltme), hemen ardından F1 (sesli ısınma). İkisi de sunucu değişikliği istemez. (İkisi de 2026-12-22'de kodlandı.)
 
 "Baştan tasarla" isteğini **akışın ve ekran düzeninin** yeniden tasarımı olarak ele aldım. Renk, yazı tipi, kart dili, küre ve kuş, 12-18 tarihli "tasarım aynı kalsın" kararına uygun olarak değişmiyor.
 
@@ -51,7 +53,7 @@ Plan dört şeyi değiştirir:
 
 | İhtiyaç | Bugün | Eksik | Faz |
 |---|---|---|---|
-| Güncel bilgi | Tam eşitleme takvim açılınca, çevrimiçi koro sayfasından geçince ve bazı yazmalardan sonra oluyor ([events_screen.dart:35](../../lib/choir/app/events_screen.dart)) | Uygulama öne gelince ve sekme açılınca yenileme | F0 |
+| Güncel bilgi | F0 öncesi: tam eşitleme koro modu ilk açılınca bir kez (Takvim sekmesi arkada kurulurken), çevrimiçi koro sayfasından geçince ve bazı yazmalardan sonra oluyordu; uygulama öne gelince ya da sekme değişince olmuyordu ([events_screen.dart:35](../../lib/choir/app/events_screen.dart)) | Uygulama öne gelince ve sekme açılınca yenileme | F0 |
 | Provadan önce ne çalışacağını bilmek | Ana sayfa son ödevi gösteriyor | "Provaya kadar" listesi | F2, F3 |
 | Evde sesini açmak | Üç sesli kalıp; diğer koro ısınmaları yalnız metin | Çalan, kesintisiz ısınma | F1 |
 | Zor yeri çalışmak | Döngü seçilen bölümün tamamını döndürüyor ([practice_screen.dart:323](../../lib/choir/app/practice_screen.dart)) | 2–4 ölçü döngüsü | F2 |
@@ -264,16 +266,19 @@ Dikkat edilecekler:
 
 Bugün sunucu, şefin ödevi değiştirmesine de silmesine de izin veriyor. Silinen ödeve gönderilmiş kayıtlar ise öksüz kalır. O yüzden kural uygulamada net olmalı:
 
+Kural ödevin tamamına değil, **kayıt gelen parçaya ve ses grubuna** bakar: kayıt gelmemiş parça, aynı ödevin başka parçasına kayıt gelse de değişebilir ya da çıkarılabilir.
+
 | Değişiklik | Kayıt gelmemişse | Kayıt gelmişse |
 |---|---|---|
 | Başlık, not, son tarih | Olur | Olur |
 | Kayıt süresi sınırı | Olur | Yalnız uzatılır |
 | Ses grubu ya da parça ekleme | Olur | Olur |
-| Ölçü aralığı, MIDI, söyleyiş (solfej/söz) | Olur | Olmaz; yeni parça eklenir |
+| Parçanın adı, ses dizilişi etiketi | Olur | Olur |
+| Ölçü aralığı, bölüm notu, MIDI, eşlik, söyleyiş (solfej/söz) | Olur; parça yeni kimlik alır, eski "hazırım" işareti ve çalışma basamağı ona sayılmaz | Olmaz; yeni parça eklenir |
 | Parça ya da ses grubu çıkarma | Olur | Olmaz; ödev kapatılır |
 | Silme | Olur, onayla | Olmaz; **kapatılır**, kayıtlar durur |
 
-Şef kimin gönderdiğini, kaydı henüz dinleyemese de görüyor; kural bu bilgiye dayanır. Sunucusuz koroda ise yalnız şefe ulaşan kayıt dosyaları bilinir; orada silme yerine kapatma kullanılır. Değişiklik koristlere şef koro paketini yeniden paylaşınca gider; silinen ödev ise onların telefonunda kalır, çünkü paket yalnız ekler ve günceller. Uygulama değişiklikten hemen önce eşitler. Sunucu ise F2 migration'ına kadar yalnız ödevin var olduğuna bakar; kapatılmış ödeve eski sürümden kayıt gelebilir. Böyle bir kayıt gizlenmez, dinleme sırasında görünür. Gönderilmemiş taslaklar şefe görünmez; koristte "bu parça değişti" uyarısı çıkar.
+Şef kimin gönderdiğini, kaydı henüz dinleyemese de görüyor; kural bu bilgiye dayanır. Sunucusuz koroda ise yalnız şefe ulaşan kayıt dosyaları bilinir; orada silme yerine kapatma kullanılır. Değişiklik koristlere şef koro paketini yeniden paylaşınca gider; silinen ödev ise onların telefonunda kalır, çünkü paket yalnız ekler ve günceller. Uygulama değişiklikten hemen önce eşitler. Sunucu ise F2 migration'ına kadar yalnız ödevin var olduğuna bakar; kapatılmış ödeve eski sürümden kayıt gelebilir. Böyle bir kayıt gizlenmez, dinleme sırasında görünür. Gönderilmemiş taslaklar şefe görünmez. Ödevi ya da parçası değişen taslak silinmez; koristin Ödevler sekmesinde "Gönderilemeyen kayıtların" altında durur, dinlenip silinebilir.
 
 ### Eserlere geçiş
 
@@ -312,6 +317,8 @@ Her faz tek başına yayımlanabilir.
 - Ana sayfada yinelenen satırların kaldırılması ve **Diğer** grubu.
 - `choir_sync.dart` ayrılması.
 
+**Durum (2026-12-22):** kodlandı, kabul maddeleri testle doğrulandı. Gerçek iki telefon ve gerçek sunucu denemesi açık. Yenileme en sık dakikada birdir; kayıt, çalışma ve şefin dinleme ekranında bekler, ekran kapanınca bir kez okunur. Eşitleme sürerken yapılan değişiklik eski bilgiyle ezilmez.
+
 **Kabul:** başka telefonda açılan ödev, uygulama öne gelince takvime girmeden görünür. Kayıt gelmiş ödev silinemez. Kayıt sırasında yenileme olmaz. Mevcut koro testleri değişmeden geçer.
 
 ### F1 · Sesli ısınma — pilottan önce, sunucu değişikliği yok
@@ -321,6 +328,15 @@ Her faz tek başına yayımlanabilir.
 - Ekranın açık kalması; arama ya da kulaklık değişince durma.
 
 **Kabul:** bütün F1 kalıpları ve tonları gerçek piyano kayıtlarıyla çalar, hiçbiri yapay tona düşmez (test). Tonlar sınır dışına çıkmaz (test). Nefes ekranı ve kişisel taraftaki ısınma aynı davranır; mevcut ısınma testleri değişmeden geçer. **Kapı:** gerçek telefon ve gerçek prova odasında dinleme, şef ya da eğitimci onayı.
+
+**Durum (2026-12-22):** kodlandı, kabul maddeleri testle doğrulandı; kapı açık. Plandan farklar:
+
+- Model `SungPattern` adını aldı ve kişisel ısınmadan taşındı (`sung_pattern.dart`), çalıcı ortak (`pattern_guide.dart`). `stage` ve `review` alanı eklenmedi: içeriğin hepsi taslak ve ekranda öyle yazıyor. `voices` F5'e kaldı. Ton yolu alan değil, `sungKeys` hesabı.
+- Korist 5 dakika: beden, nefes, dudak titretme, beş nota. 10 dakika: bunlara "ng" → a, mi-me-ma-mo-mu, kesik beş nota ve sessiz sayı eklenir. Esere köprü süreye sığmadığı için yalnız şefin sırasında; koristte Egzersiz'deki metin olarak durur.
+- Şefin sırası 7 adım. Nefes rehberi yok, nefesi şef yaptırır. Kesik söyleyiş ayrı adım değil, beş nota adımında seçenek.
+- Piyano tek oktav çalar (iki nota birden kayıttan çalınamaz). Şef kadın ya da erkek oktavını seçer.
+- Ton kendiliğinden yürürken Do'dan Sol'e çıkar ve durur; üst sınır ekranda değişir. Şef elle sınırı geçebilir, ama kayıtların bittiği yeri geçemez.
+- Eski 5 ve 10 dakikalık metinli rutinler olduğu gibi duruyor.
 
 ### F2 · Eserler ve zor yer — pilottan önce; migration senin iznini ister
 
@@ -395,7 +411,7 @@ Her fazda ayrıca `dart tool/quality_check.dart` çalışır.
 | 6 | Bölünmüş partiler (Soprano 1/2) | Şimdilik yok; pilot korosu isterse isteğe bağlı alan |
 | 7 | F1'in ortak ısınmayla ilişkisi | Kalıp modeli ve çalıcı ortak; koro yalnız yeni kalıpları, ton değiştirmeyi ve kesintisiz akışı ekler |
 
-F0 hiçbir kararı beklemez. F1 yalnız karar 7'yi bekler.
+Karar 7 onaylandı (2026-12-22). F0 ve F1 kodlandı. F2, karar 2'yi bekler.
 
 ## 12. Kapsam dışı
 
@@ -403,7 +419,7 @@ Aidat, bilet, oturma düzeni, sohbet, herkese açık repertuar kütüphanesi, ca
 
 ## 13. Sınırlar
 
-- Uygulama bu çalışmada çalıştırılmadı, test koşulmadı. Tespitler kod okumasına dayanıyor.
+- Plan yazılırken uygulama çalıştırılmadı; tespitler kod okumasına dayanıyor. F0 ve F1'in testleri `IMPLEMENTATION_LOG.md`'de.
 - Videoların sesi duyulmadı; altyazısı olmayanlardan yalnız görüntü ve açıklama kullanıldı.
 - Hiçbir şef, eğitimci ya da korist bu planı görmedi. En değerli sonraki adım, F1'i bir provada denemek ve 3–5 şefle konuşmak.
 - Piyano kayıtlarının uzun nota ve oda hoparlöründeki sesi dinlenmedi. F1 kapısında bakılır.

@@ -111,8 +111,9 @@ void pushExercise(
   Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
 }
 
-/// Every exercise of the library, in the tab's order.
-List<ExerciseEntry> exerciseEntries(BuildContext context) {
+/// Every exercise of the library, in the tab's order. [part] is the choir
+/// part to sing in when a choir opens them.
+List<ExerciseEntry> exerciseEntries(BuildContext context, {VoicePart? part}) {
   final scope = TrainerScope.of(context);
   final store = scope.store;
   void push(Widget screen, {bool deviceOnly = false}) =>
@@ -137,7 +138,7 @@ List<ExerciseEntry> exerciseEntries(BuildContext context) {
       subtitle: tr('3 kalıp · mikrofonsuz', '3 patterns · no microphone'),
       tag: draft,
       lab: true,
-      onTap: () => push(const WarmUpScreen()),
+      onTap: () => push(WarmUpScreen(part: part)),
     ),
     for (final kind in TrainerKind.values)
       ExerciseEntry(
@@ -180,7 +181,7 @@ List<ExerciseEntry> exerciseEntries(BuildContext context) {
       subtitle: tr('Dinle, söyle, karşılaştır', 'Listen, sing, compare'),
       tag: experimental,
       lab: true,
-      onTap: () => push(const MelodyEchoScreen(), deviceOnly: true),
+      onTap: () => push(MelodyEchoScreen(part: part), deviceOnly: true),
     ),
     ExerciseEntry(
       key: const Key('koro_rhythm_echo'),

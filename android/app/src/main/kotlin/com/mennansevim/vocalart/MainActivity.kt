@@ -1,6 +1,7 @@
 package com.mennansevim.vocalart
 
 import android.speech.tts.TextToSpeech
+import android.view.WindowManager
 import java.io.File
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -62,6 +63,17 @@ class MainActivity : FlutterActivity() {
                 }
                 else -> { result.notImplemented(); return@setMethodCallHandler }
             }
+            result.success(null)
+        }
+        // The guided warm-ups keep the screen on while they run.
+        MethodChannel(messenger, "vocalart/keep_awake").setMethodCallHandler { call, result ->
+            val on = call.arguments as? Boolean
+            if (call.method != "set" || on == null) {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+            if (on) window.addFlags(flag) else window.clearFlags(flag)
             result.success(null)
         }
         MethodChannel(messenger, "vocalart/review_pilot_storage").setMethodCallHandler { call, result ->

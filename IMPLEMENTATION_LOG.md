@@ -1,5 +1,66 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-22 · KORO-REF-01 F1: sesli ısınma
+
+- Kullanıcı "Ortak çalıcıyla başla" dedi (karar 7). Sunucu ve paketler
+  değişmedi.
+- **Ortak kod:** `WarmUpPattern` → `SungPattern` (`sung_pattern.dart`);
+  çalma, durma ve kesilme `pattern_guide.dart`; kontur çizimi
+  `pattern_contour.dart`. Kişisel ısınma bunları kullanır, ekranı ve üç
+  kalıbı aynı.
+- **Korist:** `choir_warm_up_screen.dart`, 5 ve 10 dakika. Dinle, söyle,
+  yarım ses yürü; ses yoksa ilerlemez, dokunuşu bekler. Nefes rehberi kendi
+  ekranında açılır. Dört yeni kalıp: "ng" → a, mi-me-ma-mo-mu, kesik beş
+  nota, sessiz sayı.
+- **Şef:** `rehearsal_warm_up_screen.dart`, 7 adım; ½ pes, tekrar, ½ tiz,
+  sessiz mod, isteğe bağlı kendiliğinden yürüyen ton.
+- **Ekran açık:** küçük platform kodu (`vocalart/keep_awake`), indirme yok.
+- **Öteki ses grupları:** Egzersiz sekmesinden açılır.
+- Eğitimci inceleme listesine üç ısınma eklendi.
+- Kontrol: format ve analyze temiz; tam testte (iki eş zamanlı parça, 349
+  dosya) 3316 geçti, 14 atlandı, **2 başarısız**: `trainer_pitch_sing_session`
+  (route interruption during PCM read) ve `audio_lab_calibration` (expired
+  calibration). İkisi milisaniyelik gerçek süre kullanır; ayrı koşuda 10/10
+  geçti, doğrudan kullandıkları kod bu işte değişmedi. Yük altında kararsız
+  sayıldı, düzeltilmedi. Mevcut testlerin hiçbiri değişmedi. Test edilen: her kalıp ve ton kayıttan çalar, sınır
+  aşılmaz, arama iki ton arasında da durdurur, 320×568 ve 2× yazıda yeni
+  ekranlar taşmaz. iOS simülatör derlemesi geçti. Android'de Gradle
+  derlemesi **koşmadı**: çevrimdışı önbellekte bir Gradle eklentisi yok.
+  Kotlin dosyaları yerel derleyiciyle, lifecycle taslağıyla derlendi.
+  Görüntüler: `design-exports/koro-f1-2026-12-22/`.
+- Bulundu, dokunulmadı: nefes ekranı 320×568 ve 2× yazıda taşıyor.
+- Koro ısınması, Ayarlar'da başka ses rengi seçili olsa da piyano kayıtlarını
+  çalar. Kişisel ısınma eskisi gibi ayara uyar.
+- Sınır: ses gerçek telefonda ve prova odasında dinlenmedi; hece ışığının
+  sesle eşzamanı ve ekranın açık kalması cihazda denenmedi; içerik taslak,
+  eğitimci görmedi. Push ve yayın yok.
+
+## 2026-12-22 · KORO-REF-01 F0: güncel koro ve düzeltilebilir ödev
+
+- Kullanıcı "F0'a başla" dedi. Sunucu, migration ve paket biçimi değişmedi.
+- **Yenileme:** `choir_sync.dart` ayrıldı. Çevrimiçi koro açılınca, sekme
+  değişince ve uygulama öne gelince okunur; en sık dakikada bir. Kayıt,
+  çalışma ve dinleme ekranında bekler, kapanınca bir kez okur. Okuma
+  sürerken yapılan değişiklik eski bilgiyle ezilmez. Son yenileme saati ve
+  bağlantı sorunu görünür. Yenileme koroların sırasını artık değiştirmez.
+- **Ödev:** Şef düzenler, kapatır, yeniden açar; çevrimiçi ve kayıt
+  gelmemişse siler. Kayıt gelen parçanın ölçüsü, dosyası ve ses grubu
+  korunur. Kapatma `closedAt` isteğe bağlı alanıdır; eski sürüm ödevi açık
+  görür. Yüklü MIDI yeniden seçilir. Ödevi değişen taslaklar koristte
+  "Gönderilemeyen kayıtların" altında kalır.
+- **Ses grubu:** Koro ısınması ve melodi tekrarı korodaki ses grubunu
+  kullanır; ölçülmüş aralık yine önce gelir.
+- **Ana sayfa:** Sekmelerde olan satırlar kalktı; ses aralığı, lig ve
+  festivaller **Diğer** altında.
+- Testler bir hatayı yayımlanmadan yakaladı: yenileme kendini bekleyip
+  hiç bitmiyordu; düzeltildi.
+- Kontrol: format ve analyze temiz; tam test 3292 geçti, 14 atlandı (iki
+  parça hâlinde, 347 dosyanın hepsi). Mevcut test beklentileri değişmedi;
+  `fake_choir_remote.dart` genişledi, üç yeni test dosyası ve bir silme
+  çağrısı testi eklendi. Görüntüler: `design-exports/koro-f0-2026-12-22/`.
+- Sınır: gerçek sunucu, iki gerçek telefon ve şef/korist denemesi
+  yapılmadı. Push ve yayın yok.
+
 ## 2026-12-22 · KORO-REF-01 koro refactor planı (yalnız plan)
 
 - Kullanıcı koro modülünün baştan tasarlanmasını, ses açma çalışmalarının

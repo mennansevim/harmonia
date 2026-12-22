@@ -9,6 +9,7 @@ import '../audio/take_engine.dart';
 import '../domain/assignment.dart';
 import '../domain/submission.dart';
 import '../midi/part_renderer.dart';
+import 'choir_refresh.dart';
 import 'choir_scope.dart';
 import 'choir_text.dart';
 import 'piece_audio.dart';
@@ -25,7 +26,8 @@ class TakeScreen extends StatefulWidget {
   State<TakeScreen> createState() => _TakeScreenState();
 }
 
-class _TakeScreenState extends State<TakeScreen> with WidgetsBindingObserver {
+class _TakeScreenState extends State<TakeScreen>
+    with WidgetsBindingObserver, ChoirRefreshHold {
   late final TakeCapture _capture;
   late final ChoirPlayer _player;
   TakeController? _take;

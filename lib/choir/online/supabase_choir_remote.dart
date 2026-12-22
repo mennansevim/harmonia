@@ -387,6 +387,14 @@ class SupabaseChoirRemote implements ChoirRemote {
       _put(a.choirId, 'assignment', a.id, a.toJson());
 
   @override
+  Future<void> deleteAssignment(Assignment a) => _guard(
+    () => client.rpc(
+      'delete_item',
+      params: {'c': a.choirId, 'k': 'assignment', 'item_id': a.id},
+    ),
+  );
+
+  @override
   Future<void> putEvent(ChoirEvent e) =>
       _put(e.choirId, 'event', e.id, e.toJson());
 

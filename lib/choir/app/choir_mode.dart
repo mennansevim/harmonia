@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../trainer/ui/kit.dart';
+import '../domain/assignment.dart';
 import '../domain/choir.dart';
 import '../online/online_choir_controller.dart';
 import '../online/online_choir_screen.dart';
 import 'assignment_editor.dart';
 import 'assignment_screen.dart';
 import 'choir_exercises_tab.dart';
+import 'choir_refresh.dart';
 import 'choir_scope.dart';
 import 'choir_screen.dart';
 import 'choir_text.dart';
@@ -107,6 +109,20 @@ class ChoirWorkTab extends StatelessWidget {
       for (final a in store.assignmentsOf(choirId))
         if (conductor || (me?.part != null && a.includes(me!.part!))) a,
     ];
+    final closed = work.where((a) => a.isClosed);
+    final open = work.where((a) => !a.isClosed);
+    final stray = store.strayDrafts(choirId);
+    Widget row(Assignment a) => ChoirRow(
+      key: Key('work_${a.id}'),
+      icon: Ic.calendarDays,
+      title: a.title,
+      subtitle: a.isClosed
+          ? text.closedTag
+          : a.dueAt == null
+          ? text.noDue
+          : text.dueLabel(store.now, a.dueAt!),
+      onTap: () => _push(context, AssignmentScreen(assignmentId: a.id)),
+    );
     return ChoirPage(
       title: text.tabWork,
       crumb: choir.name,
@@ -119,21 +135,47 @@ class ChoirWorkTab extends StatelessWidget {
             )
           : null,
       children: [
-        if (work.isEmpty)
+        ChoirSyncLine(choirId: choirId, onlyWhenFailed: true),
+        if (open.isEmpty)
           Text(
             conductor ? text.noAssignments : text.noAssignmentsSinger,
             style: TT.small,
           ),
-        for (final a in work)
-          ChoirRow(
-            key: Key('work_${a.id}'),
-            icon: Ic.calendarDays,
-            title: a.title,
-            subtitle: a.dueAt == null
-                ? text.noDue
-                : text.dueLabel(store.now, a.dueAt!),
-            onTap: () => _push(context, AssignmentScreen(assignmentId: a.id)),
-          ),
+        for (final a in open) row(a),
+        if (stray.isNotEmpty) ...[
+          Caption(text.caps(text.strayDrafts)),
+          Text(text.strayDraftsHint, style: TT.small),
+          const SizedBox(height: 8),
+          for (final s in stray)
+            Row(
+              key: Key('stray_${s.id}'),
+              children: [
+                Expanded(
+                  child: FilePlayButton(
+                    mediaId: s.recordingId!,
+                    label: text.listen,
+                  ),
+                ),
+                TextLink(
+                  text.deleteTake,
+                  key: Key('stray_delete_${s.id}'),
+                  onTap: () async {
+                    if (await confirmDialog(
+                      context,
+                      title: text.deleteTake,
+                      message: text.strayDeleteBody,
+                      cancel: text.cancel,
+                      confirm: text.delete,
+                    )) {
+                      await store.removeDraft(s);
+                    }
+                  },
+                ),
+              ],
+            ),
+        ],
+        if (closed.isNotEmpty) Caption(text.caps(text.closedWork)),
+        for (final a in closed) row(a),
       ],
     );
   }
@@ -165,6 +207,7 @@ class ChoirListenTab extends StatelessWidget {
       crumb: choir.name,
       subtitle: text.queueCount(queue.length),
       children: [
+        ChoirSyncLine(choirId: choirId, onlyWhenFailed: true),
         if (queue.isEmpty) Text(text.queueEmpty, style: TT.small),
         for (final s in queue)
           ChoirRow(

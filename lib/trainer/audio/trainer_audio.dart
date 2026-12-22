@@ -54,6 +54,7 @@ class TrainerAudio {
     SoundSpec spec, {
     VoidCallback? onPresented,
     bool evenLevels = false,
+    bool recordedPiano = false,
   }) async {
     final epoch = ++_epoch;
     _timer?.cancel();
@@ -67,7 +68,11 @@ class TrainerAudio {
     );
     if (_silent) return;
     try {
-      final wav = (await render(spec, evenLevels: evenLevels)).encode();
+      final wav = (await render(
+        spec,
+        evenLevels: evenLevels,
+        recordedPiano: recordedPiano,
+      )).encode();
       // A newer sound or a stop arrived while the recording loaded.
       if (epoch != _epoch) return;
       final player = _player ??= JustAudioClipPlayer(fadeOnInterrupt: true);
@@ -98,9 +103,14 @@ class TrainerAudio {
   /// What [play] sends to the speaker. With the piano timbre, single-note
   /// sounds come from the cleared piano recordings; chords, harmonic
   /// intervals and notes the recordings cannot reach stay on the synth as
-  /// a whole, so one sound never mixes the two.
-  Future<Pcm16Wav> render(SoundSpec spec, {bool evenLevels = false}) async {
-    if (timbre == Timbre.piano) {
+  /// a whole, so one sound never mixes the two. [recordedPiano] asks for the
+  /// recordings whatever timbre the learner chose for the exercises.
+  Future<Pcm16Wav> render(
+    SoundSpec spec, {
+    bool evenLevels = false,
+    bool recordedPiano = false,
+  }) async {
+    if (recordedPiano || timbre == Timbre.piano) {
       final recorded = await _piano.render(spec, evenLevels: evenLevels);
       if (recorded != null) return recorded;
     }

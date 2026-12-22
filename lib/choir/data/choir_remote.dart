@@ -79,6 +79,7 @@ abstract interface class ChoirRemote {
   Future<void> putResource(ChoirResource resource);
   Future<void> deleteResource(ChoirResource resource);
   Future<void> putAssignment(Assignment assignment);
+  Future<void> deleteAssignment(Assignment assignment);
 
   /// Conductor: adds or changes a rehearsal or concert.
   Future<void> putEvent(ChoirEvent event);

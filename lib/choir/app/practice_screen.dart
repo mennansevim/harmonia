@@ -10,6 +10,7 @@ import '../domain/choir.dart';
 import '../domain/part_ladder.dart';
 import '../midi/part_renderer.dart';
 import '../online/online_section.dart';
+import 'choir_refresh.dart';
 import 'choir_scope.dart';
 import 'choir_text.dart';
 import 'piece_audio.dart';
@@ -42,7 +43,7 @@ class PracticeScreen extends StatefulWidget {
 }
 
 class _PracticeScreenState extends State<PracticeScreen>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, ChoirRefreshHold {
   late final ChoirPlayer _player;
   late ChoirPart? _own = widget.part;
   var _ownGain = PartStep.listen.ownGain;

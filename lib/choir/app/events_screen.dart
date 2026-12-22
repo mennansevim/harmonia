@@ -4,8 +4,10 @@ import '../../trainer/ui/kit.dart';
 import '../domain/choir.dart';
 import '../domain/event.dart';
 import '../online/online_section.dart';
+import 'choir_refresh.dart';
 import 'choir_scope.dart';
 import 'choir_text.dart';
+import 'rehearsal_warm_up_screen.dart';
 
 String _when(BuildContext context, DateTime at) {
   final m = MaterialLocalizations.of(context);
@@ -27,13 +29,10 @@ class _EventsScreenState extends State<EventsScreen> {
   @override
   void initState() {
     super.initState();
-    // An online choir's calendar and answers may have changed elsewhere.
+    // Opened on its own, outside the choir mode's tabs.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final store = ChoirScope.read(context).store;
-      if (store.isOnline(widget.choirId)) {
-        runOnline(context, () => store.syncOnline(widget.choirId));
-      }
+      ChoirScope.read(context).store.sync.refresh(widget.choirId);
     });
   }
 
@@ -92,6 +91,7 @@ class _EventsScreenState extends State<EventsScreen> {
             )
           : null,
       children: [
+        ChoirSyncLine(choirId: choir.id, onlyWhenFailed: true),
         if (all.isEmpty)
           Text(
             conductor ? text.noEventsConductor : text.noEvents,
@@ -234,6 +234,18 @@ class _EventScreenState extends State<EventScreen> {
             ],
           ),
         ),
+        if (conductor && e.kind == EventKind.rehearsal)
+          ChoirRow(
+            key: const Key('event_warm_up'),
+            icon: Ic.audioLines,
+            title: text.rehearsalWarmUp,
+            subtitle: text.rehearsalWarmUpSub,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const RehearsalWarmUpScreen(),
+              ),
+            ),
+          ),
         if (conductor)
           _Answers(event: e, choir: choir)
         else ...[

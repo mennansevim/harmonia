@@ -13,7 +13,9 @@ import '../data/choir_store.dart';
 import '../domain/assignment.dart';
 import '../domain/submission.dart' hide Feedback;
 import '../domain/submission.dart' as choir show Feedback;
+import 'assignment_editor.dart';
 import 'choir_scope.dart';
+import 'choir_screen.dart';
 import 'choir_text.dart';
 import 'practice_screen.dart';
 import 'review_screen.dart';
@@ -72,7 +74,18 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
     final a = store.assignments
         .where((x) => x.id == widget.assignmentId)
         .firstOrNull;
-    if (a == null) return const ChoirPage(title: '', children: []);
+    if (a == null) {
+      return ChoirPage(
+        title: text.assignments,
+        children: [
+          Text(
+            text.assignmentGone,
+            key: const Key('assignment_gone'),
+            style: TT.body,
+          ),
+        ],
+      );
+    }
     final choirRow = store.choir(a.choirId)!;
     if (store.isConductor(choirRow)) return _conductor(store, text, a);
 
@@ -97,7 +110,7 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
           part: me?.part,
           assignmentId: a.id,
           crumb: text.crumbPractice(choirRow.name),
-          onReady: pieceOpen(s)
+          onReady: pieceOpen(s) && !a.isClosed
               ? () => Navigator.of(route).pushReplacement(
                   MaterialPageRoute<void>(
                     builder: (_) => TakeScreen(assignment: a, piece: piece),
@@ -123,6 +136,14 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
       ),
       children: [
         _WorkHeader(assignment: a),
+        if (a.isClosed) ...[
+          const SizedBox(height: 12),
+          Text(
+            text.closedForSinger,
+            key: const Key('assignment_closed'),
+            style: TT.body,
+          ),
+        ],
         const SizedBox(height: 20),
         HeroCard(
           key: Key('piece_${piece.id}'),
@@ -270,19 +291,20 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
         children: [
           FilePlayButton(mediaId: s!.recordingId!, label: text.listen),
           const SizedBox(height: 8),
-          Builder(
-            builder: (button) => BigButton(
-              key: Key('piece_send_${piece.id}'),
-              label: text.sendToConductor,
-              icon: Ic.send,
-              busy: _sending,
-              onPressed: () => _send(button, s),
+          if (!a.isClosed)
+            Builder(
+              builder: (button) => BigButton(
+                key: Key('piece_send_${piece.id}'),
+                label: text.sendToConductor,
+                icon: Ic.send,
+                busy: _sending,
+                onPressed: () => _send(button, s),
+              ),
             ),
-          ),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              TextLink(text.recordAgain, onTap: record),
+              if (!a.isClosed) TextLink(text.recordAgain, onTap: record),
               TextLink(text.deleteTake, onTap: () => store.discardTake(s)),
             ],
           ),
@@ -297,7 +319,7 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
         onPressed: practise,
       );
     }
-    if (pieceOpen(s)) {
+    if (pieceOpen(s) && !a.isClosed) {
       return BigButton(
         key: Key('piece_record_${piece.id}'),
         label: text.startTake,
@@ -306,6 +328,50 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
       );
     }
     return const SizedBox.shrink();
+  }
+
+  Future<void> _setClosed(BuildContext row, Assignment a, bool closed) async {
+    final text = CT.of(context);
+    final store = ChoirScope.read(context).store;
+    if (closed &&
+        !await confirmDialog(
+          context,
+          title: text.closeAssignment,
+          message: text.closeAssignmentBody,
+          cancel: text.cancel,
+          confirm: text.closeAssignment,
+          destructive: false,
+        )) {
+      return;
+    }
+    if (!mounted) return;
+    final ok = await changeAssignment(
+      context,
+      () => store.setAssignmentClosed(a, closed: closed),
+    );
+    // A device choir's singers hear of it with the package.
+    if (ok && !store.isOnline(a.choirId) && row.mounted) {
+      await shareChoirPackage(row, store.choir(a.choirId)!);
+    }
+  }
+
+  Future<void> _delete(Assignment a) async {
+    final text = CT.of(context);
+    final store = ChoirScope.read(context).store;
+    final nav = Navigator.of(context);
+    if (!await confirmDialog(
+          context,
+          title: text.deleteAssignment,
+          message: text.deleteAssignmentBody,
+          cancel: text.cancel,
+          confirm: text.delete,
+        ) ||
+        !mounted) {
+      return;
+    }
+    if (await changeAssignment(context, () => store.deleteAssignment(a))) {
+      nav.pop();
+    }
   }
 
   Widget _conductor(ChoirStore store, CT text, Assignment a) {
@@ -326,6 +392,13 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
       ),
       children: [
         _WorkHeader(assignment: a),
+        if (a.isClosed) ...[
+          const SizedBox(height: 12),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TiltTag(text.closedTag, color: TC.primarySoft),
+          ),
+        ],
         const SizedBox(height: 20),
         Row(
           children: [
@@ -349,6 +422,30 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
           _showInfo
               ? _PieceInfo(piece: piece)
               : _ConductorPiece(assignment: a, piece: piece),
+        if (_showInfo) ...[
+          const SizedBox(height: 8),
+          ChoirRow(
+            key: const Key('assignment_edit'),
+            icon: Ic.notebookPen,
+            title: text.editAssignment,
+            onTap: () =>
+                _push(AssignmentEditor(choir: choirRow, assignment: a)),
+          ),
+          Builder(
+            builder: (row) => ChoirRow(
+              key: const Key('assignment_close'),
+              icon: a.isClosed ? Ic.play : Ic.check,
+              title: a.isClosed ? text.reopenAssignment : text.closeAssignment,
+              onTap: () => _setClosed(row, a, !a.isClosed),
+            ),
+          ),
+          if (store.canDeleteAssignment(a))
+            TextLink(
+              text.deleteAssignment,
+              key: const Key('assignment_delete'),
+              onTap: () => _delete(a),
+            ),
+        ],
       ],
     );
   }

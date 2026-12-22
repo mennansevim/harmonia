@@ -8,6 +8,8 @@ import '../../trainer/koro/exercise_catalog.dart';
 import '../../trainer/koro/exercise_tab_parts.dart';
 import '../../trainer/sing/sing_note_station_screen.dart';
 import '../../trainer/ui/kit.dart';
+import '../domain/choir.dart';
+import '../domain/choir_warm_ups.dart';
 import '../domain/guided_blocks.dart';
 import '../domain/guided_practice_blocks.dart';
 import '../domain/pulse_measure.dart';
@@ -15,6 +17,7 @@ import 'choir_mode.dart';
 import 'choir_routine_screen.dart';
 import 'choir_scope.dart';
 import 'choir_text.dart';
+import 'choir_warm_up_screen.dart';
 import 'choir_week_card.dart';
 import 'guided_block_screen.dart';
 import 'pulse_screen.dart';
@@ -98,7 +101,7 @@ class ChoirExercisesTab extends StatelessWidget {
     final part = store.meIn(choirId)?.part;
     final range = rangeLabel(trainer);
     final byKey = {
-      for (final e in exerciseEntries(context))
+      for (final e in exerciseEntries(context, part: part?.voice))
         if (e.key case ValueKey<String>(:final value)) value: e,
     };
     String title(String group) => switch (group) {
@@ -238,11 +241,25 @@ class ChoirExercisesTab extends StatelessWidget {
             Ic.timer,
             text.weekOpener,
             text.weekOpenerSub(choirRoutines.first.minutes),
-            () => push(ChoirRoutineScreen(routine: choirRoutines.first)),
+            () => push(
+              ChoirRoutineScreen(routine: choirRoutines.first, part: part),
+            ),
           ),
           rowFor: rowOf,
         ),
         const SizedBox(height: 18),
+        Caption(text.caps(text.warmUpCaption)),
+        for (final w in singerWarmUps)
+          ExerciseRow(
+            key: Key('choir_ex_${w.id}'),
+            icon: Ic.audioLines,
+            fill: TC.primarySoft,
+            ink: TC.primary,
+            title: text.warmUpTitle(w.minutes),
+            subtitle: text.warmUpSub(w.steps.length),
+            onTap: () => push(ChoirWarmUpScreen(warmUp: w, part: part)),
+          ),
+        const SizedBox(height: 8),
         Caption(text.caps(text.exRoutines)),
         for (final r in choirRoutines)
           ExerciseRow(
@@ -252,7 +269,7 @@ class ChoirExercisesTab extends StatelessWidget {
             ink: TC.primary,
             title: text.routineTitle(r.minutes),
             subtitle: text.routineSub(r.items.length),
-            onTap: () => push(ChoirRoutineScreen(routine: r)),
+            onTap: () => push(ChoirRoutineScreen(routine: r, part: part)),
           ),
         const SizedBox(height: 8),
         for (final (group, items) in _groups) ...[
@@ -276,6 +293,31 @@ class ChoirExercisesTab extends StatelessWidget {
                   style: TT.small,
                 ),
               ),
+            // Women singing tenor work on both cards (KORO-YIL-01 §10/4).
+            KeyedSubtree(
+              key: const Key('choir_ex_other_parts'),
+              child: plain(
+                Ic.users,
+                text.exOtherParts,
+                text.exOtherPartsSub,
+                () => push(
+                  ChoirPage(
+                    title: text.exOtherParts,
+                    crumb: choir.name,
+                    children: [
+                      for (final p in ChoirPart.values)
+                        if (p != part) ...[
+                          Caption(text.caps(text.partName(p))),
+                          KeyedSubtree(
+                            key: Key('choir_ex_${partBlock(p).id}'),
+                            child: blockRow(partBlock(p)),
+                          ),
+                        ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ],
           for (final item in items)
             if (rowOf(item) case final row?)

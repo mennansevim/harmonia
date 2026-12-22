@@ -78,8 +78,21 @@ class FakeChoirRemote implements ChoirRemote {
     }
   }
 
+  /// Reads so far, and what to do before answering one (a slow or broken
+  /// network).
+  var pulls = 0;
+  Future<void> Function()? beforePull, afterPull;
+
   @override
   Future<OnlineSnapshot> pull(String choirId) async {
+    pulls++;
+    await beforePull?.call();
+    final snap = _snapshot(choirId);
+    await afterPull?.call();
+    return snap;
+  }
+
+  OnlineSnapshot _snapshot(String choirId) {
     final me = _me(choirId);
     final access = _access(choirId);
     return OnlineSnapshot(
@@ -391,6 +404,13 @@ class FakeChoirRemote implements ChoirRemote {
     work.assignments
       ..removeWhere((a) => a.id == assignment.id)
       ..add(assignment);
+  }
+
+  @override
+  Future<void> deleteAssignment(Assignment assignment) async {
+    _conductor(assignment.choirId);
+    work.assignments.removeWhere((a) => a.id == assignment.id);
+    work.readyMarks.removeWhere((r) => r.assignmentId == assignment.id);
   }
 
   @override

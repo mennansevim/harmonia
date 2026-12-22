@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../app/theme/resonia_theme.dart';
 import '../../choir/app/choir_mode.dart';
+import '../../choir/app/choir_refresh.dart';
 import '../../choir/app/choir_scope.dart';
 import '../../choir/data/choir_store.dart';
 import '../../choir/domain/choir.dart';
@@ -256,6 +257,13 @@ class _HomeShellState extends State<HomeShell> {
                 ),
               ),
             ],
+          );
+        }
+        if (_choirBuilt) {
+          body = ChoirAutoRefresh(
+            choirId: choir?.id,
+            tab: items.isEmpty ? '' : items[selected].key,
+            child: body,
           );
         }
         return Scaffold(

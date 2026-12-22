@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../infrastructure/storage/json_file_store.dart';
 import '../audio/audio_codec.dart';
 import '../domain/assignment.dart';
+import '../domain/assignment_edit.dart';
 import '../domain/choir.dart';
 import '../domain/choir_access.dart';
 import '../domain/event.dart';
@@ -18,6 +19,7 @@ import '../domain/part_ladder.dart';
 import '../domain/resource.dart';
 import '../domain/submission.dart';
 import 'choir_remote.dart';
+import 'choir_sync.dart';
 
 abstract interface class ChoirPersistence {
   Future<Map<String, Object?>?> read();
@@ -121,6 +123,16 @@ class ChoirStore extends ChangeNotifier {
   /// Choirs whose rows mirror the server.
   final onlineChoirIds = <String>{};
 
+  /// When each online choir was last read from the server.
+  final syncedAt = <String, DateTime>{};
+
+  /// Decides when the mirror is read again, and merges what comes back.
+  late final sync = ChoirSync(this);
+
+  /// Counts saves: a server answer asked for before a save is out of date.
+  int get revision => _revision;
+  var _revision = 0;
+
   bool isOnline(String choirId) =>
       remote != null && onlineChoirIds.contains(choirId);
 
@@ -129,7 +141,8 @@ class ChoirStore extends ChangeNotifier {
   String meId(String choirId) =>
       isOnline(choirId) ? (remote!.userId ?? myId) : myId;
 
-  bool _mine(String memberId) =>
+  /// [memberId] is me, by this device's id or by my account.
+  bool isMine(String memberId) =>
       memberId == myId ||
       (remote?.userId != null && memberId == remote!.userId);
 
@@ -208,6 +221,13 @@ class ChoirStore extends ChangeNotifier {
     onlineChoirIds.addAll(
       ((doc['online'] as List<Object?>?) ?? const []).cast<String>(),
     );
+    final synced = doc['syncedAt'];
+    if (synced is Map) {
+      for (final e in synced.entries) {
+        final at = DateTime.tryParse('${e.value}');
+        if (e.key is String && at != null) syncedAt[e.key as String] = at;
+      }
+    }
   }
 
   Map<String, Object?> _toJson() => {
@@ -237,13 +257,18 @@ class ChoirStore extends ChangeNotifier {
     ],
     'ladder': ladder,
     'online': onlineChoirIds.toList(),
+    'syncedAt': {for (final e in syncedAt.entries) e.key: writeTime(e.value)},
   };
 
   Future<void> save() async {
+    _revision++;
     if (loadError != null) return;
     await persistence.write(_toJson());
     notifyListeners();
   }
+
+  /// Redraws the screens after a change that is not stored (sync state).
+  void touch() => notifyListeners();
 
   // Queries
 
@@ -287,7 +312,7 @@ class ChoirStore extends ChangeNotifier {
             (s) =>
                 s.assignmentId == assignmentId &&
                 s.pieceId == pieceId &&
-                !_mine(s.memberId) &&
+                !isMine(s.memberId) &&
                 s.status != SubmissionStatus.draft &&
                 canListen(s),
           )
@@ -326,7 +351,7 @@ class ChoirStore extends ChangeNotifier {
         (s) =>
             s.assignmentId == assignmentId &&
             s.pieceId == pieceId &&
-            _mine(s.memberId),
+            isMine(s.memberId),
       )
       .firstOrNull;
 
@@ -351,6 +376,7 @@ class ChoirStore extends ChangeNotifier {
       final me = meIn(choir.id);
       if (me == null || !me.isSinger || me.part == null) continue;
       for (final a in assignmentsOf(choir.id)) {
+        if (a.isClosed) continue;
         if (a.dueAt == null || !a.includes(me.part!) || a.isLate(now)) continue;
         final open = a.pieces.any((p) {
           final s = mySubmission(a.id, p.id);
@@ -844,92 +870,8 @@ class ChoirStore extends ChangeNotifier {
 
   // Online mirror
 
-  /// Replaces this device's copy of an online choir with the server's.
-  /// My unsent drafts stay; personal library items a singer added stay.
-  Future<void> applyOnline(OnlineSnapshot snap) async {
-    final id = snap.choir.id;
-    onlineChoirIds.add(id);
-    final drafts = [
-      for (final s in submissions)
-        if (s.choirId == id &&
-            s.status == SubmissionStatus.draft &&
-            _mine(s.memberId))
-          s,
-    ];
-    final me = remote?.userId ?? myId;
-    final personal = snap.choir.conductorId == me
-        ? const <ChoirResource>[]
-        : [
-            for (final r in resources)
-              if (r.choirId == id && r.authorId == me) r,
-          ];
-    choirs
-      ..removeWhere((c) => c.id == id)
-      ..add(snap.choir);
-    members
-      ..removeWhere((m) => m.choirId == id)
-      ..addAll(snap.members);
-    references
-      ..removeWhere((r) => r.choirId == id)
-      ..addAll(snap.references);
-    assignments
-      ..removeWhere((a) => a.choirId == id)
-      ..addAll(snap.assignments);
-    resources
-      ..removeWhere((r) => r.choirId == id)
-      ..addAll(snap.resources)
-      ..addAll(personal.where((p) => !snap.resources.any((r) => r.id == p.id)));
-    submissions
-      ..removeWhere((s) => s.choirId == id)
-      ..addAll(snap.submissions);
-    events
-      ..removeWhere((e) => e.choirId == id)
-      ..addAll(snap.events);
-    rsvps
-      ..removeWhere((r) => r.choirId == id)
-      ..addAll(snap.rsvps);
-    readyMarks
-      ..removeWhere((r) => r.choirId == id)
-      ..addAll(snap.readyMarks);
-    ranges
-      ..removeWhere((r) => r.choirId == id)
-      ..addAll(snap.ranges);
-    if (snap.league case final l?) {
-      leagues[id] = l;
-    } else {
-      leagues.remove(id);
-    }
-    weeks
-      ..removeWhere((w) => w.choirId == id)
-      ..addAll(snap.weeks);
-    // A draft survives unless the server already has a newer sent take for
-    // that piece (sent from another phone); a retake draft replaces the
-    // returned one it came from.
-    for (final d in drafts) {
-      final server = submissions
-          .where(
-            (s) =>
-                s.choirId == id &&
-                s.assignmentId == d.assignmentId &&
-                s.pieceId == d.pieceId &&
-                _mine(s.memberId),
-          )
-          .firstOrNull;
-      if (server == null) {
-        submissions.add(d);
-      } else if (server.status == SubmissionStatus.revisionRequested) {
-        submissions
-          ..remove(server)
-          ..add(d);
-      }
-    }
-    await save();
-  }
-
-  Future<void> syncOnline(String choirId) async {
-    if (remote == null) return;
-    await applyOnline(await remote!.pull(choirId));
-  }
+  /// Reads [choirId] from the server now (after a write, or when asked).
+  Future<void> syncOnline(String choirId) => sync.pull(choirId);
 
   /// Drops an online choir I no longer belong to (left, removed, deleted).
   Future<void> forgetOnline(String choirId) async {
@@ -938,6 +880,7 @@ class ChoirStore extends ChangeNotifier {
     if (choir != null) {
       await forgetChoir(choir);
     } else {
+      syncedAt.remove(choirId);
       await save();
     }
   }
@@ -1022,6 +965,10 @@ class ChoirStore extends ChangeNotifier {
       for (final r in references) r.id: r,
     });
     if (problems.isNotEmpty) throw ArgumentError(problems.join('; '));
+    await _putAssignment(assignment);
+  }
+
+  Future<void> _putAssignment(Assignment assignment) async {
     if (isOnline(assignment.choirId)) {
       await remote!.putAssignment(assignment);
     }
@@ -1030,6 +977,74 @@ class ChoirStore extends ChangeNotifier {
       ..add(assignment);
     await save();
   }
+
+  void _needConductor(String choirId) {
+    final choir = this.choir(choirId);
+    if (choir == null || !isConductor(choir)) {
+      throw StateError('Only the conductor edits assignments');
+    }
+  }
+
+  /// The assignment as it stands now: an online choir is read first, so a
+  /// take sent a moment ago counts.
+  Future<Assignment> _freshAssignment(Assignment a) async {
+    _needConductor(a.choirId);
+    if (isOnline(a.choirId)) await syncOnline(a.choirId);
+    return assignments.where((x) => x.id == a.id).firstOrNull ??
+        (throw const AssignmentEditRefused([AssignmentEditProblem.gone]));
+  }
+
+  /// Puts [next] in place of the assignment with its id. Throws
+  /// [AssignmentEditRefused] when a sent take depends on what would change.
+  Future<void> updateAssignment(Assignment next) async {
+    final before = await _freshAssignment(next);
+    final problems = assignmentEditProblems(
+      before: before,
+      after: next,
+      sent: submissionsOf(next.id),
+    );
+    if (problems.isNotEmpty) throw AssignmentEditRefused(problems);
+    await publish(next);
+  }
+
+  /// Closes [a] to new takes, or opens it again. Takes and feedback stay.
+  Future<void> setAssignmentClosed(Assignment a, {required bool closed}) async {
+    final now = await _freshAssignment(a);
+    // Nothing new goes out, so its files are not checked again: one whose
+    // MIDI is gone can still be closed.
+    await _putAssignment(now.withClosedAt(closed ? this.now.toUtc() : null));
+  }
+
+  /// Only an online assignment nobody sent a take for can go: a package
+  /// handed out by a device choir cannot be called back.
+  bool canDeleteAssignment(Assignment a) =>
+      isOnline(a.choirId) && submissionsOf(a.id).isEmpty;
+
+  Future<void> deleteAssignment(Assignment a) async {
+    final now = await _freshAssignment(a);
+    if (!canDeleteAssignment(now)) {
+      throw const AssignmentEditRefused([AssignmentEditProblem.hasTakes]);
+    }
+    await remote!.deleteAssignment(now);
+    assignments.removeWhere((x) => x.id == now.id);
+    readyMarks.removeWhere((r) => r.assignmentId == now.id);
+    ladder.removeWhere((k, _) => k.startsWith('${now.id}/'));
+    await save();
+  }
+
+  /// MIDI files of [choirId] a new piece can use again, newest first.
+  List<ReferenceAsset> midiOf(String choirId) => [
+    for (final r in references)
+      if (r.choirId == choirId && r.kind == ReferenceKind.midi && r.shareable)
+        r,
+  ]..sort((a, b) => b.uploadedAt.compareTo(a.uploadedAt));
+
+  /// The work titles a file was given for, to tell files apart.
+  Set<String> worksOf(ReferenceAsset ref) => {
+    for (final a in assignments)
+      for (final p in a.pieces)
+        if (p.midiReferenceId == ref.id) p.title,
+  };
 
   Future<void> addResource(ChoirResource resource) async {
     var item = resource;
@@ -1231,6 +1246,36 @@ class ChoirStore extends ChangeNotifier {
     await save();
   }
 
+  /// My unsent takes in [choirId] whose assignment or piece is gone, or no
+  /// longer for my part: the conductor changed it, so no screen leads to
+  /// them and they can no longer be sent.
+  List<Submission> strayDrafts(String choirId) {
+    final part = meIn(choirId)?.part;
+    bool reachable(Submission s) => assignments.any(
+      (a) =>
+          a.id == s.assignmentId &&
+          a.piece(s.pieceId) != null &&
+          part != null &&
+          a.includes(part),
+    );
+    return [
+      for (final s in submissions)
+        if (s.choirId == choirId &&
+            s.status == SubmissionStatus.draft &&
+            s.recordingId != null &&
+            isMine(s.memberId) &&
+            !reachable(s))
+          s,
+    ];
+  }
+
+  /// Deletes a draft for good, with its recording.
+  Future<void> removeDraft(Submission draft) async {
+    submissions.removeWhere((s) => s.id == draft.id);
+    await save();
+    await deleteMedia(draft.recordingId);
+  }
+
   /// Sent means handed to the OS share sheet; the app cannot know that the
   /// conductor received it. In an online choir it means uploaded and
   /// accepted by the server.
@@ -1304,6 +1349,7 @@ class ChoirStore extends ChangeNotifier {
         if (a.choirId == choir.id) a.id,
     };
     onlineChoirIds.remove(choir.id);
+    syncedAt.remove(choir.id);
     choirs.removeWhere((c) => c.id == choir.id);
     members.removeWhere((m) => m.choirId == choir.id);
     references.removeWhere((r) => r.choirId == choir.id);
@@ -1338,6 +1384,7 @@ class ChoirStore extends ChangeNotifier {
     watchedFestivals.clear();
     ladder.clear();
     onlineChoirIds.clear();
+    syncedAt.clear();
     myName = null;
     recordingConsent = false;
     myId = newHex();

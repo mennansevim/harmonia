@@ -5,6 +5,7 @@ import '../../trainer/prepare/breath_screen.dart';
 import '../../trainer/prepare/warm_up_screen.dart';
 import '../../trainer/ui/exercise_header.dart';
 import '../../trainer/ui/kit.dart';
+import '../domain/choir.dart';
 import '../domain/guided_blocks.dart';
 import 'guided_block_screen.dart';
 
@@ -14,8 +15,11 @@ import 'guided_block_screen.dart';
 /// is the singer's choice: the list marks an item as passed when its
 /// screen closes, which is not a claim that it was done well.
 class ChoirRoutineScreen extends StatefulWidget {
-  const ChoirRoutineScreen({super.key, required this.routine});
+  const ChoirRoutineScreen({super.key, required this.routine, this.part});
   final ChoirRoutine routine;
+
+  /// My part in the choir, for where the warm-up is played.
+  final ChoirPart? part;
 
   @override
   State<ChoirRoutineScreen> createState() => _ChoirRoutineScreenState();
@@ -61,7 +65,7 @@ class _ChoirRoutineScreenState extends State<ChoirRoutineScreen> {
         // The next item is the routine's, not an ear lesson.
         lessonNext: false,
       ),
-      RoutineWarmUp() => const WarmUpScreen(),
+      RoutineWarmUp() => WarmUpScreen(part: widget.part?.voice),
     };
     await Navigator.of(
       context,

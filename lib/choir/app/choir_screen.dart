@@ -8,6 +8,7 @@ import '../domain/choir.dart';
 import '../domain/submission.dart';
 import 'assignment_editor.dart';
 import 'assignment_screen.dart';
+import 'choir_refresh.dart';
 import 'choir_scope.dart';
 import 'choir_tab.dart';
 import 'choir_text.dart';
@@ -17,6 +18,7 @@ import 'league_screen.dart';
 import 'library_screen.dart';
 import 'range_board_screen.dart';
 import 'review_screen.dart';
+import 'rehearsal_warm_up_screen.dart';
 
 Future<void> shareChoirPackage(BuildContext context, Choir choir) async {
   final scope = ChoirScope.read(context);
@@ -26,7 +28,9 @@ Future<void> shareChoirPackage(BuildContext context, Choir choir) async {
 }
 
 /// One choir. The same place for both roles; a conductor sees the queue and
-/// the tools, a singer sees their work.
+/// the tools, a singer sees their work. As a tab of the choir mode it leaves
+/// out what the other tabs hold (all assignments, the calendar, members);
+/// pushed on its own it is the only way to them (KORO-REF-01 F0).
 class ChoirScreen extends StatelessWidget {
   const ChoirScreen({super.key, required this.choirId});
   final String choirId;
@@ -58,8 +62,16 @@ class ChoirScreen extends StatelessWidget {
         .eventsOf(choirId)
         .where((e) => e.isUpcoming(store.now))
         .firstOrNull;
-    final latest = mine.firstOrNull;
-    final others = mine.skip(1);
+    final asTab = ChoirTabFrame.of(context);
+    final latest = mine.where((a) => !a.isClosed).firstOrNull;
+    final others = asTab
+        ? const <Assignment>[]
+        : [
+            for (final a in mine)
+              if (!a.isClosed && a != latest) a,
+            for (final a in mine)
+              if (a.isClosed) a,
+          ];
     return ChoirPage(
       title: choir.name,
       crumb: conductor ? text.crumbConductor : text.crumbMember,
@@ -126,60 +138,58 @@ class ChoirScreen extends StatelessWidget {
             onTap: () => push(AssignmentScreen(assignmentId: latest.id)),
           ),
         const SizedBox(height: 20),
+        if (conductor)
+          ChoirRow(
+            key: const Key('choir_warm_up'),
+            icon: Ic.audioLines,
+            title: text.rehearsalWarmUp,
+            subtitle: text.rehearsalWarmUpSub,
+            onTap: () => push(const RehearsalWarmUpScreen()),
+          ),
         for (final a in others)
           ChoirRow(
             key: Key('assignment_${a.id}'),
             icon: Ic.calendarDays,
             title: a.title,
-            subtitle: a.dueAt == null
+            subtitle: a.isClosed
+                ? text.closedTag
+                : a.dueAt == null
                 ? text.noDue
                 : text.dueLabel(store.now, a.dueAt!),
             onTap: () => push(AssignmentScreen(assignmentId: a.id)),
           ),
-        ChoirRow(
-          key: const Key('choir_events'),
-          icon: Ic.calendarDays,
-          title: text.events,
-          subtitle: text.eventsCount(
-            store
-                .eventsOf(choirId)
-                .where((e) => e.isUpcoming(store.now))
-                .length,
+        if (!asTab)
+          ChoirRow(
+            key: const Key('choir_events'),
+            icon: Ic.calendarDays,
+            title: text.events,
+            subtitle: text.eventsCount(
+              store
+                  .eventsOf(choirId)
+                  .where((e) => e.isUpcoming(store.now))
+                  .length,
+            ),
+            onTap: () => push(EventsScreen(choirId: choirId)),
           ),
-          onTap: () => push(EventsScreen(choirId: choirId)),
-        ),
-        ChoirRow(
-          key: const Key('choir_range_board'),
-          icon: Ic.moveVertical,
-          title: text.rangeBoard,
-          onTap: () => push(RangeBoardScreen(choirId: choirId)),
-        ),
-        ChoirRow(
-          key: const Key('choir_league'),
-          icon: Ic.trophy,
-          title: text.league,
-          onTap: () => push(
-            LeagueScreen(choirId: choirId, evidence: _weekEvidence(context)),
-          ),
-        ),
-        ChoirRow(
-          key: const Key('choir_festivals'),
-          icon: Ic.trophy,
-          title: text.festivals,
-          onTap: () => push(const FestivalsScreen()),
-        ),
         ChoirRow(
           key: const Key('choir_library'),
           icon: Ic.library,
           title: text.library,
           onTap: () => push(LibraryScreen(choirId: choirId)),
         ),
+        ChoirRow(
+          key: const Key('choir_more'),
+          icon: Ic.layoutGrid,
+          title: text.more,
+          subtitle: text.moreSub,
+          onTap: () => push(ChoirMoreScreen(choirId: choirId)),
+        ),
         if (!conductor && latest != null) ...[
           const SizedBox(height: 11),
           for (final p in latest.pieces) _PieceCard(piece: p, text: text),
           if (!online) Text(text.deviceOnly, style: TT.small),
         ],
-        if (conductor) ...[
+        if (conductor && !asTab) ...[
           if (!online)
             Builder(
               builder: (context) => ChoirRow(
@@ -200,6 +210,7 @@ class ChoirScreen extends StatelessWidget {
               subtitle: s.part == null ? null : text.partName(s.part!),
             ),
         ],
+        ChoirSyncLine(choirId: choirId),
         const SizedBox(height: 6),
         // An online choir is left from its own page, where the server knows.
         if (!online)
@@ -221,6 +232,48 @@ class ChoirScreen extends StatelessWidget {
               await store.forgetChoir(choir);
             },
           ),
+      ],
+    );
+  }
+}
+
+/// What is not part of the choir's weekly work: range board, league and
+/// festivals, one tap further than the rest.
+class ChoirMoreScreen extends StatelessWidget {
+  const ChoirMoreScreen({super.key, required this.choirId});
+  final String choirId;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = CT.of(context);
+    final choir = ChoirScope.of(context).store.choir(choirId);
+    void push(Widget screen) => Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => screen));
+    return ChoirPage(
+      title: text.more,
+      crumb: choir?.name ?? '',
+      children: [
+        ChoirRow(
+          key: const Key('choir_range_board'),
+          icon: Ic.moveVertical,
+          title: text.rangeBoard,
+          onTap: () => push(RangeBoardScreen(choirId: choirId)),
+        ),
+        ChoirRow(
+          key: const Key('choir_league'),
+          icon: Ic.trophy,
+          title: text.league,
+          onTap: () => push(
+            LeagueScreen(choirId: choirId, evidence: _weekEvidence(context)),
+          ),
+        ),
+        ChoirRow(
+          key: const Key('choir_festivals'),
+          icon: Ic.trophy,
+          title: text.festivals,
+          onTap: () => push(const FestivalsScreen()),
+        ),
       ],
     );
   }
