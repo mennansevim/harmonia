@@ -21,12 +21,19 @@ class ChoirSync {
   static const gap = Duration(seconds: 60);
 
   final _failed = <String>{};
+
+  /// The server's change counter at the last read. Not stored: a newer app
+  /// may understand rows an older one skipped, so each start reads once.
+  final _versions = <String, int>{};
   final _running = <String, Future<void>>{};
   final _waiting = <String>{};
   var _holds = 0;
 
   /// The last read of [choirId] failed: what is shown may be out of date.
   bool failed(String choirId) => _failed.contains(choirId);
+
+  void forget(String choirId) => _versions.remove(choirId);
+  void forgetAll() => _versions.clear();
 
   /// When [choirId] was last read, in UTC.
   DateTime? lastAt(String choirId) => _store.syncedAt[choirId];
@@ -67,15 +74,33 @@ class ChoirSync {
         _store.now.difference(last).abs() < gap) {
       return Future.value();
     }
-    return _running[choirId] = _quietly(choirId).whenComplete(() {
+    return _running[choirId] = _quietly(choirId, force: force).whenComplete(() {
       // Not returned: whenComplete would wait for the removed future, which
       // is this one.
       _running.remove(choirId);
     });
   }
 
-  Future<void> _quietly(String choirId) async {
+  /// Nothing changed on the server since the last read.
+  Future<bool> _unchanged(String choirId) async {
+    final seen = _versions[choirId];
+    if (seen == null || failed(choirId)) return false;
+    final int? now;
     try {
+      now = await _store.remote!.version(choirId);
+    } on ChoirBackendException {
+      // The read that follows says what is wrong.
+      return false;
+    }
+    if (now != seen || !_store.onlineChoirIds.contains(choirId)) return false;
+    _store.syncedAt[choirId] = _store.now.toUtc();
+    _store.touch();
+    return true;
+  }
+
+  Future<void> _quietly(String choirId, {required bool force}) async {
+    try {
+      if (!force && await _unchanged(choirId)) return;
       await _read(choirId, quiet: true);
     } on ChoirBackendException {
       // Said by the "last updated" line; the old copy stays usable.
@@ -188,6 +213,16 @@ class ChoirSync {
     _store.weeks
       ..removeWhere((w) => w.choirId == id)
       ..addAll(snap.weeks);
+    _store.works
+      ..removeWhere((w) => w.choirId == id)
+      ..addAll(snap.works);
+    if (snap.version case final v?) {
+      _versions[id] = v;
+      _store.workServers.add(id);
+    } else {
+      _versions.remove(id);
+      _store.workServers.remove(id);
+    }
     // A draft survives unless the server already has a newer sent take for
     // that piece (sent from another phone); a retake draft replaces the
     // returned one it came from.

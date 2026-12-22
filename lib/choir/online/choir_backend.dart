@@ -184,6 +184,13 @@ enum BackendProblem {
   /// A 13–17 year old's parent has not confirmed yet, or no birth year was
   /// declared (CONSENT-01): no choir set-up or join request.
   consentRequired,
+
+  /// The conductor closed the assignment: it takes no more recordings.
+  assignmentClosed,
+
+  /// The server holds something newer that rules this change out (a take
+  /// was sent meanwhile, a work is in use).
+  outOfDate,
   offline,
   unknown,
 }
@@ -203,6 +210,14 @@ class ChoirBackendException implements Exception {
       _ when m.contains('conducts a choir') => BackendProblem.conductsChoir,
       _ when m.contains('parental_consent_required') =>
         BackendProblem.consentRequired,
+      _ when m.contains('assignment is closed') =>
+        BackendProblem.assignmentClosed,
+      _
+          when m.contains('has takes') ||
+              m.contains('has changed') ||
+              m.contains('in use') ||
+              m.contains('unknown work') =>
+        BackendProblem.outOfDate,
       _
           when m.contains('not allowed') ||
               m.contains('only the conductor') ||

@@ -11,22 +11,38 @@ import '../midi/midi_section.dart';
 import '../midi/part_renderer.dart';
 import '../midi/smf_reader.dart';
 
-/// Renders the passage a piece asks for, off the UI thread.
+/// Renders the passage a piece asks for, off the UI thread; with [bars]
+/// only those measures of it.
 Future<RenderedPart> renderPiece({
   required ChoirStore store,
   required AssignmentPiece piece,
   required PartMix mix,
+  (int, int)? bars,
 }) async {
   final asset = store.reference(piece.midiReferenceId!)!;
   final bytes = await File(await store.ensureMedia(asset.id)).readAsBytes();
   return _renderOff(
     bytes,
     asset.trackParts,
-    piece.fromMeasure,
-    piece.toMeasure,
+    bars?.$1 ?? piece.fromMeasure,
+    bars?.$2 ?? piece.toMeasure,
     mix,
+    bars != null,
   );
 }
+
+/// The first and last measure of the passage [piece] asks for.
+Future<(int, int)> barsOfPiece(ChoirStore store, AssignmentPiece piece) async {
+  final id = piece.midiReferenceId!;
+  final bytes = await File(await store.ensureMedia(id)).readAsBytes();
+  return _barsOff(bytes, piece.fromMeasure, piece.toMeasure);
+}
+
+Future<(int, int)> _barsOff(Uint8List bytes, int? from, int? to) =>
+    Isolate.run(() {
+      final s = MidiSection.of(readSmf(bytes), from: from, to: to);
+      return (s.fromMeasure, s.toMeasure);
+    });
 
 // Top level on purpose: a closure inside [renderPiece] would capture the
 // store and fail at the isolate boundary.
@@ -36,6 +52,7 @@ Future<RenderedPart> _renderOff(
   int? from,
   int? to,
   PartMix mix,
+  bool heldNotes,
 ) => Isolate.run(() {
   final file = readSmf(bytes);
   return renderPart(
@@ -43,6 +60,7 @@ Future<RenderedPart> _renderOff(
     section: MidiSection.of(file, from: from, to: to),
     trackParts: map,
     mix: mix,
+    heldNotes: heldNotes,
   );
 });
 

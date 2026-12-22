@@ -14,6 +14,7 @@ import 'choir_refresh.dart';
 import 'choir_scope.dart';
 import 'choir_text.dart';
 import 'piece_audio.dart';
+import 'works_text.dart';
 
 const _bars = ChoirWave.barCount;
 
@@ -26,6 +27,7 @@ class PracticeScreen extends StatefulWidget {
     required this.part,
     this.assignmentId,
     this.crumb = '',
+    this.subtitle,
     this.onReady,
   });
   final AssignmentPiece piece;
@@ -35,6 +37,9 @@ class PracticeScreen extends StatefulWidget {
   /// ladder step is remembered and "ready" can be marked.
   final String? assignmentId;
   final String crumb;
+
+  /// Instead of the piece's scoring, wording and measures.
+  final String? subtitle;
 
   /// Moves on to recording; null once the piece is sent.
   final VoidCallback? onReady;
@@ -53,6 +58,18 @@ class _PracticeScreenState extends State<PracticeScreen>
   var _loop = false;
   var _countIn = true;
 
+  /// The first and last measure of the passage, once the file was read.
+  (int, int)? _measures;
+
+  /// Where the hard spot starts; null while the whole passage plays.
+  int? _spotStart;
+  var _spotLength = 2;
+
+  (int, int)? get _spot => switch (_spotStart) {
+    null => null,
+    final start => (start, start + _spotLength - 1),
+  };
+
   var _busy = false;
   var _playing = false;
   var _stale = true;
@@ -69,6 +86,7 @@ class _PracticeScreenState extends State<PracticeScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _player = ChoirScope.read(context).newPlayer();
+    _readBars();
     _subs
       ..add(
         _player.positions.listen((p) {
@@ -81,6 +99,35 @@ class _PracticeScreenState extends State<PracticeScreen>
         }),
       );
   }
+
+  /// Quietly: without the measures only the hard spot is not offered. Tried
+  /// again once the passage was rendered.
+  Future<void> _readBars() async {
+    if (_measures != null || widget.piece.midiReferenceId == null) return;
+    try {
+      final bars = await barsOfPiece(
+        ChoirScope.read(context).store,
+        widget.piece,
+      );
+      if (mounted) setState(() => _measures = bars);
+    } catch (_) {}
+  }
+
+  void _setSpot({bool? on, int? start, int? length}) => _changed(() {
+    final (first, last) = _measures!;
+    if (on == false) {
+      _spotStart = null;
+      _loop = false;
+      return;
+    }
+    if (on ?? false) _loop = true;
+    final room = last - first + 1;
+    _spotLength = (length ?? _spotLength).clamp(2, room < 4 ? room : 4);
+    _spotStart = (start ?? _spotStart ?? first).clamp(
+      first,
+      last - _spotLength + 1,
+    );
+  });
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -100,9 +147,12 @@ class _PracticeScreenState extends State<PracticeScreen>
 
   void _changed(VoidCallback change) {
     if (_playing) _player.pause();
+    // A mix still being made is for the old settings: let it go.
+    _generation++;
     setState(() {
       change();
       _stale = true;
+      _busy = false;
     });
   }
 
@@ -127,6 +177,7 @@ class _PracticeScreenState extends State<PracticeScreen>
       final part = await renderPiece(
         store: scope.store,
         piece: widget.piece,
+        bars: _spot,
         mix: PartMix(
           ownPart: _own,
           ownGain: _ownGain,
@@ -153,13 +204,17 @@ class _PracticeScreenState extends State<PracticeScreen>
         _busy = false;
       });
       // Practising a ladder step of my own part leaves a trace on this
-      // device; a hand-made mix or another part does not.
+      // device; a hand-made mix, another part or a few bars of it do not.
       final step = _step;
       final assignmentId = widget.assignmentId;
-      if (step != null && assignmentId != null && _own == widget.part) {
+      if (step != null &&
+          assignmentId != null &&
+          _own == widget.part &&
+          _spot == null) {
         await scope.store.reachStep(assignmentId, widget.piece.id, step);
       }
       await _player.play();
+      await _readBars();
     } on RenderTooLong {
       if (mounted) {
         setState(() {
@@ -201,8 +256,9 @@ class _PracticeScreenState extends State<PracticeScreen>
       title: piece.title,
       crumb: widget.crumb,
       subtitle:
+          widget.subtitle ??
           '${piece.voicing} · ${text.modeName(piece.mode)} · '
-          '${text.sectionText(piece)}',
+              '${text.sectionText(piece)}',
       bottom: widget.onReady == null
           ? null
           : BigButton(
@@ -280,6 +336,22 @@ class _PracticeScreenState extends State<PracticeScreen>
             ],
           ),
         ),
+        if (_measures case (
+          final first,
+          final last,
+        ) when last - first >= 1) ...[
+          const SizedBox(height: 12),
+          _HardSpot(
+            first: first,
+            last: last,
+            spot: _spot,
+            length: _spotLength,
+            countIn: _countIn,
+            onSwitch: (on) => _setSpot(on: on),
+            onStart: (bar) => _setSpot(start: bar),
+            onLength: (n) => _setSpot(length: n),
+          ),
+        ],
         const SizedBox(height: 12),
         HeroCard(
           child: Column(
@@ -292,14 +364,19 @@ class _PracticeScreenState extends State<PracticeScreen>
               const SizedBox(height: 10),
               Row(
                 children: [
-                  SizedBox(
-                    width: 52,
-                    child: Text(
-                      clockText(_position),
-                      style: TextStyle(color: TC.onHero, fontSize: 12),
+                  // Shrinks where a narrow phone leaves less than the clock.
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          clockText(_position),
+                          style: TextStyle(color: TC.onHero, fontSize: 12),
+                        ),
+                      ),
                     ),
                   ),
-                  const Spacer(),
                   IconButton(
                     key: const Key('practice_restart'),
                     tooltip: text.replayStart,
@@ -327,7 +404,6 @@ class _PracticeScreenState extends State<PracticeScreen>
                     icon: const Icon(Ic.repeat),
                   ),
                   const Spacer(),
-                  const SizedBox(width: 52),
                 ],
               ),
             ],
@@ -420,6 +496,116 @@ class _Steps extends StatelessWidget {
                   child: Text(text.nextStep),
                 ),
               ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Two to four bars on repeat: where the singer slips, not the passage.
+class _HardSpot extends StatelessWidget {
+  const _HardSpot({
+    required this.first,
+    required this.last,
+    required this.spot,
+    required this.length,
+    required this.countIn,
+    required this.onSwitch,
+    required this.onStart,
+    required this.onLength,
+  });
+  final int first;
+  final int last;
+  final (int, int)? spot;
+  final int length;
+  final bool countIn;
+  final ValueChanged<bool> onSwitch;
+  final ValueChanged<int> onStart;
+  final ValueChanged<int> onLength;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = CT.of(context);
+    final s = spot;
+    final latest = last - length + 1;
+    return AppCard(
+      key: const Key('practice_spot'),
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(text.hardSpot, style: TT.title)),
+              Switch(
+                key: const Key('practice_spot_switch'),
+                value: s != null,
+                onChanged: onSwitch,
+              ),
+            ],
+          ),
+          if (s == null)
+            Text(text.hardSpotBody, style: TT.small)
+          else ...[
+            Text(
+              text.hardSpotRange(s.$1, s.$2),
+              key: const Key('practice_spot_range'),
+              style: TT.h3,
+            ),
+            if (latest > first)
+              Row(
+                children: [
+                  IconButton(
+                    key: const Key('practice_spot_earlier'),
+                    tooltip: text.earlier,
+                    onPressed: s.$1 > first ? () => onStart(s.$1 - 1) : null,
+                    icon: const Icon(Ic.minus),
+                  ),
+                  Expanded(
+                    child: Slider(
+                      key: const Key('practice_spot_start'),
+                      min: first.toDouble(),
+                      max: latest.toDouble(),
+                      divisions: latest - first,
+                      value: s.$1.toDouble(),
+                      semanticFormatterCallback: (v) =>
+                          '${text.startBar} ${v.round()}',
+                      onChanged: (v) {
+                        if (v.round() != s.$1) onStart(v.round());
+                      },
+                    ),
+                  ),
+                  IconButton(
+                    key: const Key('practice_spot_later'),
+                    tooltip: text.later,
+                    onPressed: s.$1 < latest ? () => onStart(s.$1 + 1) : null,
+                    icon: const Icon(Ic.plus),
+                  ),
+                ],
+              ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 7,
+              runSpacing: 7,
+              children: [
+                for (var n = 2; n <= 4 && n <= last - first + 1; n++)
+                  OptionChip(
+                    key: Key('practice_spot_$n'),
+                    label: text.barsLong(n),
+                    selected: length == n,
+                    onTap: () => onLength(n),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              [
+                if (countIn) text.hardSpotCountIn,
+                text.hardSpotNoStep,
+              ].join(' '),
+              style: TT.small,
+            ),
           ],
         ],
       ),

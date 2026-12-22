@@ -9,6 +9,7 @@ import '../domain/choir.dart';
 import '../domain/event.dart';
 import '../domain/resource.dart';
 import '../domain/submission.dart';
+import '../domain/work.dart';
 import 'choir_store.dart';
 
 /// `.resonia` files: how a choir works with no server. The conductor shares
@@ -125,7 +126,11 @@ class ChoirBundles {
     final assignments = store.assignments.where((a) => a.choirId == choir.id);
     final resources = store.resources.where((r) => r.choirId == choir.id);
     final events = store.events.where((e) => e.choirId == choir.id);
-    final used = {for (final a in assignments) ...a.referenceIds};
+    final works = store.workRepo.of(choir.id);
+    final used = {
+      for (final a in assignments) ...a.referenceIds,
+      for (final w in works) ...w.midiIds,
+    };
     final shared = refs.where((r) => used.contains(r.id) && r.shareable);
     return _write(
       BundleType.choir,
@@ -136,6 +141,7 @@ class ChoirBundles {
         'assignments': [for (final a in assignments) a.toJson()],
         'resources': [for (final r in resources) r.toJson()],
         'events': [for (final e in events) e.toJson()],
+        'works': [for (final w in works) w.toJson()],
       },
       [
         ...shared.map((r) => r.id),
@@ -331,11 +337,16 @@ class ChoirBundles {
     final events = manifest['events'] == null
         ? const <ChoirEvent>[]
         : _rows(manifest, 'events', ChoirEvent.fromJson);
+    // Nor do those from before works; what is here then stays.
+    final works = manifest['works'] == null
+        ? null
+        : _rows(manifest, 'works', Work.fromJson);
     final sameChoir =
         references.every((r) => r.choirId == choir.id) &&
         assignments.every((a) => a.choirId == choir.id) &&
         resources.every((r) => r.choirId == choir.id) &&
-        events.every((e) => e.choirId == choir.id);
+        events.every((e) => e.choirId == choir.id) &&
+        (works ?? const <Work>[]).every((w) => w.choirId == choir.id);
     final refIds = references.map((r) => r.id).toSet();
     final complete = assignments.every(
       (a) => a.referenceIds.every(refIds.contains),
@@ -363,6 +374,11 @@ class ChoirBundles {
       store.events
         ..removeWhere((e) => e.choirId == choir.id)
         ..addAll(events);
+    }
+    if (works != null) {
+      store.works
+        ..removeWhere((w) => w.choirId == choir.id)
+        ..addAll(works);
     }
     await store.save();
   }

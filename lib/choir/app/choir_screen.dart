@@ -19,6 +19,8 @@ import 'library_screen.dart';
 import 'range_board_screen.dart';
 import 'review_screen.dart';
 import 'rehearsal_warm_up_screen.dart';
+import 'works_screen.dart';
+import 'works_text.dart';
 
 Future<void> shareChoirPackage(BuildContext context, Choir choir) async {
   final scope = ChoirScope.read(context);
@@ -170,6 +172,20 @@ class ChoirScreen extends StatelessWidget {
                   .length,
             ),
             onTap: () => push(EventsScreen(choirId: choirId)),
+          ),
+        if (store.workRepo.supported(choirId) &&
+            (conductor || store.workRepo.of(choirId).isNotEmpty))
+          ChoirRow(
+            key: const Key('choir_works'),
+            icon: Ic.music2,
+            title: text.works,
+            subtitle: switch (conductor
+                ? store.workRepo.suggestions(choirId).length
+                : 0) {
+              0 => text.worksCount(store.workRepo.of(choirId).length),
+              final found => text.worksFound(found),
+            },
+            onTap: () => push(WorksScreen(choirId: choirId)),
           ),
         ChoirRow(
           key: const Key('choir_library'),

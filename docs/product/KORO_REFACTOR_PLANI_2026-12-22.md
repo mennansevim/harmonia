@@ -1,6 +1,6 @@
 # Koro modülü refactor planı
 
-**Tarih:** 2026-12-22 · **Kod:** KORO-REF-01 · **Durum:** F0 ve F1 kodlandı (kullanıcı onayı 2026-12-22; F1 için karar 7 onaylandı). İkisinin de gerçek cihaz denemesi, F1'in prova odası ve eğitimci kapısı açık. F2–F5 öneri, onaylanmadı.
+**Tarih:** 2026-12-22 · **Kod:** KORO-REF-01 · **Durum:** F0, F1 ve F2 kodlandı (kullanıcı onayı 2026-12-22). F2'nin sunucu değişikliği yerel Postgres 17'de sınandı, **canlıya alınmadı**. Üçünün de gerçek cihaz denemesi, F1'in prova odası ve eğitimci kapısı açık. F3–F5 öneri, onaylanmadı.
 
 **Not:** §1–§5 ve kod satırı bağlantıları F0 ve F1 öncesini anlatır.
 
@@ -346,6 +346,16 @@ Her faz tek başına yayımlanabilir.
 
 **Kabul:** aynı eser ikinci ödevde dosya yüklemeden kullanılır, çalışma basamağı korunur. Eski uygulama sürümü yeni verilerle hatasız eşitler (test). pgTAP yetki testleri geçer.
 
+**Durum (2026-12-22):** uygulama tarafı kodlandı ve testle doğrulandı. Migration'lar yerel Postgres 17'de (PGlite, Supabase rolleri ve şemaları taklit) boş ve dolu veritabanına uygulandı; `choir_works_test.sql` 42/42, izolasyon ve medya testleri değişmeden geçti. Gerçek Supabase'de çalıştırılmadı. Sunucu canlıya alınana kadar çevrimiçi koroda Eserler görünmez, zor yer döngüsü görünür. Plandan farklar:
+
+- Eser bağı ödevde değil, ödevin parçasında (`workId`); bir ödevde birkaç eser olabilir.
+- `season`, `plan` ve `announcement` türleri açılır ama sunucu bunları kendi fazlarına kadar kabul etmez.
+- Çalışma basamağı eserin **ölçülerine** bağlanır. Yalnız bölüm notu olan parçada eskisi gibi ödeve bağlı kalır. "Hazırım" işareti her ödevde ayrıdır.
+- Eserin Drive klasörü oluşturulurken sabitlenir; ad sonra değişse de klasör aynı kalır.
+- Öneriler yalnız ad benzerliğine bakar, hiçbirini kendiliğinden birleştirmez. Türkçe i/ı/İ farkı ayrı eser sayılmaz.
+- Zor yer döngüsü bölümün basamağını ilerletmez. Döngü uzun bir notanın ortasında başlıyorsa o nota da duyulur.
+- Migration'dan sonra sunucu, kapatılmış ödeve ve sonradan çıkarılmış parçaya kayıt kabul etmez.
+
 ### F0–F2 için dosyalar, testler ve izinler
 
 | Faz | Ana dosyalar | Testler | Ayrı izin |
@@ -411,7 +421,7 @@ Her fazda ayrıca `dart tool/quality_check.dart` çalışır.
 | 6 | Bölünmüş partiler (Soprano 1/2) | Şimdilik yok; pilot korosu isterse isteğe bağlı alan |
 | 7 | F1'in ortak ısınmayla ilişkisi | Kalıp modeli ve çalıcı ortak; koro yalnız yeni kalıpları, ton değiştirmeyi ve kesintisiz akışı ekler |
 
-Karar 7 onaylandı (2026-12-22). F0 ve F1 kodlandı. F2, karar 2'yi bekler.
+Karar 7 onaylandı (2026-12-22). F0, F1 ve F2 kodlandı. Karar 2'de öneri uygulandı: migration yazıldı ve yerelde test edildi, canlıya alma ayrıca sorulacak.
 
 ## 12. Kapsam dışı
 

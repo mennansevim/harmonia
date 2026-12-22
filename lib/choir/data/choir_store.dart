@@ -18,8 +18,10 @@ import '../domain/range_result.dart';
 import '../domain/part_ladder.dart';
 import '../domain/resource.dart';
 import '../domain/submission.dart';
+import '../domain/work.dart';
 import 'choir_remote.dart';
 import 'choir_sync.dart';
+import 'work_repo.dart';
 
 abstract interface class ChoirPersistence {
   Future<Map<String, Object?>?> read();
@@ -95,6 +97,13 @@ class ChoirStore extends ChangeNotifier {
   final resources = <ChoirResource>[];
   final events = <ChoirEvent>[];
 
+  /// The repertoire; read and changed through [workRepo].
+  final works = <Work>[];
+  late final workRepo = WorkRepo(this);
+
+  /// Online choirs whose server keeps works (KORO-REF-01 F2).
+  final workServers = <String>{};
+
   /// My answers; in an online choir the conductor also holds everyone's.
   final rsvps = <EventRsvp>[];
   final readyMarks = <ReadyMark>[];
@@ -110,8 +119,8 @@ class ChoirStore extends ChangeNotifier {
   final watchedFestivals = <String, ({String name, DateTime applyBy})>{};
   final weeks = <PracticeWeek>[];
 
-  /// The furthest [PartStep] I reached per piece (`assignment/piece` →
-  /// step index). Stays on this device: a practice trace, not a result.
+  /// The furthest [PartStep] I reached per piece (`assignment/piece`, and
+  /// [passageKey] for a piece of a work → step index). Stays on this device: a practice trace, not a result.
   final ladder = <String, int>{};
 
   /// The choir server, once the person signed in (ADR-041).
@@ -197,6 +206,10 @@ class ChoirStore extends ChangeNotifier {
       leagues[l.choirId] = l;
     }
     weeks.addAll(late('weeks').map(PracticeWeek.fromJson));
+    works.addAll(late('works').map(Work.fromJson));
+    workServers.addAll(
+      ((doc['workServers'] as List<Object?>?) ?? const []).cast<String>(),
+    );
     for (final f in late('watchedFestivals')) {
       final id = f['id'], name = f['name'], by = f['applyBy'];
       if (id is String && name is String && by is String) {
@@ -247,6 +260,8 @@ class ChoirStore extends ChangeNotifier {
     'ranges': [for (final r in ranges) r.toJson()],
     'leagues': [for (final l in leagues.values) l.toJson()],
     'weeks': [for (final w in weeks) w.toJson()],
+    'works': [for (final w in works) w.toJson()],
+    'workServers': workServers.toList(),
     'watchedFestivals': [
       for (final e in watchedFestivals.entries)
         {
@@ -487,10 +502,29 @@ class ChoirStore extends ChangeNotifier {
   static String _ladderKey(String assignmentId, String pieceId) =>
       '$assignmentId/$pieceId';
 
-  /// The furthest step I practised of this piece, or null.
+  AssignmentPiece? _piece(String assignmentId, String pieceId) => assignments
+      .where((a) => a.id == assignmentId)
+      .firstOrNull
+      ?.piece(pieceId);
+
+  /// The furthest step I practised of this piece, or null. For a passage of
+  /// a work it counts wherever that passage was given, also before the
+  /// conductor made the work.
   PartStep? ladderStep(String assignmentId, String pieceId) {
-    final i = ladder[_ladderKey(assignmentId, pieceId)];
-    return i == null ? null : PartStep.values[i];
+    var best = ladder[_ladderKey(assignmentId, pieceId)] ?? -1;
+    final piece = _piece(assignmentId, pieceId);
+    final passage = piece == null ? null : passageKey(piece);
+    if (passage != null) {
+      best = max(best, ladder[passage] ?? -1);
+      for (final a in assignments) {
+        for (final p in a.pieces) {
+          if (passageKey(p) == passage) {
+            best = max(best, ladder[_ladderKey(a.id, p.id)] ?? -1);
+          }
+        }
+      }
+    }
+    return best < 0 ? null : PartStep.values[best];
   }
 
   /// Remembers that I practised [step]; never moves backwards.
@@ -499,10 +533,17 @@ class ChoirStore extends ChangeNotifier {
     String pieceId,
     PartStep step,
   ) async {
-    final key = _ladderKey(assignmentId, pieceId);
-    if ((ladder[key] ?? -1) >= step.index) return;
-    ladder[key] = step.index;
-    await save();
+    final piece = _piece(assignmentId, pieceId);
+    var moved = false;
+    for (final key in [
+      _ladderKey(assignmentId, pieceId),
+      if (piece != null) ?passageKey(piece),
+    ]) {
+      if ((ladder[key] ?? -1) >= step.index) continue;
+      ladder[key] = step.index;
+      moved = true;
+    }
+    if (moved) await save();
   }
 
   bool isReady(String assignmentId, String pieceId) {
@@ -965,10 +1006,11 @@ class ChoirStore extends ChangeNotifier {
       for (final r in references) r.id: r,
     });
     if (problems.isNotEmpty) throw ArgumentError(problems.join('; '));
-    await _putAssignment(assignment);
+    await replaceAssignment(assignment);
   }
 
-  Future<void> _putAssignment(Assignment assignment) async {
+  /// Stores [assignment] as it is, without checking its files or takes.
+  Future<void> replaceAssignment(Assignment assignment) async {
     if (isOnline(assignment.choirId)) {
       await remote!.putAssignment(assignment);
     }
@@ -978,7 +1020,7 @@ class ChoirStore extends ChangeNotifier {
     await save();
   }
 
-  void _needConductor(String choirId) {
+  void needConductor(String choirId) {
     final choir = this.choir(choirId);
     if (choir == null || !isConductor(choir)) {
       throw StateError('Only the conductor edits assignments');
@@ -988,7 +1030,7 @@ class ChoirStore extends ChangeNotifier {
   /// The assignment as it stands now: an online choir is read first, so a
   /// take sent a moment ago counts.
   Future<Assignment> _freshAssignment(Assignment a) async {
-    _needConductor(a.choirId);
+    needConductor(a.choirId);
     if (isOnline(a.choirId)) await syncOnline(a.choirId);
     return assignments.where((x) => x.id == a.id).firstOrNull ??
         (throw const AssignmentEditRefused([AssignmentEditProblem.gone]));
@@ -1012,7 +1054,7 @@ class ChoirStore extends ChangeNotifier {
     final now = await _freshAssignment(a);
     // Nothing new goes out, so its files are not checked again: one whose
     // MIDI is gone can still be closed.
-    await _putAssignment(now.withClosedAt(closed ? this.now.toUtc() : null));
+    await replaceAssignment(now.withClosedAt(closed ? this.now.toUtc() : null));
   }
 
   /// Only an online assignment nobody sent a take for can go: a package
@@ -1046,7 +1088,8 @@ class ChoirStore extends ChangeNotifier {
         if (p.midiReferenceId == ref.id) p.title,
   };
 
-  Future<void> addResource(ChoirResource resource) async {
+  /// A score with a [folder] goes beside its work's MIDI in Drive.
+  Future<void> addResource(ChoirResource resource, {String? folder}) async {
     var item = resource;
     final choir = this.choir(resource.choirId);
     // The conductor's library goes to the choir; a singer's stays personal.
@@ -1065,6 +1108,7 @@ class ChoirStore extends ChangeNotifier {
             RemoteMediaKind.repertoire,
             item.fileId!,
             label: item.title,
+            work: item.kind == ResourceKind.score ? folder : null,
             shelf: switch (item.kind) {
               ResourceKind.score => 'score',
               ResourceKind.rehearsalRecording => 'rehearsal',
@@ -1287,12 +1331,11 @@ class ChoirStore extends ChangeNotifier {
     return next;
   }
 
-  /// The work a take belongs to, for its Drive folder.
-  String? _workOf(Submission s) => assignments
-      .where((a) => a.id == s.assignmentId)
-      .firstOrNull
-      ?.piece(s.pieceId)
-      ?.title;
+  /// The folder of the work a take belongs to.
+  String? _workOf(Submission s) {
+    final piece = _piece(s.assignmentId, s.pieceId);
+    return piece == null ? null : workRepo.folderOf(piece);
+  }
 
   /// A voice note goes beside the take it answers, named for its singer.
   Future<String> _uploadVoice(Submission s, String localId) => _uploadLocal(
@@ -1347,6 +1390,8 @@ class ChoirStore extends ChangeNotifier {
     final gone = {
       for (final a in assignments)
         if (a.choirId == choir.id) a.id,
+      for (final w in works)
+        if (w.choirId == choir.id) workKeyPrefix(w.id).split('/').first,
     };
     onlineChoirIds.remove(choir.id);
     syncedAt.remove(choir.id);
@@ -1363,6 +1408,9 @@ class ChoirStore extends ChangeNotifier {
     ranges.removeWhere((r) => r.choirId == choir.id);
     leagues.remove(choir.id);
     weeks.removeWhere((w) => w.choirId == choir.id);
+    works.removeWhere((w) => w.choirId == choir.id);
+    workServers.remove(choir.id);
+    sync.forget(choir.id);
     await Future.wait(ids.map(deleteMedia));
     await save();
   }
@@ -1381,6 +1429,9 @@ class ChoirStore extends ChangeNotifier {
     ranges.clear();
     leagues.clear();
     weeks.clear();
+    works.clear();
+    workServers.clear();
+    sync.forgetAll();
     watchedFestivals.clear();
     ladder.clear();
     onlineChoirIds.clear();

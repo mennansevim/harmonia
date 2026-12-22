@@ -62,6 +62,10 @@ RenderedPart renderPart({
   required MidiSection section,
   required Map<int, ChoirPart> trackParts,
   required PartMix mix,
+
+  /// Also sounds what is still held when the section starts. A short loop
+  /// may begin in the middle of a long note, and would be silent there.
+  bool heldNotes = false,
   int sampleRateHz = choirSampleRateHz,
 }) {
   final startSeconds = file.secondsAt(section.startTick);
@@ -85,11 +89,15 @@ RenderedPart renderPart({
     if (gain <= 0) continue;
     final table = own ? _leadTable : _softTable;
     for (final note in track.notes) {
-      if (note.startTick < section.startTick ||
+      final held =
+          heldNotes &&
+          note.startTick < section.startTick &&
+          note.endTick > section.startTick;
+      if (!held && note.startTick < section.startTick ||
           note.startTick >= section.endTick) {
         continue;
       }
-      final begin = countIn + at(note.startTick);
+      final begin = countIn + at(held ? section.startTick : note.startTick);
       final clippedEnd = note.endTick < section.endTick
           ? note.endTick
           : section.endTick;

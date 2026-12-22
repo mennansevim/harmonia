@@ -6,8 +6,15 @@ import '../online/choir_backend.dart';
 import '../../trainer/ui/kit.dart';
 import '../audio/take_engine.dart';
 import '../domain/resource.dart';
+import '../domain/work.dart';
 import 'choir_scope.dart';
 import 'choir_text.dart';
+
+IconData _icon(ResourceKind k) => switch (k) {
+  ResourceKind.score => Ic.fileMusic,
+  ResourceKind.rehearsalRecording => Ic.headphones,
+  ResourceKind.note => Ic.notebookPen,
+};
 
 /// Scores, rehearsal recordings for those who missed it, and notes. What the
 /// conductor adds goes out with the choir package; what a singer adds stays
@@ -28,12 +35,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
     _search.dispose();
     super.dispose();
   }
-
-  IconData _icon(ResourceKind k) => switch (k) {
-    ResourceKind.score => Ic.fileMusic,
-    ResourceKind.rehearsalRecording => Ic.headphones,
-    ResourceKind.note => Ic.notebookPen,
-  };
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +66,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
         icon: Ic.plus,
         onPressed: () => showTrainerSheet<void>(
           context,
-          (_) => _AddSheet(choirId: widget.choirId),
+          (_) => AddResourceSheet(choirId: widget.choirId),
         ),
       ),
       children: [
@@ -139,21 +140,21 @@ class _LibraryScreenState extends State<LibraryScreen> {
             ),
           )
         else
-          for (final item in items) _Item(item: item, icon: _icon(item.kind)),
+          for (final item in items) ResourceItem(item: item),
       ],
     );
   }
 }
 
-class _Item extends StatefulWidget {
-  const _Item({required this.item, required this.icon});
+/// One library item: a note is read, a recording plays, a score opens.
+class ResourceItem extends StatefulWidget {
+  const ResourceItem({super.key, required this.item});
   final ChoirResource item;
-  final IconData icon;
   @override
-  State<_Item> createState() => _ItemState();
+  State<ResourceItem> createState() => _ResourceItemState();
 }
 
-class _ItemState extends State<_Item> {
+class _ResourceItemState extends State<ResourceItem> {
   ChoirPlayer? _player;
   StreamSubscription<bool>? _sub;
   var _playing = false;
@@ -217,7 +218,7 @@ class _ItemState extends State<_Item> {
     final day = item.rehearsalOn?.toLocal();
     return ChoirRow(
       key: Key('resource_${item.id}'),
-      icon: _playing ? Ic.pause : widget.icon,
+      icon: _playing ? Ic.pause : _icon(item.kind),
       title: item.title,
       subtitle: day == null ? null : materials.formatMediumDate(day),
       onTap: _open,
@@ -225,14 +226,16 @@ class _ItemState extends State<_Item> {
   }
 }
 
-class _AddSheet extends StatefulWidget {
-  const _AddSheet({required this.choirId});
+/// Adds to the library; with [work] the item belongs to that work too.
+class AddResourceSheet extends StatefulWidget {
+  const AddResourceSheet({super.key, required this.choirId, this.work});
   final String choirId;
+  final Work? work;
   @override
-  State<_AddSheet> createState() => _AddSheetState();
+  State<AddResourceSheet> createState() => _AddResourceSheetState();
 }
 
-class _AddSheetState extends State<_AddSheet> {
+class _AddResourceSheetState extends State<AddResourceSheet> {
   final _title = TextEditingController();
   final _note = TextEditingController();
   var _kind = ResourceKind.rehearsalRecording;
@@ -282,10 +285,12 @@ class _AddSheetState extends State<_AddSheet> {
     final messenger = ScaffoldMessenger.of(context);
     final choir = store.choir(widget.choirId)!;
     final file = _kind == ResourceKind.note ? null : _file;
+    final id = store.newHex();
     try {
       await store.addResource(
+        folder: widget.work?.folder,
         ChoirResource(
-          id: store.newHex(),
+          id: id,
           choirId: choir.id,
           kind: _kind,
           title: _title.text.trim(),
@@ -299,6 +304,12 @@ class _AddSheetState extends State<_AddSheet> {
           rehearsalOn: _day?.toUtc(),
         ),
       );
+      if (widget.work case final work?) {
+        await store.workRepo.update(
+          work,
+          (now) => now.revised(resourceIds: [...now.resourceIds, id]),
+        );
+      }
     } on ChoirBackendException catch (e) {
       messenger.showSnackBar(
         SnackBar(content: Text(text.backendProblem(e.problem))),

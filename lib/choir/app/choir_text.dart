@@ -919,6 +919,14 @@ class CT {
       'Şefi olduğun koro duruyor. Önce koroyu sil, sonra hesabını silebilirsin.',
       'You still conduct a choir. Delete the choir first, then your account.',
     ),
+    BackendProblem.assignmentClosed => _(
+      'Şef bu ödevi kapatmış. Kaydın telefonunda duruyor.',
+      'The conductor closed this assignment. Your take stays on this phone.',
+    ),
+    BackendProblem.outOfDate => _(
+      'Bu sırada başka bir değişiklik oldu. Yenileyip tekrar dene.',
+      'Something changed meanwhile. Refresh and try again.',
+    ),
     BackendProblem.driveMissing => _(
       'Şef koronun Google Drive hesabını henüz bağlamadı.',
       'Your conductor has not connected the choir\'s Google Drive yet.',

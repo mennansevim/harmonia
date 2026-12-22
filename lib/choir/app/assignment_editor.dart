@@ -12,8 +12,11 @@ import '../midi/midi_section.dart';
 import '../midi/smf_reader.dart';
 import '../data/choir_store.dart';
 import '../domain/submission.dart' show Submission;
+import '../domain/work.dart';
 import 'choir_scope.dart';
 import 'choir_text.dart';
+import 'works_screen.dart';
+import 'works_text.dart';
 
 /// Runs a change to a published assignment; says why when it is refused.
 /// True when it was made.
@@ -312,6 +315,9 @@ class _PieceEditorState extends State<PieceEditor> {
 
   /// A file the choir already has; its parts and rights come with it.
   ReferenceAsset? _reused;
+
+  /// The work this is a passage of.
+  late Work? _work = ChoirScope.read(context).store.workRepo.work(_old?.workId);
   MidiFile? _midi;
   Map<int, ChoirPart> _map = {};
   RightsDeclaration? _rights;
@@ -375,7 +381,13 @@ class _PieceEditorState extends State<PieceEditor> {
         ],
       ),
     );
-    if (ref == null || !mounted) return;
+    if (ref != null && mounted) await _useReference(ref);
+  }
+
+  /// Takes a file the choir already has.
+  Future<void> _useReference(ReferenceAsset ref) async {
+    final store = ChoirScope.read(context).store;
+    final text = CT.of(context);
     setState(() {
       _busy = true;
       _reused = ref;
@@ -402,6 +414,30 @@ class _PieceEditorState extends State<PieceEditor> {
             ref.fileName.replaceAll(RegExp(r'\.[^.]*$'), '');
       }
     });
+  }
+
+  Future<void> _pickWork() async {
+    final store = ChoirScope.read(context).store;
+    final work = await pickWork(context, widget.choir);
+    if (work == null || !mounted) return;
+    final before = _work;
+    setState(() {
+      _work = work;
+      _title.text = work.title;
+      _voicing = work.voicing;
+      // The other work's file does not belong to this one.
+      if (_reused?.id case final id?
+          when (before?.midiIds.contains(id) ?? false) &&
+              !work.midiIds.contains(id)) {
+        _reused = null;
+        _midi = null;
+      }
+    });
+    // Its newest file comes along, unless the conductor chose one.
+    final midi = store.workRepo.midiOf(work);
+    if (_picked == null && _reused == null && midi.isNotEmpty) {
+      await _useReference(midi.first);
+    }
   }
 
   @override
@@ -456,6 +492,7 @@ class _PieceEditorState extends State<PieceEditor> {
           withAccompaniment: old.withAccompaniment,
           midiReferenceId: old.midiReferenceId,
           voicing: _voicing,
+          workId: old.workId,
         ),
       );
       return;
@@ -485,7 +522,8 @@ class _PieceEditorState extends State<PieceEditor> {
     setState(() => _busy = true);
     final nav = Navigator.of(context);
     final picked = _picked;
-    final ReferenceAsset? ref;
+    final work = _work;
+    ReferenceAsset? ref;
     try {
       ref = picked == null
           ? _reused
@@ -495,8 +533,17 @@ class _PieceEditorState extends State<PieceEditor> {
               fileName: picked.name,
               rights: _rights!,
               trackParts: _map,
-              work: _title.text.trim(),
+              work: work?.folder ?? _title.text.trim(),
             );
+      if (picked != null) {
+        // Uploaded: a second try after a refusal below must not repeat it.
+        _picked = null;
+        _reused = ref;
+      }
+      final linked = store.workRepo.work(work?.id);
+      if (ref != null && linked != null && !linked.midiIds.contains(ref.id)) {
+        await store.workRepo.addMidi(linked, ref.id);
+      }
     } on ChoirBackendException catch (e) {
       if (mounted) {
         setState(() => _busy = false);
@@ -514,6 +561,7 @@ class _PieceEditorState extends State<PieceEditor> {
       withAccompaniment: _accompanied && ref != null,
       midiReferenceId: ref?.id,
       voicing: _voicing,
+      workId: work?.id,
     );
     // Other measures or another file make it another piece: "ready" marks,
     // practice steps and unsent takes of the old one must not count for it.
@@ -545,7 +593,29 @@ class _PieceEditorState extends State<PieceEditor> {
       children: [
         if (locked)
           Text(text.pieceLocked, key: const Key('piece_locked'), style: TT.body)
-        else
+        else ...[
+          if (ChoirScope.of(context).store.workRepo.supported(widget.choir.id))
+            ChoirRow(
+              key: const Key('piece_pick_work'),
+              icon: Ic.music2,
+              title: _work?.title ?? text.chooseWork,
+              subtitle: switch (_work) {
+                null => text.chooseWorkSub,
+                final w => [
+                  if (w.composer.isNotEmpty) w.composer,
+                  w.voicing,
+                ].join(' · '),
+              },
+              onTap: _busy ? null : _pickWork,
+              trailing: _work == null
+                  ? null
+                  : IconButton(
+                      key: const Key('piece_clear_work'),
+                      tooltip: text.clearWork,
+                      icon: Icon(Ic.x, color: TC.muted),
+                      onPressed: () => setState(() => _work = null),
+                    ),
+            ),
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
@@ -603,6 +673,7 @@ class _PieceEditorState extends State<PieceEditor> {
               ],
             ),
           ),
+        ],
         Caption(text.caps(text.pieceTitle)),
         TextField(
           key: const Key('piece_title'),
@@ -615,7 +686,7 @@ class _PieceEditorState extends State<PieceEditor> {
           spacing: 7,
           runSpacing: 7,
           children: [
-            for (final v in const ['SATB', 'SSAA', 'TTBB'])
+            for (final v in {...workVoicings, _voicing})
               OptionChip(
                 key: Key('voicing_$v'),
                 label: v,

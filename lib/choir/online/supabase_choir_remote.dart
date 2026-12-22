@@ -13,6 +13,7 @@ import '../domain/league.dart';
 import '../domain/range_result.dart';
 import '../domain/resource.dart';
 import '../domain/submission.dart';
+import '../domain/work.dart';
 import 'choir_backend.dart';
 
 /// [ChoirRemote] on Supabase + the `media` Edge Function (ADR-041). Bytes go
@@ -161,8 +162,21 @@ class SupabaseChoirRemote implements ChoirRemote {
     }
   });
 
+  /// A server not yet migrated to works (KORO-REF-01 F2) has no counter.
+  Future<int?> _version(String choirId) async {
+    final rows = await _optional(
+      () => client.from('choir_versions').select('n').eq('choir_id', choirId),
+    );
+    return rows.isEmpty ? null : (rows.first['n'] as num).toInt();
+  }
+
+  @override
+  Future<int?> version(String choirId) => _guard(() => _version(choirId));
+
   @override
   Future<OnlineSnapshot> pull(String choirId) => _guard(() async {
+    // First: what changes while the rows are read is then read next time.
+    final version = await _version(choirId);
     final choirRow = await client
         .from('choirs')
         .select()
@@ -326,6 +340,8 @@ class SupabaseChoirRemote implements ChoirRemote {
             accuracy: (r['accuracy'] as num?)?.toInt(),
           ),
       ],
+      works: bodies('work').map(Work.fromJson).toList(),
+      version: version,
     );
   });
 
@@ -391,6 +407,17 @@ class SupabaseChoirRemote implements ChoirRemote {
     () => client.rpc(
       'delete_item',
       params: {'c': a.choirId, 'k': 'assignment', 'item_id': a.id},
+    ),
+  );
+
+  @override
+  Future<void> putWork(Work w) => _put(w.choirId, 'work', w.id, w.toJson());
+
+  @override
+  Future<void> deleteWork(Work w) => _guard(
+    () => client.rpc(
+      'delete_item',
+      params: {'c': w.choirId, 'k': 'work', 'item_id': w.id},
     ),
   );
 

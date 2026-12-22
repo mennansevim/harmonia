@@ -1,5 +1,45 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-22 · KORO-REF-01 F2: eserler ve zor yer
+
+- Kullanıcı "F2'ye başla" dedi. Migration yazıldı; canlıya alma ayrı izin.
+- **Eser:** `work.dart`, `work_repo.dart`, `works_screen.dart`. MIDI, nota,
+  kayıt ve ödevler tek sayfada; ödev parçası esere `workId` ile bağlanır.
+  Seçilen eserin dosyası yeniden yüklenmez.
+- **Geçiş:** `work_suggestions_screen.dart` eski ödevlerden öneri çıkarır;
+  şef birleştirir, ayırır, onaylar. Yarıda kalan kayıt yeniden denenince
+  eser ikilenmez.
+- **Basamak:** eser ve ölçü aralığına bağlı; ikinci ödevde korunur.
+- **Zor yer:** çalışma ekranında 2–4 ölçü döngüsü, basamağı ilerletmez;
+  döngüden önce başlayıp süren nota da duyulur.
+- **Eşitleme:** koro başına sürüm sayacı; değişmediyse veri çekilmez.
+- **Sunucu:** `20261222120000` ve `20261222120100`. Migration canlıda
+  değilken çevrimiçi koroda Eserler görünmez.
+- **pgTAP (izinle indirildi: PGlite, projenin dışında):** yerel Postgres
+  17.5'te Supabase rolleri, varsayılan yetkiler, `auth` ve `vault` taklit
+  edildi. İlk koşu gerçek bir hata buldu: `_breaks_takes` eski ödevi
+  kendisiyle karşılaştırıyor, kayıt gelmiş parçayı korumuyordu (`p` adı
+  ilk alt sorgunun sütununa bağlanıyordu). Düzeltildi, dört kontrol
+  eklendi. Son durum: `choir_works_test` 42/42; 14 dosyanın 13'ü geçti.
+  Migration, içinde koro, ödev ve kayıt olan veritabanına da uygulandı.
+- Bulundu, dokunulmadı: `melody_duels_test` 7. kontrol, F2'den önce de
+  kalıyor. Erişim doğru reddediliyor (42501); test, açıklamayı hata metni
+  sanıyor.
+- **Eski sürüm:** 1.0.61 kodu yeni satırları, paketi ve yerel belgeyi geçici
+  bir kopyada hatasız okudu. Bu deneme repoda kalıcı test değildir.
+- Eski çalıcı satırı 320 piksel genişlikte taşıyordu; düzeltildi.
+- Kontrol: `1747bee` + F2, eşzamanlı SESSION-01 değişiklikleri **olmadan**,
+  ayrı kopyada. Format ve analyze temiz; tam test (iki parça) 3349 geçti,
+  14 atlandı, **1 başarısız**: `range_ladder_test` "play-and-listen run"
+  (`pumpAndSettle` zaman aşımı, yüksek yük). Tek başına üç koşuda 22/22
+  geçti. Mevcut koro beklentileri değişmedi; `supabase_choir_remote_test`
+  ve `fake_choir_remote` genişledi. Görüntüler:
+  `design-exports/koro-f2-2026-12-22/`.
+- SESSION-01 ile birlikte tam test: 3354 geçti, 14 atlandı, hata yok;
+  format ve analyze temiz.
+- Sınır: yerel Postgres gerçek Supabase değildir; gerçek telefon, gerçek
+  sunucu ve kulakla dinleme yapılmadı. Push ve yayın yok.
+
 ## 2026-12-22 — SESSION-01 izin ve kayıt öncesi ses yolu
 
 - Tek nota/ezgi ortak oturumu izin sonrasında referans veya mikrofon

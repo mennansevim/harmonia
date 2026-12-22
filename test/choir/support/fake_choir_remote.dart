@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
 import 'package:resonia/choir/data/choir_remote.dart';
 import 'package:resonia/choir/domain/assignment.dart';
+import 'package:resonia/choir/domain/assignment_edit.dart';
 import 'package:resonia/choir/domain/choir.dart';
 import 'package:resonia/choir/domain/choir_access.dart';
 import 'package:resonia/choir/domain/event.dart';
@@ -10,6 +12,7 @@ import 'package:resonia/choir/domain/league.dart';
 import 'package:resonia/choir/domain/range_result.dart';
 import 'package:resonia/choir/domain/resource.dart';
 import 'package:resonia/choir/domain/submission.dart';
+import 'package:resonia/choir/domain/work.dart';
 import 'package:resonia/choir/online/choir_backend.dart';
 
 import 'fake_choir_backend.dart';
@@ -33,6 +36,40 @@ class FakeWorkServer {
   final leagues = <String, ChoirLeague>{};
   final weeks = <PracticeWeek>[];
 
+  /// Works, the change counter and the guards around sent takes: off until
+  /// the server is migrated (20261222120100_choir_works.sql).
+  var migrated = false;
+  final works = <Work>[];
+  var _version = 0;
+  String? _seen;
+
+  /// Counts up whenever anything of the choir is different.
+  int versionOf(String choirId) {
+    final now = jsonEncode([
+      for (final m in server.members)
+        if (m.choirId == choirId) m.toJson(),
+      for (final l in <List<Object>>[
+        [for (final x in references) x.toJson()],
+        [for (final x in resources) x.toJson()],
+        [for (final x in assignments) x.toJson()],
+        [for (final x in submissions) x.toJson()],
+        [for (final x in events) x.toJson()],
+        [for (final x in rsvps) x.toJson()],
+        [for (final x in readyMarks) x.toJson()],
+        [for (final x in ranges) x.toJson()],
+        [for (final x in weeks) x.toJson()],
+        [for (final x in works) x.toJson()],
+        [for (final x in leagues.values) x.toJson()],
+      ])
+        l,
+    ]);
+    if (now != _seen) {
+      _seen = now;
+      _version++;
+    }
+    return _version;
+  }
+
   /// choir/member → when the range was last shared (one per 20 hours).
   final rangeSharedAt = <String, DateTime>{};
 
@@ -53,6 +90,9 @@ class FakeChoirRemote implements ChoirRemote {
   FakeChoirRemote(this.work, this.backend);
   final FakeWorkServer work;
   final FakeChoirBackend backend;
+
+  /// Refuses assignments once this many more went through.
+  int? failAssignmentAfter;
 
   FakeChoirServer get _server => work.server;
 
@@ -92,10 +132,48 @@ class FakeChoirRemote implements ChoirRemote {
     return snap;
   }
 
+  var versionAsks = 0;
+  @override
+  Future<int?> version(String choirId) async {
+    versionAsks++;
+    await beforePull?.call();
+    return work.migrated && _server.member(choirId, userId) != null
+        ? work.versionOf(choirId)
+        : null;
+  }
+
+  @override
+  Future<void> putWork(Work w) async {
+    _conductor(w.choirId);
+    if (!work.migrated) _deny('invalid input value for enum item_kind');
+    if (w.midiIds.any((id) => !work.references.any((r) => r.id == id))) {
+      _deny('unknown reference');
+    }
+    final old = work.works.where((x) => x.id == w.id).firstOrNull;
+    if (old != null && old.folder != w.folder) _deny('work folder is fixed');
+    work.works
+      ..removeWhere((x) => x.id == w.id)
+      ..add(w);
+  }
+
+  @override
+  Future<void> deleteWork(Work w) async {
+    _conductor(w.choirId);
+    if (work.assignments.any((a) => a.pieces.any((p) => p.workId == w.id))) {
+      _deny('work is in use');
+    }
+    work.works.removeWhere((x) => x.id == w.id);
+  }
+
   OnlineSnapshot _snapshot(String choirId) {
     final me = _me(choirId);
     final access = _access(choirId);
     return OnlineSnapshot(
+      version: work.migrated ? work.versionOf(choirId) : null,
+      works: [
+        for (final w in work.works)
+          if (w.choirId == choirId) w,
+      ],
       choir: _server.choirs.firstWhere((c) => c.id == choirId),
       members: [
         for (final m in _server.members)
@@ -395,11 +473,32 @@ class FakeChoirRemote implements ChoirRemote {
   @override
   Future<void> putAssignment(Assignment assignment) async {
     _conductor(assignment.choirId);
+    if (failAssignmentAfter case final left?) {
+      if (left == 0) _deny('unknown reference');
+      failAssignmentAfter = left - 1;
+    }
     for (final p in assignment.pieces) {
       final ref = p.midiReferenceId;
       if (ref != null && !work.references.any((r) => r.id == ref)) {
         _deny('unknown reference');
       }
+      if (work.migrated &&
+          p.workId != null &&
+          !work.works.any((w) => w.id == p.workId)) {
+        _deny('unknown work');
+      }
+    }
+    final old = work.assignments
+        .where((a) => a.id == assignment.id)
+        .firstOrNull;
+    if (work.migrated &&
+        old != null &&
+        assignmentEditProblems(
+          before: old,
+          after: assignment,
+          sent: work.submissions.where((s) => s.assignmentId == old.id),
+        ).isNotEmpty) {
+      _deny('assignment has takes');
     }
     work.assignments
       ..removeWhere((a) => a.id == assignment.id)
@@ -409,6 +508,10 @@ class FakeChoirRemote implements ChoirRemote {
   @override
   Future<void> deleteAssignment(Assignment assignment) async {
     _conductor(assignment.choirId);
+    if (work.migrated &&
+        work.submissions.any((s) => s.assignmentId == assignment.id)) {
+      _deny('assignment has takes');
+    }
     work.assignments.removeWhere((a) => a.id == assignment.id);
     work.readyMarks.removeWhere((r) => r.assignmentId == assignment.id);
   }
@@ -426,6 +529,7 @@ class FakeChoirRemote implements ChoirRemote {
     final assignment = work.assignments.firstWhere(
       (a) => a.id == take.assignmentId,
     );
+    if (work.migrated && assignment.isClosed) _deny('assignment is closed');
     final at = work.submissions.indexWhere(
       (s) =>
           s.assignmentId == take.assignmentId &&

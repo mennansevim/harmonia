@@ -7,6 +7,7 @@ import '../domain/league.dart';
 import '../domain/range_result.dart';
 import '../domain/resource.dart';
 import '../domain/submission.dart';
+import '../domain/work.dart';
 
 /// Kinds of file the choir server keeps in the choir's Drive.
 enum RemoteMediaKind { repertoire, take, voiceNote }
@@ -26,6 +27,8 @@ class OnlineSnapshot {
     this.ranges = const [],
     this.league,
     this.weeks = const [],
+    this.works = const [],
+    this.version,
   });
   final Choir choir;
   final List<ChoirMember> members;
@@ -48,6 +51,11 @@ class OnlineSnapshot {
 
   /// Practice weeks I may see.
   final List<PracticeWeek> weeks;
+  final List<Work> works;
+
+  /// The choir's change counter as it stood before this was read. Null from
+  /// a server without one, which keeps no works either.
+  final int? version;
 }
 
 /// The server behind an online choir (ADR-041), as [ChoirStore] uses it.
@@ -57,6 +65,10 @@ abstract interface class ChoirRemote {
   String? get userId;
 
   Future<OnlineSnapshot> pull(String choirId);
+
+  /// The choir's change counter: unchanged means nothing new to pull. Null
+  /// when the server has none or the choir is no longer mine.
+  Future<int?> version(String choirId);
 
   /// Uploads [file] to the choir's Drive; returns its media id. [work]
   /// files it under that work (`Eserler/<work>`), [shelf] under the library
@@ -80,6 +92,10 @@ abstract interface class ChoirRemote {
   Future<void> deleteResource(ChoirResource resource);
   Future<void> putAssignment(Assignment assignment);
   Future<void> deleteAssignment(Assignment assignment);
+
+  /// Conductor: adds or changes a work of the repertoire.
+  Future<void> putWork(Work work);
+  Future<void> deleteWork(Work work);
 
   /// Conductor: adds or changes a rehearsal or concert.
   Future<void> putEvent(ChoirEvent event);

@@ -105,6 +105,7 @@ class AssignmentPiece {
     this.withAccompaniment = false,
     this.midiReferenceId,
     this.voicing = 'SATB',
+    this.workId,
   }) {
     if (id.trim().isEmpty) throw ArgumentError('Piece needs an id');
     if (title.trim().isEmpty) throw ArgumentError('Piece needs a title');
@@ -137,6 +138,23 @@ class AssignmentPiece {
   /// How the work is scored, as the conductor labels it (SATB, SSAA…).
   final String voicing;
 
+  /// The choir's work this is a passage of, once the conductor said so. App
+  /// versions before works ignore it.
+  final String? workId;
+
+  AssignmentPiece withWork(String? workId) => AssignmentPiece(
+    id: id,
+    title: title,
+    mode: mode,
+    fromMeasure: fromMeasure,
+    toMeasure: toMeasure,
+    sectionNote: sectionNote,
+    withAccompaniment: withAccompaniment,
+    midiReferenceId: midiReferenceId,
+    voicing: voicing,
+    workId: workId,
+  );
+
   Map<String, Object?> toJson() => {
     'id': id,
     'title': title,
@@ -147,6 +165,7 @@ class AssignmentPiece {
     'withAccompaniment': withAccompaniment,
     'midiReferenceId': midiReferenceId,
     'voicing': voicing,
+    'workId': ?workId,
   };
 
   factory AssignmentPiece.fromJson(Map<String, Object?> json) =>
@@ -160,6 +179,7 @@ class AssignmentPiece {
         withAccompaniment: req<bool>(json, 'withAccompaniment'),
         midiReferenceId: opt<String>(json, 'midiReferenceId'),
         voicing: opt<String>(json, 'voicing') ?? 'SATB',
+        workId: opt<String>(json, 'workId'),
       );
 }
 
@@ -238,6 +258,14 @@ class Assignment {
     dueAt: dueAt,
     maxRecordingSeconds: maxRecordingSeconds,
     closedAt: closedAt,
+  );
+
+  Assignment withPieces(List<AssignmentPiece> pieces) => revised(
+    title: title,
+    parts: parts,
+    pieces: pieces,
+    note: note,
+    dueAt: dueAt,
   );
 
   Assignment withClosedAt(DateTime? at) => Assignment(
