@@ -185,7 +185,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(app(const Scaffold(body: ChoirTab())));
-    expect(find.textContaining('daha güçlü'), findsOneWidget);
+    expect(find.text('Koroda yerini al'), findsOneWidget);
     expect(find.byKey(const Key('choir_open_package')), findsOneWidget);
     expect(find.text('Davet dosyasını aç'), findsOneWidget);
     await tester.scrollUntilVisible(

@@ -130,7 +130,7 @@ void main() {
 
     testWidgets('sign in with an emailed code', (tester) async {
       final online = await device(tester, FakeChoirBackend(server));
-      expect(find.text('Koronla buradan çalış'), findsOneWidget);
+      expect(find.text('Koroda yerini al'), findsOneWidget);
       expect(find.byKey(const Key('online_sign_in_setup')), findsOneWidget);
 
       await tap(tester, find.byKey(const Key('online_sign_in')));

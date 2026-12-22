@@ -1,5 +1,14 @@
 # Resonia — Current Roadmap
 
+**2026-12-23 — KORO-GIRIS-01 koro girişi baştan tasarlandı (kullanıcı isteği;
+yayımlanmadı):** Korosu olmayanın gördüğü kapı ve koronun ana
+sayfası yeniden kuruldu. İmza çizim **Koro yayı**: kapıda boş yer, onay
+beklerken noktalı yer, şefin prova kartında gerçek yanıtlar. Her durumda tek
+ana düğme. Korist provaya ana sayfadan yanıt verir. Palet, yazı ve kit aynı;
+sunucu ve paket değişmedi. Tam koşu: 3370 geçti, 15 atlandı. Açık: simülatör,
+gerçek telefon ve girişli sunucu denemesi. Görseller:
+`design-exports/koro-giris-2026-12-23/`.
+
 **2026-12-22 — 1.0.62 (62) TestFlight'a yüklendi:** `323ec96`'dan derlendi;
 koro F0–F2 ve SESSION-01 içinde. App Store Connect işliyor. Açık: iki
 telefonda şef–korist denemesi (eser, ödev, zor yer, kayıt gönderme).

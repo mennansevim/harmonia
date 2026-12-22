@@ -6,8 +6,10 @@ import 'package:flutter/services.dart';
 import '../../application/account_consent_controller.dart';
 import '../../domain/account_consent.dart';
 import '../../trainer/ui/kit.dart';
+import '../app/choir_entry.dart';
 import '../app/choir_scope.dart';
 import '../app/choir_text.dart';
+import '../app/home_text.dart';
 import '../domain/choir.dart';
 import 'choir_backend.dart';
 import 'consent_screens.dart';
@@ -51,76 +53,162 @@ Future<bool> runOnline(
   }
 }
 
-/// Top of the Koro tab when the build has a server: sign-in, the person's
-/// choirs, waiting requests, join and set-up.
+/// The Koro tab when the build has a server: the way in before a choir, the
+/// person's choirs after it. Every state has one main action.
 class OnlineChoirSection extends StatelessWidget {
-  const OnlineChoirSection({super.key});
+  const OnlineChoirSection({super.key, this.deviceChoirs = const []});
+
+  /// Choirs kept on this device and the way to open a package: under the
+  /// online choirs, above the account.
+  final List<Widget> deviceChoirs;
 
   @override
   Widget build(BuildContext context) {
     final online = OnlineChoirScope.of(context);
     final text = CT.of(context);
-    if (!online.signedIn) {
-      // STRAT-03 Faz 1: the way in names the two jobs, joining with a code
-      // or setting a choir up; both start by signing in.
-      void signIn() => Navigator.of(
-        context,
-      ).push(MaterialPageRoute<void>(builder: (_) => const SignInScreen()));
-      return Padding(
-        padding: const EdgeInsets.only(top: 16),
-        child: AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(text.choirEntryTitle, style: TT.h3),
-              const SizedBox(height: 6),
-              Text(
-                text.choirEntryBody,
-                style: TT.body.copyWith(color: TC.muted),
-              ),
-              const SizedBox(height: 14),
-              BigButton(
-                key: const Key('online_sign_in'),
-                label: text.haveInvite,
-                icon: Ic.qrCode,
-                onPressed: signIn,
-              ),
-              const SizedBox(height: 10),
-              OutlinedButton.icon(
-                key: const Key('online_sign_in_setup'),
-                onPressed: signIn,
-                icon: const Icon(Ic.plus, size: 18),
-                label: Text(text.setUpChoir),
-              ),
-              const SizedBox(height: 8),
-              Text(text.onlineBody, style: TT.small.copyWith(color: TC.muted)),
-            ],
-          ),
-        ),
-      );
-    }
     void open(Widget page) => Navigator.of(
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => page));
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (online.problem != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: AppCard(
-              border: TC.peach,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(text.backendProblem(online.problem!), style: TT.body),
-                  TextLink(text.retry, onTap: online.refresh),
-                ],
+    if (!online.signedIn) {
+      // STRAT-03 Faz 1: the way in names the two jobs, joining with a code
+      // or setting a choir up; both start by signing in.
+      void signIn() => open(const SignInScreen());
+      return ChoirEntryView(
+        title: text.entryTitle,
+        body: text.entryBody,
+        primary: BigButton(
+          key: const Key('online_sign_in'),
+          label: text.haveInvite,
+          icon: Ic.qrCode,
+          onPressed: signIn,
+        ),
+        more: [
+          ConductorEntry(
+            question: text.entryConductor,
+            action: OutlinedButton.icon(
+              key: const Key('online_sign_in_setup'),
+              onPressed: signIn,
+              icon: const Icon(Ic.plus, size: 18),
+              label: Text(text.setUpChoir),
+            ),
+            note: text.entrySignInFirst,
+          ),
+          const SizedBox(height: 12),
+          ...deviceChoirs,
+        ],
+      );
+    }
+    void join() {
+      if (consentAllows(context)) open(const JoinChoirScreen());
+    }
+
+    Future<void> create() async {
+      if (!consentAllows(context)) return;
+      final id = await showTrainerSheet<String>(
+        context,
+        (_) => const _CreateOnlineSheet(),
+      );
+      if (id != null && context.mounted) {
+        toast(context, text.created);
+        open(OnlineChoirScreen(choirId: id));
+      }
+    }
+
+    void withdraw(JoinRequest r) =>
+        runOnline(context, () => online.act((b) => b.cancelJoinRequest(r.id)));
+
+    /// Joining or setting up once a choir or a request is already there.
+    List<Widget> another() => [
+      const SizedBox(height: 16),
+      OutlinedButton.icon(
+        key: const Key('online_join'),
+        onPressed: join,
+        icon: const Icon(Ic.qrCode, size: 18),
+        label: Text(text.joinWithCode),
+      ),
+      TextLink(text.createOnline, onTap: create),
+    ];
+
+    final waiting = online.waiting;
+    final nothing = online.choirs.isEmpty && waiting.isEmpty;
+    final List<Widget> main;
+    if (nothing && online.problem != null) {
+      // The list could not be read: "no choir yet" would be a guess.
+      main = [
+        const SizedBox(height: 40),
+        Text(
+          text.backendProblem(online.problem!),
+          textAlign: TextAlign.center,
+          style: TT.h3,
+        ),
+        const SizedBox(height: 20),
+        BigButton(
+          label: text.retry,
+          icon: Ic.refreshCw,
+          busy: online.loading,
+          onPressed: online.loading ? null : online.refresh,
+        ),
+      ];
+    } else if (nothing && !online.settled) {
+      main = const [
+        Padding(
+          padding: EdgeInsets.symmetric(vertical: 80),
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      ];
+    } else if (nothing) {
+      main = [
+        ChoirEntryView(
+          title: text.entryTitle,
+          body: text.entryBody,
+          primary: BigButton(
+            key: const Key('online_join'),
+            label: text.joinWithCode,
+            icon: Ic.qrCode,
+            onPressed: join,
+          ),
+          more: [
+            ConductorEntry(
+              question: text.entryConductor,
+              action: OutlinedButton.icon(
+                key: const Key('online_create'),
+                onPressed: create,
+                icon: const Icon(Ic.plus, size: 18),
+                label: Text(text.createOnline),
               ),
             ),
+          ],
+        ),
+      ];
+    } else if (online.choirs.isEmpty && waiting.length == 1) {
+      final request = waiting.single;
+      main = [
+        ChoirEntryView(
+          asked: true,
+          title: text.waitingApproval,
+          body: text.waitingBody(request.choirName ?? ''),
+          primary: BigButton(
+            key: const Key('online_waiting_check'),
+            label: text.waitingCheck,
+            icon: Ic.refreshCw,
+            busy: online.loading,
+            onPressed: online.loading ? null : online.refresh,
           ),
-        const ConsentGateCard(),
-        Caption(text.caps(text.myOnlineChoirs)),
+          more: [
+            const SizedBox(height: 4),
+            TextLink(
+              text.cancelRequest,
+              key: Key('online_request_${request.id}'),
+              onTap: () => withdraw(request),
+            ),
+          ],
+        ),
+        ...another(),
+      ];
+    } else {
+      main = [
+        Semantics(header: true, child: Text(text.myOnlineChoirs, style: TT.h1)),
+        const SizedBox(height: 16),
         for (final c in online.choirs)
           ChoirRow(
             key: Key('online_choir_${c.id}'),
@@ -129,71 +217,59 @@ class OnlineChoirSection extends StatelessWidget {
             subtitle: _role(text, c.me),
             onTap: () => open(OnlineChoirScreen(choirId: c.id)),
           ),
-        for (final r in online.waiting)
+        for (final r in waiting)
           ChoirRow(
             key: Key('online_request_${r.id}'),
             icon: Ic.hourglass,
             title: r.choirName ?? '',
             subtitle: text.waitingApproval,
             trailing: TextButton(
-              onPressed: () => runOnline(
-                context,
-                () => online.act((b) => b.cancelJoinRequest(r.id)),
-              ),
+              onPressed: () => withdraw(r),
               child: Text(text.cancelRequest),
             ),
           ),
-        if (online.loading && online.choirs.isEmpty && online.waiting.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(12),
-            child: Center(child: CircularProgressIndicator()),
+        ...another(),
+      ];
+    }
+    final email = online.backend.email?.trim() ?? '';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!nothing && online.problem != null)
+          AppCard(
+            border: TC.peach,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(text.backendProblem(online.problem!), style: TT.body),
+                TextLink(text.retry, onTap: online.refresh),
+              ],
+            ),
           ),
-        const SizedBox(height: 6),
-        BigButton(
-          key: const Key('online_join'),
-          label: text.joinWithCode,
-          icon: Ic.qrCode,
-          onPressed: () {
-            if (consentAllows(context)) open(const JoinChoirScreen());
-          },
-        ),
-        TextLink(
-          text.createOnline,
-          onTap: () async {
-            if (!consentAllows(context)) return;
-            final id = await showTrainerSheet<String>(
-              context,
-              (_) => const _CreateOnlineSheet(),
-            );
-            if (id != null && context.mounted) {
-              toast(context, text.created);
-              open(OnlineChoirScreen(choirId: id));
-            }
-          },
-        ),
-        Row(
+        const ConsentGateCard(),
+        ...main,
+        const SizedBox(height: 12),
+        ...deviceChoirs,
+        Caption(text.caps(text.account)),
+        RowGroup(
           children: [
-            Expanded(
-              child: Text(
-                text.signedInAs(online.backend.email ?? ''),
-                style: TT.small.copyWith(color: TC.muted),
+            GroupRow(
+              title: email.isEmpty
+                  ? text.signedInNoEmail
+                  : text.signedInAs(email),
+              trailing: TextButton(
+                key: const Key('online_sign_out'),
+                onPressed: () => runOnline(context, online.signOut),
+                child: Text(text.signOut),
               ),
             ),
-            TextButton(
-              key: const Key('online_sign_out'),
-              onPressed: () => runOnline(context, online.signOut),
-              child: Text(text.signOut),
+            GroupRow(
+              key: const Key('online_delete_account'),
+              title: text.deleteAccount,
+              dim: true,
+              onTap: () => _deleteAccount(context, online),
             ),
           ],
-        ),
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton(
-            key: const Key('online_delete_account'),
-            style: TextButton.styleFrom(foregroundColor: TC.red),
-            onPressed: () => _deleteAccount(context, online),
-            child: Text(text.deleteAccount),
-          ),
         ),
       ],
     );

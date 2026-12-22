@@ -1,5 +1,30 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-23 — KORO-GIRIS-01 koro girişi baştan tasarlandı
+
+- Kullanıcı isteği: "koro modülünün girişini tasarımını baştan yap." "Giriş"
+  hem korosu olmayanın kapısı (`ChoirTab`) hem koronun ana sayfası
+  (`ChoirScreen`) olarak alındı. Palet, yazı, kit ve diğer ekranlar aynı.
+- Yeni: `choir_arc.dart` (Koro yayı), `choir_entry.dart` (kapı),
+  `choir_home_cards.dart` (başlık, etkinlik, sıradaki ödev), `home_text.dart`.
+- Kapı: oturumsuz, korosuz, onay bekleyen, çevrimdışı, liste ve sunucusuz
+  durumların her birinde tek ana düğme. Hesap satırları sayfanın altında.
+- Ana sayfa: koro adı aynı zamanda koro seçici. Koristte sıradaki etkinlik
+  (yanıt yerinde verilir, eski not korunur) ve sıradaki tek ödev; şefte önce
+  dinleme sırası, sonra etkinlik ve ödevler. Korist yoksa önce davet.
+- Yay, 6 ve üstü koristte şefe gerçek yanıtları gösterir; yanıt vermeyen
+  ayrı görünür, uydurulmaz. Yanıtı yalnız kendisi ve şef görür.
+- Yenileme başarısızsa uyarı sayfanın başında; normal zaman satırı altta.
+- Kullanılmayan 19 metin kaldırıldı. Sunucu, şema ve paketler değişmedi.
+- Doğrulama: biçim ve tam statik analiz temiz; tam test 3 parçada 3370 geçti,
+  15 atlandı (14'ü eskiden, 1'i görüntü turu). Görüntü turu 33 ekran: açık,
+  koyu, İngilizce, 320 px × 1,8 yazı; taşma yok.
+- Tam koşudan sonra yalnız koro dosyalarında iki düzeltme: korist yokken yay
+  boş yerleri gösterir; "yanıt yok" tek tondadır. Ardından koro testleri,
+  biçim ve tam analiz yeniden geçti.
+- Sınır: görüntüler widget testinden; simülatör, gerçek telefon, girişli
+  gerçek sunucu ve gerçek şef/korist denemesi yapılmadı. Yayımlanmadı.
+
 ## 2026-12-22 · 1.0.62 (62) TestFlight'a yüklendi
 
 - Kullanıcı "IPA'yı hazırla" ve "IPA hazır olunca TestFlight'a yükle" dedi.

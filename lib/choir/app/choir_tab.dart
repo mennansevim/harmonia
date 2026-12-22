@@ -5,10 +5,11 @@ import '../data/choir_bundle.dart';
 import '../domain/choir.dart';
 import '../online/online_choir_controller.dart';
 import '../online/online_section.dart';
-import 'assignment_screen.dart';
+import 'choir_entry.dart';
 import 'choir_scope.dart';
 import 'choir_screen.dart';
 import 'choir_text.dart';
+import 'home_text.dart';
 
 /// Picks a `.resonia` file and routes it: join, update, take or feedback.
 Future<void> openBundleFlow(BuildContext context) async {
@@ -179,13 +180,10 @@ class _CreateSheetState extends State<_CreateSheet> {
   }
 }
 
-/// The Koro tab: the person's choirs, or how to begin.
+/// The Koro tab before a choir is open: the way in, or the person's choirs.
 class ChoirTab extends StatelessWidget {
-  const ChoirTab({super.key, this.asTab = true, this.trailing});
+  const ChoirTab({super.key, this.asTab = true});
   final bool asTab;
-
-  /// Top-right slot on the tab (the trainer's profile button).
-  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -193,58 +191,70 @@ class ChoirTab extends StatelessWidget {
     final text = CT.of(context);
     void create() =>
         showTrainerSheet<void>(context, (_) => const _CreateSheet());
+    void openFile() => openBundleFlow(context);
+    final online = OnlineChoirScope.maybeOf(context) != null;
+    // Mirrored online choirs open from the online section.
+    final here = [
+      for (final c in store.choirs)
+        if (!online || !store.isOnline(c.id)) c,
+    ];
     final body = ListView(
       padding: const EdgeInsets.fromLTRB(24, 14, 24, 28),
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(text.caps(text.eyebrowChoir), style: TT.crumb),
-                  const SizedBox(height: 10),
-                  Text(text.tabLabel, style: TT.h1),
-                ],
-              ),
-            ),
-            ?trailing,
-          ],
-        ),
         if (store.loadError != null)
           Padding(
-            padding: const EdgeInsets.only(top: 12),
+            padding: const EdgeInsets.only(bottom: 12),
             child: AppCard(
               border: TC.peach,
               child: Text(text.loadErrorBody, style: TT.body),
             ),
           ),
-        if (OnlineChoirScope.maybeOf(context) != null) ...[
+        if (online)
           // Server build (ADR-041): the online choir leads; choirs kept on
           // this device from packages stay reachable below it.
-          const OnlineChoirSection(),
-          // Mirrored online choirs open from the section above.
-          if (store.choirs.any((c) => !store.isOnline(c.id))) ...[
-            Caption(text.caps(text.deviceChoirs)),
-            for (final choir in store.choirs)
-              if (!store.isOnline(choir.id)) _ChoirCard(choir: choir),
-          ],
-          TextLink(text.openPackage, onTap: () => openBundleFlow(context)),
-        ] else if (store.choirs.isEmpty)
-          ..._empty(context, text, create)
+          OnlineChoirSection(
+            deviceChoirs: [
+              if (here.isNotEmpty) ...[
+                Caption(text.caps(text.deviceChoirs)),
+                for (final choir in here) _DeviceChoirRow(choir: choir),
+              ],
+              TextLink(text.openPackage, onTap: openFile),
+            ],
+          )
+        else if (here.isEmpty)
+          // STRAT-03 Faz 1: two ways in, nothing else to choose.
+          ChoirEntryView(
+            title: text.entryTitle,
+            body: text.entryFileBody,
+            primary: BigButton(
+              key: const Key('choir_open_package'),
+              label: text.openInviteFile,
+              icon: Ic.fileInput,
+              onPressed: openFile,
+            ),
+            more: [
+              ConductorEntry(
+                question: text.entryConductor,
+                action: OutlinedButton.icon(
+                  key: const Key('choir_create'),
+                  onPressed: create,
+                  icon: const Icon(Ic.plus, size: 18),
+                  label: Text(text.setUpChoir),
+                ),
+              ),
+            ],
+          )
         else ...[
-          Caption(text.caps(text.myChoirs)),
-          for (final choir in store.choirs) _ChoirCard(choir: choir),
+          Semantics(header: true, child: Text(text.myChoirs, style: TT.h1)),
+          const SizedBox(height: 16),
+          for (final choir in here) _DeviceChoirRow(choir: choir),
           Caption(text.caps(text.joinAnother)),
           OutlinedButton.icon(
             key: const Key('choir_open_package'),
-            onPressed: () => openBundleFlow(context),
+            onPressed: openFile,
             icon: const Icon(Ic.fileInput, size: 18),
             label: Text(text.openInvite),
           ),
-          const SizedBox(height: 12),
-          Text(text.inviteHint, style: TT.small),
           TextLink(text.createChoir, onTap: create),
         ],
       ],
@@ -256,158 +266,31 @@ class ChoirTab extends StatelessWidget {
       body: body,
     );
   }
-
-  List<Widget> _empty(BuildContext context, CT text, VoidCallback create) => [
-    const SizedBox(height: 56),
-    const _Bars(),
-    const SizedBox(height: 26),
-    Text(
-      text.emptyHeadline,
-      textAlign: TextAlign.center,
-      style: TT.display.copyWith(height: 1.2),
-    ),
-    const SizedBox(height: 26),
-    Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Text(text.emptyBody, style: TT.body.copyWith(color: TC.muted)),
-    ),
-    const SizedBox(height: 40),
-    // STRAT-03 Faz 1: two ways in, nothing else to choose.
-    BigButton(
-      key: const Key('choir_open_package'),
-      label: text.openInviteFile,
-      icon: Ic.fileInput,
-      onPressed: () => openBundleFlow(context),
-    ),
-    const SizedBox(height: 10),
-    OutlinedButton.icon(
-      key: const Key('choir_create'),
-      onPressed: create,
-      icon: const Icon(Ic.plus, size: 18),
-      label: Text(text.setUpChoir),
-    ),
-  ];
 }
 
-/// Five voices of different heights, one lime: the empty state's picture.
-class _Bars extends StatelessWidget {
-  const _Bars();
-
-  @override
-  Widget build(BuildContext context) {
-    Widget bar(double height, Color color, [Widget? child]) => Container(
-      width: 29,
-      height: height,
-      margin: const EdgeInsets.symmetric(horizontal: 6),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: child,
-    );
-    return ExcludeSemantics(
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          bar(74, TC.primarySoft),
-          bar(124, TC.primary),
-          bar(94, TC.primarySoft, Icon(Ic.music2, size: 21, color: TC.primary)),
-          bar(142, TC.primary),
-          bar(74, TC.primarySoft),
-        ],
-      ),
-    );
-  }
-}
-
-class _ChoirCard extends StatelessWidget {
-  const _ChoirCard({required this.choir});
+/// A choir kept on this device: its name, my place in it, one tap to open.
+class _DeviceChoirRow extends StatelessWidget {
+  const _DeviceChoirRow({required this.choir});
   final Choir choir;
 
   @override
   Widget build(BuildContext context) {
     final store = ChoirScope.of(context).store;
     final text = CT.of(context);
-    final conductor = store.isConductor(choir);
-    final work = store
-        .assignmentsOf(choir.id)
-        .where((a) => !a.isClosed)
-        .firstOrNull;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        HeroCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  ExcludeSemantics(
-                    child: Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: TC.sun,
-                        borderRadius: BorderRadius.circular(13),
-                      ),
-                      child: Icon(Ic.users, color: TC.onSun),
-                    ),
-                  ),
-                  TiltTag(conductor ? text.conductorTag : text.memberTag),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                choir.name,
-                style: TT.display.copyWith(color: TC.onHero, fontSize: 26),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                conductor
-                    ? text.queueCount(store.reviewQueue(choir.id).length)
-                    : text.partName(
-                        store.meIn(choir.id)?.part ?? ChoirPart.soprano,
-                      ),
-                style: TextStyle(
-                  color: TC.heroMuted,
-                  fontSize: 13,
-                  height: 1.5,
-                ),
-              ),
-              const SizedBox(height: 12),
-              BigButton(
-                key: Key('choir_${choir.id}'),
-                label: text.goToChoir,
-                icon: Ic.arrowUpRight,
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => ChoirScreen(choirId: choir.id),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 20),
-        if (work != null)
-          ChoirRow(
-            icon: Ic.calendarDays,
-            title: work.title,
-            subtitle: work.note.isEmpty ? null : work.note,
-            trailing: work.dueAt == null
-                ? null
-                : TiltTag(
-                    text.dueLabel(store.now, work.dueAt!),
-                    color: TC.primarySoft,
-                  ),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => AssignmentScreen(assignmentId: work.id),
-              ),
-            ),
-          ),
-      ],
+    final part = store.meIn(choir.id)?.part;
+    return ChoirRow(
+      key: Key('choir_${choir.id}'),
+      icon: Ic.users,
+      title: choir.name,
+      subtitle: store.isConductor(choir)
+          ? '${text.conductorTag} · '
+                '${text.queueCount(store.reviewQueue(choir.id).length)}'
+          : part == null
+          ? text.noPart
+          : text.partName(part),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => ChoirScreen(choirId: choir.id)),
+      ),
     );
   }
 }

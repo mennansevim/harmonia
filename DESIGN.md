@@ -499,6 +499,24 @@ BPM, and the beats, count pips or comparison. Result counts sit in white
 tiles; teal, amber and coral appear only as their dots. The tap-echo pad is
 a round deck-lilac disc.
 
+### Choir Arc (KORO-GIRIS-01, signature)
+
+`ChoirArc` draws the choir from the conductor's side: rows of discs around a
+short stand, with S/A/T/B at the edge. It is still, never decorative filler,
+and appears only where a place in the choir is the subject.
+
+- **Front door:** one open ring is the reader's place; waiting for approval
+  puts a dot in it. The other discs are pale and stand for no real person.
+- **Rehearsal card (conductor, 6+ singers):** one disc per singer. Full is
+  coming, half is maybe, ring is not coming, pale is no answer. Counts are
+  always written below; shape carries the state, not colour alone. All
+  "no answer" discs share one tone: sections are tinted in drawings only.
+- **New choir (conductor, no singers):** `ChoirArc.empty`, every place a thin
+  ring. A singer's page without work shows one full disc, their own.
+- Hidden on the front door above 1.4 text scale, so the action stays near.
+- **Choir home:** the choir's name is the page title and the choir picker.
+  Each state has one `BigButton`; a failed refresh is said at the top.
+
 ### Mascot (signature)
 The headset lovebird appears only at set moments: intro, empty states,
 celebration, the "YOU ARE HERE" / "LET'S GET STARTED" path marker, the

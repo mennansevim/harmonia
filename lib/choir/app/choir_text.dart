@@ -182,33 +182,14 @@ class CT {
 
   String get generalTags => _('Genel', 'Overall');
   String get replayStart => _('Başa dön', 'Back to the start');
-  String get eyebrowChoir => _('Birlikte söyle', 'Sing together');
   String get myChoirs => _('Korolarım', 'My choirs');
-  String get memberTag => _('Üye', 'Member');
   String get conductorTag => _('Şef', 'Conductor');
-  String get goToChoir => _('Koroya git', 'Go to the choir');
   String get joinAnother => _('Başka bir koroya katıl', 'Join another choir');
   String get openInvite => _('Davet dosyasını aç', 'Open the invite file');
-  String get inviteHint => _(
-    'Davet dosyasını açarak koronun çalışma alanına katıl.',
-    'Open the invite file to join your choir\'s space.',
-  );
-  String get emptyHeadline =>
-      _('Sesin, birlikte\ndaha güçlü.', 'Your voice,\nstronger together.');
-  String get emptyBody => _(
-    'Henüz bir koroya katılmadın. Şefinden gelen davet dosyasını açarak başlayabilirsin.',
-    'You have not joined a choir yet. Open the invite file from your conductor to begin.',
-  );
-  String get workspace => _('Çalışma alanın', 'Your space');
-  String get latestWork => _('Son ödev', 'Latest assignment');
   String get openWork => _('Ödevi aç', 'Open assignment');
-  String get thisPiece => _('Bu ödevdeki eser', 'In this assignment');
   String get thisPieces => _('Bu ödevdeki eserler', 'In this assignment');
   String get deviceOnly => _('Bu cihazdaki bilgiler', 'Stored on this device');
   String get openWorkFile => _('Ödev dosyası aç', 'Open an assignment file');
-  String get crumbMember => _('Koro / Üye', 'Choir / Member');
-  String get crumbConductor =>
-      _('Koro / Şef çalışma alanı', 'Choir / Conductor');
   String crumbWork(String choir) => _('$choir / Ödev', '$choir / Assignment');
   String crumbPractice(String choir) =>
       _('$choir / Çalış', '$choir / Practice');
@@ -218,10 +199,6 @@ class CT {
   String get crumbNewPiece => _('Yeni ödev / Eser', 'New assignment / Piece');
   String get crumbReview =>
       _('Şef / Kayıt değerlendirme', 'Conductor / Review');
-  String get workSummary => _('Ödev özeti', 'Assignment summary');
-  String get conductorWork => _('Şefin ödevi', 'Your assignment');
-  String get seeSubmissions => _('Gönderimleri gör', 'See submissions');
-  String endsOn(String date) => _('Bitiş: $date', 'Ends $date');
   String get submissions => _('Gönderimler', 'Submissions');
   String get workInfo => _('Ödev bilgileri', 'Details');
   String get submissionSummary => _('Gönderim özeti', 'Submission summary');
@@ -732,10 +709,6 @@ class CT {
 
   // Online choir (CHOIR-B1, ADR-041)
   String get onlineTitle => _('Çevrimiçi koro', 'Online choir');
-  String get onlineBody => _(
-    'Şef koroyu kurar, sen davet koduyla katılırsın. Şef onaylayınca partin belirlenir.',
-    'The conductor sets up the choir and you join with an invite code. Once approved, your part is set.',
-  );
   String get signIn => _('Giriş yap', 'Sign in');
   String get signOut => _('Çıkış yap', 'Sign out');
   String get deleteAccount => _('Hesabı sil', 'Delete account');
@@ -1090,7 +1063,6 @@ class CT {
 
   // Choir mode (STRAT-03 Faz 1): its own bottom bar and home.
   String get modeVoice => _('Ses eğitimi', 'Voice training');
-  String get modeVoiceShort => _('Ses', 'Voice');
   String get modeChoir => _('Koro', 'Choir');
   String get modeSwitchLabel =>
       _('Ses eğitimi ile koro arasında geç', 'Switch between voice and choir');
@@ -1108,12 +1080,6 @@ class CT {
   String get queueEmpty => _(
     'Bekleyen kayıt yok. Gönderilen kayıtlar burada sıraya girer.',
     'Nothing waiting. Sent takes queue up here.',
-  );
-  String get choirEntryTitle =>
-      _('Koronla buradan çalış', 'Work with your choir here');
-  String get choirEntryBody => _(
-    'Şefin bir davet kodu verdiyse onunla katıl. Şefsen koronu kur ve koristleri davet et.',
-    'If your conductor gave you an invite code, join with it. If you conduct, set up your choir and invite the singers.',
   );
   String get haveInvite => _('Davet kodum var', 'I have an invite code');
 

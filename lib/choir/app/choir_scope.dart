@@ -104,13 +104,20 @@ class ChoirScope extends InheritedNotifier<ChoirStore> {
 /// rather than pushed: it has no back arrow, and actions that would close
 /// the page (leaving or deleting a choir) leave it in place instead.
 class ChoirTabFrame extends InheritedWidget {
-  const ChoirTabFrame({super.key, required super.child});
+  const ChoirTabFrame({super.key, this.onPickChoir, required super.child});
+
+  /// Opens the choir picker; the choir's name on its home page calls it.
+  final VoidCallback? onPickChoir;
 
   static bool of(BuildContext context) =>
       context.getInheritedWidgetOfExactType<ChoirTabFrame>() != null;
 
+  static VoidCallback? pickerOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ChoirTabFrame>()?.onPickChoir;
+
   @override
-  bool updateShouldNotify(ChoirTabFrame oldWidget) => false;
+  bool updateShouldNotify(ChoirTabFrame oldWidget) =>
+      onPickChoir != oldWidget.onPickChoir;
 }
 
 /// A pushed choir screen: a back arrow with where you are, a large title,
@@ -124,8 +131,12 @@ class ChoirPage extends StatelessWidget {
     this.bottom,
     this.trailing,
     this.subtitle,
+    this.header,
   });
   final String title;
+
+  /// Stands in for the plain title (the choir's name with its picker).
+  final Widget? header;
   final String crumb;
   final List<Widget> children;
   final Widget? bottom;
@@ -144,10 +155,12 @@ class ChoirPage extends StatelessWidget {
           children: [
             if (ChoirTabFrame.of(context))
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 16, 16, 0),
+                padding: EdgeInsets.fromLTRB(24, crumb.isEmpty ? 0 : 16, 16, 0),
                 child: Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: Text(text.caps(crumb), style: TT.crumb),
+                  child: crumb.isEmpty
+                      ? const SizedBox.shrink()
+                      : Text(text.caps(crumb), style: TT.crumb),
                 ),
               )
             else
@@ -159,7 +172,8 @@ class ChoirPage extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(24, 4, 24, 20),
                 children: [
-                  Semantics(header: true, child: Text(title, style: TT.h1)),
+                  header ??
+                      Semantics(header: true, child: Text(title, style: TT.h1)),
                   if (subtitle != null || trailing != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 26),
@@ -182,7 +196,10 @@ class ChoirPage extends StatelessWidget {
                       ),
                     ),
                   SizedBox(
-                    height: subtitle != null || trailing != null ? 20 : 26,
+                    height:
+                        header != null || subtitle != null || trailing != null
+                        ? 20
+                        : 26,
                   ),
                   ...children,
                 ],

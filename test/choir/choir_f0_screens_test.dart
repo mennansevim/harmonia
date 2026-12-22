@@ -185,6 +185,7 @@ void main() {
   });
 
   testWidgets('offline is said with the time of the last read', (tester) async {
+    tall(tester);
     late ChoirStore ece;
     late TrainerStore trainer;
     await tester.runAsync(() async {

@@ -182,8 +182,22 @@ class _HomeShellState extends State<HomeShell> {
         final choir = choirMode
             ? choirModeChoir(context, store.choirModeId)
             : null;
+        final VoidCallback? pickChoir = choir == null
+            ? null
+            : () => showChoirPicker(
+                context,
+                selected: choir.id,
+                onPick: (id) => _pickChoir(store, id),
+                onManage: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ChoirTab(asTab: false),
+                  ),
+                ),
+              );
         final items = choirMode
-            ? (choir == null ? <ShellTab>[] : choirTabs(context, choir))
+            ? (choir == null
+                  ? <ShellTab>[]
+                  : choirTabs(context, choir, onPickChoir: pickChoir))
             : _voiceTabs();
         final current = choirMode ? _choirTab : _tab;
         final index = items.indexWhere((d) => d.key == current);
@@ -198,7 +212,7 @@ class _HomeShellState extends State<HomeShell> {
 
         Widget body = items.isEmpty
             // No choir on this device yet: the way in.
-            ? const ChoirTab(trailing: ProfileButton())
+            ? const ChoirTab()
             : IndexedStack(
                 index: selected,
                 children: [
@@ -211,6 +225,7 @@ class _HomeShellState extends State<HomeShell> {
         // The Column stays in place either way so the tabs keep their state.
         // In the choir mode the other tabs keep a compact row: the choir's
         // name with its picker and the profile button, without the switch.
+        // The first tab's page carries the name itself (KORO-GIRIS-01).
         final firstTab = items.isEmpty || selected == 0;
         // The voice mode shows no switch on top (user decision 2026-12-02):
         // Today opens with the learner's day, and the switch lives in
@@ -233,18 +248,7 @@ class _HomeShellState extends State<HomeShell> {
                       choirMode: choirMode,
                       onMode: (m) => _setMode(store, m),
                       choir: choir,
-                      onPickChoir: choir == null
-                          ? null
-                          : () => showChoirPicker(
-                              context,
-                              selected: choir.id,
-                              onPick: (id) => _pickChoir(store, id),
-                              onManage: () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => const ChoirTab(asTab: false),
-                                ),
-                              ),
-                            ),
+                      onPickChoir: pickChoir,
                     ),
                   ),
                 ),
@@ -324,8 +328,8 @@ class _StageBehind extends StatelessWidget {
 }
 
 /// The two halves of the app, side by side at the top: voice training and
-/// choir. In the choir mode it also names the choir shown and opens the
-/// choir picker, with Settings beside it.
+/// choir, with the profile button. Compact, it names the choir shown and
+/// opens the choir picker instead.
 class _ModeBar extends StatelessWidget {
   const _ModeBar({
     this.compact = false,
@@ -446,13 +450,22 @@ class _ModeBar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(4, 4, 4, 18),
-            child: VocalartWordmark(color: onStage ? stageInk : null),
+            padding: const EdgeInsets.only(left: 4, bottom: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: VocalartWordmark(color: onStage ? stageInk : null),
+                  ),
+                ),
+                const ProfileButton(),
+              ],
+            ),
           ),
           Row(
             children: [
               Expanded(
-                flex: 3,
                 child: Semantics(
                   container: true,
                   label: text.modeSwitchLabel,
@@ -492,15 +505,7 @@ class _ModeBar extends StatelessWidget {
                         ),
                         Row(
                           children: [
-                            // Beside the choir name there is room for the short
-                            // label only.
-                            segment(
-                              'voice',
-                              choirMode && choir != null
-                                  ? text.modeVoiceShort
-                                  : text.modeVoice,
-                              Ic.mic,
-                            ),
+                            segment('voice', text.modeVoice, Ic.mic),
                             segment('choir', text.modeChoir, Ic.users),
                           ],
                         ),
@@ -509,11 +514,6 @@ class _ModeBar extends StatelessWidget {
                   ),
                 ),
               ),
-              if (choirMode && choir != null) ...[
-                const SizedBox(width: 8),
-                Flexible(flex: 2, child: _picker()),
-                const ProfileButton(),
-              ],
             ],
           ),
         ],

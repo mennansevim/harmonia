@@ -37,13 +37,20 @@ Choir? choirModeChoir(BuildContext context, String? preferred) {
 /// also Listening; the conductor Choir · Assignments · Listening ·
 /// Calendar · Members. The library is one tap away on the choir page for
 /// everyone (KORO-EX-01: the singers' library tab became Exercises).
-List<ShellTab> choirTabs(BuildContext context, Choir choir) {
+List<ShellTab> choirTabs(
+  BuildContext context,
+  Choir choir, {
+  VoidCallback? onPickChoir,
+}) {
   final store = ChoirScope.of(context).store;
   final text = CT.of(context);
   final conductor = store.isConductor(choir);
   final leads = store.meIn(choir.id)?.leadsPart ?? false;
-  Widget framed(String tag, Widget page) =>
-      ChoirTabFrame(key: ValueKey('$tag-${choir.id}'), child: page);
+  Widget framed(String tag, Widget page) => ChoirTabFrame(
+    key: ValueKey('$tag-${choir.id}'),
+    onPickChoir: onPickChoir,
+    child: page,
+  );
   final queue = store.reviewQueue(choir.id).length;
   return [
     ShellTab(
