@@ -5,6 +5,7 @@ import 'package:resonia/domain/models/measurement_provenance.dart';
 
 class FakeAudioLabBackend implements AudioLabBackend, AudioRecordingReader {
   Completer<CapturedAudioSamples>? readGate;
+  Completer<void>? readStarted;
   Object? readFailure;
 
   /// Optional PCM returned by readRecording; caller keeps `captured` in sync.
@@ -13,6 +14,9 @@ class FakeAudioLabBackend implements AudioLabBackend, AudioRecordingReader {
   @override
   Future<CapturedAudioSamples> readRecording() async {
     calls.add('read');
+    if (readStarted case final started? when !started.isCompleted) {
+      started.complete();
+    }
     if (readFailure != null) throw readFailure!;
     return readGate == null
         ? CapturedAudioSamples(
@@ -28,7 +32,9 @@ class FakeAudioLabBackend implements AudioLabBackend, AudioRecordingReader {
   bool permission = true;
   bool capturing = false;
   Completer<bool>? permissionGate;
+  Completer<void>? permissionStarted;
   Completer<void>? startGate;
+  Completer<void>? startStarted;
   Completer<PlaybackHandle>? playbackGate;
   Completer<CapturedAudio>? stopGate;
   Completer<void> playbackEnd = Completer();
@@ -43,6 +49,9 @@ class FakeAudioLabBackend implements AudioLabBackend, AudioRecordingReader {
   @override
   Future<bool> requestMicrophonePermission() async {
     calls.add('permission');
+    if (permissionStarted case final started? when !started.isCompleted) {
+      started.complete();
+    }
     return permissionGate == null ? permission : await permissionGate!.future;
   }
 
@@ -50,6 +59,9 @@ class FakeAudioLabBackend implements AudioLabBackend, AudioRecordingReader {
   Future<void> startCapture() async {
     calls.add('start');
     capturing = true;
+    if (startStarted case final started? when !started.isCompleted) {
+      started.complete();
+    }
     await startGate?.future;
   }
 

@@ -64,9 +64,25 @@ void main() {
     expect(session.calibration!.isUsable, isTrue);
   }
 
+  Future<void> waitForPhase(SingleToneSessionPhase phase) async {
+    if (session.phase == phase) return;
+    final reached = Completer<void>();
+    void listener() {
+      if (session.phase == phase && !reached.isCompleted) reached.complete();
+    }
+
+    session.addListener(listener);
+    try {
+      await reached.future.timeout(const Duration(seconds: 5));
+    } finally {
+      session.removeListener(listener);
+    }
+  }
+
   Future<void> respond() async {
+    await waitForPhase(SingleToneSessionPhase.referencePlaying);
     backend.playbackEnd.complete();
-    await _settle();
+    await waitForPhase(SingleToneSessionPhase.responding);
     expect(session.canFinishResponse, isTrue);
     session.finishResponse();
   }
@@ -149,11 +165,11 @@ void main() {
       backend.nextClip(_answer());
       worker.gate = Completer();
       final run = session.startAttempt();
-      await _settle();
+      await waitForPhase(SingleToneSessionPhase.referencePlaying);
       expect(session.phase, SingleToneSessionPhase.referencePlaying);
       expect(backend.calls, isNot(contains('start')));
       await respond();
-      await _settle();
+      await waitForPhase(SingleToneSessionPhase.analyzing);
       expect(session.phase, SingleToneSessionPhase.analyzing);
       expect(backend.calls.last, 'discard');
       worker.gate!.complete(
@@ -184,7 +200,6 @@ void main() {
     await calibrate();
     backend.nextClip(List.filled(_rate, 0.0));
     final run = session.startAttempt();
-    await _settle();
     await respond();
     await run;
     expect(session.outcome!.retryReason, SessionRetryReason.quality);
@@ -199,8 +214,9 @@ void main() {
       await calibrate();
       backend.calls.clear();
       backend.permissionGate = Completer<bool>();
+      backend.permissionStarted = Completer<void>();
       final run = session.startAttempt();
-      await _settle();
+      await backend.permissionStarted!.future;
       final cancellation = session.cancel();
       await _settle();
       expect(session.canStart, isFalse);
@@ -218,7 +234,7 @@ void main() {
   test('reference cancellation does not count uncompleted playback', () async {
     await calibrate();
     final run = session.startAttempt();
-    await _settle();
+    await waitForPhase(SingleToneSessionPhase.referencePlaying);
     await session.cancel();
     await run;
     backend.playbackEnd.complete();
@@ -232,10 +248,11 @@ void main() {
     await calibrate();
     backend.calls.clear();
     backend.startGate = Completer<void>();
+    backend.startStarted = Completer<void>();
     final run = session.startAttempt();
-    await _settle();
+    await waitForPhase(SingleToneSessionPhase.referencePlaying);
     backend.playbackEnd.complete();
-    await _settle();
+    await backend.startStarted!.future;
     expect(backend.calls.last, 'start');
     final cancellation = session.cancel();
     await _settle();
@@ -258,7 +275,6 @@ void main() {
     backend.nextClip(_answer());
     backend.stopFailure = StateError('native stop failed');
     final run = session.startAttempt();
-    await _settle();
     await respond();
     await run;
     expect(session.outcome!.retryReason, SessionRetryReason.captureFailed);
@@ -274,11 +290,10 @@ void main() {
       backend.nextClip(_answer());
       worker.gate = Completer();
       final run = session.startAttempt();
-      await _settle();
       await respond();
-      await _settle();
+      await waitForPhase(SingleToneSessionPhase.analyzing);
       backend.events.add(AudioLabInterruption.routeChanged);
-      await _settle();
+      await waitForPhase(SingleToneSessionPhase.finished);
       expect(session.outcome!.retryReason, SessionRetryReason.interrupted);
       expect(session.canStart, isFalse);
       worker.gate!.complete(
@@ -300,9 +315,8 @@ void main() {
       backend.nextClip(_answer());
       worker.gate = Completer();
       final run = session.startAttempt();
-      await _settle();
       await respond();
-      await _settle();
+      await waitForPhase(SingleToneSessionPhase.analyzing);
       await session.close();
       var changes = 0;
       session.addListener(() => changes++);

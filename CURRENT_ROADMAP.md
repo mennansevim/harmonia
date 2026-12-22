@@ -1,5 +1,11 @@
 # Resonia — Current Roadmap
 
+**2026-12-22 — SESSION-01 kayıt öncesi ses yolu:** Tek nota ve
+kısa ezgide izin sonrası, referans öncesi ve cevap mikrofonu
+açılmadan önce ses yolu yeniden kontrol edilir. Bildirimsiz değişim
+veya bilinen yol bilgisinin kaybolması ölçümü iptal eder, kalibrasyonu
+geçersiz kılar. Fiziksel cihaz kabulü açık.
+
 **2026-12-22 — KORO-REF-01 F1 sesli ısınma kodlandı (kullanıcı onaylı;
 yayımlanmadı):** Koro Egzersiz'de **Isınmaya başla** (5 ve 10 dakika):
 piyano kalıbı çalar, korist söyler, ton yarım ses yürür, adımlar kendiliğinden

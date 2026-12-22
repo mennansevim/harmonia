@@ -547,10 +547,23 @@ void main() {
     final samples = _answer(target.frequencyHz);
     backend.nextClip(samples);
     final gate = backend.readGate = Completer<CapturedAudioSamples>();
+    final readStarted = backend.readStarted = Completer<void>();
+    final playing = Completer<void>();
+    final finished = Completer<void>();
+    session.addListener(() {
+      if (session.phase == SingleToneSessionPhase.referencePlaying &&
+          !playing.isCompleted) {
+        playing.complete();
+      }
+      if (session.phase == SingleToneSessionPhase.finished &&
+          !finished.isCompleted) {
+        finished.complete();
+      }
+    });
     final attempt = session.startAttempt();
-    await _settle(5);
+    await playing.future;
     player.completion.complete();
-    await _settle();
+    await readStarted.future;
     try {
       expect(backend.calls, contains('read'));
       backend.events.add(AudioLabInterruption.routeChanged);
@@ -564,7 +577,7 @@ void main() {
       );
     }
     await attempt;
-    await _settle(0);
+    await finished.future;
     expect(
       session.diagnosticOutcome?.retryReason,
       SessionRetryReason.interrupted,

@@ -1,5 +1,24 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-22 — SESSION-01 izin ve kayıt öncesi ses yolu
+
+- Tek nota/ezgi ortak oturumu izin sonrasında referans veya mikrofon
+  açmadan önce, cevap için de referans tamamlandığında ses yolu
+  imzasını tekrar okur. Farklı imza veya bilinen probun kaybında
+  nötr kesinti; kayıt, DSP ve sonuç yok; kalibrasyon sıfırlanır.
+- İzin sırasında kalibrasyon ve cevap, referans sonrası farklı
+  çıkış ve prob kaybı için dört yeni sahte kaynak regresyonu.
+- Önceki F1 tam koşusunda kararsız kalan laboratuvar kalibrasyonu
+  ve ders PCM okuma testleri aşama/okuma sinyaliyle bekler.
+  İlk hedefli koşuda dört ezgi testi sabit süre beklentisinde
+  başarısız oldu; bunlar da aşama/sinyal beklemesine geçirildi.
+- Son hedefli koşu: 141 başarılı, 0 hata. Altı dosyanın biçim
+  kontrolü ve hedefli statik analiz temiz. Tam statik analizde
+  eşzamanlı koro çalışmasının `test/choir/works_screens_test.dart`
+  dosyasında kullanılmayan import uyarısı vardı; bu dosyaya
+  dokunulmadı. Tam test paketi yeniden çalıştırılmadı.
+- Fiziksel iOS/Android cihaz, izin ve gerçek ses yolu QA açık.
+
 ## 2026-12-22 · KORO-REF-01 F1: sesli ısınma
 
 - Kullanıcı "Ortak çalıcıyla başla" dedi (karar 7). Sunucu ve paketler

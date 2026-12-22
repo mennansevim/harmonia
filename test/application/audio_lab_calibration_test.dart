@@ -51,9 +51,22 @@ void main() {
 
   Future<void> calibrate(List<double> clip) async {
     backend.nextClip(clip);
+    final completed = Completer<void>();
+    void listener() {
+      if (controller.phase == AudioLabPhase.idle ||
+          controller.phase == AudioLabPhase.error) {
+        if (!completed.isCompleted) completed.complete();
+      }
+    }
+
     await controller.calibrateNoiseFloor();
     expect(controller.phase, AudioLabPhase.calibrating);
-    await _settle();
+    controller.addListener(listener);
+    try {
+      await completed.future;
+    } finally {
+      controller.removeListener(listener);
+    }
   }
 
   test('calibration measures, deletes the clip and binds the route', () async {

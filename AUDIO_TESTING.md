@@ -2,6 +2,12 @@
 
 **Güncelleme:** 2026-10-11. Bu dosya uygulanmış altyapıyı ve henüz uygulanmamış cihaz işlerini ayırır.
 
+**2026-12-22 — SESSION-01 kayıt öncesi:** İzin diyaloğu sırasında
+ve referans sonu–cevap başı arasında kulaklık/çıkış değiştir.
+Bilinen ses yolu değişmişse veya prob artık okunamıyorsa cevap
+mikrofonu açılmamalı, kalibrasyon geçersiz olmalı. Bildirimsiz
+değişim sahte kaynakta sınanır; fiziksel cihaz kontrolü açık.
+
 
 **2026-12-21 — SESSION-01:** Tek nota ve ezgi sırasında ses
 kaynakları kapanamazsa puan/kanıt ve tekrar dinleme oluşmamalı;

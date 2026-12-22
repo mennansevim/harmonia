@@ -142,9 +142,21 @@ class SingleToneSessionController extends ChangeNotifier {
     return result;
   }
 
-  Future<void> _startCapture(int epoch) => _media(() async {
-    if (_current(epoch)) await backend.startCapture();
-  });
+  Future<void> _checkRoute(int epoch, AudioRouteSnapshot expected) async {
+    if (!_current(epoch)) return;
+    final route = await _route();
+    if (_current(epoch) && route.signature != expected.signature) {
+      throw const _CaptureRouteChanged();
+    }
+  }
+
+  Future<void> _startCapture(int epoch, AudioRouteSnapshot expected) =>
+      _media(() async {
+        // The permission dialog/reference may have changed the route without
+        // delivering an interruption event. Check again before opening the mic.
+        await _checkRoute(epoch, expected);
+        if (_current(epoch)) await backend.startCapture();
+      });
 
   Future<CapturedAudioSamples?> _finishCapture(
     int epoch,
@@ -245,7 +257,7 @@ class SingleToneSessionController extends ChangeNotifier {
     final decision = RoutePolicy.assess(route, CapturePurpose.pitchResponse);
     try {
       if (!await _permission(epoch, decision)) return;
-      await _startCapture(epoch);
+      await _startCapture(epoch, route);
       if (epoch != _epoch || _closed) return;
       await _sleep(calibrationDuration);
       if (epoch != _epoch || _closed) return;
@@ -302,9 +314,10 @@ class SingleToneSessionController extends ChangeNotifier {
       // Ask before the reference so a permission dialog never splits
       // listening from answering.
       if (!await _permission(epoch, decision)) return;
-      final handle = await _media(
-        () async => _current(epoch) ? await backend.playReference() : null,
-      );
+      final handle = await _media(() async {
+        await _checkRoute(epoch, route);
+        return _current(epoch) ? await backend.playReference() : null;
+      });
       if (handle == null || !_current(epoch)) return;
       // Use the same cancellable timer as the response window, so an
       // interruption releases the wait without leaving a deadline running.
@@ -333,7 +346,7 @@ class SingleToneSessionController extends ChangeNotifier {
       _set(SingleToneSessionPhase.waiting);
       await delay;
       if (epoch != _epoch || _closed) return;
-      await _startCapture(epoch);
+      await _startCapture(epoch, route);
       if (epoch != _epoch || _closed) return;
       final window = _sleep(responseWindow);
       _set(SingleToneSessionPhase.responding);

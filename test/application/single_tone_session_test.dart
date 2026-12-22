@@ -222,6 +222,60 @@ void main() {
     },
   );
 
+  for (final calibrating in [true, false]) {
+    test(
+      'silent route drift during permission (calibrating=$calibrating)',
+      () async {
+        if (!calibrating) await calibrate();
+        backend.calls.clear();
+        backend.permissionGate = Completer<bool>();
+        backend.permissionStarted = Completer<void>();
+        final run = calibrating ? session.calibrate() : session.startAttempt();
+        await backend.permissionStarted!.future;
+        backend.route = const AudioRouteSnapshot(
+          input: AudioRouteKind.builtIn,
+          output: AudioRouteKind.bluetooth,
+        );
+        backend.permissionGate!.complete(true);
+        await run;
+        expect(session.outcome?.retryReason, SessionRetryReason.interrupted);
+        expect(session.calibration, isNull);
+        expect(backend.calls, isNot(contains('reference')));
+        expect(backend.calls, isNot(contains('start')));
+        expect(worker.calls, 0);
+      },
+    );
+  }
+
+  for (final unavailable in [false, true]) {
+    test(
+      'silent route drift after reference (probe unavailable=$unavailable)',
+      () async {
+        await calibrate();
+        backend.calls.clear();
+        session.addListener(() {
+          if (session.phase == SingleToneSessionPhase.waiting) {
+            if (unavailable) {
+              backend.routeFailure = StateError('route unavailable');
+            } else {
+              backend.route = const AudioRouteSnapshot(
+                input: AudioRouteKind.builtIn,
+                output: AudioRouteKind.bluetooth,
+              );
+            }
+          }
+        });
+        backend.playbackEnd.complete();
+        await session.startAttempt();
+        expect(session.outcome?.retryReason, SessionRetryReason.interrupted);
+        expect(session.calibration, isNull);
+        expect(backend.calls, contains('reference'));
+        expect(backend.calls, isNot(contains('start')));
+        expect(worker.calls, 0);
+      },
+    );
+  }
+
   test('silent route drift at capture end invalidates the result', () async {
     await calibrate();
     backend.calls.clear();
