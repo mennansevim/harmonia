@@ -2,9 +2,8 @@
 
 **2026-12-22 — 1.0.60 (60) TestFlight'a yüklendi:** Ana klasörün
 commit'siz işleri ile `feat/astra-yenileme`'nin düzeltmeleri (R1, R11, R12)
-geçici bir worktree'de birleşip derlendi ve `main`'e alındı. **Sonraki işler
-ve sürüm `main`'den ilerlemeli;** `feat/revenuecat-observer` çalışma ağacında
-astra düzeltmeleri yok. Cihaz denemesi açık.
+geçici bir worktree'de birleşip derlendi ve `main`'e alındı. Ana klasör
+artık `main` dalında; sonraki işler ve sürüm oradan ilerler. Cihaz denemesi açık.
 
 **2026-12-22 — KULLANIM-01, kullanım önerisinin ilk paketi (kullanıcı
 onaylı):** İlk açılış sorulardan önce iki nota dinletir (ilk ses 3.

@@ -8,7 +8,8 @@
   alındı ve GitHub'a gönderildi.
 - Kaynak (kullanıcı kararı): ana klasörün commit'siz hâli +
   `feat/astra-yenileme` (`5cceac6`; R1, R11, R12), geçici worktree'de
-  birleşti. Birleşim `main`'de; ana klasörün çalışma ağacına alınmadı.
+  birleşti. Birleşim `main`'de; ana klasör de aynı gün `main` dalına
+  geçirildi.
 - Çakışmalar: alkış ekranı ve testinde ana klasörün hâli; ses sürücüsünde
   yalnız import'lar; ekran turunda astra'nın yapısı + `ob_listen` adımı (tur
   isteğe bağlı, koşulmadı). `trainer_store_v1.json` örneğine
