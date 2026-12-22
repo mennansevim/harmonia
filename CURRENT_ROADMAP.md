@@ -1,5 +1,9 @@
 # Resonia — Current Roadmap
 
+**2026-12-22 — 1.0.62 (62) TestFlight'a yüklendi:** `323ec96`'dan derlendi;
+koro F0–F2 ve SESSION-01 içinde. App Store Connect işliyor. Açık: iki
+telefonda şef–korist denemesi (eser, ödev, zor yer, kayıt gönderme).
+
 **2026-12-22 — CONS-02f referans/cevap ses yolu güvenliği:** Akor
 referansının başı, doğal bitişi ve cevap kaydı öncesindeki ses yolu
 imzaları eşleşmezse dinleme geçersizleşir, mikrofon açılmaz.
@@ -15,14 +19,12 @@ veya bilinen yol bilgisinin kaybolması ölçümü iptal eder, kalibrasyonu
 geçersiz kılar. Fiziksel cihaz kabulü açık.
 
 **2026-12-22 — KORO-REF-01 F2 eserler ve zor yer kodlandı (kullanıcı onaylı;
-yayımlanmadı, sunucu değişikliği canlıda değil):** Eserin MIDI'si, notası,
+sunucu değişikliği canlıda, uygulama TestFlight 1.0.62'de):** Eserin MIDI'si, notası,
 kayıtları ve ödevleri tek sayfada. Şef ödevde eser seçer, dosya yeniden
 yüklenmez; aynı ölçülerde koristin basamağı korunur. Eski ödevlerden eser
 önerisi çıkar, şef birleştirir, ayırır, onaylar. Çalışma ekranında **Zor
 yer**: 2–4 ölçü döngüsü. Eşitleme koro başına sürüm sayacına bakar. Açık:
-migration'lar yalnız yerel Postgres 17'de sınandı (pgTAP 42/42); canlıya
-alma ayrı izin ister, o zamana kadar çevrimiçi koroda Eserler görünmez. Gerçek telefon ve
-sunucu denemesi yapılmadı.
+gerçek telefon ve girişli sunucu denemesi.
 
 **2026-12-22 — KORO-REF-01 F1 sesli ısınma kodlandı (kullanıcı onaylı;
 yayımlanmadı):** Koro Egzersiz'de **Isınmaya başla** (5 ve 10 dakika):

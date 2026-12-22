@@ -1,5 +1,20 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-22 · 1.0.62 (62) TestFlight'a yüklendi
+
+- Kullanıcı "IPA'yı hazırla" ve "IPA hazır olunca TestFlight'a yükle" dedi.
+  Kaynak `323ec96` (KORO-REF-01 F0–F2, SESSION-01) + sürüm artışı, geçici
+  kopyada; ana klasörde o sırada süren commit'siz işler pakette yok.
+- Aynı kaynak kodun tam testi commit'ten önce geçti: 3354 geçti, 14 atlandı.
+- `flutter build ipa --release`; define'lar 1.0.61'dekilerle aynı, geçici
+  JSON silindi. `verify_ios_ipa.py` geçti: Apple Distribution L3Z9U2B39K,
+  yetkiler, 25 gizlilik manifesti, 1.0.62 / 62. `Vocalart.ipa` 51880310
+  bayt, SHA-256
+  `32f257f79f753c46e44dcfc9f80ec95fc923f2776cd18bc86ddc3b378da1f55c`;
+  kopyası `build/ios/ipa-1.0.62+62/`.
+- `xcodebuild -exportArchive` (`destination=upload`) 19:44'te "Upload
+  succeeded"; App Store Connect'te işleniyor. Fiziksel cihaz denemesi yok.
+
 ## 2026-12-22 — CONS-02f referans/cevap ses yolu
 
 - Sıralı 2/3/4 ses oturumunda referans öncesi ve doğal bitiş/hatırlama
@@ -17,6 +32,19 @@
   (10 dk 11 sn).
   Sahte kaynak ve tanı testleri; lisanslı gerçek piyano bankası,
   fiziksel iOS/Android ve eğitimci doğrulaması yok.
+
+## 2026-12-22 · KORO-REF-01 F2: migration canlıda
+
+- Kullanıcı onayı ("F2 migration'larını canlıya al"). Proje
+  `vocalart-koro`; `supabase db push --dry-run` yalnız `20261222120000` ve
+  `20261222120100` dosyalarını listeledi, `supabase db push` ikisini uyguladı.
+- Önce: değişecek üç fonksiyon canlıda repodakiyle aynıydı; canlıda koro,
+  ödev ve kayıt yoktu.
+- Sonra, salt okunur: fonksiyonlar, yetkiler, tetikleyiciler, satır güvenliği
+  ve türler yerelde sınananla aynı (21/21). Girişsiz kullanıcı yeni tabloyu
+  okuyamaz, değiştiren fonksiyonları çalıştıramaz.
+- Canlı API'ye girişsiz üç çağrı 42501 ile reddedildi.
+- Yapılmadı: girişli uçtan uca deneme, pgTAP'in canlıda koşması.
 
 ## 2026-12-22 · KORO-REF-01 F2: eserler ve zor yer
 
