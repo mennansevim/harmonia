@@ -1,5 +1,9 @@
 # Resonia — Current Roadmap
 
+**2026-12-23 — 1.0.63 (63) TestFlight'a yüklendi:** `acaeea8`'den derlendi;
+yeni koro girişi (KORO-GIRIS-01/02) içinde. App Store Connect işliyor. Açık:
+gerçek telefonda onay → koro ana sayfası ve iki telefonda şef–korist denemesi.
+
 **2026-12-23 — KORO-GIRIS-02 koro kendi ana sayfasına açılır (kullanıcı isteği;
 yayımlanmadı):** Onaylanan korist ek dokunuş olmadan koro ana sayfasına
 gelir; listeden dokunmak da orayı açar, üye listesi ana sayfadaki "Üyeler"

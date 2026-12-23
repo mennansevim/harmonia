@@ -1,5 +1,20 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-23 · 1.0.63 (63) TestFlight'a yüklendi
+
+- Kullanıcı "ipa testflight" ve "girdim, TestFlight'a yükle" dedi. Kaynak
+  `acaeea8` (KORO-GIRIS-01/02, CONS-02f dahil) + sürüm artışı, geçici kopyada.
+  Ana klasördeki commit'siz AUD-DEV-02 işi pakette yok.
+- `flutter build ipa --release`; define'lar 1.0.62'dekilerle aynı, geçici JSON
+  silindi. İlk dışa aktarma "No Accounts" ile düştü; kullanıcı Xcode'da Apple
+  hesabına girdikten sonra aynı arşivden dışa aktarıldı.
+- `verify_ios_ipa.py` geçti: Apple Distribution L3Z9U2B39K, yetkiler, 25
+  gizlilik manifesti, 1.0.63 / 63. `Vocalart.ipa` 51916876 bayt, SHA-256
+  `ec56fe8f033fe30b7ea68690b5ce8950cd960ca248f4cfcca9b7b161195583cc`;
+  kopyası `build/ios/ipa-1.0.63+63/`.
+- `xcodebuild -exportArchive` (`destination=upload`) 17:06'da "Upload
+  succeeded"; App Store Connect'te işleniyor. Fiziksel cihaz denemesi yok.
+
 ## 2026-12-23 — KORO-GIRIS-02 koro kendi ana sayfasına açılır
 
 - Bulgu (KORO-GIRIS-01 simülatör denemesi, sahte sunucu): bekleme ekranı "koro
