@@ -135,6 +135,7 @@ class _JoinChoirScreenState extends State<JoinChoirScreen> {
           TextField(
             key: const Key('join_online_name'),
             controller: _name,
+            textCapitalization: TextCapitalization.words,
             onChanged: (_) => setState(() {}),
             decoration: choirField(text.yourName),
           ),

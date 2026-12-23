@@ -82,6 +82,7 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   void _pickChoir(TrainerStore store, String id) {
+    if (!mounted) return;
     setState(() {
       store.choirModeId = id;
       _choirTab = 'choir_tab_home';
@@ -190,7 +191,13 @@ class _HomeShellState extends State<HomeShell> {
                 onPick: (id) => _pickChoir(store, id),
                 onManage: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => const ChoirTab(asTab: false),
+                    builder: (_) => ChoirTab(
+                      asTab: false,
+                      onOpen: (id) {
+                        _pickChoir(store, id);
+                        Navigator.of(context).popUntil((r) => r.isFirst);
+                      },
+                    ),
                   ),
                 ),
               );
@@ -212,7 +219,7 @@ class _HomeShellState extends State<HomeShell> {
 
         Widget body = items.isEmpty
             // No choir on this device yet: the way in.
-            ? const ChoirTab()
+            ? ChoirTab(onOpen: (id) => _pickChoir(store, id))
             : IndexedStack(
                 index: selected,
                 children: [

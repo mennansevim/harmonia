@@ -76,6 +76,8 @@ extension HomeText on CT {
     'The choir is ready; its places are still empty.',
   );
 
+  String openingChoir(String name) => _('$name açılıyor…', 'Opening $name…');
+
   /// "Yarın 19:30" when it is close, "14 Kas Cum 19:30" otherwise.
   String eventHeadline(DateTime now, ChoirEvent e, String day, String time) {
     final local = e.startsAt.toLocal();

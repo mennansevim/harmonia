@@ -145,6 +145,7 @@ class _OnlineChoirScreenState extends State<OnlineChoirScreen> {
       );
     }
     final conducts = c.iConduct;
+    final here = ChoirScope.of(context).store.isOnline(c.id);
     final singers = [
       for (final m in _members)
         if (m.isSinger) m,
@@ -276,39 +277,43 @@ class _OnlineChoirScreenState extends State<OnlineChoirScreen> {
               style: TT.small.copyWith(color: TC.muted),
             ),
           ),
-        ChoirRow(
-          key: const Key('open_online_events'),
-          icon: Ic.calendarDays,
-          title: text.events,
-          subtitle: text.eventsSub,
-          trailing: _openingEvents
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : null,
-          onTap: _openingEvents ? null : _openEvents,
-        ),
-        const SizedBox(height: 12),
-        ChoirRow(
-          key: const Key('open_online_work'),
-          color: TC.sun,
-          icon: Ic.music2,
-          title: text.openOnlineWork,
-          subtitle: text.openOnlineWorkSub,
-          trailing: _opening
-              ? SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: TC.onSun,
-                  ),
-                )
-              : null,
-          onTap: _opening ? null : _openWork,
-        ),
+        // A singer whose choir is on this phone came from its home page,
+        // which has both of these.
+        if (conducts || !here) ...[
+          ChoirRow(
+            key: const Key('open_online_events'),
+            icon: Ic.calendarDays,
+            title: text.events,
+            subtitle: text.eventsSub,
+            trailing: _openingEvents
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : null,
+            onTap: _openingEvents ? null : _openEvents,
+          ),
+          const SizedBox(height: 12),
+          ChoirRow(
+            key: const Key('open_online_work'),
+            color: TC.sun,
+            icon: Ic.music2,
+            title: text.openOnlineWork,
+            subtitle: text.openOnlineWorkSub,
+            trailing: _opening
+                ? SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: TC.onSun,
+                    ),
+                  )
+                : null,
+            onTap: _opening ? null : _openWork,
+          ),
+        ],
         const SizedBox(height: 8),
         TextLink(
           conducts ? text.deleteChoir : text.leaveOnline,

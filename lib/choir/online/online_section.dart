@@ -8,6 +8,7 @@ import '../../domain/account_consent.dart';
 import '../../trainer/ui/kit.dart';
 import '../app/choir_entry.dart';
 import '../app/choir_scope.dart';
+import '../app/choir_screen.dart';
 import '../app/choir_text.dart';
 import '../app/home_text.dart';
 import '../domain/choir.dart';
@@ -55,17 +56,103 @@ Future<bool> runOnline(
 
 /// The Koro tab when the build has a server: the way in before a choir, the
 /// person's choirs after it. Every state has one main action.
-class OnlineChoirSection extends StatelessWidget {
-  const OnlineChoirSection({super.key, this.deviceChoirs = const []});
+class OnlineChoirSection extends StatefulWidget {
+  const OnlineChoirSection({
+    super.key,
+    this.deviceChoirs = const [],
+    this.onOpen,
+    this.autoOpen = false,
+  });
 
   /// Choirs kept on this device and the way to open a package: under the
   /// online choirs, above the account.
   final List<Widget> deviceChoirs;
 
+  /// Shows a choir that is on this phone now. Null opens its home page on
+  /// top of the current one.
+  final ValueChanged<String>? onOpen;
+
+  /// A singer's only choir opens by itself: right after the conductor's
+  /// approval, or after signing in on a new phone.
+  final bool autoOpen;
+
+  @override
+  State<OnlineChoirSection> createState() => _OnlineChoirSectionState();
+}
+
+class _OnlineChoirSectionState extends State<OnlineChoirSection> {
+  /// The choir being read onto this phone.
+  String? _opening;
+
+  /// Tried by itself once; a failure leaves the list and its tap.
+  final _tried = <String>{};
+
+  /// Reads the choir onto this phone when it is not there yet, then shows
+  /// its home page. A conductor without a connected Drive sets that up
+  /// first: assignments and takes have nowhere to go before it.
+  Future<void> _open(OnlineChoir c) async {
+    if (_opening != null) return;
+    final id = c.id;
+    final store = ChoirScope.read(context).store;
+    final backend = OnlineChoirScope.read(context).backend;
+    final nav = Navigator.of(context);
+    final onOpen = widget.onOpen;
+    // The shell swaps this page for the choir's home as soon as the choir
+    // is here; a page left by hand must not pull the person back.
+    final swapped = widget.autoOpen;
+    Future<void> setUp() => nav.push(
+      MaterialPageRoute<void>(builder: (_) => OnlineChoirScreen(choirId: id)),
+    );
+    if (store.remote == null) return setUp();
+    if (store.isOnline(id)) {
+      // The copy here opens at once; news arrives behind it.
+      unawaited(store.sync.refresh(id));
+    } else {
+      setState(() => _opening = id);
+      var ready = true;
+      final ok = await runOnline(context, () async {
+        if (c.iConduct) {
+          ready = (await backend.driveStatus(id)).connected;
+        }
+        if (ready) await store.syncOnline(id);
+      });
+      if (mounted) setState(() => _opening = null);
+      if (!ok || (!mounted && !swapped)) return;
+      if (!ready || !store.isOnline(id)) return setUp();
+    }
+    if (onOpen != null) return onOpen(id);
+    if (!nav.mounted) return;
+    await nav.push(
+      MaterialPageRoute<void>(builder: (_) => ChoirScreen(choirId: id)),
+    );
+  }
+
+  /// The one choir to open without a tap, if there is one.
+  OnlineChoir? _own(OnlineChoirController online) {
+    if (!widget.autoOpen || !online.signedIn || !online.settled) return null;
+    if (online.problem != null || online.waiting.isNotEmpty) return null;
+    if (online.choirs.length != 1) return null;
+    // An open age or parent question is asked on this page first.
+    final gate = AccountConsentScope.maybeOf(context)?.gate;
+    if (gate != null && gate != ConsentGate.allowed) return null;
+    final c = online.choirs.single;
+    final store = ChoirScope.of(context).store;
+    return c.iConduct || store.remote == null || store.isOnline(c.id)
+        ? null
+        : c;
+  }
+
   @override
   Widget build(BuildContext context) {
     final online = OnlineChoirScope.of(context);
     final text = CT.of(context);
+    final deviceChoirs = widget.deviceChoirs;
+    final own = _own(online);
+    if (own != null && _opening == null && _tried.add(own.id)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _open(own);
+      });
+    }
     void open(Widget page) => Navigator.of(
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => page));
@@ -205,6 +292,26 @@ class OnlineChoirSection extends StatelessWidget {
         ),
         ...another(),
       ];
+    } else if (own != null && _opening == own.id) {
+      main = [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 80),
+          child: Column(
+            children: [
+              const CircularProgressIndicator(),
+              const SizedBox(height: 20),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  text.openingChoir(own.choir.name),
+                  textAlign: TextAlign.center,
+                  style: TT.body,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ];
     } else {
       main = [
         Semantics(header: true, child: Text(text.myOnlineChoirs, style: TT.h1)),
@@ -215,7 +322,14 @@ class OnlineChoirSection extends StatelessWidget {
             icon: Ic.users,
             title: c.choir.name,
             subtitle: _role(text, c.me),
-            onTap: () => open(OnlineChoirScreen(choirId: c.id)),
+            trailing: _opening == c.id
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : null,
+            onTap: _opening != null ? null : () => _open(c),
           ),
         for (final r in waiting)
           ChoirRow(

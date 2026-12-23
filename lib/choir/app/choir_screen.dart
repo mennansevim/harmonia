@@ -6,6 +6,7 @@ import '../domain/league.dart';
 import '../domain/assignment.dart';
 import '../domain/choir.dart';
 import '../domain/event.dart';
+import '../online/online_choir_controller.dart';
 import '../online/online_choir_screen.dart';
 import 'assignment_editor.dart';
 import 'assignment_screen.dart';
@@ -306,6 +307,17 @@ class ChoirScreen extends StatelessWidget {
                   subtitle: text.shareChoirSub,
                   onTap: () => shareChoirPackage(context, choir),
                 ),
+              ),
+            // The conductor has a Members tab; for a singer this is the way
+            // to the roster and to leaving the choir.
+            if (online &&
+                (!conductor || !asTab) &&
+                OnlineChoirScope.maybeOf(context) != null)
+              GroupRow(
+                key: const Key('choir_members'),
+                leading: const HomeIcon(Ic.userRound),
+                title: text.tabMembers,
+                onTap: () => push(OnlineChoirScreen(choirId: choirId)),
               ),
             GroupRow(
               key: const Key('choir_more'),

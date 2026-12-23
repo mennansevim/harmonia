@@ -1,5 +1,32 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-23 — KORO-GIRIS-02 koro kendi ana sayfasına açılır
+
+- Bulgu (KORO-GIRIS-01 simülatör denemesi, sahte sunucu): bekleme ekranı "koro
+  burada açılır" diyordu, onaydan sonra liste geliyor, satır da üye listesini
+  açıyordu. Ana sayfa listenin en altındaki "Ödevler ve kayıtlar"daydı.
+  Davranış yeniden tasarımdan eskidir. Kullanıcı: "Düzeltmeleri yap".
+- Koristin tek korosu, onaydan ya da yeni telefonda girişten sonra kendiliğinden
+  okunur ve ana sayfası açılır. Açık yaş/veli sorusu, bekleyen başka istek veya
+  birden çok koro varsa liste kalır. Okuma başarısızsa neden söylenir, liste
+  kalır, dokunuş yeniden dener.
+- Listede koroya dokunmak ana sayfayı açar. Drive'ı bağlı olmayan şefte önce
+  kurulum (üye) sayfası açılır. "Koro ekle ya da katıl"dan seçilen koro da
+  koro modunun sekmelerinde açılır.
+- Koristin ana sayfasına "Üyeler" satırı eklendi (liste ve korodan ayrılma
+  orada). Oradan gelen koriste takvim ve ödev satırları yinelenmez.
+- Prova yanıtından sonra "Yanıtını yalnız sen ve şef görür." yerinde kalır;
+  alttaki kart kaymaz. Ad ve koro adı alanları büyük harfle başlar.
+- Sunucu, şema ve paketler değişmedi.
+- Yeni test: `test/choir/choir_open_test.dart` (5 test).
+- Doğrulama: biçim ve tam analiz temiz; tam test üç parçada 3375 geçti, 15
+  atlandı. İlk koşuda `range_ladder_test` paylaşım adımı (sabit 150 ms
+  bekleme) yük altında bir kez düştü; tek başına 5/5, parçanın yeniden
+  koşusunda da geçti.
+- Sınır: yeni akış yalnız widget testinde gerçek `HomeShell` ve sahte sunucuyla
+  denendi. Simülatör derlemesi makine yükü nedeniyle durduruldu. Gerçek
+  telefon ve girişli gerçek sunucu denemesi açık.
+
 ## 2026-12-23 — KORO-GIRIS-01 koro girişi baştan tasarlandı
 
 - Kullanıcı isteği: "koro modülünün girişini tasarımını baştan yap." "Giriş"

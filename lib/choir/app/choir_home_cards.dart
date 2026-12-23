@@ -217,10 +217,9 @@ class _NextEventCardState extends State<NextEventCard> {
                   ),
               ],
             ),
-            if (mine == null) ...[
-              const SizedBox(height: 8),
-              Text(text.rsvpSeenBy, style: TT.small),
-            ],
+            // Stays after the answer too, so nothing below moves.
+            const SizedBox(height: 8),
+            Text(text.rsvpSeenBy, style: TT.small),
           ],
         ],
       ),

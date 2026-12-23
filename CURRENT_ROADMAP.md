@@ -1,5 +1,12 @@
 # Resonia — Current Roadmap
 
+**2026-12-23 — KORO-GIRIS-02 koro kendi ana sayfasına açılır (kullanıcı isteği;
+yayımlanmadı):** Onaylanan korist ek dokunuş olmadan koro ana sayfasına
+gelir; listeden dokunmak da orayı açar, üye listesi ana sayfadaki "Üyeler"
+satırındadır. Drive'sız şefte önce kurulum açılır. Prova yanıtı kartı
+kaydırmaz. Tam koşu: 3375 geçti, 15 atlandı. Açık: simülatör,
+gerçek telefon ve girişli sunucu denemesi.
+
 **2026-12-23 — KORO-GIRIS-01 koro girişi baştan tasarlandı (kullanıcı isteği;
 yayımlanmadı):** Korosu olmayanın gördüğü kapı ve koronun ana
 sayfası yeniden kuruldu. İmza çizim **Koro yayı**: kapıda boş yer, onay

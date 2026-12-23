@@ -91,6 +91,7 @@ class _JoinSheetState extends State<_JoinSheet> {
           TextField(
             key: const Key('join_name'),
             controller: _name,
+            textCapitalization: TextCapitalization.words,
             onChanged: (_) => setState(() {}),
             decoration: choirField(text.yourName),
           ),
@@ -151,6 +152,7 @@ class _CreateSheetState extends State<_CreateSheet> {
           TextField(
             key: const Key('create_choir_name'),
             controller: _choir,
+            textCapitalization: TextCapitalization.words,
             onChanged: (_) => setState(() {}),
             decoration: choirField(text.choirName),
           ),
@@ -158,6 +160,7 @@ class _CreateSheetState extends State<_CreateSheet> {
           TextField(
             key: const Key('create_my_name'),
             controller: _name,
+            textCapitalization: TextCapitalization.words,
             onChanged: (_) => setState(() {}),
             decoration: choirField(text.yourName),
           ),
@@ -182,8 +185,11 @@ class _CreateSheetState extends State<_CreateSheet> {
 
 /// The Koro tab before a choir is open: the way in, or the person's choirs.
 class ChoirTab extends StatelessWidget {
-  const ChoirTab({super.key, this.asTab = true});
+  const ChoirTab({super.key, this.asTab = true, this.onOpen});
   final bool asTab;
+
+  /// Shows an online choir in the choir mode's own tabs; given by the shell.
+  final ValueChanged<String>? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -213,6 +219,8 @@ class ChoirTab extends StatelessWidget {
           // Server build (ADR-041): the online choir leads; choirs kept on
           // this device from packages stay reachable below it.
           OnlineChoirSection(
+            onOpen: onOpen,
+            autoOpen: asTab && onOpen != null,
             deviceChoirs: [
               if (here.isNotEmpty) ...[
                 Caption(text.caps(text.deviceChoirs)),
