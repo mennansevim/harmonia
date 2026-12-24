@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../domain/music.dart';
+import '../../app/ui/jelly.dart' show JellyColors;
 import 'kit.dart';
 
 /// Circular vocal-range dial: a 270° gauge of semitone ticks (C labels on
@@ -18,6 +19,7 @@ class RangeDial extends StatelessWidget {
     this.center,
     this.size = 240,
     this.dark = false,
+    this.staged = false,
   });
 
   final int low;
@@ -28,6 +30,9 @@ class RangeDial extends StatelessWidget {
 
   /// Colours for a dark (hero) background.
   final bool dark;
+
+  /// White on an exercise page's stage.
+  final bool staged;
 
   /// Default span C2–C6, widened to whole octaves when the range leaves it.
   int get min => math.min(36, low - low % 12);
@@ -52,6 +57,7 @@ class RangeDial extends StatelessWidget {
                 max: max,
                 name: (m) => PitchClass.midiName(m, notation),
                 dark: dark,
+                staged: staged,
               ),
             ),
           ),
@@ -74,11 +80,12 @@ class RangeDialPainter extends CustomPainter {
     required this.max,
     required this.name,
     required this.dark,
+    this.staged = false,
   });
 
   final int low, high, min, max;
   final String Function(int midi) name;
-  final bool dark;
+  final bool dark, staged;
 
   static const _start = math.pi * 0.75; // bottom-left
   static const _sweep = math.pi * 1.5; // 270°, open at the bottom
@@ -92,11 +99,35 @@ class RangeDialPainter extends CustomPainter {
     final s = size.shortestSide;
     final ring = s * 0.045; // track thickness
     final r = s / 2 - s * 0.19; // track radius, room for labels outside
-    final track = dark ? TC.heroTrack : TC.coralSoft;
-    final tick = dark ? Colors.white38 : TC.faint;
-    final label = dark ? TC.heroMuted : TC.muted;
-    final accent = dark ? TC.sun : TC.coral;
-    final fan = dark ? TC.onHero : TC.primary;
+    final (track, tick, label, accent, fan, dot, end) = staged
+        ? (
+            Colors.white.withValues(alpha: 0.24),
+            Colors.white.withValues(alpha: 0.6),
+            Colors.white,
+            Colors.white,
+            Colors.white,
+            JellyColors.face,
+            Colors.white,
+          )
+        : dark
+        ? (
+            TC.heroTrack,
+            Colors.white38,
+            TC.heroMuted,
+            TC.sun,
+            TC.onHero,
+            TC.hero,
+            TC.onHero,
+          )
+        : (
+            TC.coralSoft,
+            TC.faint,
+            TC.muted,
+            TC.coral,
+            TC.primary,
+            Colors.white,
+            TC.coralDeep,
+          );
     Offset at(double a, double rad) =>
         c + Offset(math.cos(a), math.sin(a)) * rad;
 
@@ -170,11 +201,7 @@ class RangeDialPainter extends CustomPainter {
 
     // End notes: a dot on the arc and the bold name outside.
     for (final (m, a) in [(low, a0), (high, a1)]) {
-      canvas.drawCircle(
-        at(a, r),
-        ring * 0.55,
-        Paint()..color = dark ? TC.hero : Colors.white,
-      );
+      canvas.drawCircle(at(a, r), ring * 0.55, Paint()..color = dot);
       _text(
         canvas,
         name(m),
@@ -182,7 +209,7 @@ class RangeDialPainter extends CustomPainter {
         a,
         TextStyle(
           fontFamily: 'Inter',
-          color: dark ? TC.onHero : TC.coralDeep,
+          color: end,
           fontSize: s * 0.048,
           fontWeight: FontWeight.w800,
         ),
@@ -215,5 +242,6 @@ class RangeDialPainter extends CustomPainter {
       old.min != min ||
       old.max != max ||
       old.dark != dark ||
+      old.staged != staged ||
       old.name != name;
 }

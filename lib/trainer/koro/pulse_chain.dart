@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/resonia_theme.dart';
 import '../domain/music.dart';
+import '../../app/ui/jelly.dart' show JellyColors;
+import '../../app/ui/stage_tone.dart';
 import '../ui/kit.dart';
 import 'range_ladder.dart';
 
@@ -71,6 +73,50 @@ class PulseChain extends StatefulWidget {
   State<PulseChain> createState() => _PulseChainState();
 }
 
+/// The colours of a [PulseChain]: the page's own, or light ones on an
+/// exercise stage's dark band (TEMA-01 T5).
+class _ChainInk {
+  _ChainInk.page()
+    : staged = false,
+      line = TC.line,
+      ink = TC.ink,
+      rim = TC.ink.withValues(alpha: 0.25),
+      faint = TC.faint,
+      fill = TC.card,
+      glow = TC.limeShadow,
+      spark = TC.sun,
+      node = TC.sunInk,
+      octave = TC.amber,
+      missed = TC.coral,
+      piano = TC.primaryFill,
+      listening = TC.coral;
+
+  _ChainInk.stage(StageColors stage)
+    : staged = true,
+      line = Colors.white.withValues(alpha: 0.35),
+      ink = Colors.white,
+      rim = Colors.white.withValues(alpha: 0.55),
+      faint = Colors.white,
+      fill = stage.deep,
+      glow = JellyColors.caught,
+      spark = Colors.white,
+      node = JellyColors.caught,
+      octave = JellyColors.shifted,
+      missed = Colors.white,
+      piano = Colors.white,
+      listening = Colors.white;
+
+  final bool staged;
+  final Color line, ink, rim, faint, fill, glow, spark, node;
+  final Color octave, missed, piano, listening;
+
+  Color mark(ChainMark m) => switch (m) {
+    ChainMark.matched => glow,
+    ChainMark.octave => octave,
+    ChainMark.missed => missed,
+  };
+}
+
 class _Spring {
   double? x;
   double v = 0;
@@ -123,10 +169,10 @@ class _ChainModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void burst(double x, double y, Color c, {required bool matched}) {
-    if (matched) {
-      fx.add(_Fx.ring(x, y, TC.limeShadow, 36, 0.75));
-      fx.add(_Fx.ring(x, y, TC.sun, 22, 0.5));
+  void burst(double x, double y, _ChainInk ink, ChainMark mark) {
+    if (mark == ChainMark.matched) {
+      fx.add(_Fx.ring(x, y, ink.glow, 36, 0.75));
+      fx.add(_Fx.ring(x, y, ink.spark, 22, 0.5));
       for (var i = 0; i < 16; i++) {
         final a = rnd.nextDouble() * math.pi * 2;
         final s = 75 * (0.45 + rnd.nextDouble());
@@ -134,7 +180,7 @@ class _ChainModel extends ChangeNotifier {
           _Fx.spark(
             x,
             y,
-            TC.limeShadow,
+            ink.glow,
             math.cos(a) * s,
             math.sin(a) * s,
             1 + rnd.nextDouble() * 1.8,
@@ -143,7 +189,7 @@ class _ChainModel extends ChangeNotifier {
         );
       }
     } else {
-      fx.add(_Fx.ring(x, y, c, 22, 0.6));
+      fx.add(_Fx.ring(x, y, ink.mark(mark), 22, 0.6));
     }
   }
 }
@@ -160,6 +206,7 @@ class _PulseChainState extends State<PulseChain>
   final _labels = <(int, bool), TextPainter>{};
   NoteNotation? _labelNotation;
   TextStyle? _labelBase;
+  Color? _labelInk;
 
   @override
   void initState() {
@@ -201,11 +248,14 @@ class _PulseChainState extends State<PulseChain>
     _model.tick(dt);
   }
 
-  TextPainter _label(int midi, bool strong, TextStyle base) {
-    if (_labelNotation != widget.notation || _labelBase != base) {
+  TextPainter _label(int midi, bool strong, TextStyle base, _ChainInk ink) {
+    if (_labelNotation != widget.notation ||
+        _labelBase != base ||
+        _labelInk != ink.faint) {
       _labels.clear();
       _labelNotation = widget.notation;
       _labelBase = base;
+      _labelInk = ink.faint;
     }
     return _labels.putIfAbsent(
       (midi, strong),
@@ -216,7 +266,7 @@ class _PulseChainState extends State<PulseChain>
             TT.small.copyWith(
               fontSize: strong ? 12.5 : 10,
               fontWeight: strong ? FontWeight.w800 : FontWeight.w700,
-              color: strong ? TC.ink : TC.faint,
+              color: strong ? ink.ink : ink.faint,
             ),
           ),
         ),
@@ -229,6 +279,8 @@ class _PulseChainState extends State<PulseChain>
   Widget build(BuildContext context) {
     final base = DefaultTextStyle.of(context).style;
     final fxFor = _pendingFx;
+    final stage = StageTheme.maybeOf(context);
+    final ink = stage == null ? _ChainInk.page() : _ChainInk.stage(stage);
     _pendingFx = null;
     return ExcludeSemantics(
       child: SizedBox(
@@ -240,8 +292,9 @@ class _PulseChainState extends State<PulseChain>
             painter: _ChainPainter(
               _model,
               widget,
-              (m, strong) => _label(m, strong, base),
+              (m, strong) => _label(m, strong, base, ink),
               fxFor != null,
+              ink,
             ),
           ),
         ),
@@ -252,14 +305,10 @@ class _PulseChainState extends State<PulseChain>
 
 bool _black(int midi) => const {1, 3, 6, 8, 10}.contains(midi % 12);
 
-Color _markColor(ChainMark m) => switch (m) {
-  ChainMark.matched => TC.limeShadow,
-  ChainMark.octave => TC.amber,
-  ChainMark.missed => TC.coral,
-};
-
 class _ChainPainter extends CustomPainter {
-  _ChainPainter(this.m, this.w, this.label, this.newResult) : super(repaint: m);
+  _ChainPainter(this.m, this.w, this.label, this.newResult, this.ink)
+    : super(repaint: m);
+  final _ChainInk ink;
   final _ChainModel m;
   final PulseChain w;
   final TextPainter Function(int, bool) label;
@@ -270,10 +319,10 @@ class _ChainPainter extends CustomPainter {
   static const _pad = 18.0;
 
   Color get _phaseColor => switch (w.phase) {
-    ChainPhase.piano => TC.primaryFill,
-    ChainPhase.listening => TC.coral,
-    ChainPhase.feedback => _markColor(w.result ?? ChainMark.missed),
-    ChainPhase.turn => TC.ink,
+    ChainPhase.piano => ink.piano,
+    ChainPhase.listening => ink.listening,
+    ChainPhase.feedback => ink.mark(w.result ?? ChainMark.missed),
+    ChainPhase.turn => ink.ink,
   };
 
   @override
@@ -289,7 +338,7 @@ class _ChainPainter extends CustomPainter {
       Offset(_pad - 6, y),
       Offset(width - _pad + 6, y),
       Paint()
-        ..color = TC.line
+        ..color = ink.line
         ..strokeWidth = 2,
     );
 
@@ -308,8 +357,8 @@ class _ChainPainter extends CustomPainter {
           ..strokeWidth = 6
           ..strokeCap = StrokeCap.round
           ..shader = ui.Gradient.linear(Offset(x(a), y), Offset(x(b), y), [
-            TC.limeShadow,
-            TC.sun,
+            ink.glow,
+            ink.spark,
           ]),
       );
     }
@@ -344,43 +393,55 @@ class _ChainPainter extends CustomPainter {
             Paint()
               ..style = PaintingStyle.stroke
               ..strokeWidth = 1.4
-              ..color = TC.limeShadow.withValues(alpha: (1 - k) * 0.5),
+              ..color = ink.glow.withValues(alpha: (1 - k) * 0.5),
           );
         }
         canvas.drawCircle(
           Offset(cx, y),
           7.5,
           Paint()
-            ..color = TC.limeShadow.withValues(alpha: 0.55)
+            ..color = ink.glow.withValues(alpha: 0.55)
             ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
         );
-        canvas.drawCircle(Offset(cx, y), 6.5, Paint()..color = TC.sunInk);
+        canvas.drawCircle(Offset(cx, y), 6.5, Paint()..color = ink.node);
         canvas.drawCircle(
           Offset(cx, y),
           6.5,
           Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1.3
-            ..color = TC.ink,
+            ..color = ink.ink,
         );
       } else {
         final r = _black(n) ? 2.6 : 3.6;
-        canvas.drawCircle(Offset(cx, y), r, Paint()..color = TC.card);
+        canvas.drawCircle(Offset(cx, y), r, Paint()..color = ink.fill);
         canvas.drawCircle(
           Offset(cx, y),
           r,
           Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1.3
-            ..color = TC.ink.withValues(alpha: 0.25),
+            ..color = ink.rim,
         );
       }
       if (mark != null && mark != ChainMark.matched) {
-        canvas.drawCircle(
-          Offset(cx, y + 16),
-          2.8,
-          Paint()..color = _markColor(mark),
-        );
+        final at = Offset(cx, y + 16);
+        if (ink.staged && mark == ChainMark.missed) {
+          // A cross: on the stage the two marks differ in shape as well.
+          final pen = Paint()
+            ..color = ink.missed
+            ..strokeWidth = 1.8
+            ..strokeCap = StrokeCap.round;
+          for (final q in const [-1.0, 1.0]) {
+            canvas.drawLine(
+              at + Offset(-2.8, -2.8 * q),
+              at + Offset(2.8, 2.8 * q),
+              pen,
+            );
+          }
+        } else {
+          canvas.drawCircle(at, 2.8, Paint()..color = ink.mark(mark));
+        }
       }
       if (n % 12 == 0 || n == w.start) {
         final p = label(n, false);
@@ -390,7 +451,7 @@ class _ChainPainter extends CustomPainter {
 
     if (target != null && tx != null) {
       final col = _phaseColor;
-      canvas.drawCircle(Offset(tx, y), 10, Paint()..color = TC.card);
+      canvas.drawCircle(Offset(tx, y), 10, Paint()..color = ink.fill);
       canvas.drawCircle(
         Offset(tx, y),
         10,
@@ -443,7 +504,7 @@ class _ChainPainter extends CustomPainter {
         newResult = false;
         final r = w.result;
         if (r != null && !m.reduced) {
-          m.burst(tx, y, _markColor(r), matched: r == ChainMark.matched);
+          m.burst(tx, y, ink, r);
         }
       }
     }

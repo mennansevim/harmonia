@@ -110,11 +110,21 @@ void main() {
       MaterialPageRoute<void>(builder: (_) => const PhraseLessonsScreen()),
     );
     await settle(tester);
-    expect(find.byKey(const Key('phrase_draft_note')), findsOneWidget);
+    Future<void> show(String key) => tester.scrollUntilVisible(
+      find.byKey(Key(key)),
+      120,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await show('phrase_draft_note');
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('phrase_phrase-breath')),
+      -120,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.tap(find.byKey(const Key('phrase_phrase-breath')));
     await settle(tester);
     expect(find.byKey(const Key('phrase_tone')), findsOneWidget);
-    expect(find.byKey(const Key('phrase_step_0')), findsOneWidget);
+    await show('phrase_step_state_0');
     expect(find.byKey(const Key('phrase_return')), findsNothing);
 
     // A skipped guide is not a done step.
@@ -196,6 +206,11 @@ void main() {
       ),
     );
     await settle(tester);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('phrase_step_state_1')),
+      120,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.tap(find.byKey(const Key('phrase_step_1')));
     await settle(tester);
     final screen = tester.widget<ClapRhythmScreen>(

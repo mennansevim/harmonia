@@ -4,23 +4,30 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/theme/resonia_theme.dart';
+import '../../app/ui/stage_tone.dart';
 import '../../domain/lang.dart';
 import '../app/scope.dart';
 import '../domain/music.dart' show VoicePart;
 import '../home/today_steps.dart';
 import '../koro/melody_echo_levels.dart' show echoRange;
 import '../ui/exercise_header.dart';
+import '../ui/exercise_page.dart';
+import '../ui/jelly_stage.dart';
 import '../ui/kit.dart';
 import '../ui/mascot_catalog.dart';
+import '../ui/shrink_or_scroll.dart' show HeldRoom;
 import 'pattern_contour.dart';
 import 'pattern_guide.dart';
+import 'stair_scene.dart';
 import 'sung_pattern.dart';
+import 'voice_scene.dart' show StandingScene;
 
 export 'sung_pattern.dart';
 
 /// Guided vocal warm-up (redesign 2026-12-01): an overview of the steps,
-/// then one focused page per pattern with its note shape lighting up as the
-/// guide plays in the learner's own range, then a short finish page.
+/// then one stage per pattern with a ball hopping over its jellies as the
+/// guide plays in the learner's own range (TEMA-01 T5, the choir's stairs),
+/// then a short finish page.
 ///
 /// The microphone stays off; nothing is measured, scored or stored. Draft
 /// content until an educator reviews it.
@@ -150,242 +157,212 @@ class _WarmUpScreenState extends State<WarmUpScreen>
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
       },
-      child: Scaffold(
-        backgroundColor: TC.canvas,
-        body: SafeArea(
-          child: Column(
-            children: [
-              ExerciseHeader(
-                category: inStep
-                    ? tr(
-                        'ISINMA · ADIM ${_stage + 1} / $n',
-                        'WARM-UP · STEP ${_stage + 1} / $n',
-                      )
-                    : tr('Hazırla · Ses', 'Prepare · Voice'),
-                title: inStep
-                    ? warmUpPatterns[_stage].title
-                    : tr('Ses ısınması', 'Vocal warm-up'),
-                onBack: _back,
-                onInfo: _showInfo,
-                progress: _stage == _intro || _stage == _done
-                    ? null
-                    : (_stage +
-                              (_played.contains(warmUpPatterns[_stage].id)
-                                  ? 1
-                                  : 0)) /
-                          n,
-                chips: _stage == _intro
-                    ? [
-                        ExerciseChip(
-                          tr('Taslak, ölçüm yok', 'Draft, not measured'),
-                          key: const Key('warmup_draft_label'),
-                          warn: true,
-                        ),
-                        ExerciseChip(tr('Mikrofon kapalı', 'Microphone off')),
-                      ]
-                    : const [],
-              ),
-              Expanded(
-                child: AnimatedSwitcher(
-                  duration: ResoniaMotion.step,
-                  transitionBuilder: (child, a) => FadeTransition(
-                    opacity: a,
-                    child: SlideTransition(
-                      position: Tween(
-                        begin: const Offset(0.06, 0),
-                        end: Offset.zero,
-                      ).animate(a),
-                      child: child,
-                    ),
+      child: ExercisePage(
+        tone: StageTone.voice,
+        header: ExerciseHeader(
+          category: inStep
+              ? tr(
+                  'ISINMA · ADIM ${_stage + 1} / $n',
+                  'WARM-UP · STEP ${_stage + 1} / $n',
+                )
+              : tr('Hazırla · Ses', 'Prepare · Voice'),
+          title: inStep
+              ? warmUpPatterns[_stage].title
+              : tr('Ses ısınması', 'Vocal warm-up'),
+          onBack: _back,
+          onInfo: _showInfo,
+          progress: inStep
+              ? (_stage +
+                        (_played.contains(warmUpPatterns[_stage].id) ? 1 : 0)) /
+                    n
+              : null,
+          chips: _stage == _intro
+              ? [
+                  ExerciseChip(
+                    tr('Taslak, ölçüm yok', 'Draft, not measured'),
+                    key: const Key('warmup_draft_label'),
+                    warn: true,
                   ),
-                  child: KeyedSubtree(
-                    key: ValueKey(_stage),
-                    child: _stage == _intro
-                        ? _Overview(onStart: () => _go(0))
-                        : _stage == _done
-                        ? _Finished(
-                            completedPatterns: _played.length,
-                            totalPatterns: n,
-                            onFinish: _finish,
-                            onAgain: () => _go(0),
-                          )
-                        : _stepPage(warmUpPatterns[_stage]),
-                  ),
-                ),
-              ),
-            ],
+                  ExerciseChip(tr('Mikrofon kapalı', 'Microphone off')),
+                ]
+              : const [],
+        ),
+        body: AnimatedSwitcher(
+          duration: ResoniaMotion.of(context, ResoniaMotion.step),
+          transitionBuilder: (child, a) => FadeTransition(
+            opacity: a,
+            child: SlideTransition(
+              position: Tween(
+                begin: const Offset(0.06, 0),
+                end: Offset.zero,
+              ).animate(a),
+              child: child,
+            ),
+          ),
+          child: KeyedSubtree(
+            key: ValueKey(_stage),
+            child: _stage == _intro
+                ? const _Overview()
+                : _stage == _done
+                ? _Finished(completedPatterns: _played.length, totalPatterns: n)
+                : _stepPage(warmUpPatterns[_stage]),
           ),
         ),
+        pinned: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+            child: _stage == _intro
+                ? BigButton(
+                    key: const Key('warmup_start'),
+                    label: tr('Isınmaya başla', 'Start warm-up'),
+                    icon: Ic.play,
+                    onPressed: () => _go(0),
+                  )
+                : _stage == _done
+                ? Column(
+                    children: [
+                      BigButton(
+                        key: const Key('warmup_finish'),
+                        label: tr('Bitir', 'Finish'),
+                        icon: Ic.check,
+                        onPressed: _finish,
+                      ),
+                      TextLink(
+                        tr('Baştan tekrar et', 'Do it again'),
+                        key: const Key('warmup_again'),
+                        onTap: () => _go(0),
+                      ),
+                    ],
+                  )
+                : _stepActions(warmUpPatterns[_stage]),
+          ),
+        ],
       ),
     );
   }
 
   Widget _stepPage(SungPattern p) {
-    final spec = guideSpec;
-    final index = spec == null
-        ? null
-        : warmUpNoteAt(spec, guideElapsed.inMicroseconds / 1e6);
-    final repeat = index == null ? null : index ~/ p.steps.length;
-    final note = index == null ? null : index % p.steps.length;
+    final (repeat, seconds) = _within(p);
+    final played = _played.contains(p.id);
+    final total = guidePlaying ? _repeats : p.repeats;
+    final waiting = tr(
+      '$total tekrar · her biri yarım ses yukarı',
+      '$total repeats · each a semitone up',
+    );
+    final failed = tr(
+      'Ses tamamlanmadı. Yeniden dene.',
+      'Audio did not finish. Try again.',
+    );
+    final first = tr(
+      'Önce dinle, sonra birlikte söyle',
+      'Listen, then sing along',
+    );
+    final again = tr('Güzel! İstersen bir kez daha', 'Nice! Again if you like');
+    return StagePage(
+      stage: JellyStage(
+        key: Key('warmup_${p.id}'),
+        title: guidePlaying
+            ? tr('Birlikte söyle', 'Sing along')
+            : played && !guideFailed
+            ? again
+            : first,
+        titleRoom: heldWords(context, [first, again]),
+        titleSize: stageTitleSize(context, [first, again], most: 22),
+        minScene: compactStage(context) ? 176 : 200,
+        text: guideFailed
+            ? failed
+            : repeat == null
+            ? waiting
+            : tr(
+                'Tekrar ${repeat + 1} / $total',
+                'Repeat ${repeat + 1} / $total',
+              ),
+        textRoom: heldWords(context, [waiting, failed]),
+        scene: SungScene(
+          key: const Key('warmup_syllable'),
+          pattern: p,
+          mode: guidePlaying ? StairMode.listen : StairMode.idle,
+          seconds: seconds,
+        ),
+      ),
+      below: [
+        const SizedBox(height: 12),
+        Text(p.how, textAlign: TextAlign.center, style: TT.body),
+        const SizedBox(height: 4),
+      ],
+    );
+  }
+
+  /// Which repeat the guide is on and the seconds into its notes; no
+  /// seconds in the pause before the next one.
+  (int?, double?) _within(SungPattern p) {
+    final spec = guideSpec, at = guideSeconds;
+    if (spec == null || at == null) return (null, null);
+    final n = p.steps.length;
+    var repeat = 0;
+    while ((repeat + 1) * n < spec.events.length &&
+        spec.events[(repeat + 1) * n].startSeconds <= at) {
+      repeat++;
+    }
+    return (
+      repeat,
+      warmUpNoteAt(spec, at) == null
+          ? null
+          : at - spec.events[repeat * n].startSeconds,
+    );
+  }
+
+  Widget _stepActions(SungPattern p) {
     final played = _played.contains(p.id);
     final last = _stage == warmUpPatterns.length - 1;
-    final next = last ? tr('Bitir', 'Finish') : tr('Sonraki adım', 'Next step');
+    // The skip line keeps its room in every state so the page never jumps
+    // when the guide starts or ends.
+    final skip = !guidePlaying && !played;
     return Column(
       children: [
-        Expanded(
-          child: FitOrScroll(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-              child: Column(
-                children: [
-                  const Spacer(),
-                  Text(
-                    p.syllable,
-                    key: const Key('warmup_syllable'),
-                    textAlign: TextAlign.center,
-                    style: TT.display.copyWith(
-                      fontSize: 56,
-                      height: 1.05,
-                      letterSpacing: -1,
-                      color: guidePlaying ? TC.primary : TC.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  AnimatedSwitcher(
-                    duration: ResoniaMotion.quick,
-                    child: Text(
-                      guidePlaying
-                          ? tr('Birlikte söyle', 'Sing along')
-                          : guideFailed
-                          ? tr(
-                              'Ses tamamlanmadı. Yeniden dene.',
-                              'Audio did not finish. Try again.',
-                            )
-                          : played
-                          ? tr(
-                              'Güzel! İstersen bir kez daha',
-                              'Nice! Again if you like',
-                            )
-                          : tr(
-                              'Önce dinle, sonra birlikte söyle',
-                              'Listen, then sing along',
-                            ),
-                      key: ValueKey('$guidePlaying$played$guideFailed'),
-                      textAlign: TextAlign.center,
-                      style: TT.small.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  AppCard(
-                    key: Key('warmup_${p.id}'),
-                    radius: 24,
-                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
-                    child: Column(
-                      children: [
-                        SizedBox(
-                          height: 190,
-                          width: double.infinity,
-                          child: CustomPaint(
-                            painter: PatternContourPainter(
-                              steps: p.steps,
-                              current: note,
-                              line: TC.line,
-                              idle: TC.faint,
-                              lit: TC.primary,
-                              glow: TC.primarySoft,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        _RepeatDots(
-                          total: guidePlaying ? _repeats : p.repeats,
-                          current: repeat,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Icon(Ic.lightbulb, size: 18, color: TC.primary),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          p.how,
-                          style: TT.body.copyWith(color: TC.body),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const Spacer(flex: 2),
-                ],
-              ),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-          child: Column(
+        if (guidePlaying)
+          BigButton(
+            key: Key('warmup_stop_${p.id}'),
+            label: tr('Durdur', 'Stop'),
+            icon: Ic.square,
+            onPressed: stopGuide,
+          )
+        else if (played)
+          Row(
             children: [
-              guidePlaying
-                  ? BigButton(
-                      key: Key('warmup_stop_${p.id}'),
-                      label: tr('Durdur', 'Stop'),
-                      icon: Ic.square,
-                      onPressed: stopGuide,
-                    )
-                  : played
-                  ? Row(
-                      children: [
-                        Expanded(
-                          flex: 2,
-                          child: SizedBox(
-                            height: 56,
-                            child: SoftButton(
-                              key: Key('warmup_play_${p.id}'),
-                              label: tr('Tekrar çal', 'Play again'),
-                              onPressed: () => _play(p),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          flex: 3,
-                          child: BigButton(
-                            key: const Key('warmup_next'),
-                            label: next,
-                            icon: last ? Ic.check : Ic.arrowRight,
-                            onPressed: () => _go(_stage + 1),
-                          ),
-                        ),
-                      ],
-                    )
-                  : BigButton(
-                      key: Key('warmup_play_${p.id}'),
-                      label: tr('Çal ve söyle', 'Play and sing'),
-                      icon: Ic.play,
-                      onPressed: () => _play(p),
-                    ),
-              // The skip line keeps its room in every state so the page
-              // never jumps when the guide starts or ends.
-              Visibility(
-                visible: !guidePlaying && !played,
-                maintainSize: true,
-                maintainAnimation: true,
-                maintainState: true,
-                child: TextLink(
-                  last
-                      ? tr('Bu adımı atla, bitir', 'Skip this step, finish')
-                      : tr('Bu adımı atla', 'Skip this step'),
-                  key: const Key('warmup_skip'),
-                  onTap: () => _go(_stage + 1),
+              ListenAgainButton(
+                key: Key('warmup_play_${p.id}'),
+                label: tr('Tekrar çal', 'Play again'),
+                onPressed: () => _play(p),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: BigButton(
+                  key: const Key('warmup_next'),
+                  label: last
+                      ? tr('Bitir', 'Finish')
+                      : tr('Sonraki adım', 'Next step'),
+                  icon: last ? Ic.check : Ic.arrowRight,
+                  onPressed: () => _go(_stage + 1),
                 ),
               ),
             ],
+          )
+        else
+          BigButton(
+            key: Key('warmup_play_${p.id}'),
+            label: tr('Çal ve söyle', 'Play and sing'),
+            icon: Ic.play,
+            onPressed: () => _play(p),
+          ),
+        HeldRoom(
+          visible: skip,
+          child: TextLink(
+            last
+                ? tr('Bu adımı atla, bitir', 'Skip this step, finish')
+                : tr('Bu adımı atla', 'Skip this step'),
+            key: skip ? const Key('warmup_skip') : null,
+            onTap: () => _go(_stage + 1),
           ),
         ),
       ],
@@ -399,94 +376,61 @@ int _approxSeconds(SungPattern p) {
   return ((s / 5).ceil() * 5).toInt();
 }
 
-/// First page: what is coming, how long, and one clear start.
+/// First page: what is coming and how long.
 class _Overview extends StatelessWidget {
-  const _Overview({required this.onStart});
-  final VoidCallback onStart;
+  const _Overview();
 
   @override
   Widget build(BuildContext context) {
     final total = warmUpPatterns.fold(0, (s, p) => s + _approxSeconds(p) + 15);
     final minutes = (total / 60).ceil();
-    final mascot = mascotEnabled(context);
-    return Column(
-      children: [
-        Expanded(
-          child: FitOrScroll(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (mascot) ...[
-                    const Center(
-                      child: MascotView(MascotState.lessonStart, size: 96),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  Text(
-                    tr('Sesini nazikçe uyandır', 'Wake your voice gently'),
-                    style: TT.h1,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    tr(
-                      '${warmUpPatterns.length} kısa kalıp, yaklaşık $minutes dakika. '
-                          'Her kalıp senin aralığında çalınır; dinle ve birlikte söyle.',
-                      '${warmUpPatterns.length} short patterns, about $minutes '
-                          '${minutes == 1 ? 'minute' : 'minutes'}. Each plays in '
-                          'your range; listen and sing along.',
-                    ),
-                    style: TT.body.copyWith(color: TC.body),
-                  ),
-                  const SizedBox(height: 20),
-                  AppCard(
-                    radius: 24,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 6,
-                    ),
-                    child: Column(
-                      children: [
-                        for (var i = 0; i < warmUpPatterns.length; i++) ...[
-                          if (i > 0) Divider(height: 1, color: TC.line),
-                          _OverviewRow(index: i, pattern: warmUpPatterns[i]),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const Spacer(),
-                  const SizedBox(height: 16),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(Ic.heart, size: 16, color: TC.muted),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          tr(
-                            'Rahat söyle; zorlanma, ağrı ya da kısıklık hissedersen dur.',
-                            'Sing easily; stop if you feel strain, pain, or hoarseness.',
-                          ),
-                          key: const Key('warmup_disclaimer'),
-                          style: TT.small,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
+    return StagePage(
+      stage: JellyStage(
+        title: tr('Sesini nazikçe uyandır', 'Wake your voice gently'),
+        titleSize: stageTitleSize(context, [
+          tr('Sesini nazikçe uyandır', 'Wake your voice gently'),
+        ]),
+        text: tr(
+          '${warmUpPatterns.length} kısa kalıp, yaklaşık $minutes dakika. '
+              'Her kalıp senin aralığında çalınır; dinle ve birlikte söyle.',
+          '${warmUpPatterns.length} short patterns, about $minutes '
+              '${minutes == 1 ? 'minute' : 'minutes'}. Each plays in '
+              'your range; listen and sing along.',
+        ),
+        scene: SungScene(pattern: warmUpPatterns.last),
+        minScene: 170,
+      ),
+      below: [
+        const SizedBox(height: 12),
+        AppCard(
+          radius: 24,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: Column(
+            children: [
+              for (var i = 0; i < warmUpPatterns.length; i++) ...[
+                if (i > 0) Divider(height: 1, color: TC.line),
+                _OverviewRow(index: i, pattern: warmUpPatterns[i]),
+              ],
+            ],
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-          child: BigButton(
-            key: const Key('warmup_start'),
-            label: tr('Isınmaya başla', 'Start warm-up'),
-            icon: Ic.play,
-            onPressed: onStart,
-          ),
+        const SizedBox(height: 10),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Ic.heart, size: 16, color: TC.muted),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                tr(
+                  'Rahat söyle; zorlanma, ağrı ya da kısıklık hissedersen dur.',
+                  'Sing easily; stop if you feel strain, pain, or hoarseness.',
+                ),
+                key: const Key('warmup_disclaimer'),
+                style: TT.small,
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -499,61 +443,64 @@ class _OverviewRow extends StatelessWidget {
   final SungPattern pattern;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 12),
-    child: Row(
-      children: [
-        Container(
-          width: 32,
-          height: 32,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: TC.primarySoft,
-            shape: BoxShape.circle,
-          ),
-          child: Text(
-            '${index + 1}',
-            style: TextStyle(
-              color: TC.primaryDeep,
-              fontWeight: FontWeight.w800,
-              fontSize: 14,
+  Widget build(BuildContext context) {
+    final stage = StageTheme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        children: [
+          Container(
+            width: 32,
+            height: 32,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: stage.soft,
+              shape: BoxShape.circle,
             ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(pattern.title, style: TT.title),
-              Text(
-                tr(
-                  '"${pattern.syllable}" · ~${_approxSeconds(pattern)} sn',
-                  '"${pattern.syllable}" · ~${_approxSeconds(pattern)} s',
-                ),
-                style: TT.small,
+            child: Text(
+              '${index + 1}',
+              style: TextStyle(
+                color: stage.ink,
+                fontWeight: FontWeight.w800,
+                fontSize: 14,
               ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 8),
-        SizedBox(
-          width: 56,
-          height: 28,
-          child: CustomPaint(
-            painter: PatternContourPainter(
-              steps: pattern.steps,
-              line: TC.line,
-              idle: TC.primary,
-              lit: TC.primary,
-              glow: TC.primarySoft,
-              dot: 2.2,
             ),
           ),
-        ),
-      ],
-    ),
-  );
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(pattern.title, style: TT.title),
+                Text(
+                  tr(
+                    '"${pattern.syllable}" · ~${_approxSeconds(pattern)} sn',
+                    '"${pattern.syllable}" · ~${_approxSeconds(pattern)} s',
+                  ),
+                  style: TT.small,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 56,
+            height: 28,
+            child: CustomPaint(
+              painter: PatternContourPainter(
+                steps: pattern.steps,
+                line: TC.line,
+                idle: stage.ink,
+                lit: stage.ink,
+                glow: stage.soft,
+                dot: 2.2,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Last page: a quiet "done", never a trophy (nothing was measured).
@@ -561,133 +508,33 @@ class _Finished extends StatelessWidget {
   const _Finished({
     required this.completedPatterns,
     required this.totalPatterns,
-    required this.onFinish,
-    required this.onAgain,
   });
   final int completedPatterns, totalPatterns;
-  final VoidCallback onFinish, onAgain;
-  bool get playedGuide => completedPatterns > 0;
 
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      Expanded(
-        child: FitOrScroll(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                playedGuide && mascotEnabled(context)
-                    ? const MascotView(MascotState.progress, size: 120)
-                    : Container(
-                        width: 96,
-                        height: 96,
-                        decoration: BoxDecoration(
-                          color: playedGuide ? TC.greenSoft : TC.primarySoft,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          playedGuide ? Ic.check : Ic.music2,
-                          size: 48,
-                          color: playedGuide ? TC.green : TC.primary,
-                        ),
-                      ),
-                const SizedBox(height: 20),
-                Text(
-                  playedGuide
-                      ? tr('Rehber çalındı', 'Guide played')
-                      : tr('Isınma atlandı', 'Warm-up skipped'),
-                  key: const Key('warmup_finished'),
-                  textAlign: TextAlign.center,
-                  style: TT.h1,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  playedGuide
-                      ? tr(
-                          '$completedPatterns/$totalPatterns rehber kalıp sona ulaştı. Sesin ölçülmedi.',
-                          '$completedPatterns/$totalPatterns guide patterns played to the end. Your voice was not measured.',
-                        )
-                      : tr(
-                          'Hiçbir rehber kalıp sona ulaşmadı. Günlük ısınma adımı sayılmadı.',
-                          'No guide pattern played to the end. The daily warm-up step did not count.',
-                        ),
-                  textAlign: TextAlign.center,
-                  style: TT.body.copyWith(color: TC.body),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-        child: Column(
-          children: [
-            BigButton(
-              key: const Key('warmup_finish'),
-              label: tr('Bitir', 'Finish'),
-              icon: Ic.check,
-              onPressed: onFinish,
-            ),
-            TextLink(
-              tr('Baştan tekrar et', 'Do it again'),
-              key: const Key('warmup_again'),
-              onTap: onAgain,
-            ),
-          ],
-        ),
-      ),
-    ],
-  );
-}
-
-/// One dot per repeat; the current one stretches into a pill.
-class _RepeatDots extends StatelessWidget {
-  const _RepeatDots({required this.total, required this.current});
-  final int total;
-  final int? current;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: current == null
-        ? tr('$total tekrar', '$total repeats')
-        : tr(
-            'Tekrar ${current! + 1} / $total',
-            'Repeat ${current! + 1} of $total',
-          ),
-    excludeSemantics: true,
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Text(
-          current == null
-              ? tr(
-                  '$total tekrar · her biri yarım ses yukarı',
-                  '$total repeats · each a semitone up',
-                )
-              : tr(
-                  'Tekrar ${current! + 1} / $total',
-                  'Repeat ${current! + 1} / $total',
-                ),
-          style: TT.small.copyWith(fontSize: 12, fontWeight: FontWeight.w600),
-        ),
-        if (current != null) ...[
-          const SizedBox(width: 10),
-          for (var i = 0; i < total; i++)
-            AnimatedContainer(
-              duration: ResoniaMotion.quick,
-              margin: const EdgeInsets.symmetric(horizontal: 3),
-              width: i == current ? 20 : 8,
-              height: 8,
-              decoration: BoxDecoration(
-                color: i <= current! ? TC.primary : TC.line,
-                borderRadius: BorderRadius.circular(4),
+  Widget build(BuildContext context) {
+    final playedGuide = completedPatterns > 0;
+    return StagePage(
+      stage: JellyStage(
+        titleKey: const Key('warmup_finished'),
+        title: playedGuide
+            ? tr('Rehber çalındı', 'Guide played')
+            : tr('Isınma atlandı', 'Warm-up skipped'),
+        text: playedGuide
+            ? tr(
+                '$completedPatterns/$totalPatterns rehber kalıp sona ulaştı. Sesin ölçülmedi.',
+                '$completedPatterns/$totalPatterns guide patterns played to the end. Your voice was not measured.',
+              )
+            : tr(
+                'Hiçbir rehber kalıp sona ulaşmadı. Günlük ısınma adımı sayılmadı.',
+                'No guide pattern played to the end. The daily warm-up step did not count.',
               ),
-            ),
-        ],
-      ],
-    ),
-  );
+        scene: playedGuide && mascotEnabled(context)
+            ? const StandingScene(
+                child: MascotView(MascotState.progress, size: 130),
+              )
+            : SungScene(pattern: warmUpPatterns.last),
+      ),
+    );
+  }
 }

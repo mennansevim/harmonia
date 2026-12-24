@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/ui/stage_tone.dart';
 import '../../domain/lang.dart';
 import '../app/scope.dart';
 import '../state/trainer_store.dart';
@@ -7,8 +8,42 @@ import '../domain/phrase_lessons.dart';
 import '../koro/clap_rhythm.dart';
 import '../koro/exercise_catalog.dart';
 import '../koro/melody_echo.dart';
+import '../koro/melody_echo_levels.dart' show echoMelodyById;
 import '../prepare/breath_screen.dart';
+import '../prepare/stair_scene.dart' show StairScene;
+import '../prepare/sung_pattern.dart' show SungPattern;
+import '../ui/exercise_header.dart';
+import '../ui/exercise_page.dart' show ExercisePage;
+import '../ui/jelly_stage.dart';
 import '../ui/kit.dart';
+
+/// The phrase a lesson works towards, as a picture on its stage: the melody
+/// it sings last. Nothing plays or listens here.
+class _PhraseScene extends StatelessWidget {
+  const _PhraseScene(this.lesson);
+  final PhraseLesson lesson;
+
+  @override
+  Widget build(BuildContext context) {
+    final id = lesson.steps
+        .lastWhere((s) => s.kind == PhraseStepKind.echo)
+        .contentId;
+    final (_, melody) = echoMelodyById(id)!;
+    return ExcludeSemantics(
+      child: StairScene(
+        pattern: SungPattern(
+          id: melody.id,
+          titleTr: '',
+          titleEn: '',
+          howTr: '',
+          howEn: '',
+          syllable: '',
+          steps: melody.steps,
+        ),
+      ),
+    );
+  }
+}
 
 /// The three short phrase lessons (P4), each chosen on its own.
 class PhraseLessonsScreen extends StatelessWidget {
@@ -17,86 +52,82 @@ class PhraseLessonsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = TrainerScope.of(context).store;
-    return Scaffold(
-      backgroundColor: TC.canvas,
-      body: SafeArea(
-        child: Column(
-          children: [
-            TopBar(title: tr('Kısa cümle dersleri', 'Short phrase lessons')),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                children: [
-                  PageTitle(
-                    tr(
-                      'Bir kazanım, kısa bir cümle',
-                      'One aim, one short phrase',
-                    ),
-                    subtitle: tr(
-                      'Perde, nefes ve ritim çalışmalarını kısa müzik cümlelerinde birleştir. Her ders tek oturumda biter.',
-                      'Bring pitch, breath and rhythm work together in short musical phrases. Each lesson fits one sitting.',
-                    ),
+    return ExercisePage(
+      tone: StageTone.voice,
+      header: ExerciseHeader(
+        title: tr('Kısa cümle dersleri', 'Short phrase lessons'),
+        category: tr('Ders · Ses', 'Lesson · Voice'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 2, 16, 24),
+        children: [
+          JellyStage(
+            fill: false,
+            minScene: 170,
+            titleLive: false,
+            scene: _PhraseScene(phraseLessons.first),
+            title: tr(
+              'Bir kazanım, kısa bir cümle',
+              'One aim, one short phrase',
+            ),
+            text: tr(
+              'Perde, nefes ve ritim çalışmalarını kısa müzik cümlelerinde birleştir. Her ders tek oturumda biter.',
+              'Bring pitch, breath and rhythm work together in short musical phrases. Each lesson fits one sitting.',
+            ),
+          ),
+          const SizedBox(height: 12),
+          for (final lesson in phraseLessons)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: AppCard(
+                key: Key('phrase_${lesson.id}'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => PhraseLessonScreen(lesson: lesson),
                   ),
-                  const SizedBox(height: 12),
-                  for (final lesson in phraseLessons)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: AppCard(
-                        key: Key('phrase_${lesson.id}'),
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => PhraseLessonScreen(lesson: lesson),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(lesson.title, style: TT.title),
+                    const SizedBox(height: 2),
+                    Text(lesson.outcome, style: TT.small),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        Tag(
+                          tr(
+                            '${lesson.steps.length} ADIM',
+                            '${lesson.steps.length} STEPS',
                           ),
+                          color: StageTone.voice.of(dark: TC.isDark).ink,
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(lesson.title, style: TT.title),
-                            const SizedBox(height: 2),
-                            Text(lesson.outcome, style: TT.small),
-                            const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: [
-                                Tag(
-                                  tr(
-                                    '${lesson.steps.length} ADIM',
-                                    '${lesson.steps.length} STEPS',
-                                  ),
-                                  color: TC.primary,
-                                ),
-                                if (phraseLessonDoneDay(
-                                      store.answers,
-                                      lesson.id,
-                                    ) !=
-                                    null)
-                                  Tag(
-                                    tr('YAPILDI', 'DONE'),
-                                    key: Key('phrase_done_${lesson.id}'),
-                                    color: TC.green,
-                                  ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
+                        if (phraseLessonDoneDay(store.answers, lesson.id) !=
+                            null)
+                          Tag(
+                            tr('YAPILDI', 'DONE'),
+                            key: Key('phrase_done_${lesson.id}'),
+                            color: TC.green,
+                          ),
+                      ],
                     ),
-                  const SizedBox(height: 6),
-                  Text(
-                    tr(
-                      'Taslak içerik: dersler eğitimci onayı bekliyor. Mevcut ezgi, nefes ve ritim egzersizlerinden kuruldu; puan, XP veya seviye üretmez.',
-                      'Draft content: the lessons await educator approval. They are built from the existing melody, breath and rhythm exercises; they give no score, XP or level.',
-                    ),
-                    key: const Key('phrase_draft_note'),
-                    style: TT.small,
-                    textAlign: TextAlign.center,
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ],
-        ),
+          const SizedBox(height: 6),
+          Text(
+            tr(
+              'Taslak içerik: dersler eğitimci onayı bekliyor. Mevcut ezgi, nefes ve ritim egzersizlerinden kuruldu; puan, XP veya seviye üretmez.',
+              'Draft content: the lessons await educator approval. They are built from the existing melody, breath and rhythm exercises; they give no score, XP or level.',
+            ),
+            key: const Key('phrase_draft_note'),
+            style: TT.small,
+            textAlign: TextAlign.center,
+          ),
+        ],
       ),
     );
   }
@@ -179,96 +210,97 @@ class _PhraseLessonScreenState extends State<PhraseLessonScreen> {
             'Ses aralığını ölçmediğin için ezgiler sesine göre varsayılan bir tonda çalar. Aralık testini yaparsan sana taşınır; ezgi ekranında oktavını da değiştirebilirsin.',
             'Your range is not measured, so the melodies play in a default key for your voice. Take the range test to move them to you; the melody screen can also move them by an octave.',
           );
-    return Scaffold(
-      backgroundColor: TC.canvas,
-      body: SafeArea(
-        child: Column(
-          children: [
-            TopBar(
-              title: lesson.title,
-              progress: doneCount / lesson.steps.length,
-              counter: '$doneCount / ${lesson.steps.length}',
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                children: [
-                  PageTitle(lesson.outcome, subtitle: lesson.success),
-                  const SizedBox(height: 6),
-                  Text(tone, key: const Key('phrase_tone'), style: TT.small),
-                  const SizedBox(height: 12),
-                  for (final (i, step) in lesson.steps.indexed)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: AppCard(
-                        key: Key('phrase_step_$i'),
-                        border: i == next ? TC.primary : TC.line,
-                        color: i == next ? TC.primarySoft : TC.card,
-                        onTap: () => _open(i),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SizedBox(
-                              width: 26,
-                              child: Text('${i + 1}', style: TT.h2),
-                            ),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(step.title, style: TT.title),
-                                  const SizedBox(height: 2),
-                                  Text(step.cue, style: TT.small),
-                                  const SizedBox(height: 8),
-                                  Tag(
-                                    _done[i]
-                                        ? tr('YAPILDI', 'DONE')
-                                        : i == next
-                                        ? tr('SIRADAKİ', 'NEXT')
-                                        : tr('BEKLİYOR', 'WAITING'),
-                                    key: Key('phrase_step_state_$i'),
-                                    color: _done[i]
-                                        ? TC.green
-                                        : i == next
-                                        ? TC.primary
-                                        : TC.muted,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
+    final stage = StageTone.voice.of(dark: TC.isDark);
+    return ExercisePage(
+      tone: StageTone.voice,
+      header: ExerciseHeader(
+        title: lesson.title,
+        category: tr('Kısa cümle dersi', 'Short phrase lesson'),
+        progress: doneCount / lesson.steps.length,
+        counter: '$doneCount / ${lesson.steps.length}',
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 2, 16, 16),
+        children: [
+          JellyStage(
+            fill: false,
+            minScene: 150,
+            titleSize: stageTitleSize(context, [lesson.outcome], most: 21),
+            titleLive: false,
+            title: lesson.outcome,
+            text: lesson.success,
+            scene: _PhraseScene(lesson),
+          ),
+          const SizedBox(height: 10),
+          Text(tone, key: const Key('phrase_tone'), style: TT.small),
+          const SizedBox(height: 12),
+          for (final (i, step) in lesson.steps.indexed)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: AppCard(
+                key: Key('phrase_step_$i'),
+                border: i == next ? stage.ink : TC.line,
+                color: i == next ? stage.soft : TC.card,
+                onTap: () => _open(i),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(width: 26, child: Text('${i + 1}', style: TT.h2)),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(step.title, style: TT.title),
+                          const SizedBox(height: 2),
+                          Text(step.cue, style: TT.small),
+                          const SizedBox(height: 8),
+                          Tag(
+                            _done[i]
+                                ? tr('YAPILDI', 'DONE')
+                                : i == next
+                                ? tr('SIRADAKİ', 'NEXT')
+                                : tr('BEKLİYOR', 'WAITING'),
+                            key: Key('phrase_step_state_$i'),
+                            color: _done[i]
+                                ? TC.green
+                                : i == next
+                                ? stage.ink
+                                : TC.muted,
+                          ),
+                        ],
                       ),
                     ),
-                ],
+                  ],
+                ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-              child: Column(
-                children: [
-                  BigButton(
-                    key: const Key('phrase_go'),
-                    label: next < 0
-                        ? tr('Dersi bitir', 'Finish the lesson')
-                        : tr('Sıradaki adım', 'Next step'),
-                    icon: next < 0 ? Ic.check : Ic.play,
-                    onPressed: next < 0
-                        ? () => Navigator.of(context).pop()
-                        : () => _open(next),
-                  ),
-                  if (doneCount > 0)
-                    TextLink(
-                      tr('Cümleye dön', 'Back to the phrase'),
-                      key: const Key('phrase_return'),
-                      onTap: () => _open(lesson.returnStep),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
+        ],
       ),
+      pinned: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          child: Column(
+            children: [
+              BigButton(
+                key: const Key('phrase_go'),
+                label: next < 0
+                    ? tr('Dersi bitir', 'Finish the lesson')
+                    : tr('Sıradaki adım', 'Next step'),
+                icon: next < 0 ? Ic.check : Ic.play,
+                onPressed: next < 0
+                    ? () => Navigator.of(context).pop()
+                    : () => _open(next),
+              ),
+              if (doneCount > 0)
+                TextLink(
+                  tr('Cümleye dön', 'Back to the phrase'),
+                  key: const Key('phrase_return'),
+                  onTap: () => _open(lesson.returnStep),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

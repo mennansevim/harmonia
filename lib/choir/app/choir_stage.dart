@@ -30,41 +30,6 @@ class StopNote extends StatelessWidget {
   );
 }
 
-/// The pattern on the stage, with what it is for a screen reader.
-class SungScene extends StatelessWidget {
-  const SungScene({
-    super.key,
-    required this.pattern,
-    this.mode = StairMode.idle,
-    this.seconds,
-    this.onTouch,
-  });
-  final SungPattern pattern;
-  final StairMode mode;
-  final double? seconds;
-  final ValueChanged<int>? onTouch;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = pattern;
-    final words = p.syllables.isEmpty ? p.syllable : p.syllables.join(', ');
-    return Semantics(
-      label: p.glide
-          ? tr('Kayarak: $words', 'Sliding: $words')
-          : tr(
-              '${p.steps.length} nota: $words',
-              '${p.steps.length} notes: $words',
-            ),
-      child: StairScene(
-        pattern: p,
-        mode: mode,
-        seconds: seconds,
-        onTouch: onTouch,
-      ),
-    );
-  }
-}
-
 /// Plays a pattern key after key and leaves time to sing each one back.
 mixin SungRounds<T extends StatefulWidget> on PatternGuide<T> {
   /// The starting notes, and which one is on.

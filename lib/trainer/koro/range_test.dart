@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../app/theme/resonia_theme.dart';
+import '../../app/ui/stage_tone.dart';
 import '../../application/koro_round_history.dart';
 import '../../application/microphone_permission_recovery.dart';
 import '../../domain/audio/audio_capture.dart';
@@ -21,8 +22,11 @@ import '../../choir/app/range_share_card.dart';
 import '../app/scope.dart';
 import '../domain/music.dart';
 import '../domain/trainers.dart';
-import '../ui/audio_reactive_orb.dart';
+import '../prepare/voice_scene.dart';
+import '../ui/exercise_header.dart';
+import '../ui/exercise_page.dart' show ExercisePage;
 import '../ui/first_time_tip.dart';
+import '../ui/jelly_stage.dart';
 import '../ui/kit.dart';
 import '../ui/motion.dart';
 import '../ui/range_dial.dart';
@@ -825,21 +829,38 @@ class _RangeTestScreenState extends State<RangeTestScreen>
   };
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: TC.canvas,
-    body: SafeArea(
-      child: Column(
-        children: [
-          TopBar(
-            title: tr('Ses aralığı', 'Vocal range'),
-            progress: _progress,
-            progressColor: TC.koro,
-          ),
-          Expanded(child: _body()),
+  Widget build(BuildContext context) {
+    final ladder = switch (_stage) {
+      _Stage.playing ||
+      _Stage.listening ||
+      _Stage.feedback ||
+      _Stage.turn => _ladder,
+      _ => null,
+    };
+    return ExercisePage(
+      tone: StageTone.voice,
+      header: ExerciseHeader(
+        title: tr('Ses aralığı', 'Vocal range'),
+        category: tr('Ölçüm · Ses', 'Measure · Voice'),
+        progress: _progress,
+        chips: [
+          if (ladder != null)
+            ExerciseChip(
+              ladder.direction == RangeDirection.up
+                  ? tr(
+                      'Tize doğru · ${ladder.reached.length} nota',
+                      'Going up · ${ladder.reached.length} notes',
+                    )
+                  : tr(
+                      'Pese doğru · ${ladder.reached.length} nota',
+                      'Going down · ${ladder.reached.length} notes',
+                    ),
+            ),
         ],
       ),
-    ),
-  );
+      body: _body(),
+    );
+  }
 
   Future<void> _openSettings() async {
     try {
@@ -856,16 +877,18 @@ class _RangeTestScreenState extends State<RangeTestScreen>
     switch (_stage) {
       case _Stage.intro:
         return _Page(
-          icon: Ic.mic,
-          hero: mascotEnabled(context)
-              ? const PopIn(
-                  child: MascotView(
-                    MascotState.listening,
-                    size: 112,
-                    still: true,
+          scene: mascotEnabled(context)
+              ? const StandingScene(
+                  child: PopIn(
+                    child: MascotView(
+                      MascotState.listening,
+                      size: 112,
+                      still: true,
+                    ),
                   ),
                 )
-              : null,
+              : const VoiceScene(mood: VoiceMood.rest),
+          room: 300,
           title: tr('Ses aralığını bul', 'Find your range'),
           body: tr(
             'Başla\'ya basınca rahat bir "yaa" söyle. Mikrofon gerekir.',
@@ -879,7 +902,6 @@ class _RangeTestScreenState extends State<RangeTestScreen>
         );
       case _Stage.denied:
         return _Page(
-          icon: Ic.lock,
           title: tr('Mikrofon izni gerekli', 'Microphone permission needed'),
           body: tr(
             'Ses aralığını ölçmek için mikrofon izni ver. iOS Ayarlar > Vocalart > Mikrofon\'dan açabilirsin.',
@@ -893,23 +915,27 @@ class _RangeTestScreenState extends State<RangeTestScreen>
         );
       case _Stage.comfortListening:
         return _Page(
-          icon: Ic.audioLines,
-          hero: AudioReactiveOrb(
+          scene: VoiceScene(
             key: const Key('range_orb'),
-            phase: OrbPhase.listening,
+            mood: VoiceMood.sing,
             levelDb: _level,
-            style: OrbStyle.dots,
           ),
           title: tr('Dinliyorum…', 'Listening…'),
           body: tr(
             'Konuşur gibi, zorlamadan bir "yaa" söyle. Başlangıç notasını bundan seçeriz.',
             'Sing an easy "yah", like speaking. We pick the starting note from it.',
           ),
-          footer: _LevelBar(db: _level),
+          band: StageLevel(
+            db: _level,
+            hot: true,
+            note: tr(
+              'Yalnız gösterge; ses kalitesi ölçümü değildir.',
+              'An indicator only; not a measure of voice quality.',
+            ),
+          ),
         );
       case _Stage.comfortFailed:
         return _Page(
-          icon: Ic.circleHelp,
           title: tr('Ölçülemedi', 'Not measured'),
           body: _failure ?? '',
           button: tr('Tekrar söyle', 'Sing again'),
@@ -922,7 +948,6 @@ class _RangeTestScreenState extends State<RangeTestScreen>
         );
       case _Stage.referenceFailed:
         return _Page(
-          icon: Ic.circleHelp,
           title: tr('Ölçülemedi', 'Not measured'),
           body: _failure ?? '',
           button: _referenceCleanupFailed
@@ -958,7 +983,6 @@ class _RangeTestScreenState extends State<RangeTestScreen>
         final bounds = _ladder?.bounds;
         if (bounds == null) {
           return _Page(
-            icon: Ic.moveVertical,
             title: tr('Aralık çıkmadı', 'No range yet'),
             body: tr(
               'En az iki notayı aynı oktavda tutturmak gerekiyor. Bu deneme kaydedilmedi. Sessiz bir yerde, telefonu yüz hizasında tutup tekrar dene.',
@@ -982,67 +1006,54 @@ class _RangeTestScreenState extends State<RangeTestScreen>
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+                padding: const EdgeInsets.fromLTRB(16, 2, 16, 16),
                 children: [
-                  if (mascotEnabled(context)) ...[
-                    const Center(
-                      child: PopIn(
-                        child: MascotView(
-                          MascotState.celebrate,
-                          size: 64,
-                          playClip: true,
+                  JellyStage(
+                    fill: false,
+                    title: tr('Test tamamlandı', 'Test complete'),
+                    titleSize: stageTitleSize(context, [
+                      tr('Test tamamlandı', 'Test complete'),
+                    ]),
+                    text: tr(
+                      '${bounds.semitones} yarım ses · ${_octaves(bounds.semitones)} oktav',
+                      '${bounds.semitones} semitones · ${_octaves(bounds.semitones)} octaves',
+                    ),
+                    minScene: 236,
+                    scene: Center(
+                      child: RangeDial(
+                        low: low,
+                        high: high,
+                        notation: notation,
+                        size: 236,
+                        staged: true,
+                        center: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (mascotEnabled(context))
+                              const PopIn(
+                                child: MascotView(
+                                  MascotState.celebrate,
+                                  size: 56,
+                                  playClip: true,
+                                ),
+                              ),
+                            Text(
+                              '${name(low)} – ${name(high)}',
+                              key: const Key('range_result'),
+                              textAlign: TextAlign.center,
+                              style: TT.h3.copyWith(color: Colors.white),
+                            ),
+                            if (store.part case final part?)
+                              Text(
+                                part.title,
+                                style: TT.small.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                  ],
-                  Text(
-                    tr('Test tamamlandı', 'Test complete'),
-                    textAlign: TextAlign.center,
-                    style: TT.h2,
-                  ),
-                  const SizedBox(height: 12),
-                  HeroCard(
-                    ring: false,
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-                    child: Column(
-                      children: [
-                        RangeDial(
-                          low: low,
-                          high: high,
-                          notation: notation,
-                          size: 210,
-                          dark: true,
-                          center: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                '${name(low)} – ${name(high)}',
-                                key: const Key('range_result'),
-                                textAlign: TextAlign.center,
-                                style: TT.h3.copyWith(color: TC.onHero),
-                              ),
-                              if (store.part case final part?)
-                                Text(
-                                  part.title,
-                                  style: TextStyle(
-                                    color: TC.heroMuted,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        Text(
-                          tr(
-                            '${bounds.semitones} yarım ses · ${_octaves(bounds.semitones)} oktav',
-                            '${bounds.semitones} semitones · ${_octaves(bounds.semitones)} octaves',
-                          ),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: TC.heroMuted, fontSize: 13),
-                        ),
-                      ],
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -1133,6 +1144,7 @@ class _RangeTestScreenState extends State<RangeTestScreen>
                           reached: _ladder!.reached.toSet(),
                           notation: notation,
                           bracket: true,
+                          accent: StageTone.voice.of(dark: TC.isDark).ink,
                         ),
                         const SizedBox(height: 12),
                         _RangeChart(low: low, high: high, notation: notation),
@@ -1143,7 +1155,7 @@ class _RangeTestScreenState extends State<RangeTestScreen>
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -1216,16 +1228,13 @@ class _ResultStoriesState extends State<_ResultStories> {
   @override
   Widget build(BuildContext context) {
     final n = widget.pages.length;
-    final on = TC.onBlock;
+    const on = Colors.white;
     return Container(
       key: const Key('range_stories'),
       padding: const EdgeInsets.fromLTRB(0, 12, 0, 10),
       decoration: BoxDecoration(
-        color: TC.block,
+        color: StageTheme.of(context).deep,
         borderRadius: BorderRadius.circular(22),
-        boxShadow: [
-          BoxShadow(color: TC.primaryDeep, offset: const Offset(0, 3)),
-        ],
       ),
       child: LayoutBuilder(
         builder: (context, c) {
@@ -1350,7 +1359,7 @@ class _StoryTitle extends StatelessWidget {
         child: Text(
           text,
           style: TT.small.copyWith(
-            color: TC.onBlock.withValues(alpha: .8),
+            color: Colors.white,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -1372,7 +1381,7 @@ class _StoryText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final on = TC.onBlock;
+    const on = Colors.white;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1399,7 +1408,7 @@ class _PointsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final on = TC.onBlock;
+    const on = Colors.white;
     final total = rangePoints(
       semitones: score.semitones,
       matchScore: score.points,
@@ -1477,7 +1486,7 @@ class _InsightPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final on = TC.onBlock;
+    const on = Colors.white;
     return Column(
       key: const Key('range_insight'),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1618,210 +1627,184 @@ class _LadderView extends StatelessWidget {
   final VoidCallback? onSkip;
   final bool skipping;
 
-  String _feedback() {
+  /// The verdict on the last take: the headline and what follows from it.
+  (String, String) _feedback() {
     final a = last;
-    if (a == null) return '';
+    if (a == null) return ('', '');
     final j = a.judgement;
     final retry =
         a.attempt < rangeAttemptsPerNote && ladder.currentMidi == a.targetMidi;
-    final again = retry ? tr(' Bir kez daha.', ' One more try.') : '';
+    final again = retry ? tr('Bir kez daha.', 'One more try.') : '';
     return switch (j.match) {
-      RangeMatch.matched => tr(
-        'Tuttu · %${j.closeness!.round()} yakın',
-        'Matched · ${j.closeness!.round()}% close',
+      RangeMatch.matched => (
+        tr(
+          'Tuttu · %${j.closeness!.round()} yakın',
+          'Matched · ${j.closeness!.round()}% close',
+        ),
+        '',
       ),
-      RangeMatch.octaveOff => tr(
-        'Doğru nota, ${j.octave.abs()} oktav ${j.octave < 0 ? 'pes' : 'tiz'}. Bu deneme aralığa eklenmedi.$again',
-        'Right note, ${j.octave.abs()} octave${j.octave.abs() > 1 ? 's' : ''} ${j.octave < 0 ? 'low' : 'high'}. This try was not added to the range.$again',
+      RangeMatch.octaveOff => (
+        tr(
+          'Doğru nota, ${j.octave.abs()} oktav ${j.octave < 0 ? 'pes' : 'tiz'}',
+          'Right note, ${j.octave.abs()} octave${j.octave.abs() > 1 ? 's' : ''} ${j.octave < 0 ? 'low' : 'high'}',
+        ),
+        '$_notAdded $again'.trim(),
       ),
-      RangeMatch.missed => tr(
-        '${j.cents! > 0 ? 'Tiz' : 'Pes'} kaldı (${j.cents!.abs().round()} sent).$again',
-        'A little ${j.cents! > 0 ? 'high' : 'low'} (${j.cents!.abs().round()} cents).$again',
+      RangeMatch.missed => (
+        tr(
+          '${j.cents! > 0 ? 'Tiz' : 'Pes'} kaldı (${j.cents!.abs().round()} sent)',
+          'A little ${j.cents! > 0 ? 'high' : 'low'} (${j.cents!.abs().round()} cents)',
+        ),
+        again,
       ),
-      RangeMatch.unmeasured =>
-        '${failure ?? tr('Ölçülemedi.', 'Not measured.')}$again',
+      RangeMatch.unmeasured => (
+        tr('Ölçülemedi', 'Not measured'),
+        '${failure ?? ''} $again'.trim(),
+      ),
     };
   }
+
+  static String get _notAdded => tr(
+    'Bu deneme aralığa eklenmedi.',
+    'This try was not added to the range.',
+  );
 
   @override
   Widget build(BuildContext context) {
     final up = ladder.direction == RangeDirection.up;
-    final (icon, title) = switch (stage) {
-      _Stage.playing => (Ic.volume2, tr('Dinle', 'Listen')),
-      _Stage.listening => (Ic.mic, tr('Şimdi sen söyle', 'Now you sing')),
-      _Stage.turn => (Ic.arrowDown, tr('Şimdi pese doğru', 'Now going down')),
-      _ => (
-        last?.judgement.match == RangeMatch.matched ? Ic.check : Ic.circleHelp,
-        _feedback(),
-      ),
+    // During feedback the ladder has already moved on: keep the judged note
+    // in view until the next one.
+    final verdict = stage == _Stage.feedback ? last : null;
+    final judged = verdict?.targetMidi ?? ladder.currentMidi;
+    final note = PitchClass.midiName(judged, notation);
+    final listen = tr('Dinle', 'Listen');
+    final sing = tr('Şimdi sen söyle', 'Now you sing');
+    final attempt = tr(
+      '${verdict?.attempt ?? ladder.attempt}. deneme',
+      'Attempt ${verdict?.attempt ?? ladder.attempt}',
+    );
+    final hold = tr(
+      '$note notasını "yaa" ile 3 saniye tut',
+      'Hold $note on "yah" for 3 seconds',
+    );
+    final (title, text) = switch (stage) {
+      _Stage.playing => (listen, attempt),
+      _Stage.listening => (sing, hold),
+      _Stage.turn => (tr('Şimdi pese doğru', 'Now going down'), ''),
+      _ => _feedback(),
     };
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-      child: Column(
-        children: [
-          const SizedBox(height: 8),
-          Tag(
-            up
-                ? tr(
-                    'TİZE DOĞRU · ${ladder.reached.length} NOTA',
-                    'GOING UP · ${ladder.reached.length} NOTES',
-                  )
-                : tr(
-                    'PESE DOĞRU · ${ladder.reached.length} NOTA',
-                    'GOING DOWN · ${ladder.reached.length} NOTES',
-                  ),
-            color: TC.koro,
-          ),
-          Expanded(
-            // When it is the singer's turn the stage grows: the note name
-            // steps back, the waves take the room the progress chain gave
-            // up, and a timer counts the take. The chain returns after.
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(end: stage == _Stage.listening ? 1 : 0),
-              duration: ResoniaMotion.reduced(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 550),
-              curve: Curves.easeInOutCubic,
-              builder: (context, sing, _) => FitOrScroll(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Transform.scale(
-                      scale: 1 - 0.3 * sing,
-                      child: Text(
-                        PitchClass.midiName(ladder.currentMidi, notation),
-                        key: const Key('range_note'),
-                        style: TT.display,
-                      ),
-                    ),
-                    Opacity(
-                      opacity: 1 - 0.4 * sing,
-                      child: Text(
-                        tr(
-                          '${ladder.attempt}. deneme',
-                          'Attempt ${ladder.attempt}',
-                        ),
-                        style: TT.small,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    // One slot as tall as the singer's cue, so "Listen",
-                    // the cue and the verdict swap without moving the page.
-                    Semantics(
-                      liveRegion: true,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 84),
-                        child: Center(
-                          child: AnimatedSwitcher(
-                            duration: ResoniaMotion.medium,
-                            transitionBuilder: (child, a) => FadeTransition(
-                              opacity: a,
-                              child: ScaleTransition(
-                                scale: Tween(begin: 0.92, end: 1.0).animate(a),
-                                child: child,
-                              ),
-                            ),
-                            child: stage == _Stage.listening
-                                ? _TurnCue(
-                                    key: const ValueKey('cue'),
-                                    note: PitchClass.midiName(
-                                      ladder.currentMidi,
-                                      notation,
-                                    ),
-                                  )
-                                : Row(
-                                    key: ValueKey(title),
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(icon, size: 22, color: TC.ink),
-                                      const SizedBox(width: 8),
-                                      Flexible(
-                                        child: Text(
-                                          title,
-                                          key: const Key('range_title'),
-                                          textAlign: TextAlign.center,
-                                          style: TT.h3,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+    final small = compactStage(context);
+    // What the band gives up to the lane: all but the timer's own height.
+    final given = math.max(
+      0.0,
+      80 - MediaQuery.textScalerOf(context).scale(18),
+    );
+    return Column(
+      children: [
+        Expanded(
+          // When it is the singer's turn the lane takes the room the
+          // progress chain gave up, and a timer counts the take. The two
+          // sizes add up to the same, so the stage itself never moves.
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: stage == _Stage.listening ? 1 : 0),
+            duration: ResoniaMotion.reduced(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 550),
+            curve: Curves.easeInOutCubic,
+            builder: (context, turn, _) => StagePage(
+              stage: JellyStage(
+                title: title,
+                titleKey: const Key('range_title'),
+                titleSize: stageTitleSize(context, [
+                  title,
+                  sing,
+                ], most: small ? 20 : 23),
+                text: text,
+                textRoom: heldWords(context, [
+                  hold,
+                  '$_notAdded ${tr('Bir kez daha.', 'One more try.')}',
+                ]),
+                // Very large text already names the note in what to do.
+                details: largeText(context) && stage == _Stage.listening
+                    ? null
+                    : Padding(
+                        padding: EdgeInsets.only(top: small ? 2 : 8),
+                        child: Text(
+                          note,
+                          key: const Key('range_note'),
+                          textAlign: TextAlign.center,
+                          style: TT.display.copyWith(
+                            color: Colors.white,
+                            fontSize: small ? 26 : 38,
+                            height: 1.1,
                           ),
                         ),
                       ),
+                minScene: (small ? 132 : 168) + given * turn,
+                scene: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
+                  child: AnimatedBuilder(
+                    animation: flash,
+                    builder: (context, _) => ParticleFlow(
+                      target: judged,
+                      notation: notation,
+                      pitchMidi: stage == _Stage.listening ? livePitch : null,
+                      pitchSerial: pitchSerial,
+                      holdSeconds: _takeLength.inMilliseconds / 1000,
+                      levelDb: level,
+                      listening: stage == _Stage.listening,
+                      reference: stage == _Stage.playing,
+                      flash: flash.isAnimating
+                          ? Curves.easeOut.transform(
+                              1 - (flash.value - 0.15).abs().clamp(0.0, 1.0),
+                            )
+                          : 0,
+                      height: double.infinity,
                     ),
-                    const SizedBox(height: 16),
-                    AnimatedBuilder(
-                      animation: flash,
-                      builder: (context, _) {
-                        final f = Curves.easeOut.transform(
-                          1 - (flash.value - 0.15).abs().clamp(0.0, 1.0),
-                        );
-                        final shown = flash.isAnimating ? f : 0.0;
-                        // During feedback the ladder has already moved on:
-                        // keep the judged note in view until the next one.
-                        final judged = stage == _Stage.feedback && last != null
-                            ? last!.targetMidi
-                            : ladder.currentMidi;
-                        return Column(
-                          children: [
-                            ParticleFlow(
+                  ),
+                ),
+                // Chain and timer share one slot on the dark band.
+                band: SizedBox(
+                  height: 106 - given * turn,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    alignment: Alignment.topCenter,
+                    children: [
+                      if (turn < 0.99)
+                        Opacity(
+                          opacity: 1 - turn,
+                          child: Transform.translate(
+                            offset: Offset(0, 30 * turn),
+                            child: _LadderChain(
+                              ladder: ladder,
+                              stage: stage,
+                              last: last,
                               target: judged,
                               notation: notation,
-                              pitchMidi: stage == _Stage.listening
-                                  ? livePitch
-                                  : null,
-                              pitchSerial: pitchSerial,
-                              holdSeconds: _takeLength.inMilliseconds / 1000,
-                              levelDb: level,
-                              listening: stage == _Stage.listening,
-                              reference: stage == _Stage.playing,
-                              flash: shown,
-                              height: 230 + 62 * sing,
                             ),
-                            const SizedBox(height: 14),
-                            // Chain and timer share one slot, so the screen
-                            // never jumps between the two.
-                            SizedBox(
-                              height: 106 - 62 * sing,
-                              child: Stack(
-                                clipBehavior: Clip.none,
-                                alignment: Alignment.topCenter,
-                                children: [
-                                  if (sing < 0.99)
-                                    Opacity(
-                                      opacity: 1 - sing,
-                                      child: Transform.translate(
-                                        offset: Offset(0, 30 * sing),
-                                        child: _LadderChain(
-                                          ladder: ladder,
-                                          stage: stage,
-                                          last: last,
-                                          target: judged,
-                                          notation: notation,
-                                        ),
-                                      ),
-                                    ),
-                                  if (stage == _Stage.listening)
-                                    Opacity(
-                                      opacity: sing,
-                                      child: _TakeTimer(
-                                        key: ValueKey(ladder.log.length),
-                                        length: _takeLength,
-                                      ),
-                                    ),
-                                ],
-                              ),
+                          ),
+                        ),
+                      if (stage == _Stage.listening)
+                        Opacity(
+                          opacity: turn,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: _TakeTimer(
+                              key: ValueKey(ladder.log.length),
+                              length: _takeLength,
                             ),
-                          ],
-                        );
-                      },
-                    ),
-                  ],
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-          OutlinedButton.icon(
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, 12),
+          child: OutlinedButton.icon(
             key: const Key('range_skip'),
             onPressed: skipping ? null : onSkip,
             icon: const Icon(Ic.skipForward),
@@ -1831,50 +1814,10 @@ class _LadderView extends StatelessWidget {
                   : tr('Peste sınırım bu, bitir', 'My bottom is here, finish'),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
-}
-
-/// The singer's cue: what to do now, said plainly.
-class _TurnCue extends StatelessWidget {
-  const _TurnCue({super.key, required this.note});
-  final String note;
-  @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Container(
-        padding: const EdgeInsets.fromLTRB(16, 9, 20, 9),
-        decoration: BoxDecoration(
-          color: TC.coralSoft,
-          borderRadius: BorderRadius.circular(22),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Ic.mic, size: 20, color: TC.coralDeep),
-            const SizedBox(width: 8),
-            Text(
-              tr('Şimdi sen söyle', 'Now you sing'),
-              key: const Key('range_title'),
-              style: TT.h3.copyWith(color: TC.coralDeep),
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(height: 6),
-      Text(
-        tr(
-          '$note notasını "yaa" ile 3 saniye tut',
-          'Hold $note on "yah" for 3 seconds',
-        ),
-        textAlign: TextAlign.center,
-        style: TT.small,
-      ),
-    ],
-  );
 }
 
 /// Counts the take down so the singer knows how long to hold. Display only:
@@ -1907,14 +1850,19 @@ class _TakeTimerState extends State<_TakeTimer>
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 28),
-            child: ProgressBar(value: _c.value, color: TC.coral, height: 6),
+            child: ProgressBar(
+              value: _c.value,
+              color: Colors.white,
+              track: Colors.white.withValues(alpha: 0.22),
+              height: 6,
+            ),
           ),
           const SizedBox(height: 8),
           Text(
             tr('${left.replaceAll('.', ',')} sn', '$left s'),
             style: TT.small.copyWith(
               fontWeight: FontWeight.w800,
-              color: TC.coralDeep,
+              color: Colors.white,
             ),
           ),
         ],
@@ -2043,7 +1991,7 @@ class _RangeIntroSteps extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      TintIcon(icon, tint: i, size: 36),
+                      _StepIcon(icon),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -2084,22 +2032,48 @@ class _RangeIntroSteps extends StatelessWidget {
   }
 }
 
+class _StepIcon extends StatelessWidget {
+  const _StepIcon(this.icon);
+  final IconData icon;
+  @override
+  Widget build(BuildContext context) {
+    final stage = StageTheme.of(context);
+    return ExcludeSemantics(
+      child: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: stage.soft,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Icon(icon, size: 18, color: stage.ink),
+      ),
+    );
+  }
+}
+
+/// A step before or after the ladder: its words and picture on the stage,
+/// what else there is to read under it, and the buttons.
 class _Page extends StatelessWidget {
   const _Page({
-    required this.icon,
     required this.title,
     required this.body,
+    this.scene = const VoiceScene(mood: VoiceMood.unmeasured),
+    this.band,
+    this.room = 0,
     this.button,
     this.onPressed,
     this.footer,
     this.secondary,
     this.onSecondary,
-    this.hero,
   });
-  final IconData icon;
 
-  /// Replaces the icon tile, e.g. with the listening orb.
-  final Widget? hero;
+  /// Without one of its own a page is about something not measured.
+  final Widget scene;
+  final Widget? band;
+
+  /// How much of the page the [footer] gets before it scrolls.
+  final double room;
   final String title;
   final String body;
   final String? button;
@@ -2108,89 +2082,40 @@ class _Page extends StatelessWidget {
   final String? secondary;
   final VoidCallback? onSecondary;
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-    child: Column(
-      children: [
-        Expanded(
-          child: FitOrScroll(
-            // A hero sits at a fixed top slot so the orb does not jump
-            // when the text or the buttons under it change between pages.
-            child: Column(
-              mainAxisAlignment: hero == null
-                  ? MainAxisAlignment.center
-                  : MainAxisAlignment.start,
-              children: [
-                if (hero != null) const SizedBox(height: 28),
-                hero ?? _IconTile(icon),
-                SizedBox(height: hero == null ? 18 : 6),
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    title,
-                    key: const Key('range_title'),
-                    textAlign: TextAlign.center,
-                    style: TT.display,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  body,
-                  textAlign: TextAlign.center,
-                  style: TT.body.copyWith(color: TC.muted),
-                ),
-                if (footer != null) ...[const SizedBox(height: 20), footer!],
-              ],
-            ),
+  Widget build(BuildContext context) => Column(
+    children: [
+      Expanded(
+        child: HeldStagePage(
+          room: room,
+          stage: JellyStage(
+            title: title,
+            titleKey: const Key('range_title'),
+            titleSize: stageTitleSize(context, [title]),
+            text: body,
+            scene: scene,
+            band: band,
+            minScene: compactStage(context) ? 170 : 200,
           ),
+          below: [
+            if (footer case final footer?) ...[
+              const SizedBox(height: 12),
+              footer,
+            ],
+          ],
         ),
-        if (button != null) BigButton(label: button!, onPressed: onPressed),
-        if (secondary != null) TextLink(secondary!, onTap: onSecondary!),
-      ],
-    ),
-  );
-}
-
-/// The lime tile the choir screens use for a page's one picture.
-class _IconTile extends StatelessWidget {
-  const _IconTile(this.icon);
-  final IconData icon;
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: Container(
-      width: 72,
-      height: 86,
-      decoration: BoxDecoration(
-        color: TC.sun,
-        borderRadius: BorderRadius.circular(40),
       ),
-      child: Icon(icon, color: TC.onSun, size: 34),
-    ),
-  );
-}
-
-class _LevelBar extends StatelessWidget {
-  const _LevelBar({required this.db});
-  final double db;
-  @override
-  Widget build(BuildContext context) {
-    final v = ((db + 60) / 60).clamp(0.0, 1.0);
-    return Column(
-      children: [
-        Text(tr('GİRİŞ SEVİYESİ', 'INPUT LEVEL'), style: TT.caps),
-        const SizedBox(height: 8),
-        ProgressBar(value: v, color: v > 0.92 ? TC.red : TC.koro, height: 10),
-        const SizedBox(height: 6),
-        Text(
-          tr(
-            'Yalnız gösterge; ses kalitesi ölçümü değildir.',
-            'An indicator only; not a measure of voice quality.',
+      if (button != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, 12),
+          child: Column(
+            children: [
+              BigButton(label: button!, onPressed: onPressed),
+              if (secondary != null) TextLink(secondary!, onTap: onSecondary!),
+            ],
           ),
-          style: TT.small,
         ),
-      ],
-    );
-  }
+    ],
+  );
 }
 
 class _RangeChart extends StatelessWidget {
@@ -2268,7 +2193,7 @@ class _RangeChart extends StatelessWidget {
                             height: 14,
                             child: Container(
                               decoration: BoxDecoration(
-                                color: TC.koro,
+                                color: StageTheme.of(context).ink,
                                 borderRadius: BorderRadius.circular(7),
                               ),
                             ),

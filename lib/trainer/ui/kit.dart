@@ -1063,7 +1063,8 @@ class SoftButton extends StatelessWidget {
             },
       style: TextButton.styleFrom(
         foregroundColor: TC.ink,
-        backgroundColor: TC.navPill,
+        // On an exercise page it takes the family's soft colour.
+        backgroundColor: StageTheme.maybeOf(context)?.soft ?? TC.navPill,
         minimumSize: const Size.fromHeight(50),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
       ),

@@ -129,6 +129,17 @@ abstract final class JellyInk {
   static void disc(Canvas c, double x, double y, double r, Color color) =>
       c.drawCircle(Offset(x, y), math.max(0, r), fill(color));
 
+  /// [path] as short dashes: nothing sounds or was measured there.
+  static Path dashed(Path path) {
+    final out = Path();
+    for (final m in path.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += 13) {
+        out.addPath(m.extractPath(d, math.min(d + 5, m.length)), Offset.zero);
+      }
+    }
+    return out;
+  }
+
   /// The light strip on a body of drawn height [height].
   static void shine(Canvas c, JellyShape shape, double height) {
     // No room for one on a low body.

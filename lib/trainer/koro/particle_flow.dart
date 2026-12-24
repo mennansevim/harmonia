@@ -8,6 +8,8 @@ import 'package:flutter/scheduler.dart';
 import '../../app/theme/resonia_theme.dart';
 import '../domain/music.dart';
 import '../ui/audio_reactive_orb.dart' show emaStep, orbAmplitude;
+import '../../app/ui/jelly.dart' show JellyColors;
+import '../../app/ui/stage_tone.dart';
 import '../ui/kit.dart';
 import 'voice_waves.dart' show OneEuroFilter, waveLock, voiceWavesOnNoteCents;
 
@@ -71,8 +73,10 @@ class PitchSpikeGate {
 /// Purple off the note, a soft green inside the pass window; [lock] is the
 /// smoothed 0–1 closeness, so the colour never snaps. The blend runs
 /// through hue, so the middle stays a muted blue-teal instead of grey.
-Color flowColor(double lock) =>
-    Color(_flowRamp[(lock.clamp(0.0, 1.0) * (_flowSteps - 1)).round()]);
+Color flowColor(double lock) => _rampAt(_flowRamp, lock);
+
+Color _rampAt(Int32List ramp, double lock) =>
+    Color(ramp[(lock.clamp(0.0, 1.0) * (_flowSteps - 1)).round()]);
 
 const _flowSteps = 48;
 final _flowRamp = () {
@@ -92,6 +96,44 @@ final _flowRamp = () {
       ).toColor().toARGB32(),
   ]);
 }();
+
+/// The colours of a [ParticleFlow]: the page's own, or white on an exercise
+/// stage (TEMA-01 T5).
+class _FlowInk {
+  _FlowInk.page()
+    : ramp = _flowRamp,
+      lane = TC.primarySoft,
+      laneOn = TC.limeSoft,
+      line = TC.line,
+      ink = TC.ink,
+      faint = TC.faint,
+      muted = TC.muted,
+      good = TC.teal,
+      edge = TC.card;
+
+  _FlowInk.stage()
+    : ramp = _stageRamp,
+      lane = Colors.white.withValues(alpha: 0.16),
+      laneOn = JellyColors.caught.withValues(alpha: 0.32),
+      line = Colors.white.withValues(alpha: 0.22),
+      ink = Colors.white,
+      faint = Colors.white.withValues(alpha: 0.9),
+      muted = Colors.white,
+      good = JellyColors.caught,
+      edge = JellyColors.face;
+
+  final Int32List ramp;
+  final Color lane, laneOn, line, ink, faint, muted, good, edge;
+
+  static final _stageRamp = Int32List.fromList([
+    for (var i = 0; i < _flowSteps; i++)
+      Color.lerp(
+        Colors.white,
+        JellyColors.caught,
+        i / (_flowSteps - 1),
+      )!.toARGB32(),
+  ]);
+}
 
 /// The singer's pitch as a light stream of particles along the note lane.
 /// A small marker sits at a fixed spot and moves only up and down with the
@@ -139,6 +181,8 @@ class ParticleFlow extends StatefulWidget {
   /// How long the take asks the note to be held; the ring around the
   /// marker fills with time on the note. Progress, not a verdict.
   final double holdSeconds;
+
+  /// Infinite: the room it is given.
   final double height;
 
   @override
@@ -155,7 +199,7 @@ class _ParticleFlowState extends State<ParticleFlow>
   double? _gated;
   double _pitchAge = 1, _silence = 1;
   List<TextPainter>? _labels;
-  (int, NoteNotation, TextStyle)? _labelKey;
+  (int, NoteNotation, TextStyle, bool)? _labelKey;
 
   @override
   void initState() {
@@ -256,8 +300,8 @@ class _ParticleFlowState extends State<ParticleFlow>
     }
   }
 
-  List<TextPainter> _lanes(TextStyle base) {
-    final key = (widget.target, widget.notation, base);
+  List<TextPainter> _lanes(TextStyle base, _FlowInk ink, bool staged) {
+    final key = (widget.target, widget.notation, base, staged);
     if (_labels != null && _labelKey == key) return _labels!;
     _labelKey = key;
     return _labels = [
@@ -269,7 +313,7 @@ class _ParticleFlowState extends State<ParticleFlow>
               TT.small.copyWith(
                 fontSize: d == 0 ? 13 : 11,
                 fontWeight: d == 0 ? FontWeight.w800 : FontWeight.w600,
-                color: d == 0 ? TC.ink : TC.faint,
+                color: d == 0 ? ink.ink : ink.faint,
               ),
             ),
           ),
@@ -282,13 +326,17 @@ class _ParticleFlowState extends State<ParticleFlow>
   Widget build(BuildContext context) {
     final base = DefaultTextStyle.of(context).style;
     _model.holdSeconds = widget.holdSeconds;
+    final staged = StageTheme.maybeOf(context) != null;
+    final ink = staged ? _FlowInk.stage() : _FlowInk.page();
     return ExcludeSemantics(
       child: SizedBox(
         key: const Key('particle_flow'),
         height: widget.height,
         width: double.infinity,
         child: RepaintBoundary(
-          child: CustomPaint(painter: _FlowPainter(_model, _lanes(base), base)),
+          child: CustomPaint(
+            painter: _FlowPainter(_model, _lanes(base, ink, staged), base, ink),
+          ),
         ),
       ),
     );
@@ -382,10 +430,11 @@ class _FlowModel extends ChangeNotifier {
 }
 
 class _FlowPainter extends CustomPainter {
-  _FlowPainter(this.m, this.labels, this.base) : super(repaint: m);
+  _FlowPainter(this.m, this.labels, this.base, this.ink) : super(repaint: m);
   final _FlowModel m;
   final List<TextPainter> labels;
   final TextStyle base;
+  final _FlowInk ink;
 
   static const left = 40.0, speed = 62.0;
   static const _piano = Color(0xFFB8AECB);
@@ -435,17 +484,13 @@ class _FlowPainter extends CustomPainter {
             const Radius.circular(13),
           ),
           Paint()
-            ..color = Color.lerp(
-              TC.primarySoft,
-              TC.limeSoft,
-              math.max(on, m.flash),
-            )!,
+            ..color = Color.lerp(ink.lane, ink.laneOn, math.max(on, m.flash))!,
         );
         canvas.drawLine(
           Offset(left + 10, y),
           Offset(w - 14, y),
           Paint()
-            ..color = flowColor(on).withValues(alpha: 0.35 + 0.25 * on)
+            ..color = _rampAt(ink.ramp, on).withValues(alpha: 0.35 + 0.25 * on)
             ..strokeWidth = 1,
         );
       } else {
@@ -453,7 +498,7 @@ class _FlowPainter extends CustomPainter {
           Offset(left, y),
           Offset(w - 4, y),
           Paint()
-            ..color = TC.line
+            ..color = ink.line
             ..strokeWidth = 1,
         );
       }
@@ -463,7 +508,7 @@ class _FlowPainter extends CustomPainter {
 
     // "Now": a faint dashed line where the marker lives.
     final dash = Paint()
-      ..color = TC.ink.withValues(alpha: 0.1)
+      ..color = ink.ink.withValues(alpha: 0.1)
       ..strokeWidth = 1;
     for (var y = 6.0; y < h - 6; y += 7) {
       canvas.drawLine(Offset(nx, y), Offset(nx, math.min(y + 2, h - 6)), dash);
@@ -474,7 +519,7 @@ class _FlowPainter extends CustomPainter {
     final my = yOf(m.marker);
     if (m.presence > 0.01) {
       final a = m.presence;
-      final c = flowColor(m.lock);
+      final c = _rampAt(ink.ramp, m.lock);
       if (!m.reduced) {
         canvas.drawCircle(
           Offset(nx, my),
@@ -494,7 +539,7 @@ class _FlowPainter extends CustomPainter {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.5
-          ..color = TC.ink.withValues(alpha: 0.08 * a),
+          ..color = ink.ink.withValues(alpha: 0.08 * a),
       );
       if (held > 0) {
         canvas.drawArc(
@@ -506,7 +551,7 @@ class _FlowPainter extends CustomPainter {
             ..style = PaintingStyle.stroke
             ..strokeWidth = 2
             ..strokeCap = StrokeCap.round
-            ..color = TC.teal.withValues(alpha: a),
+            ..color = ink.good.withValues(alpha: a),
         );
       }
       canvas.drawCircle(
@@ -520,7 +565,7 @@ class _FlowPainter extends CustomPainter {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.2
-          ..color = TC.card.withValues(alpha: a),
+          ..color = ink.edge.withValues(alpha: a),
       );
       // Off the note the distance is spelled out; on it, the colour says it.
       final cents = m.marker.round();
@@ -529,7 +574,7 @@ class _FlowPainter extends CustomPainter {
           text: TextSpan(
             text: '${cents > 0 ? '+' : ''}$cents',
             style: base.merge(
-              TT.small.copyWith(fontWeight: FontWeight.w700, color: TC.muted),
+              TT.small.copyWith(fontWeight: FontWeight.w700, color: ink.muted),
             ),
           ),
           textDirection: TextDirection.ltr,
@@ -547,7 +592,7 @@ class _FlowPainter extends CustomPainter {
       canvas.drawCircle(
         o,
         10,
-        Paint()..color = TC.teal.withValues(alpha: m.flash),
+        Paint()..color = ink.good.withValues(alpha: m.flash),
       );
       final tick = Path()
         ..moveTo(o.dx - 4.5, o.dy + 0.2)
@@ -560,7 +605,7 @@ class _FlowPainter extends CustomPainter {
           ..strokeWidth = 2
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round
-          ..color = TC.card.withValues(alpha: m.flash),
+          ..color = ink.edge.withValues(alpha: m.flash),
       );
     }
   }
@@ -591,7 +636,7 @@ class _FlowPainter extends CustomPainter {
       final r = m.size[i] * 2;
       final rgb = m.piano[i] == 1
           ? _pianoRgb
-          : _flowRamp[(m.tint[i] * (_flowSteps - 1)).round()] & 0xFFFFFF;
+          : ink.ramp[(m.tint[i] * (_flowSteps - 1)).round()] & 0xFFFFFF;
       final v = n * (_rim + 1);
       _pos[v * 2] = x;
       _pos[v * 2 + 1] = y;
@@ -617,7 +662,10 @@ class _FlowPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_FlowPainter old) =>
-      old.m != m || old.labels != labels || old.base != base;
+      old.m != m ||
+      old.labels != labels ||
+      old.base != base ||
+      old.ink.ramp != ink.ramp;
 }
 
 double _smooth(double e0, double e1, double x) {

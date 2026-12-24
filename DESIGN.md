@@ -250,8 +250,15 @@ An exercise page takes its family's tone (`StageTone`): stage, main button,
 progress bar and chips together. Lightness and saturation stay close to the
 action blue; only the hue turns, so blue does not rule every screen (user
 decision 2026-12-24).
-- **Rhythm:** the action blue. **Voice** (stage-voice): choir warm-up and part
-  lessons, a muted plum.
+- **Rhythm:** the action blue.
+- **Voice** (stage-voice, a muted plum): warm-ups, part lessons, single note,
+  vocal range, microphone check and short phrases. Sung notes are jelly steps;
+  while the app listens, one large jelly opens its mouth with the input level
+  only, never with pitch or a verdict. A result that was not measured is a
+  hollow dashed body, never a filled or celebrating one. The single-note page
+  uses dots instead (user decision 2026-12-24): a grid that gathers into a
+  sphere while the piano plays; on the singer's turn the stage darkens and the
+  sphere swells and lights up with the level only.
 - **Direction** (petrol): which way it goes; pitch pairs, tune shapes, half or
   whole step. Notes are balloons.
 - **Distance** (violet): how far; intervals, degrees, scales, the mixed round,

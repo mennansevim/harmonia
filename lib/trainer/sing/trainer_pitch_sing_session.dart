@@ -142,20 +142,23 @@ class TrainerPitchSingSession extends ChangeNotifier {
     Duration calibrationDuration = const Duration(seconds: 2),
     DateTime Function()? clock,
   }) {
+    final reference = synth.render(
+      SoundSpec([
+        ToneEvent(0, 1.3, [target.midi]),
+      ]),
+      target.timbre,
+    );
     final backend = _TrainerPitchBackend(
       capture: capture,
       player: referencePlayer,
-      referenceBytes: synth
-          .render(
-            SoundSpec([
-              ToneEvent(0, 1.3, [target.midi]),
-            ]),
-            target.timbre,
-          )
-          .encode(),
+      referenceBytes: reference.encode(),
     );
     return TrainerPitchSingSession._(
       target,
+      Duration(
+        microseconds:
+            reference.samples.length * 1000000 ~/ reference.sampleRateHz,
+      ),
       capture,
       backend,
       SingleToneSessionController(
@@ -172,6 +175,7 @@ class TrainerPitchSingSession extends ChangeNotifier {
 
   TrainerPitchSingSession._(
     this.target,
+    this.referenceDuration,
     this._capture,
     this._backend,
     this._session,
@@ -183,6 +187,10 @@ class TrainerPitchSingSession extends ChangeNotifier {
   static const scoringEnabled = false;
 
   final TrainerPitchSingTarget target;
+
+  /// How long the reference sounds. Display only: the round itself waits for
+  /// the player, never for this.
+  final Duration referenceDuration;
   final AudioLabBackend _capture;
   final _TrainerPitchBackend _backend;
   final SingleToneSessionController _session;

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../app/ui/stage_tone.dart';
 import '../../application/mic_check_session.dart';
 import '../../application/microphone_permission_recovery.dart';
 import '../../domain/audio/mic_check.dart';
@@ -9,8 +10,12 @@ import '../../domain/lang.dart';
 import '../../infrastructure/audio/plugin_audio_lab_backend.dart';
 import '../../infrastructure/permissions/permission_handler_microphone_recovery.dart';
 import '../app/scope.dart';
+import '../ui/exercise_header.dart';
+import '../ui/exercise_page.dart' show ExercisePage;
+import '../ui/jelly_stage.dart';
 import '../ui/kit.dart';
-import '../ui/thinking_orb.dart';
+import '../ui/shrink_or_scroll.dart' show HeldRoom;
+import 'voice_scene.dart';
 
 /// Short label of a finished check, e.g. for the onboarding card.
 String micCheckStatusLabel(MicCheckStatus status) => switch (status) {
@@ -124,82 +129,159 @@ class _MicCheckScreenState extends State<MicCheckScreen>
     onPopInvokedWithResult: (didPop, _) {
       if (!didPop) _done();
     },
-    child: Scaffold(
-      backgroundColor: TC.canvas,
-      body: SafeArea(
-        child: Column(
-          children: [
-            TopBar(
-              title: tr('Mikrofon testi', 'Microphone check'),
-              onBack: _done,
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                children: _content(),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-              child: _actions(),
-            ),
-          ],
-        ),
+    child: ExercisePage(
+      tone: StageTone.voice,
+      header: ExerciseHeader(
+        title: tr('Mikrofon testi', 'Microphone check'),
+        category: tr('Hazırla · Ses', 'Prepare · Voice'),
+        onBack: _done,
       ),
+      body: _page(),
+      pinned: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, 12),
+          child: _actions(),
+        ),
+      ],
     ),
   );
 
-  List<Widget> _content() {
+  Widget _page() {
     final c = _controller;
-    final result = c?.result;
-    return [
-      PageTitle(
-        tr('Sesin net geliyor mu?', 'Is your voice coming through?'),
-        subtitle: tr(
-          'Önce birkaç saniye sessiz kalırsın, sonra rahat bir "yaa" söylersin. '
-              'Ortam gürültüsünü ve sesinin ne kadar net alındığını görürsün.',
-          'First stay quiet for a few seconds, then sing an easy "yah". '
-              'You see the room noise and how clearly your voice comes through.',
-        ),
-      ),
-      const SizedBox(height: 18),
-      _Steps(phase: c?.phase ?? MicCheckPhase.idle, result: result),
-      const SizedBox(height: 14),
-      if (result != null && c!.phase == MicCheckPhase.finished)
-        _ResultCard(result: result)
-      else
-        _PhaseCard(controller: c, unavailable: _unavailable),
-      const SizedBox(height: 12),
-      Text(
-        tr(
-          'Puan değil; yalnız kayıt koşulunu gösterir. Kayıtlar cihazdan çıkmaz '
-              've ölçümden hemen sonra silinir.',
-          'Not a score; it only shows the recording conditions. Recordings stay '
-              'on the device and are deleted right after measuring.',
-        ),
-        style: TT.small,
-      ),
+    final phase = c?.phase ?? MicCheckPhase.idle;
+    final result = phase == MicCheckPhase.finished ? c?.result : null;
+    final recording =
+        phase == MicCheckPhase.silence || phase == MicCheckPhase.voice;
+    final level = recording && c != null && c.hasLevel;
+    final said = result == null
+        ? _phaseWords(phase, unavailable: _unavailable)
+        : null;
+    final copy = result == null ? null : _resultCopy(result);
+    final running = [
+      for (final p in MicCheckPhase.values) _phaseWords(p, unavailable: false),
     ];
+    final words = [for (final r in running) r.$1];
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 2, 20, 8),
+          child: _Steps(phase: phase),
+        ),
+        Expanded(
+          child: HeldStagePage(
+            room: 130,
+            stage: JellyStage(
+              key: result == null
+                  ? null
+                  : Key('mic_check_result_${result.status.name}'),
+              caps: tr(
+                'Sesin net geliyor mu?',
+                'Is your voice coming through?',
+              ),
+              title: said?.$1 ?? copy!.$1,
+              titleKey: const Key('mic_check_status'),
+              titleRoom: heldWords(context, words),
+              titleSize: stageTitleSize(context, [
+                ...words,
+                ?copy?.$1,
+              ], most: compactStage(context) ? 19 : 22),
+              text:
+                  said?.$2 ??
+                  (result!.isReady
+                      ? copy!.$2.first
+                      : tr(
+                          'Sayılmadı · puan değil',
+                          'Not counted · not a score',
+                        )),
+              textKey: result != null && !result.isReady
+                  ? const Key('mic_check_not_counted')
+                  : null,
+              textRoom: result == null
+                  ? heldWords(context, [for (final r in running) r.$2])
+                  : const [],
+              minScene: compactStage(context) ? 150 : 190,
+              scene: VoiceScene(
+                mood: _unavailable || result != null && !result.isReady
+                    ? VoiceMood.unmeasured
+                    : switch (phase) {
+                        MicCheckPhase.silence => VoiceMood.hush,
+                        MicCheckPhase.getReady => VoiceMood.ready,
+                        MicCheckPhase.voice => VoiceMood.sing,
+                        MicCheckPhase.assessing => VoiceMood.think,
+                        _ => VoiceMood.rest,
+                      },
+                levelDb: level ? c.level : null,
+              ),
+              // The result needs no meter: its room goes to what to do next.
+              band: result != null
+                  ? null
+                  : HeldRoom(
+                      visible: level,
+                      child: StageLevel(
+                        db: level ? c.level : null,
+                        note: tr(
+                          'Yalnız gösterge; sonuç kayıttan hesaplanır.',
+                          'An indicator only; the result is computed from the recording.',
+                        ),
+                      ),
+                    ),
+            ),
+            below: [
+              const SizedBox(height: 12),
+              if (result != null) ...[
+                _ResultNotes(
+                  result: result,
+                  tips: result.isReady ? copy!.$2.sublist(1) : copy!.$2,
+                ),
+                const SizedBox(height: 10),
+              ] else if (phase == MicCheckPhase.idle && !_unavailable) ...[
+                Text(
+                  tr(
+                    'Önce birkaç saniye sessiz kalırsın, sonra rahat bir "yaa" söylersin. '
+                        'Ortam gürültüsünü ve sesinin ne kadar net alındığını görürsün.',
+                    'First stay quiet for a few seconds, then sing an easy "yah". '
+                        'You see the room noise and how clearly your voice comes through.',
+                  ),
+                  textAlign: TextAlign.center,
+                  style: TT.body,
+                ),
+                const SizedBox(height: 8),
+              ],
+              Text(
+                tr(
+                  'Puan değil; yalnız kayıt koşulunu gösterir. Kayıtlar cihazdan çıkmaz '
+                      've ölçümden hemen sonra silinir.',
+                  'Not a score; it only shows the recording conditions. Recordings stay '
+                      'on the device and are deleted right after measuring.',
+                ),
+                textAlign: TextAlign.center,
+                style: TT.small,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _actions() {
     final c = _controller;
-    if (c != null && c.isRunning) {
-      return BigButton(
-        key: const Key('mic_check_cancel'),
-        label: tr('Durdur', 'Stop'),
-        icon: Ic.circleStop,
-        color: TC.body,
-        onPressed: c.cancel,
-      );
-    }
-    final result = c?.result;
+    final running = c != null && c.isRunning;
+    final result = running ? null : c?.result;
     final denied = result?.status == MicCheckStatus.permissionDenied;
+    final again = result?.isReady == true || denied;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (denied)
+        if (running)
+          BigButton(
+            key: const Key('mic_check_cancel'),
+            label: tr('Durdur', 'Stop'),
+            icon: Ic.circleStop,
+            onPressed: c.cancel,
+          )
+        else if (denied)
           BigButton(
             key: const Key('mic_check_settings'),
             label: tr('Ayarları aç', 'Open Settings'),
@@ -221,14 +303,16 @@ class _MicCheckScreenState extends State<MicCheckScreen>
             icon: Ic.mic,
             onPressed: _unavailable || c?.canStart == false ? null : _start,
           ),
-        TextLink(
-          result?.isReady == true
-              ? tr('Tekrar dene', 'Try again')
-              : denied
-              ? tr('Tekrar dene', 'Try again')
-              : tr('Şimdilik geç', 'Skip for now'),
-          key: const Key('mic_check_secondary'),
-          onTap: result?.isReady == true || denied ? _start : _done,
+        // Its room stays while the check runs, so the stage never moves.
+        HeldRoom(
+          visible: !running,
+          child: TextLink(
+            again
+                ? tr('Tekrar dene', 'Try again')
+                : tr('Şimdilik geç', 'Skip for now'),
+            key: running ? null : const Key('mic_check_secondary'),
+            onTap: again ? _start : _done,
+          ),
         ),
       ],
     );
@@ -236,12 +320,12 @@ class _MicCheckScreenState extends State<MicCheckScreen>
 }
 
 class _Steps extends StatelessWidget {
-  const _Steps({required this.phase, required this.result});
+  const _Steps({required this.phase});
   final MicCheckPhase phase;
-  final MicCheckResult? result;
 
   @override
   Widget build(BuildContext context) {
+    final stage = StageTheme.of(context);
     final current = switch (phase) {
       MicCheckPhase.permission => 0,
       MicCheckPhase.silence => 1,
@@ -257,6 +341,7 @@ class _Steps extends StatelessWidget {
       tr('Ses', 'Voice'),
     ];
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (var i = 0; i < labels.length; i++) ...[
           if (i > 0) const SizedBox(width: 6),
@@ -266,13 +351,18 @@ class _Steps extends StatelessWidget {
                 ProgressBar(
                   value: i < current ? 1 : (i == current ? 0.5 : 0),
                   height: 5,
+                  color: stage.ink,
+                  track: stage.soft,
                 ),
                 const SizedBox(height: 6),
-                Text(
-                  labels[i],
-                  style: TT.small.copyWith(
-                    color: i == current ? TC.ink : TC.muted,
-                    fontWeight: i == current ? FontWeight.w700 : null,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    labels[i],
+                    style: TT.small.copyWith(
+                      color: i == current ? TC.ink : TC.muted,
+                      fontWeight: i == current ? FontWeight.w700 : null,
+                    ),
                   ),
                 ),
               ],
@@ -284,222 +374,106 @@ class _Steps extends StatelessWidget {
   }
 }
 
-class _PhaseCard extends StatelessWidget {
-  const _PhaseCard({required this.controller, required this.unavailable});
-  final MicCheckController? controller;
-  final bool unavailable;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = controller;
-    final phase = c?.phase ?? MicCheckPhase.idle;
-    final (icon, title, body) = unavailable
-        ? (
-            Ic.micOff,
-            tr('Bu cihazda başlatılamadı', 'Could not start on this device'),
-            tr(
-              'Mikrofon testi burada çalışmıyor. İstersen bu adımı geç.',
-              'The microphone check does not run here. Skip this step if you like.',
-            ),
-          )
-        : switch (phase) {
-            MicCheckPhase.permission => (
-              Ic.mic,
-              tr('Mikrofon izni', 'Microphone permission'),
-              tr(
-                'İzin yalnız bu test ve ses egzersizleri için kullanılır.',
-                'The permission is used only for this check and voice exercises.',
-              ),
-            ),
-            MicCheckPhase.silence => (
-              Ic.micOff,
-              tr('Birkaç saniye sessiz kal', 'Stay quiet for a few seconds'),
-              tr(
-                'Ortamın gürültüsünü ölçüyoruz; konuşma ve telefona dokunma.',
-                'We are measuring the room noise; do not talk or touch the phone.',
-              ),
-            ),
-            MicCheckPhase.getReady => (
-              Ic.audioLines,
-              tr('Hazırlan…', 'Get ready…'),
-              tr(
-                'Birazdan rahat bir "yaa" söyleyeceksin.',
-                'In a moment you will sing an easy "yah".',
-              ),
-            ),
-            MicCheckPhase.voice => (
-              Ic.audioLines,
-              tr('Şimdi rahat bir "yaa" söyle', 'Now sing an easy "yah"'),
-              tr(
-                'Konuşur gibi, zorlamadan ve sabit tut.',
-                'Like speaking, without forcing, and hold it steady.',
-              ),
-            ),
-            MicCheckPhase.assessing => (
-              Ic.audioLines,
-              tr('Kayıt kontrol ediliyor…', 'Checking the recording…'),
-              tr(
-                'Ses seviyesi, kırpılma ve ortamdan ayrışma.',
-                'Level, clipping and separation from the room.',
-              ),
-            ),
-            _ => (
-              Ic.mic,
-              tr('Hazır olduğunda başlat', 'Start when you are ready'),
-              tr(
-                'Mikrofon yalnız sen başlatınca açılır. Sessiz bir yer seç, '
-                    'telefonu yüzünden 20–30 cm uzakta tut.',
-                'The microphone opens only when you start. Pick a quiet place '
-                    'and hold the phone 20–30 cm from your face.',
-              ),
-            ),
-          };
-    final recording =
-        phase == MicCheckPhase.silence || phase == MicCheckPhase.voice;
-    // ThinkingOrbs: breathe while getting ready, listen while the
-    // microphone records, work while the take is checked.
-    final orb = unavailable
-        ? null
-        : switch (phase) {
-            MicCheckPhase.getReady => OrbDesign.breathing,
-            MicCheckPhase.silence || MicCheckPhase.voice => OrbDesign.listening,
-            MicCheckPhase.assessing => OrbDesign.working,
-            _ => null,
-          };
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              orb == null
-                  ? Icon(icon, color: TC.primary)
-                  : ThinkingOrb(
-                      key: Key('mic_check_orb_${orb.name}'),
-                      design: orb,
-                      size: 40,
-                      color: TC.primary,
-                    ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    title,
-                    key: const Key('mic_check_status'),
-                    style: TT.title,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(body, style: TT.body),
-          if (recording && c != null && c.hasLevel) ...[
-            const SizedBox(height: 14),
-            _LevelBar(db: c.level),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _LevelBar extends StatelessWidget {
-  const _LevelBar({required this.db});
-  final double? db;
-  @override
-  Widget build(BuildContext context) {
-    final v = db == null ? 0.0 : ((db! + 60) / 60).clamp(0.0, 1.0);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(tr('GİRİŞ SEVİYESİ', 'INPUT LEVEL'), style: TT.caps),
-        const SizedBox(height: 8),
-        ProgressBar(value: v, height: 10),
-        const SizedBox(height: 6),
-        Text(
-          tr(
-            'Yalnız gösterge; sonuç kayıttan hesaplanır.',
-            'An indicator only; the result is computed from the recording.',
-          ),
-          style: TT.small,
+/// What the stage says in a phase: the headline and the line under it.
+(String, String) _phaseWords(
+  MicCheckPhase phase, {
+  required bool unavailable,
+}) => unavailable
+    ? (
+        tr('Bu cihazda başlatılamadı', 'Could not start on this device'),
+        tr(
+          'Mikrofon testi burada çalışmıyor. İstersen bu adımı geç.',
+          'The microphone check does not run here. Skip this step if you like.',
         ),
-      ],
-    );
-  }
-}
+      )
+    : switch (phase) {
+        MicCheckPhase.permission => (
+          tr('Mikrofon izni', 'Microphone permission'),
+          tr(
+            'İzin yalnız bu test ve ses egzersizleri için kullanılır.',
+            'The permission is used only for this check and voice exercises.',
+          ),
+        ),
+        MicCheckPhase.silence => (
+          tr('Birkaç saniye sessiz kal', 'Stay quiet for a few seconds'),
+          tr(
+            'Ortamın gürültüsünü ölçüyoruz; konuşma ve telefona dokunma.',
+            'We are measuring the room noise; do not talk or touch the phone.',
+          ),
+        ),
+        MicCheckPhase.getReady => (
+          tr('Hazırlan…', 'Get ready…'),
+          tr(
+            'Birazdan rahat bir "yaa" söyleyeceksin.',
+            'In a moment you will sing an easy "yah".',
+          ),
+        ),
+        MicCheckPhase.voice => (
+          tr('Şimdi rahat bir "yaa" söyle', 'Now sing an easy "yah"'),
+          tr(
+            'Konuşur gibi, zorlamadan ve sabit tut.',
+            'Like speaking, without forcing, and hold it steady.',
+          ),
+        ),
+        MicCheckPhase.assessing => (
+          tr('Kayıt kontrol ediliyor…', 'Checking the recording…'),
+          tr(
+            'Ses seviyesi, kırpılma ve ortamdan ayrışma.',
+            'Level, clipping and separation from the room.',
+          ),
+        ),
+        _ => (
+          tr('Hazır olduğunda başlat', 'Start when you are ready'),
+          tr(
+            'Mikrofon yalnız sen başlatınca açılır. Sessiz bir yer seç, '
+                'telefonu yüzünden 20–30 cm uzakta tut.',
+            'The microphone opens only when you start. Pick a quiet place '
+                'and hold the phone 20–30 cm from your face.',
+          ),
+        ),
+      };
 
-class _ResultCard extends StatelessWidget {
-  const _ResultCard({required this.result});
+/// What to do next and the raw values, when there are any.
+class _ResultNotes extends StatelessWidget {
+  const _ResultNotes({required this.result, required this.tips});
   final MicCheckResult result;
+  final List<String> tips;
 
   @override
-  Widget build(BuildContext context) {
-    final ready = result.isReady;
-    final (icon, title, tips) = _copy(result);
-    return AppCard(
-      key: Key('mic_check_result_${result.status.name}'),
-      border: ready ? TC.green : TC.line,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(icon, color: ready ? TC.green : TC.warn),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    title,
-                    key: const Key('mic_check_status'),
-                    style: TT.h3,
-                  ),
+  Widget build(BuildContext context) => AppCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final tip in tips)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Icon(Ic.chevronRight, size: 16, color: TC.muted),
                 ),
-              ),
-            ],
+                const SizedBox(width: 6),
+                Expanded(child: Text(tip, style: TT.body)),
+              ],
+            ),
           ),
-          if (!ready) ...[
+        if (result.noiseFloorDb != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            _details(result),
+            key: const Key('mic_check_details'),
+            style: TT.small,
+          ),
+          if (_diagnostics(result) case final d?) ...[
             const SizedBox(height: 4),
-            Text(
-              tr('Sayılmadı · puan değil', 'Not counted · not a score'),
-              key: const Key('mic_check_not_counted'),
-              style: TT.small,
-            ),
-          ],
-          const SizedBox(height: 10),
-          for (final tip in tips)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: EdgeInsets.only(top: 2),
-                    child: Icon(Ic.chevronRight, size: 16, color: TC.muted),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(child: Text(tip, style: TT.body)),
-                ],
-              ),
-            ),
-          if (result.noiseFloorDb != null) ...[
-            const SizedBox(height: 6),
-            Text(
-              _details(result),
-              key: const Key('mic_check_details'),
-              style: TT.small,
-            ),
-            if (_diagnostics(result) case final d?) ...[
-              const SizedBox(height: 4),
-              Text(d, key: const Key('mic_check_diagnostics'), style: TT.small),
-            ],
+            Text(d, key: const Key('mic_check_diagnostics'), style: TT.small),
           ],
         ],
-      ),
-    );
-  }
+      ],
+    ),
+  );
 
   static String _db(double v) => v.toStringAsFixed(0).replaceAll('-', '−');
 
@@ -540,109 +514,99 @@ class _ResultCard extends StatelessWidget {
                 'device-calibrated',
           );
   }
-
-  static (IconData, String, List<String>) _copy(
-    MicCheckResult r,
-  ) => switch (r.status) {
-    MicCheckStatus.ready => (
-      Ic.circleCheck,
-      tr('Hazır', 'Ready'),
-      [
-        tr(
-          'Sesin net alınıyor ve ortam yeterince sessiz.',
-          'Your voice comes through clearly and the room is quiet enough.',
-        ),
-        tr(
-          'Yer veya kulaklık değişirse testi tekrarla.',
-          'Repeat the check if you change place or headphones.',
-        ),
-      ],
-    ),
-    MicCheckStatus.noisyRoom => (
-      Ic.volume2,
-      tr('Ortam gürültülü', 'The room is noisy'),
-      [
-        tr(
-          'Daha sessiz bir odaya geç; fan, TV ya da müziği kapat.',
-          'Move to a quieter room; turn off fans, TV or music.',
-        ),
-        tr(
-          'Mikrofonlu kulaklık ortam sesini azaltabilir.',
-          'A headset with a microphone can reduce room noise.',
-        ),
-      ],
-    ),
-    MicCheckStatus.tooQuiet => (
-      Ic.volume1,
-      tr('Ses çok kısık', 'Your voice is too quiet'),
-      [
-        tr(
-          'Telefonu biraz yaklaştır; mikrofon deliğini kapatma.',
-          'Bring the phone a little closer; do not cover the microphone.',
-        ),
-        tr(
-          'Biraz daha güçlü ama zorlamadan söyle.',
-          'Sing a little stronger, without forcing.',
-        ),
-      ],
-    ),
-    MicCheckStatus.tooLoud => (
-      Ic.triangleAlert,
-      tr('Ses çok yüksek · kırpılıyor', 'Too loud · clipping'),
-      [
-        tr(
-          'Telefonu biraz uzaklaştır.',
-          'Move the phone a little further away.',
-        ),
-        tr(
-          'Bağırmadan, rahat bir sesle söyle.',
-          'Sing comfortably, without shouting.',
-        ),
-      ],
-    ),
-    MicCheckStatus.permissionDenied => (
-      Ic.lock,
-      tr('Mikrofon izni yok', 'No microphone permission'),
-      [
-        tr(
-          'İstersen bu adımı geç; ses ölçümü izin verilene kadar yapılmaz.',
-          'Skip this step if you like; voice measuring waits for permission.',
-        ),
-        tr(
-          'Ayarlar > Vocalart > Mikrofon\'dan açabilirsin.',
-          'You can turn it on in Settings > Vocalart > Microphone.',
-        ),
-      ],
-    ),
-    MicCheckStatus.notMeasured => (
-      Ic.circleHelp,
-      tr('Ölçülemedi', 'Not measured'),
-      [
-        switch (r.gap) {
-          MicCheckGap.activityDuringSilence => tr(
-            'Sessiz kalma sırasında ses duyuldu. Tekrar dene ve o birkaç '
-                'saniye konuşma.',
-            'Sound was heard while you were meant to be quiet. Try again '
-                'and stay silent for those seconds.',
-          ),
-          MicCheckGap.earlyActivity => tr(
-            '"Şimdi söyle" yazısını görünce başla.',
-            'Start when you see "Now sing".',
-          ),
-          MicCheckGap.calibrationLost => tr(
-            'Ses yolu değişti (ör. kulaklık takıldı). Testi baştan yap.',
-            'The audio route changed (e.g. headphones). Start the check again.',
-          ),
-          MicCheckGap.cleanupFailed => tr(
-            'Ses kaynakları kapatılamadı. Ekranı kapatıp yeniden aç.',
-            'Audio cleanup failed. Close and reopen this screen.',
-          ),
-          MicCheckGap.invalidCapture || MicCheckGap.captureFailed || null => tr(
-            'Kayıt alınamadı ya da kesildi. Tekrar dene.',
-            'Nothing usable was recorded, or it was interrupted. Try again.',
-          ),
-        },
-      ],
-    ),
-  };
 }
+
+/// A result's headline and what to do about it.
+(String, List<String>) _resultCopy(MicCheckResult r) => switch (r.status) {
+  MicCheckStatus.ready => (
+    tr('Hazır', 'Ready'),
+    [
+      tr(
+        'Sesin net alınıyor ve ortam yeterince sessiz.',
+        'Your voice comes through clearly and the room is quiet enough.',
+      ),
+      tr(
+        'Yer veya kulaklık değişirse testi tekrarla.',
+        'Repeat the check if you change place or headphones.',
+      ),
+    ],
+  ),
+  MicCheckStatus.noisyRoom => (
+    tr('Ortam gürültülü', 'The room is noisy'),
+    [
+      tr(
+        'Daha sessiz bir odaya geç; fan, TV ya da müziği kapat.',
+        'Move to a quieter room; turn off fans, TV or music.',
+      ),
+      tr(
+        'Mikrofonlu kulaklık ortam sesini azaltabilir.',
+        'A headset with a microphone can reduce room noise.',
+      ),
+    ],
+  ),
+  MicCheckStatus.tooQuiet => (
+    tr('Ses çok kısık', 'Your voice is too quiet'),
+    [
+      tr(
+        'Telefonu biraz yaklaştır; mikrofon deliğini kapatma.',
+        'Bring the phone a little closer; do not cover the microphone.',
+      ),
+      tr(
+        'Biraz daha güçlü ama zorlamadan söyle.',
+        'Sing a little stronger, without forcing.',
+      ),
+    ],
+  ),
+  MicCheckStatus.tooLoud => (
+    tr('Ses çok yüksek · kırpılıyor', 'Too loud · clipping'),
+    [
+      tr('Telefonu biraz uzaklaştır.', 'Move the phone a little further away.'),
+      tr(
+        'Bağırmadan, rahat bir sesle söyle.',
+        'Sing comfortably, without shouting.',
+      ),
+    ],
+  ),
+  MicCheckStatus.permissionDenied => (
+    tr('Mikrofon izni yok', 'No microphone permission'),
+    [
+      tr(
+        'İstersen bu adımı geç; ses ölçümü izin verilene kadar yapılmaz.',
+        'Skip this step if you like; voice measuring waits for permission.',
+      ),
+      tr(
+        'Ayarlar > Vocalart > Mikrofon\'dan açabilirsin.',
+        'You can turn it on in Settings > Vocalart > Microphone.',
+      ),
+    ],
+  ),
+  MicCheckStatus.notMeasured => (
+    tr('Ölçülemedi', 'Not measured'),
+    [
+      switch (r.gap) {
+        MicCheckGap.activityDuringSilence => tr(
+          'Sessiz kalma sırasında ses duyuldu. Tekrar dene ve o birkaç '
+              'saniye konuşma.',
+          'Sound was heard while you were meant to be quiet. Try again '
+              'and stay silent for those seconds.',
+        ),
+        MicCheckGap.earlyActivity => tr(
+          '"Şimdi söyle" yazısını görünce başla.',
+          'Start when you see "Now sing".',
+        ),
+        MicCheckGap.calibrationLost => tr(
+          'Ses yolu değişti (ör. kulaklık takıldı). Testi baştan yap.',
+          'The audio route changed (e.g. headphones). Start the check again.',
+        ),
+        MicCheckGap.cleanupFailed => tr(
+          'Ses kaynakları kapatılamadı. Ekranı kapatıp yeniden aç.',
+          'Audio cleanup failed. Close and reopen this screen.',
+        ),
+        MicCheckGap.invalidCapture || MicCheckGap.captureFailed || null => tr(
+          'Kayıt alınamadı ya da kesildi. Tekrar dene.',
+          'Nothing usable was recorded, or it was interrupted. Try again.',
+        ),
+      },
+    ],
+  ),
+};

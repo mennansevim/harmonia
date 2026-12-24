@@ -81,7 +81,7 @@ class JellyStage extends StatelessWidget {
                   ),
                 Semantics(
                   liveRegion: titleLive,
-                  child: _Line(
+                  child: HeldText(
                     title,
                     textKey: titleKey,
                     room: titleRoom,
@@ -91,9 +91,10 @@ class JellyStage extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (text case final text? when text.isNotEmpty) ...[
+                if (text case final text?
+                    when text.isNotEmpty || textRoom.isNotEmpty) ...[
                   const SizedBox(height: 5),
-                  _Line(text, textKey: textKey, room: textRoom, style: body),
+                  HeldText(text, textKey: textKey, room: textRoom, style: body),
                 ],
                 ?details,
               ],
@@ -122,11 +123,14 @@ class JellyStage extends StatelessWidget {
   }
 }
 
-class _Line extends StatelessWidget {
-  const _Line(
+/// Centred words that keep the room of the other words ([room]) shown in
+/// their place, so nothing around them moves when they change.
+class HeldText extends StatelessWidget {
+  const HeldText(
     this.text, {
+    super.key,
     required this.style,
-    required this.room,
+    this.room = const [],
     this.textKey,
   });
   final String text;
@@ -197,6 +201,39 @@ class StagePage extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    ),
+  );
+}
+
+/// A page whose [stage] keeps one height through every state: what comes and
+/// goes ([below]) takes the [room] under it and scrolls when it is longer.
+class HeldStagePage extends StatelessWidget {
+  const HeldStagePage({
+    super.key,
+    required this.stage,
+    required this.below,
+    this.room = 150,
+  });
+  final Widget stage;
+  final List<Widget> below;
+  final double room;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: math.max(0, box.maxHeight - 14 - room),
+            ),
+            child: IntrinsicHeight(child: stage),
+          ),
+          ...below,
+        ],
       ),
     ),
   );
@@ -373,10 +410,19 @@ bool compactStage(BuildContext context) =>
 bool largeText(BuildContext context) =>
     MediaQuery.textScalerOf(context).scale(16) > 21;
 
+/// The other [words] a stage holds room for; none once the text is so large
+/// that the room would push the scene off the screen.
+List<String> heldWords(BuildContext context, List<String> words) =>
+    largeText(context) ? const [] : words;
+
 /// The headline's size on a full-width stage that can show any of [titles]:
 /// smaller only where the longest word would break.
-double stageTitleSize(BuildContext context, Iterable<String> titles) {
-  final size = compactStage(context) ? 21.0 : 25.0;
+double stageTitleSize(
+  BuildContext context,
+  Iterable<String> titles, {
+  double most = 25,
+}) {
+  final size = math.min(most, compactStage(context) ? 21.0 : 25.0);
   final style = DefaultTextStyle.of(
     context,
   ).style.merge(TT.h2).copyWith(fontSize: size);

@@ -8,6 +8,7 @@ import '../../trainer/app/scope.dart';
 import '../../trainer/domain/music.dart';
 import '../../trainer/koro/melody_echo_levels.dart' show echoRange;
 import '../../trainer/prepare/pattern_guide.dart';
+import '../../trainer/prepare/stair_scene.dart';
 import '../../trainer/ui/exercise_header.dart';
 import '../../trainer/ui/exercise_page.dart';
 import '../../trainer/ui/jelly_stage.dart';

@@ -10,7 +10,9 @@ import 'package:resonia/domain/audio/mic_check.dart';
 import 'package:resonia/trainer/app/scope.dart';
 import 'package:resonia/trainer/audio/trainer_audio.dart';
 import 'package:resonia/trainer/prepare/mic_check_screen.dart';
+import 'package:resonia/trainer/prepare/voice_scene.dart';
 import 'package:resonia/trainer/state/trainer_store.dart';
+import 'package:resonia/trainer/ui/jelly_stage.dart';
 import 'package:resonia/trainer/ui/kit.dart';
 
 import '../support/fake_audio_lab_backend.dart';
@@ -120,6 +122,9 @@ Future<void> _run(WidgetTester tester) async {
   }
   await tester.pumpAndSettle();
 }
+
+VoiceMood _mood(WidgetTester tester) =>
+    tester.widget<VoiceScene>(find.byType(VoiceScene)).mood;
 
 String _status(WidgetTester tester) =>
     tester.widget<Text>(find.byKey(const Key('mic_check_status'))).data!;
@@ -298,9 +303,15 @@ void main() {
         ),
       ),
     );
+    final stage = tester.getRect(find.byType(JellyStage));
+    final button = tester.getRect(find.byKey(const Key('mic_check_start')));
     await tester.tap(find.byKey(const Key('mic_check_start')));
     await tester.pump(const Duration(milliseconds: 50));
     expect(_status(tester), 'Birkaç saniye sessiz kal');
+    // The page holds still when the check starts (TEMA-01 T5).
+    expect(tester.getRect(find.byType(JellyStage)), stage);
+    expect(tester.getRect(find.byKey(const Key('mic_check_cancel'))), button);
+    expect(_mood(tester), VoiceMood.hush);
     expect(backend.capturing, isTrue);
     await tester.tap(find.byKey(const Key('mic_check_cancel')));
     await tester.pump(const Duration(seconds: 4));
@@ -363,6 +374,12 @@ void main() {
       if (name != 'idle') {
         await _run(tester);
         expect(find.byKey(Key('mic_check_result_$name')), findsOneWidget);
+        // Only a ready voice stands filled; the rest is a hollow outline.
+        expect(
+          _mood(tester),
+          name == 'ready' ? VoiceMood.rest : VoiceMood.unmeasured,
+        );
+        expect(find.byType(StageLevel), findsNothing);
       }
       // The shared kit TopBar back button is 44 pt (iOS minimum); the
       // Android 48 dp rule is a separate kit-wide follow-up.

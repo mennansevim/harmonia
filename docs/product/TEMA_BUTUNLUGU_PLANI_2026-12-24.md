@@ -1,6 +1,6 @@
 # Tek tema: bütün egzersizler için refactor planı (TEMA-01)
 
-24 Aralık 2026. Durum: **tema ve renkler onaylandı, T1–T4 kodlandı; T5 ve T6 sırada.** Kullanıcı: "seçtiğim ayarlar
+24 Aralık 2026. Durum: **tema ve renkler onaylandı, T1–T5 kodlandı; T6 sırada.** Kullanıcı: "seçtiğim ayarlar
 güzel. sadece mavi renk hâkim olmasın genel olarak. sonra değişebiliriz rengi ama tema uygun".
 Tıklanabilir çalışma: [design-exports/tema-butunluk-2026-12-24](../../design-exports/tema-butunluk-2026-12-24/index.html)
 (ses için `design-exports` sunucusuyla açılır; kullanıcının piyano kayıtlarını içerdiği için yayınlanmaz).
@@ -55,7 +55,7 @@ maviye yakındır, yalnız ton değişir. Yeşil, sarı ve kırmızı aile rengi
 | Aile | Sahne (açık / koyu) | Durum |
 |---|---|---|
 | Ritim, alkış, ritim diktesi, ölçü | Mavi `#3A6CC4` / `#2F5AA6` | T1, uygulamada |
-| Söyleme, ısınma, parti dersi | Mürdüm `#925483` / `#77446B` | T1, uygulamada |
+| Söyleme, ısınma, parti dersi, ses aralığı, mikrofon testi, kısa cümle | Mürdüm `#925483` / `#77446B` | T1 ve T5, uygulamada |
 | Yön, ezgi çizgisi | Petrol `#227486` / `#1F6373` | T2, uygulamada |
 | Aralık, akor, dizi, derece | Menekşe `#6D60B8` / `#574C9A` | T2, uygulamada; akor T3'te |
 | Ezgi diktesi, yanlış nota | Kil `#92614A` / `#7A4F3B` | T4, uygulamada |
@@ -122,7 +122,7 @@ güçlü vuruş işaretlenmez. Seviye kontrolü, deneme sınavı ve düelloda sa
 | Yanlış notayı bul | `trainer/koro/wrong_note_screen.dart` | Disk + numara düğmeleri | Boncuklar sahnede, dokunulur | T4 |
 | Kaç ses | `trainer/koro/voice_count.dart` | Disk | Fener | T4 |
 | Ses ısınması | `trainer/prepare/warm_up_screen.dart` | Çizgi grafik | Jöle basamak | T5 |
-| Tek ses | `trainer/sing/sing_note_station_screen.dart`, `trainer/learn/pitch_sing_card.dart` | Beyaz kartta halka | Halka sahnede | T5 |
+| Tek ses | `trainer/sing/sing_note_station_screen.dart`, `trainer/learn/pitch_sing_card.dart` | Beyaz kartta halka | Noktalar sahnede (kullanıcı seçti) | T5 |
 | Ses aralığı | `trainer/koro/range_test.dart` | Kendi düzeni | Ortak başlık ve sahne | T5 |
 | Nefes | `trainer/prepare/breath_screen.dart` | Ortak başlık, parçacık halkası | Yalnız renk | T1 |
 | Mikrofon testi, kısa cümle | `trainer/prepare/mic_check_screen.dart`, `trainer/learn/phrase_lesson_screen.dart` | Boş sayfa | Ortak başlık ve yerleşim | T5 |
@@ -148,7 +148,7 @@ hiçbirinde değişmez.
 | **T2 Dinle ve seç** | Programın yedi tur türü + eski ritim diktesi; balon ve fener çizimi | En çok kullanılan ekran; uzun soru ve on şık |
 | **T3 Soru ekranı (kodlandı)** | Beş beceri, ders, serbest çalışma, tekrar, seviye testi | Büyük dosya (1787 satır), süreli soru, klavyeli cevap |
 | **T4 Dikte ve oyun (kodlandı)** | Ezgi diktesi, yanlış nota, kaç ses; boncuk | Sahnede dokunulan boncuk ekran okuyucuya düğme olarak görünmeli |
-| **T5 Ses** | Isınma, tek ses, ses aralığı, mikrofon testi, kısa cümle | Mikrofonlu ekranlar gerçek telefonda denenmeli |
+| **T5 Ses (kodlandı)** | Isınma, tek ses, ses aralığı, mikrofon testi, kısa cümle | Mikrofonlu ekranlar gerçek telefonda denenmeli |
 | **T6 Sonuç ve çerçeve** | Tur sonucu, kontrol, sınav, düello, koro nabzı, listeler | Sonuç metinlerinin anlamı korunmalı |
 
 **Sıranın gerekçesi:** T1 her şeyin zemini. T2 tek dosyayla yedi egzersizi değiştiriyor, en büyük

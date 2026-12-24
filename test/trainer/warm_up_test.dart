@@ -10,6 +10,7 @@ import 'package:resonia/trainer/audio/synth.dart';
 import 'package:resonia/trainer/audio/trainer_audio.dart';
 import 'package:resonia/trainer/audio/ui_sounds.dart';
 import 'package:resonia/trainer/domain/music.dart';
+import 'package:resonia/trainer/prepare/stair_scene.dart';
 import 'package:resonia/trainer/prepare/warm_up_screen.dart';
 
 import 'trainer_app_test.dart' show memoryStore;
@@ -172,15 +173,27 @@ void main() {
     await tester.tap(find.byKey(const Key('warmup_start')));
     await tester.pumpAndSettle();
     final first = warmUpPatterns.first;
+    // Nothing moves on the page when the guide starts or ends (TEMA-01 T5).
+    final stage = find.byKey(Key('warmup_${first.id}'));
+    final before = tester.getRect(stage);
+    final button = tester.getRect(find.byKey(Key('warmup_play_${first.id}')));
     await tester.tap(find.byKey(Key('warmup_play_${first.id}')));
     await tester.pump();
     expect(audio.playing.value, isTrue);
+    expect(tester.getRect(stage), before);
+    expect(tester.getRect(find.byKey(Key('warmup_stop_${first.id}'))), button);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      tester.widget<SungScene>(find.byType(SungScene)).mode,
+      StairMode.listen,
+    );
     // The animation finishing before the player is not completion.
     await tester.pump(const Duration(seconds: 20));
     expect(find.byKey(const Key('warmup_next')), findsNothing);
     player.playing!.complete();
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('warmup_next')), findsOneWidget);
+    expect(tester.getRect(stage), before);
     await tester.tap(find.byKey(const Key('warmup_next')));
     await tester.pumpAndSettle();
     expect(find.text(warmUpPatterns[1].title), findsOneWidget);

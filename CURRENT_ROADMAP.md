@@ -1,5 +1,20 @@
 # Resonia — Current Roadmap
 
+**2026-12-24 — Sıra sende, 2. tur (yalnız tasarım; noktalar seçildi):** İyileştirilen kenar ışığı, tutulma ve
+noktalar aynı tek ses ekranında yan yana: `design-exports/sira-sende-isigi-2026-12-24/tur2.html`.
+Kullanıcı **noktalar**ı seçti; tek ses ekranına aktarıldı (T5 maddesi). Öbür ses ekranları için karar yok.
+
+**2026-12-24 — Sıra sende ışığı (yalnız tasarım; seçim açık):** Tek ses ekranı için tıklanabilir
+çalışma: `design-exports/sira-sende-isigi-2026-12-24/index.html`. Piyano çalarken halka çizilir, nota
+bitince sahnenin kenarına gider ve mikrofon açıkken ışık olarak kalır. Öneri: "Yumuşak" + "Kararsın".
+Onaylanırsa **T5**'e girer. `lib/` değişmedi.
+
+**2026-12-24 — TEMA-01 T5 (kod tamam; telefon, mikrofon, kulak ve eğitimci kontrolü açık):**
+Ses ısınması, tek ses, ses aralığı, mikrofon testi ve kısa cümle ortak başlıkla mürdüm sahnede. Isınmada
+jöle basamak, tek seste noktalar (piyano çalarken küreye toplanır, sıra gelince sahne kararır, küre ses
+düzeyiyle büyür), mikrofon testinde dinleyen jöle var; orada ölçülemeyen sonuç kesik çizgili boş gövdeyle
+görünür. Mikrofon, ölçüm, izin, puan ve kayıt değişmedi. Sıradaki dilim **T6** (sonuç ve çerçeve).
+
 **2026-12-24 — TEMA-01 T4 (kod tamam; telefon, kulak ve eğitimci kontrolü açık):**
 Ezgi diktesinin iki ekranı (program ve koro) tek görünümde: notalar ipte boncuk, kontrolden sonra ip
 ezginin şeklini alır. "Yanlış notayı bul"da boncuklara sahnede dokunulur. İkisi kil renginde. "Kaç ses"

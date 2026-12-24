@@ -21,7 +21,11 @@ class KeyboardMap extends StatelessWidget {
     this.live,
     this.press = 0,
     this.bracket = false,
+    this.accent,
   });
+
+  /// The page's colour for what was reached; null: the app's own.
+  final Color? accent;
   final int low, high;
   final Set<int> reached;
   final NoteNotation notation;
@@ -44,6 +48,8 @@ class KeyboardMap extends StatelessWidget {
         painter: _KeysPainter(
           base: DefaultTextStyle.of(context).style,
           bracket: bracket,
+          accent: accent ?? TC.koro,
+          reachedKey: accent ?? TC.sunInk,
           low: low,
           high: high,
           reached: reached,
@@ -63,6 +69,8 @@ class _KeysPainter extends CustomPainter {
   _KeysPainter({
     required this.base,
     required this.bracket,
+    required this.accent,
+    required this.reachedKey,
     required this.low,
     required this.high,
     required this.reached,
@@ -79,6 +87,7 @@ class _KeysPainter extends CustomPainter {
   final double press;
   final TextStyle base;
   final bool bracket;
+  final Color accent, reachedKey;
 
   TextPainter _text(String text, TextStyle style) => TextPainter(
     text: TextSpan(text: text, style: base.merge(style)),
@@ -115,7 +124,7 @@ class _KeysPainter extends CustomPainter {
       final a = reached.reduce(math.min), b = reached.reduce(math.max);
       final xa = centre(a), xb = centre(b);
       final pen = Paint()
-        ..color = TC.koro
+        ..color = accent
         ..strokeWidth = 3
         ..strokeCap = StrokeCap.round;
       canvas.drawLine(Offset(xa, top - 8), Offset(xb, top - 8), pen);
@@ -124,7 +133,7 @@ class _KeysPainter extends CustomPainter {
       final style = TT.small.copyWith(
         fontSize: 11,
         fontWeight: FontWeight.w800,
-        color: TC.koro,
+        color: accent,
       );
       final la = _text(PitchClass.midiName(a, notation), style);
       final lb = _text(PitchClass.midiName(b, notation), style);
@@ -149,8 +158,8 @@ class _KeysPainter extends CustomPainter {
             begin: Alignment.bottomCenter,
             end: Alignment.topCenter,
             colors: [
-              TC.koro.withValues(alpha: 0.35),
-              TC.koro.withValues(alpha: 0),
+              accent.withValues(alpha: 0.35),
+              accent.withValues(alpha: 0),
             ],
           ).createShader(rect),
       );
@@ -166,7 +175,7 @@ class _KeysPainter extends CustomPainter {
         bottomLeft: const Radius.circular(4),
         bottomRight: const Radius.circular(4),
       );
-      canvas.drawRRect(r, Paint()..color = on ? TC.sunInk : TC.card);
+      canvas.drawRRect(r, Paint()..color = on ? reachedKey : TC.card);
       canvas.drawRRect(r, ink);
       if (m % 12 == 0) {
         final p = _text(
@@ -188,7 +197,7 @@ class _KeysPainter extends CustomPainter {
           bottomLeft: const Radius.circular(3),
           bottomRight: const Radius.circular(3),
         ),
-        Paint()..color = reached.contains(m) ? TC.koro : TC.ink,
+        Paint()..color = reached.contains(m) ? accent : TC.ink,
       );
     }
     final t = target;
@@ -207,7 +216,7 @@ class _KeysPainter extends CustomPainter {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2.5 + 2 * press
-          ..color = TC.koro,
+          ..color = accent,
       );
       canvas.drawPath(
         Path()
@@ -215,7 +224,7 @@ class _KeysPainter extends CustomPainter {
           ..lineTo(cx + 6, top - 12)
           ..lineTo(cx, top - 5)
           ..close(),
-        Paint()..color = TC.koro,
+        Paint()..color = accent,
       );
     }
     final l = live;
@@ -226,10 +235,10 @@ class _KeysPainter extends CustomPainter {
         c,
         10,
         Paint()
-          ..color = (ok ? TC.sunInk : TC.koro).withValues(alpha: 0.5)
+          ..color = (ok ? TC.sunInk : accent).withValues(alpha: 0.5)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
       );
-      canvas.drawCircle(c, 6, Paint()..color = ok ? TC.limeDeep : TC.koro);
+      canvas.drawCircle(c, 6, Paint()..color = ok ? TC.limeDeep : accent);
     }
   }
 

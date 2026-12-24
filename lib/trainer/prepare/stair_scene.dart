@@ -6,10 +6,46 @@ import 'package:flutter/scheduler.dart';
 import '../../app/theme/resonia_theme.dart';
 import '../../app/ui/jelly.dart';
 import '../../app/ui/stage_tone.dart';
+import '../../domain/lang.dart';
 import 'sung_pattern.dart';
 
 /// Who has the pattern now.
 enum StairMode { idle, listen, sing }
+
+/// The pattern on the stage, with what it is for a screen reader.
+class SungScene extends StatelessWidget {
+  const SungScene({
+    super.key,
+    required this.pattern,
+    this.mode = StairMode.idle,
+    this.seconds,
+    this.onTouch,
+  });
+  final SungPattern pattern;
+  final StairMode mode;
+  final double? seconds;
+  final ValueChanged<int>? onTouch;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = pattern;
+    final words = p.syllables.isEmpty ? p.syllable : p.syllables.join(', ');
+    return Semantics(
+      label: p.glide
+          ? tr('Kayarak: $words', 'Sliding: $words')
+          : tr(
+              '${p.steps.length} nota: $words',
+              '${p.steps.length} notes: $words',
+            ),
+      child: StairScene(
+        pattern: p,
+        mode: mode,
+        seconds: seconds,
+        onTouch: onTouch,
+      ),
+    );
+  }
+}
 
 /// A sung pattern as jellies: height is the pitch, width the time. One rule
 /// (KORO-JOLE-01): what is filled sounds, what is hollow is the singer's.
@@ -327,7 +363,7 @@ class _StairPainter extends CustomPainter {
             JellyInk.fill(Colors.white.withValues(alpha: sung ? 0.3 : 0.1)),
           )
           ..drawPath(
-            silent ? _dashed(shape.path) : shape.path,
+            silent ? JellyInk.dashed(shape.path) : shape.path,
             JellyInk.line(
               Colors.white.withValues(alpha: silent ? 0.7 : 1),
               sung ? 4.5 : 2.8,
@@ -473,16 +509,6 @@ class _StairPainter extends CustomPainter {
     JellyInk.disc(c, 0, 0, r, Colors.white);
     JellyInk.ballShine(c, r);
     c.restore();
-  }
-
-  static Path _dashed(Path path) {
-    final out = Path();
-    for (final m in path.computeMetrics()) {
-      for (var d = 0.0; d < m.length; d += 13) {
-        out.addPath(m.extractPath(d, math.min(d + 5, m.length)), Offset.zero);
-      }
-    }
-    return out;
   }
 
   @override

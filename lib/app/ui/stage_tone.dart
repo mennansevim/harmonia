@@ -28,6 +28,38 @@ class StageColors {
 
   /// A chip's fill, and the text, icon or thin line in the family's colour.
   final Color soft, ink;
+
+  /// The stage's own colours mixed towards [other]; chips and text keep
+  /// theirs.
+  StageColors towards(Color other, double t) => StageColors(
+    field: Color.lerp(field, other, t)!,
+    deep: Color.lerp(deep, other, t)!,
+    lift: Color.lerp(lift, other, t)!,
+    soft: soft,
+    ink: ink,
+  );
+}
+
+/// The light on the [StageTone.voice] stage while the microphone is open for
+/// the singer. It shows that and the input level, never a verdict.
+@immutable
+class SingerLight {
+  const SingerLight._({required this.dot, required this.glow});
+
+  /// The stage turns towards this while the singer sings.
+  static const night = Color(0xFF1C0424);
+  static const _light = SingerLight._(
+    dot: Color(0xFFFFE9F8),
+    glow: Color(0xFFF27FD2),
+  );
+  static const _dark = SingerLight._(
+    dot: Color(0xFFFAD0EE),
+    glow: Color(0xFFDB6CBC),
+  );
+  static SingerLight of({required bool dark}) => dark ? _dark : _light;
+
+  /// The dots, and the glow behind them.
+  final Color dot, glow;
 }
 
 enum StageTone {

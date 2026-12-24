@@ -1,5 +1,79 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-24 — TEMA-01 T5 eki: tek ses ekranında noktalar (telefon ve mikrofon kontrolü açık)
+
+- Kullanıcının seçtiği "noktalar" çalışması tek ses ekranındaki halkanın yerine geçti. Karar başka bir oturumda
+  alındı ve bu oturuma iletildi. Ders kartındaki halka, mikrofon testi ve ses aralığı değişmedi.
+- Yeni `lib/trainer/sing/dot_sphere.dart` (`DotSphere`, `SingerNight`): 420 nokta düz ızgarada durur, piyano
+  çalarken küreye toplanır, beklerken sahne kararır, söylerken küre döner ve ses düzeyiyle büyür, sonra 0,8 sn'de
+  ızgaraya döner. Ortam ölçümünde küre oluşmaz.
+- Toplanma süresi çalınan sesin gerçek süresidir: `TrainerPitchSingSession.referenceDuration` eklendi. Yalnız
+  gösterim içindir; tur yine çaların bitmesini bekler.
+- Sahne yalnız mikrofonun açık olduğunu ve ses düzeyini gösterir. Yanlış oktavda ve sayılmayan denemede düz ızgara
+  kalır, onay işareti çıkmaz.
+- Işık renkleri `stage_tone.dart` içinde (`SingerLight`). En güçlü ışıkta beyaz yazının kontrastı testte 4,5'in
+  üstünde. "Hareketi azalt" açıkken dönme ve uçuşma yok; düzey üç basamakta görünür.
+- Çalışmadan fark: küçük kürede noktalar biraz daha ince, 320 px'te nota adına değmesin diye.
+- "Başlatılamadı" hâlinde jöle yerine duran ızgara var. `SingRing.staged` kullanılmadığı için kaldırıldı.
+- Yeni `dot_sphere_test.dart` (4 test) ve tek ses testine tur boyunca sahnenin durumunu ve yerini izleyen 1 test.
+- Kontrol: biçim ve analiz temiz. 366 test dosyası altı grupta koştu: 3523 geçti, 16 atlandı, düşen yok. Tek ses
+  ekranının hâlleri 390 px'te açık ve koyu, 320 px'te 1× açık ve 2× koyu İngilizce çizildi; taşma yok. Ekran turunda
+  yalnız T6'ya bırakılan üç eski taşma, koro turunda sorun yok.
+- Yapılmadı: telefonda kare hızı, gerçek mikrofon, kulakla uyum, eğitimci kontrolü.
+
+## 2026-12-24 — Sıra sende, 2. tur: üç tasarım yan yana (noktalar seçildi, uygulama kodu yok)
+
+- `design-exports/sira-sende-isigi-2026-12-24/tur2.html`: kenar ışığı, tutulma, noktalar ve bugünkü ekran aynı
+  anda oynar; açık ve koyu tema, 390 ve 320 px, azaltılmış hareket. İlk tur `index.html`'de durur.
+- Kenar ışığında: halka tamamlanınca parlar, varınca ışık bir kez tutuşur, köşe kırıkları ve renk basamakları
+  gitti. "İnce çizgi" ve "Aynı kalsın" seçenekleri çıktı (ikincisi açık temada yazıyı okutmuyordu).
+- Üçünde de ışık yalnız mikrofonun açık olduğunu ve sesin gücünü gösterir; perde, doğru ya da yanlış göstermez.
+- Tarayıcıda ölçülen en düşük beyaz yazı kontrastı (açık tema, en güçlü ses): kenar yumuşak 5,3, duman 4,7,
+  tutulma 6,7, noktalar 5,6. Azaltılmış harekette ve sessizken üç çizim de kıpırdamıyor.
+- Akıcılık ölçülemedi: bilgisayar başka işlerle doluydu. Telefon, kulak ve eğitimci kontrolü yapılmadı.
+
+## 2026-12-24 — Sıra sende ışığı: tıklanabilir çalışma (seçim açık, uygulama kodu yok)
+
+- `design-exports/sira-sende-isigi-2026-12-24/`: tek ses ekranı mürdüm sahnede, açık ve koyu tema yan yana,
+  yanında bugünkü ekran. Üç ışık (ince çizgi, yumuşak, duman), sahnenin kararması, örnek ses gücü,
+  azaltılmış hareket, 390 ve 320 px.
+- Süreler uygulamadaki gibi: halkanın yolu notadan sonraki 0,5 sn'lik bekleyişe, ışık 4 sn'lik söylemeye denk.
+  Işık yalnız mikrofonun açık olduğunu ve sesin gücünü gösterir; perde, doğru ya da yanlış göstermez.
+  Ortam ölçümünde mikrofon açık olsa da kenar ışığı yanmaz, çünkü söyleme sırası değildir.
+- Tarayıcıda ölçülen beyaz yazı kontrastı, en güçlü seste: sahne kararınca en düşük 4,9 (duman), yumuşakta 6,0;
+  sahne aynı kalınca açık temada yumuşakta 3,6, dumanda 3,1 (4,5 sınırının altında).
+- "Bugün" görüntüleri geçici bir testle gerçek koddan çizildi; test silindi. Sayfa kullanıcının piyano kaydını
+  çaldığı için yayınlanmaz.
+- Sayfada mikrofon ve ölçüm yok. Telefon, kulak ve eğitimci kontrolü yapılmadı.
+
+## 2026-12-24 — TEMA-01 T5: ses ekranları sahnede (telefon ve mikrofon kontrolü açık)
+
+- Beş ekran `ExercisePage` + `ExerciseHeader` + `JellyStage` düzenine geçti, `StageTone.voice` renginde:
+  ses ısınması, tek ses, ses aralığı, mikrofon testi, kısa cümle. Nefes halkasına dokunulmadı.
+- Yeni `lib/trainer/prepare/voice_scene.dart`: dinleyen jöle. Ağzı yalnız giriş seviyesiyle açılır; perde,
+  doğru ya da yanlış göstermez. Ölçülemeyen sonuç kesik çizgili boş gövdedir, kutlama yoktur.
+- `SungScene` koro klasöründen `lib/trainer/prepare/stair_scene.dart` içine taşındı; koro ısınması ve parti
+  dersi aynı parçayı kullanıyor.
+- Tek ses: hedef nota halkanın içinde. Canlı tahmin satırı yalnız mikrofon açıkken görünür. Halkanın kırmızıya
+  dönen yayı kalktı. Aynı kart derslerde dersin aile renginde. Yanlış oktav onay işareti ve kutlama almaz.
+- Ses aralığı: nota şeridi, zincir ve sonuç kadranı sahnede. Geri bildirimde yargılanan nota gösterilir; ıska
+  zincirde renkten başka çarpıyla da işaretlenir.
+- `first_time_tip.dart:75` taşması (T6'ya bırakılmıştı) düzeldi.
+- `AudioReactiveOrb` artık hiçbir ekranda kullanılmıyor; dosya ve testleri silinmedi.
+- Mikrofon yakalama, ölçüm, izin akışı, eşikler, puan ve kayıt biçimi değişmedi. Var olan anahtarlar korundu.
+- "Sıra sende" için seçilen noktalar sonradan eklendi; yukarıdaki ek maddeye bak.
+- Testler: yeni `voice_stage_test.dart` (5 test: hareket yalnız sırasında, durunca ve "Hareketi azalt"ta kare
+  yok). Isınma, tek ses, mikrofon ve ses aralığı testlerine "durum değişince sahne yerinden oynamaz"
+  kontrolleri eklendi; mikrofonda yalnız "hazır" sonucun dolu gövdeyle çizildiği sınanıyor. Kısa cümle
+  testleri kaydırmaya, ses aralığı testi hareketli maskota göre uyarlandı.
+- Kontrol: biçim ve analiz temiz. 365 test dosyası altı grupta koştu: 3517 geçti, 16 atlandı, 1 düştü
+  (`range_result_share_test`, `pumpAndSettle` zaman aşımı; T4'te de düşmüştü). Dosya tek başına 5/5 geçti.
+  Bütün takım tek koşuda hatasız görülmedi.
+- Ekran turu: 390 koyu İngilizce'de taşma yok; 320 px, 2× yazıda yalnız T6'ya bırakılan üç eski taşma
+  (`skill_radar`, `stats_tab`, `skill_screen`). Koro turu geçti.
+- `integration_test/app_journeys_test.dart` cihazda koşulmadı.
+- Yapılmadı: gerçek iPhone ve Android, gerçek mikrofon, kulakla ses-hareket uyumu, eğitimci kontrolü.
+
 ## 2026-12-24 — TEMA-01 T4: ezgi diktesi, yanlış nota ve kaç ses sahnede (telefon kontrolü açık)
 
 - `StageTone.writing` (kil) eklendi; çalışmadaki değerler kontrast testini olduğu gibi geçti.

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../app/ui/stage_tone.dart';
 import '../../application/single_tone_session.dart';
 import '../../domain/lang.dart';
 import '../app/scope.dart';
@@ -9,7 +10,10 @@ import '../domain/music.dart';
 import '../learn/lesson_flow.dart';
 import '../learn/pitch_sing_card.dart';
 import '../ui/exercise_header.dart';
+import '../ui/exercise_page.dart' show ExercisePage;
+import '../ui/jelly_stage.dart';
 import '../ui/kit.dart';
+import 'dot_sphere.dart';
 import 'trainer_pitch_sing_mobile.dart';
 import 'trainer_pitch_sing_session.dart';
 
@@ -143,52 +147,74 @@ class _SingNoteStationScreenState extends State<SingNoteStationScreen>
     ),
   );
 
+  String get _heading => tr(
+    'Piyanodan bir nota duy, aynı sesi söyle',
+    'Hear one piano note, sing it back',
+  );
+
   @override
   Widget build(BuildContext context) {
     final session = _session;
-    final color = TC.koro;
-    return Scaffold(
-      backgroundColor: TC.canvas,
-      body: SafeArea(
-        child: Column(
-          children: [
-            ExerciseHeader(
-              title: tr('Tek ses', 'Single note'),
-              category: widget.category ?? tr('Deneme sınavı', 'Mock exam'),
-              chips: [ExerciseChip(tr('Puansız', 'Unscored'))],
-              onInfo: _info,
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                children: [
-                  Text(
-                    tr(
-                      'Piyanodan bir nota duy, aynı sesi söyle',
-                      'Hear one piano note, sing it back',
-                    ),
-                    style: TT.serifTitle,
-                  ),
-                  const SizedBox(height: 16),
-                  if (session == null)
-                    _Unavailable(unavailable: _unavailable)
-                  else
-                    _card(session, color),
-                ],
-              ),
-            ),
-          ],
-        ),
+    final action = session == null ? null : _action(session);
+    return ExercisePage(
+      tone: StageTone.voice,
+      header: ExerciseHeader(
+        title: tr('Tek ses', 'Single note'),
+        category: widget.category ?? tr('Deneme sınavı', 'Mock exam'),
+        chips: [ExerciseChip(tr('Puansız', 'Unscored'))],
+        onInfo: _info,
       ),
+      body: session == null
+          ? StagePage(
+              stage: JellyStage(
+                key: const Key('sing_station_unavailable'),
+                title: _heading,
+                titleSize: 21,
+                text: _unavailable
+                    ? tr(
+                        'Ses kontrolü bu cihazda başlatılamadı. İstasyonu atlayabilirsin.',
+                        'The voice check could not start on this device. You can skip the station.',
+                      )
+                    : tr('Hazırlanıyor…', 'Preparing…'),
+                scene: const DotSphere(),
+              ),
+            )
+          : _card(session, action!),
+      pinned: [
+        if (action != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 6, 20, 12),
+            child: BigButton(
+              key: action.key,
+              label: action.label,
+              icon: action.icon,
+              onPressed: action.onPressed,
+            ),
+          ),
+      ],
     );
   }
 
-  Widget _card(TrainerPitchSingSession session, Color color) {
-    final active = singAttemptActive(session);
-    final calibrated = session.calibration?.isUsable == true;
+  SingRingAction _action(TrainerPitchSingSession session) {
     final outcome = session.diagnosticOutcome;
-    final status = singPhaseLabel(session);
-    return PitchSingCard(
+    return SingRingAction.forState(
+      active: singAttemptActive(session),
+      calibrated: session.calibration?.isUsable == true,
+      tried: outcome != null,
+      blocked: outcome?.retryReason == SessionRetryReason.cleanupFailed,
+      onCancel: () => session.cancel(),
+      onCalibrate: () => unawaited(session.calibrate()),
+      onStart: () => unawaited(session.startAttempt()),
+    );
+  }
+
+  Widget _card(TrainerPitchSingSession session, SingRingAction action) {
+    final color = StageTone.voice.of(dark: TC.isDark).ink;
+    final active = singAttemptActive(session);
+    final outcome = session.diagnosticOutcome;
+    return PitchSingCard.staged(
+      stageTitle: _heading,
+      statusRoom: singPhaseLabels(),
       targetLabel: PitchClass.name(
         session.target.midi,
         TrainerScope.of(context).store.notation,
@@ -199,8 +225,7 @@ class _SingNoteStationScreenState extends State<SingNoteStationScreen>
       onListenBack: !active && session.canListenBack
           ? () => unawaited(session.listenBack())
           : null,
-      status: status,
-      statusSemantics: status,
+      status: singPhaseLabel(session),
       result: outcome != null && !active
           ? outcome.needsRetry || outcome.deviation == null
                 ? const SingNotCounted()
@@ -212,41 +237,7 @@ class _SingNoteStationScreenState extends State<SingNoteStationScreen>
               'Kaynak: ${singSourceLabel(outcome!.evidence!.provenance.source)}',
               'Source: ${singSourceLabel(outcome.evidence!.provenance.source)}',
             ),
-      action: SingRingAction.forState(
-        active: active,
-        calibrated: calibrated,
-        tried: outcome != null,
-        blocked: outcome?.retryReason == SessionRetryReason.cleanupFailed,
-        onCancel: () => session.cancel(),
-        onCalibrate: () => unawaited(session.calibrate()),
-        onStart: () => unawaited(session.startAttempt()),
-      ),
+      action: action,
     );
   }
-}
-
-class _Unavailable extends StatelessWidget {
-  const _Unavailable({required this.unavailable});
-  final bool unavailable;
-  @override
-  Widget build(BuildContext context) => AppCard(
-    key: const Key('sing_station_unavailable'),
-    child: Row(
-      children: [
-        Icon(Ic.micOff, color: TC.muted),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            unavailable
-                ? tr(
-                    'Ses kontrolü bu cihazda başlatılamadı. İstasyonu atlayabilirsin.',
-                    'The voice check could not start on this device. You can skip the station.',
-                  )
-                : tr('Hazırlanıyor…', 'Preparing…'),
-            style: TT.body,
-          ),
-        ),
-      ],
-    ),
-  );
 }

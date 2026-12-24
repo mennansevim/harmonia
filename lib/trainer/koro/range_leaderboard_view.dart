@@ -439,7 +439,7 @@ class RangeRankStory extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = TrainerScope.of(context).store;
     final tests = store.rangeTests;
-    final on = TC.onBlock;
+    const on = Colors.white; // The story card is the stage's dark plum.
     if (tests.isEmpty) return const SizedBox.shrink();
     final board = deviceRangeBoard(tests);
     final me = tests.length - 1;

@@ -3,9 +3,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:resonia/application/single_tone_session.dart';
 import 'package:resonia/domain/audio/audio_capture.dart';
 import 'package:resonia/trainer/app/scope.dart';
 import 'package:resonia/trainer/audio/trainer_audio.dart';
+import 'package:resonia/trainer/sing/dot_sphere.dart';
 import 'package:resonia/trainer/sing/sing_note_station_screen.dart';
 import 'package:resonia/trainer/sing/trainer_pitch_sing_session.dart';
 import 'package:resonia/trainer/state/trainer_store.dart';
@@ -123,11 +125,16 @@ void main() {
     expect(backend.calls, isNot(contains('permission')));
     expect(find.byKey(const Key('sing_calibrate')), findsOneWidget);
 
+    final stage = tester.getRect(find.byKey(const Key('sing_card')));
+    // No live reading is claimed while the microphone is closed.
+    expect(find.text('Canlı tahmin · puan değil'), findsNothing);
+
     backend.nextClip(_noise(2));
     await _tapKey(tester, 'sing_calibrate');
     await tester.pump(const Duration(milliseconds: 5));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('sing_start')), findsOneWidget);
+    expect(tester.getRect(find.byKey(const Key('sing_card'))), stage);
 
     backend.nextClip(_answer(target!.frequencyHz));
     await _tapKey(tester, 'sing_start');
@@ -136,6 +143,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 20));
     await tester.pumpAndSettle();
     expect(find.textContaining('Tanısal fark:'), findsOneWidget);
+    expect(tester.getRect(find.byKey(const Key('sing_card'))), stage);
     expect(find.textContaining('puan değil'), findsOneWidget);
     expect(find.byKey(const Key('sing_scale')), findsOneWidget);
     expect(rounds, 1);
@@ -144,6 +152,72 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
     expect(rounds, 1);
+  });
+
+  testWidgets('the dots follow the round; a wrong octave wins no tick', (
+    tester,
+  ) async {
+    final store = TrainerStore(MemoryTrainerPersistence());
+    await store.load();
+    final backend = FakeRoutedAudioLabBackend();
+    final player = _Player();
+    late TrainerPitchSingSession session;
+    await tester.pumpWidget(
+      _app(
+        store,
+        factory: (value) => session = TrainerPitchSingSession(
+          target: value,
+          capture: backend,
+          referencePlayer: player,
+          worker: FakeRecordingPitchWorker(),
+          calibrationDuration: const Duration(milliseconds: 100),
+          responseDelay: const Duration(milliseconds: 500),
+          responseWindow: const Duration(seconds: 2),
+        ),
+      ),
+    );
+    await tester.pump();
+    DotSphere dots() => tester.widget(find.byType(DotSphere));
+    bool night() => tester.widget<SingerNight>(find.byType(SingerNight)).on;
+    final place = tester.getRect(find.byType(DotSphere));
+    void expectTurn(DotTurn turn, {required bool dark}) {
+      expect(dots().turn, turn);
+      expect(night(), dark);
+      expect(tester.getRect(find.byType(DotSphere)), place);
+    }
+
+    backend.nextClip(_noise(2));
+    await _tapKey(tester, 'sing_calibrate');
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(session.phase, SingleToneSessionPhase.calibrating);
+    // Not the singer's turn, though the microphone is open.
+    expectTurn(DotTurn.rest, dark: false);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
+
+    backend.nextClip(_answer(session.target.frequencyHz * 2));
+    await _tapKey(tester, 'sing_start');
+    await tester.pump(const Duration(milliseconds: 20));
+    expectTurn(DotTurn.listen, dark: false);
+    // The sphere takes as long as the note that is really played.
+    expect(dots().gather, session.referenceDuration);
+    expect(
+      session.referenceDuration,
+      greaterThanOrEqualTo(const Duration(milliseconds: 1300)),
+    );
+    player.completion.complete();
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.pump(const Duration(milliseconds: 100));
+    expectTurn(DotTurn.ready, dark: true);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    expectTurn(DotTurn.sing, dark: true);
+    expect(find.text('Canlı tahmin · puan değil'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(session.phase, SingleToneSessionPhase.finished);
+    expectTurn(DotTurn.rest, dark: false);
+    expect(find.byKey(const Key('sing_done_badge')), findsNothing);
   });
 
   testWidgets('session failure stays neutral', (tester) async {

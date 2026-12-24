@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../domain/lang.dart';
 import '../app/scope.dart';
+import '../../app/ui/stage_tone.dart';
 import 'kit.dart';
 
 /// A "Biliyor musunuz?" box with an exercise's how-to, shown the first time
@@ -74,11 +75,17 @@ class _FirstTimeTipState extends State<FirstTimeTip> {
           children: [
             Row(
               children: [
-                Icon(Ic.sparkles, size: 18, color: TC.eyebrow),
+                Icon(
+                  Ic.sparkles,
+                  size: 18,
+                  color: StageTheme.maybeOf(context)?.ink ?? TC.eyebrow,
+                ),
                 const SizedBox(width: 8),
-                Text(
-                  tr('Biliyor musunuz?', 'Did you know?'),
-                  style: TT.section.copyWith(fontSize: 15),
+                Expanded(
+                  child: Text(
+                    tr('Biliyor musunuz?', 'Did you know?'),
+                    style: TT.section.copyWith(fontSize: 15),
+                  ),
                 ),
               ],
             ),

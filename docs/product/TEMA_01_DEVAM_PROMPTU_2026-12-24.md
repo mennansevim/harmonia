@@ -1,12 +1,15 @@
-# Görev: TEMA-01'in kalan dilimlerini kodla (T5, T6)
+# Görev: TEMA-01'in kalan dilimini kodla (T6)
 
-> **24 Aralık 2026 durumu:** T3 (`b3ea244`) ve T4 kodlandı; kayıtları `IMPLEMENTATION_LOG.md` başında. T4'ün commit edilip edilmediğine
-> `git log` ve `git status` ile bak. Sıradaki dilim **T5**. T3'ün getirdiği ortak parçalar:
+> **24 Aralık 2026 durumu:** T3 (`b3ea244`), T4 (`6eb746e`) ve T5 kodlandı; kayıtları `IMPLEMENTATION_LOG.md` başında. T5'in commit edilip edilmediğine
+> `git log` ve `git status` ile bak. Sıradaki dilim **T6**. T3'ün getirdiği ortak parçalar:
 > `lib/trainer/ui/answer_tiles.dart` (şıklar), `lib/trainer/quiz/sound_scene.dart` (`StageSound`, `SoundScene`),
 > `jelly_stage.dart` içinde `BandPill`, `compactStage`, `largeText`, `stageTitleSize`.
 > T4'ünküler: `StageTone.writing` (kil), `lib/trainer/ui/note_motion.dart` (fener ve boncuğun ortak saati),
 > `lib/trainer/ui/bead_scene.dart` (`BeadScene`), `lib/trainer/learn/dictation_board.dart`. Örnek test:
 > `test/trainer/bead_stage_test.dart`.
+> T5'inkiler: `lib/trainer/prepare/voice_scene.dart` (`VoiceScene`, `StandingScene`, `StageLevel`), `stair_scene.dart` içinde
+> `SungScene`, `jelly_stage.dart` içinde `HeldText`, `HeldStagePage`, `heldWords`. Örnek test: `test/trainer/voice_stage_test.dart`.
+> Tek ses ekranının sahnesi `lib/trainer/sing/dot_sphere.dart` (noktalar; kullanıcı seçti).
 
 Sen bu işi başka bir oturumdan devralıyorsun; önceki konuşmayı görmüyorsun. Gerekli her şey bu
 dosyada ve repodadır. Kullanıcıyla Türkçe yaz.
@@ -108,7 +111,7 @@ T2'de oturan davranışlar, aynen sürsün:
 - `dictation_pages.dart` içindeki ritim diktesi T2'de bitti. `_DictationPlayback` iki dikte arasında ortaktır;
   ritim tarafını bozma.
 
-### T5: ses
+### T5: ses (kodlandı)
 
 - **Dosyalar:** `lib/trainer/prepare/warm_up_screen.dart`, `lib/trainer/prepare/mic_check_screen.dart`,
   `lib/trainer/sing/sing_note_station_screen.dart`, `lib/trainer/learn/pitch_sing_card.dart`,
@@ -128,7 +131,7 @@ T2'de oturan davranışlar, aynen sürsün:
 - **Hedef:** ortak sonuç düzeni; listelerdeki anlamsız kırmızı ikonlar kalkar. Sonuç metinlerinin anlamı aynen
   korunur (taslak ölçüt, "sıralanır, notlanmaz" gibi ifadeler).
 - **Açık taşmalar (320 px, 2× yazı):** `skill_radar.dart:241`, `stats_tab.dart:820`, `skill_screen.dart:514`,
-  `first_time_tip.dart:75` (Türkçe, ses aralığı girişi), `kit.dart:2354` (İngilizce, iki yerde).
+  `kit.dart:2354` (İngilizce, iki yerde).
 
 ## 5. Değişmeyecekler
 
@@ -177,4 +180,4 @@ Rapor Türkçe ve kısadır: ne değişti, önce/sonra görüntüsü, test sonuc
 
 T1 ve T2'de de denenmeyenler: gerçek iPhone ve Android'de akıcılık, kulakla ses-hareket uyumu, eğitimci görüşü.
 
-İşe T5 ile başla.
+İşe T6 ile başla.

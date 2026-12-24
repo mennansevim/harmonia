@@ -1080,42 +1080,68 @@ class ScaleLadder extends StatelessWidget {
 
 /// Shared by the lesson "Söyle" step and the mock exam single-note station.
 String singPhaseLabel(TrainerPitchSingSession session) =>
-    switch (session.phase) {
-      SingleToneSessionPhase.idle =>
-        session.calibration?.isUsable == true
-            ? tr(
-                'Hazır · referansı dinleyip söyleyebilirsin',
-                'Ready · listen to the reference, then sing',
-              )
-            : tr(
-                'Önce birkaç saniye sessiz kalıp ortamı ölç',
-                'First stay quiet for a few seconds to measure the room',
-              ),
-      SingleToneSessionPhase.calibrating => tr(
-        'Ortam sesi ölçülüyor…',
-        'Measuring the room…',
-      ),
-      SingleToneSessionPhase.preparing => tr(
-        'Mikrofon hazırlanıyor…',
-        'Preparing the microphone…',
-      ),
-      SingleToneSessionPhase.referencePlaying => tr(
-        'Dinle · henüz söyleme',
-        'Listen · do not sing yet',
-      ),
-      SingleToneSessionPhase.waiting => tr('Hazırlan…', 'Get ready…'),
-      SingleToneSessionPhase.responding => tr('Şimdi söyle', 'Sing now'),
-      SingleToneSessionPhase.assessing => tr(
-        'Kayıt kalitesi kontrol ediliyor…',
-        'Checking the recording quality…',
-      ),
-      SingleToneSessionPhase.analyzing => tr(
-        'Ses adayı inceleniyor…',
-        'Examining the pitch candidate…',
-      ),
-      SingleToneSessionPhase.finished => singOutcomeLabel(session),
-      SingleToneSessionPhase.closed => tr('Oturum kapandı', 'Session closed'),
-    };
+    session.phase == SingleToneSessionPhase.finished
+    ? singOutcomeLabel(session)
+    : _singPhaseText(
+        session.phase,
+        calibrated: session.calibration?.isUsable == true,
+      );
+
+/// What the card can say while an attempt runs, so a stage can keep the
+/// longest one's room.
+List<String> singPhaseLabels() => [
+  for (final phase in SingleToneSessionPhase.values)
+    if (phase != SingleToneSessionPhase.finished &&
+        phase != SingleToneSessionPhase.closed)
+      for (final calibrated in [
+        if (phase == SingleToneSessionPhase.idle) false,
+        true,
+      ])
+        _singPhaseText(phase, calibrated: calibrated),
+];
+
+String _singPhaseText(
+  SingleToneSessionPhase phase, {
+  required bool calibrated,
+}) => switch (phase) {
+  SingleToneSessionPhase.idle =>
+    calibrated
+        ? tr(
+            'Hazır · referansı dinleyip söyleyebilirsin',
+            'Ready · listen to the reference, then sing',
+          )
+        : tr(
+            'Önce birkaç saniye sessiz kalıp ortamı ölç',
+            'First stay quiet for a few seconds to measure the room',
+          ),
+  SingleToneSessionPhase.calibrating => tr(
+    'Ortam sesi ölçülüyor…',
+    'Measuring the room…',
+  ),
+  SingleToneSessionPhase.preparing => tr(
+    'Mikrofon hazırlanıyor…',
+    'Preparing the microphone…',
+  ),
+  SingleToneSessionPhase.referencePlaying => tr(
+    'Dinle · henüz söyleme',
+    'Listen · do not sing yet',
+  ),
+  SingleToneSessionPhase.waiting => tr('Hazırlan…', 'Get ready…'),
+  SingleToneSessionPhase.responding => tr('Şimdi söyle', 'Sing now'),
+  SingleToneSessionPhase.assessing => tr(
+    'Kayıt kalitesi kontrol ediliyor…',
+    'Checking the recording quality…',
+  ),
+  SingleToneSessionPhase.analyzing => tr(
+    'Ses adayı inceleniyor…',
+    'Examining the pitch candidate…',
+  ),
+  SingleToneSessionPhase.finished => tr(
+    'Yeni bir deneme yapabilirsin',
+    'You can try again',
+  ),
+  SingleToneSessionPhase.closed => tr('Oturum kapandı', 'Session closed'),
+};
 
 String singOutcomeLabel(TrainerPitchSingSession session) {
   final outcome = session.diagnosticOutcome;

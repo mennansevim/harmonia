@@ -24,6 +24,7 @@ import 'package:resonia/trainer/koro/range_ladder.dart';
 import 'package:resonia/trainer/koro/range_result_share.dart';
 import 'package:resonia/trainer/koro/range_test.dart';
 import 'package:resonia/trainer/state/trainer_store.dart';
+import 'package:resonia/trainer/ui/jelly_stage.dart';
 
 import '../support/fake_clip_player.dart';
 
@@ -601,8 +602,16 @@ void main() {
       120,
       scrollable: find.byType(Scrollable).first,
     );
+    // The bird in the dial keeps breathing while it is in view, so the
+    // sheet is given its time instead of waiting for stillness.
+    Future<void> settle() async {
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
     await tester.tap(find.byKey(const Key('range_public_card_open')));
-    await tester.pumpAndSettle();
+    await settle();
     expect(find.byKey(const Key('range_public_card')), findsOneWidget);
     expect(find.textContaining('eşleme göstergesi 73/100'), findsOneWidget);
     expect(
@@ -623,7 +632,7 @@ void main() {
       await tester.tap(find.byKey(const Key('range_public_share')));
       await Future<void>.delayed(const Duration(milliseconds: 150));
     });
-    await tester.pumpAndSettle();
+    await settle();
     expect(sent, hasLength(1));
     expect(
       research.events.where((event) => event['event'] == 'rangeShareRequested'),
@@ -632,7 +641,7 @@ void main() {
     Navigator.of(
       tester.element(find.byKey(const Key('range_public_card'))),
     ).pop();
-    await tester.pumpAndSettle();
+    await settle();
     // The result stays readable at 320 px wide and 1.8× text.
     tester.view
       ..physicalSize = const Size(320, 700)
@@ -653,14 +662,14 @@ void main() {
       120,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.pumpAndSettle();
+    await settle();
     await tester.tap(find.byKey(const Key('range_score_info')));
-    await tester.pumpAndSettle();
+    await settle();
     expect(find.byKey(const Key('range_score_explain')), findsOneWidget);
     expect(find.textContaining('%62,5 isabet'), findsOneWidget);
     expect(find.textContaining('eşleme puanına girmez'), findsOneWidget);
     await tester.tap(find.text('Tamam'));
-    await tester.pumpAndSettle();
+    await settle();
     expect(find.byKey(const Key('range_score_explain')), findsNothing);
   });
 
@@ -749,12 +758,14 @@ void main() {
     expect(find.text('Şimdi sen söyle'), findsOneWidget);
     expect(find.text('La3 notasını "yaa" ile 3 saniye tut'), findsOneWidget);
     expect(find.byKey(const Key('pulse_chain')), findsNothing);
+    final stage = tester.getRect(find.byType(JellyStage));
     singer.release();
     for (var i = 0; i < 40; i++) {
       await tester.pump(const Duration(milliseconds: 20));
     }
-    // The take is judged: the progress chain is back.
+    // The take is judged: the progress chain is back, in the same stage.
     expect(find.byKey(const Key('pulse_chain')), findsOneWidget);
+    expect(tester.getRect(find.byType(JellyStage)), stage);
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpWidget(const SizedBox());
   });
