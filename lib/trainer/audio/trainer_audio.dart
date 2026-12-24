@@ -48,10 +48,14 @@ class TrainerAudio {
   /// [onPresented] is for an explicit lesson demo. It observes successful
   /// player completion, not hearing, volume, or physical output.
   ///
+  /// [onStarted] is when the prepared sound is handed to the speaker, for a
+  /// scene that moves with it; device latency is not in it.
+  ///
   /// [evenLevels] evens out the loudness of the recorded notes; for melodies
   /// where one loud or quiet note would be a false clue.
   Future<void> play(
     SoundSpec spec, {
+    VoidCallback? onStarted,
     VoidCallback? onPresented,
     bool evenLevels = false,
     bool recordedPiano = false,
@@ -83,6 +87,7 @@ class TrainerAudio {
               naturalCompletionTimeout: const Duration(seconds: 30),
             )
           : await player.playWav(wav);
+      if (epoch == _epoch) onStarted?.call();
       if (onPresented != null) {
         await handle.completed.timeout(const Duration(seconds: 30));
         if (epoch == _epoch) onPresented();

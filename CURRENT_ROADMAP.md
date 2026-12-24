@@ -1,5 +1,15 @@
 # Resonia — Current Roadmap
 
+**2026-12-24 — KORO-JOLE-01 J1 (kod tamam; telefon, kulak, Android ve eğitimci
+kontrolü açık):** Sesli ısınma jöle sahnesinde; dört partinin on iki adımı artık piyanolu
+"Dinle → Şimdi sen söyle". Mikrofon ve ölçüm yok. Sıradaki dilim J2, onay bekliyor.
+
+**2026-12-24 — KORO-JOLE-01 (analiz ve tasarım):**
+Koro çalışmaları ritim ekranının jöle sahnesine taşınıyor: "dolu olan çalar, boş olan
+senindir". Belge: `docs/product/KORO_JOLE_TASARIM_2026-12-24.md`, tıklanabilir çalışma:
+`design-exports/koro-jole-2026-12-24/index.html`. Önerilen ilk dilim J1 (ses açma + sesli
+parti dersleri). Açık: tasarım onayı, MIDI eşlik sesi (J3), kulak ve eğitimci kontrolü.
+
 **2026-12-24 — 1.0.64 (64) TestFlight'a yüklendi:** `7664fbc`'den derlendi; açılış
 sahnesi, koro sesi ve jöle ritim ekranı içinde. App Store Connect işliyor. Yazılı izin
 gelene kadar App Store incelemesine gönderilmez. Açık: gerçek telefonda açılış ve ses.

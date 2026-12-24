@@ -4,18 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../app/theme/resonia_theme.dart';
+import '../../app/ui/jelly.dart';
 import '../../domain/lang.dart';
-
-/// Colours of the blue rhythm stage, the same in light and dark mode.
-abstract final class JellyColors {
-  static const field = Color(0xFF2458BB);
-  static const deep = Color(0xFF17449B);
-  static const lift = Color(0xFF5C86D6);
-  static const ice = Color(0xFFDCE9FF);
-  static const caught = Color(0xFF5FF0C0);
-  static const shifted = Color(0xFFFFD27A);
-  static const face = Color(0xFF121F3D);
-}
 
 enum JellyMode { idle, listening, answering, finished }
 
@@ -64,13 +54,6 @@ class JellyScene extends StatefulWidget {
   State<JellyScene> createState() => _JellySceneState();
 }
 
-class _Jelly {
-  /// Squash (s) and sideways lean (w) with their speeds.
-  double s = 0, sv = 0, w = 0, wv = 0;
-  bool get still =>
-      s.abs() < 0.002 && sv.abs() < 0.03 && w.abs() < 0.004 && wv.abs() < 0.06;
-}
-
 class _Hit {
   const _Hit(this.at, this.index);
   final double at;
@@ -98,12 +81,12 @@ class _JellySceneState extends State<JellyScene>
   double? _startedAt;
   bool _reduced = false;
   List<_Hit> _hits = const [];
-  late List<_Jelly> _jellies;
+  late List<JellyBody> _jellies;
 
   @override
   void initState() {
     super.initState();
-    _jellies = [for (final _ in widget.onsetsMs) _Jelly()];
+    _jellies = [for (final _ in widget.onsetsMs) JellyBody()];
     _enterMode();
   }
 
@@ -124,7 +107,7 @@ class _JellySceneState extends State<JellyScene>
           for (var i = 0; i < w.onsetsMs.length; i++)
             old.onsetsMs[i] == w.onsetsMs[i],
         ].every((same) => same);
-    if (!sameRhythm) _jellies = [for (final _ in w.onsetsMs) _Jelly()];
+    if (!sameRhythm) _jellies = [for (final _ in w.onsetsMs) JellyBody()];
     if (old.mode != w.mode || !sameRhythm) {
       _enterMode();
     } else if (w.mode == JellyMode.answering && w.taps != old.taps) {
@@ -177,12 +160,7 @@ class _JellySceneState extends State<JellyScene>
     _ticker.start();
   }
 
-  void _strike(int i) {
-    if (i < 0 || i >= _jellies.length) return;
-    _jellies[i].sv -= 7.5;
-    if (i > 0) _jellies[i - 1].w -= 2.4 / 3;
-    if (i + 1 < _jellies.length) _jellies[i + 1].w += 2.4 / 3;
-  }
+  void _strike(int i) => JellyBody.strike(_jellies, i);
 
   void _tick(Duration elapsed) {
     final before = _now;
@@ -195,21 +173,10 @@ class _JellySceneState extends State<JellyScene>
     }
     if (_reduced) {
       for (final j in _jellies) {
-        j.s = j.sv = j.w = j.wv = 0;
+        j.stop();
       }
     } else {
-      // A long gap (a paused app) settles instead of being replayed.
-      final dt = math.min(0.5, _now - before);
-      final steps = math.max(1, (dt / 0.004).ceil());
-      final h = dt / steps;
-      for (var q = 0; q < steps; q++) {
-        for (final j in _jellies) {
-          j.sv += (-j.s * 520 - j.sv * 9) * h;
-          j.s += j.sv * h;
-          j.wv += (-j.w * 300 - j.wv * 7) * h;
-          j.w += j.wv * h;
-        }
-      }
+      JellyBody.advance(_jellies, _now - before);
     }
     _frame.value++;
     if (_atRest) _ticker.stop();
@@ -341,16 +308,6 @@ class _JellyPainter extends CustomPainter {
   _JellyPainter(this.s, Listenable frame) : super(repaint: frame);
   final _JellySceneState s;
 
-  static final _fill = Paint();
-  static Paint _line(Color c, double w) => Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeCap = StrokeCap.round
-    ..strokeJoin = StrokeJoin.round
-    ..strokeWidth = w
-    ..color = c;
-  static void _disc(Canvas c, double x, double y, double r, Color color) =>
-      c.drawCircle(Offset(x, y), math.max(0, r), _fill..color = color);
-
   @override
   void paint(Canvas canvas, Size size) {
     final w = s.widget;
@@ -363,15 +320,7 @@ class _JellyPainter extends CustomPainter {
     final floor = size.height - 62;
     final surface = floor - tall;
 
-    canvas.drawCircle(
-      Offset(width / 2, floor),
-      math.min(floor, math.min(250, width * 0.72)),
-      _fill..color = JellyColors.lift.withValues(alpha: 0.22),
-    );
-    canvas.drawRect(
-      Rect.fromLTRB(0, floor, width, size.height),
-      _fill..color = JellyColors.deep,
-    );
+    JellyInk.ground(canvas, size, floor);
 
     // One time axis: a beat's jelly runs from its onset to the next one.
     final total = math.max(1.0, w.onsetsMs.last + w.lastBeatMs);
@@ -439,7 +388,7 @@ class _JellyPainter extends CustomPainter {
     }
 
     if (!reduced) {
-      final color = _line(Colors.white, 3);
+      final color = JellyInk.line(Colors.white, 3);
       for (final h in s._hits) {
         final u = (t - h.at) / 0.3;
         if (u < 0 || u >= 1) continue;
@@ -476,7 +425,7 @@ class _JellyPainter extends CustomPainter {
     double x1,
     double floor,
     double tall,
-    _Jelly j, {
+    JellyBody j, {
     required Color color,
     required bool sad,
     required bool happy,
@@ -488,51 +437,11 @@ class _JellyPainter extends CustomPainter {
   }) {
     final w = x1 - x0;
     final cx = (x0 + x1) / 2;
-    final s = j.s.clamp(-0.42, 0.3);
-    final h = tall * (1 + s) * (sad ? 0.84 : 1);
-    final bulge = -math.min(7, w * 0.1) * s * 2.2;
-    final y = floor - h;
-    final lean = (j.w * 7).clamp(
-      -math.min(7.0, w * 0.2),
-      math.min(7.0, w * 0.2),
-    );
-    final r = math.min(22.0, w * 0.36);
-    final a = x0 - bulge, z = x1 + bulge;
-    final foot = math.min(8.0, w * 0.25);
-    final path = Path()
-      ..moveTo(a + foot, floor)
-      ..quadraticBezierTo(a, floor, a, floor - 10)
-      ..cubicTo(
-        a - bulge,
-        floor - h * 0.4,
-        a + lean,
-        y + h * 0.35,
-        a + lean,
-        y + r,
-      )
-      ..quadraticBezierTo(a + lean, y, a + lean + r, y)
-      ..quadraticBezierTo(cx + lean, y + dent * 2, z + lean - r, y)
-      ..quadraticBezierTo(z + lean, y, z + lean, y + r)
-      ..cubicTo(
-        z + lean,
-        y + h * 0.35,
-        z + bulge,
-        floor - h * 0.4,
-        z,
-        floor - 10,
-      )
-      ..quadraticBezierTo(z, floor, z - foot, floor)
-      ..close();
-    c.drawPath(path, _fill..color = color);
-    if (w > 24) {
-      c.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(a + lean + 7, y + r * 0.9, 5, h * 0.24),
-          const Radius.circular(3),
-        ),
-        _fill..color = Colors.white.withValues(alpha: 0.55),
-      );
-    }
+    final height = tall * (sad ? 0.84 : 1);
+    final shape = JellyShape(x0, x1, floor, height, j, dent: dent);
+    final lean = shape.lean, y = shape.top, h = floor - y;
+    c.drawPath(shape.path, JellyInk.fill(color));
+    if (w > 24) JellyInk.shine(c, shape, h * 0.24);
 
     // The face shrinks with a narrow jelly and follows the ball; on the
     // narrowest there is no room for one.
@@ -540,7 +449,7 @@ class _JellyPainter extends CustomPainter {
     final k = (w / 34).clamp(0.45, 1.0);
     final fx = cx + lean * 0.7, fy = y + h * 0.4 + dent;
     final eye = math.min(13.0, w * 0.2);
-    final pen = _line(JellyColors.face, 2.8 * k);
+    final pen = JellyInk.line(JellyColors.face, 2.8 * k);
     final to = Offset(
       ((look.dx - cx) / 90).clamp(-1.0, 1.0) * 2.6 * k,
       ((look.dy - fy) / 90).clamp(-1.0, 1.0) * 2.4 * k,
@@ -556,7 +465,13 @@ class _JellyPainter extends CustomPainter {
           pen,
         );
       } else {
-        _disc(c, at.dx + to.dx, at.dy + to.dy, 3.5 * k, JellyColors.face);
+        JellyInk.disc(
+          c,
+          at.dx + to.dx,
+          at.dy + to.dy,
+          3.5 * k,
+          JellyColors.face,
+        );
       }
     }
     void mouth(double dy, double radius, double from, double sweep) =>
@@ -595,13 +510,13 @@ class _JellyPainter extends CustomPainter {
       final at = Offset(xs[i], y + (i % rows) * (r * 2 + 3));
       switch (e) {
         case JellyVerdict.caught:
-          _disc(c, at.dx, at.dy, r, Colors.white);
+          JellyInk.disc(c, at.dx, at.dy, r, Colors.white);
           c.drawPath(
             Path()
               ..moveTo(at.dx - r * 0.42, at.dy + r * 0.04)
               ..lineTo(at.dx - r * 0.1, at.dy + r * 0.36)
               ..lineTo(at.dx + r * 0.46, at.dy - r * 0.32),
-            _line(const Color(0xFF0F7A4D), r * 0.26),
+            JellyInk.line(const Color(0xFF0F7A4D), r * 0.26),
           );
         case JellyVerdict.shifted:
           c.drawPath(
@@ -611,13 +526,13 @@ class _JellyPainter extends CustomPainter {
               at + Offset(0, r),
               at + Offset(-r, 0),
             ], true),
-            _fill..color = JellyColors.shifted,
+            JellyInk.fill(JellyColors.shifted),
           );
         case JellyVerdict.missed:
-          c.drawCircle(at, r - 1, _line(Colors.white, 2.2));
+          c.drawCircle(at, r - 1, JellyInk.line(Colors.white, 2.2));
       }
     }
-    final pen = _line(const Color(0xFFFFC2CC), 2.6);
+    final pen = JellyInk.line(const Color(0xFFFFC2CC), 2.6);
     for (final ms in s.widget.extrasMs) {
       final at = Offset(
         x(ms).clamp(10.0, width - 10),
@@ -645,17 +560,17 @@ class _JellyPainter extends CustomPainter {
         ..rotate(math.atan2(-b.vy, b.vx == 0 ? 0.001 : b.vx))
         ..scale(1 + k, 1 - k * 0.7);
     }
-    _disc(c, 0, 0, r, Colors.white);
+    JellyInk.disc(c, 0, 0, r, Colors.white);
     // White on a white jelly: a rim keeps the pressed ball readable.
     if (b.press) {
       c.drawCircle(
         Offset.zero,
         r - 1.2,
-        _line(JellyColors.lift.withValues(alpha: 0.55), 2.4),
+        JellyInk.line(JellyColors.lift.withValues(alpha: 0.55), 2.4),
       );
     }
     c.restore();
-    _disc(c, -r * 0.32, -r * 0.32, r * 0.26, JellyColors.ice);
+    JellyInk.ballShine(c, r);
     c.restore();
   }
 

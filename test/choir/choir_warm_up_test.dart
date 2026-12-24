@@ -223,7 +223,8 @@ void main() {
         TalkStep(:final block) => block.seconds.toDouble(),
         BreathStep(:final seconds) => seconds.toDouble(),
         SungStep(:final pattern) =>
-          sungKeys(pattern, range).length * keyRoundSeconds(pattern),
+          sungKeys(pattern, range).length *
+              (keyRoundSeconds(pattern) + turnSeconds),
       };
       for (final w in singerWarmUps) {
         for (final part in ChoirPart.values) {
@@ -310,7 +311,8 @@ void main() {
       const SungStep(vowelCircle),
       const SungStep(silentNumber),
     ]);
-    final roundSeconds = sungKeySeconds(vowelCircle) + breathBetweenKeys;
+    final roundSeconds =
+        turnSeconds + sungKeySeconds(vowelCircle) + breathBetweenKeys;
 
     testWidgets('runs key after key and on to the next step by itself', (
       tester,
@@ -388,7 +390,7 @@ void main() {
       expect(player.plays, 2);
       expect(find.textContaining('Ton 1 / 5'), findsOneWidget);
       await ended(tester, player);
-      await seconds(tester, sungKeySeconds(vowelCircle) + 0.5);
+      await seconds(tester, turnSeconds + sungKeySeconds(vowelCircle) + 0.4);
       interruptions.add(null);
       await tester.pump();
       await tester.pump();

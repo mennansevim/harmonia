@@ -9,6 +9,7 @@ import 'package:resonia/choir/app/choir_scope.dart';
 import 'package:resonia/choir/app/choir_screen.dart';
 import 'package:resonia/choir/app/choir_warm_up_screen.dart';
 import 'package:resonia/choir/app/events_screen.dart';
+import 'package:resonia/choir/app/part_lesson_screen.dart';
 import 'package:resonia/choir/app/rehearsal_warm_up_screen.dart';
 import 'package:resonia/choir/data/choir_bundle.dart';
 import 'package:resonia/choir/data/choir_store.dart';
@@ -141,6 +142,8 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).last,
     );
+    await tester.ensureVisible(key('choir_ex_other_parts'));
+    await tester.pumpAndSettle();
     await tester.tap(key('choir_ex_other_parts'));
     await tester.pumpAndSettle();
     expect(key('choir_ex_part-soprano'), findsNothing);
@@ -149,6 +152,11 @@ void main() {
     }
     await tester.tap(key('choir_ex_part-tenor'));
     await tester.pumpAndSettle();
-    expect(key('guided_intro'), findsOneWidget);
+    // Their own lesson, with sound; my range counts only in my own part.
+    final lesson = tester.widget<PartLessonScreen>(
+      find.byType(PartLessonScreen),
+    );
+    expect((lesson.part, lesson.myPart), (ChoirPart.tenor, ChoirPart.soprano));
+    expect(key('part_lesson_overview'), findsOneWidget);
   });
 }

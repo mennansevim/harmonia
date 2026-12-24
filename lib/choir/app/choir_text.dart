@@ -1182,6 +1182,10 @@ class CT {
     '${b.steps.length} adım · ${b.minutes} dk · mikrofonsuz',
     '${b.steps.length} steps · ${b.minutes} min · no microphone',
   );
+  String partLessonSub(int steps) => _(
+    '$steps adım · piyano çalar, sen söylersin',
+    '$steps steps · the piano plays, you sing',
+  );
   String routineTitle(int minutes) =>
       _('$minutes dakikalık rutin', '$minutes-minute routine');
   String routineSub(int items) => _(

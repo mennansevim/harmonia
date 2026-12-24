@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../choir/app/choir_warm_up_screen.dart';
 import '../choir/app/guided_block_screen.dart';
+import '../choir/app/part_lesson_screen.dart';
 import '../choir/app/rehearsal_warm_up_screen.dart';
+import '../choir/domain/choir.dart';
 import '../choir/domain/choir_warm_ups.dart';
+import '../choir/domain/guided_blocks.dart';
 import '../choir/domain/guided_practice_blocks.dart';
 import '../domain/content/rhythm_patterns.dart';
 import '../domain/lang.dart';
@@ -417,7 +420,26 @@ List<ReviewItem> buildReviewCatalog() {
     'choir-guided',
     tr('Koro · rehberli çalışmalar', 'Choir · guided exercises'),
   );
+  for (final p in ChoirPart.values) {
+    final b = partBlock(p);
+    items.add(
+      ReviewItem(
+        id: 'guided.${b.id}',
+        group: choir,
+        path: tr('Koro · Egzersiz', 'Choir · Exercises'),
+        title: '${p.voice.title} · ${tr(b.titleTr, b.titleEn)}',
+        subtitle: tr(
+          '${b.steps.length} adım · piyanolu · ölçüm yok',
+          '${b.steps.length} steps · with piano · not measured',
+        ),
+        kind: tr('Rehber', 'Guide'),
+        input: ReviewInput.none,
+        open: (_) => PartLessonScreen(part: p),
+      ),
+    );
+  }
   for (final b in allGuidedBlocks) {
+    if (b.area == BlockArea.part && b.id.startsWith('part-')) continue;
     items.add(
       ReviewItem(
         id: 'guided.${b.id}',

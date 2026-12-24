@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/theme/resonia_theme.dart';
+import '../../app/ui/jelly.dart';
 import '../../application/result_history.dart';
 import '../../application/rhythm_imitation_controller.dart';
 import '../../domain/audio/audio_capture.dart';

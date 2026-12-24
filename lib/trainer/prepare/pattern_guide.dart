@@ -39,6 +39,12 @@ mixin PatternGuide<T extends StatefulWidget>
   Duration get guideElapsed => _elapsed;
   bool get guidePlaying => _spec != null;
 
+  /// Seconds into what is sounding or being sung back; null while the sound
+  /// is still being prepared and between two of them.
+  double? get guideSeconds =>
+      _spec == null || _preparing ? null : _elapsed.inMicroseconds / 1e6;
+  bool _preparing = false;
+
   /// Called after something outside the screen stopped it: the app left the
   /// front, a call, headphones.
   void onGuideHalted() {}
@@ -92,7 +98,12 @@ mixin PatternGuide<T extends StatefulWidget>
 
   void _interrupt() {
     // A pause between two keys counts too: the next one must not start.
-    if (!mounted || !guidePlaying && !(_rest?.isActive ?? false)) return;
+    if (!mounted) return;
+    if (!guidePlaying && !(_rest?.isActive ?? false)) {
+      // Nothing runs, but a touched note may still sound.
+      if (_audio case final audio?) unawaited(audio.stop());
+      return;
+    }
     stopGuide();
     setState(() => guideFailed = true);
     onGuideHalted();
@@ -136,14 +147,15 @@ mixin PatternGuide<T extends StatefulWidget>
     if (mounted && _spec != null) setState(() => _spec = null);
   }
 
-  void _begin(SoundSpec spec) {
+  void _begin(SoundSpec spec, {bool preparing = false}) {
     if (_ticker.isActive) _ticker.stop();
     setState(() {
+      _preparing = preparing;
       _spec = spec;
       _elapsed = Duration.zero;
       guideFailed = false;
     });
-    _ticker.start();
+    if (!preparing) _ticker.start();
   }
 
   void _finish({required bool failed}) {
@@ -168,12 +180,16 @@ mixin PatternGuide<T extends StatefulWidget>
     final audio = _audio = TrainerScope.read(context).audio;
     _rest?.cancel();
     final epoch = ++_epoch;
-    _begin(spec);
+    _begin(spec, preparing: true);
     var completed = false;
     await audio.play(
       spec,
       evenLevels: evenLevels,
       recordedPiano: recordedPiano,
+      // Position counts from the sound, not from the wait for it.
+      onStarted: () {
+        if (mounted && epoch == _epoch) _begin(spec);
+      },
       onPresented: () => completed = true,
     );
     if (!mounted || epoch != _epoch) return GuideEnd.stopped;
@@ -188,6 +204,21 @@ mixin PatternGuide<T extends StatefulWidget>
     _begin(spec);
     await restGuide(spec.durationSeconds);
     _finish(failed: false);
+  }
+
+  /// One recorded piano note, for a touched jelly. Only while no guide
+  /// sounds; the next guide takes over from it.
+  void touchNote(int midi) {
+    if (!_focusReady) return;
+    final audio = _audio = TrainerScope.read(context).audio;
+    unawaited(
+      audio.play(
+        SoundSpec([
+          ToneEvent(0, 0.9, [midi]),
+        ]),
+        recordedPiano: true,
+      ),
+    );
   }
 
   /// A pause; [stopGuide] cancels it, and its future then never completes.

@@ -2,8 +2,9 @@ import 'choir.dart';
 
 /// Guided choir blocks (KORO-EX-01 Faz 2a,
 /// docs/product/KORO_EGZERSIZ_PLANI_2026-12-09.md §3): short timed steps
-/// read off the screen. They are class B: no microphone, no sound played,
-/// no score and nothing stored.
+/// read off the screen. They are class B: no microphone, no score and
+/// nothing stored. Only the part lessons ([partBlock]) sound: their steps
+/// have a piano pattern in part_lessons.dart.
 ///
 /// Developer draft written for Vocalart in general vocal-pedagogy terms;
 /// every block waits for educator review (EDU-01) before it may drop the
@@ -249,11 +250,13 @@ const coolDownBlock = GuidedBlock(
   ],
 );
 
-/// One block per part (§3.3), guided only: the measured versions wait for
-/// device validation (Faz 2b/3).
+/// One block per part (§3.3). The piano plays each step's pattern
+/// (part_lessons.dart); the measured versions wait for device validation
+/// (Faz 2b/3).
 GuidedBlock partBlock(ChoirPart part) => switch (part) {
   ChoirPart.soprano => const GuidedBlock(
     id: 'part-soprano',
+    area: BlockArea.part,
     titleTr: 'Tizde eşit ünlü',
     titleEn: 'Even vowels up high',
     introTr:
@@ -297,6 +300,7 @@ GuidedBlock partBlock(ChoirPart part) => switch (part) {
   ),
   ChoirPart.alto => const GuidedBlock(
     id: 'part-alto',
+    area: BlockArea.part,
     titleTr: 'Üst bölgeyi koru',
     titleEn: 'Keep the top open',
     introTr:
@@ -326,16 +330,19 @@ GuidedBlock partBlock(ChoirPart part) => switch (part) {
         id: 'alto-top',
         titleTr: 'Partindeki en tiz yer',
         titleEn: 'The highest spot in your part',
-        howTr: 'Partindeki en tiz yeri bul ve "u" ile hafifçe söyle.',
+        howTr:
+            'Örneği "u" ile söyle. Sonra partindeki en tiz yeri bul, aynı '
+            'hafiflikle dene.',
         howEn:
-            'Find the highest spot in your part and sing it lightly on '
-            '"oo".',
+            'Sing the example on "oo". Then find the highest spot in your '
+            'part and try it just as lightly.',
         seconds: 45,
       ),
     ],
   ),
   ChoirPart.tenor => const GuidedBlock(
     id: 'part-tenor',
+    area: BlockArea.part,
     titleTr: 'Hafif başla, aşağı taşı',
     titleEn: 'Start light, carry it down',
     introTr:
@@ -369,14 +376,19 @@ GuidedBlock partBlock(ChoirPart part) => switch (part) {
         id: 'ten-part',
         titleTr: 'Partinde dene',
         titleEn: 'Try it in your part',
-        howTr: 'Partindeki tiz bir yeri bu hafif başlangıçla söyle.',
-        howEn: 'Sing a high spot of your part from this light start.',
+        howTr:
+            'Örneği "u" ile hafifçe söyle. Sonra partindeki tiz bir yeri bu '
+            'hafif başlangıçla dene.',
+        howEn:
+            'Sing the example lightly on "oo". Then try a high spot of your '
+            'part from this light start.',
         seconds: 45,
       ),
     ],
   ),
   ChoirPart.bass => const GuidedBlock(
     id: 'part-bass',
+    area: BlockArea.part,
     titleTr: 'Basmadan pes',
     titleEn: 'Low without pressing',
     introTr: 'Pes notalarda sesi bastırma; küçük ve açık tut.',
@@ -395,11 +407,11 @@ GuidedBlock partBlock(ChoirPart part) => switch (part) {
         titleTr: 'Sayarak söyle',
         titleEn: 'Sing the counts',
         howTr:
-            'Partinden kısa bir yeri sözler yerine vuruşları sayarak söyle: '
-            '"1, 2, 3, 4".',
+            'Örneği vuruşları sayarak söyle: "1, 2, 3, 4". Sonra partinden '
+            'kısa bir yeri sözler yerine böyle söyle.',
         howEn:
-            'Sing a short bit of your part on the beat counts instead of the '
-            'words: "1, 2, 3, 4".',
+            'Sing the example on the beat counts: "1, 2, 3, 4". Then sing a '
+            'short bit of your part this way instead of the words.',
         seconds: 45,
       ),
       GuidedStep(

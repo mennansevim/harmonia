@@ -15,7 +15,8 @@ import '../../trainer/ui/screen_awake.dart';
 import '../domain/choir.dart';
 import '../domain/choir_warm_ups.dart';
 import '../domain/guided_blocks.dart';
-import 'sung_pattern_view.dart';
+import 'choir_stage.dart';
+import 'sung_pattern_view.dart' show SilentNumberChoice;
 
 /// A singer's warm-up that runs on by itself (KORO-REF-01 F1): the steps
 /// follow each other on one screen, the piano plays each key and leaves
@@ -44,7 +45,11 @@ class ChoirWarmUpScreen extends StatefulWidget {
 enum _Phase { intro, change, step, finished }
 
 class _ChoirWarmUpScreenState extends State<ChoirWarmUpScreen>
-    with WidgetsBindingObserver, SingleTickerProviderStateMixin, PatternGuide {
+    with
+        WidgetsBindingObserver,
+        SingleTickerProviderStateMixin,
+        PatternGuide,
+        SungRounds {
   late final (int, int) _range;
   late final List<WarmUpStep> _steps;
 
@@ -53,14 +58,6 @@ class _ChoirWarmUpScreenState extends State<ChoirWarmUpScreen>
   var _index = 0;
   var _skipped = 0;
 
-  /// Grows whenever the flow is stopped or moved, so an older run that wakes
-  /// up later does nothing.
-  var _run = 0;
-
-  /// The step's keys, and which one is on.
-  List<int> _keys = const [];
-  var _key = 0;
-  var _singing = false;
   int? _silent = silentNumber.silentStep;
 
   /// The text step's page and clock.
@@ -105,15 +102,19 @@ class _ChoirWarmUpScreenState extends State<ChoirWarmUpScreen>
       : s.pattern.withSilentStep(_silent!);
 
   void _pause() {
-    _run++;
+    takeRun();
     _clock?.cancel();
     stopGuide();
-    if (mounted) setState(() => _paused = true);
+    if (!mounted) return;
+    setState(() {
+      _paused = true;
+      singing = false;
+    });
   }
 
   /// Opens step [index] after a short "next: ..." page.
   Future<void> _goTo(int index) async {
-    final run = ++_run;
+    final run = takeRun();
     _clock?.cancel();
     stopGuide();
     setState(() {
@@ -125,12 +126,12 @@ class _ChoirWarmUpScreenState extends State<ChoirWarmUpScreen>
       }
       _index = index;
       _phase = _Phase.change;
-      _key = 0;
+      keyIndex = 0;
       _page = 0;
-      _singing = false;
+      singing = false;
       switch (_step) {
         case SungStep(:final pattern):
-          _keys = sungKeys(pattern, _range);
+          keys = sungKeys(pattern, _range);
         case TalkStep(:final block):
           _left = block.steps.first.seconds;
         case BreathStep():
@@ -138,13 +139,12 @@ class _ChoirWarmUpScreenState extends State<ChoirWarmUpScreen>
     });
     if (_phase == _Phase.finished) return;
     await restGuide(stepChangeSeconds);
-    if (mounted && run == _run) await _runStep();
+    if (isCurrent(run)) await _runStep();
   }
 
   /// Runs the step from where it stands: the current key, or the time left.
   Future<void> _runStep() async {
-    final run = ++_run;
-    bool gone() => !mounted || run != _run;
+    final run = takeRun();
     setState(() {
       _phase = _Phase.step;
       _paused = false;
@@ -166,26 +166,12 @@ class _ChoirWarmUpScreenState extends State<ChoirWarmUpScreen>
           ),
         );
         _breathOpen = false;
-        if (!gone()) await _goTo(_index + 1);
+        if (isCurrent(run)) await _goTo(_index + 1);
       case final SungStep s:
-        while (_key < _keys.length) {
-          final spec = sungKeySpec(_patternOf(s), _keys[_key]);
-          setState(() => _singing = false);
-          final end = await playGuide(
-            spec,
-            evenLevels: true,
-            recordedPiano: true,
-          );
-          if (gone()) return;
-          // No sound: wait for the singer rather than run through the keys.
-          if (end != GuideEnd.completed) return _pause();
-          setState(() => _singing = true);
-          await singBack(spec);
-          if (gone()) return;
-          await restGuide(breathBetweenKeys);
-          if (gone()) return;
-          _key++;
-        }
+        final sung = await runKeys(run, _patternOf(s));
+        if (sung == null) return;
+        // No sound: wait for the singer rather than run on in silence.
+        if (!sung) return _pause();
         await _goTo(_index + 1);
     }
   }
@@ -266,20 +252,38 @@ class _ChoirWarmUpScreenState extends State<ChoirWarmUpScreen>
                     : const [],
               ),
               Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-                  child: switch (_phase) {
-                    _Phase.intro => _intro(),
-                    _Phase.change => _change(),
-                    _Phase.step => switch (_step) {
-                      TalkStep(:final block) => _talk(block.steps[_page]),
-                      BreathStep() => const SizedBox.shrink(),
-                      final SungStep s => _sung(_patternOf(s)),
-                    },
-                    _Phase.finished => _finished(),
+                child: switch (_phase) {
+                  _Phase.intro => _intro(),
+                  _Phase.change => _change(),
+                  _Phase.step => switch (_step) {
+                    TalkStep(:final block) => _talk(block.steps[_page]),
+                    BreathStep() => const SizedBox.shrink(),
+                    final SungStep s => _sung(_patternOf(s)),
                   },
-                ),
+                  _Phase.finished => _finished(),
+                },
               ),
+              if (_phase == _Phase.step && _step is SungStep)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(20, 0, 20, 10),
+                  child: StopNote(key: Key('choir_warmup_stop_note')),
+                ),
+              if (!running)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                  child: _phase == _Phase.intro
+                      ? BigButton(
+                          key: const Key('choir_warmup_start'),
+                          label: tr('Başla', 'Start'),
+                          icon: Ic.play,
+                          onPressed: () => _goTo(0),
+                        )
+                      : BigButton(
+                          key: const Key('choir_warmup_close'),
+                          label: tr('Kapat', 'Close'),
+                          onPressed: () => Navigator.of(context).pop(),
+                        ),
+                ),
               if (running)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
@@ -314,101 +318,96 @@ class _ChoirWarmUpScreenState extends State<ChoirWarmUpScreen>
     );
   }
 
-  Widget _intro() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
+  /// Shown on the pages where nothing is played yet.
+  SungPattern get _sample => fiveNotes;
+
+  /// A jelly touched outside a step sounds from the middle of the voice.
+  ValueChanged<int> _touchSample(SungPattern p) {
+    final roots = sungKeys(p, _range);
+    return (i) {
+      if (roots.isNotEmpty) touchNote(roots.first + p.steps[i]);
+    };
+  }
+
+  Widget _intro() => StagePage(
+    key: const Key('choir_warmup_intro'),
+    stage: ChoirStage(
+      title: tr('Bir kez başlat', 'Start once'),
+      text: tr(
+        'Adımlar kendiliğinden ilerler. Piyano çalar, sonra sen söylersin.',
+        'The steps run on by themselves. The piano plays, then you sing.',
+      ),
+      scene: SungScene(pattern: _sample, onTouch: _touchSample(_sample)),
+    ),
+    below: [
+      const SizedBox(height: 12),
+      const StopNote(key: Key('choir_warmup_stop_note')),
+      const SizedBox(height: 8),
       Text(
-        tr(
-          'Bir kez başlat, adımlar kendiliğinden ilerlesin. Piyano kalıbı '
-              'çalar, sonra sen söylersin; ton yarım ses yürür.',
-          'Start once and the steps run on. The piano plays the pattern, '
-              'then you sing it; the key moves by semitones.',
-        ),
+        [for (final s in _steps) titleOf(s)].join(' · '),
+        textAlign: TextAlign.center,
         style: TT.body,
       ),
-      const SizedBox(height: 14),
-      for (final (i, s) in _steps.indexed)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Text('${i + 1}. ${titleOf(s)}', style: TT.body),
-        ),
-      const SizedBox(height: 10),
-      _stopNote(),
-      const SizedBox(height: 16),
-      BigButton(
-        key: const Key('choir_warmup_start'),
-        label: tr('Başla', 'Start'),
-        onPressed: () => _goTo(0),
-      ),
     ],
   );
 
-  Widget _stopNote() => Text(
-    tr(
-      'Acı ya da zorlanma varsa dur. Kısıksan bugün söyleme.',
-      'Stop if it hurts or feels forced. If you are hoarse, do not sing today.',
-    ),
-    key: const Key('choir_warmup_stop_note'),
-    style: TT.small.copyWith(color: TC.warn),
-  );
-
-  Widget _change() => Column(
+  Widget _change() => StagePage(
     key: const Key('choir_warmup_change'),
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      const SizedBox(height: 24),
-      Text(tr('Sıradaki', 'Next'), style: TT.caps),
-      const SizedBox(height: 6),
-      Semantics(liveRegion: true, child: Text(titleOf(_step), style: TT.h1)),
-      if (_step case SungStep(:final pattern)) ...[
+    stage: ChoirStage(
+      caps: tr('Sıradaki', 'Next'),
+      title: titleOf(_step),
+      text: switch (_step) {
+        SungStep(:final pattern) => pattern.how,
+        _ => null,
+      },
+      scene: switch (_step) {
+        final SungStep s => SungScene(pattern: _patternOf(s)),
+        TalkStep(:final block) => MimeScene(
+          stepId: block.steps.first.id,
+          left: _left,
+          total: _left,
+          running: false,
+        ),
+        BreathStep(:final seconds) => MimeScene(
+          stepId: 'breath',
+          left: seconds,
+          total: seconds,
+          running: false,
+        ),
+      },
+    ),
+  );
+
+  Widget _talk(GuidedStep s) => StagePage(
+    key: Key('choir_warmup_talk_${s.id}'),
+    stage: ChoirStage(
+      title: tr(s.titleTr, s.titleEn),
+      text: tr(s.howTr, s.howEn),
+      scene: MimeScene(
+        stepId: s.id,
+        left: _left,
+        total: s.seconds,
+        running: !_paused,
+      ),
+    ),
+    below: [
+      if (s.skipIfPain) ...[
         const SizedBox(height: 10),
-        Text(pattern.how, style: TT.body),
+        Text(
+          tr(
+            'Ağrın ya da bir sakatlığın varsa bu adımı atla.',
+            'Skip this step if you have pain or an injury.',
+          ),
+          textAlign: TextAlign.center,
+          style: TT.small.copyWith(color: TC.warn),
+        ),
       ],
     ],
   );
-
-  Widget _talk(GuidedStep s) {
-    final clock = '${_left ~/ 60}:${(_left % 60).toString().padLeft(2, '0')}';
-    return Column(
-      key: Key('choir_warmup_talk_${s.id}'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(tr(s.titleTr, s.titleEn), style: TT.h1),
-        const SizedBox(height: 10),
-        Text(tr(s.howTr, s.howEn), style: TT.body),
-        if (s.skipIfPain) ...[
-          const SizedBox(height: 10),
-          Text(
-            tr(
-              'Ağrın ya da bir sakatlığın varsa bu adımı atla.',
-              'Skip this step if you have pain or an injury.',
-            ),
-            style: TT.small.copyWith(color: TC.warn),
-          ),
-        ],
-        const SizedBox(height: 18),
-        Center(
-          child: Semantics(
-            label: tr('Kalan süre $clock', 'Time left $clock'),
-            excludeSemantics: true,
-            child: Text(
-              clock,
-              style: TT.display.copyWith(
-                fontSize: 40,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
 
   Widget _sung(SungPattern p) {
     final notation = TrainerScope.of(context).store.notation;
-    final note = guidePlaying
-        ? sungStepAt(p, guideElapsed.inMicroseconds / 1e6)
-        : null;
+    final root = keys[keyIndex];
     final status = _paused
         ? guideFailed
               ? tr(
@@ -416,73 +415,57 @@ class _ChoirWarmUpScreenState extends State<ChoirWarmUpScreen>
                   'The sound stopped. Carry on when you are ready.',
                 )
               : tr('Duraklatıldı', 'Paused')
-        : _singing
+        : singing
         ? tr('Şimdi sen söyle', 'Now you sing')
         : tr('Dinle', 'Listen');
-    return Column(
+    return StagePage(
       key: Key('choir_warmup_sung_${p.id}'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          status,
-          key: const Key('choir_warmup_status'),
-          textAlign: TextAlign.center,
-          style: TT.title.copyWith(color: _singing ? TC.primary : TC.ink),
+      stage: ChoirStage(
+        titleKey: const Key('choir_warmup_status'),
+        title: status,
+        text: tr(
+          'Ton ${keyIndex + 1} / ${keys.length} · '
+              '${PitchClass.name(root, notation)}',
+          'Key ${keyIndex + 1} of ${keys.length} · '
+              '${PitchClass.name(root, notation)}',
         ),
-        const SizedBox(height: 4),
-        Text(
-          tr(
-            'Ton ${_key + 1} / ${_keys.length} · '
-                '${PitchClass.name(_keys[_key], notation)}',
-            'Key ${_key + 1} of ${_keys.length} · '
-                '${PitchClass.name(_keys[_key], notation)}',
-          ),
-          textAlign: TextAlign.center,
-          style: TT.small,
+        scene: SungScene(
+          pattern: p,
+          mode: stairMode,
+          seconds: guideSeconds,
+          onTouch: touchFrom(p, root),
         ),
+      ),
+      below: [
         const SizedBox(height: 12),
-        SungPatternView(pattern: p, note: note),
-        const SizedBox(height: 14),
         if (p.silentStep != null) ...[
           SilentNumberChoice(selected: p.silentStep, onChanged: _setSilent),
-          const SizedBox(height: 12),
-        ],
-        Text(p.how, style: TT.body),
-        if (p.easier.isNotEmpty) ...[
           const SizedBox(height: 8),
-          Text(p.easier, style: TT.small),
         ],
-        const SizedBox(height: 10),
-        _stopNote(),
+        Text(
+          p.easier.isEmpty ? p.how : p.easier,
+          textAlign: TextAlign.center,
+          style: TT.body,
+        ),
       ],
     );
   }
 
-  Widget _finished() => Column(
+  Widget _finished() => StagePage(
     key: const Key('choir_warmup_finished'),
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text(tr('Isınma bitti', 'Warm-up finished'), style: TT.h1),
-      const SizedBox(height: 8),
+    stage: ChoirStage(
+      title: tr('Isınma bitti', 'Warm-up finished'),
       // No claim that the voice is warm: nothing was measured.
-      Text(
-        _skipped == 0
-            ? tr(
-                'Bütün adımlardan geçtin. Ölçüm yapılmadı.',
-                'You went through every step. Nothing was measured.',
-              )
-            : tr(
-                '$_skipped adımı atladın. Ölçüm yapılmadı.',
-                'You skipped $_skipped steps. Nothing was measured.',
-              ),
-        style: TT.body,
-      ),
-      const SizedBox(height: 18),
-      BigButton(
-        key: const Key('choir_warmup_close'),
-        label: tr('Kapat', 'Close'),
-        onPressed: () => Navigator.of(context).pop(),
-      ),
-    ],
+      text: _skipped == 0
+          ? tr(
+              'Bütün adımlardan geçtin. Ölçüm yapılmadı.',
+              'You went through every step. Nothing was measured.',
+            )
+          : tr(
+              '$_skipped adımı atladın. Ölçüm yapılmadı.',
+              'You skipped $_skipped steps. Nothing was measured.',
+            ),
+      scene: SungScene(pattern: _sample, onTouch: _touchSample(_sample)),
+    ),
   );
 }

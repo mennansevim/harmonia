@@ -1,5 +1,42 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-24 — KORO-JOLE-01 J1: jöle ses açma ve sesli parti dersleri (cihaz ve kulak açık)
+
+- Kullanıcı "İlk dilime başla" dedi. Kural: dolu jöle ve top piyanodur, boş jöle ve halka
+  koristindir. Sıra koristteyken piyano kendiliğinden çalmaz (dokunulan jöle kendi notasını verir), bütün jöleler boştur.
+- Ortak çizim `lib/app/ui/jelly.dart`: ritim ekranının renkleri, fiziği ve gövdesi buraya
+  ayrıldı. Ritim sahnesi önce ve sonra 192 karede piksel piksel aynı.
+- `lib/trainer/prepare/stair_scene.dart`: yükseklik ses, genişlik süre; ağız heceyi izler.
+  Siren tek tepedir, piyano yalnız başlangıç notasını verir (`SungPattern.glide`).
+- Sesli ısınma (`choir_warm_up_screen.dart`) bu sahneyi kullanır; nefes ekranı ve şefin prova
+  ekranı aynı. Piyano ile korist arasına 0,6 sn eklendi; 5 ve 10 dakikalık sıralar
+  süresinin içinde (test).
+- Parti dersleri: `part_lesson_screen.dart`, `part_lessons.dart`. Her adım iki tonda; tonlar
+  partinin aralığında ve piyano kayıtlarının içinde. Ölçülmüş ses aralığı yalnız kendi
+  partinde kullanılır. Dört adımın metni önce örneği söyletecek şekilde değişti. "HAZIRLA"
+  başlığı hatası giderildi. Eser içinden yer seçme bu dilimde yok.
+- `PatternGuide`: konum artık ses hazırlanırken değil, çalmaya başlayınca sayılıyor (kişisel
+  ısınma ve prova ekranı da). Cihazın çıkış gecikmesi ölçülmedi; top 60 ms payla iner.
+- Kontrol: biçim ve analiz temiz; ısınma, parti dersi ve sahne testleri (72) son kodla geçti.
+  Tam test commit anında sürüyordu, sonucu bu kayda ayrıca eklenir. Ekran görüntüleri
+  390 ve 320 px, büyük yazı, açık ve koyu temada incelendi.
+- Açık: gerçek telefonda görüntü ve top/ses uyumu, kulakla dinleme, Android, eğitimci onayı
+  (kalıplar geliştirici taslağıdır; iki tonla yetinme ve tenorun tiz başlangıcı dahil).
+
+## 2026-12-24 — KORO-JOLE-01: koro modülü analizi ve jöle tasarımı
+
+- İstek: koro modülünü yeniden tasarla; ses açma, ezgi tekrarı, parti dersleri ve nota/MIDI
+  takibini ayrıntılı incele, eksik çalışma öner. **Uygulama kodu değişmedi.**
+- Belge `docs/product/KORO_JOLE_TASARIM_2026-12-24.md`; çalışma
+  `design-exports/koro-jole-2026-12-24/` (yedi ekran, kullanıcının piyano kayıtları).
+- Bulgular: MIDI notaları okunuyor ama ekranda yok; parti derslerinin on iki adımı sessiz;
+  ezgi tekrarının örnek sesi sinüs; Egzersiz sekmesinde 48 satır. `partBlock` alan bilgisi
+  vermediği için başlık "PARTİM" yerine "HAZIRLA" yazıyor (düzeltilmedi, J1'e yazıldı).
+- Kontrol (yalnız tarayıcı): 21 akış sessiz saatle hatasız yürüdü (10 dk ısınma son adımına kadar
+  izlendi), bir kısmı ses açıkken de denendi; açık/koyu tema, küçük telefon + büyük yazı, hareketi azalt ve 375 px genişlik
+  görüldü. Ses kulakla dinlenmedi, gerçek telefon denemesi yok, sayfada ölçüm yok. Voice
+  Foundation özeti ve MEB ünitesi okundu; PubMed ve JRME sayfaları açılmadı. İçerik eğitimci onayı bekliyor.
+
 ## 2026-12-24 · 1.0.64 (64) TestFlight'a yüklendi
 
 - Kullanıcı "Commit et ve yükle" dedi. Kaynak `7664fbc` (ACILIS-01, KARSILAMA-01,

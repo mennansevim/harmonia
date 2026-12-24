@@ -20,6 +20,7 @@ import 'choir_text.dart';
 import 'choir_warm_up_screen.dart';
 import 'choir_week_card.dart';
 import 'guided_block_screen.dart';
+import 'part_lesson_screen.dart';
 import 'pulse_screen.dart';
 
 /// The singer's "Egzersiz" tab in the choir mode (KORO-EX-01,
@@ -124,6 +125,14 @@ class ChoirExercisesTab extends StatelessWidget {
       subtitle: text.blockSub(b),
       onTap: () => push(GuidedBlockScreen(block: b)),
     );
+    ExerciseRow partRow(ChoirPart p) => ExerciseRow(
+      icon: Ic.micVocal,
+      fill: TC.primarySoft,
+      ink: TC.primary,
+      title: text.blockTitle(partBlock(p)),
+      subtitle: text.partLessonSub(partBlock(p).steps.length),
+      onTap: () => push(PartLessonScreen(part: p, myPart: part)),
+    );
     ExerciseRow plain(
       IconData icon,
       String title,
@@ -190,7 +199,7 @@ class ChoirExercisesTab extends StatelessWidget {
         () => openRangeTest(context),
         tag: text.exExperimental,
       ),
-      'part' => part == null ? null : blockRow(partBlock(part)),
+      'part' => part == null ? null : partRow(part),
       'work_ladder' => work(Ic.layers, text.weekLadder),
       'work_duet' => work(Ic.users, text.weekDuet),
       'work_self_duet' => work(Ic.users, text.weekSelfDuet),
@@ -282,7 +291,7 @@ class ChoirExercisesTab extends StatelessWidget {
             if (part != null)
               KeyedSubtree(
                 key: Key('choir_ex_${partBlock(part).id}'),
-                child: blockRow(partBlock(part)),
+                child: partRow(part),
               )
             else
               Padding(
@@ -310,7 +319,7 @@ class ChoirExercisesTab extends StatelessWidget {
                           Caption(text.caps(text.partName(p))),
                           KeyedSubtree(
                             key: Key('choir_ex_${partBlock(p).id}'),
-                            child: blockRow(partBlock(p)),
+                            child: partRow(p),
                           ),
                         ],
                     ],

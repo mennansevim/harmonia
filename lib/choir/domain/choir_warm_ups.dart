@@ -175,6 +175,10 @@ final rehearsalWarmUp = ChoirWarmUp('rehearsal', 12, [
 /// Pause for a breath after the choir has sung a key back.
 const breathBetweenKeys = 1.2;
 
+/// Between the piano's last note and the singer's first on the singer's own
+/// screens: time to see that the jellies are hollow now, and to breathe in.
+const turnSeconds = 0.6;
+
 /// How long "next: ..." stands between two steps.
 const stepChangeSeconds = 2.5;
 

@@ -23,6 +23,7 @@ class SungPattern {
     this.easierTr = '',
     this.easierEn = '',
     this.focus = const [],
+    this.glide = false,
   });
   final String id;
   final String titleTr, titleEn, howTr, howEn;
@@ -52,6 +53,10 @@ class SungPattern {
   /// One thing to listen for per repeat, for whoever leads (tr, en).
   final List<(String, String)> focus;
 
+  /// Slid between its [steps] without stopping on them (a siren): the piano
+  /// gives only the note it starts from.
+  final bool glide;
+
   bool isSilent(int index) => steps[index] == silentStep;
 
   SungPattern withSilentStep(int step) => SungPattern(
@@ -70,12 +75,20 @@ class SungPattern {
     easierTr: easierTr,
     easierEn: easierEn,
     focus: focus,
+    glide: glide,
   );
 
   String get title => tr(titleTr, titleEn);
   String get how => tr(howTr, howEn);
   String get easier => tr(easierTr, easierEn);
   int get span => steps.reduce((a, b) => a > b ? a : b);
+
+  /// What is sung on note [index].
+  String syllableAt(int index) =>
+      syllables.isEmpty ? syllable : syllables[index];
+
+  /// Seconds from one note to the next.
+  double get stride => noteSeconds + _noteGap;
 }
 
 /// Draft warm-up set (developer proposal; EDU-01 educator review pending).
@@ -188,21 +201,35 @@ int? warmUpNoteAt(SoundSpec spec, double seconds) {
   return null;
 }
 
+/// How long a glide rests on its last note, and its given note sounds.
+const _glideHold = 0.5, _glideCue = 1.0;
+
 /// Seconds one key of [p] takes.
-double sungKeySeconds(SungPattern p) =>
-    p.steps.length * p.noteSeconds + (p.steps.length - 1) * _noteGap;
+double sungKeySeconds(SungPattern p) => p.glide
+    ? (p.steps.length - 1) * p.stride + _glideHold
+    : p.steps.length * p.noteSeconds + (p.steps.length - 1) * _noteGap;
 
 /// [p] once, from [root]: single notes only, so the piano recordings can
 /// play it. A silent step is a gap, not an empty event.
 SoundSpec sungKeySpec(SungPattern p, int root) => SoundSpec([
-  for (final (i, s) in p.steps.indexed)
-    if (!p.isSilent(i))
-      ToneEvent(
-        i * (p.noteSeconds + _noteGap),
-        p.soundSeconds ?? p.noteSeconds,
-        [root + s],
-      ),
+  if (p.glide)
+    ToneEvent(0, _glideCue, [root + p.steps.first])
+  else
+    for (final (i, s) in p.steps.indexed)
+      if (!p.isSilent(i))
+        ToneEvent(
+          i * (p.noteSeconds + _noteGap),
+          p.soundSeconds ?? p.noteSeconds,
+          [root + s],
+        ),
 ]);
+
+/// The time in which one key of [p] is sung back. Never played.
+SoundSpec sungBackSpec(SungPattern p, int root) => p.glide
+    ? SoundSpec([
+        ToneEvent(0, sungKeySeconds(p), [root]),
+      ])
+    : sungKeySpec(p, root);
 
 /// The step of [p] at [seconds] into one key, silent ones included.
 int? sungStepAt(SungPattern p, double seconds) {
