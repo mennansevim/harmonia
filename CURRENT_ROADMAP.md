@@ -703,6 +703,11 @@ kodlarını yazmadan tekil dışa aktarımları birleştirir. Kart ve katılımc
 ağırlıklı doğruluk ayrı; eksik süre ve yanıtsız kartlar görünür.
 Gerçek cihaz ve dört haftalık katılımcı kapıları açık.
 
+**2026-12-05 — 1.0.54 (54) TestFlight'ta:** Sınav içinde prova paketi
+(PR #1, `4e2a243`, o gün main'de değildi; 1.0.55 ile girdi) dahil. IPA doğrulaması geçti, yükleme
+22:40'ta tamamlandı. Açık: cihazda deneme (kayıt saklama, iki notayı çalış,
+sınav planı), App Privacy ve site gizlilik metni.
+
 **2026-12-05 — Sınav içinde prova paketi: P2 öneri kuralı, P3 iki kayıt,
 P4 kısa cümle dersleri, P5 sınav planı (kod + test):** Kullanıcı "tüm işleri
 eksiksiz yap" dedi; kapsam önceki karara göre (bağımsız Şarkı Stüdyosu/P1
