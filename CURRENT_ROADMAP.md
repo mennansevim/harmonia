@@ -6,6 +6,10 @@ akışları sadeleşti. Ölçüm, pencere, geçme ölçütü ve merdiven aynı. 
 elsiz (kullanıcı kararı); "Say" adımı da yok (geliştirici kararı, bildirildi). Açık:
 gerçek telefonda alkış algılama, top/ses uyumu. Simülatörde de denenmedi.
 
+**2026-12-24 — 1.0.65 (65) TestFlight'a yüklendi:** `61a886e`'den derlendi; jöle ses açma
+ve sesli parti dersleri içinde. App Store Connect işliyor. Yazılı izin gelene kadar App
+Store incelemesine gönderilmez. Açık: gerçek telefonda görüntü, ses ve top uyumu.
+
 **2026-12-24 — KORO-JOLE-01 J1 (kod tamam; telefon, kulak, Android ve eğitimci
 kontrolü açık):** Sesli ısınma jöle sahnesinde; dört partinin on iki adımı artık piyanolu
 "Dinle → Şimdi sen söyle". Mikrofon ve ölçüm yok. Sıradaki dilim J2, onay bekliyor.

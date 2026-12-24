@@ -31,6 +31,23 @@
 - Açık: gerçek telefonda alkış algılama ve top/ses uyumu, kulakla dinleme, Android,
   eğitimci onayı (ritimler ve geçme ölçütü taslak).
 
+## 2026-12-24 · 1.0.65 (65) TestFlight'a yüklendi
+
+- Kullanıcı "IPA'yı hazırla ve TestFlight'a yükle" dedi. Kaynak `61a886e`
+  (KORO-JOLE-01 J1) + sürüm artışı, geçici kopyada. Commit'siz AUD-DEV-02 pakette yok.
+- Biçim ve analiz temiz. Tam test iki parçada: 1801 ve 1625 geçti, 15 atlandı, 2 düştü
+  (`rhythm_imitation_controller_test`, 60 ms'lik gerçek bekleme; `range_ladder_test`,
+  paylaşım kartını beklerken). Bilgisayarın yükü o sırada 160–200'dü; iki dosya
+  sonra ayrıca çalıştırılınca 38/38 geçti.
+- `flutter build ipa --release`; define'lar 1.0.64'tekilerle aynı, geçici JSON silindi.
+  `verify_ios_ipa.py` geçti, 1.0.65 / 65. İki koro kaydı pakette ve kaynakla aynı.
+  `Vocalart.ipa` 53094929 bayt, SHA-256
+  `6d49569e6f1b2c8ce6df817e7ee36e6f1425fa04a299d7a468242c564ebf8eab`; kopyası
+  `build/ios/ipa-1.0.65+65/`.
+- `xcodebuild -exportArchive` (`destination=upload`) 10:22'de "Upload succeeded"; App
+  Store Connect'te işleniyor. **Bu paket App Store incelemesine gönderilmez** (koro
+  kaydının yazılı izni yok). Fiziksel cihaz denemesi yok.
+
 ## 2026-12-24 — KORO-JOLE-01 J1: jöle ses açma ve sesli parti dersleri (cihaz ve kulak açık)
 
 - Kullanıcı "İlk dilime başla" dedi. Kural: dolu jöle ve top piyanodur, boş jöle ve halka
@@ -49,7 +66,7 @@
 - `PatternGuide`: konum artık ses hazırlanırken değil, çalmaya başlayınca sayılıyor (kişisel
   ısınma ve prova ekranı da). Cihazın çıkış gecikmesi ölçülmedi; top 60 ms payla iner.
 - Kontrol: biçim ve analiz temiz; ısınma, parti dersi ve sahne testleri (72) son kodla geçti.
-  Tam test commit anında sürüyordu, sonucu bu kayda ayrıca eklenir. Ekran görüntüleri
+  Tam testin sonucu 1.0.65 kaydında. Ekran görüntüleri
   390 ve 320 px, büyük yazı, açık ve koyu temada incelendi.
 - Açık: gerçek telefonda görüntü ve top/ses uyumu, kulakla dinleme, Android, eğitimci onayı
   (kalıplar geliştirici taslağıdır; iki tonla yetinme ve tenorun tiz başlangıcı dahil).
