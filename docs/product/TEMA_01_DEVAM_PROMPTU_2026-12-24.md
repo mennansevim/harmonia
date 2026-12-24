@@ -1,4 +1,9 @@
-# Görev: TEMA-01'in kalan dilimlerini kodla (T3, T4, T5, T6)
+# Görev: TEMA-01'in kalan dilimlerini kodla (T4, T5, T6)
+
+> **24 Aralık 2026 durumu:** T3 kodlandı; kaydı `IMPLEMENTATION_LOG.md` başında. Commit edilip edilmediğine
+> `git log` ve `git status` ile bak. Sıradaki dilim **T4**. T3'ün getirdiği ortak parçalar:
+> `lib/trainer/ui/answer_tiles.dart` (şıklar), `lib/trainer/quiz/sound_scene.dart` (`StageSound`, `SoundScene`),
+> `jelly_stage.dart` içinde `BandPill`, `compactStage`, `largeText`, `stageTitleSize`.
 
 Sen bu işi başka bir oturumdan devralıyorsun; önceki konuşmayı görmüyorsun. Gerekli her şey bu
 dosyada ve repodadır. Kullanıcıyla Türkçe yaz.
@@ -169,4 +174,4 @@ Rapor Türkçe ve kısadır: ne değişti, önce/sonra görüntüsü, test sonuc
 
 T1 ve T2'de de denenmeyenler: gerçek iPhone ve Android'de akıcılık, kulakla ses-hareket uyumu, eğitimci görüşü.
 
-İşe T3 ile başla.
+İşe T4 ile başla.

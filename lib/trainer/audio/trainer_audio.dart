@@ -70,7 +70,10 @@ class TrainerAudio {
         if (epoch == _epoch) playing.value = false;
       },
     );
-    if (_silent) return;
+    if (_silent) {
+      onStarted?.call();
+      return;
+    }
     try {
       final wav = (await render(
         spec,

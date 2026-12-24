@@ -264,8 +264,8 @@ void main() {
     expect(find.text('Tekrar kartları'), findsNWidgets(2));
     expect(find.text('2 kart · ~1 dk · karışık'), findsOneWidget);
     await tapKey(tester, 'route_review');
-    expect(find.text('TEKRAR KARTLARI'), findsOneWidget);
-    expect(find.text('1 / 2'), findsOneWidget);
+    expect(find.text('Tekrar kartları'), findsOneWidget);
+    expect(find.text('1/2'), findsOneWidget);
   });
 
   testWidgets('the end screen tells when each card returns', (tester) async {

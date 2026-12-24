@@ -11,6 +11,7 @@ import 'package:resonia/trainer/domain/learning_package.dart';
 import 'package:resonia/trainer/koro/dictation.dart';
 import 'package:resonia/trainer/learn/dictation_pages.dart';
 import 'package:resonia/trainer/learn/package_flow.dart';
+import 'package:resonia/trainer/ui/answer_tiles.dart';
 import 'package:resonia/trainer/ui/jelly_stage.dart';
 import 'package:resonia/trainer/domain/trainers.dart';
 import 'package:resonia/trainer/quiz/quiz.dart';
@@ -457,17 +458,28 @@ void main() {
               final wrong = q.options.firstWhere((o) => o != q.answer);
               option = find.text(itemLabel(TrainerKind.interval, wrong));
             }
-            if (option.evaluate().isEmpty) {
-              // The lesson path opens the options after the first listen.
-              await tester.tap(find.byType(ListenDisc).first);
-              await wait(10);
-            }
             await tester.ensureVisible(option.first);
             await tester.pump(const Duration(milliseconds: 300));
-            final disc = tester.getRect(find.byType(ListenDisc).first);
+            List<Rect> places() => [
+              tester.getRect(find.byType(JellyStage)),
+              tester.getRect(find.byType(AnswerTiles)),
+            ];
+            final page = find.descendant(
+              of: find.byType(StagePage),
+              matching: find.byType(Scrollable),
+            );
+            double offset() =>
+                tester.state<ScrollableState>(page.first).position.pixels;
+            final before = places(), from = offset();
             await tester.tap(option.first);
-            await wait(6);
-            expect(tester.getRect(find.byType(ListenDisc).first), disc);
+            await wait(8);
+            // With large text the page goes to the result instead.
+            if (scale < 2) {
+              expect([
+                for (final r in places()) r.translate(0, offset() - from),
+              ], before);
+            }
+            if (scale == 1 && size.height >= 844) expect(offset(), from);
           }
           final next = tester.getRect(find.text('Sonraki soru'));
           expect(next.top, greaterThanOrEqualTo(0));

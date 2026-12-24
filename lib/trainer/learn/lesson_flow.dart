@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../app/theme/resonia_theme.dart';
+import '../../app/ui/stage_tone.dart' show StageTheme;
 import '../../application/single_tone_session.dart';
 import '../../domain/audio/pitch_deviation.dart';
 import '../../domain/models/measurement_provenance.dart';
@@ -14,9 +15,13 @@ import '../domain/placement.dart';
 import '../domain/trainers.dart';
 import '../quiz/quiz.dart';
 import '../quiz/quiz_view.dart';
+import '../quiz/sound_scene.dart';
 import '../sing/trainer_pitch_sing_mobile.dart';
 import '../sing/trainer_pitch_sing_session.dart';
+import '../ui/exercise_header.dart';
+import '../ui/exercise_page.dart';
 import '../ui/interval_keyboard.dart';
+import '../ui/jelly_stage.dart';
 import '../ui/kit.dart';
 import '../ui/mascot_catalog.dart';
 import 'pitch_sing_card.dart';
@@ -85,9 +90,26 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
   int _singGeneration = 0;
   bool _singUnavailable = false;
 
+  /// What the stage of an explanation page plays, and the item it showed
+  /// last (the pages with several sounds keep it on stage).
+  StageSound? _sound;
+  String? _shown;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sound ??= StageSound(TrainerScope.read(context).audio)
+      ..addListener(_soundChanged);
+  }
+
+  void _soundChanged() {
+    if (mounted) setState(() {});
+  }
+
   LessonNode get node => widget.node;
   TrainerKind get kind => node.trainer;
-  Color get color => trainerColor(kind);
+  static const _tone = StageTone.distance;
+  Color get color => _tone.of(dark: TC.isDark).ink;
   TrainerPath get path => trainerPaths[kind]!;
   bool get _intro => node.kind == NodeKind.intro;
 
@@ -119,6 +141,7 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
     unawaited(TrainerScope.of(context).audio.stop());
     setState(() {
       _page = 0;
+      _shown = null;
       _step = step;
     });
   }
@@ -139,6 +162,7 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _sound?.dispose();
     final session = _singSession;
     session?.removeListener(_singChanged);
     if (session != null) unawaited(_closeAndDispose(session));
@@ -235,15 +259,19 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
     };
   }
 
-  void _play(String item) {
+  /// Plays [item]'s demo on this page's stage, or on the round's own one
+  /// ([on], under its [tag]) when it is an example above a question.
+  void _play(String item, {StageSound? on, Object? tag}) {
     final scope = TrainerScope.of(context);
+    if (on == null) setState(() => _shown = item);
     final observe =
         scope.store.canOfferReviewPilotObservation &&
         node.newItems.contains(item);
     // Consent obtained while a demo is already playing must not backdate it.
     final requestedAt = observe ? scope.store.now : null;
-    scope.audio.play(
+    (on ?? _sound!).play(
       _demo(item),
+      tag ?? item,
       onPresented: requestedAt != null
           ? () {
               if (mounted && ModalRoute.of(context)?.isCurrent == true) {
@@ -350,13 +378,14 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
 
   Widget _quiz() => QuizView(
     key: const ValueKey('practice'),
-    // DESIGN-27: the crumb says where the learner is, skill and lesson.
-    title: node.isGate ? node.title : '${kind.shortTitle} · ${node.title}',
-    color: color,
+    // DESIGN-27: the header says where the learner is, skill and lesson.
+    category: kind.shortTitle,
+    title: node.title,
     questions: _practiceQuestions,
     showCounter: true,
     forceHints: !node.isGate,
-    lead: node.isGate ? null : _lead,
+    lead: node.isGate ? null : _lead(),
+    examples: node.isGate ? null : _examples,
     onExit: () => Navigator.of(context).pop(false),
     onFinished: (summary) {
       _summary = summary;
@@ -378,75 +407,41 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
     onRetryGate: node.isGate ? () => _openReplacing(node) : null,
   );
 
-  /// Above the question, centred: the lesson's sounds to tap and hear,
-  /// then the optional explanation and sing-back pages. A "which one"
-  /// question leaves the sound chips out: its own reference pill plays
-  /// the sought sound (DESIGN-20).
-  Widget _lead(QuizQuestion q) {
+  /// The lesson's own sounds, to hear before naming one. Find and yes/no
+  /// questions carry their own reference (DESIGN-21).
+  List<QuizExample> _examples(QuizQuestion q) {
+    if (q.type != QuestionType.identify) return const [];
     final focus = node.newItems.isEmpty ? node.items : node.newItems;
-    // Find and yes/no questions offer their own reference in the body, so
-    // the lead stays Anlat/Söyle there (DESIGN-21).
-    final sounds = q.type == QuestionType.identify ? focus : const <String>[];
-    return Padding(
-      key: const Key('lesson_lead'),
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (sounds.isNotEmpty) ...[
-            if (sounds.length == 1)
-              LeadChip(
-                key: Key('lead_play_${sounds.single}'),
-                icon: Ic.volume2,
-                label: _label(sounds.single, long: false),
-                color: color,
-                onTap: () => _play(sounds.single),
-              )
-            else
-              LeadSounds(
-                items: [
-                  for (final item in sounds)
-                    (
-                      key: Key('lead_play_$item'),
-                      label: _label(item, long: false),
-                      onTap: () => _play(item),
-                    ),
-                ],
-                color: color,
-              ),
-            const SizedBox(height: 2),
-          ],
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              LeadChip(
-                key: const Key('lead_learn'),
-                icon: Ic.bookOpen,
-                label: tr('Anlat', 'Explain'),
-                color: color,
-                quiet: true,
-                onTap: () => _openAside(_Step.listen),
-              ),
-              Container(
-                width: 1,
-                height: 18,
-                margin: const EdgeInsets.symmetric(horizontal: 6),
-                color: TC.line,
-              ),
-              LeadChip(
-                key: const Key('lead_sing'),
-                icon: Ic.mic,
-                label: tr('Söyle', 'Sing'),
-                color: color,
-                quiet: true,
-                onTap: () => _openAside(_Step.sing),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
+    return [
+      for (final item in focus)
+        (
+          key: Key('lead_play_$item'),
+          label: _label(item, long: false),
+          play: (sound, tag) => _play(item, on: sound, tag: tag),
+        ),
+    ];
   }
+
+  /// In the header under the progress: the optional explanation and
+  /// sing-back pages.
+  Widget _lead() => Wrap(
+    key: const Key('lesson_lead'),
+    spacing: 8,
+    children: [
+      LeadChip(
+        key: const Key('lead_learn'),
+        icon: Ic.bookOpen,
+        label: tr('Anlat', 'Explain'),
+        onTap: () => _openAside(_Step.listen),
+      ),
+      LeadChip(
+        key: const Key('lead_sing'),
+        icon: Ic.mic,
+        label: tr('Söyle', 'Sing'),
+        onTap: () => _openAside(_Step.sing),
+      ),
+    ],
+  );
 
   Widget _frame() {
     final (body, button) = switch (_step) {
@@ -465,54 +460,101 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
       ),
       _ => (_singPage(), tr('Sorulara dön', 'Back to the questions')),
     };
-    return Scaffold(
-      backgroundColor: TC.canvas,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 16, 0),
-              child: Row(
-                children: [
-                  BackSquare(
-                    icon: _aside ? Ic.arrowLeft : Ic.x,
-                    onTap: _aside
-                        ? _closeAside
-                        : () => Navigator.of(context).pop(false),
-                  ),
-                  Expanded(
-                    child: Text(
-                      trCaps(kind.title),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TT.crumb,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: ResoniaMotion.quick,
-                child: KeyedSubtree(
-                  key: ValueKey('$_step-$_page'),
-                  child: body,
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
-              child: BigButton(
-                key: const Key('lesson_next'),
-                label: button,
-                onPressed: _forward,
-              ),
-            ),
-          ],
-        ),
+    final paged = _step == _Step.listen && _pageCount > 1;
+    // The gate's own page already leads with its name.
+    final overview = _step == _Step.overview;
+    return ExercisePage(
+      tone: _tone,
+      header: ExerciseHeader(
+        category: overview ? null : kind.title,
+        title: overview ? kind.title : node.title,
+        progress: paged ? (_page + 1) / _pageCount : null,
+        counter: paged ? '${_page + 1}/$_pageCount' : null,
+        onBack: _aside ? _closeAside : () => Navigator.of(context).pop(false),
       ),
+      body: AnimatedSwitcher(
+        duration: ResoniaMotion.quick,
+        child: KeyedSubtree(key: ValueKey('$_step-$_page'), child: body),
+      ),
+      pinned: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, 12),
+          child: BigButton(
+            key: const Key('lesson_next'),
+            label: button,
+            onPressed: _forward,
+          ),
+        ),
+      ],
     );
   }
+
+  /// The stage of an explanation page. Nothing is asked here, so [item]
+  /// hangs at its pitch from the start and lights up as it sounds; null
+  /// waits closed.
+  Widget _demoStage({
+    required String title,
+    required String text,
+    required String? item,
+    required Widget band,
+    Iterable<String> ladder = const [],
+  }) {
+    final sounds = item != null && _sound?.tag == item;
+    return JellyStage(
+      title: title,
+      text: text,
+      fill: false,
+      minScene: compactStage(context) ? 130 : 190,
+      scene: SoundScene(
+        kind: kind,
+        spec: sounds ? _sound!.spec! : _demo(item ?? node.items.first),
+        shown: item,
+        sound: sounds ? _sound!.started : null,
+        ladder: ladder,
+        nameOf: (id) => _label(id, long: false),
+      ),
+      band: band,
+    );
+  }
+
+  /// On the band of a page with several sounds: which one hangs there.
+  Widget _shownName() => Padding(
+    padding: const EdgeInsets.only(top: 10),
+    child: Text(
+      _shown == null
+          ? tr('Dinlemek için birine dokun.', 'Tap one to hear it.')
+          : _label(_shown!),
+      textAlign: TextAlign.center,
+      style: TT.title.copyWith(color: Colors.white),
+    ),
+  );
+
+  /// One sound to play on the stage above.
+  Widget _soundCard(String item, {bool feel = false}) => Padding(
+    padding: const EdgeInsets.only(top: 10),
+    child: AppCard(
+      onTap: () => _play(item),
+      child: Row(
+        children: [
+          Icon(
+            _sound?.tag == item ? Ic.audioLines : Ic.circlePlay,
+            color: color,
+            size: 28,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(_label(item), style: TT.title),
+                if (feel) Text(itemFeel(kind, item), style: TT.small),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 
   Widget _overview() {
     final stage = path.stageOf(node.id);
@@ -572,22 +614,22 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
     );
   }
 
-  /// DESIGN-20 intro page: page dots, a hero card with the mascot reading
+  /// DESIGN-20 intro page: a hero card with the mascot reading
   /// beside the title, then each point as a card with a tinted icon (the
   /// first pitch page numbers its three steps), then one tip.
   Widget _introPage(IntroSlide s) {
     final steps = s.notes != null;
     const stepIcons = [Ic.headphones, Ic.mic, Ic.target];
     const pointIcons = [Ic.lightbulb, Ic.ear, Ic.sparkles, Ic.route];
-    // DESIGN-40: an open page, not a stack of cards. Dots say where the
-    // learner is, the helper and a large title lead, the points follow as
+    // DESIGN-40: an open page, not a stack of cards. The header says
+    // which page this is, the helper and a large title lead, the points follow as
     // one grouped list (numbered only when they are steps in order).
-    final bird = mascotEnabled(context);
+    // With large text the title needs the whole width.
+    final bird = mascotEnabled(context) && !largeText(context);
     return ListView(
       padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
       children: [
-        PageDots(count: _pageCount, index: _page),
-        const SizedBox(height: 22),
+        const SizedBox(height: 10),
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
@@ -731,21 +773,56 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
     ],
   };
 
+  /// Two buttons side by side, one under the other with large text.
+  Widget _pair(Widget first, Widget? second) => second == null
+      ? first
+      : largeText(context)
+      ? Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [first, const SizedBox(height: 8), second],
+        )
+      : Row(
+          children: [
+            Expanded(child: first),
+            const SizedBox(width: 8),
+            Expanded(child: second),
+          ],
+        );
+
   Widget _meetPage(String item) {
     final store = TrainerScope.of(context).store;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 16),
       children: [
-        LessonHero(
-          eyebrow: tr(
-            'DİNLE · ${_page + 1} / $_pageCount',
-            'LISTEN · ${_page + 1} / $_pageCount',
-          ),
+        _demoStage(
           title: _label(item),
-          body: itemFeel(kind, item),
-          mascot: MascotState.listening,
+          text: itemFeel(kind, item),
+          item: item,
+          ladder: node.items,
+          band: Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: _pair(
+              BandPill(
+                key: const Key('lesson_play'),
+                label: tr('Çal', 'Play'),
+                playing: _sound?.tag == item,
+                onTap: () => _play(item),
+              ),
+              kind == TrainerKind.pitch
+                  ? null
+                  : BandPill(
+                      key: const Key('lesson_play_elsewhere'),
+                      label: tr('Başka yerden', 'From elsewhere'),
+                      icon: Ic.shuffle,
+                      onTap: () {
+                        setState(() => _root = _random.nextInt(12) - 5);
+                        _play(item);
+                      },
+                    ),
+            ),
+          ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 12),
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -781,47 +858,6 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
             ],
           ),
         ),
-        const SizedBox(height: 18),
-        Row(
-          children: [
-            Expanded(
-              child: FilledButton.icon(
-                key: const Key('lesson_play'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: color,
-                  minimumSize: const Size.fromHeight(50),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                onPressed: () => _play(item),
-                icon: const Icon(Ic.play),
-                label: Text(tr('Çal', 'Play')),
-              ),
-            ),
-            if (kind != TrainerKind.pitch) ...[
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: color,
-                    minimumSize: const Size.fromHeight(50),
-                    side: BorderSide(color: color),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  onPressed: () {
-                    setState(() => _root = _random.nextInt(12) - 5);
-                    _play(item);
-                  },
-                  icon: const Icon(Ic.shuffle),
-                  label: Text(tr('Başka yerden', 'From elsewhere')),
-                ),
-              ),
-            ],
-          ],
-        ),
         if (store.part != null) ...[
           const SizedBox(height: 10),
           Text(
@@ -838,40 +874,19 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
   }
 
   Widget _comparePage() => ListView(
-    padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+    padding: const EdgeInsets.fromLTRB(16, 2, 16, 16),
     children: [
-      LessonHero(
-        eyebrow: tr('DİNLE · YAN YANA', 'LISTEN · SIDE BY SIDE'),
-        title: node.title.replaceFirst(RegExp(r'^\d+\. '), ''),
-        body: tr(
+      _demoStage(
+        title: tr('Yan yana dinle', 'Listen side by side'),
+        text: tr(
           'Her birini çal; aradaki farkı tek cümleyle kendine söyle.',
           'Play each one; tell yourself the difference in one sentence.',
         ),
-        mascot: MascotState.listening,
+        item: _shown,
+        ladder: node.items,
+        band: _shownName(),
       ),
-      const SizedBox(height: 18),
-      for (final item in node.items)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: AppCard(
-            onTap: () => _play(item),
-            child: Row(
-              children: [
-                Icon(Ic.circlePlay, color: color, size: 30),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(_label(item), style: TT.title),
-                      Text(itemFeel(kind, item), style: TT.small),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+      for (final item in node.items) _soundCard(item, feel: true),
     ],
   );
 
@@ -944,52 +959,37 @@ class _LessonFlowState extends State<LessonFlow> with WidgetsBindingObserver {
     final diagnosticAvailable =
         kind == TrainerKind.pitch && TrainerScope.of(context).liveAudio;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 16),
       children: [
-        Text(tr('SÖYLE', 'SING'), style: TT.caps.copyWith(color: color)),
-        const SizedBox(height: 4),
-        Text(
-          tr(
+        _demoStage(
+          title: tr(
             'Duy, sonra kendi sesinle tekrar et',
             'Hear it, then sing it back',
           ),
-          style: TT.serifTitle,
-        ),
-        const SizedBox(height: 6),
-        Text(switch (kind) {
-          TrainerKind.interval => tr(
-            'İki notayı sırayla, la-la diye söyle.',
-            'Sing the two notes in turn, on la-la.',
-          ),
-          TrainerKind.chord || TrainerKind.progression => tr(
-            'Akorun en pes sesini mırıldan.',
-            'Hum the lowest note of the chord.',
-          ),
-          TrainerKind.scale => tr(
-            'Diziyi notaların adlarıyla yukarı çık.',
-            'Sing up the scale with the note names.',
-          ),
-          TrainerKind.pitch => tr(
-            'Notayı adıyla birlikte uzatarak söyle.',
-            'Hold the note while singing its name.',
-          ),
-        }, style: TT.body),
-        const SizedBox(height: 18),
-        for (final item in focus)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: AppCard(
-              onTap: () => _play(item),
-              child: Row(
-                children: [
-                  Icon(Ic.volume2, color: color),
-                  const SizedBox(width: 12),
-                  Expanded(child: Text(_label(item), style: TT.title)),
-                  Text(tr('Çal', 'Play'), style: TT.small),
-                ],
-              ),
+          text: switch (kind) {
+            TrainerKind.interval => tr(
+              'İki notayı sırayla, la-la diye söyle.',
+              'Sing the two notes in turn, on la-la.',
             ),
-          ),
+            TrainerKind.chord || TrainerKind.progression => tr(
+              'Akorun en pes sesini mırıldan.',
+              'Hum the lowest note of the chord.',
+            ),
+            TrainerKind.scale => tr(
+              'Diziyi notaların adlarıyla yukarı çık.',
+              'Sing up the scale with the note names.',
+            ),
+            TrainerKind.pitch => tr(
+              'Notayı adıyla birlikte uzatarak söyle.',
+              'Hold the note while singing its name.',
+            ),
+          },
+          item: _shown,
+          ladder: focus,
+          band: _shownName(),
+        ),
+        for (final item in focus) _soundCard(item),
+        const SizedBox(height: 10),
         const SizedBox(height: 8),
         if (diagnosticAvailable) ...[
           if (focus.length > 1)
@@ -1407,189 +1407,67 @@ class LessonHero extends StatelessWidget {
   }
 }
 
-/// The lesson's sounds above the question as one tinted strip of equal
-/// segments (speaker over name, up to two lines), so two to four sounds
-/// always sit in a single even row instead of wrapping unevenly.
-class LeadSounds extends StatelessWidget {
-  const LeadSounds({super.key, required this.items, required this.color});
-  final List<({Key key, String label, VoidCallback onTap})> items;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(20);
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: soft(color),
-        borderRadius: radius,
-        border: Border.all(color: color.withValues(alpha: 0.35), width: 1.5),
-      ),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var i = 0; i < items.length; i++) ...[
-              if (i > 0)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: VerticalDivider(
-                    width: 4,
-                    thickness: 1,
-                    color: color.withValues(alpha: 0.25),
-                  ),
-                ),
-              Expanded(
-                child: _SoundSegment(
-                  key: items[i].key,
-                  stacked: items.length > 2,
-                  label: items[i].label,
-                  color: color,
-                  onTap: items[i].onTap,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SoundSegment extends StatelessWidget {
-  const _SoundSegment({
-    super.key,
-    required this.label,
-    required this.color,
-    required this.onTap,
-    this.stacked = false,
-  });
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-
-  /// Speaker over the name: three or four segments are too narrow to
-  /// share a line with the icon.
-  final bool stacked;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: label,
-    excludeSemantics: true,
-    // A screen reader activates the node itself: excludeSemantics drops
-    // the inner tap (dogfood 2026-12-07).
-    onTap: onTap,
-    child: Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () {
-          tapHaptic(context);
-          onTap();
-        },
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-            child: Flex(
-              direction: stacked ? Axis.vertical : Axis.horizontal,
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Ic.volume2, size: 16, color: color),
-                SizedBox(width: stacked ? 0 : 6, height: stacked ? 2 : 0),
-                Flexible(
-                  child: Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TT.title.copyWith(
-                      fontSize: stacked ? 13 : 14,
-                      height: 1.15,
-                      color: TC.ink,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-/// A pill above the question: tap to hear a sound, or open a side page.
+/// A way out of the round, in the header: the explanation or the sing-back
+/// page.
 class LeadChip extends StatelessWidget {
   const LeadChip({
     super.key,
     required this.icon,
     required this.label,
-    required this.color,
     required this.onTap,
-    this.quiet = false,
   });
   final IconData icon;
   final String label;
-  final Color color;
   final VoidCallback onTap;
 
-  /// Outlined instead of tinted: a way out of the round, not a sound.
-  final bool quiet;
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: label,
-    excludeSemantics: true,
-    // A screen reader activates the node itself: excludeSemantics drops
-    // the inner tap (dogfood 2026-12-07).
-    onTap: onTap,
-    child: InkWell(
-      onTap: () {
-        tapHaptic(context);
-        onTap();
-      },
-      customBorder: const StadiumBorder(),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: quiet ? 40 : 48),
-        child: Center(
-          widthFactor: 1,
-          child: Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: quiet ? 12 : 18,
-              vertical: quiet ? 6 : 9,
-            ),
-            // Quiet: a borderless link, secondary to the sounds.
-            decoration: quiet
-                ? null
-                : BoxDecoration(
-                    color: soft(color),
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(
-                      color: color.withValues(alpha: 0.5),
-                      width: 1.5,
+  Widget build(BuildContext context) {
+    final stage = StageTheme.maybeOf(context);
+    final ink = stage?.ink ?? TC.primaryDeep;
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      // A screen reader activates the node itself: excludeSemantics drops
+      // the inner tap (dogfood 2026-12-07).
+      onTap: onTap,
+      child: InkWell(
+        onTap: () {
+          tapHaptic(context);
+          onTap();
+        },
+        customBorder: const StadiumBorder(),
+        // The pill looks like the header's chips; the touch area is taller.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: stage?.soft ?? TC.primarySoft,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 16, color: ink),
+                  const SizedBox(width: 6),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      color: ink,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 18, color: quiet ? TC.body : color),
-                const SizedBox(width: 8),
-                Text(
-                  label,
-                  style: TT.title.copyWith(
-                    fontSize: 15,
-                    color: quiet ? TC.body : TC.ink,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

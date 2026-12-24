@@ -7,8 +7,8 @@ import 'package:resonia/domain/lang.dart';
 import 'package:resonia/trainer/domain/trainers.dart';
 import 'package:resonia/trainer/quiz/quiz.dart';
 import 'package:resonia/trainer/quiz/quiz_view.dart';
+import 'package:resonia/trainer/ui/note_scene.dart';
 import 'package:resonia/trainer/app/scope.dart';
-import 'package:resonia/trainer/ui/kit.dart' show BigButton;
 
 import 'trainer_app_test.dart' show app, memoryStore, settle;
 
@@ -73,9 +73,10 @@ void main() {
     );
     await tester.tap(find.bySemanticsLabel('Dinle'));
     await settle(tester, 700);
+    // The one main button keeps its place while the answers come in.
     expect(
-      tester.getCenter(find.byKey(const Key('quiz_find_reference'))).dy,
-      lessThan(before.dy),
+      tester.getCenter(find.byKey(const Key('quiz_find_reference'))),
+      before,
     );
     expect(find.bySemanticsLabel('Ses A'), findsOneWidget);
     expect(find.byKey(const Key('quiz_find_submit')), findsNothing);
@@ -92,9 +93,11 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('quiz_find_submit')));
     await tester.tap(find.byKey(const Key('quiz_find_submit')));
     await settle(tester, 1500);
-    expect(find.text('2 / 2'), findsOneWidget);
+    expect(find.text('2/2'), findsOneWidget);
     expect(find.bySemanticsLabel('Dinle'), findsOneWidget);
-    expect(find.bySemanticsLabel('Ses A'), findsNothing);
+    // Neither to a finger nor to a screen reader.
+    expect(find.semantics.byLabel('Ses A'), findsNothing);
+    expect(find.byKey(const Key('quiz_sound_0')).hitTestable(), findsNothing);
     expect(find.byKey(const Key('quiz_find_submit')), findsNothing);
   });
 
@@ -148,10 +151,11 @@ void main() {
       await _open(tester, lesson: true);
       await tester.tap(find.bySemanticsLabel('Ses B'));
       await tester.pump();
-      expect(
-        tester.widget<ListenDisc>(find.byType(ListenDisc)).playing.value,
-        isFalse,
-      );
+      // B's own lantern lights, not the closed one of the reference.
+      final scene = tester.widget<NoteScene>(find.byType(NoteScene));
+      expect(scene.onsets, [null, 0, null]);
+      expect(scene.sound, isNotNull);
+      expect(scene.mood, NoteMood.waiting);
       final scope = TrainerScope.of(tester.element(find.byType(QuizView)));
       expect(scope.audio.playing.value, isTrue);
       expect(scope.store.totalQuestions, 0);
@@ -204,16 +208,12 @@ void main() {
       await tester.tap(find.byKey(const Key('quiz_find_submit')));
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byKey(const Key('quiz_review')), findsOneWidget);
-      // The review card and its "next" button scroll into view on their
-      // own instead of waiting below the fold.
+      // "Next" is always on screen, never below the fold.
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
       final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
-      final next = find.descendant(
-        of: find.byKey(const Key('quiz_review')),
-        matching: find.byType(BigButton),
-      );
+      final next = find.byKey(const Key('quiz_next'));
       expect(next, findsOneWidget);
       expect(tester.getRect(next).bottom, lessThanOrEqualTo(screen.height));
       expect(tester.takeException(), isNull);

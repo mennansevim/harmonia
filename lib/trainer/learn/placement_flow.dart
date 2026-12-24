@@ -89,8 +89,8 @@ class _PlacementFlowState extends State<PlacementFlow> {
       final stop = GateStop(config.length);
       return QuizView(
         key: ValueKey('placement_${gate.id}_$_round'),
-        title: tr('Seviye testi · ${gate.title}', 'Placement · ${gate.title}'),
-        color: trainerColor(widget.trainer),
+        category: tr('Seviye testi', 'Placement'),
+        title: gate.title,
         questions: _questionsFor('${gate.id}_$_round', config),
         showCounter: true,
         stopWhen: (records) {

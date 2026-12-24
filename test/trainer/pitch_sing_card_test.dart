@@ -104,7 +104,7 @@ class _Rig {
   }) async {
     await store.load();
     await tester.pumpWidget(app(reduced: reduced));
-    if (find.byKey(const Key('lead_sing')).evaluate().isEmpty) {
+    if (find.byKey(const Key('lead_sing')).hitTestable().evaluate().isEmpty) {
       await tester.tap(find.bySemanticsLabel('Dinle'));
       await tester.pumpAndSettle();
     }

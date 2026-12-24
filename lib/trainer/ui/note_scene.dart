@@ -30,6 +30,7 @@ class NoteScene extends StatefulWidget {
     required this.count,
     this.heights,
     this.onsets = const [],
+    this.together,
     this.sound,
     this.mood = NoteMood.waiting,
     this.names = const [],
@@ -46,7 +47,11 @@ class NoteScene extends StatefulWidget {
   final List<double>? heights;
 
   /// Seconds into the sound at which each object sounds; null = never.
+  /// Objects with the same moment sound as one chord.
   final List<double?> onsets;
+
+  /// Seconds at which all of them sound once more, after their own turns.
+  final double? together;
 
   /// Changes with every sound that starts; null while nothing plays.
   final int? sound;
@@ -163,7 +168,10 @@ class NoteSceneState extends State<NoteScene>
 
   /// Nothing moves any more; a sound still playing has lit its last object.
   bool get atRest {
-    final last = widget.onsets.fold(0.0, (m, o) => math.max(m, o ?? 0));
+    final last = widget.onsets.fold(
+      widget.together ?? 0.0,
+      (m, o) => math.max(m, o ?? 0),
+    );
     final sound = _soundAt;
     return _now > _changedAt + _calm &&
         (sound == null || _now > sound + last + 1.5) &&
@@ -173,21 +181,27 @@ class NoteSceneState extends State<NoteScene>
         ].every((still) => still);
   }
 
-  /// The object sounding now and for how long; the last one stays lit until
-  /// the sound ends.
-  (int, double) get lit {
+  /// The objects sounding now and for how long; the last ones stay lit
+  /// until the sound ends.
+  (Set<int>, double) get lit {
     final sound = _soundAt;
-    if (sound == null) return (-1, 0);
-    var at = -1, since = 0.0, latest = double.negativeInfinity;
-    for (final (i, o) in widget.onsets.indexed) {
-      if (o == null || o < latest) continue;
-      final t = _now - sound - o - _lead;
-      if (t < 0) continue;
-      latest = o;
-      at = i;
-      since = t;
+    if (sound == null) return (const {}, 0);
+    double since(double onset) => _now - sound - onset - _lead;
+    if (widget.together case final all? when since(all) >= 0) {
+      return ({for (var i = 0; i < _lifts.length; i++) i}, since(all));
     }
-    return (at, since);
+    double? latest;
+    for (final o in widget.onsets) {
+      if (o != null && since(o) >= 0 && o >= (latest ?? o)) latest = o;
+    }
+    if (latest == null) return (const {}, 0);
+    return (
+      {
+        for (final (i, o) in widget.onsets.indexed)
+          if (o == latest) i,
+      },
+      since(latest),
+    );
   }
 
   /// How high each object is now, in the units of [NoteScene.heights].
@@ -277,7 +291,7 @@ class _NotePainter extends CustomPainter {
     }
     final centres = <Offset>[];
     for (var i = 0; i < n; i++) {
-      final sounding = i == lit;
+      final sounding = lit.contains(i);
       final up = (1 - 2 * ((s._lifts[i].at + 1) / 2)) * reach;
       final pale = w.focus != null && i != w.focus && !sounding;
       final color = pale

@@ -254,11 +254,14 @@ decision 2026-12-24).
   lessons, a muted plum.
 - **Direction** (petrol): which way it goes; pitch pairs, tune shapes, half or
   whole step. Notes are balloons.
-- **Distance** (violet): how far; intervals, degrees, scales, the mixed round.
-  Notes are hanging lanterns.
+- **Distance** (violet): how far; intervals, degrees, scales, the mixed round,
+  and every question and lesson page of the five ear skills. Notes are hanging
+  lanterns.
 - Clay for dictation exists only in the design study until its screens move.
 - Before the answer every object has the same size and height, and their
   number never depends on the item. The answer lifts them to their pitch.
+- Room for the result is held in advance so nothing moves; with text above
+  1.3× it is not, because the page scrolls and the question must stay visible.
 - No family uses green, amber or red: mint, honey and red carry the verdict.
 - To change a colour, edit `lib/app/ui/stage_tone.dart` only.
 

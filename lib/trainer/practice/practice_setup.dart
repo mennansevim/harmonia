@@ -116,6 +116,7 @@ class _PracticeSetupScreenState extends State<PracticeSetupScreen> {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (routeContext) => QuizView(
+          category: tr('Serbest çalışma', 'Free practice'),
           title: kind.title,
           questions: questions,
           timeLimitSeconds: _limit,

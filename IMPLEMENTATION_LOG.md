@@ -1,5 +1,34 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-24 — TEMA-01 T3: soru ekranı ve ders anlatımı sahnede (telefon kontrolü açık)
+
+- `quiz_view.dart` ortak iskelete geçti (1787 satırdan 1404'e). Yeni `lib/trainer/quiz/sound_scene.dart`
+  sesin gerçek başlama anını izler ve fenerleri `SoundSpec` zamanlarıyla yakar; süre ölçmez, puan vermez.
+- **Cevap sızmaz:** aralık iki, öbür beceriler tek kapalı fener bekler; nota, ses ve akor sayısı
+  cevaptan önce görünmez. "Hangisi" sorusunda A, B, C aynı yükseklikte durur.
+- Cevaptan sonra fenerler gerçek perdesine çıkar, başlık doğrusunu söyler, açıklama altına gelir.
+  "Farkı dinle" sahnenin zemininde; çalınan taraf sahnede çizilir.
+- Süre halkası yerine zeminde süre çubuğu. "+1" ilerleme çubuğunun ucuna gider.
+- Ders: tanışma, yan yana dinleme ve söyleme sayfaları sahnede; Anlat ve Söyle başlıkta etiket;
+  örnek sesler zeminde. Çok sesli derslerde (12'ye kadar) örnekler eşit sütunlu satırlara bölünür.
+- Şıklar ortak `lib/trainer/ui/answer_tiles.dart` parçasında; dinle-seç ekranı da onu kullanıyor.
+- Büyük yazıda (1,3 katın üstü) sonuç için boş yer tutulmaz: tutulunca soru ekrandan çıkıyordu.
+- Yol üstünde düzelenler: evet/hayır karşılaştırmasında etiketler ters duruyordu, artık "Sorulan" ve
+  "Duyduğun"; koyu temada açık siyah piyano tuşları beyaza yakındı ve nota adları soluktu.
+- Soru üretimi, sesler, puan, geçme ölçütü, süre ve kayıt biçimi değişmedi. Anahtarlar korundu;
+  yenileri `quiz_play`, `quiz_next`, `quiz_option_*`, `quiz_yes`, `quiz_no`, `quiz_clock`.
+- Yeni `quiz_stage_test.dart` (18 test): sayfa farklı doğru cevaplarda pikseli pikseline aynı;
+  fener notanın anında yanıyor; yanlış cevapta sahne, şıklar ve düğme oynamıyor; durunca kare yok;
+  çıkış sorusunda süre duruyor; en kalabalık dersler 320 px ve 2× yazıda sığıyor.
+- Kontrol: biçim ve analiz temiz. 363 test dosyası altı grupta koştu: 3498 geçti, 16 atlandı, 2 düştü.
+  Düşen ikisi (`range_ladder_test`, `range_result_share_test`) `pumpAndSettle` zaman aşımı verdi; dosyaları
+  tek başına üç kez koşunca üçünde de 27/27 geçti. Bütün takım tek koşuda hatasız görülmedi.
+- Ekran turu: 390 açık Türkçe ve 390 koyu İngilizce 118'er kare, taşma yok; 320 px, 2× yazıda T6'ya
+  bırakılan dört eski taşma dışında taşma yok. Koro turu 47 kare, taşma yok.
+- Görülen, dokunulmayan: aralık dersindeki "Birlikte çalınan" adımı `IntervalDirection.mixed` kullanıyor;
+  iki sesi aynı anda değil sırayla çalıyor. Metin ile ses uyuşmuyor, içerik kararı ister.
+- Yapılmadı: gerçek telefon, Android, kulakla ses-hareket uyumu, eğitimci kontrolü.
+
 ## 2026-12-24 — TEMA-01 T2: dinle-seç turları ve ritim diktesi sahnede (telefon kontrolü açık)
 
 - Karar: "renkler güzel, ikinci adıma başla". Petrol ve menekşe `StageTone`'a eklendi.

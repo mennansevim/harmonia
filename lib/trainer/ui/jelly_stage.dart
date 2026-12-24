@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/resonia_theme.dart';
 import '../../app/ui/stage_tone.dart';
+import 'answer_tiles.dart' show wordWidth;
 import 'kit.dart';
 
 /// The stage the exercises share: what to do in white, the scene under it.
@@ -276,4 +277,110 @@ class ListenAgainButton extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// A small listen button on the stage's dark band. A pale pill, not a white
+/// card: it must not read as an answer.
+class BandPill extends StatelessWidget {
+  const BandPill({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.playing = false,
+    this.bare = false,
+    this.icon,
+    this.child,
+  });
+
+  /// Read by a screen reader, and shown when there is no [child].
+  final String label;
+  final bool playing;
+
+  /// Many in a row: only the words, outlined while playing.
+  final bool bare;
+  final VoidCallback? onTap;
+
+  /// Null: the play mark.
+  final IconData? icon;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    // Dimmed by its fill, not its words: they still have to be read.
+    const ink = Colors.white;
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: label,
+      excludeSemantics: true,
+      // A screen reader activates the node itself: excludeSemantics drops
+      // the inner tap (dogfood 2026-12-07).
+      onTap: onTap,
+      child: Material(
+        color: Colors.white.withValues(
+          alpha: onTap == null && !playing ? 0.06 : 0.16,
+        ),
+        shape: StadiumBorder(
+          side: bare && playing
+              ? const BorderSide(color: ink, width: 2)
+              : BorderSide.none,
+        ),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (!bare) ...[
+                    Icon(
+                      playing ? Ic.audioLines : icon ?? Ic.play,
+                      size: MediaQuery.textScalerOf(context).scale(14),
+                      color: ink,
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  Flexible(
+                    child:
+                        child ??
+                        Text(
+                          label,
+                          textAlign: TextAlign.center,
+                          style: TT.small.copyWith(
+                            color: ink,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A short phone keeps more of its height for the scene and the answers.
+bool compactStage(BuildContext context) =>
+    MediaQuery.sizeOf(context).height < 720;
+
+/// Text large enough that a page has to scroll.
+bool largeText(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(16) > 21;
+
+/// The headline's size on a full-width stage that can show any of [titles]:
+/// smaller only where the longest word would break.
+double stageTitleSize(BuildContext context, Iterable<String> titles) {
+  final size = compactStage(context) ? 21.0 : 25.0;
+  final style = DefaultTextStyle.of(
+    context,
+  ).style.merge(TT.h2).copyWith(fontSize: size);
+  final widest = wordWidth(context, titles, style);
+  final room = MediaQuery.sizeOf(context).width - 2 * 16 - 2 * 18 - 1;
+  return widest <= room ? size : size * room / widest;
 }

@@ -183,6 +183,9 @@ Bu belgede **hedef** diye işaretli maddeler kodda henüz yoktur.
 > **DESIGN-20b (kullanıcı kararı 2026-11-19):** gövde yazısı `TT.body` 15 pt;
 > ekranlarda daha küçük gövde boyutu elle yazılmaz.
 >
+> **TEMA-01 T3 (2026-12-24):** soru ekranında disk kalktı; çalma düğmesi altta, ses
+> sahnede fenerle görünür. Aşağıdaki disk kuralı onu hâlâ kullanan ekranlar içindir.
+
 > **DESIGN-21 (2026-11-19):** dinleme düğmesi (`ListenDisc`) tek düzen:
 > koyu kart dairesi, `TC.orangeTrack` iz üzerinde dolan halka, ortada düz
 > renkli daire. Döndürülmüş kart/deste ya da şekil bozan ölçek kullanılmaz.

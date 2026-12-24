@@ -1,5 +1,6 @@
-// DESIGN-21: the yes/no question has a centred title, a sun disc whose
-// ring fills while the sound plays, and (in a lesson) a playable target.
+// DESIGN-21: the yes/no question has a centred title and (in a lesson) a
+// playable target; since TEMA-01 it stands on the shared stage. The disc
+// itself is still used elsewhere and keeps its own tests here.
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'package:resonia/domain/lang.dart';
 import 'package:resonia/trainer/domain/trainers.dart';
 import 'package:resonia/trainer/quiz/quiz.dart';
 import 'package:resonia/trainer/quiz/quiz_view.dart';
+import 'package:resonia/trainer/ui/note_scene.dart';
 
 import 'trainer_app_test.dart' show app, memoryStore, settle;
 
@@ -54,7 +56,7 @@ void main() {
   final lang = Lang.en;
   tearDown(() => Lang.en = lang);
 
-  testWidgets('the title is centred; an untimed echo disc has no ring', (
+  testWidgets('the title is centred and an untimed question has no clock', (
     tester,
   ) async {
     Lang.en = false;
@@ -62,16 +64,7 @@ void main() {
     final title = tester.widget<Text>(find.byKey(const Key('quiz_status')));
     expect(title.data, 'Duyduğun bu mu?');
     expect(title.textAlign, TextAlign.center);
-    // DESIGN-25 echo rings: only a timed question or a right answer
-    // draws the thin ring.
-    expect(find.byKey(const Key('listen_disc_echo')), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(ListenDisc),
-        matching: find.byType(CircularProgressIndicator),
-      ),
-      findsNothing,
-    );
+    expect(find.byKey(const Key('quiz_clock')), findsNothing);
   });
 
   testWidgets('an initially playing disc waits for inherited motion settings', (
@@ -132,15 +125,19 @@ void main() {
     expect(find.byKey(const Key('quiz_target_play')), findsNothing);
   });
 
-  testWidgets('a right answer closes the ring into a green tick', (
+  testWidgets('a right answer turns the lanterns green and is ticked', (
     tester,
   ) async {
     Lang.en = false;
     final qs = await _open(tester, lesson: false);
     await _answerRight(tester, qs.first);
     await tester.pump(const Duration(milliseconds: 800));
-    expect(tester.widget<ListenDisc>(find.byType(ListenDisc)).celebrate, true);
-    expect(find.bySemanticsLabel('Doğru'), findsOneWidget);
+    expect(
+      tester.widget<NoteScene>(find.byType(NoteScene)).mood,
+      NoteMood.right,
+    );
+    // Not by colour alone: the headline says so too.
+    expect(find.text('Tam isabet!'), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
   });
 

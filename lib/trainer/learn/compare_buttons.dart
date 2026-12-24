@@ -19,6 +19,8 @@ class CompareButtons extends StatelessWidget {
     this.chosenName,
     this.correctName,
     this.width,
+    this.named = false,
+    this.labels,
   });
 
   /// The side sounding now; null when neither does.
@@ -31,8 +33,15 @@ class CompareButtons extends StatelessWidget {
   /// A timeout has no answer to play: only [CompareSide.correct].
   final List<CompareSide> sides;
 
-  /// The answers in words, for screen readers.
+  /// The answers in words, for screen readers; shown too when [named].
   final String? chosenName, correctName;
+
+  /// Each button carries its name under the label, in one line that shrinks:
+  /// the height never tells how long a name is.
+  final bool named;
+
+  /// Other words than "Your answer" and "Correct".
+  final (String, String)? labels;
 
   /// The room the row gets, where the caller knows it: with large text the
   /// two then stand under each other instead of breaking a word.
@@ -53,9 +62,34 @@ class CompareButtons extends StatelessWidget {
   static TextStyle get _style =>
       TT.small.copyWith(fontWeight: FontWeight.w700, color: TC.ink);
 
+  static TextStyle get _caption => TT.small.copyWith(
+    fontSize: 12,
+    fontWeight: FontWeight.w600,
+    color: TC.body,
+  );
+  static TextStyle get _name => TT.title.copyWith(fontSize: 15, color: TC.ink);
+
   /// The row's height in [width] with the learner's text size, so a page
   /// can hold its room before the answer.
-  static double heightFor(BuildContext context, double width) {
+  static double heightFor(
+    BuildContext context,
+    double width, {
+    bool named = false,
+  }) {
+    if (named) {
+      final base = DefaultTextStyle.of(context).style;
+      final height = [_caption, _name].fold(0.0, (sum, style) {
+        final line = TextPainter(
+          text: TextSpan(text: 'A', style: base.merge(style)),
+          textScaler: MediaQuery.textScalerOf(context),
+          textDirection: Directionality.of(context),
+        )..layout();
+        final h = line.height;
+        line.dispose();
+        return sum + h;
+      });
+      return max(48, height + 2 * _pad);
+    }
     final stacked = _stacks(context, width);
     final room =
         (stacked ? width : (width - _gap) / 2) - 2 * _pad - _icon - _iconGap;
@@ -99,7 +133,7 @@ class CompareButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (width case final width? when _stacks(context, width)) {
+    if (width case final width? when !named && _stacks(context, width)) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -126,7 +160,11 @@ class CompareButtons extends StatelessWidget {
   );
 
   Widget _button(BuildContext context, CompareSide side) {
-    final label = _label(side, written);
+    final label = switch ((labels, side)) {
+      (null, _) => _label(side, written),
+      (final l?, CompareSide.chosen) => l.$1,
+      (final l?, CompareSide.correct) => l.$2,
+    };
     final name = side == CompareSide.chosen ? chosenName : correctName;
     void tap() {
       tapHaptic(context);
@@ -161,11 +199,27 @@ class CompareButtons extends StatelessWidget {
                   ),
                   const SizedBox(width: _iconGap),
                   Flexible(
-                    child: Text(
-                      label,
-                      textAlign: TextAlign.center,
-                      style: _style,
-                    ),
+                    child: named && name != null
+                        ? Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              for (final (text, style) in [
+                                (label, _caption),
+                                (name, _name),
+                              ])
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(text, maxLines: 1, style: style),
+                                ),
+                            ],
+                          )
+                        : Text(
+                            label,
+                            textAlign: TextAlign.center,
+                            style: _style,
+                          ),
                   ),
                 ],
               ),

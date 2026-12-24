@@ -11,6 +11,7 @@ import 'package:resonia/trainer/domain/trainers.dart';
 import 'package:resonia/trainer/learn/skill_screen.dart';
 import 'package:resonia/trainer/quiz/quiz.dart';
 import 'package:resonia/trainer/quiz/quiz_view.dart';
+import 'package:resonia/trainer/ui/jelly_stage.dart';
 import 'package:resonia/trainer/ui/mascot_catalog.dart';
 
 import 'trainer_app_test.dart' show app, memoryStore, settle;
@@ -110,11 +111,11 @@ void main() {
   ) async {
     final qs = await _quiz(tester, lesson: true);
     await _miss(tester, qs[0]);
-    final before = tester.getTopLeft(find.byType(ListenDisc));
+    final before = tester.getRect(find.byType(JellyStage));
     await _nextQuestion(tester);
     await _miss(tester, qs[1]);
     expect(_cheer, findsOneWidget);
-    expect(tester.getTopLeft(find.byType(ListenDisc)), before);
+    expect(tester.getRect(find.byType(JellyStage)), before);
   });
 
   testWidgets('no helper when the learner turned it off', (tester) async {

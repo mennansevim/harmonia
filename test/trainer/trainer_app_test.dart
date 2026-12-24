@@ -328,7 +328,7 @@ void main() {
     await tester.tap(find.text('Devam et'));
     await settle(tester);
     expect(find.text('Süre doldu'), findsNothing);
-    expect(find.text('1 / 8'), findsOneWidget);
+    expect(find.text('1/8'), findsOneWidget);
     expect(store.trainerReps(TrainerKind.pitch), 0);
     // Leave cleanly so no timers outlive the test.
     await tester.tap(find.byTooltip('Geri').first);
@@ -358,12 +358,12 @@ void main() {
     // Today's session continues into lesson 1's explicit first-listen stage;
     // question helpers appear only after the reference is heard.
     expect(find.byKey(const Key('quiz_find_reference')), findsOneWidget);
-    expect(find.byKey(const Key('lesson_lead')), findsNothing);
+    expect(find.byKey(const Key('lead_learn')).hitTestable(), findsNothing);
     await tester.tap(find.bySemanticsLabel('Dinle'));
     await settle(tester);
-    expect(find.byKey(const Key('lesson_lead')), findsOneWidget);
+    expect(find.byKey(const Key('lead_learn')).hitTestable(), findsOneWidget);
     expect(find.byKey(const Key('lesson_next')), findsNothing);
-    expect(find.text('1 / 8'), findsOneWidget);
+    expect(find.text('1/8'), findsOneWidget);
   });
 
   testWidgets('voice tab lists the workshop and opens the voice-count drill', (

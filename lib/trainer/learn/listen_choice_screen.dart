@@ -13,6 +13,7 @@ import '../../app/ui/stage_tone.dart';
 import '../app/scope.dart';
 import '../home/today_steps.dart';
 import '../ranking/rank_result_card.dart';
+import '../ui/answer_tiles.dart';
 import '../ui/exercise_header.dart';
 import '../ui/exercise_page.dart';
 import '../ui/jelly_stage.dart';
@@ -352,32 +353,17 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
     return (text, Key(key));
   }
 
-  /// A short phone keeps more of its height for the scene and the answers.
-  static bool _compact(BuildContext context) =>
-      MediaQuery.sizeOf(context).height < 720;
-
-  /// The headline's size: smaller only where its longest word would break.
-  double _titleSize(BuildContext context) {
-    final size = _compact(context) ? 21.0 : 25.0;
-    final style = DefaultTextStyle.of(
-      context,
-    ).style.merge(TT.h2).copyWith(fontSize: size);
-    final widest = _wordWidth(context, _titles, style);
-    final room = MediaQuery.sizeOf(context).width - 2 * 16 - 2 * 18 - 1;
-    return widest <= room ? size : size * room / widest;
-  }
-
   Widget _question(BuildContext context) {
     final (title, titleKey) = _title;
     final (line, lineKey) = _line;
-    final compact = _compact(context);
+    final compact = compactStage(context);
     final style = (compact ? TT.small : TT.body).copyWith(color: Colors.white);
     return JellyStage(
       caps: _stage.caps,
       title: title,
       titleKey: titleKey,
       titleRoom: _titles,
-      titleSize: _titleSize(context),
+      titleSize: stageTitleSize(context, _titles),
       minScene: compact ? 98 : 170,
       details: Padding(
         padding: const EdgeInsets.only(top: 5),
@@ -478,18 +464,19 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
       ),
       const SizedBox(height: 8),
     ],
-    _Answers(
+    AnswerTiles(
       options: _options,
       icons: _stage.icons,
-      compact: _compact(context),
+      compact: compactStage(context),
       stateOf: (i) => !_feedback
-          ? (c.canAnswer ? _Opt.open : _Opt.closed)
+          ? (c.canAnswer ? AnswerState.open : AnswerState.closed)
           : i == c.round.correctOf(c.index)
-          ? _Opt.correct
+          ? AnswerState.correct
           : i == c.answers[c.index]
-          ? _Opt.wrong
-          : _Opt.closed,
+          ? AnswerState.wrong
+          : AnswerState.closed,
       onTap: c.answer,
+      keyOf: (i) => Key('listen_option_$i'),
     ),
   ];
 
@@ -642,26 +629,6 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
   }
 }
 
-/// The widest single word of [texts] in [style], with the learner's text
-/// size.
-double _wordWidth(
-  BuildContext context,
-  Iterable<String> texts,
-  TextStyle style,
-) {
-  var widest = 0.0;
-  for (final word in {for (final t in texts) ...t.split(' ')}) {
-    final painter = TextPainter(
-      text: TextSpan(text: word, style: style),
-      textScaler: MediaQuery.textScalerOf(context),
-      textDirection: Directionality.of(context),
-    )..layout();
-    widest = max(widest, painter.width);
-    painter.dispose();
-  }
-  return widest;
-}
-
 /// The answer time of a timed item: full before the item was heard, then
 /// running down; the controller's timer decides, this only shows it.
 class _AnswerClock extends StatelessWidget {
@@ -796,332 +763,31 @@ class _Examples extends StatelessWidget {
             for (final (i, e) in examples.indexed) ...[
               if (i > 0) const SizedBox(width: 8),
               Expanded(
-                child: _ExampleTile(
+                child: BandPill(
                   key: Key('listen_example_$i'),
-                  example: e,
-                  // With no caption above, the pill keeps its "Örnek:" so
-                  // it never reads as an answer.
-                  text: glyphOnly ? null : e.label,
+                  label: e.label,
                   playing: i == playing,
                   onTap: busy ? null : () => onPlay(i),
+                  // With no caption above, the pill keeps its "Örnek:" so
+                  // it never reads as an answer.
+                  child: !glyphOnly
+                      ? null
+                      // Shrinks rather than overflow four pills in a row
+                      // with large text on a narrow phone.
+                      : FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: ContourGlyph(
+                            e.shape!,
+                            color: Colors.white,
+                            size: MediaQuery.textScalerOf(context).scale(20),
+                          ),
+                        ),
                 ),
               ),
             ],
           ],
         ),
       ],
-    );
-  }
-}
-
-/// One example: a small play mark and the example's glyph (or short text).
-class _ExampleTile extends StatelessWidget {
-  const _ExampleTile({
-    super.key,
-    required this.example,
-    required this.text,
-    required this.playing,
-    required this.onTap,
-  });
-  final ListenExample example;
-  final String? text;
-  final bool playing;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scale = MediaQuery.textScalerOf(context);
-    // Dimmed by its fill, not its words: they still have to be read.
-    const ink = Colors.white;
-    return Semantics(
-      button: true,
-      enabled: onTap != null,
-      label: example.label,
-      excludeSemantics: true,
-      // A screen reader activates the node itself: excludeSemantics drops
-      // the inner tap (dogfood 2026-12-07).
-      onTap: onTap,
-      // A pale pill on the dark band, not a white card: it must not read as
-      // an answer.
-      child: Material(
-        color: Colors.white.withValues(
-          alpha: onTap == null && !playing ? 0.06 : 0.16,
-        ),
-        shape: const StadiumBorder(),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    playing ? Ic.audioLines : Ic.play,
-                    size: scale.scale(14),
-                    color: ink,
-                  ),
-                  const SizedBox(width: 6),
-                  if (text == null)
-                    // Shrinks rather than overflow four pills in a row
-                    // with large text on a narrow phone.
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: ContourGlyph(
-                          example.shape!,
-                          color: ink,
-                          size: scale.scale(20),
-                        ),
-                      ),
-                    )
-                  else
-                    Flexible(
-                      child: Text(
-                        text!,
-                        textAlign: TextAlign.center,
-                        style: TT.small.copyWith(
-                          color: ink,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-enum _Opt { open, closed, correct, wrong }
-
-/// The answers as tiles in as many columns as their words allow: short
-/// degree names stand five in a row, long scale names two.
-class _Answers extends StatelessWidget {
-  const _Answers({
-    required this.options,
-    required this.icons,
-    required this.compact,
-    required this.stateOf,
-    required this.onTap,
-  });
-  final List<ListenOption> options;
-  final bool icons, compact;
-  final _Opt Function(int) stateOf;
-  final void Function(int) onTap;
-
-  static const _gap = 8.0;
-
-  /// The most columns in which no word breaks, no answer needs more than
-  /// two lines and no row holds a single leftover.
-  int _columns(BuildContext context, double width) {
-    final n = options.length;
-    final style = DefaultTextStyle.of(context).style.merge(TT.title);
-    final words = [for (final o in options) _AnswerTile.words(o)];
-    for (var c = min(5, n); c > 1; c--) {
-      if (c > 2 && n % c == 1) continue;
-      final room =
-          (width - (c - 1) * _gap) / c -
-          2 * _AnswerTile.side -
-          (_AnswerTile.glyph(context, options.first, icons)) -
-          1;
-      if (_wordWidth(context, words, style) > room) continue;
-      final fits = words.every((label) {
-        final painter = TextPainter(
-          text: TextSpan(text: label, style: style),
-          textScaler: MediaQuery.textScalerOf(context),
-          textDirection: Directionality.of(context),
-          maxLines: 2,
-        )..layout(maxWidth: room);
-        final ok = !painter.didExceedMaxLines;
-        painter.dispose();
-        return ok;
-      });
-      if (!fits) continue;
-      // The same number of rows with fewer columns fills them better.
-      final rows = (n / c).ceil();
-      var best = c;
-      while (best > 2 &&
-          (n / (best - 1)).ceil() == rows &&
-          (best == 3 || n % (best - 1) != 1)) {
-        best--;
-      }
-      return best;
-    }
-    return 1;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final columns = _columns(context, MediaQuery.sizeOf(context).width - 32);
-    final rows = (options.length / columns).ceil();
-    return Column(
-      children: [
-        for (var r = 0; r < rows; r++) ...[
-          if (r > 0) const SizedBox(height: _gap),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var k = 0; k < columns; k++) ...[
-                  if (k > 0) const SizedBox(width: _gap),
-                  Expanded(
-                    child: r * columns + k < options.length
-                        ? _tile(r * columns + k, rows)
-                        : const SizedBox.shrink(),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _tile(int i, int rows) => _AnswerTile(
-    key: Key('listen_option_$i'),
-    option: options[i],
-    icon: icons,
-    height: rows > 2
-        ? 48
-        : compact
-        ? 52
-        : 60,
-    state: stateOf(i),
-    onTap: () => onTap(i),
-  );
-}
-
-class _AnswerTile extends StatelessWidget {
-  const _AnswerTile({
-    super.key,
-    required this.option,
-    required this.icon,
-    required this.height,
-    required this.state,
-    required this.onTap,
-  });
-  final ListenOption option;
-
-  /// Shows the option's icon; a melody shape is always drawn.
-  final bool icon;
-  final double height;
-  final _Opt state;
-  final VoidCallback onTap;
-
-  static const side = 8.0, _glyphSize = 22.0;
-
-  /// The label as the tile shows it: "♭3 · Me" without the dot, which
-  /// would hang at the end of a line.
-  static String words(ListenOption option) =>
-      option.label.replaceAll(' · ', ' ');
-
-  /// Width the drawing takes beside the words.
-  static double glyph(BuildContext context, ListenOption option, bool icon) {
-    final size = MediaQuery.textScalerOf(context).scale(_glyphSize);
-    return option.shape != null
-        ? size * 1.35 + 8
-        : icon
-        ? size + 8
-        : 0;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final (fill, ink, edge) = switch (state) {
-      _Opt.correct => (TC.greenSoft, TC.green, TC.green),
-      _Opt.wrong => (TC.coralSoft, TC.coralDeep, TC.coralDeep),
-      _Opt.open => (TC.card, TC.ink, StageTheme.of(context).ink),
-      _Opt.closed => (TC.card, TC.muted, TC.line),
-    };
-    final size = MediaQuery.textScalerOf(context).scale(_glyphSize);
-    final judged = state == _Opt.correct || state == _Opt.wrong;
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(18),
-      side: BorderSide(color: edge, width: state == _Opt.open ? 1.5 : 1),
-    );
-    return Semantics(
-      button: true,
-      enabled: state == _Opt.open,
-      selected: judged,
-      label: option.label,
-      excludeSemantics: true,
-      // A screen reader activates the node itself: excludeSemantics drops
-      // the inner tap (dogfood 2026-12-07).
-      onTap: state == _Opt.open ? onTap : null,
-      child: Material(
-        color: fill,
-        shape: shape,
-        child: InkWell(
-          customBorder: shape,
-          onTap: state == _Opt.open
-              ? () {
-                  tapHaptic(context);
-                  onTap();
-                }
-              : null,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: height),
-            child: Stack(
-              alignment: Alignment.center,
-              clipBehavior: Clip.none,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: side,
-                    vertical: 6,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      if (option.shape case final shape?) ...[
-                        ContourGlyph(shape, color: ink, size: size),
-                        const SizedBox(width: 8),
-                      ] else if (icon) ...[
-                        Icon(option.icon, color: ink, size: size),
-                        const SizedBox(width: 8),
-                      ],
-                      Flexible(
-                        child: Text(
-                          words(option),
-                          textAlign: TextAlign.center,
-                          style: TT.title.copyWith(color: ink),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                // On the tile's corner: it takes no room and covers no
-                // word, so nothing moves when the answer comes.
-                if (judged)
-                  Positioned(
-                    top: -5,
-                    right: -4,
-                    child: Container(
-                      width: 20,
-                      height: 20,
-                      decoration: BoxDecoration(
-                        color: ink,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        state == _Opt.correct ? Ic.check : Ic.x,
-                        color: TC.contrastOn(ink),
-                        size: 14,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

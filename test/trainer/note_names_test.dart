@@ -10,8 +10,8 @@ import 'package:resonia/trainer/domain/music.dart';
 import 'package:resonia/trainer/domain/trainers.dart';
 import 'package:resonia/trainer/quiz/quiz.dart';
 import 'package:resonia/trainer/quiz/quiz_view.dart';
+import 'package:resonia/trainer/ui/answer_tiles.dart';
 import 'package:resonia/trainer/state/trainer_store.dart';
-import 'package:resonia/trainer/ui/kit.dart';
 
 import 'trainer_app_test.dart'
     show app, memoryStore, passWelcomeWords, settle, tapKey;
@@ -155,11 +155,13 @@ void main() {
     await settle(tester);
     // A green "yes" looked like the right answer when "no" was.
     for (final label in ['Evet, bu', 'Hayır, değil']) {
-      final button = tester.widget<BigButton>(
-        find.ancestor(of: find.text(label), matching: find.byType(BigButton)),
-      );
-      expect(button.color, isNot(anyOf(TC.green, TC.coralDeep)), reason: label);
+      expect(find.text(label), findsOneWidget);
     }
+    final tiles = tester.widget<AnswerTiles>(find.byType(AnswerTiles));
+    expect(
+      [tiles.stateOf(0), tiles.stateOf(1)],
+      [AnswerState.open, AnswerState.open],
+    );
   });
 
   testWidgets('find: the chosen right sound is marked right, not wrong', (
