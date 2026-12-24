@@ -456,6 +456,22 @@ Kullanıcı jöle için "dolgun" piyano sesini seçti; yalnız `RhythmImitationS
 - Prototip tarayıcıda denendi. `lib/` değişmedi; format, analyze ve test
   çalıştırılmadı. Mikrofonla alkış ve fiziksel cihaz denenmedi.
 
+## 2026-12-23 — AUD-DEV-02 laboratuvar temizlik kapısı
+
+- Kapatma hatası (kayıt temizliği, iptal, oynatma zaman aşımı)
+  oturumu yeniden kullanıma kapatır; kayıt/kalibrasyon/tanı
+  kanıtı kaldırılır, ikinci iptal hata durumunu silmez.
+  Kapatıp açma yönlendirmesi görünür; yeni medya düğmeleri yok.
+- Faz bildiriminde eşzamanlı iptalde izin/oynatma/okuma/durdurma
+  komutu veya geç zamanlayıcı açılmaz. Kapanış backend'i
+  yine serbest bırakmayı dener.
+- 6 yeni regresyon ve mevcut temizlik testinin genişletilmesiyle
+  125 hedefli test geçti. İlk koşuda fake-async kapanış sinyali
+  beklentisi başarısız oldu; gerçek async kapanış testi ve fake
+  görünür faz kontrolü ayrıldı. Biçim kontrolü ve hedefli analiz temiz.
+  Eşzamanlı koro düzenlemeleri nedeniyle tam test yeniden koşulmadı.
+  Fiziksel ses kaynağı kapatma/açma doğrulaması açık.
+
 ## 2026-12-23 · 1.0.63 (63) TestFlight'a yüklendi
 
 - Kullanıcı "ipa testflight" ve "girdim, TestFlight'a yükle" dedi. Kaynak

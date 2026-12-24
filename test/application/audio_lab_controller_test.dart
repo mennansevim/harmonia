@@ -203,8 +203,93 @@ void main() {
       await controller.startRecording();
       expect(controller.error, AudioLabError.cleanupFailed);
       expect(backend.calls, isNot(contains('start')));
+      backend.cleanupFails = false;
+      backend.calls.clear();
+      await controller.cancel();
+      await controller.startRecording();
+      await controller.calibrateNoiseFloor();
+      await controller.playReference();
+      expect(controller.error, AudioLabError.cleanupFailed);
+      expect(controller.canStart, isFalse);
+      expect(controller.canCalibrate, isFalse);
+      expect(backend.calls, isEmpty);
     },
   );
+  test('cancel failure locks the lab even after backend recovers', () async {
+    await controller.startRecording();
+    backend.cleanupFails = true;
+    await controller.cancel();
+    expect(controller.error, AudioLabError.cleanupFailed);
+    expect(controller.recording, isNull);
+    backend.cleanupFails = false;
+    backend.calls.clear();
+    await controller.cancel();
+    await controller.playReference();
+    await controller.startRecording();
+    expect(backend.calls, isEmpty);
+    expect(controller.error, AudioLabError.cleanupFailed);
+    await controller.shutdown();
+    expect(backend.calls, ['close']);
+  });
+
+  test('failed replay timeout revokes the clip and locks all media', () {
+    fakeAsync((time) {
+      final audio = FakeAudioLabBackend();
+      final lab = AudioLabController(audio);
+      unawaited(lab.startRecording());
+      time.flushMicrotasks();
+      unawaited(lab.stopRecording());
+      time.flushMicrotasks();
+      expect(lab.recording, isNotNull);
+      unawaited(lab.playRecording());
+      time.flushMicrotasks();
+      audio.stopPlaybackFailure = StateError('native stop failed');
+      time.elapse(const Duration(seconds: 15));
+      time.flushMicrotasks();
+      expect(lab.error, AudioLabError.cleanupFailed);
+      expect(lab.recording, isNull);
+      expect(lab.canStart, isFalse);
+      audio.stopPlaybackFailure = null;
+      audio.calls.clear();
+      unawaited(lab.cancel());
+      unawaited(lab.playRecording());
+      unawaited(lab.startRecording());
+      time.flushMicrotasks();
+      expect(audio.calls, isEmpty);
+      lab.dispose();
+      time.flushMicrotasks();
+      expect(lab.phase, AudioLabPhase.closed);
+    });
+  });
+
+  for (final action in ['record', 'calibrate', 'reference']) {
+    test(
+      'synchronous cancel on $action notification prevents native opening',
+      () async {
+        Future<void>? cancellation;
+        controller.addListener(() {
+          if (controller.phase == AudioLabPhase.requestingPermission ||
+              controller.phase == AudioLabPhase.referencePlaying) {
+            cancellation = controller.cancel();
+          }
+        });
+        switch (action) {
+          case 'record':
+            await controller.startRecording();
+          case 'calibrate':
+            await controller.calibrateNoiseFloor();
+          case 'reference':
+            await controller.playReference();
+        }
+        expect(cancellation, isNotNull);
+        await cancellation;
+        expect(controller.phase, AudioLabPhase.idle);
+        expect(backend.calls, isNot(contains('permission')));
+        expect(backend.calls, isNot(contains('start')));
+        expect(backend.calls, isNot(contains('reference')));
+      },
+    );
+  }
   test(
     'shutdown invalidates permission and closes backend exactly once',
     () async {

@@ -46,6 +46,35 @@ void main() {
     },
   );
 
+  testWidgets('cleanup failure removes audio controls and asks to reopen', (
+    tester,
+  ) async {
+    final backend = FakeAudioLabBackend()..cleanupFails = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AudioLabScreen(
+          backend: backend,
+          worker: FakeRecordingPitchWorker(),
+        ),
+      ),
+    );
+    await tap(tester, 'audio_lab_record');
+    expect(
+      find.textContaining('Uygulamayı kapatıp yeniden aç'),
+      findsOneWidget,
+    );
+    for (final key in [
+      'audio_lab_record',
+      'audio_lab_reference',
+      'audio_lab_calibrate',
+      'audio_lab_cancel',
+    ]) {
+      expect(find.byKey(Key(key)), findsNothing);
+    }
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('recording controls and live meter follow capture and discard', (
     tester,
   ) async {

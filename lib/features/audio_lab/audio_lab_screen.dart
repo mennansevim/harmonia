@@ -187,7 +187,8 @@ class _AudioLabScreenState extends State<AudioLabScreen>
               label: 'Kendi kaydını dinle',
             ),
           ],
-          if (controller.phase != AudioLabPhase.idle) ...[
+          if (controller.phase != AudioLabPhase.idle &&
+              controller.error != AudioLabError.cleanupFailed) ...[
             const SizedBox(height: ResoniaSpacing.sm),
             ChunkyButton(
               key: const Key('audio_lab_cancel'),

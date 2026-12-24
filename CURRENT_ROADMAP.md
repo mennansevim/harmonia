@@ -140,6 +140,12 @@ mavi palet ve dört karşılama sesi `design-exports/ritim-alkis-ses-2026-12-23/
 içinde çalışan prototip olarak duruyor. Üretim kodu değişmedi. Alkış
 dokunuşla temsil ediliyor; mikrofon, cihaz ve kulak onayı yok.
 
+**2026-12-23 — AUD-DEV-02 laboratuvar temizlik kapısı:** Başarısız
+ses kaynağı kapatmada geçici kayıt/kalibrasyon ve tanı görünümü
+kaldırılır, aynı oturumda yeni kayıt, dinleme ve ortam ölçümü
+engellenir. İptal bildirimi sonrası geç native açılış engellenir.
+125 hedefli test geçti; fiziksel cihaz kabulü açık.
+
 **2026-12-23 — 1.0.63 (63) TestFlight'a yüklendi:** `acaeea8`'den derlendi;
 yeni koro girişi (KORO-GIRIS-01/02) içinde. App Store Connect işliyor. Açık:
 gerçek telefonda onay → koro ana sayfası ve iki telefonda şef–korist denemesi.

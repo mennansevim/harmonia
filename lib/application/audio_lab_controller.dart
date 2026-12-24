@@ -83,6 +83,7 @@ class AudioLabController extends ChangeNotifier {
   bool get analysisInFlight => _analysisInFlight;
   bool get canAnalyze =>
       !_closed &&
+      !_cleanupFailed &&
       !_analysisInFlight &&
       phase == AudioLabPhase.recorded &&
       recording != null &&
@@ -100,8 +101,10 @@ class AudioLabController extends ChangeNotifier {
   Timer? _playbackTimer;
   int _epoch = 0;
   bool _closed = false;
+  bool _cleanupFailed = false;
   bool get canStart =>
       !_closed &&
+      !_cleanupFailed &&
       [
         AudioLabPhase.idle,
         AudioLabPhase.recorded,
@@ -128,6 +131,17 @@ class AudioLabController extends ChangeNotifier {
     }
   }
 
+  void _markCleanupFailed() {
+    // Native ownership is uncertain. Do not open another player or recorder
+    // on this controller, even if a later cancellation happens to succeed.
+    _cleanupFailed = true;
+    calibration = null;
+    recording = null;
+    diagnostics = null;
+    quality = null;
+    analysisError = null;
+  }
+
   Future<void> _fail(Object cause, int epoch) async {
     var failure = cause is FormatException
         ? AudioLabError.unsupportedFormat
@@ -140,6 +154,7 @@ class AudioLabController extends ChangeNotifier {
     try {
       await _cleanup();
     } catch (_) {
+      _markCleanupFailed();
       failure = AudioLabError.cleanupFailed;
     }
     if (epoch == _epoch) _set(AudioLabPhase.error, failure: failure);
@@ -157,6 +172,7 @@ class AudioLabController extends ChangeNotifier {
         analysisError = null;
         if (epoch != _epoch || _closed) return;
         _set(AudioLabPhase.requestingPermission);
+        if (epoch != _epoch || _closed) return;
         final allowed = await backend.requestMicrophonePermission();
         if (epoch != _epoch || _closed) return;
         if (!allowed) {
@@ -168,6 +184,7 @@ class AudioLabController extends ChangeNotifier {
         await backend.startCapture();
         if (epoch != _epoch || _closed) return;
         _set(AudioLabPhase.recording);
+        if (epoch != _epoch || _closed) return;
         _limitTimer = Timer(recordingLimit, () {
           unawaited(stopRecording());
         });
@@ -185,6 +202,7 @@ class AudioLabController extends ChangeNotifier {
       }
       _limitTimer?.cancel();
       _set(AudioLabPhase.stopping);
+      if (epoch != _epoch || _closed) return;
       try {
         final wav = await backend.stopCapture();
         if (!await _acceptClosingRoute(epoch, _recordingRoute)) return;
@@ -242,6 +260,7 @@ class AudioLabController extends ChangeNotifier {
         calibration = null;
         if (epoch != _epoch || _closed) return;
         _set(AudioLabPhase.requestingPermission);
+        if (epoch != _epoch || _closed) return;
         final allowed = await backend.requestMicrophonePermission();
         if (epoch != _epoch || _closed) return;
         if (!allowed) {
@@ -253,6 +272,7 @@ class AudioLabController extends ChangeNotifier {
         await backend.startCapture();
         if (epoch != _epoch || _closed) return;
         _set(AudioLabPhase.calibrating);
+        if (epoch != _epoch || _closed) return;
         _limitTimer = Timer(calibrationDuration, () {
           unawaited(_finishCalibration(epoch, route));
         });
@@ -268,6 +288,7 @@ class AudioLabController extends ChangeNotifier {
           return;
         }
         _set(AudioLabPhase.stopping);
+        if (epoch != _epoch || _closed) return;
         try {
           final wav = await backend.stopCapture();
           if (!await _acceptClosingRoute(epoch, route)) return;
@@ -307,6 +328,10 @@ class AudioLabController extends ChangeNotifier {
       quality = null;
       analysisError = null;
       _set(AudioLabPhase.analyzing);
+      if (epoch != _epoch || _closed) {
+        _analysisInFlight = false;
+        return;
+      }
       try {
         final pcm = await (backend as AudioRecordingReader).readRecording();
         if (epoch != _epoch || _closed) {
@@ -383,6 +408,7 @@ class AudioLabController extends ChangeNotifier {
           ? AudioLabPhase.recordingPlaying
           : AudioLabPhase.referencePlaying;
       _set(playingPhase);
+      if (epoch != _epoch || _closed) return;
       try {
         final handle = replay
             ? await backend.playRecording()
@@ -410,6 +436,7 @@ class AudioLabController extends ChangeNotifier {
                     );
                   }
                 } catch (_) {
+                  _markCleanupFailed();
                   if (epoch == _epoch) {
                     _set(
                       AudioLabPhase.error,
@@ -450,6 +477,7 @@ class AudioLabController extends ChangeNotifier {
   /// Cancels and deletes the current capture, including completed recordings.
   Future<void> cancel() {
     if (_closed) return _shutdown ?? Future.value();
+    if (_cleanupFailed) return Future.value();
     final epoch = ++_epoch;
     _playbackTimer?.cancel();
     _cancelActiveAnalysis();
@@ -462,8 +490,15 @@ class AudioLabController extends ChangeNotifier {
     return _queue(() async {
       try {
         await _cleanup();
-        if (epoch == _epoch) _set(AudioLabPhase.idle);
+        if (epoch == _epoch) {
+          if (_cleanupFailed) {
+            _set(AudioLabPhase.error, failure: AudioLabError.cleanupFailed);
+          } else {
+            _set(AudioLabPhase.idle);
+          }
+        }
       } catch (_) {
+        _markCleanupFailed();
         if (epoch == _epoch) {
           _set(AudioLabPhase.error, failure: AudioLabError.cleanupFailed);
         }

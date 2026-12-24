@@ -43,6 +43,7 @@ class FakeAudioLabBackend implements AudioLabBackend, AudioRecordingReader {
     sampleCount: 44100,
   );
   Object? stopFailure;
+  Object? stopPlaybackFailure;
   bool cleanupFails = false;
   @override
   Stream<AudioLabInterruption> get interruptions => events.stream;
@@ -97,6 +98,7 @@ class FakeAudioLabBackend implements AudioLabBackend, AudioRecordingReader {
   @override
   Future<void> stopPlayback() async {
     calls.add('stopPlayback');
+    if (stopPlaybackFailure != null) throw stopPlaybackFailure!;
   }
 
   @override

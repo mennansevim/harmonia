@@ -2,6 +2,12 @@
 
 **Güncelleme:** 2026-10-11. Bu dosya uygulanmış altyapıyı ve henüz uygulanmamış cihaz işlerini ayırır.
 
+**2026-12-23 — AUD-DEV-02:** Kayıt, iptal ve dinleme zaman aşımında
+kapatma hatası oluştuğunda eski kayıt/kalibrasyon gösterilmemeli;
+yeni mikrofon/oynatıcı açılmamalı. Fiziksel iOS/Android'de
+kapatıp açınca kaynağın gerçekten serbest kaldığı kontrol edilmeli.
+Faz bildirimi sırasında iptal sahte kaynakta sınandı.
+
 **2026-12-22 — CONS-02f referans/cevap:** Onaylı özel piyano
 paketiyle fiziksel cihazda referans sırasında ve cevap başlamadan
 önce çıkışı değiştir. Farklı imza/okunamayan prob dinlemeyi
