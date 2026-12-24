@@ -155,7 +155,7 @@ void main() {
         ),
       ),
     );
-    expect(find.text('Do'), findsWidgets);
+    expect(find.semantics.byLabel('1. nota: Do, verildi'), findsOne);
     for (var m = 0; m < 4; m++) {
       // Keys stay closed until the melody was heard.
       await _tap(tester, 'dictation_listen');
@@ -178,10 +178,8 @@ void main() {
       await _tap(tester, 'dictation_check');
       expect(find.byKey(const Key('dictation_feedback')), findsOneWidget);
       if (m == 0) {
-        expect(
-          find.textContaining('2/3 nota doğru · 1 nota eksik'),
-          findsOneWidget,
-        );
+        expect(find.text('2/3 nota doğru'), findsOneWidget);
+        expect(find.textContaining('1 nota eksik.'), findsOneWidget);
       }
       if (m < 3) {
         expect(await history.load(), isEmpty, reason: 'nothing until done');
@@ -299,7 +297,7 @@ void main() {
     final rect = tester.getRect(piano);
     await tester.tapAt(Offset(rect.left + 6 * rect.width / 7, rect.top + 25));
     await tester.pumpAndSettle();
-    expect(find.text('Si♭'), findsOneWidget);
+    expect(find.semantics.byLabel('2. nota: Si♭'), findsOne);
     await _tap(tester, 'dictation_undo');
     await tester.tap(find.text('Derece (1–7)'));
     await tester.pumpAndSettle();
@@ -338,7 +336,7 @@ void main() {
     await tester.tap(find.text('Derece (1–7)'));
     await tester.pumpAndSettle();
     await _tap(tester, 'dictation_listen');
-    expect(find.text('Ezgi çalıyor…'), findsOneWidget);
+    expect(find.text('Çalıyor…'), findsOneWidget);
     await _tap(tester, 'dictation_listen');
     expect(player.calls, ['play']);
     await tester.tap(
@@ -381,6 +379,11 @@ void main() {
       final before = player.calls.length;
       for (final (i, side) in ['chosen', 'correct'].indexed) {
         final f = find.byKey(Key('compare_$side'));
+        // With large text the result comes first; the two lie under it.
+        if (scale > 1) {
+          await tester.ensureVisible(f);
+          await tester.pumpAndSettle();
+        }
         final r = tester.getRect(f);
         expect(r.bottom, lessThanOrEqualTo(size.height), reason: 'on screen');
         expect(r.height, greaterThanOrEqualTo(48));
@@ -409,8 +412,9 @@ void main() {
           ),
         ),
       );
-      await tester.ensureVisible(find.text('Derece (1–7)'));
-      await tester.tap(find.text('Derece (1–7)'));
+      final degrees = find.textContaining('Derece');
+      await tester.ensureVisible(degrees);
+      await tester.tap(degrees);
       await tester.pumpAndSettle();
       await _tap(tester, 'dictation_listen');
       expect(find.byKey(const Key('compare_chosen')), findsNothing);

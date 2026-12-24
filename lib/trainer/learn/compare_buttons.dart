@@ -21,6 +21,7 @@ class CompareButtons extends StatelessWidget {
     this.width,
     this.named = false,
     this.labels,
+    this.keyOf,
   });
 
   /// The side sounding now; null when neither does.
@@ -42,6 +43,9 @@ class CompareButtons extends StatelessWidget {
 
   /// Other words than "Your answer" and "Correct".
   final (String, String)? labels;
+
+  /// Other keys than `compare_chosen` and `compare_correct`.
+  final Key Function(CompareSide)? keyOf;
 
   /// The room the row gets, where the caller knows it: with large text the
   /// two then stand under each other instead of breaking a word.
@@ -94,10 +98,14 @@ class CompareButtons extends StatelessWidget {
     final room =
         (stacked ? width : (width - _gap) / 2) - 2 * _pad - _icon - _iconGap;
     final text = [
-      for (final side in CompareSide.values)
+      for (final (side, written) in const [
+        (CompareSide.chosen, false),
+        (CompareSide.chosen, true),
+        (CompareSide.correct, false),
+      ])
         (TextPainter(
           text: TextSpan(
-            text: _label(side, false),
+            text: _label(side, written),
             style: DefaultTextStyle.of(context).style.merge(_style),
           ),
           textAlign: TextAlign.center,
@@ -172,7 +180,7 @@ class CompareButtons extends StatelessWidget {
     }
 
     return Semantics(
-      key: Key('compare_${side.name}'),
+      key: keyOf?.call(side) ?? Key('compare_${side.name}'),
       button: true,
       label: name == null ? label : '$label: $name',
       excludeSemantics: true,

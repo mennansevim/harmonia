@@ -1,5 +1,37 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-24 — TEMA-01 T4: ezgi diktesi, yanlış nota ve kaç ses sahnede (telefon kontrolü açık)
+
+- `StageTone.writing` (kil) eklendi; çalışmadaki değerler kontrast testini olduğu gibi geçti.
+- Yeni `lib/trainer/ui/bead_scene.dart` ipte boncukları çizer; her boncuk ayrı bir ekran okuyucu
+  düğmesidir. Fenerle ortak hareket ve saat `lib/trainer/ui/note_motion.dart` içine ayrıldı.
+- Yeni `lib/trainer/learn/dictation_board.dart`: program ve koro ezgi diktesinin tek görünümü. Çalma,
+  yazma, kontrol ve kayıt iki ekranın kendi kodunda kaldı.
+- **Cevap sızmaz:** kontrole kadar boncuklar aynı boyda ve düz ipte durur; "Kaç ses" tek fener gösterir.
+- Yanlış notada cevaptan sonra değişen boncuk işaretlenir; "Hatalı hâli" ve "Doğrusu" çalınınca boncuk
+  o sesin yerine gider, öbür yer boş halkayla görünür.
+- Davranışta değişenler: "Kaç ses" 1,1 saniye sonra kendiliğinden geçmiyor, "Sonraki" bekliyor. Koro
+  diktesine "Senin yazdığın / Doğrusu" karşılaştırması ve boncuğa dokunup duyma geldi. Program
+  diktesinde kontrolden sonraki "yeniden dinle" doğru ezgiyi çalar, dinleme hakkına sayılmaz.
+- Yol üstünde düzelen: "Hareketi azalt" açıkken yanlış nota oyununda ezginin saati kısalıyor, ezgi
+  bitmeden "dinlendi" sayılabiliyordu.
+- Soru üretimi, sesler, puan, geçme ölçütü ve kayıt biçimi değişmedi. Anahtarlar korundu; yenileri
+  `wrong_note_listen`, `wrong_note_line`, `voices_next`, `dictation_key`, `dictation_listens`.
+- Yeni `bead_stage_test.dart` (11 test): farklı ezgi, farklı hatalı nota ve farklı ses sayısında cevap
+  öncesi sayfa pikseli pikseline aynı; boncuk notasının anında yanıyor; oyundaki boncukların dokunma
+  alanı 320 px'te de en az 46 pt; cevap gelince sahne boyu ve alt düğme değişmiyor; durunca kare yok.
+  Test, boncuklar bilerek 1 pt kaydırılınca düştü.
+- Dikte boncukları 320 px'te 7 nota için yaklaşık 40 pt genişlikte; cevap klavyeyle verildiği için
+  kabul edildi, boncuk yalnız yeniden duymak içindir.
+- Kontrol: biçim ve analiz temiz. 364 test dosyası altı grupta koştu: 3510 geçti, 16 atlandı, 3 düştü
+  (`audio_lab_calibration_test`, `single_tone_session_test`, `range_result_share_test`). Üç dosya tek başına
+  koşunca 57/57 geçti. Bütün takım tek koşuda hatasız görülmedi.
+- Ekran turu: 390 açık Türkçe ve 390 koyu İngilizce 118'er kare, taşma yok; 320 px, 2× yazıda yalnız
+  T6'ya bırakılan dört eski taşma. Koro turu 47 kare, taşma yok. T4 ekranlarının bütün hâlleri ayrıca
+  320 px 1× ve 2×, 390 px açık ve koyu çizildi; taşma yok.
+- `integration_test/app_journeys_test.dart` yeni düğmeye uyarlandı, cihazda koşulmadı.
+- Yapılmadı: gerçek telefon, Android, kulakla ses-hareket uyumu, eğitimci kontrolü.
+
 ## 2026-12-24 — TEMA-01 T3: soru ekranı ve ders anlatımı sahnede (telefon kontrolü açık)
 
 - `quiz_view.dart` ortak iskelete geçti (1787 satırdan 1404'e). Yeni `lib/trainer/quiz/sound_scene.dart`

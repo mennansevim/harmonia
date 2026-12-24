@@ -1869,7 +1869,9 @@ class Segmented<T> extends StatelessWidget {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: v == selected
-                        ? (_color == null ? TC.primarySoft : color)
+                        ? (_color ??
+                              StageTheme.maybeOf(context)?.soft ??
+                              TC.primarySoft)
                         : TC.card,
                     borderRadius: BorderRadius.circular(joined ? 10 : 14),
                   ),

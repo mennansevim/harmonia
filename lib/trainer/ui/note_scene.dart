@@ -1,11 +1,11 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 
-import '../../app/theme/resonia_theme.dart';
 import '../../app/ui/jelly.dart';
 import '../../app/ui/stage_tone.dart';
+import 'note_motion.dart';
 
 /// What a note is on the stage: a balloon asks which way, a lantern asks
 /// how far.
@@ -71,40 +71,26 @@ class NoteScene extends StatefulWidget {
   State<NoteScene> createState() => NoteSceneState();
 }
 
-class _Lift {
-  double at = 0, speed = 0;
-}
-
 class NoteSceneState extends State<NoteScene>
-    with SingleTickerProviderStateMixin {
-  /// An object answers a moment after its note is asked for, close to the
-  /// output latency.
-  static const _lead = 0.06, _calm = 3.0;
-
-  late final Ticker _ticker = createTicker(_tick);
-  final _frame = ValueNotifier<int>(0);
-  double _base = 0, _now = 0, _changedAt = 0;
-  double? _soundAt;
-  bool _reduced = false;
-  late List<_Lift> _lifts = _fresh();
+    with SingleTickerProviderStateMixin, NoteMotion {
   final _labels = <String, TextPainter>{};
   TextScaler _scaler = TextScaler.noScaling;
 
-  List<_Lift> _fresh() => [
-    for (var i = 0; i < (widget.heights?.length ?? widget.count); i++) _Lift(),
-  ];
-
   @override
-  void initState() {
-    super.initState();
-    if (widget.sound != null) _soundAt = 0;
-    _ticker.start();
-  }
+  int get objects => widget.heights?.length ?? widget.count;
+  @override
+  List<double> get goals =>
+      widget.heights ?? List.filled(math.max(0, widget.count), 0);
+  @override
+  List<double?> get onsets => widget.onsets;
+  @override
+  double? get together => widget.together;
+  @override
+  int? get sound => widget.sound;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _reduced = ResoniaMotion.reduced(context);
     // A long row has no room for the learner's largest text here; the same
     // words stand full size on the answers.
     final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3);
@@ -116,97 +102,14 @@ class NoteSceneState extends State<NoteScene>
   void didUpdateWidget(NoteScene oldWidget) {
     super.didUpdateWidget(oldWidget);
     final old = oldWidget;
-    final n = widget.heights?.length ?? widget.count;
-    if (n != _lifts.length) _lifts = _fresh();
-    if (widget.sound != old.sound) {
-      _soundAt = widget.sound == null ? null : _now;
-    }
-    if (widget.sound != old.sound ||
-        widget.mood != old.mood ||
-        widget.count != old.count ||
-        !_same(widget.heights, old.heights)) {
-      _changedAt = _now;
-      if (!_ticker.isActive) {
-        _base = _now;
-        _ticker.start();
-      }
-    }
-  }
-
-  static bool _same(List<double>? a, List<double>? b) {
-    if (a == null || b == null) return a == b;
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
-  }
-
-  double _goal(int i) => widget.heights?[i] ?? 0;
-
-  void _tick(Duration elapsed) {
-    final before = _now;
-    _now = _base + elapsed.inMicroseconds / 1e6;
-    final dt = math.min(0.5, _now - before);
-    final steps = math.max(1, (dt / 0.008).ceil()), h = dt / steps;
-    for (final (i, l) in _lifts.indexed) {
-      final goal = _goal(i);
-      if (_reduced) {
-        l
-          ..at = goal
-          ..speed = 0;
-        continue;
-      }
-      for (var q = 0; q < steps; q++) {
-        l.speed += ((goal - l.at) * 130 - l.speed * 15) * h;
-        l.at += l.speed * h;
-      }
-    }
-    _frame.value++;
-    if (atRest) _ticker.stop();
-  }
-
-  /// Nothing moves any more; a sound still playing has lit its last object.
-  bool get atRest {
-    final last = widget.onsets.fold(
-      widget.together ?? 0.0,
-      (m, o) => math.max(m, o ?? 0),
-    );
-    final sound = _soundAt;
-    return _now > _changedAt + _calm &&
-        (sound == null || _now > sound + last + 1.5) &&
-        [
-          for (final (i, l) in _lifts.indexed)
-            (l.at - _goal(i)).abs() < 0.004 && l.speed.abs() < 0.02,
-        ].every((still) => still);
-  }
-
-  /// The objects sounding now and for how long; the last ones stay lit
-  /// until the sound ends.
-  (Set<int>, double) get lit {
-    final sound = _soundAt;
-    if (sound == null) return (const {}, 0);
-    double since(double onset) => _now - sound - onset - _lead;
-    if (widget.together case final all? when since(all) >= 0) {
-      return ({for (var i = 0; i < _lifts.length; i++) i}, since(all));
-    }
-    double? latest;
-    for (final o in widget.onsets) {
-      if (o != null && since(o) >= 0 && o >= (latest ?? o)) latest = o;
-    }
-    if (latest == null) return (const {}, 0);
-    return (
-      {
-        for (final (i, o) in widget.onsets.indexed)
-          if (o == latest) i,
-      },
-      since(latest),
+    follow(
+      newSound: widget.sound != old.sound,
+      changed:
+          widget.mood != old.mood ||
+          widget.count != old.count ||
+          !listEquals(widget.heights, old.heights),
     );
   }
-
-  /// How high each object is now, in the units of [NoteScene.heights].
-  @visibleForTesting
-  List<double> get lifts => [for (final l in _lifts) l.at];
 
   TextPainter _label(String text) => _labels[text] ??= TextPainter(
     text: TextSpan(
@@ -231,8 +134,6 @@ class NoteSceneState extends State<NoteScene>
 
   @override
   void dispose() {
-    _ticker.dispose();
-    _frame.dispose();
     _clearLabels();
     super.dispose();
   }
@@ -242,7 +143,7 @@ class NoteSceneState extends State<NoteScene>
     child: RepaintBoundary(
       child: CustomPaint(
         size: Size.infinite,
-        painter: _NotePainter(this, StageTheme.of(context), _frame),
+        painter: _NotePainter(this, StageTheme.of(context), frame),
       ),
     ),
   );
@@ -261,7 +162,7 @@ class _NotePainter extends CustomPainter {
     final floor = size.height - w.bandHeight;
     if (size.isEmpty || floor < 30) return;
     JellyInk.ground(canvas, size, floor, stage);
-    final n = s._lifts.length;
+    final n = s.objects;
     if (n == 0) return;
     final (lit, since) = s.lit;
     final balloon = w.object == NoteObject.balloon;
@@ -276,9 +177,9 @@ class _NotePainter extends CustomPainter {
       math.min(floor * 0.3, floor * 0.46 - r - (balloon ? 8 : 10)),
     );
     // The sway dies away, so a quiet stage comes to rest.
-    final sway = s._reduced || s.atRest
+    final sway = s.reduced || s.atRest
         ? 0.0
-        : math.exp(-math.max(0.0, s._now - s._changedAt) / 0.9);
+        : math.exp(-math.max(0.0, s.sinceChange) / 0.9);
     double x(int i) =>
         size.width * 0.06 + size.width * 0.88 * (i + 0.5) / math.max(1, n);
 
@@ -292,7 +193,7 @@ class _NotePainter extends CustomPainter {
     final centres = <Offset>[];
     for (var i = 0; i < n; i++) {
       final sounding = lit.contains(i);
-      final up = (1 - 2 * ((s._lifts[i].at + 1) / 2)) * reach;
+      final up = (1 - 2 * ((s.lift(i) + 1) / 2)) * reach;
       final pale = w.focus != null && i != w.focus && !sounding;
       final color = pale
           ? JellyColors.ice.withValues(alpha: 0.38)
@@ -309,8 +210,8 @@ class _NotePainter extends CustomPainter {
           ? _balloon(
               canvas,
               Offset(
-                x(i) + math.sin(s._now * 1.6 + i) * 3 * sway,
-                middle + up + math.sin(s._now * 2.4 + i * 2) * 4 * sway,
+                x(i) + math.sin(s.now * 1.6 + i) * 3 * sway,
+                middle + up + math.sin(s.now * 2.4 + i * 2) * 4 * sway,
               ),
               Offset(x(i), floor),
               r,
@@ -324,7 +225,7 @@ class _NotePainter extends CustomPainter {
               r,
               color,
               sounding ? since : null,
-              math.sin(s._now * 2.2 + i) * 0.03 * sway,
+              math.sin(s.now * 2.2 + i) * 0.03 * sway,
             );
       centres.add(at);
       if (!pale) {
@@ -337,13 +238,13 @@ class _NotePainter extends CustomPainter {
             JellyInk.fill(Colors.white.withValues(alpha: 0.6)),
           );
         }
-        _face(
+        NoteInk.face(
           canvas,
           at,
           r / 31,
           sings: sounding,
           happy: w.mood == NoteMood.right,
-          shut: !s._reduced && !s.atRest && (s._now * 0.7 + i * 1.7) % 4 < 0.09,
+          shut: s.blinks(i),
         );
       }
       if (i < w.names.length) {
@@ -382,7 +283,7 @@ class _NotePainter extends CustomPainter {
     Color color,
     double? since,
   ) {
-    final moving = since != null && !s._reduced;
+    final moving = since != null && !s.reduced;
     final shake = moving ? math.sin(since * 18) * 4 * math.exp(-since * 3) : 0;
     c.drawPath(
       Path()
@@ -395,7 +296,7 @@ class _NotePainter extends CustomPainter {
         ),
       JellyInk.line(_string, 2),
     );
-    if (moving) _waves(c, at, r, since);
+    if (moving) NoteInk.waves(c, at, r, since);
     final k = moving ? 1 + 0.1 * math.exp(-since * 4) : 1.0;
     c
       ..drawOval(
@@ -424,7 +325,7 @@ class _NotePainter extends CustomPainter {
   ) {
     final swing =
         sway +
-        (since != null && !s._reduced
+        (since != null && !s.reduced
             ? math.sin(since * 11) * 0.07 * math.exp(-since * 2)
             : 0);
     final at = Offset(x + math.sin(swing) * (y - 10), y);
@@ -458,62 +359,6 @@ class _NotePainter extends CustomPainter {
         JellyInk.fill(stage.deep),
       );
     return at;
-  }
-
-  void _waves(Canvas c, Offset at, double r, double since) {
-    // Three waves a note, then only the open mouth says it still sounds.
-    for (var q = 0; q < 3; q++) {
-      final u = (since - q * 0.22) / 0.6;
-      if (u <= 0 || u >= 1) continue;
-      c.drawCircle(
-        at,
-        r + 4 + u * 20,
-        JellyInk.line(Colors.white.withValues(alpha: (1 - u) * 0.55), 2.5),
-      );
-    }
-  }
-
-  void _face(
-    Canvas c,
-    Offset at,
-    double k, {
-    required bool sings,
-    required bool happy,
-    required bool shut,
-  }) {
-    final pen = JellyInk.line(JellyColors.face, 2.6 * k);
-    for (final q in const [-1, 1]) {
-      final eye = at + Offset(q * 10 * k, -1);
-      if (happy || shut) {
-        c.drawArc(
-          Rect.fromCircle(center: eye + Offset(0, 2 * k), radius: 3.6 * k),
-          math.pi,
-          math.pi,
-          false,
-          pen,
-        );
-      } else {
-        JellyInk.disc(c, eye.dx, eye.dy, 3.2 * k, JellyColors.face);
-      }
-    }
-    if (sings) {
-      c.drawOval(
-        Rect.fromCenter(
-          center: at + Offset(0, 10 * k),
-          width: 8 * k,
-          height: 10 * k,
-        ),
-        JellyInk.fill(JellyColors.face),
-      );
-    } else {
-      c.drawArc(
-        Rect.fromCircle(center: at + Offset(0, 6 * k), radius: 5 * k),
-        0.2,
-        math.pi - 0.4,
-        false,
-        pen,
-      );
-    }
   }
 
   @override

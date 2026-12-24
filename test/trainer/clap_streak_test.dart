@@ -452,6 +452,7 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('voices_streak')), findsNothing);
     await tester.pump(const Duration(milliseconds: 1200));
+    await tester.tap(find.byKey(const Key('voices_next')));
     await tester.pump();
     await tester.tap(find.byKey(Key('voices_${answers[1]}')));
     await tester.pump();

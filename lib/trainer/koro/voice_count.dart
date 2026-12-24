@@ -4,9 +4,14 @@ import 'package:flutter/material.dart';
 
 import '../app/scope.dart';
 import '../domain/trainers.dart';
-import '../quiz/quiz_view.dart';
+import '../quiz/sound_scene.dart' show StageSound;
+import '../ui/answer_tiles.dart';
+import '../ui/exercise_header.dart';
+import '../ui/exercise_page.dart';
+import '../ui/jelly_stage.dart';
 import '../ui/kit.dart';
 import '../ui/motion.dart';
+import '../ui/note_scene.dart';
 import '../ui/round_streak.dart';
 import '../../domain/lang.dart';
 
@@ -34,66 +39,76 @@ class VoiceCountScreen extends StatefulWidget {
 
 class _VoiceCountScreenState extends State<VoiceCountScreen> {
   late final math.Random _random = widget.random ?? math.Random();
+  late final StageSound _sound = StageSound(TrainerScope.read(context).audio);
+  final _page = ScrollController();
   int _index = 0;
   int _correct = 0;
   late int _answer;
   late List<int> _notes;
-  bool? _frame;
   int? _picked;
   bool _done = false;
   final RoundStreak _streak = RoundStreak();
 
+  bool get _right => _picked == _answer;
+
   @override
   void initState() {
     super.initState();
-    _next(play: false);
+    _ask();
     WidgetsBinding.instance.addPostFrameCallback((_) => _play());
   }
 
-  void _next({bool play = true}) {
-    _answer = 2 + _random.nextInt(3);
-    _notes = choirVoicing(_answer, _random);
-    _frame = null;
-    _picked = null;
-    if (play) _play();
+  @override
+  void dispose() {
+    _sound.dispose();
+    _page.dispose();
+    super.dispose();
   }
 
-  void _play() => TrainerScope.of(
-    context,
-  ).audio.play(SoundSpec([ToneEvent(0, 2.0, _notes)]));
+  void _ask() {
+    _answer = 2 + _random.nextInt(3);
+    _notes = choirVoicing(_answer, _random);
+    _picked = null;
+  }
+
+  void _play() {
+    if (!mounted) return;
+    _sound.play(SoundSpec([ToneEvent(0, 2.0, _notes)]), _index);
+    if (_picked == null) showUnderStage(context, _page);
+  }
 
   void _pick(int n) {
     if (_picked != null) return;
-    final ok = n == _answer;
     setState(() {
       _picked = n;
-      _frame = ok;
-      if (ok) _correct++;
-      _streak.record(ok);
+      if (_right) _correct++;
+      _streak.record(_right);
     });
-    Future<void>.delayed(const Duration(milliseconds: 1100), () {
-      if (!mounted) return;
-      if (_index == widget.length - 1) {
-        TrainerScope.of(context).store
-          ..recordSession()
-          ..markVoiceDone();
-        setState(() => _done = true);
-        return;
-      }
-      setState(() {
-        _index++;
-        _next();
-      });
+    showStage(context, _page);
+  }
+
+  void _next() {
+    if (_index == widget.length - 1) {
+      TrainerScope.of(context).store
+        ..recordSession()
+        ..markVoiceDone();
+      setState(() => _done = true);
+      return;
+    }
+    setState(() {
+      _index++;
+      _ask();
     });
+    _play();
   }
 
   @override
   Widget build(BuildContext context) {
-    final audio = TrainerScope.of(context).audio;
     if (_done) {
-      return Scaffold(
-        backgroundColor: TC.canvas,
-        body: SafeArea(
+      return ExercisePage(
+        tone: StageTone.distance,
+        header: const SizedBox.shrink(),
+        body: FitOrScroll(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
@@ -162,100 +177,150 @@ class _VoiceCountScreenState extends State<VoiceCountScreen> {
         ),
       );
     }
-    return Scaffold(
-      backgroundColor: TC.canvas,
+    return ExercisePage(
+      tone: StageTone.distance,
+      header: ExerciseHeader(
+        title: tr('Kaç ses', 'How many voices'),
+        category: tr('Kulak eğitimi, çok seslilik', 'Ear training, parts'),
+        progress: (_index + (_picked == null ? 0 : 1)) / widget.length,
+        counter: '${_index + 1}/${widget.length}',
+        trailing: _picked != null && _right && _streak.active
+            ? PopIn(
+                key: ValueKey('voices_streak_${_streak.count}'),
+                child: StreakChip(
+                  key: const Key('voices_streak'),
+                  count: _streak.count,
+                  // With large text the exercise's name needs the room.
+                  percent: largeText(context)
+                      ? null
+                      : ratioPercent(_correct / (_index + 1)),
+                ),
+              )
+            : null,
+      ),
+      // A Builder: words are measured with the text style in effect under
+      // the Scaffold.
       body: Builder(
-        builder: (context) => SafeArea(
-          child: FitOrScroll(
-            child: Column(
-              children: [
-                TopBar(
-                  title: tr('Ses / Çok seslilik', 'Voice / Parts'),
-                  progress:
-                      (_index + (_picked == null ? 0 : 1)) / widget.length,
-                  progressColor: TC.koro,
-                  counter: '${_index + 1} / ${widget.length}',
-                ),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(24, 16, 24, 0),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: PageTitle(
-                          tr(
-                            'Kaç ses duyuyorsun?',
-                            'How many voices do you hear?',
-                          ),
-                        ),
-                      ),
-                      // DESIGN-23b: compact streak pill beside the title.
-                      if (_frame == true && _streak.active)
-                        PopIn(
-                          key: ValueKey('voices_streak_${_streak.count}'),
-                          child: StreakChip(
-                            key: const Key('voices_streak'),
-                            count: _streak.count,
-                            percent: ratioPercent(_correct / (_index + 1)),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const Spacer(),
-                ListenDisc(
-                  color: TC.koro,
-                  playing: audio.playing,
-                  playLength: () => audio.playLength,
-                  onTap: _picked == null ? _play : null,
-                  celebrate: _frame == true,
-                ),
-                const Spacer(),
-                Text(
-                  _picked == null
-                      ? tr(
-                          'Aynı anda kaç ses çalıyor?',
-                          'How many notes are sounding at once?',
-                        )
-                      : _frame == true
-                      ? tr('Tam isabet!', 'Spot on!')
-                      : tr('Doğrusu $_answer ses', 'It was $_answer voices'),
-                  style: TT.title,
-                ),
-                const SizedBox(height: 16),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                  child: Row(
-                    children: [
-                      for (final n in const [2, 3, 4])
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 5),
-                            child: AppCard(
-                              lift: false,
-                              key: Key('voices_$n'),
-                              border: _picked == null
-                                  ? TC.line
-                                  : n == _answer
-                                  ? TC.green
-                                  : (n == _picked ? TC.red : TC.line),
-                              onTap: _picked == null ? () => _pick(n) : null,
-                              child: Column(
-                                children: [
-                                  Text('$n', style: TT.h1),
-                                  Text(tr('ses', 'voices'), style: TT.small),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+        builder: (context) => StagePage(
+          controller: _page,
+          stage: ListenableBuilder(
+            listenable: _sound,
+            builder: (context, _) => _stage(context),
+          ),
+          below: [const SizedBox(height: 10), _answers(context)],
+        ),
+      ),
+      pinned: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
+          child: ListenableBuilder(
+            listenable: _sound,
+            builder: (context, _) => _actions(),
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _actions() {
+    final playing = _sound.tag != null;
+    if (_picked == null) {
+      return BigButton(
+        key: const Key('voices_listen'),
+        label: playing
+            ? tr('Çalıyor…', 'Playing…')
+            : tr('Tekrar dinle', 'Listen again'),
+        icon: Ic.volume2,
+        color: TC.card,
+        onPressed: playing ? null : _play,
+      );
+    }
+    return Row(
+      children: [
+        ListenAgainButton(
+          key: const Key('voices_listen'),
+          label: tr('Yeniden dinle', 'Hear it again'),
+          onPressed: playing ? null : _play,
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: BigButton(
+            key: const Key('voices_next'),
+            label: _index == widget.length - 1
+                ? tr('Sonucu gör', 'See the result')
+                : tr('Sonraki', 'Next'),
+            icon: Ic.arrowRight,
+            onPressed: _next,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// One closed lantern until the answer, because their number is the
+  /// answer; then one for each voice, at its pitch.
+  Widget _stage(BuildContext context) {
+    final question = tr('Kaç ses duyuyorsun?', 'How many voices do you hear?');
+    final right = tr('Tam isabet!', 'Spot on!');
+    String was(int n) => tr('Doğrusu $n ses', 'It was $n voices');
+    final titles = [question, right, was(4)];
+    final hold = !largeText(context);
+    final answered = _picked != null;
+    final ask = tr(
+      'Aynı anda kaç ses çalıyor?',
+      'How many notes are sounding at once?',
+    );
+    final count = tr(
+      'Fenerleri say, yeniden dinle.',
+      'Count the lanterns, then hear it again.',
+    );
+    final low = _notes.first, span = _notes.last - low;
+    return JellyStage(
+      title: !answered
+          ? question
+          : _right
+          ? right
+          : was(_answer),
+      titleRoom: hold ? titles : const [],
+      titleSize: stageTitleSize(context, titles),
+      text: answered ? count : ask,
+      textRoom: hold ? [ask, count] : const [],
+      minScene: compactStage(context) ? 120 : 190,
+      scene: NoteScene(
+        object: NoteObject.lantern,
+        count: 1,
+        heights: answered
+            ? [for (final n in _notes) 2 * (n - low) / span - 1]
+            : null,
+        onsets: [for (var i = 0; i < (answered ? _answer : 1); i++) 0],
+        sound: _sound.started,
+        mood: !answered
+            ? NoteMood.waiting
+            : _right
+            ? NoteMood.right
+            : NoteMood.played,
       ),
     );
   }
+
+  Widget _answers(BuildContext context) => AnswerTiles(
+    options: [
+      for (final n in _counts)
+        (label: tr('$n ses', '$n voices'), icon: null, shape: null),
+    ],
+    icons: false,
+    compact: compactStage(context),
+    motion: true,
+    stateOf: (i) => _picked == null
+        ? AnswerState.open
+        : _counts[i] == _answer
+        ? AnswerState.correct
+        : _counts[i] == _picked
+        ? AnswerState.wrong
+        : AnswerState.closed,
+    onTap: (i) => _pick(_counts[i]),
+    keyOf: (i) => Key('voices_${_counts[i]}'),
+  );
+
+  static const _counts = [2, 3, 4];
 }

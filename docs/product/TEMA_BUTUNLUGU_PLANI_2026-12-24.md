@@ -1,6 +1,6 @@
 # Tek tema: bütün egzersizler için refactor planı (TEMA-01)
 
-24 Aralık 2026. Durum: **tema ve renkler onaylandı, T1, T2 ve T3 kodlandı; T4–T6 sırada.** Kullanıcı: "seçtiğim ayarlar
+24 Aralık 2026. Durum: **tema ve renkler onaylandı, T1–T4 kodlandı; T5 ve T6 sırada.** Kullanıcı: "seçtiğim ayarlar
 güzel. sadece mavi renk hâkim olmasın genel olarak. sonra değişebiliriz rengi ama tema uygun".
 Tıklanabilir çalışma: [design-exports/tema-butunluk-2026-12-24](../../design-exports/tema-butunluk-2026-12-24/index.html)
 (ses için `design-exports` sunucusuyla açılır; kullanıcının piyano kayıtlarını içerdiği için yayınlanmaz).
@@ -58,7 +58,7 @@ maviye yakındır, yalnız ton değişir. Yeşil, sarı ve kırmızı aile rengi
 | Söyleme, ısınma, parti dersi | Mürdüm `#925483` / `#77446B` | T1, uygulamada |
 | Yön, ezgi çizgisi | Petrol `#227486` / `#1F6373` | T2, uygulamada |
 | Aralık, akor, dizi, derece | Menekşe `#6D60B8` / `#574C9A` | T2, uygulamada; akor T3'te |
-| Ezgi diktesi, yanlış nota | Kil `#92614A` / `#7A4F3B` | Taslakta, T4 |
+| Ezgi diktesi, yanlış nota | Kil `#92614A` / `#7A4F3B` | T4, uygulamada |
 
 Renkler sonradan değişebilir: hepsi `lib/app/ui/stage_tone.dart` içinde, tek yerde durur.
 Egzersiz dışındaki ekranlarda bir ekranda en çok bir büyük mavi yüzey olur.
@@ -147,7 +147,7 @@ hiçbirinde değişmez.
 | **T1 Renk ve iskelet** | Yeni mavi, dolgu/yazı ayrımı, koyu tema sahnesi, ortak ekran iskeleti; sahneli beş ekran buna geçer | Renk bütün uygulamaya değer |
 | **T2 Dinle ve seç** | Programın yedi tur türü + eski ritim diktesi; balon ve fener çizimi | En çok kullanılan ekran; uzun soru ve on şık |
 | **T3 Soru ekranı (kodlandı)** | Beş beceri, ders, serbest çalışma, tekrar, seviye testi | Büyük dosya (1787 satır), süreli soru, klavyeli cevap |
-| **T4 Dikte ve oyun** | Ezgi diktesi, yanlış nota, kaç ses; boncuk | Sahnede dokunulan boncuk ekran okuyucuya düğme olarak görünmeli |
+| **T4 Dikte ve oyun (kodlandı)** | Ezgi diktesi, yanlış nota, kaç ses; boncuk | Sahnede dokunulan boncuk ekran okuyucuya düğme olarak görünmeli |
 | **T5 Ses** | Isınma, tek ses, ses aralığı, mikrofon testi, kısa cümle | Mikrofonlu ekranlar gerçek telefonda denenmeli |
 | **T6 Sonuç ve çerçeve** | Tur sonucu, kontrol, sınav, düello, koro nabzı, listeler | Sonuç metinlerinin anlamı korunmalı |
 

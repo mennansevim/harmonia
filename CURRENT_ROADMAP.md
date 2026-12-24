@@ -1,9 +1,15 @@
 # Resonia — Current Roadmap
 
+**2026-12-24 — TEMA-01 T4 (kod tamam; telefon, kulak ve eğitimci kontrolü açık):**
+Ezgi diktesinin iki ekranı (program ve koro) tek görünümde: notalar ipte boncuk, kontrolden sonra ip
+ezginin şeklini alır. "Yanlış notayı bul"da boncuklara sahnede dokunulur. İkisi kil renginde. "Kaç ses"
+menekşe sahnede; cevaba kadar tek fener. Sorular, ses, puan ve geçme ölçütü değişmedi. "Kaç ses"
+artık kendiliğinden geçmez, "Sonraki" düğmesi bekler. Sıradaki dilim **T5** (ses ekranları).
+
 **2026-12-24 — TEMA-01 T3 (kod tamam; telefon, kulak ve eğitimci kontrolü açık):**
 Nota, aralık, akor, dizi ve yürüyüş soruları (ders, serbest çalışma, tekrar, seviye testi) ve ders
 anlatımı fenerli menekşe sahnede. Orta disk ve noktalı başlık kalktı; süre sahnenin zemininde,
-çalma düğmesi altta. Sorular, ses, puan ve süre değişmedi. Sıradaki dilim **T4** (dikte ve oyun).
+çalma düğmesi altta. Sorular, ses, puan ve süre değişmedi.
 Not: aralık dersindeki "Birlikte çalınan" adımı iki sesi birlikte değil sırayla çalıyor (eski
 davranış, dokunulmadı); karar bekliyor.
 

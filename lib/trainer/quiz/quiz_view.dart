@@ -993,17 +993,12 @@ class _QuizViewState extends State<QuizView> {
         !_q.tonal &&
         store.keyboard &&
         store.transposition == 0) {
-      // Its height is fixed here: the page asks for it before it lays the
-      // keys out.
-      return SizedBox(
-        height: PianoAnswer.height,
-        child: PianoAnswer(
-          enabled: {for (final o in _q.options) int.parse(o)},
-          correct: _correctPick == null ? null : int.parse(_correctPick!),
-          wrong: {for (final w in _wrongPicks) int.parse(w)},
-          notation: store.notation,
-          onTap: _answering ? (pc) => _pick('$pc') : null,
-        ),
+      return PianoAnswer(
+        enabled: {for (final o in _q.options) int.parse(o)},
+        correct: _correctPick == null ? null : int.parse(_correctPick!),
+        wrong: {for (final w in _wrongPicks) int.parse(w)},
+        notation: store.notation,
+        onTap: _answering ? (pc) => _pick('$pc') : null,
       );
     }
     return AnswerTiles(
@@ -1296,6 +1291,7 @@ class PianoAnswer extends StatelessWidget {
     required this.notation,
     required this.onTap,
     this.noteLabel,
+    this.height = 170,
   });
   final Set<int> enabled;
   final int? correct;
@@ -1304,101 +1300,104 @@ class PianoAnswer extends StatelessWidget {
   final ValueChanged<int>? onTap;
   final String Function(int)? noteLabel;
 
-  static const height = 170.0;
+  /// Lower on a short phone, where the notes written have to stay in view.
+  final double height;
 
   /// The keys are white and black in both themes, so their inks are fixed.
   static const _black = Color(0xFF121F3D), _name = Color(0xFF526382);
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, c) {
-      final whiteW = c.maxWidth / 7;
-      String label(int pc) =>
-          noteLabel?.call(pc) ?? PitchClass.name(pc, notation);
-      Color fill(int pc, bool black) => correct == pc
-          ? TC.green
-          : wrong.contains(pc)
-          ? TC.red
-          : black
-          ? (enabled.contains(pc) ? _black : const Color(0xFF9AA3B2))
-          : (enabled.contains(pc) ? Colors.white : const Color(0xFFF0EFF8));
-      Widget key(
-        int pc,
-        bool black,
-        double left,
-        double width,
-        double height,
-      ) => Positioned(
-        left: left,
-        top: 0,
-        width: width,
-        height: height,
-        child: Semantics(
-          button: true,
-          label: label(pc),
-          child: GestureDetector(
-            onTap: onTap != null && enabled.contains(pc)
-                ? () => onTap!(pc)
-                : null,
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 1),
-              alignment: Alignment.bottomCenter,
-              padding: const EdgeInsets.only(bottom: 8),
-              decoration: BoxDecoration(
-                color: fill(pc, black),
-                borderRadius: const BorderRadius.vertical(
-                  bottom: Radius.circular(8),
+  // Its height is known without the keys, which a page that fits itself to
+  // the screen has to ask for.
+  Widget build(BuildContext context) => SizedBox(
+    height: height,
+    child: LayoutBuilder(
+      builder: (context, c) {
+        final whiteW = c.maxWidth / 7;
+        String label(int pc) =>
+            noteLabel?.call(pc) ?? PitchClass.name(pc, notation);
+        Color fill(int pc, bool black) => correct == pc
+            ? TC.green
+            : wrong.contains(pc)
+            ? TC.red
+            : black
+            ? (enabled.contains(pc) ? _black : const Color(0xFF9AA3B2))
+            : (enabled.contains(pc) ? Colors.white : const Color(0xFFF0EFF8));
+        Widget key(
+          int pc,
+          bool black,
+          double left,
+          double width,
+          double height,
+        ) => Positioned(
+          left: left,
+          top: 0,
+          width: width,
+          height: height,
+          child: Semantics(
+            button: true,
+            label: label(pc),
+            child: GestureDetector(
+              onTap: onTap != null && enabled.contains(pc)
+                  ? () => onTap!(pc)
+                  : null,
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: 1),
+                alignment: Alignment.bottomCenter,
+                padding: const EdgeInsets.only(bottom: 8),
+                decoration: BoxDecoration(
+                  color: fill(pc, black),
+                  borderRadius: const BorderRadius.vertical(
+                    bottom: Radius.circular(8),
+                  ),
+                  border: Border.all(color: TC.line),
                 ),
-                border: Border.all(color: TC.line),
-              ),
-              // A judged key carries its mark: colour never says it alone.
-              child: correct == pc || wrong.contains(pc)
-                  ? Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          correct == pc ? Ic.check : Ic.x,
-                          size: 18,
-                          color: TC.contrastOn(fill(pc, black)),
-                        ),
-                        if (!black)
-                          Text(
-                            label(pc),
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: TC.contrastOn(fill(pc, black)),
-                            ),
+                // A judged key carries its mark: colour never says it alone.
+                child: correct == pc || wrong.contains(pc)
+                    ? Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            correct == pc ? Ic.check : Ic.x,
+                            size: 18,
+                            color: TC.contrastOn(fill(pc, black)),
                           ),
-                      ],
-                    )
-                  : black
-                  ? null
-                  : Text(
-                      label(pc),
-                      style: const TextStyle(fontSize: 11, color: _name),
-                    ),
+                          if (!black)
+                            Text(
+                              label(pc),
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: TC.contrastOn(fill(pc, black)),
+                              ),
+                            ),
+                        ],
+                      )
+                    : black
+                    ? null
+                    : Text(
+                        label(pc),
+                        style: const TextStyle(fontSize: 11, color: _name),
+                      ),
+              ),
             ),
           ),
-        ),
-      );
-      const blacks = {1: 1, 3: 2, 6: 4, 8: 5, 10: 6};
-      return SizedBox(
-        height: height,
-        child: Stack(
+        );
+        const blacks = {1: 1, 3: 2, 6: 4, 8: 5, 10: 6};
+        return Stack(
           children: [
             for (var i = 0; i < 7; i++)
-              key(PitchClass.whiteKeys[i], false, i * whiteW, whiteW, 170),
+              key(PitchClass.whiteKeys[i], false, i * whiteW, whiteW, height),
             for (final e in blacks.entries)
               key(
                 e.key,
                 true,
                 e.value * whiteW - whiteW * 0.3,
                 whiteW * 0.6,
-                105,
+                height * 0.62,
               ),
           ],
-        ),
-      );
-    },
+        );
+      },
+    ),
   );
 }

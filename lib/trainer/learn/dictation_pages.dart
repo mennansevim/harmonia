@@ -22,6 +22,7 @@ import '../ui/jelly_stage.dart';
 import '../ui/kit.dart';
 import '../ui/shrink_or_scroll.dart';
 import 'compare_buttons.dart';
+import 'dictation_board.dart';
 
 // Seviye 6+ dictation pages (design doc 2026-12-04 §4). Tap answers only:
 // nothing here opens the microphone. A finished round is one result in the
@@ -402,35 +403,75 @@ class _MelodicDictationPageState extends State<MelodicDictationPage>
   Widget build(BuildContext context) {
     final total = _round.melodies.length;
     final result = _result;
-    return Scaffold(
-      backgroundColor: TC.canvas,
-      body: SafeArea(
-        child: Column(
-          children: [
-            TopBar(
-              title: widget.title,
-              progress: result != null
-                  ? 1
-                  : (_index + (_marks != null ? 1 : 0)) / total,
-              counter: result != null ? null : '${_index + 1}/$total',
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-                child: result != null ? _resultView(result) : _question(),
-              ),
-            ),
-            // The main action sits under the scroll, always on screen, on
-            // a small phone and with large text too.
-            if (result == null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-                child: _actions(),
-              ),
-          ],
-        ),
+    final header = ExerciseHeader(
+      title: widget.title,
+      category: tr('Kulak eğitimi, ezgi', 'Ear training, melody'),
+      progress: result != null
+          ? 1
+          : (_index + (_marks != null ? 1 : 0)) / total,
+      counter: result != null ? null : '${_index + 1}/$total',
+      onInfo: () => showExerciseInfoSheet(
+        context,
+        title: tr('Bu egzersiz hakkında', 'About this exercise'),
+        paragraphs: _about(),
       ),
+      chips: result != null
+          ? const []
+          : [
+              if (_round.key != MelodicDictationKey.cMajor)
+                ExerciseChip(
+                  _keyName(_round.key),
+                  key: const Key('dictation_key'),
+                ),
+              if (_listensLeft case final left?)
+                ExerciseChip(
+                  tr('$left hak kaldı', '$left listens left'),
+                  key: const Key('dictation_listens'),
+                ),
+              ExerciseChip(tr('Taslak', 'Draft'), warn: true),
+            ],
     );
+    if (result != null) {
+      return ExercisePage(
+        tone: StageTone.writing,
+        header: header,
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+          child: _resultView(result),
+        ),
+      );
+    }
+    return _question(header);
+  }
+
+  List<String> _about() {
+    final tonic = _pitchName(_round.key.pitchClass(0));
+    return [
+      _degrees
+          ? tr(
+              'Ezgiyi dinle. İlk nota 1. derece ($tonic), yazılı. Kalan '
+                  'notaların derecesini sırayla seç.',
+              'Listen. The first note, degree 1 ($tonic), is written. Tap '
+                  'the degrees of the other notes in order.',
+            )
+          : tr(
+              'Ezgiyi dinle. İlk nota $tonic, yazılı. Kalan notaları sırayla '
+                  'klavyeden seç.',
+              'Listen. The first note, $tonic, is written. Tap the other '
+                  'notes in order.',
+            ),
+      // 2026-12-09 revision: sing it before writing it. A prompt only:
+      // nothing here opens the microphone or records the singing.
+      tr(
+        'Önce ezgiyi kendi sesinle söyle, sonra yaz. Söylediğin kaydedilmez.',
+        'Sing the melody yourself first, then write it. Your singing is not '
+            'recorded.',
+      ),
+      tr(
+        'Taslak içerik: ezgiler ve ölçüt eğitimci onayı bekliyor.',
+        'Draft content: melodies and criterion await educator review.',
+      ),
+    ];
   }
 
   Widget _resultView(ExerciseResult r) {
@@ -458,250 +499,79 @@ class _MelodicDictationPageState extends State<MelodicDictationPage>
     );
   }
 
-  Widget _question() {
-    final marks = _marks;
+  Widget _question(Widget header) {
     final heard = !_listening && _plays[_index] > 0;
-    final right = marks != null && marks.right == _melody.length;
-    final tonic = _pitchName(_round.key.pitchClass(0));
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Tag(
-          tr(
-            'EZGİ ${_index + 1}/${_round.melodies.length} · '
-                '${_melody.length} NOTA',
-            'MELODY ${_index + 1}/${_round.melodies.length} · '
-                '${_melody.length} NOTES',
-          ),
-          color: TC.primary,
-        ),
-        const SizedBox(height: 10),
-        if (_round.key != MelodicDictationKey.cMajor)
-          Text(
-            _keyName(_round.key),
-            key: const Key('dictation_key'),
-            style: TT.title,
-          ),
-        Text(
-          _degrees
-              ? tr(
-                  'Ezgiyi dinle. İlk nota 1. derece ($tonic), yazılı. Kalan '
-                      'notaların derecesini sırayla seç.',
-                  'Listen. The first note, degree 1 ($tonic), is written. Tap '
-                      'the degrees of the other notes in order.',
-                )
-              : tr(
-                  'Ezgiyi dinle. İlk nota $tonic, yazılı. Kalan notaları sırayla '
-                      'klavyeden seç.',
-                  'Listen. The first note, $tonic, is written. Tap the other '
-                      'notes in order.',
-                ),
-          style: TT.body,
-        ),
-        const SizedBox(height: 6),
-        // 2026-12-09 revision: sing it before writing it. A prompt only:
-        // nothing here opens the microphone or records the singing.
-        Text(
-          tr(
-            'Önce ezgiyi kendi sesinle söyle, sonra yaz. Söylediğin '
-                'kaydedilmez.',
-            'Sing the melody yourself first, then write it. Your singing '
-                'is not recorded.',
-          ),
-          key: const Key('dictation_sing_first'),
-          style: TT.small,
-        ),
-        if (_listenFailed)
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              tr(
-                'Ezgi tamamlanmadı. Yeniden dene.',
-                'Playback did not finish. Try again.',
-              ),
-              key: const Key('dictation_listen_failed'),
-              style: TT.small,
+    final open = _marks == null && heard;
+    return DictationBoard(
+      header: header,
+      hint: tr(
+        'Önce söyle, sonra yaz. Sesin kaydedilmez.',
+        'Sing it, then write. Nothing is recorded.',
+      ),
+      hintKey: const Key('dictation_sing_first'),
+      listenKey: const Key('dictation_listen'),
+      resultKey: const Key('dictation_feedback'),
+      failedKey: const Key('dictation_listen_failed'),
+      target: _melody,
+      answer: _answer,
+      given: 1,
+      marks: _marks,
+      nameOf: (offset) => _degrees
+          ? '${_round.key.scale.indexOf(offset) + 1}'
+          : _pitchName(_round.key.pitchClass(offset)),
+      heard: _plays[_index] > 0,
+      listening: _listening,
+      canListen: _audioActive && _listensLeft != 0,
+      sound: _sounding ? _playRevision : null,
+      comparing: _comparing,
+      failed: _listenFailed,
+      modes: widget.level.degreeAnswer
+          ? Segmented<bool>(
+              key: const Key('dictation_answer_mode'),
+              values: const [false, true],
+              selected: _degrees,
+              label: (d) => !d
+                  ? tr('Nota', 'Note')
+                  : largeText(context)
+                  ? tr('Derece', 'Degree')
+                  : tr('Derece (1–7)', 'Degree (1–7)'),
+              onChanged: (d) => setState(() => _degrees = d),
+            )
+          : null,
+      keyboard: _degrees
+          ? _DegreeAnswer(scale: _round.key.scale, onTap: open ? _tap : null)
+          : PianoAnswer(
+              key: const Key('dictation_piano'),
+              height: compactStage(context) ? 140 : 170,
+              enabled: _round.key.scale.map(_round.key.pitchClass).toSet(),
+              correct: null,
+              wrong: const {},
+              // D4: Do Re Mi on the keys, whatever the app's naming.
+              notation: NoteNotation.solfege,
+              noteLabel: _pitchName,
+              onTap: open ? (pc) => _tap(_round.key.offsetFor(pc)) : null,
             ),
-          ),
-        if (widget.level.degreeAnswer) ...[
-          const SizedBox(height: 10),
-          Segmented<bool>(
-            key: const Key('dictation_answer_mode'),
-            values: const [false, true],
-            selected: _degrees,
-            label: (d) =>
-                d ? tr('Derece (1–7)', 'Degree (1–7)') : tr('Nota', 'Note'),
-            onChanged: (d) => setState(() => _degrees = d),
-          ),
-        ],
-        const SizedBox(height: 14),
-        _Slots(
-          answer: _answer,
-          target: _melody,
-          marks: marks,
-          onTap: _replay,
-          degrees: _degrees,
-          keyScale: _round.key,
-          pitchName: _pitchName,
+      onListen: _listen,
+      onUndo: _marks == null && _answer.length > 1
+          ? () => setState(_answer.removeLast)
+          : null,
+      onCheck: _check,
+      onNext: _next,
+      nextLabel: _index < _round.melodies.length - 1
+          ? tr('Sonraki', 'Next')
+          : tr('Sonucu gör', 'See the result'),
+      onCompare: (side) => _compare(
+        side,
+        renderMelody(
+          side == CompareSide.chosen ? _answers[_index]! : _melody,
+          key: _round.key,
         ),
-        const SizedBox(height: 14),
-        // The feedback line's room is held from the start (an invisible
-        // copy of its longest form), so the keys below never jump when it
-        // comes.
-        Stack(
-          children: [
-            ExcludeSemantics(
-              child: Visibility(
-                visible: false,
-                maintainSize: true,
-                maintainAnimation: true,
-                maintainState: true,
-                child: Text(
-                  tr(
-                    '${_melody.length}/${_melody.length} nota doğru · '
-                        '${_melody.length} nota eksik. Doğrusu kutuların '
-                        'altında.',
-                    '${_melody.length} of ${_melody.length} notes right · '
-                        '${_melody.length} missing. The melody is under the '
-                        'boxes.',
-                  ),
-                  style: TT.title,
-                ),
-              ),
-            ),
-            if (marks != null)
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  right
-                      ? tr('Hepsi doğru!', 'All correct!')
-                      : tr(
-                          '${marks.right}/${_melody.length} nota doğru'
-                              '${marks.missing > 0 ? ' · ${marks.missing} nota eksik' : ''}. '
-                              'Doğrusu kutuların altında.',
-                          '${marks.right} of ${_melody.length} notes right'
-                              '${marks.missing > 0 ? ' · ${marks.missing} missing' : ''}. '
-                              'The melody is under the boxes.',
-                        ),
-                  key: const Key('dictation_feedback'),
-                  style: TT.title.copyWith(color: right ? TC.green : TC.ink),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        if (_degrees)
-          _DegreeAnswer(
-            scale: _round.key.scale,
-            onTap: marks == null && heard ? _tap : null,
-          )
-        else
-          PianoAnswer(
-            key: const Key('dictation_piano'),
-            enabled: _round.key.scale.map(_round.key.pitchClass).toSet(),
-            correct: null,
-            wrong: const {},
-            // D4: Do Re Mi on the keys, whatever the app's naming.
-            notation: NoteNotation.solfege,
-            noteLabel: _pitchName,
-            onTap: marks == null && heard
-                ? (pc) => _tap(_round.key.offsetFor(pc))
-                : null,
-          ),
-        if (marks == null && _answer.length > 1)
-          TextLink(
-            tr('Son notayı sil', 'Remove the last note'),
-            key: const Key('dictation_undo'),
-            onTap: () => setState(_answer.removeLast),
-          ),
-        const SizedBox(height: 8),
-        Text(
-          tr(
-            'Taslak içerik: ezgiler ve ölçüt eğitimci onayı bekliyor.',
-            'Draft content: melodies and criterion await educator review.',
-          ),
-          style: TT.small.copyWith(fontSize: 11.5),
-          textAlign: TextAlign.center,
-        ),
-      ],
+      ),
+      onBead: _replay,
     );
   }
 
-  /// Listen and check before the answer, "Sonraki ezgi" after it.
-  Widget _actions() {
-    final left = _listensLeft;
-    final full = _answer.length == _melody.length;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (_marks == null) ...[
-          BigButton(
-            key: const Key('dictation_listen'),
-            label: _listening
-                ? tr('Ezgi çalıyor…', 'Playing the melody…')
-                : left == null
-                ? tr('Ezgiyi dinle', 'Play the melody')
-                : tr(
-                    'Ezgiyi dinle · $left hak kaldı',
-                    'Play the melody · $left left',
-                  ),
-            icon: Ic.play,
-            onPressed: !_audioActive || _listening || left == 0
-                ? null
-                : _listen,
-          ),
-          const SizedBox(height: 8),
-          SoftButton(
-            key: const Key('dictation_check'),
-            label: tr('Kontrol et', 'Check'),
-            onPressed: full && !_listening && _plays[_index] > 0
-                ? _check
-                : null,
-          ),
-        ] else ...[
-          BigButton(
-            key: const Key('dictation_next'),
-            label: _index < _round.melodies.length - 1
-                ? tr('Sonraki ezgi', 'Next melody')
-                : tr('Sonucu gör', 'See the result'),
-            icon: Ic.arrowRight,
-            onPressed: _next,
-          ),
-          // The check button's room stays, so the bar keeps its height and
-          // the page above does not move when the answer is checked. A wrong
-          // answer uses that room to compare the two melodies.
-          const SizedBox(height: 8),
-          Stack(
-            alignment: Alignment.center,
-            children: [
-              HeldRoom(
-                visible: false,
-                child: SoftButton(
-                  label: tr('Kontrol et', 'Check'),
-                  onPressed: null,
-                ),
-              ),
-              if (_marks!.right != _melody.length)
-                CompareButtons(
-                  playing: _comparing,
-                  written: true,
-                  onPlay: (side) => _compare(
-                    side,
-                    renderMelody(
-                      side == CompareSide.chosen ? _answers[_index]! : _melody,
-                      key: _round.key,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ],
-    );
-  }
-
-  /// A box tapped after checking: the right note, then yours if different.
+  /// A bead tapped after checking: the right note, then yours if different.
   void _replay(int slot) {
     if (_listening) return;
     final marks = _marks;
@@ -754,98 +624,6 @@ class _DegreeAnswer extends StatelessWidget {
       ),
     ),
   );
-}
-
-class _Slots extends StatelessWidget {
-  const _Slots({
-    required this.answer,
-    required this.target,
-    required this.marks,
-    required this.onTap,
-    this.degrees = false,
-    required this.keyScale,
-    required this.pitchName,
-  });
-  final List<int> answer;
-  final List<int> target;
-  final DictationAlignment? marks;
-  final ValueChanged<int> onTap;
-
-  /// Label the boxes with degree numbers instead of Do Re Mi.
-  final bool degrees;
-  final MelodicDictationKey keyScale;
-  final String Function(int) pitchName;
-
-  @override
-  Widget build(BuildContext context) {
-    String name(int offset) => degrees
-        ? '${keyScale.scale.indexOf(offset) + 1}'
-        : pitchName(keyScale.pitchClass(offset));
-    final m = marks;
-    return Wrap(
-      alignment: WrapAlignment.center,
-      spacing: 6,
-      runSpacing: 6,
-      children: [
-        for (var i = 0; i < target.length; i++)
-          GestureDetector(
-            key: Key('dictation_slot_$i'),
-            onTap: () => onTap(i),
-            child: Container(
-              width: 48,
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              decoration: BoxDecoration(
-                color: m == null
-                    ? (i == 0 ? TC.card : Colors.white)
-                    : switch (m.slots[i].mark) {
-                        DictationMark.right => TC.greenSoft,
-                        DictationMark.wrong => const Color(0xFFFDE3E1),
-                        DictationMark.missing => TC.card,
-                      },
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: m == null
-                      ? TC.line
-                      : m.slots[i].mark == DictationMark.right
-                      ? TC.green
-                      : TC.red,
-                ),
-              ),
-              // Every box keeps three rows (lock, note, the right note
-              // under a miss), so checking never changes its height.
-              child: Column(
-                children: [
-                  HeldRoom(
-                    visible: i == 0 && m == null,
-                    child: Icon(Ic.lock, size: 12, color: TC.muted),
-                  ),
-                  Text(
-                    m == null
-                        ? (i < answer.length ? name(answer[i]) : '·')
-                        : switch (m.slots[i]) {
-                            DictationSlot(mark: DictationMark.right) => name(
-                              target[i],
-                            ),
-                            DictationSlot(given: final g?) => name(g),
-                            _ => '—',
-                          },
-                    style: TT.body.copyWith(fontWeight: FontWeight.w600),
-                  ),
-                  HeldRoom(
-                    visible:
-                        m != null && m.slots[i].mark != DictationMark.right,
-                    child: Text(
-                      name(target[i]),
-                      style: TT.small.copyWith(color: TC.green),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-      ],
-    );
-  }
 }
 
 // ---- Rhythm dictation ----

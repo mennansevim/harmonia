@@ -171,7 +171,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.byKey(const Key('wrong_note_failed')), findsOneWidget);
     await hear(tester);
-    expect(find.text('Önce sonuna kadar dinle'), findsOneWidget);
+    expect(find.byKey(const Key('wrong_note_failed')), findsOneWidget);
+    expect(find.byKey(const Key('wrong_note_confirm')), findsNothing);
+    await tapKey(tester, 'wrong_note_bead_3');
+    expect(find.byKey(const Key('wrong_note_confirm')), findsNothing);
     await close(tester);
   });
 

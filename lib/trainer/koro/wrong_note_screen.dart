@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../app/ui/stage_tone.dart' show StageTheme;
+import '../../application/listen_choice_controller.dart' show CompareSide;
 import '../../domain/lang.dart';
 import '../../domain/perception/famous_tunes.dart';
 import '../../domain/perception/wrong_note.dart';
@@ -10,9 +12,13 @@ import '../app/scope.dart';
 import '../audio/trainer_audio.dart';
 import '../domain/music.dart';
 import '../domain/trainers.dart';
-import '../quiz/listen_disc.dart';
+import '../learn/compare_buttons.dart';
+import '../ui/bead_scene.dart';
+import '../ui/exercise_header.dart';
+import '../ui/exercise_page.dart';
+import '../ui/jelly_stage.dart';
 import '../ui/kit.dart';
-import '../ui/motion.dart';
+import '../ui/shrink_or_scroll.dart';
 
 /// The sound of a melody, notes separated slightly so repeated ones are heard
 /// as two.
@@ -54,7 +60,12 @@ class _Answer {
 class _WrongNoteScreenState extends State<WrongNoteScreen>
     with SingleTickerProviderStateMixin {
   late final math.Random _random = widget.random ?? math.Random();
-  late final AnimationController _clock = AnimationController(vsync: this);
+  late final AnimationController _clock = AnimationController(
+    vsync: this,
+    // It times the tune, not a movement: "reduce motion" must not shorten it.
+    animationBehavior: AnimationBehavior.preserve,
+  );
+  final _page = ScrollController();
   late final AppLifecycleListener _lifecycle;
   TrainerAudio? _audio;
 
@@ -72,6 +83,12 @@ class _WrongNoteScreenState extends State<WrongNoteScreen>
 
   /// Which melody the clock is lighting up; null while nothing plays.
   bool? _playingCorrect;
+
+  /// Changes with every melody that starts, for the stage.
+  var _starts = 0;
+
+  /// A melody was asked for and has not started yet (display only).
+  var _asked = false;
   var _epoch = 0;
 
   WrongNoteQuestion get _question => _round[_index];
@@ -103,6 +120,7 @@ class _WrongNoteScreenState extends State<WrongNoteScreen>
     _epoch++;
     _lifecycle.dispose();
     _clock.dispose();
+    _page.dispose();
     unawaited(_audio?.stop());
     super.dispose();
   }
@@ -111,7 +129,12 @@ class _WrongNoteScreenState extends State<WrongNoteScreen>
     _epoch++;
     _clock.stop();
     unawaited(_audio?.stop());
-    if (mounted) setState(() => _playingCorrect = null);
+    if (mounted) {
+      setState(() {
+        _asked = false;
+        _playingCorrect = null;
+      });
+    }
   }
 
   Future<void> _play({required bool correct}) async {
@@ -123,6 +146,7 @@ class _WrongNoteScreenState extends State<WrongNoteScreen>
     _clock.stop();
     setState(() {
       _failed = false;
+      _asked = true;
       _playingCorrect = null;
       if (correct && !_answered) _assisted = true;
     });
@@ -131,27 +155,22 @@ class _WrongNoteScreenState extends State<WrongNoteScreen>
     // [TrainerAudio.play] returns when the sound starts and clears [playing]
     // when it could not.
     if (!audio.playing.value) {
-      setState(() => _failed = true);
+      setState(() {
+        _failed = true;
+        _asked = false;
+      });
       return;
     }
-    setState(() => _playingCorrect = correct);
+    setState(() {
+      _asked = false;
+      _playingCorrect = correct;
+      _starts++;
+    });
     _clock.duration = Duration(
       milliseconds: ((last.startBeat + last.beats) * q.secondsPerBeat * 1000)
           .round(),
     );
     unawaited(_clock.forward(from: 0));
-  }
-
-  /// The note sounding now, or null in a rest and when nothing plays.
-  int? get _active {
-    if (_playingCorrect == null) return null;
-    final seconds =
-        _clock.value * (_clock.duration?.inMicroseconds ?? 0) / 1000000;
-    final beat = seconds / _question.secondsPerBeat;
-    for (final (i, n) in _question.correct.indexed) {
-      if (beat >= n.startBeat && beat < n.startBeat + n.beats) return i;
-    }
-    return null;
   }
 
   void _start() {
@@ -183,6 +202,7 @@ class _WrongNoteScreenState extends State<WrongNoteScreen>
     if (picked == null || _answered) return;
     _stop();
     setState(() => _answers.add(_Answer(_question, picked, _assisted)));
+    showStage(context, _page);
   }
 
   void _next() {
@@ -192,6 +212,7 @@ class _WrongNoteScreenState extends State<WrongNoteScreen>
         _index++;
         _resetQuestion();
       });
+      showStage(context, _page);
       _play(correct: false);
       return;
     }
@@ -210,30 +231,28 @@ class _WrongNoteScreenState extends State<WrongNoteScreen>
   bool get _passed => _alone >= WrongNoteScreen.passFor(widget.length);
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: TC.canvas,
-    body: SafeArea(
-      child: switch (_stage) {
-        _Stage.intro => _intro(context),
-        _Stage.question => _questionPage(context),
-        _Stage.result => _result(context),
-      },
-    ),
-  );
+  Widget build(BuildContext context) => switch (_stage) {
+    _Stage.intro => _intro(context),
+    _Stage.question => _questionPage(context),
+    _Stage.result => _result(context),
+  };
+
+  static String get _name => tr('Yanlış notayı bul', 'Find the wrong note');
+  static String get _kind => tr('Oyun', 'Game');
 
   Widget _intro(BuildContext context) {
     final open = TrainerScope.of(
       context,
     ).store.wrongNoteLevel.clamp(0, wrongNoteLevels.length - 1);
-    return FitOrScroll(
+    return _plain(
+      header: ExerciseHeader(title: _name, category: _kind),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TopBar(title: tr('Oyun', 'Game')),
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
             child: PageTitle(
-              tr('Yanlış notayı bul', 'Find the wrong note'),
+              tr('Hangi nota değişti?', 'Which note was changed?'),
               subtitle: tr(
                 'Bildiğin bir ezgi çalacak. İçinde tek bir nota bilerek '
                     'değiştirildi. Kaçıncı sesti?',
@@ -289,178 +308,283 @@ class _WrongNoteScreenState extends State<WrongNoteScreen>
     );
   }
 
+  /// The page before and after the questions, in the game's colour.
+  Widget _plain({required Widget header, required Widget child}) =>
+      ExercisePage(
+        tone: StageTone.writing,
+        header: header,
+        body: FitOrScroll(child: child),
+      );
+
   Widget _questionPage(BuildContext context) {
-    final q = _question;
-    final answer = _answered ? _answers[_index] : null;
-    return FitOrScroll(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TopBar(
-            title: tr('Yanlış notayı bul', 'Find the wrong note'),
-            progress: (_index + (answer == null ? 0 : 1)) / _round.length,
-            counter: '${_index + 1} / ${_round.length}',
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-            child: Semantics(
-              header: true,
-              child: Text(
-                q.tune.title,
-                key: const Key('wrong_note_title'),
-                style: TT.h2,
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          if (answer == null) ...[
-            const Spacer(),
-            Center(
-              child: ListenDisc(
-                color: TC.koro,
-                playing: _audio!.playing,
-                onTap: () => _play(correct: false),
-                label: tr('Ezgiyi dinle', 'Play the tune'),
-              ),
-            ),
-            if (_failed)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-                child: Text(
-                  tr(
-                    'Ses çalınamadı. Yeniden denemek için düğmeye dokun.',
-                    'The sound could not play. Tap the button to try again.',
-                  ),
-                  key: const Key('wrong_note_failed'),
-                  textAlign: TextAlign.center,
-                  style: TT.body.copyWith(color: TC.red),
-                ),
-              ),
-          ] else ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: _Feedback(answer: answer),
-            ),
-            const SizedBox(height: 14),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: _Compare(
-                question: q,
-                playing: _playingCorrect,
-                active: _clock,
-                activeNote: () => _active,
-                onPlay: (correct) => _play(correct: correct),
-              ),
-            ),
-            if (_failed)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-                child: Text(
-                  tr(
-                    'Ses çalınamadı. Yeniden dene.',
-                    'The sound could not play. Try again.',
-                  ),
-                  key: const Key('wrong_note_failed'),
-                  style: TT.body.copyWith(color: TC.red),
-                ),
-              ),
-          ],
-          const Spacer(),
-          const SizedBox(height: 16),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: AnimatedBuilder(
-              animation: _clock,
-              builder: (context, _) {
-                final active = _active;
-                return Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (var i = 0; i < q.length; i++)
-                      _Bead(
-                        number: i + 1,
-                        active: i == active,
-                        selected: i == _picked,
-                        mark: answer == null
-                            ? null
-                            : i == q.wrongIndex
-                            ? true
-                            : i == answer.picked
-                            ? false
-                            : null,
-                        onTap: _heard && answer == null
-                            ? () {
-                                tapHaptic(context);
-                                setState(() => _picked = i);
-                              }
-                            : null,
-                      ),
-                  ],
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
-            child: Column(
-              children: answer == null
-                  ? [
-                      TextLink(
-                        key: const Key('wrong_note_hint'),
-                        _assisted
-                            ? tr(
-                                'Doğrusunu yine dinle · yardımlı',
-                                'Hear the right one again · with help',
-                              )
-                            : tr(
-                                'Ezgiyi bilmiyor musun? Doğrusunu dinle',
-                                'Not sure of the tune? Hear it right',
-                              ),
-                        onTap: () => _play(correct: true),
-                      ),
-                      const SizedBox(height: 4),
-                      BigButton(
-                        key: const Key('wrong_note_confirm'),
-                        label: _picked != null
-                            ? tr(
-                                '${_picked! + 1}. ses hatalıydı',
-                                'Note ${_picked! + 1} was wrong',
-                              )
-                            : _heard
-                            ? tr('Hatalı sesi seç', 'Pick the wrong note')
-                            : tr('Önce sonuna kadar dinle', 'Listen first'),
-                        onPressed: _picked == null ? null : _confirm,
-                      ),
-                    ]
-                  : [
-                      BigButton(
-                        key: const Key('wrong_note_next'),
-                        label: _index == _round.length - 1
-                            ? tr('Sonucu gör', 'See the result')
-                            : tr('Sıradaki ezgi', 'Next tune'),
-                        onPressed: _next,
-                      ),
-                    ],
-            ),
-          ),
-        ],
+    final answered = _answered;
+    return ExercisePage(
+      tone: StageTone.writing,
+      header: ExerciseHeader(
+        title: _name,
+        category: _kind,
+        progress: (_index + (answered ? 1 : 0)) / _round.length,
+        counter: '${_index + 1}/${_round.length}',
       ),
+      // A Builder: heights are measured with the text style in effect under
+      // the Scaffold.
+      body: Builder(
+        builder: (context) =>
+            StagePage(controller: _page, stage: _stageOf(context)),
+      ),
+      pinned: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
+          child: _actions(),
+        ),
+      ],
     );
   }
+
+  /// The one main button; once there is something else to press, listening
+  /// moves to the square beside it.
+  Widget _actions() {
+    final busy = _asked || _playingCorrect != null;
+    if (!_answered && !_heard) {
+      return BigButton(
+        key: const Key('wrong_note_listen'),
+        label: busy ? tr('Çalıyor…', 'Playing…') : tr('Dinle', 'Listen'),
+        icon: Ic.volume2,
+        onPressed: busy ? null : () => _play(correct: false),
+      );
+    }
+    return Row(
+      children: [
+        ListenAgainButton(
+          key: const Key('wrong_note_listen'),
+          label: tr('Yeniden dinle', 'Hear it again'),
+          onPressed: busy && !_answered ? null : () => _play(correct: false),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _answered
+              ? BigButton(
+                  key: const Key('wrong_note_next'),
+                  label: _index == _round.length - 1
+                      ? tr('Sonucu gör', 'See the result')
+                      : tr('Sonraki', 'Next'),
+                  icon: Ic.arrowRight,
+                  onPressed: _next,
+                )
+              : BigButton(
+                  key: const Key('wrong_note_confirm'),
+                  label: _picked == null
+                      ? tr('Hatalı sesi seç', 'Pick the wrong note')
+                      : tr(
+                          '${_picked! + 1}. ses hatalıydı',
+                          'Note ${_picked! + 1} was wrong',
+                        ),
+                  onPressed: _picked == null ? null : _confirm,
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _stageOf(BuildContext context) {
+    final q = _question;
+    final answer = _answered ? _answers[_index] : null;
+    final question = tr('Hangi nota değişti?', 'Which note was changed?');
+    final first = tr('Önce sonuna kadar dinle', 'Listen to the end first');
+    final pick = tr('Değişen boncuğa dokun', 'Tap the bead that changed');
+    final failed = tr(
+      'Ses çalınamadı. Yeniden dene.',
+      'The sound could not play. Try again.',
+    );
+    // The longest of each kind, so that its room says nothing.
+    final told = [
+      _verdict(q.length, right: true),
+      _verdict(q.length, near: true),
+      _verdict(q.length),
+    ];
+    final (line, key) = _failed
+        ? (failed, 'wrong_note_failed')
+        : answer != null
+        ? (_names(q), 'wrong_note_names')
+        : (_heard ? pick : first, 'wrong_note_line');
+    final hold = !largeText(context);
+    final width = MediaQuery.sizeOf(context).width - 2 * 16;
+    final titles = [question, ...told];
+    return JellyStage(
+      caps: q.tune.title,
+      capsKey: const Key('wrong_note_title'),
+      title: answer == null
+          ? question
+          : _verdict(
+              q.wrongNumber,
+              right: answer.correct,
+              near: (answer.picked - q.wrongIndex).abs() == 1,
+            ),
+      titleKey: answer == null ? null : const Key('wrong_note_feedback'),
+      titleRoom: hold ? titles : const [],
+      titleSize: stageTitleSize(context, titles),
+      text: line,
+      textKey: Key(key),
+      textRoom: hold ? [first, failed, _longestNames] : const [],
+      minScene: math.max(
+        compactStage(context) ? 108 : 150,
+        BeadScene.heightFor(width, q.length, bandHeight: 12),
+      ),
+      scene: BeadScene(
+        beads: _beads(q, answer),
+        shaped: answer != null,
+        onsets: [for (final n in q.correct) n.startBeat * q.secondsPerBeat],
+        sound: _playingCorrect == null ? null : _starts,
+        bandHeight: 12,
+        keyOf: (i) => Key('wrong_note_bead_${i + 1}'),
+        onTap: _heard && answer == null
+            ? (i) => setState(() => _picked = i)
+            : null,
+      ),
+      band: _band(context, width - 2 * 12, answer),
+    );
+  }
+
+  /// Help before the answer, the two versions after it: one place for both,
+  /// so nothing moves in between.
+  Widget _band(BuildContext context, double width, _Answer? answer) {
+    final hold = !largeText(context);
+    final help = BandPill(
+      key: const Key('wrong_note_hint'),
+      label: _assisted
+          ? tr(
+              'Doğrusunu yine dinle · yardımlı',
+              'Hear the right one again · with help',
+            )
+          : tr(
+              'Ezgiyi bilmiyor musun? Doğrusunu dinle',
+              'Not sure of the tune? Hear it right',
+            ),
+      playing: answer == null && _playingCorrect == true,
+      onTap: () => _play(correct: true),
+    );
+    final both = CompareButtons(
+      width: width,
+      labels: (tr('Hatalı hâli', 'With the mistake'), tr('Doğrusu', 'Right')),
+      keyOf: (side) => Key(
+        side == CompareSide.correct
+            ? 'wrong_note_hear_right'
+            : 'wrong_note_hear_wrong',
+      ),
+      playing: answer == null
+          ? null
+          : switch (_playingCorrect) {
+              null => null,
+              true => CompareSide.correct,
+              false => CompareSide.chosen,
+            },
+      onPlay: (side) => _play(correct: side == CompareSide.correct),
+    );
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        if (hold || answer == null)
+          HeldRoom(visible: answer == null, child: help),
+        if (hold || answer != null)
+          HeldRoom(visible: answer != null, child: both),
+      ],
+    );
+  }
+
+  /// All alike before the answer: no height, size or colour gives anything
+  /// away. After it the string is the tune, with the changed note where it
+  /// sounded and a ring where the other version lies.
+  List<Bead> _beads(WrongNoteQuestion q, _Answer? answer) {
+    final all = [...q.correct, ...q.played].map((n) => n.midi);
+    final low = all.reduce(math.min);
+    final span = math.max(1, all.reduce(math.max) - low);
+    double height(int midi) => 2 * (midi - low) / span - 1;
+    final right = _playingCorrect == true;
+    return [
+      for (final (i, n) in q.correct.indexed)
+        () {
+          final changed = answer != null && i == q.wrongIndex;
+          final mine = answer != null && i == answer.picked;
+          return Bead(
+            text: '${i + 1}',
+            ring: answer == null ? i == _picked : mine && !changed,
+            height: height(changed && !right ? q.wrongMidi : n.midi),
+            ghost: changed ? height(right ? q.wrongMidi : q.rightMidi) : null,
+            mood: !changed
+                ? BeadMood.calm
+                : answer.correct
+                ? BeadMood.right
+                : BeadMood.shifted,
+            mark: changed
+                ? BeadMark.check
+                : mine
+                ? BeadMark.cross
+                : BeadMark.none,
+            spoken:
+                tr('${i + 1}. ses', 'Note ${i + 1}') +
+                (changed
+                    ? tr(', hatalı olan buydu', ', this was the wrong one')
+                    : mine
+                    ? tr(', senin cevabın', ', your answer')
+                    : ''),
+          );
+        }(),
+    ];
+  }
+
+  static String _verdict(int n, {bool right = false, bool near = false}) =>
+      right
+      ? tr('Doğru, $n.\u00A0ses hatalıydı', 'Right, note $n was wrong')
+      : near
+      ? tr('Yaklaştın, $n.\u00A0sesti', 'Close, it was note $n')
+      : tr('Hatalı olan $n.\u00A0sesti', 'It was note $n');
+
+  /// What was changed, in words: both note names and the distance.
+  String _names(WrongNoteQuestion q) {
+    final notation = TrainerScope.of(context).store.notation;
+    String name(int midi) =>
+        PitchClass.spelled(midi, notation, sharp: q.sharpFor(midi));
+    return _changed(
+      name(q.rightMidi),
+      name(q.wrongMidi),
+      q.wrongMidi - q.rightMidi,
+    );
+  }
+
+  static String _changed(String right, String wrong, int by) => tr(
+    '$right yerine $wrong çalındı: ${_distanceTr(by)}.',
+    '$wrong was played instead of $right: ${_distanceEn(by)}.',
+  );
+
+  static String _distanceTr(int semitones) {
+    final n = semitones.abs();
+    final size = n == 1
+        ? 'yarım ses'
+        : n.isEven
+        ? '${n ~/ 2} tam ses'
+        : '${n ~/ 2} buçuk ses';
+    return '$size ${semitones > 0 ? 'tiz' : 'pes'}';
+  }
+
+  static String _distanceEn(int semitones) {
+    final n = semitones.abs();
+    return '$n ${n == 1 ? 'semitone' : 'semitones'} '
+        '${semitones > 0 ? 'higher' : 'lower'}';
+  }
+
+  /// Holds the room of any [_names].
+  static String get _longestNames => _changed('Sol♯', 'Sol♯', -5);
 
   Widget _result(BuildContext context) {
     final right = _answers.where((a) => a.correct).length;
     final helped = right - _alone;
     final last = _level == wrongNoteLevels.length - 1;
     final need = WrongNoteScreen.passFor(widget.length);
-    return FitOrScroll(
+    return _plain(
+      header: ExerciseHeader(title: _name, category: _kind),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TopBar(title: tr('Yanlış notayı bul', 'Find the wrong note')),
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
             child: Column(
@@ -586,414 +710,47 @@ class _LevelRow extends StatelessWidget {
   };
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Semantics(
-      button: true,
-      selected: selected,
-      enabled: !locked,
-      label:
-          '${index + 1}. $_text'
-          '${locked ? tr(', kilitli', ', locked') : ''}',
-      excludeSemantics: true,
-      onTap: locked ? null : onTap,
-      child: AppCard(
-        key: Key('wrong_note_level_$index'),
-        lift: false,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-        color: selected ? TC.primarySoft : null,
-        border: selected ? TC.primary : TC.line,
+  Widget build(BuildContext context) {
+    final stage = StageTheme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        enabled: !locked,
+        label:
+            '${index + 1}. $_text'
+            '${locked ? tr(', kilitli', ', locked') : ''}',
+        excludeSemantics: true,
         onTap: locked ? null : onTap,
-        child: Row(
-          children: [
-            Text(
-              '${index + 1}',
-              style: TT.h3.copyWith(color: locked ? TC.muted : TC.primary),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Text(
-                _text,
-                style: TT.title.copyWith(color: locked ? TC.muted : TC.ink),
-              ),
-            ),
-            if (locked)
-              Icon(Ic.lock, size: 16, color: TC.muted)
-            else if (selected)
-              Icon(Ic.check, size: 18, color: TC.primary),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-/// One numbered note. All look the same before the answer: no height, length
-/// or colour gives anything away.
-class _Bead extends StatelessWidget {
-  const _Bead({
-    required this.number,
-    required this.active,
-    required this.selected,
-    required this.mark,
-    required this.onTap,
-  });
-  final int number;
-  final bool active, selected;
-
-  /// After the answer: true on the changed note, false on a wrong pick.
-  final bool? mark;
-  final VoidCallback? onTap;
-
-  static const size = 48.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final fill = active
-        ? TC.primary
-        : switch (mark) {
-            true => TC.greenSoft,
-            false => TC.coralSoft,
-            null => selected ? TC.primarySoft : TC.card,
-          };
-    final edge = switch (mark) {
-      true => TC.green,
-      false => TC.red,
-      null => selected || active ? TC.primary : TC.line,
-    };
-    return Semantics(
-      button: true,
-      enabled: onTap != null,
-      selected: selected,
-      label:
-          tr('$number. ses', 'Note $number') +
-          switch (mark) {
-            true => tr(', hatalı olan buydu', ', this was the wrong one'),
-            false => tr(', senin cevabın', ', your answer'),
-            null => '',
-          },
-      excludeSemantics: true,
-      onTap: onTap,
-      child: GestureDetector(
-        key: Key('wrong_note_bead_$number'),
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Container(
-          width: size,
-          height: size,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: fill,
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: edge,
-              width: mark != null || selected ? 2.5 : 1,
-            ),
-          ),
-          child: FittedBox(
-            child: Padding(
-              padding: const EdgeInsets.all(6),
-              child: Text(
-                '$number',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: active ? TC.contrastOn(TC.primary) : TC.ink,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// What was right, in words: the number, both note names and the distance.
-class _Feedback extends StatelessWidget {
-  const _Feedback({required this.answer});
-  final _Answer answer;
-
-  @override
-  Widget build(BuildContext context) {
-    final q = answer.question;
-    final notation = TrainerScope.of(context).store.notation;
-    String name(int midi) =>
-        PitchClass.spelled(midi, notation, sharp: q.sharpFor(midi));
-    final right = name(q.rightMidi);
-    final wrong = name(q.wrongMidi);
-    final near = (answer.picked - q.wrongIndex).abs() == 1;
-    final n = q.wrongNumber;
-    return Semantics(
-      liveRegion: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        child: AppCard(
+          key: Key('wrong_note_level_$index'),
+          lift: false,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          color: selected ? stage.soft : null,
+          border: selected ? stage.ink : TC.line,
+          onTap: locked ? null : onTap,
+          child: Row(
             children: [
-              PopIn(
-                child: Icon(
-                  answer.correct ? Ic.circleCheckFilled : Ic.circleXFilled,
-                  color: answer.correct ? TC.green : TC.red,
-                  size: 26,
-                ),
+              Text(
+                '${index + 1}',
+                style: TT.h3.copyWith(color: locked ? TC.muted : stage.ink),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 14),
               Expanded(
                 child: Text(
-                  answer.correct
-                      ? tr(
-                          'Doğru, $n.\u00A0ses hatalıydı',
-                          'Right, note $n was wrong',
-                        )
-                      : near
-                      ? tr(
-                          'Çok yaklaştın, hatalı olan $n.\u00A0sesti',
-                          'Very close, it was note $n',
-                        )
-                      : tr('Hatalı olan $n.\u00A0sesti', 'It was note $n'),
-                  key: const Key('wrong_note_feedback'),
-                  style: TT.h3,
+                  _text,
+                  style: TT.title.copyWith(color: locked ? TC.muted : TC.ink),
                 ),
               ),
+              if (locked)
+                Icon(Ic.lock, size: 16, color: TC.muted)
+              else if (selected)
+                Icon(Ic.check, size: 18, color: stage.ink),
             ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            tr(
-              '$right yerine $wrong çalındı: '
-                  '${_distanceTr(q.wrongMidi - q.rightMidi)}.',
-              '$wrong was played instead of $right: '
-                  '${_distanceEn(q.wrongMidi - q.rightMidi)}.',
-            ),
-            key: const Key('wrong_note_names'),
-            style: TT.body,
-          ),
-        ],
+        ),
       ),
     );
   }
-
-  static String _distanceTr(int semitones) {
-    final n = semitones.abs();
-    final size = n == 1
-        ? 'yarım ses'
-        : n.isEven
-        ? '${n ~/ 2} tam ses'
-        : '${n ~/ 2} buçuk ses';
-    return '$size ${semitones > 0 ? 'tiz' : 'pes'}';
-  }
-
-  static String _distanceEn(int semitones) {
-    final n = semitones.abs();
-    return '$n ${n == 1 ? 'semitone' : 'semitones'} '
-        '${semitones > 0 ? 'higher' : 'lower'}';
-  }
-}
-
-/// The two versions side by side: drawn as one line, playable one by one.
-class _Compare extends StatelessWidget {
-  const _Compare({
-    required this.question,
-    required this.playing,
-    required this.active,
-    required this.activeNote,
-    required this.onPlay,
-  });
-  final WrongNoteQuestion question;
-
-  /// True while the right melody plays, false for the altered one.
-  final bool? playing;
-  final Listenable active;
-  final int? Function() activeNote;
-  final ValueChanged<bool> onPlay;
-
-  @override
-  Widget build(BuildContext context) => AppCard(
-    padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
-    child: Column(
-      children: [
-        Semantics(
-          image: true,
-          label: tr(
-            'Ezginin çizgisi; ${question.wrongNumber}. ses yeşil halkanın '
-                'olduğu yerde olmalıydı.',
-            'The line of the tune; note ${question.wrongNumber} should have '
-                'been at the green ring.',
-          ),
-          child: AnimatedBuilder(
-            animation: active,
-            builder: (context, _) => CustomPaint(
-              size: const Size(double.infinity, 96),
-              painter: _TuneLine(
-                question: question,
-                active: activeNote(),
-                playingCorrect: playing ?? false,
-                line: TC.line,
-                note: TC.muted,
-                now: TC.primary,
-                wrong: TC.red,
-                right: TC.green,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-        Row(
-          children: [
-            for (final correct in const [false, true]) ...[
-              if (correct) const SizedBox(width: 10),
-              Expanded(
-                child: _PlayButton(
-                  key: Key(
-                    correct ? 'wrong_note_hear_right' : 'wrong_note_hear_wrong',
-                  ),
-                  label: correct
-                      ? tr('Doğrusu', 'Right')
-                      : tr('Hatalı hâli', 'With the mistake'),
-                  color: correct ? TC.green : TC.red,
-                  playing: playing == correct,
-                  onTap: () => onPlay(correct),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ],
-    ),
-  );
-}
-
-class _PlayButton extends StatelessWidget {
-  const _PlayButton({
-    super.key,
-    required this.label,
-    required this.color,
-    required this.playing,
-    required this.onTap,
-  });
-  final String label;
-  final Color color;
-  final bool playing;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => TextButton(
-    onPressed: () {
-      tapHaptic(context);
-      onTap();
-    },
-    style: TextButton.styleFrom(
-      foregroundColor: TC.ink,
-      backgroundColor: TC.primarySoft,
-      minimumSize: const Size(0, 48),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-    ),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(playing ? Ic.audioLines : Ic.play, size: 18, color: color),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TT.title.copyWith(height: 1.2),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-/// Notes as dots at their height, left to right in time. The changed note is
-/// a filled red dot; a green ring shows where it belonged.
-class _TuneLine extends CustomPainter {
-  const _TuneLine({
-    required this.question,
-    required this.active,
-    required this.playingCorrect,
-    required this.line,
-    required this.note,
-    required this.now,
-    required this.wrong,
-    required this.right,
-  });
-  final WrongNoteQuestion question;
-  final int? active;
-  final bool playingCorrect;
-  final Color line, note, now, wrong, right;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final all = [...question.correct, ...question.played];
-    var low = all.first.midi, high = all.first.midi;
-    for (final n in all) {
-      low = math.min(low, n.midi);
-      high = math.max(high, n.midi);
-    }
-    const inset = 9.0;
-    final end = question.correct.last.startBeat;
-    Offset at(TuneNote n) => Offset(
-      inset + (size.width - 2 * inset) * (end == 0 ? 0 : n.startBeat / end),
-      size.height -
-          inset -
-          (size.height - 2 * inset) * (n.midi - low) / math.max(1, high - low),
-    );
-    final path = Path();
-    for (final (i, n) in question.correct.indexed) {
-      final p = at(n);
-      i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
-    }
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = line
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2,
-    );
-    final w = question.wrongIndex;
-    for (final (i, n) in question.correct.indexed) {
-      if (i == w) continue;
-      canvas.drawCircle(
-        at(n),
-        i == active ? 7 : 5,
-        Paint()..color = i == active ? now : note,
-      );
-    }
-    final from = at(question.correct[w]), to = at(question.played[w]);
-    canvas
-      ..drawLine(
-        from,
-        to,
-        Paint()
-          ..color = wrong
-          ..strokeWidth = 1.5,
-      )
-      ..drawCircle(
-        from,
-        active == w && playingCorrect ? 8.5 : 6.5,
-        Paint()
-          ..color = right
-          ..style = active == w && playingCorrect
-              ? PaintingStyle.fill
-              : PaintingStyle.stroke
-          ..strokeWidth = 2.5,
-      )
-      ..drawCircle(
-        to,
-        active == w && !playingCorrect ? 8.5 : 6.5,
-        Paint()..color = wrong,
-      );
-  }
-
-  @override
-  bool shouldRepaint(_TuneLine old) =>
-      old.active != active ||
-      old.question != question ||
-      old.playingCorrect != playingCorrect ||
-      old.wrong != wrong ||
-      old.line != line;
 }

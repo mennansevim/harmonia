@@ -68,7 +68,7 @@ void main() {
       ),
     );
     await settle(tester);
-    expect(find.textContaining('SEVİYE 1/'), findsOneWidget);
+    expect(find.textContaining('Seviye 1/'), findsOneWidget);
 
     final piano = find.byKey(const Key('dictation_piano'));
     final box = tester.getRect(piano);
@@ -106,6 +106,9 @@ void main() {
     final undo = find.byKey(const Key('dictation_undo'));
     final piano = find.byKey(const Key('dictation_piano'));
     Future<void> tapFirstNote() async {
+      // On this low window the keys can lie under the button.
+      await tester.ensureVisible(piano);
+      await tester.pump();
       final box = tester.getRect(piano);
       await tester.tapAt(Offset(box.left + box.width / 14, box.bottom - 12));
       await tester.pump();

@@ -85,6 +85,24 @@ enum StageTone {
     ),
   ),
 
+  /// Writing a tune down and finding its wrong note. Clay.
+  writing(
+    StageColors(
+      field: Color(0xFF92614A),
+      deep: Color(0xFF784D39),
+      lift: Color(0xFFC79C87),
+      soft: Color(0xFFF6E9E2),
+      ink: Color(0xFF784D39),
+    ),
+    StageColors(
+      field: Color(0xFF7A4F3B),
+      deep: Color(0xFF613D2D),
+      lift: Color(0xFFA98270),
+      soft: Color(0xFF46302A),
+      ink: Color(0xFFEBC4B1),
+    ),
+  ),
+
   /// Singing: the choir's warm-up and part lessons.
   voice(
     StageColors(

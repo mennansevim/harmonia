@@ -389,8 +389,9 @@ void main() {
     await tapKey(tester, 'cat_ear');
     await tapKey(tester, 'koro_voices');
     expect(find.text('Kaç ses duyuyorsun?'), findsOneWidget);
-    await tapKey(tester, 'voices_3', settleMs: 1500);
-    expect(find.text('2 / 10'), findsOneWidget);
+    await tapKey(tester, 'voices_3');
+    await tapKey(tester, 'voices_next');
+    expect(find.text('2/10'), findsOneWidget);
   });
 
   testWidgets('exercise categories filter the library', (tester) async {

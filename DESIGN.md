@@ -256,8 +256,10 @@ decision 2026-12-24).
   whole step. Notes are balloons.
 - **Distance** (violet): how far; intervals, degrees, scales, the mixed round,
   and every question and lesson page of the five ear skills. Notes are hanging
-  lanterns.
-- Clay for dictation exists only in the design study until its screens move.
+  lanterns; "how many voices" shows a single one until it is answered.
+- **Writing** (clay): melodic dictation and "find the wrong note". Notes are
+  beads on a string that hangs level until the answer, then takes the tune's
+  shape.
 - Before the answer every object has the same size and height, and their
   number never depends on the item. The answer lifts them to their pitch.
 - Room for the result is held in advance so nothing moves; with text above

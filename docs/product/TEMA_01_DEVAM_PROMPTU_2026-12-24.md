@@ -1,9 +1,12 @@
-# Görev: TEMA-01'in kalan dilimlerini kodla (T4, T5, T6)
+# Görev: TEMA-01'in kalan dilimlerini kodla (T5, T6)
 
-> **24 Aralık 2026 durumu:** T3 kodlandı; kaydı `IMPLEMENTATION_LOG.md` başında. Commit edilip edilmediğine
-> `git log` ve `git status` ile bak. Sıradaki dilim **T4**. T3'ün getirdiği ortak parçalar:
+> **24 Aralık 2026 durumu:** T3 (`b3ea244`) ve T4 kodlandı; kayıtları `IMPLEMENTATION_LOG.md` başında. T4'ün commit edilip edilmediğine
+> `git log` ve `git status` ile bak. Sıradaki dilim **T5**. T3'ün getirdiği ortak parçalar:
 > `lib/trainer/ui/answer_tiles.dart` (şıklar), `lib/trainer/quiz/sound_scene.dart` (`StageSound`, `SoundScene`),
 > `jelly_stage.dart` içinde `BandPill`, `compactStage`, `largeText`, `stageTitleSize`.
+> T4'ünküler: `StageTone.writing` (kil), `lib/trainer/ui/note_motion.dart` (fener ve boncuğun ortak saati),
+> `lib/trainer/ui/bead_scene.dart` (`BeadScene`), `lib/trainer/learn/dictation_board.dart`. Örnek test:
+> `test/trainer/bead_stage_test.dart`.
 
 Sen bu işi başka bir oturumdan devralıyorsun; önceki konuşmayı görmüyorsun. Gerekli her şey bu
 dosyada ve repodadır. Kullanıcıyla Türkçe yaz.
@@ -92,7 +95,7 @@ T2'de oturan davranışlar, aynen sürsün:
 - **Elden geçecek testler:** `quiz_stable_disc_test`, `yes_no_disc_test`, `find_keys_test`,
   `progress_cues_test`, `note_names_test`, `interval_help_test`, `answer_layout_test` (quiz bölümü).
 
-### T4: dikte ve oyun
+### T4: dikte ve oyun (kodlandı)
 
 - **Dosyalar:** `lib/trainer/learn/dictation_pages.dart` (`MelodicDictationPage`), `lib/trainer/koro/dictation.dart`,
   `lib/trainer/koro/wrong_note_screen.dart`, `lib/trainer/koro/voice_count.dart`.
@@ -174,4 +177,4 @@ Rapor Türkçe ve kısadır: ne değişti, önce/sonra görüntüsü, test sonuc
 
 T1 ve T2'de de denenmeyenler: gerçek iPhone ve Android'de akıcılık, kulakla ses-hareket uyumu, eğitimci görüşü.
 
-İşe T4 ile başla.
+İşe T5 ile başla.
