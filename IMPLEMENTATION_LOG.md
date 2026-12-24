@@ -1,5 +1,23 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-24 · 1.0.64 (64) TestFlight'a yüklendi
+
+- Kullanıcı "Commit et ve yükle" dedi. Kaynak `7664fbc` (ACILIS-01, KARSILAMA-01,
+  RITIM-JOLE-01) + sürüm artışı, geçici kopyada. Commit'siz AUD-DEV-02 pakette yok.
+- Biçim ve analiz temiz. Tam test iki parçada: 1712 ve 1692 geçti, 15 atlandı, 1 düştü
+  (`works_screens_test`, "a MIDI uploaded with an assignment", ekranın durulmasını
+  beklerken); dosya tek başına dört kez 12/12 geçti. Bu dosyada bugün yük altında
+  ikinci farklı düşüş; testin kendisi ele alınmalı.
+- `flutter build ipa --release`; define'lar 1.0.63'tekilerle aynı, geçici JSON silindi.
+  `verify_ios_ipa.py` geçti: Apple Distribution L3Z9U2B39K, yetkiler, 25 gizlilik
+  manifesti, 1.0.64 / 64. İki koro kaydı pakette ve kaynakla aynı. `Vocalart.ipa`
+  53039776 bayt, SHA-256
+  `a278939c1d4e74825accb58d8d9b8a79b2c1a222b8ba802aa6dc7ba527a4945c`; kopyası
+  `build/ios/ipa-1.0.64+64/`.
+- `xcodebuild -exportArchive` (`destination=upload`) 08:32'de "Upload succeeded"; App
+  Store Connect'te işleniyor. **Bu paket App Store incelemesine gönderilmez** (koro
+  kaydının yazılı izni yok). Fiziksel cihaz denemesi yok.
+
 ## 2026-12-24 — ACILIS-01: açılış sahnesi uygulamada (cihaz ve kulak kontrolü açık)
 
 - Kullanıcı 17. turdaki önerilen seçimleri korudu: Baştan mavi, Uzun + Kısa, koro ve piyano.

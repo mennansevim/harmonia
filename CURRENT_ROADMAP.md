@@ -1,5 +1,9 @@
 # Resonia — Current Roadmap
 
+**2026-12-24 — 1.0.64 (64) TestFlight'a yüklendi:** `7664fbc`'den derlendi; açılış
+sahnesi, koro sesi ve jöle ritim ekranı içinde. App Store Connect işliyor. Yazılı izin
+gelene kadar App Store incelemesine gönderilmez. Açık: gerçek telefonda açılış ve ses.
+
 **2026-12-24 — ACILIS-01 (kod tamam; gerçek telefon, kulak ve Android kontrolü açık):**
 Açılış sahnesi uygulamada: günün ilk açılışında uzun (4,8 sn), sonrakilerde kısa (1,9 sn)
 ve yalnız "uzak" sesi. Açık noktalar `IMPLEMENTATION_LOG.md` ACILIS-01 kaydında.
