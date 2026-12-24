@@ -3,12 +3,21 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:resonia/features/rhythm_imitation/jelly_scene.dart';
 import 'package:resonia/trainer/home/home_shell.dart';
 import 'package:resonia/trainer/koro/clap_rhythm.dart';
 import 'package:resonia/trainer/koro/dictation.dart';
+import 'package:resonia/trainer/state/trainer_store.dart';
 
 import '../support/fake_clip_player.dart';
 import 'trainer_app_test.dart' show app, memoryStore, settle;
+
+/// Lets the page finish bringing the options in: one frame starts the
+/// scroll, the next one ends it.
+Future<void> scrolled(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+}
 
 void main() {
   test('dictation melodies start on Do and stay diatonic in one octave', () {
@@ -153,6 +162,7 @@ void main() {
 
     await tester.tap(play);
     await tester.pump();
+    await scrolled(tester);
     player.end.completeError(StateError('Interrupted'));
     await tester.pump();
     await tester.tap(answer);
@@ -163,6 +173,8 @@ void main() {
     player.end = Completer<void>();
     await tester.tap(play);
     await tester.pump();
+    // The page brings the options in while the rhythm plays.
+    await scrolled(tester);
     player.end.complete();
     await tester.pump();
     await tester.tap(answer);
@@ -186,12 +198,111 @@ void main() {
       ),
     );
     await settle(tester);
-    expect(find.byType(RhythmDots), findsNWidgets(q.options.length));
+    expect(find.byType(RhythmBlocks), findsNWidgets(q.options.length));
     await tester.tap(find.byKey(Key('rhythm_option_${q.answer}')));
     await tester.pump();
-    expect(find.text('Doğru!'), findsOneWidget);
+    expect(find.text('Doğru duydun'), findsOneWidget);
     expect(find.byKey(const Key('rhythm_dictation_next')), findsOneWidget);
     expect(clapRhythmsEasyToHard, isNotEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  Future<void> openDictation(
+    WidgetTester tester,
+    TrainerStore store, {
+    FakeClipPlayer? player,
+  }) async {
+    await store.load();
+    await tester.pumpWidget(app(store));
+    await settle(tester);
+    Navigator.of(tester.element(find.byType(HomeShell))).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            RhythmDictationScreen(random: math.Random(9), player: player),
+      ),
+    );
+    await settle(tester);
+  }
+
+  JellyScene scene(WidgetTester tester) =>
+      tester.widget<JellyScene>(find.byType(JellyScene));
+
+  testWidgets('the stage hides the rhythm until the answer', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final player = FakeClipPlayer();
+    final q = rhythmDictationQuestion(math.Random(9), 0);
+    await openDictation(
+      tester,
+      memoryStore({'onboardingDone': true, 'setupDone': true}),
+      player: player,
+    );
+    expect(scene(tester).hidden, isTrue);
+    await tester.tap(find.byKey(const Key('rhythm_dictation_play')));
+    await tester.pump();
+    expect(scene(tester).hidden, isTrue);
+    expect(find.bySemanticsLabel('Ritim gizli'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Referans')), findsNothing);
+    await scrolled(tester);
+    player.end.complete();
+    await tester.pump();
+    final wrong = (q.answer + 1) % q.options.length;
+    await tester.tap(find.byKey(Key('rhythm_option_$wrong')));
+    await tester.pump();
+    final letter = String.fromCharCode(65 + q.answer);
+    expect(find.text('Çalan $letter idi'), findsOneWidget);
+    expect(scene(tester).hidden, isFalse);
+    expect(scene(tester).onsetsMs, q.played.onsetsMs);
+
+    // Answered: every option can be heard, and the stage follows it.
+    player.end = Completer<void>();
+    await tester.tap(find.byKey(Key('rhythm_option_$wrong')));
+    await tester.pump();
+    expect(player.calls, ['play', 'play']);
+    expect(scene(tester).onsetsMs, q.options[wrong].onsetsMs);
+    expect(scene(tester).mode, JellyMode.listening);
+    expect(scene(tester).started, isTrue);
+    expect(scene(tester).leadInMs, clapLeadInMs);
+    // The first one again: the other stops, and its end is not taken for it.
+    await tester.tap(find.byKey(const Key('rhythm_dictation_play')));
+    await tester.pump();
+    expect(player.calls, ['play', 'play', 'stop', 'play']);
+    expect(scene(tester).onsetsMs, q.played.onsetsMs);
+    await tester.pumpWidget(const SizedBox());
+    semantics.dispose();
+  });
+
+  testWidgets('four right answers in a row open the next level and say so', (
+    tester,
+  ) async {
+    final store = memoryStore({'onboardingDone': true, 'setupDone': true});
+    // The screen's own draws, in order.
+    final copy = math.Random(9);
+    await openDictation(tester, store);
+    for (var n = 1; n <= rhythmDictationStreakToLevel; n++) {
+      final q = rhythmDictationQuestion(copy, 0);
+      expect(
+        find.text('Üst üste ${n - 1}/$rhythmDictationStreakToLevel'),
+        findsOneWidget,
+      );
+      final right = find.byKey(Key('rhythm_option_${q.answer}'));
+      await tester.ensureVisible(right);
+      await tester.tap(right);
+      await tester.pump();
+      if (n < rhythmDictationStreakToLevel) {
+        expect(store.answers[rhythmDictationKey], isNull);
+        await tester.tap(find.byKey(const Key('rhythm_dictation_next')));
+        await tester.pump();
+      }
+    }
+    expect(find.textContaining('Seviye 2 açıldı'), findsOneWidget);
+    expect(store.answers[rhythmDictationKey], 1);
+    await tester.tap(find.byKey(const Key('rhythm_dictation_next')));
+    await tester.pump();
+    expect(find.text('Seviye 2/$rhythmDictationLevels'), findsOneWidget);
+    expect(
+      find.text('Üst üste 0/$rhythmDictationStreakToLevel'),
+      findsOneWidget,
+    );
     await tester.pumpWidget(const SizedBox());
   });
 }

@@ -11,6 +11,7 @@ import 'package:resonia/domain/lang.dart';
 import 'package:resonia/domain/models/exercise.dart';
 import 'package:resonia/domain/models/measurement_provenance.dart';
 import 'package:resonia/trainer/home/home_shell.dart';
+import 'package:resonia/features/rhythm_imitation/jelly_scene.dart';
 import 'package:resonia/trainer/koro/clap_rhythm.dart';
 
 import 'trainer_app_test.dart' show app, memoryStore, settle, tapKey;
@@ -290,9 +291,7 @@ void main() {
     });
   });
 
-  testWidgets('listen, count in, clap back, and a clean echo levels up', (
-    tester,
-  ) async {
+  testWidgets('listen, clap back, and a clean echo levels up', (tester) async {
     final store = memoryStore({'onboardingDone': true, 'setupDone': true});
     final history = InMemoryResultHistory();
     await store.load();
@@ -314,51 +313,53 @@ void main() {
     final rhythm = clapRhythmsEasyToHard.first;
     expect(
       tester.widget<Text>(find.byKey(const Key('clap_title'))).data,
-      rhythm.title,
+      '${rhythm.title} · ${rhythm.beats.length} alkış · yavaş tempo',
     );
-    Color fill(int i) =>
-        ((tester.widget<Container>(find.byKey(Key('clap_beat_$i'))).decoration
-                as BoxDecoration)
-            .color)!;
-    final empty = fill(0);
+    JellyScene scene() => tester.widget<JellyScene>(find.byType(JellyScene));
+    expect(scene().mode, JellyMode.idle);
     await tester.tap(find.byKey(const Key('clap_start')));
     await tester.pump();
     await tester.pump();
     expect(player.played, hasLength(1));
     final ms = rhythm.onsetsMs;
-    await tester.pump(Duration(milliseconds: clapLeadInMs + ms[1] - 5));
-    await tester.pump();
-    expect(fill(0), isNot(empty));
-    expect(fill(1), empty);
-    await tester.pump(Duration(milliseconds: ms.last + 600));
-    // Count-in: four beats at the rhythm's tempo, with its own click track.
-    // DESIGN-40: the four pips carry the count; the headline no longer
-    // repeats the number under them.
+    // The ball follows the clip: same onsets, same silence before them.
+    expect(scene().mode, JellyMode.listening);
+    expect(scene().started, isTrue);
+    expect(scene().onsetsMs, ms);
+    expect(scene().leadInMs, clapLeadInMs);
     expect(
       tester.widget<Text>(find.byKey(const Key('clap_status'))).data,
-      'Hazır ol',
+      'Dinle',
     );
-    // DESIGN-23: four pips show the count, and the phase strip says "Say".
-    expect(find.byKey(const Key('clap_count_pips')), findsOneWidget);
-    expect(find.bySemanticsLabel('Adım 2 / 3: Say'), findsOneWidget);
+    expect(find.text('Mikrofon kapalı'), findsOneWidget);
+    await tester.pump(
+      Duration(milliseconds: clapLeadInMs + rhythm.onsetsMs.last + 600),
+    );
+    await tester.pump();
+    await tester.pump();
+    // No count-in: a short note, then the microphone opens.
+    expect(
+      tester.widget<Text>(find.byKey(const Key('clap_status'))).data,
+      'Hazırlan',
+    );
     expect(player.played, hasLength(2));
-    await tester.pump(Duration(milliseconds: (4 * 60000 / rhythm.bpm).round()));
-    await tester.pump();
-    await tester.pump();
-    // Count-in, then the "go" cue, then the microphone opens.
-    expect(player.played, hasLength(3));
+    expect(ear._onClap, isNull);
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump();
-    expect(find.byKey(const Key('your_turn')), findsOneWidget);
-    expect(find.bySemanticsLabel('Adım 3 / 3: Alkışla'), findsOneWidget);
+    expect(find.byKey(const Key('clap_mic_on')), findsOneWidget);
+    expect(find.text('Mikrofon açık'), findsOneWidget);
     expect(
-      tester.widget<Text>(find.byKey(const Key('your_turn_action'))).data,
-      'Alkışla!',
+      tester.widget<Text>(find.byKey(const Key('clap_status'))).data,
+      'Sıra sende!',
     );
     // A late start and steady latency do not matter: the first clap anchors.
-    for (final o in ms) {
+    for (final (i, o) in ms.indexed) {
       ear.clap(o + 700 + (o.isEven ? 30 : -20));
       await tester.pump(const Duration(milliseconds: 1));
+      if (i + 1 < ms.length) {
+        expect(scene().taps, i + 1);
+        expect(find.text('${i + 1}/${ms.length} alkış'), findsOneWidget);
+      }
     }
     await tester.pump(const Duration(seconds: 3));
     await tester.pump();
@@ -406,7 +407,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('microphone permission resolves before reference and count-in', (
+  testWidgets('microphone permission resolves before the reference', (
     tester,
   ) async {
     final store = memoryStore({'onboardingDone': true, 'setupDone': true});
@@ -425,17 +426,17 @@ void main() {
     await tester.tap(find.byKey(const Key('clap_start')));
     await tester.pump();
     expect(player.played, isEmpty);
-    expect(find.byKey(const Key('clap_count_pips')), findsNothing);
+    expect(find.text('Çalıyor…'), findsNothing);
 
     ear.permission.complete(true);
     await tester.pump();
     await tester.pump();
     expect(player.played, hasLength(1));
-    expect(find.byKey(const Key('clap_count_pips')), findsNothing);
+    expect(find.text('Çalıyor…'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
-  for (final failedClip in [1, 2, 3]) {
+  for (final failedClip in [1, 2]) {
     testWidgets('cut clip $failedClip never opens the clap microphone', (
       tester,
     ) async {
@@ -459,14 +460,11 @@ void main() {
         Duration(milliseconds: clapLeadInMs + rhythm.onsetsMs.last + 600),
       );
       await tester.pump();
-      for (var beat = 0; beat < 4; beat++) {
-        await tester.pump(Duration(milliseconds: (60000 / rhythm.bpm).round()));
-      }
       await tester.pump(const Duration(milliseconds: 350));
       expect(ear._onClap, isNull);
       expect(player.played, hasLength(failedClip));
       expect(find.byKey(const Key('clap_start')), findsOneWidget);
-      expect(find.byKey(const Key('your_turn')), findsNothing);
+      expect(find.byKey(const Key('clap_mic_on')), findsNothing);
       await tester.pumpWidget(const SizedBox());
     });
   }
@@ -498,7 +496,6 @@ void main() {
     await tester.pump(
       Duration(milliseconds: clapLeadInMs + rhythm.onsetsMs.last + 600),
     );
-    await tester.pump(Duration(milliseconds: (4 * 60000 / rhythm.bpm).round()));
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -509,11 +506,11 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('clap_start')));
     await tester.pump();
-    expect(player.played, hasLength(3));
+    expect(player.played, hasLength(2));
     ear.opening.complete();
     await tester.pump();
     expect(ear.stopped, isTrue);
-    expect(find.byKey(const Key('your_turn')), findsNothing);
+    expect(find.byKey(const Key('clap_mic_on')), findsNothing);
     expect(rounds, 0);
     await tester.pumpWidget(const SizedBox());
   });
@@ -546,14 +543,11 @@ void main() {
         await tester.pump(
           Duration(milliseconds: clapLeadInMs + rhythm.onsetsMs.last + 600),
         );
-        await tester.pump(
-          Duration(milliseconds: (4 * 60000 / rhythm.bpm).round()),
-        );
         await tester.pump();
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         await tester.pump();
-        expect(find.byKey(const Key('your_turn')), findsOneWidget);
+        expect(find.byKey(const Key('clap_mic_on')), findsOneWidget);
         ear.clap(1000);
         if (event == null) {
           tester.binding.handleAppLifecycleStateChanged(
@@ -572,7 +566,7 @@ void main() {
         await tester.pump(const Duration(seconds: 4));
         expect(ear.stopped, isTrue);
         expect(rounds, 0);
-        expect(player.played, hasLength(3));
+        expect(player.played, hasLength(2));
         expect(find.byKey(const Key('clap_start')), findsOneWidget);
         await tester.pumpWidget(const SizedBox());
       },
@@ -636,14 +630,11 @@ void main() {
         await tester.pump(
           Duration(milliseconds: clapLeadInMs + rhythm.onsetsMs.last + 600),
         );
-        await tester.pump(
-          Duration(milliseconds: (4 * 60000 / rhythm.bpm).round()),
-        );
         await tester.pump();
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         await tester.pump();
-        expect(find.byKey(const Key('your_turn')), findsOneWidget);
+        expect(find.byKey(const Key('clap_mic_on')), findsOneWidget);
         ear.failStop = true;
         ear.clap(1000);
         if (interrupted) {
@@ -661,11 +652,11 @@ void main() {
           find.textContaining('Ses kaynakları kapatılamadı'),
           findsOneWidget,
         );
-        expect(find.byKey(const Key('your_turn')), findsNothing);
+        expect(find.byKey(const Key('clap_mic_on')), findsNothing);
         expect(rounds, 0);
         await tester.tap(find.byKey(const Key('clap_start')));
         await tester.pump();
-        expect(player.played, hasLength(3));
+        expect(player.played, hasLength(2));
         ear.failStop = false;
         await tester.pumpWidget(const SizedBox());
         await tester.pump();
@@ -695,7 +686,6 @@ void main() {
     await tester.pump(
       Duration(milliseconds: clapLeadInMs + rhythm.onsetsMs.last + 600),
     );
-    await tester.pump(Duration(milliseconds: (4 * 60000 / rhythm.bpm).round()));
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -735,14 +725,13 @@ void main() {
     await tester.pump(
       Duration(milliseconds: clapLeadInMs + rhythm.onsetsMs.last + 600),
     );
-    await tester.pump(Duration(milliseconds: (4 * 60000 / rhythm.bpm).round()));
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump();
     // Long silence: still the learner's turn, nothing judged yet.
     await tester.pump(const Duration(seconds: 30));
-    expect(find.byKey(const Key('your_turn')), findsOneWidget);
+    expect(find.byKey(const Key('clap_mic_on')), findsOneWidget);
     expect(ear.stopped, isFalse);
     // The first clap starts the timing; the rest follow at any later start.
     for (final o in rhythm.onsetsMs) {
@@ -786,22 +775,21 @@ void main() {
     await tester.pump(
       Duration(milliseconds: clapLeadInMs + rhythm.onsetsMs.last + 600),
     );
-    await tester.pump(Duration(milliseconds: (4 * 60000 / rhythm.bpm).round()));
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump();
-    expect(find.byKey(const Key('your_turn')), findsOneWidget);
+    expect(find.byKey(const Key('clap_mic_on')), findsOneWidget);
     ear.clap(1000);
     await tester.pump(const Duration(milliseconds: 1));
-    expect(player.played, hasLength(3));
+    expect(player.played, hasLength(2));
     await tester.tap(find.byKey(const Key('clap_relisten')));
     await tester.pump();
     await tester.pump();
     // Microphone closed, the rhythm plays again, nothing was judged.
     expect(ear.stopped, isTrue);
-    expect(player.played, hasLength(4));
-    expect(find.byKey(const Key('your_turn')), findsNothing);
+    expect(player.played, hasLength(3));
+    expect(find.byKey(const Key('clap_mic_on')), findsNothing);
     expect(rounds, 0);
     // A clap from the dropped turn is ignored.
     ear.clap(1500);
@@ -810,12 +798,11 @@ void main() {
     await tester.pump(
       Duration(milliseconds: clapLeadInMs + rhythm.onsetsMs.last + 600),
     );
-    await tester.pump(Duration(milliseconds: (4 * 60000 / rhythm.bpm).round()));
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump();
-    expect(find.byKey(const Key('your_turn')), findsOneWidget);
+    expect(find.byKey(const Key('clap_mic_on')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

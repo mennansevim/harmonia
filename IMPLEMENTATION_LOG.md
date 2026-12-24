@@ -1,5 +1,36 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-24 — RITIM-JOLE-02: alkış ve ritim diktesi jöle sahnesinde (cihaz ve kulak açık)
+
+- İstek: iki ekran ritim ekranının tasarımına uysun, işleyişleri de yeniden düzenlensin.
+- Ortak parçalar: `lib/trainer/ui/jelly_stage.dart` (`JellyStage`, `StagePage`,
+  `ListenAgainButton`; koro ekranları da bunu kullanır) ve `beat_counts.dart` (sonuç
+  sayıları ve işaretleri; ritim tekrarı da bunu kullanır).
+- Alkışla ritim: Dinle → Hazırlan (kısa piyano notası) → Sıra sende. "Say" adımı kalktı:
+  ölçümde yeri yoktu, mikrofon ondan sonra açıldığı için hemen gelen ilk alkış kaybolabiliyordu.
+  Eller ve 10'lu görünüm seçici ekrandan çıktı; `ClapStage` ve seçici kodda duruyor.
+  Eller için kullanıcı görüntüleri görünce "Elsiz kalsın" dedi. "Say" adımının kalkması
+  geliştirici kararıdır; kullanıcıya bildirildi, ayrıca yanıtlamadı.
+  Mikrofon durumu tur boyunca sahnede yazar. Açılmış ritimlere başlıktan dönülür. Kaçan
+  turda tek cümle nedenini söyler, sayılar "Ölçüm ayrıntısı" altında.
+- Ritim diktesi: cevaba kadar tek jöle durur, ritim yalnız sestedir. Şıklar jöle bloklarıdır;
+  cevaptan sonra her şık dinlenip karşılaştırılır. Üst üste sayısı ve açılan seviye yazılır.
+  Kayıtlı alkış sesi kullanılır.
+- Değişmeyen: ilk alkış başlangıç, ±120 ms eşleşme, tempo eşitleme, geçme yüzdesi, ritim
+  merdiveni, geçmiş kaydı. "Zamanında/kaymış" sayısı artık sahnedeki işaretle aynı sınırı
+  (60 ms) kullanır; yalnız gösterimdir.
+- Kod: 2107 satırlık `clap_rhythm.dart` bölündü (`clap_ladder`, `clap_sound`,
+  `clap_listener`, `clap_round`, ekran); dikte iki dosyaya ayrıldı.
+- Kontrol: biçim ve analiz temiz. Tam test: 3433 geçti, 16 atlandı, 1 düştü
+  (`works_screens_test`, "hard spot loops": testin geçici klasörü koşu sırasında kayboldu,
+  kimin sildiği doğrulanmadı); dosya tek başına 12/12 geçti.
+- Test ortamında çizilen ekran görüntüleri incelendi: 390 ve 320 px, 2 kat yazı. Koyu tema
+  ve İngilizce, son küçük yerleşim düzeltmelerinden önceki hâliyle görüldü. Bu incelemede
+  320 px'te dikte sonucunun yazısının kaydığı görüldü ve giderildi.
+- Yapılmadı: simülatör (kullanıcı "gerek yok" dedi) ve gerçek telefon.
+- Açık: gerçek telefonda alkış algılama ve top/ses uyumu, kulakla dinleme, Android,
+  eğitimci onayı (ritimler ve geçme ölçütü taslak).
+
 ## 2026-12-24 — KORO-JOLE-01 J1: jöle ses açma ve sesli parti dersleri (cihaz ve kulak açık)
 
 - Kullanıcı "İlk dilime başla" dedi. Kural: dolu jöle ve top piyanodur, boş jöle ve halka

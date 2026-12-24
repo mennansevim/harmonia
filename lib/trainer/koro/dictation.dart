@@ -10,13 +10,15 @@ import '../../infrastructure/audio/just_audio_clip_player.dart';
 import '../app/scope.dart';
 import '../domain/music.dart';
 import '../domain/trainers.dart';
-import '../quiz/listen_disc.dart';
 import '../quiz/quiz_view.dart' show PianoAnswer;
 import '../ui/kit.dart';
 import '../ui/shrink_or_scroll.dart';
-import 'clap_rhythm.dart';
+import 'dictation_level.dart';
 
-// Melodic and rhythmic dictation (B2/B3). Tap-based listening practice:
+export 'rhythm_dictation_screen.dart';
+
+// Melodic dictation (B2); the rhythmic one (B3) is in
+// rhythm_dictation_screen.dart. Tap-based listening practice:
 // nothing here uses the microphone, writes XP, mastery or history, or
 // becomes a score. A ladder step is saved locally, like the echo ladders.
 
@@ -25,9 +27,6 @@ const melodicDictationLengths = [3, 4, 5, 6, 7];
 
 /// Store key of the melodic dictation level (0-based).
 const melodicDictationKey = 'dictation_melodic_level';
-
-/// Store key of the rhythmic dictation level (0-based).
-const rhythmDictationKey = 'dictation_rhythm_level';
 
 /// MIDI of the dictation tonic (Do4); every melody stays in Do4–Si4 so a
 /// one-octave keyboard names each note exactly once.
@@ -64,54 +63,6 @@ List<bool> dictationMarks(List<int> answer, List<int> target) => [
   for (final s in alignDictation(answer, target).slots)
     s.mark == DictationMark.right,
 ];
-
-/// A rhythmic dictation question: [options] are distinct rhythms of the
-/// same family, [answer] the index of the one played.
-class RhythmDictationQuestion {
-  const RhythmDictationQuestion(this.options, this.answer);
-  final List<ClapRhythm> options;
-  final int answer;
-  ClapRhythm get played => options[answer];
-}
-
-/// Three rhythms near [level] on the easy-to-hard clap list, so the
-/// options differ but are of similar difficulty.
-RhythmDictationQuestion rhythmDictationQuestion(
-  math.Random random,
-  int level, {
-  List<ClapRhythm>? pool,
-}) {
-  final all = pool ?? clapRhythmsEasyToHard;
-  const window = 5;
-  final start = (level * 2).clamp(0, math.max(0, all.length - window)).toInt();
-  final near = all.sublist(start, math.min(all.length, start + window))
-    ..shuffle(random);
-  final seen = <String>{};
-  final options = [
-    for (final r in near)
-      if (seen.add(r.beats.join(','))) r,
-  ].take(3).toList();
-  return RhythmDictationQuestion(options, random.nextInt(options.length));
-}
-
-/// Levels of the rhythmic dictation ladder (windows over the clap list).
-int get rhythmDictationLevels =>
-    math.max(1, (clapRhythmsEasyToHard.length - 5) ~/ 2 + 1);
-
-/// Correct answers in a row that open the next rhythmic level.
-const rhythmDictationStreakToLevel = 4;
-
-int _storedLevel(TrainerScope scope, String key, int count) {
-  final v = scope.store.answers[key];
-  return (v is int ? v : 0).clamp(0, count - 1);
-}
-
-void _saveLevel(TrainerScope scope, String key, int level) {
-  final v = scope.store.answers[key];
-  if (v is int && v >= level) return;
-  scope.store.answers[key] = level;
-  scope.store.save();
-}
 
 /// Said on the page itself: the choir list has no tag per row.
 String get _draftNote => tr(
@@ -184,8 +135,11 @@ class _MelodicDictationState extends State<MelodicDictationScreen>
     _newMelody();
   }
 
-  int _levelOf(TrainerScope scope) =>
-      _storedLevel(scope, melodicDictationKey, melodicDictationLengths.length);
+  int _levelOf(TrainerScope scope) => storedDictationLevel(
+    scope,
+    melodicDictationKey,
+    melodicDictationLengths.length,
+  );
 
   void _newMelody() {
     _melody = dictationMelody(_random, melodicDictationLengths[_level]);
@@ -245,7 +199,11 @@ class _MelodicDictationState extends State<MelodicDictationScreen>
     final marks = dictationMarks(_answer, _melody);
     setState(() => _marks = marks);
     if (marks.every((m) => m) && _level + 1 < melodicDictationLengths.length) {
-      _saveLevel(TrainerScope.read(context), melodicDictationKey, _level + 1);
+      saveDictationLevel(
+        TrainerScope.read(context),
+        melodicDictationKey,
+        _level + 1,
+      );
     }
   }
 
@@ -476,364 +434,4 @@ class _Slots extends StatelessWidget {
         ),
     ],
   );
-}
-
-/// Hear a rhythm, then pick it from three drawn patterns.
-class RhythmDictationScreen extends StatefulWidget {
-  const RhythmDictationScreen({super.key, this.random, this.player});
-  final math.Random? random;
-
-  /// Test seam; the real screen opens its own clip player.
-  final ReferenceClipPlayer? player;
-
-  @override
-  State<RhythmDictationScreen> createState() => _RhythmDictationState();
-}
-
-class _RhythmDictationState extends State<RhythmDictationScreen>
-    with WidgetsBindingObserver {
-  late final math.Random _random = widget.random ?? math.Random();
-  ReferenceClipPlayer? _player;
-  int _level = 0;
-  int _streak = 0;
-  int? _chosen;
-  late RhythmDictationQuestion _question;
-  bool _ready = false;
-
-  /// True while the rhythm sounds; drives the listen disc's ring.
-  final ValueNotifier<bool> _playing = ValueNotifier(false);
-  Duration _playLength = Duration.zero;
-  int _playRun = 0;
-  bool _heard = false;
-  bool _listenFailed = false;
-  bool _inFlight = false;
-  bool _audioActive = true;
-
-  bool get _requiresListening =>
-      TrainerScope.read(context).liveAudio || widget.player != null;
-
-  @override
-  void initState() {
-    super.initState();
-    final state = WidgetsBinding.instance.lifecycleState;
-    _audioActive = state == null || state == AppLifecycleState.resumed;
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    _audioActive = state == AppLifecycleState.resumed;
-    if (_audioActive || !_inFlight) return;
-    ++_playRun;
-    _inFlight = false;
-    _playing.value = false;
-    setState(() => _listenFailed = true);
-    _player?.stop().ignore();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_ready) return;
-    _ready = true;
-    _level = _level0();
-    _question = rhythmDictationQuestion(_random, _level);
-  }
-
-  int _level0() => _storedLevel(
-    TrainerScope.read(context),
-    rhythmDictationKey,
-    rhythmDictationLevels,
-  );
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _player?.close().ignore();
-    _playing.dispose();
-    super.dispose();
-  }
-
-  Future<void> _play() async {
-    if (!_requiresListening || !_audioActive || _inFlight) return;
-    final run = ++_playRun;
-    _inFlight = true;
-    setState(() => _listenFailed = false);
-    try {
-      _player ??=
-          widget.player ?? JustAudioClipPlayer(requireNaturalCompletion: true);
-      final wav = renderClapTrack([
-        for (final o in _question.played.onsetsMs) o + clapLeadInMs,
-      ]);
-      _playLength = Duration(
-        microseconds: wav.samples.length * 1000000 ~/ wav.sampleRateHz,
-      );
-      _playing.value = false;
-      final handle = await _player!.playWav(wav.encode());
-      if (mounted && run == _playRun) _playing.value = true;
-      await handle.completed;
-      if (mounted && run == _playRun) setState(() => _heard = true);
-    } catch (_) {
-      if (mounted && run == _playRun) {
-        _player?.stop().ignore();
-        setState(() => _listenFailed = true);
-      }
-    } finally {
-      if (mounted && run == _playRun) {
-        _inFlight = false;
-        _playing.value = false;
-      }
-    }
-  }
-
-  void _pick(int i) {
-    if (_chosen != null || (_requiresListening && !_heard)) return;
-    final right = i == _question.answer;
-    setState(() {
-      _chosen = i;
-      _streak = right ? _streak + 1 : 0;
-    });
-    if (right &&
-        _streak >= rhythmDictationStreakToLevel &&
-        _level + 1 < rhythmDictationLevels) {
-      _saveLevel(TrainerScope.read(context), rhythmDictationKey, _level + 1);
-      _streak = 0;
-    }
-  }
-
-  void _next() {
-    if (_inFlight) {
-      ++_playRun;
-      _inFlight = false;
-      _playing.value = false;
-      _player?.stop().ignore();
-    }
-    setState(() {
-      _level = _level0();
-      _question = rhythmDictationQuestion(_random, _level);
-      _chosen = null;
-      _heard = false;
-      _listenFailed = false;
-    });
-    unawaited(_play());
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final chosen = _chosen;
-    final canPick = chosen == null && (!_requiresListening || _heard);
-    return Scaffold(
-      backgroundColor: TC.canvas,
-      body: SafeArea(
-        child: Column(
-          children: [
-            TopBar(title: tr('Ritim diktesi', 'Rhythmic dictation')),
-            Expanded(
-              child: SingleChildScrollView(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Tag(
-                        tr(
-                          'SEVİYE ${_level + 1}/$rhythmDictationLevels · SERİ $_streak',
-                          'LEVEL ${_level + 1}/$rhythmDictationLevels · STREAK $_streak',
-                        ),
-                        color: TC.koro,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(_draftNote, style: TT.small),
-                      const SizedBox(height: 10),
-                      const SizedBox(height: 6),
-                      // The listen disc shows there is a sound to hear and
-                      // fills its ring while the rhythm plays.
-                      Center(
-                        child: ListenDisc(
-                          key: const Key('rhythm_dictation_play'),
-                          color: TC.koro,
-                          playing: _playing,
-                          playLength: () => _playLength,
-                          onTap: () => unawaited(_play()),
-                          celebrate:
-                              chosen != null && chosen == _question.answer,
-                          label: tr('Ritmi dinle', 'Play the rhythm'),
-                          discSize: 112,
-                        ),
-                      ),
-                      if (_listenFailed)
-                        Text(
-                          tr(
-                            'Dinleme tamamlanmadı. Yeniden dinleyebilirsin.',
-                            'Playback did not finish. You can listen again.',
-                          ),
-                          style: TT.small,
-                        ),
-                      const SizedBox(height: 20),
-                      Text(
-                        tr(
-                          'Hangisi duyduğun ritim? Noktalar alkışların yeri.',
-                          'Which rhythm did you hear? Dots mark the claps.',
-                        ),
-                        style: TT.h3,
-                      ),
-                      const SizedBox(height: 12),
-                      // DESIGN-42: a letter badge beside each drawn
-                      // rhythm; the answer shows by border and badge.
-                      for (final (i, r) in _question.options.indexed) ...[
-                        Builder(
-                          builder: (context) {
-                            final right =
-                                chosen != null && i == _question.answer;
-                            final wrong = chosen == i && i != _question.answer;
-                            final (badge, onBadge) = right
-                                ? (TC.green, TC.canvas)
-                                : wrong
-                                ? (TC.coral, TC.canvas)
-                                : (TC.canvas, TC.body);
-                            return AppCard(
-                              key: Key('rhythm_option_$i'),
-                              lift: false,
-                              // Always a 1.5 border (a line colour until
-                              // answered), so the cards keep their size
-                              // when the answer colours them.
-                              border: right
-                                  ? TC.green
-                                  : wrong
-                                  ? TC.coral
-                                  : TC.line,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 20,
-                              ),
-                              onTap: canPick ? () => _pick(i) : null,
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 32,
-                                    height: 32,
-                                    alignment: Alignment.center,
-                                    decoration: BoxDecoration(
-                                      color: badge,
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: right
-                                        ? Icon(
-                                            Ic.check,
-                                            color: onBadge,
-                                            size: 18,
-                                          )
-                                        : wrong
-                                        ? Icon(Ic.x, color: onBadge, size: 18)
-                                        : Text(
-                                            String.fromCharCode(65 + i),
-                                            style: TT.title.copyWith(
-                                              color: onBadge,
-                                              fontWeight: FontWeight.w800,
-                                            ),
-                                          ),
-                                  ),
-                                  const SizedBox(width: 14),
-                                  Expanded(child: RhythmDots(rhythm: r)),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 10),
-                      ],
-                      if (chosen != null)
-                        Text(
-                          chosen == _question.answer
-                              ? tr('Doğru!', 'Correct!')
-                              : tr(
-                                  'Çalan ${String.fromCharCode(65 + _question.answer)} idi.',
-                                  'It was ${String.fromCharCode(65 + _question.answer)}.',
-                                ),
-                          key: const Key('rhythm_dictation_result'),
-                          style: TT.title.copyWith(color: TC.ink),
-                          textAlign: TextAlign.center,
-                        ),
-                      const SizedBox(height: 8),
-                      Text(
-                        tr(
-                          'Dokunmalı pratik · puan değil',
-                          'Tap practice · not a score',
-                        ),
-                        style: TT.small,
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            // "Sonraki ritim" under the scroll: always on screen; its room
-            // is held before the pick, so nothing moves when it comes.
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
-              child: SizedBox(
-                height: 56,
-                child: chosen == null
-                    ? null
-                    : BigButton(
-                        key: const Key('rhythm_dictation_next'),
-                        label: tr('Sonraki ritim', 'Next rhythm'),
-                        icon: Ic.arrowRight,
-                        onPressed: _next,
-                      ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// A rhythm drawn as dots on a line, spaced by their onset times.
-class RhythmDots extends StatelessWidget {
-  const RhythmDots({super.key, required this.rhythm});
-  final ClapRhythm rhythm;
-
-  @override
-  Widget build(BuildContext context) {
-    final onsets = rhythm.onsetsMs;
-    final span = math.max(1, onsets.last);
-    return Semantics(
-      label: tr(
-        '${onsets.length} alkışlık ritim',
-        'Rhythm of ${onsets.length} claps',
-      ),
-      excludeSemantics: true,
-      child: SizedBox(
-        height: 22,
-        child: LayoutBuilder(
-          builder: (context, c) => Stack(
-            children: [
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 10,
-                child: Container(height: 2, color: TC.line),
-              ),
-              for (final o in onsets)
-                Positioned(
-                  left: (c.maxWidth - 14) * o / span,
-                  top: 4,
-                  child: Container(
-                    width: 14,
-                    height: 14,
-                    decoration: BoxDecoration(
-                      color: TC.koro,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }

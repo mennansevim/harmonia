@@ -25,6 +25,7 @@ import 'jelly_scene.dart';
 import 'transient_alignment.dart';
 import '../../domain/lang.dart';
 import '../../domain/learning/rhythm_next_step.dart';
+import '../../trainer/ui/beat_counts.dart';
 import '../../trainer/ui/exercise_header.dart';
 import '../../trainer/ui/kit.dart';
 import '../../trainer/ui/rhythm_track.dart';
@@ -382,7 +383,7 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
                     stage: finished
                         ? _Stage(
                             controller: c,
-                            tempo: _tempoWord(_quarterBpm(protocol)),
+                            tempo: tempoWord(_quarterBpm(protocol)),
                             scene: SizedBox(height: 250, child: _track(c)),
                           )
                         : _TapStage(
@@ -390,7 +391,7 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
                             onTap: (index) => _tapSound?.tap(_noteOf(index)),
                             child: _Stage(
                               controller: c,
-                              tempo: _tempoWord(_quarterBpm(protocol)),
+                              tempo: tempoWord(_quarterBpm(protocol)),
                               scene: Expanded(
                                 child: ConstrainedBox(
                                   constraints: const BoxConstraints(
@@ -1097,27 +1098,10 @@ class _Result extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              for (final (n, label, colour, mark) in [
-                (onTime, tr('zamanında', 'on time'), TC.teal, _Mark.dot),
-                (
-                  a.earlyCount + a.lateCount,
-                  tr('kaymış', 'off a bit'),
-                  TC.amber,
-                  _Mark.diamond,
-                ),
-                (
-                  a.missedCount + a.extraCount,
-                  tr('eksik/fazla', 'missed/extra'),
-                  TC.coral,
-                  _Mark.ring,
-                ),
-              ])
-                Expanded(
-                  child: _Count(n: n, label: label, colour: colour, mark: mark),
-                ),
-            ],
+          BeatCounts(
+            onTime: onTime,
+            shifted: a.earlyCount + a.lateCount,
+            missedOrExtra: a.missedCount + a.extraCount,
           ),
           if (_BeatList.hasRows(outcome)) ...[
             const SizedBox(height: 12),
@@ -1164,42 +1148,6 @@ class _Result extends StatelessWidget {
   }
 }
 
-/// Shape next to a count, so the three groups differ by more than colour.
-enum _Mark { dot, diamond, ring }
-
-class _MarkIcon extends StatelessWidget {
-  const _MarkIcon({required this.mark, required this.colour});
-  final _Mark mark;
-  final Color colour;
-  @override
-  Widget build(BuildContext context) => switch (mark) {
-    _Mark.dot => Container(
-      width: 11,
-      height: 11,
-      decoration: BoxDecoration(color: colour, shape: BoxShape.circle),
-    ),
-    _Mark.diamond => Transform.rotate(
-      angle: 0.785398,
-      child: Container(
-        width: 9,
-        height: 9,
-        decoration: BoxDecoration(
-          color: colour,
-          borderRadius: BorderRadius.circular(2),
-        ),
-      ),
-    ),
-    _Mark.ring => Container(
-      width: 11,
-      height: 11,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: colour, width: 2.4),
-      ),
-    ),
-  };
-}
-
 /// "Beat by beat": the beats that were not on time, one row each, with
 /// the verdict the analyser already gave. On-time beats collapse into one
 /// line. Display only — thresholds come from the outcome.
@@ -1242,10 +1190,10 @@ class _BeatList extends StatelessWidget {
               padding: const EdgeInsets.only(top: 8),
               child: Row(
                 children: [
-                  _MarkIcon(
+                  BeatMarkIcon(
                     mark: switch (e.verdict) {
-                      BeatVerdict.early || BeatVerdict.late => _Mark.diamond,
-                      _ => _Mark.ring,
+                      BeatVerdict.early || BeatVerdict.late => BeatMark.diamond,
+                      _ => BeatMark.ring,
                     },
                     colour: switch (e.verdict) {
                       BeatVerdict.early || BeatVerdict.late => TC.amber,
@@ -1294,7 +1242,7 @@ class _BeatList extends StatelessWidget {
               padding: const EdgeInsets.only(top: 8),
               child: Row(
                 children: [
-                  _MarkIcon(mark: _Mark.dot, colour: TC.teal),
+                  BeatMarkIcon(mark: BeatMark.dot, colour: TC.teal),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -1312,37 +1260,6 @@ class _BeatList extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Count extends StatelessWidget {
-  const _Count({
-    required this.n,
-    required this.label,
-    required this.colour,
-    required this.mark,
-  });
-  final int n;
-  final String label;
-  final Color colour;
-  final _Mark mark;
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _MarkIcon(mark: mark, colour: colour),
-          const SizedBox(width: 6),
-          Text('$n', style: TT.h2),
-        ],
-      ),
-      Text(
-        label,
-        textAlign: TextAlign.center,
-        style: TT.small.copyWith(fontSize: 11.5),
-      ),
-    ],
-  );
 }
 
 class _BeatChips extends StatelessWidget {
@@ -1604,13 +1521,6 @@ List<Widget> _divided(List<Widget> rows) => [
   ],
 ];
 
-/// A tempo a beginner can read: slow / medium / fast.
 /// The tempo in quarter notes per minute: eighth-note patterns (6/8 and
 /// the aksak groupings) count eighths, so 220 eighths is a medium 110.
 double _quarterBpm(ExerciseProtocol p) => p.tempoBpm * 4 / p.meterDenominator;
-
-String _tempoWord(double bpm) => bpm <= 84
-    ? tr('yavaş tempo', 'slow tempo')
-    : bpm <= 112
-    ? tr('orta tempo', 'medium tempo')
-    : tr('hızlı tempo', 'fast tempo');

@@ -4,13 +4,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonia/infrastructure/audio/pcm16_wav.dart';
-import 'package:resonia/trainer/home/home_shell.dart';
 import 'package:resonia/trainer/koro/clap_rhythm.dart';
 import 'package:resonia/trainer/koro/clap_stage.dart';
-
-import 'package:resonia/trainer/state/trainer_store.dart';
-
-import 'trainer_app_test.dart' show app, settle;
 
 void main() {
   test('every style paints every phase of a clap', () async {
@@ -136,42 +131,29 @@ void main() {
     }
   });
 
-  testWidgets('the clap look is picked from the sheet and remembered', (
-    tester,
-  ) async {
-    final disk = MemoryTrainerPersistence({
-      'onboardingDone': true,
-      'setupDone': true,
-    });
-    final store = TrainerStore(disk, clock: () => DateTime(2026, 10, 29, 9));
-    await store.load();
-    await tester.pumpWidget(app(store));
-    await settle(tester);
-    Navigator.of(
-      tester.element(find.byType(HomeShell)),
-    ).push(MaterialPageRoute<void>(builder: (_) => const ClapRhythmScreen()));
-    await settle(tester);
-    // Nothing picked yet: the default look is the sound rings.
-    expect(
-      tester.widget<ClapStage>(find.byType(ClapStage)).style,
-      ClapStyle.rings,
+  testWidgets('the look sheet returns the picked look', (tester) async {
+    ClapStyle? picked;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => picked = await showClapStylePicker(
+              context,
+              current: ClapStyle.rings,
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
     );
-    expect(find.byKey(const Key('clap_style')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('clap_style')));
+    await tester.tap(find.text('open'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byType(ClapDemo), findsWidgets);
     await tester.tap(find.byKey(const Key('clap_style_classic')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(store.clapLook, ClapStyle.classic.name);
-    await tester.runAsync(() async {
-      final again = TrainerStore(disk);
-      await again.load();
-      expect(again.clapLook, ClapStyle.classic.name);
-    });
-    final stage = tester.widget<ClapStage>(find.byType(ClapStage));
-    expect(stage.style, ClapStyle.classic);
+    expect(picked, ClapStyle.classic);
   });
 }
 

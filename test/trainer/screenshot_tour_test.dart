@@ -14,6 +14,7 @@
 // the step has to follow it (the old tour skipped 17 steps silently).
 // Sound is silent, the clap listener is a mock and the sing pages have no
 // microphone: these pictures say nothing about device or audio quality.
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -34,6 +35,7 @@ import 'package:resonia/trainer/audio/trainer_audio.dart';
 import 'package:resonia/trainer/domain/learning_package.dart';
 import 'package:resonia/trainer/domain/trainers.dart';
 import 'package:resonia/trainer/koro/clap_rhythm.dart';
+import 'package:resonia/trainer/koro/dictation.dart';
 import 'package:resonia/trainer/koro/range_test.dart';
 import 'package:resonia/trainer/learn/package_flow.dart';
 import 'package:resonia/trainer/learn/skill_screen.dart';
@@ -76,6 +78,16 @@ void main() {
     await _progress(tour);
     await _profile(tour);
     await _catalogue(tour);
+    tour.finish();
+  });
+
+  testWidgets('rhythm stages tour', skip: _dir.isEmpty, (tester) async {
+    final tour = _Tour(tester);
+    await tour.setUp();
+    await tour.start(
+      _Tour.newStore({'onboardingDone': true, 'setupDone': true}),
+    );
+    await _rhythmStages(tour);
     tour.finish();
   });
 }
@@ -217,29 +229,121 @@ Future<void> _rounds(_Tour t) async {
   }
 }
 
-/// The clap round (ready, count-in, a mock-heard result), the range test's
-/// intro and the unscored singing step without a microphone.
-Future<void> _voiceAndRhythm(_Tour t) async {
-  final ear = _TourEar();
-  final rhythm = clapLadder.first;
+/// The jelly rhythm screens: a clap round (heard by a mock) passed and
+/// missed, an ears-only level, and the rhythm dictation.
+Future<void> _rhythmStages(_Tour t) async {
+  var ear = _TourEar();
+  Future<void> toTurn(ClapRhythm rhythm, String start) async {
+    await t.tap(start, ms: 0);
+    await t.tester.pump();
+    await t.tester.pump(Duration(milliseconds: clapLeadInMs + 700));
+    await t.shotOnce('clap_listening');
+    await t.tester.pump(Duration(milliseconds: rhythm.onsetsMs.last));
+    await t.tester.pump();
+    await t.tester.pump(const Duration(milliseconds: 300));
+    await t.tester.pump();
+  }
+
+  Future<void> clap(Iterable<int> ms) async {
+    for (final o in ms) {
+      ear.clap(o + 500);
+      await t.tester.pump(const Duration(milliseconds: 1));
+    }
+    await t.tester.pump();
+  }
+
+  final first = clapLadder.first;
   t.push(ClapRhythmScreen(player: _TourPlayer(), listener: ear));
   await t.shot('clap_ready');
-  await t.tap('clap_start', ms: 0);
-  await t.tester.pump();
-  await t.tester.pump(
-    Duration(milliseconds: clapLeadInMs + rhythm.onsetsMs.last + 600),
-  );
-  await t.shotOnce('clap_count_in');
-  await t.tester.pump(Duration(milliseconds: (4 * 60000 / rhythm.bpm).round()));
-  await t.tester.pump();
-  await t.tester.pump(const Duration(milliseconds: 300));
-  await t.tester.pump();
-  for (final o in rhythm.onsetsMs) {
-    ear.clap(o + 500);
-    await t.tester.pump(const Duration(milliseconds: 1));
-  }
-  await t.tester.pump();
+  await toTurn(first, 'clap_start');
+  await t.shotOnce('clap_turn');
+  await clap(first.onsetsMs.take(2));
+  await t.shotOnce('clap_turn_two');
+  await clap(first.onsetsMs.skip(2));
   await t.shot('clap_result');
+  await toTurn(first, 'clap_again');
+  await clap([
+    for (final (i, o) in first.onsetsMs.indexed)
+      o + (i == 1 ? 90 : (i == 2 ? 230 : 0)),
+  ]);
+  await t.shot('clap_missed');
+  await t.tap('clap_details');
+  await t.shot('clap_details');
+  await t.popToRoot();
+
+  final level = t.store.clapLevel;
+  t.store.clapLevel = clapLadder.length - 1;
+  t.push(ClapRhythmScreen(player: _TourPlayer(), listener: ear));
+  await t.shot('clap_blind');
+  await t.tap('clap_level_picker');
+  await t.shotOnce('clap_levels');
+  t.nav.pop();
+  await t.pumpFor(600);
+  await toTurn(clapLadder.last, 'clap_start');
+  await clap(clapLadder.last.onsetsMs);
+  await t.shot('clap_long_result');
+  await t.popToRoot();
+  t.store.clapLevel = level;
+
+  // As the phone's own microphone reports it: the pass opens a level.
+  ear = _TourEar(source: MeasurementSource.microphone);
+  t.push(ClapRhythmScreen(player: _TourPlayer(), listener: ear));
+  await t.pumpFor(600);
+  await toTurn(first, 'clap_start');
+  await clap(first.onsetsMs);
+  await t.shot('clap_first_pass');
+  await toTurn(first, 'clap_again');
+  await t.tap('clap_done');
+  await t.shot('clap_silent');
+  await t.popToRoot();
+  t.store.clapLevel = level;
+  t.push(
+    ClapRhythmScreen(player: _TourPlayer(), listener: _TourEar(granted: false)),
+  );
+  await t.pumpFor(600);
+  await t.tap('clap_start');
+  await t.shot('clap_denied');
+  await t.popToRoot();
+
+  // The screen's own draws, in order.
+  final draws = math.Random(_seed);
+  final question = rhythmDictationQuestion(draws, 0);
+  final player = FakeClipPlayer();
+  t.push(RhythmDictationScreen(random: math.Random(_seed), player: player));
+  await t.shot('dictation_ready');
+  await t.tap('rhythm_dictation_play');
+  await t.shot('dictation_playing');
+  player.end.complete();
+  await t.pumpFor(300);
+  await t.shot('dictation_heard');
+  final wrong = (question.answer + 1) % question.options.length;
+  await t.tap('rhythm_option_$wrong');
+  await t.shot('dictation_wrong');
+  player.end = Completer<void>();
+  await t.tap('rhythm_option_$wrong');
+  await t.shot('dictation_compare');
+  player.end.complete();
+  await t.tap('rhythm_dictation_next');
+  await t.pumpFor(300);
+  await t.tap(
+    'rhythm_option_${rhythmDictationQuestion(draws, 0).answer}',
+    ms: 1500,
+  );
+  await t.shot('dictation_right');
+  for (var n = 2; n <= rhythmDictationStreakToLevel; n++) {
+    await t.tap('rhythm_dictation_next');
+    final right = rhythmDictationQuestion(draws, 0).answer;
+    await t.tap('rhythm_option_$right', ms: 900);
+  }
+  await t.shot('dictation_opened');
+  t.store.answers.remove(rhythmDictationKey);
+  await t.popToRoot();
+}
+
+/// The range test's intro and the unscored singing step without a
+/// microphone, after the rhythm stages.
+Future<void> _voiceAndRhythm(_Tour t) async {
+  await _rhythmStages(t);
   await t.popToRoot();
 
   t.push(const RangeTestScreen());
@@ -558,12 +662,14 @@ class _Tour {
 }
 
 class _TourEar implements ClapListener {
+  _TourEar({this.source = MeasurementSource.mock, this.granted = true});
   @override
-  final MeasurementSource source = MeasurementSource.mock;
+  final MeasurementSource source;
+  final bool granted;
   void Function(int ms)? _onClap;
   void clap(int ms) => _onClap?.call(ms);
   @override
-  Future<bool> requestPermission() async => true;
+  Future<bool> requestPermission() async => granted;
   @override
   Future<void> start(void Function(int ms) onClap) async => _onClap = onClap;
   @override

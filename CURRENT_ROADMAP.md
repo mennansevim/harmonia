@@ -1,5 +1,11 @@
 # Resonia — Current Roadmap
 
+**2026-12-24 — RITIM-JOLE-02 (kod tamam; telefon, kulak, Android ve eğitimci kontrolü
+açık):** Alkışla ritim ve Ritim diktesi ritim ekranının mavi jöle sahnesine taşındı,
+akışları sadeleşti. Ölçüm, pencere, geçme ölçütü ve merdiven aynı. Alkış ekranı
+elsiz (kullanıcı kararı); "Say" adımı da yok (geliştirici kararı, bildirildi). Açık:
+gerçek telefonda alkış algılama, top/ses uyumu. Simülatörde de denenmedi.
+
 **2026-12-24 — KORO-JOLE-01 J1 (kod tamam; telefon, kulak, Android ve eğitimci
 kontrolü açık):** Sesli ısınma jöle sahnesinde; dört partinin on iki adımı artık piyanolu
 "Dinle → Şimdi sen söyle". Mikrofon ve ölçüm yok. Sıradaki dilim J2, onay bekliyor.

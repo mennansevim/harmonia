@@ -10,6 +10,7 @@ import '../../trainer/prepare/breath_screen.dart';
 import '../../trainer/prepare/pattern_guide.dart';
 import '../../trainer/prepare/sung_pattern.dart';
 import '../../trainer/ui/exercise_header.dart';
+import '../../trainer/ui/jelly_stage.dart';
 import '../../trainer/ui/kit.dart';
 import '../../trainer/ui/screen_awake.dart';
 import '../domain/choir.dart';
@@ -331,7 +332,7 @@ class _ChoirWarmUpScreenState extends State<ChoirWarmUpScreen>
 
   Widget _intro() => StagePage(
     key: const Key('choir_warmup_intro'),
-    stage: ChoirStage(
+    stage: JellyStage(
       title: tr('Bir kez başlat', 'Start once'),
       text: tr(
         'Adımlar kendiliğinden ilerler. Piyano çalar, sonra sen söylersin.',
@@ -353,7 +354,7 @@ class _ChoirWarmUpScreenState extends State<ChoirWarmUpScreen>
 
   Widget _change() => StagePage(
     key: const Key('choir_warmup_change'),
-    stage: ChoirStage(
+    stage: JellyStage(
       caps: tr('Sıradaki', 'Next'),
       title: titleOf(_step),
       text: switch (_step) {
@@ -380,7 +381,7 @@ class _ChoirWarmUpScreenState extends State<ChoirWarmUpScreen>
 
   Widget _talk(GuidedStep s) => StagePage(
     key: Key('choir_warmup_talk_${s.id}'),
-    stage: ChoirStage(
+    stage: JellyStage(
       title: tr(s.titleTr, s.titleEn),
       text: tr(s.howTr, s.howEn),
       scene: MimeScene(
@@ -420,7 +421,7 @@ class _ChoirWarmUpScreenState extends State<ChoirWarmUpScreen>
         : tr('Dinle', 'Listen');
     return StagePage(
       key: Key('choir_warmup_sung_${p.id}'),
-      stage: ChoirStage(
+      stage: JellyStage(
         titleKey: const Key('choir_warmup_status'),
         title: status,
         text: tr(
@@ -453,7 +454,7 @@ class _ChoirWarmUpScreenState extends State<ChoirWarmUpScreen>
 
   Widget _finished() => StagePage(
     key: const Key('choir_warmup_finished'),
-    stage: ChoirStage(
+    stage: JellyStage(
       title: tr('Isınma bitti', 'Warm-up finished'),
       // No claim that the voice is warm: nothing was measured.
       text: _skipped == 0

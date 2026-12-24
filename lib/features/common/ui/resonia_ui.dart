@@ -670,18 +670,28 @@ class LevelPicker extends StatelessWidget {
                   style: text.titleLarge,
                 ),
                 const SizedBox(height: ResoniaSpacing.md),
-                for (final c in choices) ...[
-                  AnswerOption(
-                    key: Key('${keyPrefix}_level_${c.id}'),
-                    title: c.title,
-                    subtitle: c.subtitle,
-                    state: c.id == selectedId
-                        ? OptionState.selected
-                        : OptionState.idle,
-                    onTap: () => Navigator.of(sheet).pop(c.id),
+                // A long ladder is taller than the sheet.
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final c in choices) ...[
+                          AnswerOption(
+                            key: Key('${keyPrefix}_level_${c.id}'),
+                            title: c.title,
+                            subtitle: c.subtitle,
+                            state: c.id == selectedId
+                                ? OptionState.selected
+                                : OptionState.idle,
+                            onTap: () => Navigator.of(sheet).pop(c.id),
+                          ),
+                          const SizedBox(height: ResoniaSpacing.sm),
+                        ],
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: ResoniaSpacing.sm),
-                ],
+                ),
               ],
             ),
           ),

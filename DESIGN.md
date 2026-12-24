@@ -490,14 +490,26 @@ A lacquered body with red felt, dark gaps and decorative black keys, with
 ivory keys carrying navy glyphs. It is used for the note-name keyboard and
 teaching diagrams. A pressed key sinks.
 
-### Rhythm Stage (DESIGN-42)
-Clap and rhythm rounds share one layout: equal phase pills above the stage
-(now = action blue, done = selection sky with a tick, to come = white), the
-clapping hands on a deck-sky surface (28 px radius, one fixed height for
-every step), then a white rail card with the rhythm name, clap count and
-BPM, and the beats, count pips or comparison. Result counts sit in white
-tiles; teal, amber and coral appear only as their dots. The tap-echo pad is
-a round deck-lilac disc.
+### Rhythm Stage (RITIM-JOLE-01, RITIM-JOLE-02, signature)
+Tap echo, clap echo and rhythm dictation share one layout: `ExerciseHeader`,
+the blue jelly stage (`JellyStage`, 28 px radius, the same colours in light
+and dark), then one pinned row with the action. One jelly per beat, as wide
+as the wait until the next one; a white ball bounces over them.
+
+- White words on the stage: a small line (rhythm, clap count, tempo in words),
+  a headline, one sentence. Room for the longest sentence is held, so the
+  jellies do not jump between steps.
+- The verdict is on the jellies: mint and a check, honey and a diamond, a
+  sunken jelly and a ring, a cross for an extra. Shape always goes with colour.
+- Clap: the dark band says whether the microphone is on, for the whole round.
+  No sound or haptic while the microphone is open. No clapping hands (user
+  decision 2026-12-24, replaces DESIGN-43) and no count-in.
+- Dictation: one still jelly until the answer, so the rhythm is only in the
+  sound; nothing on screen or in the screen reader's label counts the beats.
+  The options are the same blocks in white cards and keep their size and
+  letter when marked. After the answer each option can be played.
+- The square button beside the main one (`ListenAgainButton`) always means
+  "hear it again".
 
 ### Choir Arc (KORO-GIRIS-01, signature)
 
@@ -547,10 +559,10 @@ appears on a correct answer. A user setting hides it. When it's hidden the
   get no explainer line. "How is this worked out?" text sits behind an
   info toggle. Measurement status, privacy, microphone, consent and sales
   disclosure lines stay.
-- **Do** give motion its own stage (DESIGN-40, 2026-11-27): clap effects
-  and celebrations stay clipped inside the stage; the hands keep one size
-  across steps; a success is shown by the scene itself (the hands applaud)
-  rather than a badge laid over content. A learning path is one rail with
+- **Do** give motion its own stage (DESIGN-40, 2026-11-27): effects and
+  celebrations stay clipped inside the stage; the scene keeps its size
+  across steps; a success is shown by the scene itself (the jellies smile
+  and the ball plays the rhythm again) rather than a badge laid over content. A learning path is one rail with
   stops, and only the next lesson is a card.
 
 ### Don't:

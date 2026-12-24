@@ -53,6 +53,14 @@ Bu belgede **hedef** diye işaretli maddeler kodda henüz yoktur.
 > 7 günlük planın aynı listesi (`WeekPlanList`). Sekme seçimi kalıcı
 > değildir; ekran açılınca Bugün.
 
+> **RITIM-JOLE-02 (2026-12-24): alkış ve ritim diktesi jöle sahnesinde.**
+> Kullanıcının isteği: iki ekran ritim ekranının tasarımına uysun, işleyişleri
+> yenilensin. Aşağıdaki DESIGN-42 düzeninin yerine geçer; ayrıntı `DESIGN.md`,
+> "Rhythm Stage". Alkış ekranında el çizimi yok: kullanıcı kararı ("Elsiz
+> kalsın"), DESIGN-43'ün yerine geçer. "Say" adımının kalkması geliştirici
+> kararıdır; kullanıcıya bildirildi, ayrıca yanıtlamadı. El çizimleri
+> (`ClapStage`) ve seçilmiş görünüm kaydı kodda duruyor, ekranda kullanılmıyor.
+
 > **DESIGN-43 (kullanıcı kararı 2026-11-28): Alkışta maskot efekti yok.**
 > Alkışla ekranında referansı artık kuş değil eller alkışlar (dinleme
 > adımında da `ClapStage`). `ClapBird` yalnız geliştirici önizlemesinde

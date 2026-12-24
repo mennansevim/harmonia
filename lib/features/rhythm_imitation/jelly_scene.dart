@@ -34,9 +34,23 @@ class JellyScene extends StatefulWidget {
     this.verdicts,
     this.extrasMs = const [],
     this.passed = false,
+    this.leadInMs = 0,
+    this.label,
+    this.bandHeight = 62,
   });
 
   final List<int> onsetsMs;
+
+  /// Silence the reference clip starts with, before the first onset.
+  final int leadInMs;
+
+  /// Read by a screen reader instead of the beat counts. Needed where the
+  /// count itself would give the answer away.
+  final String? label;
+
+  /// The dark band under the jellies; the default has room for the verdict
+  /// marks or a note.
+  final double bandHeight;
 
   /// Drawn width of the last beat, which has no following onset.
   final double lastBeatMs;
@@ -123,7 +137,7 @@ class _JellySceneState extends State<JellyScene>
       if (!w.hidden) {
         _hits = [
           for (final (i, ms) in w.onsetsMs.indexed)
-            _Hit(_now + _lead + ms / 1000, i),
+            _Hit(_now + _lead + (w.leadInMs + ms) / 1000, i),
         ];
       }
       _wake();
@@ -217,7 +231,9 @@ class _JellySceneState extends State<JellyScene>
         return _Ball(first, (62 * up + _bob(u) * up) * math.min(1, room + 0.2));
       }
       final to = _hits.first.at - t;
-      final fall = mode == JellyMode.listening ? _lead : 0.45;
+      final fall = mode == JellyMode.listening
+          ? _lead + widget.leadInMs / 1000
+          : 0.45;
       final d = 1 - (to / fall).clamp(0.0, 1.0);
       return _Ball(first, 62 * room * (1 - d * d), vy: -400 * d);
     }
@@ -283,15 +299,17 @@ class _JellySceneState extends State<JellyScene>
     final v = w.verdicts;
     return Semantics(
       container: true,
-      label: v == null
-          ? tr(
-              'Referans $_count vuruş, sen ${w.taps} vuruş',
-              'Reference $_count beats, you ${w.taps} beats',
-            )
-          : tr(
-              '$_count vuruşun ${v.where((e) => e != JellyVerdict.missed).length} tanesi eşleşti',
-              '${v.where((e) => e != JellyVerdict.missed).length} of $_count beats matched',
-            ),
+      label:
+          w.label ??
+          (v == null
+              ? tr(
+                  'Referans $_count vuruş, sen ${w.taps} vuruş',
+                  'Reference $_count beats, you ${w.taps} beats',
+                )
+              : tr(
+                  '$_count vuruşun ${v.where((e) => e != JellyVerdict.missed).length} tanesi eşleşti',
+                  '${v.where((e) => e != JellyVerdict.missed).length} of $_count beats matched',
+                )),
       child: ExcludeSemantics(
         child: RepaintBoundary(
           child: CustomPaint(
@@ -317,7 +335,7 @@ class _JellyPainter extends CustomPainter {
     final reduced = s._reduced;
     final width = size.width;
     final tall = (size.height * 0.36).clamp(56.0, 118.0);
-    final floor = size.height - 62;
+    final floor = size.height - w.bandHeight;
     final surface = floor - tall;
 
     JellyInk.ground(canvas, size, floor);

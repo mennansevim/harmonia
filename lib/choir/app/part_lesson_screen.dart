@@ -8,6 +8,7 @@ import '../../trainer/domain/music.dart';
 import '../../trainer/koro/melody_echo_levels.dart' show echoRange;
 import '../../trainer/prepare/pattern_guide.dart';
 import '../../trainer/ui/exercise_header.dart';
+import '../../trainer/ui/jelly_stage.dart';
 import '../../trainer/ui/kit.dart';
 import '../../trainer/ui/screen_awake.dart';
 import '../domain/choir.dart';
@@ -179,7 +180,7 @@ class _PartLessonScreenState extends State<PartLessonScreen>
 
   Widget _overview() => StagePage(
     key: const Key('part_lesson_overview'),
-    stage: ChoirStage(
+    stage: JellyStage(
       caps: _part.voice.title,
       title: tr(_block.titleTr, _block.titleEn),
       text: tr(_block.introTr, _block.introEn),
@@ -243,7 +244,7 @@ class _PartLessonScreenState extends State<PartLessonScreen>
     };
     return StagePage(
       key: Key('part_sung_${e.step.id}'),
-      stage: ChoirStage(
+      stage: JellyStage(
         titleKey: const Key('part_status'),
         title: title,
         text: text,

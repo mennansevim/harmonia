@@ -30,9 +30,9 @@ double gauss(math.Random r) =>
 
 typedef Rhythm = ({String id, List<double> beats, double bpm});
 
-/// The clap ladder as in lib/trainer/koro/clap_rhythm.dart `clapRhythms`.
-/// That file imports Flutter, so tresillo, son clave, waltz and sofyan are
-/// copied here (keep in sync); the draft and aksak patterns are the real data.
+/// The clap ladder as in lib/trainer/koro/clap_ladder.dart `clapRhythms`.
+/// Tresillo, son clave, waltz and sofyan are copied here (keep in sync); the
+/// draft and aksak patterns are the real data.
 List<Rhythm> clapLadderSource() => [
   for (final p in [...draftRhythmPatterns, ...draftAksakPatterns])
     (
