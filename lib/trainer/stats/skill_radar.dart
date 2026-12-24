@@ -71,7 +71,7 @@ class _SkillRadarCardState extends State<SkillRadarCard> {
     final byAxis = {for (final a in widget.axes) a.axis: a};
     final axes = [for (final a in _order) ?byAxis[a]];
     final count = axes.length + 1;
-    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
+    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
     final on = TC.onBlock;
     // Outside: the story card (design E); inside: one ring card per muscle
     // (design B), user choice 2026-12-06.
@@ -126,7 +126,9 @@ class _SkillRadarCardState extends State<SkillRadarCard> {
             ),
             child: SizedBox(
               key: const Key('radar_swipe'),
-              height: 124 * scale,
+              // 124 at normal text; the figures' own gaps need a little more
+              // than their share once the text grows.
+              height: 130 * scale - 6,
               child: PageView.builder(
                 controller: _pager,
                 itemCount: count,
@@ -423,13 +425,15 @@ class _SummaryPage extends StatelessWidget {
   );
 }
 
-/// The ring colour of each muscle.
-Color _ink(SkillAxis a) => switch (a) {
-  SkillAxis.voice => TC.magenta,
-  SkillAxis.ear => TC.primary,
-  SkillAxis.rhythm => TC.coralDeep,
-  SkillAxis.memory => TC.green,
+/// The exercise family that trains each axis.
+StageTone axisTone(SkillAxis a) => switch (a) {
+  SkillAxis.voice => StageTone.voice,
+  SkillAxis.ear => StageTone.distance,
+  SkillAxis.rhythm => StageTone.rhythm,
+  SkillAxis.memory => StageTone.writing,
 };
+
+Color _ink(SkillAxis a) => familyTint(axisTone(a)).$2;
 
 String _delta(int? d) => d == null
     ? '—'

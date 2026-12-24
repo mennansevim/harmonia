@@ -200,7 +200,7 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
         ),
         body: finished
             ? SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+                padding: const EdgeInsets.fromLTRB(16, 2, 16, 16),
                 child: _result(context),
               )
             // A Builder: sizes are measured with the text style in effect

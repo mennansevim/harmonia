@@ -7,10 +7,13 @@ import '../quiz/quiz.dart';
 import '../quiz/quiz_view.dart';
 import '../ui/celebration.dart';
 import '../state/trainer_store.dart';
+import '../ui/exercise_header.dart';
+import '../ui/exercise_page.dart';
+import '../ui/jelly_stage.dart';
 import '../ui/kit.dart';
-import '../ui/motion.dart';
 import '../../domain/lang.dart';
 import '../ui/mascot_catalog.dart';
+import '../ui/result_stage.dart';
 
 /// End of a lesson, gate or free session in two layers: a headline result
 /// with what was measured, not measured or experimental, then the per-item
@@ -65,7 +68,7 @@ class SessionEnd extends StatelessWidget {
         node?.trainer ??
         s.records.firstOrNull?.question.trainer ??
         TrainerKind.pitch;
-    final color = trainerColor(kind);
+    final (_, color) = familyTint(StageTone.distance);
     final gate = node?.isGate ?? false;
     final strong = s.accuracy >= 0.7;
     // No answered question: nothing was measured, so no score or verdict.
@@ -252,212 +255,189 @@ class SessionEnd extends StatelessWidget {
           body: tr('Nefes çalışması bitti.', 'Breathing guidance completed.'),
         ),
     ];
-    return Scaffold(
-      backgroundColor: TC.canvas,
-      body: Stack(
-        children: [
-          SafeArea(
-            child: Column(
-              children: [
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+    return Stack(
+      children: [
+        ExercisePage(
+          tone: StageTone.distance,
+          header: ExerciseHeader(
+            category: kind.shortTitle,
+            title: title ?? node?.title ?? kind.title,
+            progress: measured ? 1 : null,
+            onBack: onDone,
+          ),
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 2, 16, 16),
+            children: [
+              // The result on the shared stage: what happened, three
+              // counts, the way into the mistakes.
+              _ResultStage(
+                verdict: verdict,
+                note: note,
+                summary: measured ? s : null,
+                onMistakes: measured && s.correct < s.total
+                    ? () => _showMistakes(
+                        context,
+                        [
+                          for (final e in items)
+                            if (e.value.$1 < e.value.$2) e,
+                        ],
+                        label,
+                        color,
+                      )
+                    : null,
+              ),
+              const SizedBox(height: 12),
+              if (store.practicedToday && store.streak > 0)
+                Padding(
+                  key: const Key('session_streak'),
+                  padding: const EdgeInsets.only(top: 2, bottom: 6),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      // DESIGN-46: the result as one white card on a hero
-                      // frame: mascot, what happened, three counts, the
-                      // way into the mistakes.
-                      _ResultCard(
-                        mascot: mascotEnabled(context)
-                            ? MascotView(
-                                measured
-                                    ? MascotState.celebrate
-                                    : MascotState.progress,
-                                size: 132,
-                                playClip: true,
-                              )
-                            : null,
-                        verdict: verdict,
-                        subtitle: (title ?? node?.title ?? kind.title),
-                        note: note,
-                        summary: measured ? s : null,
-                        kindTitle: kind.shortTitle,
-                        onMistakes: measured && s.correct < s.total
-                            ? () => _showMistakes(
-                                context,
-                                [
-                                  for (final e in items)
-                                    if (e.value.$1 < e.value.$2) e,
-                                ],
-                                label,
-                                color,
-                              )
-                            : null,
-                      ),
-                      const SizedBox(height: 12),
-                      if (store.practicedToday && store.streak > 0)
-                        Padding(
-                          key: const Key('session_streak'),
-                          padding: const EdgeInsets.only(top: 2, bottom: 6),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Ic.sun, color: TC.green, size: 18),
-                              const SizedBox(width: 6),
-                              Flexible(
-                                child: Text(
-                                  tr(
-                                    '${store.streak} gün üst üste çalıştın',
-                                    store.streak == 1
-                                        ? 'You practised today'
-                                        : 'You practised ${store.streak} days in a row',
-                                  ),
-                                  style: TT.small.copyWith(
-                                    color: TC.ink,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ],
+                      Icon(Ic.sun, color: TC.green, size: 18),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          tr(
+                            '${store.streak} gün üst üste çalıştın',
+                            store.streak == 1
+                                ? 'You practised today'
+                                : 'You practised ${store.streak} days in a row',
                           ),
-                        ),
-                      const SizedBox(height: 8),
-                      AppCard(
-                        radius: 20,
-                        hairline: false,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (var i = 0; i < evidence.length; i++) ...[
-                              if (i > 0) Divider(height: 1, color: TC.line),
-                              evidence[i],
-                            ],
-                          ],
-                        ),
-                      ),
-                      if (nextStep != null) ...[
-                        const SizedBox(height: 7),
-                        _NextStep(
-                          title: nextStep.$1,
-                          body: nextStep.$2,
-                          action: nextStep.$3,
-                        ),
-                      ],
-                      // DESIGN-28: below the result and the next step.
-                      if (measured)
-                        _DayGoal(
-                          xp: store.todayXp,
-                          goal: store.dailyXpGoal,
-                          roundXp: xp,
-                          store: store,
-                        ),
-                      const SizedBox(height: 4),
-                      Theme(
-                        data: Theme.of(
-                          context,
-                        ).copyWith(dividerColor: Colors.transparent),
-                        child: ExpansionTile(
-                          key: const Key('session_details'),
-                          tilePadding: const EdgeInsets.symmetric(
-                            horizontal: 4,
+                          style: TT.small.copyWith(
+                            color: TC.ink,
+                            fontWeight: FontWeight.w700,
                           ),
-                          childrenPadding: const EdgeInsets.symmetric(
-                            horizontal: 4,
-                          ),
-                          title: Text(
-                            tr(
-                              'AYRINTILI KANIT · SORU BAZINDA',
-                              'DETAILED EVIDENCE · BY QUESTION',
-                            ),
-                            style: TT.caps,
-                          ),
-                          subtitle: Text(
-                            tr(
-                              '+$xp XP · pratik puanı, beceri ölçümü değil',
-                              '+$xp XP · practice points, not a skill measure',
-                            ),
-                            style: TT.small,
-                          ),
-                          children: [
-                            for (final e in items)
-                              _ItemRow(
-                                label: label(e.key),
-                                correct: e.value.$1,
-                                total: e.value.$2,
-                                color: color,
-                              ),
-                            Padding(
-                              padding: EdgeInsets.only(top: 6, bottom: 4),
-                              child: Text(
-                                tr(
-                                  'Yalnız ilk denemeler sayılır. Kısa tekrar bu '
-                                      'sonuçları ve ilerlemeyi değiştirmez.',
-                                  'Only first tries count. A quick retry does not change '
-                                      'these results or your progress.',
-                                ),
-                                style: TT.small,
-                              ),
-                            ),
-                          ],
                         ),
                       ),
                     ],
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                  child: failedGate && onRetryGate != null
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            BigButton(
-                              key: const Key('session_retry_gate'),
-                              label: tr('Yeniden dene', 'Try again'),
-                              icon: Ic.rotateCcw,
-                              onPressed: onRetryGate,
-                            ),
-                            TextButton(
-                              key: const Key('session_done'),
-                              onPressed: onDone,
-                              child: Text(tr('Şimdilik bitir', 'Stop for now')),
-                            ),
-                          ],
-                        )
-                      : canContinue
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            BigButton(
-                              key: const Key('session_continue'),
-                              label: tr(
-                                'Devam et: ${upNext.title}',
-                                'Continue: ${upNext.title}',
-                              ),
-                              icon: Ic.play,
-                              onPressed: onContinue,
-                            ),
-                            TextButton(
-                              key: const Key('session_done'),
-                              onPressed: onDone,
-                              child: Text(tr('Şimdilik bitir', 'Stop for now')),
-                            ),
-                          ],
-                        )
-                      : BigButton(
-                          key: const Key('session_done'),
-                          label: tr('Bitti', 'Done'),
-                          onPressed: onDone,
-                        ),
+              const SizedBox(height: 8),
+              AppCard(
+                radius: 20,
+                hairline: false,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < evidence.length; i++) ...[
+                      if (i > 0) Divider(height: 1, color: TC.line),
+                      evidence[i],
+                    ],
+                  ],
+                ),
+              ),
+              if (nextStep != null) ...[
+                const SizedBox(height: 7),
+                _NextStep(
+                  title: nextStep.$1,
+                  body: nextStep.$2,
+                  action: nextStep.$3,
                 ),
               ],
-            ),
+              // DESIGN-28: below the result and the next step.
+              if (measured)
+                _DayGoal(
+                  xp: store.todayXp,
+                  goal: store.dailyXpGoal,
+                  roundXp: xp,
+                  store: store,
+                ),
+              const SizedBox(height: 4),
+              Theme(
+                data: Theme.of(
+                  context,
+                ).copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                  key: const Key('session_details'),
+                  tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+                  childrenPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  title: Text(
+                    tr(
+                      'AYRINTILI KANIT · SORU BAZINDA',
+                      'DETAILED EVIDENCE · BY QUESTION',
+                    ),
+                    style: TT.caps,
+                  ),
+                  subtitle: Text(
+                    tr(
+                      '+$xp XP · pratik puanı, beceri ölçümü değil',
+                      '+$xp XP · practice points, not a skill measure',
+                    ),
+                    style: TT.small,
+                  ),
+                  children: [
+                    for (final e in items)
+                      _ItemRow(
+                        label: label(e.key),
+                        correct: e.value.$1,
+                        total: e.value.$2,
+                        color: color,
+                      ),
+                    Padding(
+                      padding: EdgeInsets.only(top: 6, bottom: 4),
+                      child: Text(
+                        tr(
+                          'Yalnız ilk denemeler sayılır. Kısa tekrar bu '
+                              'sonuçları ve ilerlemeyi değiştirmez.',
+                          'Only first tries count. A quick retry does not change '
+                              'these results or your progress.',
+                        ),
+                        style: TT.small,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          if (tier != CelebrationTier.none)
-            Positioned.fill(child: Celebration(tier: tier, sound: true)),
-        ],
-      ),
+          pinned: [
+            StageActions(
+              failedGate && onRetryGate != null
+                  ? [
+                      BigButton(
+                        key: const Key('session_retry_gate'),
+                        label: tr('Yeniden dene', 'Try again'),
+                        icon: Ic.rotateCcw,
+                        onPressed: onRetryGate,
+                      ),
+                      _stopForNow,
+                    ]
+                  : canContinue
+                  ? [
+                      BigButton(
+                        key: const Key('session_continue'),
+                        label: tr(
+                          'Devam et: ${upNext.title}',
+                          'Continue: ${upNext.title}',
+                        ),
+                        icon: Ic.play,
+                        onPressed: onContinue,
+                      ),
+                      _stopForNow,
+                    ]
+                  : [
+                      BigButton(
+                        key: const Key('session_done'),
+                        label: tr('Bitti', 'Done'),
+                        onPressed: onDone,
+                      ),
+                    ],
+            ),
+          ],
+        ),
+        if (tier != CelebrationTier.none)
+          Positioned.fill(child: Celebration(tier: tier, sound: true)),
+      ],
     );
   }
+
+  Widget get _stopForNow => TextLink(
+    tr('Şimdilik bitir', 'Stop for now'),
+    key: const Key('session_done'),
+    onTap: onDone,
+  );
 
   /// "Hatalara bak": the items that were missed on a first try, weakest
   /// first. Read-only; the quick retry stays in the next-step card.
@@ -561,11 +541,12 @@ class _NextStep extends StatelessWidget {
   final (String, VoidCallback)? action;
   @override
   Widget build(BuildContext context) {
+    final (soft, ink) = familyTint(StageTone.distance);
     final row = Padding(
       padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
       child: Row(
         children: [
-          Icon(Ic.sparkles, color: TC.primary, size: 22),
+          Icon(Ic.sparkles, color: ink, size: 22),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -578,7 +559,7 @@ class _NextStep extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   title,
-                  style: TT.title.copyWith(color: TC.primary, fontSize: 14.5),
+                  style: TT.title.copyWith(color: ink, fontSize: 14.5),
                 ),
                 Text(body, style: TT.small),
               ],
@@ -586,7 +567,7 @@ class _NextStep extends StatelessWidget {
           ),
           if (action != null) ...[
             const SizedBox(width: 8),
-            Icon(Ic.chevronRight, color: TC.primary, size: 20),
+            Icon(Ic.chevronRight, color: ink, size: 20),
           ],
         ],
       ),
@@ -597,14 +578,14 @@ class _NextStep extends StatelessWidget {
       key: const Key('session_next'),
       child: action == null
           ? AppCard(
-              color: TC.primarySoft,
+              color: soft,
               radius: 20,
               padding: EdgeInsets.zero,
               child: row,
             )
           : DeckCard(
               key: const Key('retry_missed'),
-              color: TC.primarySoft,
+              color: soft,
               radius: 20,
               padding: EdgeInsets.zero,
               semanticLabel: action!.$1,
@@ -807,240 +788,98 @@ class _WeekDot extends StatelessWidget {
   );
 }
 
-/// DESIGN-46: the headline result. A hero frame holds one white card with
-/// the mascot, the verdict, the lesson, three first-try counts and the way
-/// into the mistakes. "2. denemede" is display only: those answers stay
-/// wrong for the score, statistics and progress.
-class _ResultCard extends StatelessWidget {
-  const _ResultCard({
-    required this.mascot,
+/// The headline result: the verdict and its note, three first-try counts
+/// and the way into the mistakes. "2. denemede" is display only: those
+/// answers stay wrong for the score, statistics and progress.
+class _ResultStage extends StatelessWidget {
+  const _ResultStage({
     required this.verdict,
-    required this.subtitle,
     required this.note,
     required this.summary,
-    required this.kindTitle,
     required this.onMistakes,
   });
-  final Widget? mascot;
   final String verdict;
-  final String subtitle;
   final String note;
   final QuizSummary? summary;
-  final String kindTitle;
   final VoidCallback? onMistakes;
 
   @override
   Widget build(BuildContext context) {
     final s = summary;
-    return Container(
+    return ResultStage(
       key: const Key('session_result_card'),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(30),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          // The navy stage of the dark palette in both themes, so the
-          // white card reads as the reference frame.
-          colors: [TrainerPalette.dark.heroFrom, TrainerPalette.dark.heroTo],
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: [
-          // Two soft circles, like the reference frame.
-          Positioned(
-            left: -40,
-            top: -40,
-            child: _Halo(size: 140, color: TrainerPalette.dark.heroGlass),
-          ),
-          Positioned(
-            right: -50,
-            bottom: -60,
-            child: _Halo(size: 170, color: TrainerPalette.dark.heroGlass),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 28, 16, 28),
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(18, 18, 18, 10),
-              decoration: BoxDecoration(
-                color: TC.card,
-                borderRadius: BorderRadius.circular(22),
-              ),
-              child: Column(
-                children: [
-                  if (mascot != null) ...[
-                    PopIn(child: mascot!),
-                    const SizedBox(height: 8),
-                  ],
-                  Entrance(
-                    child: Text(
-                      verdict,
-                      textAlign: TextAlign.center,
-                      style: TT.h2,
-                    ),
+      title: verdict,
+      titleSize: stageTitleSize(context, [verdict]),
+      text: note,
+      mascot: s == null ? MascotState.progress : MascotState.celebrate,
+      playClip: true,
+      measured: s != null,
+      band: s == null
+          ? null
+          : Column(
+              children: [
+                Semantics(
+                  label: tr(
+                    '${s.total} sorudan ${s.correct} ilk denemede doğru, '
+                        '${s.recovered} ikinci denemede, ${s.missed} yanlış',
+                    '${s.correct} of ${s.total} right on the first try, '
+                        '${s.recovered} on a retry, ${s.missed} wrong',
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    textAlign: TextAlign.center,
-                    style: TT.small.copyWith(
-                      color: TC.muted,
-                      fontWeight: FontWeight.w600,
-                    ),
+                  excludeSemantics: true,
+                  child: Row(
+                    children: [
+                      for (final (mark, key, count, label) in [
+                        (
+                          StageMark.right,
+                          'session_score',
+                          s.correct,
+                          tr('doğru', 'right'),
+                        ),
+                        (
+                          StageMark.again,
+                          'session_recovered',
+                          s.recovered,
+                          tr('2. denemede', 'on retry'),
+                        ),
+                        (
+                          StageMark.missed,
+                          'session_missed',
+                          s.missed,
+                          tr('yanlış', 'wrong'),
+                        ),
+                      ])
+                        Expanded(
+                          child: StageCount(
+                            mark: mark,
+                            count: count,
+                            label: label,
+                            countKey: Key(key),
+                          ),
+                        ),
+                    ],
                   ),
-                  const SizedBox(height: 6),
-                  Entrance(
-                    index: 1,
-                    child: Text(
-                      note,
-                      textAlign: TextAlign.center,
-                      style: TT.body,
-                    ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  tr(
+                    '${percent(s.accuracy)} ilk denemede doğru',
+                    '${percent(s.accuracy)} right on the first try',
                   ),
-                  if (s != null) ...[
-                    const SizedBox(height: 16),
-                    Entrance(
-                      index: 2,
-                      child: Semantics(
-                        label: tr(
-                          '${s.total} sorudan ${s.correct} ilk denemede doğru, '
-                              '${s.recovered} ikinci denemede, ${s.missed} yanlış',
-                          '${s.correct} of ${s.total} right on the first try, '
-                              '${s.recovered} on a retry, ${s.missed} wrong',
-                        ),
-                        excludeSemantics: true,
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: _CountTile(
-                                countKey: const Key('session_score'),
-                                count: s.correct,
-                                label: tr('doğru', 'right'),
-                                ink: TC.green,
-                                fill: TC.greenSoft,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _CountTile(
-                                countKey: const Key('session_recovered'),
-                                count: s.recovered,
-                                label: tr('2. denemede', 'on retry'),
-                                ink: TC.warn,
-                                fill: TC.warnSoft,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _CountTile(
-                                countKey: const Key('session_missed'),
-                                count: s.missed,
-                                label: tr('yanlış', 'wrong'),
-                                ink: TC.coralDeep,
-                                fill: TC.coralSoft,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      tr(
-                        '${percent(s.accuracy)} ilk denemede doğru',
-                        '${percent(s.accuracy)} right on the first try',
-                      ),
-                      key: const Key('session_accuracy'),
-                      textAlign: TextAlign.center,
-                      style: TT.small,
-                    ),
-                  ],
-                  if (onMistakes != null)
-                    TextButton(
-                      key: const Key('session_mistakes'),
-                      onPressed: onMistakes,
-                      child: Text(
-                        tr('Hatalara bak', 'See mistakes'),
-                        style: TextStyle(
-                          color: TC.primary,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    )
-                  else
-                    const SizedBox(height: 8),
+                  key: const Key('session_accuracy'),
+                  textAlign: TextAlign.center,
+                  style: TT.small.copyWith(color: Colors.white),
+                ),
+                if (onMistakes != null) ...[
+                  const SizedBox(height: 8),
+                  BandPill(
+                    key: const Key('session_mistakes'),
+                    label: tr('Hatalara bak', 'See mistakes'),
+                    icon: Ic.search,
+                    onTap: onMistakes,
+                  ),
                 ],
-              ),
+              ],
             ),
-          ),
-        ],
-      ),
     );
   }
-}
-
-class _Halo extends StatelessWidget {
-  const _Halo({required this.size, required this.color});
-  final double size;
-  final Color color;
-  @override
-  Widget build(BuildContext context) => IgnorePointer(
-    child: Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: color),
-    ),
-  );
-}
-
-/// One of the three counts: a big number over its word, on a soft fill.
-class _CountTile extends StatelessWidget {
-  const _CountTile({
-    required this.countKey,
-    required this.count,
-    required this.label,
-    required this.ink,
-    required this.fill,
-  });
-  final Key countKey;
-  final int count;
-  final String label;
-  final Color ink;
-  final Color fill;
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-    decoration: BoxDecoration(
-      color: fill,
-      borderRadius: BorderRadius.circular(14),
-    ),
-    child: Column(
-      children: [
-        Text(
-          '$count',
-          key: countKey,
-          style: TextStyle(
-            color: ink,
-            fontSize: 24,
-            fontWeight: FontWeight.w800,
-            height: 1.1,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-        ),
-        const SizedBox(height: 2),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            label,
-            maxLines: 1,
-            style: TextStyle(
-              color: ink,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
 }

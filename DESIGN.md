@@ -267,6 +267,13 @@ decision 2026-12-24).
 - **Writing** (clay): melodic dictation and "find the wrong note". Notes are
   beads on a string that hangs level until the answer, then takes the tune's
   shape.
+- **Results** stand on the same stage (`ResultStage`): the outcome in white, the
+  marks on the dark band, the criterion in small type on the page. Mint and a
+  tick is right, honey and an arrow is on a retry, dim is missed; there is no
+  red on a stage. A page that mixes families uses distance; exam and duel use
+  voice.
+- **Lists:** a row's icon takes the family of what it opens (`familyTint`). Red
+  appears only for something late, wrong or due.
 - Before the answer every object has the same size and height, and their
   number never depends on the item. The answer lifts them to their pitch.
 - Room for the result is held in advance so nothing moves; with text above

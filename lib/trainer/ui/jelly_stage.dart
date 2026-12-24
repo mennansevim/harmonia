@@ -19,6 +19,7 @@ class JellyStage extends StatelessWidget {
     this.details,
     this.band,
     this.titleKey,
+    this.titleLabel,
     this.capsKey,
     this.textKey,
     this.titleRoom = const [],
@@ -31,6 +32,9 @@ class JellyStage extends StatelessWidget {
   final String title;
   final String? caps, text;
   final Key? titleKey, capsKey, textKey;
+
+  /// Read by a screen reader instead of [title].
+  final String? titleLabel;
 
   /// Other words [title] and [text] show in the same round: their room is
   /// held, so nothing below moves when the words change.
@@ -81,6 +85,8 @@ class JellyStage extends StatelessWidget {
                   ),
                 Semantics(
                   liveRegion: titleLive,
+                  label: titleLabel,
+                  excludeSemantics: titleLabel != null,
                   child: HeldText(
                     title,
                     textKey: titleKey,

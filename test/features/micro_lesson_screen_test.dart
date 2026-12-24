@@ -7,8 +7,9 @@ import 'package:resonia/domain/learning/skill_graph.dart';
 import 'package:resonia/domain/models/learner_profile.dart';
 import 'package:resonia/features/learning/micro_lesson_screen.dart';
 import 'package:resonia/features/skill_map/skill_map_screen.dart';
-import 'package:resonia/features/common/ui/resonia_ui.dart';
 import 'package:resonia/app/theme/resonia_theme.dart';
+import 'package:resonia/trainer/ui/exercise_page.dart';
+import 'package:resonia/trainer/ui/kit.dart';
 
 Future<void> _tap(WidgetTester tester, String key) async {
   await tester.scrollUntilVisible(find.byKey(Key(key)), 200);
@@ -25,8 +26,8 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(home: MicroLessonScreen(lesson: lesson)),
       );
-      expect(find.byType(LessonScaffold), findsOneWidget);
-      expect(find.byType(LessonProgressBar), findsNothing);
+      expect(find.byType(ExercisePage), findsOneWidget);
+      expect(find.byType(ProgressBar), findsNothing);
       expect(find.text(lesson.objective), findsOneWidget);
       for (final step in lesson.steps) {
         expect(find.text(step.instruction), findsOneWidget);
@@ -55,13 +56,12 @@ void main() {
     );
     expect(find.textContaining('tamamlanmış ders değildir'), findsOneWidget);
     for (final phase in LessonPhase.values.skip(1)) {
-      final button = tester.widget<ChunkyButton>(
+      final button = tester.widget<SoftButton>(
         find.byKey(Key('lesson_practice_${phase.name}')),
       );
       expect(button.onPressed, isNull);
-      expect(button.tone, ChunkyTone.neutral);
     }
-    expect(find.byType(LessonProgressBar), findsNothing);
+    expect(find.byType(ProgressBar), findsNothing);
   });
 
   testWidgets('reader return action keeps map skill unmeasured', (
@@ -122,7 +122,7 @@ void main() {
         find.byKey(const Key('lesson_reader_back')).hitTestable(),
         findsOneWidget,
       );
-      expect(find.byType(LessonProgressBar), findsNothing);
+      expect(find.byType(ProgressBar), findsNothing);
     },
   );
 
@@ -139,7 +139,7 @@ void main() {
       for (final phase in LessonPhase.values.skip(1)) {
         final key = Key('lesson_practice_${phase.name}');
         await tester.scrollUntilVisible(find.byKey(key), 200);
-        final button = tester.widget<ChunkyButton>(find.byKey(key));
+        final button = tester.widget<SoftButton>(find.byKey(key));
         expect(button.onPressed, isNull);
       }
       expect(find.textContaining('Tamamladım'), findsNothing);

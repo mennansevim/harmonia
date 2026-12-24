@@ -4,11 +4,25 @@ import '../../application/listen_choice_controller.dart' show CompareSide;
 import '../../domain/lang.dart';
 import '../ui/kit.dart';
 import '../ui/mascot_catalog.dart';
+import '../ui/result_stage.dart';
 import 'compare_buttons.dart';
 import 'tone_shape.dart';
 
 /// How one question of the round went.
-enum ListenMark { right, wrong, timeout }
+enum ListenMark {
+  right(StageMark.right),
+  wrong(StageMark.missed),
+  timeout(StageMark.timeout);
+
+  const ListenMark(this.stage);
+  final StageMark stage;
+
+  String get word => switch (this) {
+    right => tr('doğru', 'right'),
+    wrong => tr('yanlış', 'wrong'),
+    timeout => tr('süre doldu', 'time ran out'),
+  };
+}
 
 /// The round against its exercise's own rule; a daily challenge has none.
 enum ListenGrade { clean, below }
@@ -106,63 +120,33 @@ class ListenRoundResult extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 4),
-        if (mascotEnabled(context))
-          Center(
-            child: MascotView(
-              clean ? MascotState.celebrate : MascotState.progress,
-              size: 84,
-            ),
-          ),
-        Semantics(
-          header: true,
-          label: tr(
+        ResultStage(
+          title: '$correct/${marks.length}${tr('  doğru', '  correct')}',
+          titleKey: const Key('listen_score'),
+          titleLabel: tr(
             '${marks.length} sorudan $correct doğru',
             '$correct of ${marks.length} correct',
           ),
-          excludeSemantics: true,
-          child: Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(
-                  text: '$correct/${marks.length}',
-                  style: TT.h1.copyWith(fontSize: 44, height: 1.1),
-                ),
-                TextSpan(text: tr('  doğru', '  correct'), style: TT.h3),
-              ],
-            ),
-            key: const Key('listen_score'),
-            textAlign: TextAlign.center,
+          titleSize: 36,
+          text: line,
+          mascot: clean ? MascotState.celebrate : MascotState.progress,
+          band: StageMarks(
+            [for (final m in marks) m.stage],
+            key: const Key('listen_marks'),
+            label: [
+              for (final (i, m) in marks.indexed)
+                tr('${i + 1}. soru ${m.word}', 'question ${i + 1} ${m.word}'),
+            ].join(', '),
           ),
         ),
-        const SizedBox(height: 10),
-        _Marks(marks),
-        if (line != null) ...[
-          const SizedBox(height: 12),
-          Text(
-            line,
-            textAlign: TextAlign.center,
-            style: clean ? TT.title.copyWith(color: TC.green) : TT.body,
-          ),
-        ],
-        const SizedBox(height: 4),
-        Text(
-          criterion,
-          key: const Key('listen_criterion'),
-          textAlign: TextAlign.center,
-          style: TT.small,
-        ),
+        ResultRule(criterion, textKey: const Key('listen_criterion')),
         if (saveFailed)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Text(
-              tr(
-                'Sonuç cihaza kaydedilemedi; bu tur ilerlemeye sayılmadı.',
-                'The result could not be saved; this round did not count.',
-              ),
-              textAlign: TextAlign.center,
-              style: TT.small.copyWith(color: TC.red),
+          ResultRule(
+            tr(
+              'Sonuç cihaza kaydedilemedi; bu tur ilerlemeye sayılmadı.',
+              'The result could not be saved; this round did not count.',
             ),
+            warn: true,
           ),
         if (days != null && days > 0) ...[
           const SizedBox(height: 14),
@@ -181,55 +165,6 @@ class ListenRoundResult extends StatelessWidget {
       ],
     );
   }
-}
-
-/// One small round mark per question, in order: a tick, a cross, or a clock
-/// when the time ran out. Never by colour alone.
-class _Marks extends StatelessWidget {
-  const _Marks(this.marks);
-  final List<ListenMark> marks;
-
-  static String _word(ListenMark m) => switch (m) {
-    ListenMark.right => tr('doğru', 'right'),
-    ListenMark.wrong => tr('yanlış', 'wrong'),
-    ListenMark.timeout => tr('süre doldu', 'time ran out'),
-  };
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: [
-      for (final (i, m) in marks.indexed)
-        tr('${i + 1}. soru ${_word(m)}', 'question ${i + 1} ${_word(m)}'),
-    ].join(', '),
-    child: ExcludeSemantics(
-      child: Wrap(
-        key: const Key('listen_marks'),
-        alignment: WrapAlignment.center,
-        spacing: 6,
-        runSpacing: 6,
-        children: [
-          for (final m in marks)
-            Container(
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(
-                color: m == ListenMark.right ? TC.greenSoft : TC.coralSoft,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                switch (m) {
-                  ListenMark.right => Ic.check,
-                  ListenMark.wrong => Ic.x,
-                  ListenMark.timeout => Ic.clock,
-                },
-                size: 16,
-                color: m == ListenMark.right ? TC.green : TC.coralDeep,
-              ),
-            ),
-        ],
-      ),
-    ),
-  );
 }
 
 /// The two-day rule, said at the moment it matters: the first clean day and

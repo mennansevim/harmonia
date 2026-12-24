@@ -529,24 +529,28 @@ class _PathNode extends StatelessWidget {
                 const MascotView(MascotState.lessonStart, size: 40),
                 const SizedBox(width: 6),
               ],
-              Center(
-                child: ExcludeSemantics(
-                  child: Container(
-                    key: const Key('path_here'),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: TC.primarySoft,
-                      border: Border.all(color: TC.primary),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      starting
-                          ? tr('HADİ BAŞLAYALIM', 'LET’S GET STARTED')
-                          : tr('BURADASIN', 'YOU ARE HERE'),
-                      style: TT.caps.copyWith(color: TC.primary),
+              // Large text wraps inside the row instead of running off it.
+              Flexible(
+                child: Center(
+                  widthFactor: 1,
+                  child: ExcludeSemantics(
+                    child: Container(
+                      key: const Key('path_here'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: TC.primarySoft,
+                        border: Border.all(color: TC.primary),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        starting
+                            ? tr('HADİ BAŞLAYALIM', 'LET’S GET STARTED')
+                            : tr('BURADASIN', 'YOU ARE HERE'),
+                        style: TT.caps.copyWith(color: TC.primary),
+                      ),
                     ),
                   ),
                 ),

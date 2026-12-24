@@ -36,8 +36,16 @@ enum VoiceMood {
 /// level and the state, nothing else: it never says how good a voice is.
 /// Nothing moves at rest, and with reduced motion only the level shows.
 class VoiceScene extends StatefulWidget {
-  const VoiceScene({super.key, required this.mood, this.levelDb});
+  const VoiceScene({
+    super.key,
+    required this.mood,
+    this.levelDb,
+    this.floor = _band,
+  });
   final VoiceMood mood;
+
+  /// How deep the dark band under the jelly is.
+  final double floor;
 
   /// Live input level; null when there is no meter.
   final double? levelDb;
@@ -117,6 +125,7 @@ class _VoiceSceneState extends State<VoiceScene>
         painter: _VoicePainter(
           this,
           widget.mood,
+          widget.floor,
           StageTheme.of(context),
           _frame,
         ),
@@ -125,20 +134,21 @@ class _VoiceSceneState extends State<VoiceScene>
   );
 }
 
-/// How deep the dark band under the objects is.
+/// How deep the dark band under the objects is, unless a page has more there.
 const _band = 50.0;
 
 class _VoicePainter extends CustomPainter {
-  _VoicePainter(this.s, this.mood, this.stage, Listenable frame)
+  _VoicePainter(this.s, this.mood, this.band, this.stage, Listenable frame)
     : super(repaint: frame);
   final _VoiceSceneState s;
   final VoiceMood mood;
+  final double band;
   final StageColors stage;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    final floor = size.height - _band, t = s._time, amp = s._amp;
+    final floor = size.height - band, t = s._time, amp = s._amp;
     JellyInk.ground(canvas, size, floor, stage);
     final body = JellyBody();
     switch (mood) {
@@ -208,23 +218,27 @@ class _VoicePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_VoicePainter old) =>
-      old.mood != mood || old.stage != stage || mood == VoiceMood.sing;
+      old.mood != mood ||
+      old.band != band ||
+      old.stage != stage ||
+      mood == VoiceMood.sing;
 }
 
 /// [child] standing on the stage's floor, where a jelly would stand.
 class StandingScene extends StatelessWidget {
-  const StandingScene({super.key, required this.child});
+  const StandingScene({super.key, required this.child, this.floor = _band});
   final Widget child;
+  final double floor;
 
   @override
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
-      CustomPaint(painter: _GroundPainter(StageTheme.of(context))),
+      CustomPaint(painter: _GroundPainter(StageTheme.of(context), floor)),
       Positioned(
         left: 0,
         right: 0,
-        bottom: _band - 6,
+        bottom: floor - 6,
         child: Center(child: child),
       ),
     ],
@@ -232,15 +246,17 @@ class StandingScene extends StatelessWidget {
 }
 
 class _GroundPainter extends CustomPainter {
-  const _GroundPainter(this.stage);
+  const _GroundPainter(this.stage, this.floor);
   final StageColors stage;
+  final double floor;
 
   @override
   void paint(Canvas canvas, Size size) =>
-      JellyInk.ground(canvas, size, size.height - _band, stage);
+      JellyInk.ground(canvas, size, size.height - floor, stage);
 
   @override
-  bool shouldRepaint(_GroundPainter old) => old.stage != stage;
+  bool shouldRepaint(_GroundPainter old) =>
+      old.stage != stage || old.floor != floor;
 }
 
 /// The live input level on the stage's dark band. An indicator only: the

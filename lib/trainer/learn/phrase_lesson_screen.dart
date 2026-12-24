@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../app/ui/stage_tone.dart';
 import '../../domain/lang.dart';
 import '../app/scope.dart';
 import '../state/trainer_store.dart';

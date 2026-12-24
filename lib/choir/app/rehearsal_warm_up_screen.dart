@@ -6,9 +6,14 @@ import '../../domain/lang.dart';
 import '../../trainer/app/scope.dart';
 import '../../trainer/domain/music.dart';
 import '../../trainer/prepare/pattern_guide.dart';
+import '../../trainer/prepare/stair_scene.dart';
 import '../../trainer/prepare/sung_pattern.dart';
+import '../../trainer/prepare/voice_scene.dart';
 import '../../trainer/ui/exercise_header.dart';
+import '../../trainer/ui/exercise_page.dart';
+import '../../trainer/ui/jelly_stage.dart';
 import '../../trainer/ui/kit.dart';
+import '../../trainer/ui/result_stage.dart';
 import '../../trainer/ui/screen_awake.dart';
 import '../domain/choir_warm_ups.dart';
 import '../domain/guided_blocks.dart';
@@ -141,90 +146,85 @@ class _RehearsalWarmUpScreenState extends State<RehearsalWarmUpScreen>
   @override
   Widget build(BuildContext context) => ScreenAwake(
     on: !_finished,
-    child: Scaffold(
-      backgroundColor: TC.canvas,
-      body: SafeArea(
-        child: Column(
-          children: [
-            ExerciseHeader(
-              category: _finished
-                  ? tr('PROVA ISINMASI', 'REHEARSAL WARM-UP')
-                  : tr(
-                      'ISINMA ${_index + 1} / ${_steps.length}',
-                      'WARM-UP ${_index + 1} / ${_steps.length}',
-                    ),
-              title: _finished
-                  ? tr('Isınma bitti', 'Warm-up finished')
-                  : switch (_steps[_index]) {
-                      TalkStep(:final block) => tr(
-                        block.titleTr,
-                        block.titleEn,
-                      ),
-                      BreathStep() => tr('Nefes', 'Breath'),
-                      final SungStep s => _patternOf(s).title,
-                    },
-              onBack: () => Navigator.of(context).pop(),
-              progress: _index / _steps.length,
-              chips: _index == 0
-                  ? [
-                      ExerciseChip(
-                        tr(
-                          'Taslak · eğitimci onayı bekliyor',
-                          'Draft · awaiting educator review',
-                        ),
-                        key: const Key('rehearsal_warmup_draft'),
-                        warn: true,
-                      ),
-                    ]
-                  : const [],
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
-                child: _finished
-                    ? Text(
-                        tr(
-                          'Sıranın sonuna geldiniz. Ölçüm yapılmadı.',
-                          'You reached the end of the order. Nothing was '
-                              'measured.',
-                        ),
-                        key: const Key('rehearsal_warmup_finished'),
-                        style: TT.body,
-                      )
-                    : switch (_steps[_index]) {
-                        TalkStep(:final block) => _talk(block),
-                        BreathStep() => const SizedBox.shrink(),
-                        final SungStep s => _sung(_patternOf(s)),
-                      },
+    child: ExercisePage(
+      tone: StageTone.voice,
+      header: ExerciseHeader(
+        category: _finished
+            ? null
+            : tr(
+                'Isınma ${_index + 1} / ${_steps.length}',
+                'Warm-up ${_index + 1} / ${_steps.length}',
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-              child: _finished
-                  ? BigButton(
-                      key: const Key('rehearsal_warmup_close'),
-                      label: tr('Kapat', 'Close'),
-                      onPressed: () => Navigator.of(context).pop(),
-                    )
-                  : BigButton(
-                      key: const Key('rehearsal_warmup_next'),
-                      label: _index + 1 == _steps.length
-                          ? tr('Bitir', 'Finish')
-                          : tr('Sıradaki', 'Next'),
-                      icon: Ic.skipForward,
-                      onPressed: () => _goTo(_index + 1),
-                    ),
-            ),
-          ],
-        ),
+        title: _finished
+            ? tr('Prova ısınması', 'Rehearsal warm-up')
+            : switch (_steps[_index]) {
+                TalkStep(:final block) => tr(block.titleTr, block.titleEn),
+                BreathStep() => tr('Nefes', 'Breath'),
+                final SungStep s => _patternOf(s).title,
+              },
+        onBack: () => Navigator.of(context).pop(),
+        progress: _index / _steps.length,
+        chips: _index == 0
+            ? [
+                ExerciseChip(
+                  tr(
+                    'Taslak · eğitimci onayı bekliyor',
+                    'Draft · awaiting educator review',
+                  ),
+                  key: const Key('rehearsal_warmup_draft'),
+                  warn: true,
+                ),
+              ]
+            : const [],
       ),
+      body: _finished
+          ? StagePage(
+              stage: JellyStage(
+                title: tr('Isınma bitti', 'Warm-up finished'),
+                text: tr(
+                  'Sıranın sonuna geldiniz. Ölçüm yapılmadı.',
+                  'You reached the end of the order. Nothing was '
+                      'measured.',
+                ),
+                textKey: const Key('rehearsal_warmup_finished'),
+                scene: const VoiceScene(mood: VoiceMood.rest),
+              ),
+            )
+          : switch (_steps[_index]) {
+              TalkStep(:final block) => _talk(block),
+              BreathStep() => const SizedBox.shrink(),
+              final SungStep s => _sung(_patternOf(s)),
+            },
+      pinned: [
+        StageActions([
+          _finished
+              ? BigButton(
+                  key: const Key('rehearsal_warmup_close'),
+                  label: tr('Kapat', 'Close'),
+                  onPressed: () => Navigator.of(context).pop(),
+                )
+              : BigButton(
+                  key: const Key('rehearsal_warmup_next'),
+                  label: _index + 1 == _steps.length
+                      ? tr('Bitir', 'Finish')
+                      : tr('Sıradaki', 'Next'),
+                  icon: Ic.skipForward,
+                  onPressed: () => _goTo(_index + 1),
+                ),
+        ]),
+      ],
     ),
   );
 
-  Widget _talk(GuidedBlock block) => Column(
+  Widget _talk(GuidedBlock block) => ResultBody(
     key: Key('rehearsal_talk_${block.id}'),
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
+    stage: ResultStage(
+      title: tr('Koroyla birlikte', 'Together with the choir'),
+      text: [for (final s in block.steps) tr(s.titleTr, s.titleEn)].join(' · '),
+      scene: const VoiceScene(mood: VoiceMood.rest),
+    ),
+    below: [
+      const SizedBox(height: 14),
       for (final (i, s) in block.steps.indexed) ...[
         Text('${i + 1}. ${tr(s.titleTr, s.titleEn)}', style: TT.title),
         const SizedBox(height: 4),
@@ -242,93 +242,107 @@ class _RehearsalWarmUpScreenState extends State<RehearsalWarmUpScreen>
     ],
   );
 
+  static List<String> get _statuses => [
+    tr('Ses durdu. Yeniden çal.', 'The sound stopped. Play it again.'),
+    tr('Şimdi koro', 'Now the choir'),
+    tr('Piyano çalıyor', 'The piano is playing'),
+    tr(
+      'Kadın ve erkek aynı kalıp, bir oktav arayla',
+      'Women and men, same pattern, an octave apart',
+    ),
+  ];
+
   Widget _sung(SungPattern p) {
     final notation = TrainerScope.of(context).store.notation;
     final busy = guidePlaying || _walking;
     final (focusTr, focusEn) = p.focus[_rounds % p.focus.length];
-    final status = guideFailed
-        ? tr('Ses durdu. Yeniden çal.', 'The sound stopped. Play it again.')
-        : _singing
-        ? tr('Şimdi koro', 'Now the choir')
-        : guidePlaying
-        ? tr('Piyano çalıyor', 'The piano is playing')
-        : tr(
-            'Kadın ve erkek aynı kalıp, bir oktav arayla',
-            'Women and men, same pattern, an octave apart',
-          );
-    Widget shift(String id, String label, int by) => Expanded(
-      child: SizedBox(
-        height: 64,
-        child: SoftButton(
-          key: Key('rehearsal_$id'),
-          label: label,
-          onPressed: _fits(p, _root + by) ? () => _shift(p, by) : null,
-        ),
-      ),
-    );
-    return Column(
+    final status =
+        _statuses[guideFailed
+            ? 0
+            : _singing
+            ? 1
+            : guidePlaying
+            ? 2
+            : 3];
+    Widget pill(String id, String label, VoidCallback? onTap, IconData icon) =>
+        Expanded(
+          child: SizedBox(
+            height: 64,
+            child: BandPill(
+              key: Key('rehearsal_$id'),
+              label: label,
+              icon: icon,
+              onTap: onTap,
+            ),
+          ),
+        );
+    VoidCallback? shift(int by) =>
+        _fits(p, _root + by) ? () => _shift(p, by) : null;
+    return ResultBody(
       key: Key('rehearsal_sung_${p.id}'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SizedBox(
-          height: 118,
+      stage: JellyStage(
+        fill: false,
+        title: status,
+        titleKey: const Key('rehearsal_status'),
+        titleSize: 17,
+        titleRoom: heldWords(context, _statuses),
+        // The starting note, readable from the piano across the room.
+        details: SizedBox(
+          height: 108,
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
               PitchClass.name(_root, notation),
               key: const Key('rehearsal_root'),
-              style: TT.display.copyWith(fontSize: 112, height: 1),
+              style: TT.display.copyWith(
+                color: Colors.white,
+                fontSize: 104,
+                height: 1,
+              ),
             ),
           ),
         ),
-        Text(
-          status,
-          key: const Key('rehearsal_status'),
-          textAlign: TextAlign.center,
-          style: TT.small.copyWith(fontWeight: FontWeight.w600),
+        minScene: 170,
+        scene: SungScene(
+          pattern: p,
+          mode: _singing
+              ? StairMode.sing
+              : guidePlaying
+              ? StairMode.listen
+              : StairMode.idle,
+          seconds: guideSeconds,
         ),
-        const SizedBox(height: 14),
         // Three side by side: very large text would be cut inside them.
-        MediaQuery.withClampedTextScaling(
+        band: MediaQuery.withClampedTextScaling(
           maxScaleFactor: 1.2,
           child: Row(
             children: [
-              shift('down', tr('½ pes', '½ down'), -1),
-              if (_sound) ...[
-                const SizedBox(width: 8),
-                Expanded(
-                  child: SizedBox(
-                    height: 64,
-                    child: SoftButton(
-                      key: const Key('rehearsal_play'),
-                      label: busy
-                          ? tr('Durdur', 'Stop')
-                          : _played
-                          ? tr('Tekrar', 'Again')
-                          : tr('Çal', 'Play'),
-                      onPressed: busy ? _halt : () => _play(p),
-                    ),
-                  ),
-                ),
-              ],
+              pill('down', tr('½ pes', '½ down'), shift(-1), Ic.minus),
               const SizedBox(width: 8),
-              shift('up', tr('½ tiz', '½ up'), 1),
+              if (_sound) ...[
+                pill(
+                  'play',
+                  busy
+                      ? tr('Durdur', 'Stop')
+                      : _played
+                      ? tr('Tekrar', 'Again')
+                      : tr('Çal', 'Play'),
+                  busy ? _halt : () => _play(p),
+                  busy ? Ic.pause : Ic.play,
+                ),
+                const SizedBox(width: 8),
+              ],
+              pill('up', tr('½ tiz', '½ up'), shift(1), Ic.plus),
             ],
           ),
         ),
+      ),
+      below: [
         const SizedBox(height: 14),
         Text(
           tr('Odak: $focusTr', 'Focus: $focusEn'),
           key: const Key('rehearsal_focus'),
           style: TT.title,
-        ),
-        const SizedBox(height: 12),
-        SungPatternView(
-          pattern: p,
-          note: guidePlaying
-              ? sungStepAt(p, guideElapsed.inMicroseconds / 1e6)
-              : null,
-          height: 96,
         ),
         const SizedBox(height: 12),
         if (p.silentStep != null) ...[

@@ -561,8 +561,8 @@ List<_Row> _rows(BuildContext context) {
       (open) => ExerciseRow(
         key: const Key('koro_range'),
         icon: Ic.ruler,
-        fill: TC.primarySoft,
-        ink: TC.primary,
+        fill: familyTint(StageTone.voice).$1,
+        ink: familyTint(StageTone.voice).$2,
         title: tr('Ses aralığını ölç', 'Measure your range'),
         subtitle: rangeText == null
             ? tr(

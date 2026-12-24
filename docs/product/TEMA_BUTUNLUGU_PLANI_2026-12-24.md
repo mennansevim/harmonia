@@ -1,6 +1,6 @@
 # Tek tema: bütün egzersizler için refactor planı (TEMA-01)
 
-24 Aralık 2026. Durum: **tema ve renkler onaylandı, T1–T5 kodlandı; T6 sırada.** Kullanıcı: "seçtiğim ayarlar
+24 Aralık 2026. Durum: **tema ve renkler onaylandı, T1–T6 kodlandı.** Telefon, mikrofon ve eğitimci kontrolleri açık. Kullanıcı: "seçtiğim ayarlar
 güzel. sadece mavi renk hâkim olmasın genel olarak. sonra değişebiliriz rengi ama tema uygun".
 Tıklanabilir çalışma: [design-exports/tema-butunluk-2026-12-24](../../design-exports/tema-butunluk-2026-12-24/index.html)
 (ses için `design-exports` sunucusuyla açılır; kullanıcının piyano kayıtlarını içerdiği için yayınlanmaz).
@@ -134,7 +134,7 @@ güçlü vuruş işaretlenmez. Seviye kontrolü, deneme sınavı ve düelloda sa
 
 `lib/main.dart`'tan içe aktarma zinciri izlendi. `lib/features` altından yalnız ritim ekranı ve
 onun açtığı kısa kavram metni (`learning/micro_lesson_screen.dart`, "Puls kavramı") uygulamaya
-giriyor; kavram metni T6'da ortak yazı ve renge geçer. Eski mor ana sayfa, aralık, ezgi ve beceri
+giriyor; kavram metni T6'da ortak yazı ve renge geçti. Eski mor ana sayfa, aralık, ezgi ve beceri
 haritası ekranları zincirde yok ve plan dışında. Silmek ayrı karar ister.
 
 ## 5. Dilimler
@@ -149,7 +149,7 @@ hiçbirinde değişmez.
 | **T3 Soru ekranı (kodlandı)** | Beş beceri, ders, serbest çalışma, tekrar, seviye testi | Büyük dosya (1787 satır), süreli soru, klavyeli cevap |
 | **T4 Dikte ve oyun (kodlandı)** | Ezgi diktesi, yanlış nota, kaç ses; boncuk | Sahnede dokunulan boncuk ekran okuyucuya düğme olarak görünmeli |
 | **T5 Ses (kodlandı)** | Isınma, tek ses, ses aralığı, mikrofon testi, kısa cümle | Mikrofonlu ekranlar gerçek telefonda denenmeli |
-| **T6 Sonuç ve çerçeve** | Tur sonucu, kontrol, sınav, düello, koro nabzı, listeler | Sonuç metinlerinin anlamı korunmalı |
+| **T6 Sonuç ve çerçeve (kodlandı)** | Tur sonucu, kontrol, sınav, düello, koro nabzı, listeler | Sonuç metinlerinin anlamı korunmalı |
 
 **Sıranın gerekçesi:** T1 her şeyin zemini. T2 tek dosyayla yedi egzersizi değiştiriyor, en büyük
 görünür kazanç orada. Koronun J2–J5 dilimleri ayrı onayını korur; T1 onlara da zemin olur.

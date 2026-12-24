@@ -29,8 +29,12 @@ import '../koro/melody_echo.dart';
 import '../koro/range_test.dart';
 import '../sing/sing_note_station_screen.dart';
 import '../state/trainer_store.dart';
+import '../ui/exercise_header.dart';
+import '../ui/exercise_page.dart';
 import '../ui/kit.dart';
 import '../ui/maestro_hat.dart';
+import '../ui/mascot_catalog.dart';
+import '../ui/result_stage.dart';
 import '../ranking/daily_challenge_view.dart';
 import 'dictation_pages.dart';
 import 'level_path.dart';
@@ -199,9 +203,7 @@ Widget packageExercise(
         title: title,
         category: category,
         stepLabel: stepLabel,
-        // Whole or half step still asks by direction's look (balloons);
-        // from the thirds on the question is a distance (lanterns).
-        stage: level.steps.length == 2
+        stage: _wholeOrHalf(level)
             ? ListenStage.direction(
                 span: 2,
                 halfSteps: true,
@@ -597,6 +599,23 @@ IconData _stepIcon(StepSize s) => switch (s) {
   _ => Ic.arrowUpRight,
 };
 
+/// The exercise family a task belongs to: the colour its own page has.
+StageTone taskTone(PackageTask t) => switch (t.kind) {
+  PackageTaskKind.pitchPair || PackageTaskKind.contour => StageTone.direction,
+  PackageTaskKind.stepSize =>
+    _wholeOrHalf(t.stepSizeLevel) ? StageTone.direction : StageTone.distance,
+  PackageTaskKind.rhythm ||
+  PackageTaskKind.rhythmDictation ||
+  PackageTaskKind.meterChoice => StageTone.rhythm,
+  PackageTaskKind.melodicDictation => StageTone.writing,
+  PackageTaskKind.sing => StageTone.voice,
+  _ => StageTone.distance,
+};
+
+/// Whole or half step still asks by direction's look (balloons); from the
+/// thirds on the question is a distance (lanterns).
+bool _wholeOrHalf(StepSizeLevel level) => level.steps.length == 2;
+
 IconData _skillIcon(PackageSkill s) => switch (s) {
   PackageSkill.beat => Ic.hand,
   PackageSkill.interval => Ic.arrowUpDown,
@@ -780,79 +799,89 @@ class _PackageCheckFlowState extends State<PackageCheckFlow> {
   @override
   Widget build(BuildContext context) {
     final level = widget.package.levelOf(widget.check.id);
-    return Scaffold(
-      backgroundColor: TC.canvas,
-      body: SafeArea(
-        child: Column(
-          children: [
-            TopBar(title: widget.check.title),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-                children: switch (_stage) {
-                  _CheckStage.intro || _CheckStage.running => _intro(level),
-                  _CheckStage.aborted => _aborted(),
-                  _CheckStage.verdict => _verdict(level, _mark!),
-                },
-              ),
-            ),
-          ],
+    final (stage, below, actions) = switch (_stage) {
+      _CheckStage.intro || _CheckStage.running => _intro(),
+      _CheckStage.aborted => _aborted(),
+      _CheckStage.verdict => _verdict(level, _mark!),
+    };
+    return ExercisePage(
+      // Several families in one check: the mixed round's colour.
+      tone: StageTone.distance,
+      header: ExerciseHeader(
+        title: widget.check.title,
+        category: tr(
+          'Seviye ${level.number} · ${level.title}',
+          'Level ${level.number} · ${level.title}',
         ),
       ),
+      body: ResultBody(
+        key: ValueKey(
+          _stage == _CheckStage.running ? _CheckStage.intro : _stage,
+        ),
+        stage: stage,
+        below: below,
+      ),
+      pinned: [StageActions(actions)],
     );
   }
 
-  List<Widget> _intro(PackageLevel level) => [
-    Text(
-      tr(
-        'Seviye ${level.number} · ${level.title}',
-        'Level ${level.number} · ${level.title}',
-      ),
-      style: TT.crumb,
-    ),
-    const SizedBox(height: 6),
-    Semantics(header: true, child: Text(widget.check.title, style: TT.h1)),
-    const SizedBox(height: 10),
-    Text(
-      tr(
-        'Bu kontrol yalnız şu becerileri ölçer; her bölümün ilk geçerli '
-            'turu sayılır. Yarıda bırakırsan hiçbir sonuç yazılmaz.',
-        'This check measures only these skills; the first valid round of '
-            'each part counts. If you leave half way, nothing is recorded.',
-      ),
-      style: TT.body,
-    ),
-    const SizedBox(height: 14),
-    for (final (i, part) in widget.check.parts.indexed) ...[
-      AppCard(
-        child: Row(
-          children: [
-            TintIcon(_skillIcon(part.task.skill)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('${i + 1}. ${part.task.skill.title}', style: TT.title),
-                  const SizedBox(height: 2),
-                  Text(_partRule(part), style: TT.small),
-                ],
-              ),
-            ),
-          ],
+  (Widget, List<Widget>, List<Widget>) _intro() {
+    final parts = widget.check.parts;
+    return (
+      ResultStage(
+        title: tr(
+          '${parts.length} bölüm, sırayla',
+          '${parts.length} parts, in order',
         ),
+        text: tr(
+          'Bu kontrol yalnız şu becerileri ölçer; her bölümün ilk geçerli '
+              'turu sayılır. Yarıda bırakırsan hiçbir sonuç yazılmaz.',
+          'This check measures only these skills; the first valid round of '
+              'each part counts. If you leave half way, nothing is recorded.',
+        ),
+        mascot: MascotState.examStart,
       ),
-      const SizedBox(height: 10),
-    ],
-    const SizedBox(height: 8),
-    BigButton(
-      key: const Key('check_start'),
-      label: tr('Kontrole başla', 'Start the check'),
-      icon: Ic.play,
-      busy: _stage == _CheckStage.running,
-      onPressed: _stage == _CheckStage.running ? null : _run,
-    ),
-  ];
+      [
+        const SizedBox(height: 12),
+        for (final (i, part) in parts.indexed) ...[
+          if (i > 0) const SizedBox(height: 10),
+          AppCard(
+            child: Row(
+              children: [
+                TintIcon(
+                  _skillIcon(part.task.skill),
+                  tone: taskTone(part.task),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${i + 1}. ${part.task.skill.title}',
+                        style: TT.title,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(_partRule(part), style: TT.small),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+      [
+        BigButton(
+          key: const Key('check_start'),
+          label: tr('Kontrole başla', 'Start the check'),
+          icon: Ic.play,
+          busy: _stage == _CheckStage.running,
+          onPressed: _stage == _CheckStage.running ? null : _run,
+        ),
+      ],
+    );
+  }
 
   String _partRule(CheckPart part) => part.task.kind == PackageTaskKind.rhythm
       ? tr(
@@ -879,40 +908,37 @@ class _PackageCheckFlowState extends State<PackageCheckFlow> {
     _ => ListenChoiceRound.items,
   };
 
-  List<Widget> _aborted() => [
-    const SizedBox(height: 12),
-    Semantics(
-      liveRegion: true,
-      child: Text(
-        tr('Kontrol tamamlanmadı', 'The check was not finished'),
-        key: const Key('check_aborted'),
-        style: TT.h2,
-      ),
-    ),
-    const SizedBox(height: 8),
-    Text(
-      tr(
+  (Widget, List<Widget>, List<Widget>) _aborted() => (
+    ResultStage(
+      title: tr('Kontrol tamamlanmadı', 'The check was not finished'),
+      titleKey: const Key('check_aborted'),
+      text: tr(
         'Bir bölüm geçerli bir turla bitmedi. Bu yüzden ne başarı ne başarısızlık '
             'yazıldı. İstediğin zaman yeniden deneyebilirsin.',
         'A part did not end with a valid round, so neither a pass nor a fail '
             'was recorded. You can try again any time.',
       ),
-      style: TT.body,
+      measured: false,
     ),
-    const SizedBox(height: 18),
-    BigButton(
-      key: const Key('check_retry'),
-      label: tr('Yeniden dene', 'Try again'),
-      onPressed: () => setState(() => _stage = _CheckStage.intro),
-    ),
-    const SizedBox(height: 8),
-    TextLink(
-      tr('Şimdilik bırak', 'Leave it for now'),
-      onTap: () => Navigator.of(context).pop(false),
-    ),
-  ];
+    const [],
+    [
+      BigButton(
+        key: const Key('check_retry'),
+        label: tr('Yeniden dene', 'Try again'),
+        onPressed: () => setState(() => _stage = _CheckStage.intro),
+      ),
+      const SizedBox(height: 4),
+      TextLink(
+        tr('Şimdilik bırak', 'Leave it for now'),
+        onTap: () => Navigator.of(context).pop(false),
+      ),
+    ],
+  );
 
-  List<Widget> _verdict(PackageLevel level, CheckMark mark) {
+  (Widget, List<Widget>, List<Widget>) _verdict(
+    PackageLevel level,
+    CheckMark mark,
+  ) {
     final store = TrainerScope.read(context).store;
     // The ladder says what opened; the package's own cursor says what to
     // review after a miss (a passed level may be checked again).
@@ -925,8 +951,44 @@ class _PackageCheckFlowState extends State<PackageCheckFlow> {
       today: firm ? dayKey(store.now) : null,
     );
     final parts = widget.check.parts;
-    return [
-      const SizedBox(height: 12),
+    final review = cursor.review;
+    final (next, nextKey) = !mark.passed
+        ? (
+            review == null
+                ? null
+                : tr(
+                    'Önerilen tekrar: ${review.title}. Sonra kontrolü '
+                        'yeniden dene.',
+                    'Suggested review: ${review.title}. Then try the check '
+                        'again.',
+                  ),
+            null,
+          )
+        : firm
+        ? (
+            tr(
+              'Geçtiğin seviye yerinde. Kaldığın yerden devam edebilirsin.',
+              'The level you passed holds. Carry on where you left off.',
+            ),
+            const Key('check_consolidated'),
+          )
+        : ladder.finished
+        ? (comingLevelParagraph, const Key('check_coming'))
+        : (
+            // "Opened" only when this pass moved the ladder: the level right
+            // below the current one. Re-passing an older level opens nothing.
+            ladder.level.number == level.number + 1
+                ? tr(
+                    'Seviye ${ladder.level.number} açıldı: ${ladder.level.title}.',
+                    'Level ${ladder.level.number} is open: ${ladder.level.title}.',
+                  )
+                : tr(
+                    'Sıradaki: Seviye ${ladder.level.number} · ${ladder.level.title}.',
+                    'Next: Level ${ladder.level.number} · ${ladder.level.title}.',
+                  ),
+            const Key('check_unlocked'),
+          );
+    return (
       MaestroReveal(
         verdictKey: const Key('check_verdict'),
         verdict: mark.passed
@@ -944,114 +1006,74 @@ class _PackageCheckFlowState extends State<PackageCheckFlow> {
                 'Level ${level.number} · Let’s practise a little more',
               ),
       ),
-      const SizedBox(height: 12),
-      for (var i = 0; i < parts.length; i++)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Row(
+      [
+        const SizedBox(height: 12),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Icon(
-                mark.partsPassed[i] ? Ic.circleCheck : Ic.circle,
-                color: mark.partsPassed[i] ? TC.green : TC.coralDeep,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  '${parts[i].task.skill.title}: '
-                  '${mark.partsPassed[i] ? tr('geçti', 'passed') : tr('tekrar gerekli', 'needs review')}',
-                  style: TT.body,
+              for (final (i, part) in parts.indexed) ...[
+                if (i > 0) const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Icon(
+                      mark.partsPassed[i] ? Ic.circleCheck : Ic.repeat,
+                      color: mark.partsPassed[i] ? TC.green : TC.warn,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '${part.task.skill.title}: '
+                        '${mark.partsPassed[i] ? tr('geçti', 'passed') : tr('tekrar gerekli', 'needs review')}',
+                        style: TT.body,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
+              ],
+              if (next != null) ...[
+                const SizedBox(height: 12),
+                Text(next, key: nextKey, style: TT.body),
+              ],
             ],
           ),
         ),
-      const SizedBox(height: 14),
-      if (mark.passed && firm) ...[
-        Text(
-          tr(
-            'Geçtiğin seviye yerinde. Kaldığın yerden devam edebilirsin.',
-            'The level you passed holds. Carry on where you left off.',
-          ),
-          key: const Key('check_consolidated'),
-          style: TT.body,
-        ),
         const SizedBox(height: 14),
-        BigButton(
-          key: const Key('check_continue'),
-          label: tr('Devam et', 'Continue'),
-          onPressed: () => Navigator.of(context).pop(true),
-        ),
-      ] else if (mark.passed && ladder.finished) ...[
-        Text(
-          comingLevelParagraph,
-          key: const Key('check_coming'),
-          style: TT.body,
-        ),
-        const SizedBox(height: 14),
-        BigButton(
-          key: const Key('check_continue'),
-          label: tr('Devam et', 'Continue'),
-          onPressed: () => Navigator.of(context).pop(true),
-        ),
-      ] else if (mark.passed) ...[
-        Text(
-          // "Opened" only when this pass moved the ladder: the level right
-          // below the current one. Re-passing an older level opens nothing.
-          ladder.level.number == level.number + 1
-              ? tr(
-                  'Seviye ${ladder.level.number} açıldı: ${ladder.level.title}.',
-                  'Level ${ladder.level.number} is open: ${ladder.level.title}.',
-                )
-              : tr(
-                  'Sıradaki: Seviye ${ladder.level.number} · ${ladder.level.title}.',
-                  'Next: Level ${ladder.level.number} · ${ladder.level.title}.',
-                ),
-          key: const Key('check_unlocked'),
-          style: TT.body,
-        ),
-        const SizedBox(height: 14),
-        BigButton(
-          key: const Key('check_continue'),
-          label: tr('Devam et', 'Continue'),
-          onPressed: () => Navigator.of(context).pop(true),
-        ),
-      ] else ...[
-        if (cursor.review != null) ...[
-          Text(
-            tr(
-              'Önerilen tekrar: ${cursor.review!.title}. Sonra kontrolü '
-                  'yeniden dene.',
-              'Suggested review: ${cursor.review!.title}. Then try the check '
-                  'again.',
-            ),
-            style: TT.body,
-          ),
-          const SizedBox(height: 14),
-          BigButton(
-            key: const Key('check_review'),
-            label: tr('Tekrara başla', 'Start the review'),
-            onPressed: () => Navigator.of(context).pushReplacement(
-              MaterialPageRoute<Object?>(
-                builder: (_) => packageStepPage(widget.package, cursor.review!),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-        ],
-        SoftButton(
-          key: const Key('check_again'),
-          label: tr('Kontrolü yeniden dene', 'Try the check again'),
-          onPressed: () => setState(() => _stage = _CheckStage.intro),
-        ),
-        const SizedBox(height: 8),
-        TextLink(
-          tr('Şimdilik bırak', 'Leave it for now'),
-          onTap: () => Navigator.of(context).pop(true),
-        ),
+        MaestroProfile(store: store),
       ],
-      const SizedBox(height: 14),
-      MaestroProfile(store: store),
-    ];
+      mark.passed
+          ? [
+              BigButton(
+                key: const Key('check_continue'),
+                label: tr('Devam et', 'Continue'),
+                onPressed: () => Navigator.of(context).pop(true),
+              ),
+            ]
+          : [
+              if (review != null) ...[
+                BigButton(
+                  key: const Key('check_review'),
+                  label: tr('Tekrara başla', 'Start the review'),
+                  onPressed: () => Navigator.of(context).pushReplacement(
+                    MaterialPageRoute<Object?>(
+                      builder: (_) => packageStepPage(widget.package, review),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+              SoftButton(
+                key: const Key('check_again'),
+                label: tr('Kontrolü yeniden dene', 'Try the check again'),
+                onPressed: () => setState(() => _stage = _CheckStage.intro),
+              ),
+              const SizedBox(height: 4),
+              TextLink(
+                tr('Şimdilik bırak', 'Leave it for now'),
+                onTap: () => Navigator.of(context).pop(true),
+              ),
+            ],
+    );
   }
 }
 
@@ -1375,108 +1397,83 @@ class PackageCompleteScreen extends StatelessWidget {
     // Ticked only when the level's own check was passed.
     bool passed(PackageLevel l) =>
         store.ledgerOf(packageOfLevel(l).id).checkPassed(l.check.id);
-    return Scaffold(
-      backgroundColor: TC.canvas,
-      body: SafeArea(
-        child: Column(
-          children: [
-            TopBar(title: tr('Seviyeler', 'Levels')),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+    return ExercisePage(
+      tone: StageTone.distance,
+      header: ExerciseHeader(title: tr('Seviyeler', 'Levels')),
+      body: ResultBody(
+        stage: ResultStage(
+          title: tr(
+            'Seviye ${levels.length} geçildi',
+            'Level ${levels.length} passed',
+          ),
+          titleKey: const Key('pkg_complete'),
+          text: comingLevelParagraph,
+          mascot: MascotState.celebrate,
+        ),
+        below: [
+          ResultRule(
+            starsLine(programmeStars(store.ledgerOf, store.stepReviews)),
+            textKey: const Key('pkg_stars_total'),
+          ),
+          const SizedBox(height: 12),
+          for (final l in levels)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
                 children: [
-                  Icon(Ic.partyPopper, size: 56, color: TC.primary),
-                  const SizedBox(height: 12),
-                  Semantics(
-                    header: true,
+                  passed(l)
+                      ? Icon(Ic.circleCheck, color: TC.green)
+                      : Icon(Ic.circle, color: TC.muted),
+                  const SizedBox(width: 10),
+                  Expanded(
                     child: Text(
-                      tr(
-                        'Seviye ${levels.length} geçildi',
-                        'Level ${levels.length} passed',
-                      ),
-                      key: const Key('pkg_complete'),
-                      style: TT.h1,
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    comingLevelParagraph,
-                    style: TT.body,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    starsLine(
-                      programmeStars(store.ledgerOf, store.stepReviews),
-                    ),
-                    key: const Key('pkg_stars_total'),
-                    style: TT.small,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 16),
-                  for (final l in levels)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Row(
-                        children: [
-                          passed(l)
-                              ? Icon(Ic.circleCheck, color: TC.green)
-                              : Icon(Ic.circle, color: TC.muted),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              passed(l)
-                                  ? tr(
-                                      'Seviye ${l.number} · ${l.title}',
-                                      'Level ${l.number} · ${l.title}',
-                                    )
-                                  : tr(
-                                      'Seviye ${l.number} · ${l.title} · açık',
-                                      'Level ${l.number} · ${l.title} · open',
-                                    ),
-                              style: TT.body,
+                      passed(l)
+                          ? tr(
+                              'Seviye ${l.number} · ${l.title}',
+                              'Level ${l.number} · ${l.title}',
+                            )
+                          : tr(
+                              'Seviye ${l.number} · ${l.title} · açık',
+                              'Level ${l.number} · ${l.title} · open',
                             ),
-                          ),
-                          if (passed(l))
-                            LevelStars(
-                              stars: levelStars(
-                                l,
-                                store.ledgerOf(packageOfLevel(l).id),
-                                store.stepReviews,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  const SizedBox(height: 18),
-                  BigButton(
-                    key: const Key('pkg_complete_review'),
-                    label: tr(
-                      'Önceki çalışmalara dön',
-                      'Back to earlier steps',
-                    ),
-                    onPressed: () => Navigator.of(context).pushReplacement(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const PackageLevelsScreen(),
-                      ),
+                      style: TT.body,
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  TextLink(
-                    freePracticeTitle,
-                    onTap: () => Navigator.of(context).pushReplacement(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const KoroHub(freePractice: true),
+                  if (passed(l))
+                    LevelStars(
+                      stars: levelStars(
+                        l,
+                        store.ledgerOf(packageOfLevel(l).id),
+                        store.stepReviews,
                       ),
                     ),
-                  ),
                 ],
               ),
             ),
-          ],
-        ),
+        ],
       ),
+      pinned: [
+        StageActions([
+          BigButton(
+            key: const Key('pkg_complete_review'),
+            label: tr('Önceki çalışmalara dön', 'Back to earlier steps'),
+            onPressed: () => Navigator.of(context).pushReplacement(
+              MaterialPageRoute<void>(
+                builder: (_) => const PackageLevelsScreen(),
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          TextLink(
+            freePracticeTitle,
+            onTap: () => Navigator.of(context).pushReplacement(
+              MaterialPageRoute<void>(
+                builder: (_) => const KoroHub(freePractice: true),
+              ),
+            ),
+          ),
+        ]),
+      ],
     );
   }
 }
@@ -1876,7 +1873,7 @@ class _LevelBrowserState extends State<_LevelBrowser> {
         ? (TC.greenSoft, TC.green)
         : locked
         ? (TC.line, TC.muted)
-        : toneAt(i);
+        : familyTint(s.task == null ? StageTone.distance : taskTone(s.task!));
     final sing = s.task?.kind == PackageTaskKind.sing;
     final status = sing && state != LevelState.locked
         ? tr('Söyleme · puansız, isteğe bağlı', 'Singing · unscored, optional')

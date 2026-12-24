@@ -12,8 +12,12 @@ import '../../trainer/app/scope.dart';
 import '../../trainer/koro/clap_rhythm.dart'
     show ClapListener, ClapInterruptionSource, MicClapListener;
 import '../../trainer/ui/exercise_header.dart';
+import '../../trainer/ui/exercise_page.dart';
+import '../../trainer/ui/jelly_stage.dart';
 import '../../trainer/ui/kit.dart';
+import '../../trainer/ui/result_stage.dart';
 import '../domain/pulse_measure.dart';
+import 'choir_stage.dart';
 
 /// Where the sound goes, for the Bluetooth note. Device-unverified mapping.
 typedef RouteProbe = Future<AudioRouteSnapshot> Function();
@@ -359,59 +363,81 @@ class _ChoirPulseScreenState extends State<ChoirPulseScreen>
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: TC.canvas,
-      body: SafeArea(
-        child: Column(
-          children: [
-            ExerciseHeader(
-              category: tr('RİTİM', 'RHYTHM'),
-              title: pulseTitle(_drill),
-              onBack: () => Navigator.of(context).pop(),
-              progress: switch (_step) {
-                _Step.setup || _Step.denied => 0,
-                _Step.clicks => 0.4,
-                _Step.silent => 0.7,
-                _Step.result => 1,
-              },
-              chips: [
-                ExerciseChip(
-                  tr(
-                    'Taslak · eğitimci onayı bekliyor',
-                    'Draft · awaiting educator review',
-                  ),
-                  key: const Key('pulse_draft_label'),
-                  warn: true,
-                ),
-                ExerciseChip(
-                  _measured
-                      ? tr(
-                          'Deneysel · ölçüm doğrulanmadı',
-                          'Experimental · unverified',
-                        )
-                      : tr('Mikrofon kapalı', 'Microphone off'),
-                  key: const Key('pulse_mode_label'),
-                ),
-              ],
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-                child: switch (_step) {
-                  _Step.setup => _setup(),
-                  _Step.clicks => _clicks(),
-                  _Step.silent => _silent(),
-                  _Step.result => _result(),
-                  _Step.denied => _denied(),
-                },
-              ),
-            ),
-          ],
+  Widget build(BuildContext context) => ExercisePage(
+    tone: StageTone.rhythm,
+    header: ExerciseHeader(
+      category: tr('Ritim', 'Rhythm'),
+      title: pulseTitle(_drill),
+      onBack: () => Navigator.of(context).pop(),
+      progress: switch (_step) {
+        _Step.setup || _Step.denied => 0,
+        _Step.clicks => 0.4,
+        _Step.silent => 0.7,
+        _Step.result => 1,
+      },
+      chips: [
+        ExerciseChip(
+          tr(
+            'Taslak · eğitimci onayı bekliyor',
+            'Draft · awaiting educator review',
+          ),
+          key: const Key('pulse_draft_label'),
+          warn: true,
         ),
-      ),
-    );
-  }
+        ExerciseChip(
+          _measured
+              ? tr('Deneysel · ölçüm doğrulanmadı', 'Experimental · unverified')
+              : tr('Mikrofon kapalı', 'Microphone off'),
+          key: const Key('pulse_mode_label'),
+        ),
+      ],
+    ),
+    body: switch (_step) {
+      _Step.setup => _setup(),
+      _Step.clicks => _clicks(),
+      _Step.silent => _silent(),
+      _Step.result => _result(),
+      _Step.denied => _denied(),
+    },
+    pinned: [
+      StageActions([
+        switch (_step) {
+          _Step.setup => BigButton(
+            key: const Key('pulse_start'),
+            label: tr('Başla', 'Start'),
+            icon: Ic.play,
+            onPressed: _cleanupFailed ? null : _start,
+          ),
+          // The button keeps its place while the drill runs by itself.
+          _Step.clicks => BigButton(
+            label: tr('Çalıyor…', 'Playing…'),
+            onPressed: null,
+          ),
+          _Step.silent => BigButton(
+            label: tr('Dinliyor…', 'Listening…'),
+            onPressed: null,
+          ),
+          _Step.result => BigButton(
+            key: const Key('pulse_again'),
+            label: tr('Tekrar', 'Again'),
+            icon: Ic.repeat,
+            onPressed: _start,
+          ),
+          _Step.denied => BigButton(
+            label: tr('Kapat', 'Close'),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        },
+        if (_step == _Step.result) ...[
+          const SizedBox(height: 4),
+          TextLink(
+            tr('Kapat', 'Close'),
+            onTap: () => Navigator.of(context).pop(),
+          ),
+        ],
+      ]),
+    ],
+  );
 
   String get _how => switch (_drill) {
     PulseDrill.attack => tr(
@@ -455,11 +481,50 @@ class _ChoirPulseScreenState extends State<ChoirPulseScreen>
     ),
   };
 
-  Widget _setup() => Column(
+  Widget _setup() => HeldStagePage(
     key: const Key('pulse_setup'),
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text(_how, style: TT.body),
+    room: _room,
+    stage: JellyStage(
+      title: switch (_drill) {
+        PulseDrill.attack => tr('Her tıkta bir "ta"', 'One "ta" per click'),
+        PulseDrill.count => tr('Vuruşları say', 'Count the beats'),
+        PulseDrill.inner => tr('Tık susunca sürdür', 'Keep the beat alone'),
+      },
+      text: _how,
+      minScene: 130,
+      scene: const PulseScene(),
+    ),
+    below: [
+      if (_cleanupFailed || _playbackFailed) ...[
+        const SizedBox(height: 10),
+        Text(
+          _cleanupFailed
+              ? tr(
+                  'Ses kaynakları kapatılamadı. Ekranı kapatıp yeniden aç.',
+                  'Audio cleanup failed. Close and reopen this screen.',
+                )
+              : tr(
+                  'Dinleme tamamlanmadı. Yeniden dene.',
+                  'Playback did not finish. Try again.',
+                ),
+          style: TT.small,
+        ),
+      ],
+      const SizedBox(height: 12),
+      Text(tr('Tempo', 'Tempo'), style: TT.h3),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 8,
+        children: [
+          for (final t in pulseTempos)
+            OptionChip(
+              key: Key('pulse_tempo_$t'),
+              label: tr('$t vuruş/dk', '$t bpm'),
+              selected: _bpm == t,
+              onTap: () => setState(() => _bpm = t),
+            ),
+        ],
+      ),
       const SizedBox(height: 10),
       Text(_why, key: const Key('pulse_why'), style: TT.small),
       if (_bluetooth) ...[
@@ -491,42 +556,11 @@ class _ChoirPulseScreenState extends State<ChoirPulseScreen>
           ],
         ),
       ],
-      const SizedBox(height: 16),
-      Text(tr('Tempo', 'Tempo'), style: TT.h3),
-      const SizedBox(height: 8),
-      Wrap(
-        spacing: 8,
-        children: [
-          for (final t in pulseTempos)
-            OptionChip(
-              key: Key('pulse_tempo_$t'),
-              label: tr('$t vuruş/dk', '$t bpm'),
-              selected: _bpm == t,
-              onTap: () => setState(() => _bpm = t),
-            ),
-        ],
-      ),
-      const SizedBox(height: 20),
-      if (_cleanupFailed || _playbackFailed)
-        Text(
-          _cleanupFailed
-              ? tr(
-                  'Ses kaynakları kapatılamadı. Ekranı kapatıp yeniden aç.',
-                  'Audio cleanup failed. Close and reopen this screen.',
-                )
-              : tr(
-                  'Dinleme tamamlanmadı. Yeniden dene.',
-                  'Playback did not finish. Try again.',
-                ),
-          style: TT.small,
-        ),
-      BigButton(
-        key: const Key('pulse_start'),
-        label: tr('Başla', 'Start'),
-        onPressed: _cleanupFailed ? null : _start,
-      ),
     ],
   );
+
+  /// Under the stage in every step, so it stays one height.
+  static const _room = 190.0;
 
   List<String> get _countWords => [
     tr('bir', 'one'),
@@ -544,70 +578,40 @@ class _ChoirPulseScreenState extends State<ChoirPulseScreen>
       PulseDrill.attack => '"ta"',
       PulseDrill.count => inBar < 0 ? '' : _countWords[inBar],
     };
-    return Column(
+    return HeldStagePage(
       key: const Key('pulse_clicks'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SizedBox(height: 24),
-        Text(
-          cue,
-          key: const Key('pulse_cue'),
-          textAlign: TextAlign.center,
-          style: TT.h1,
-        ),
-        const SizedBox(height: 24),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            for (var i = 0; i < 4; i++)
-              Container(
-                key: Key('pulse_dot_$i'),
-                width: 28,
-                height: 28,
-                margin: const EdgeInsets.symmetric(horizontal: 8),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: i == inBar ? TC.primary : TC.primarySoft,
-                ),
+      room: _room,
+      stage: JellyStage(
+        title: cue,
+        titleKey: const Key('pulse_cue'),
+        titleLive: false,
+        text: bar == 0
+            ? ' '
+            : tr(
+                'Ölçü $bar / ${_clickBeats ~/ 4}',
+                'Bar $bar / ${_clickBeats ~/ 4}',
               ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Text(
-          bar == 0
-              ? ''
-              : tr(
-                  'Ölçü $bar / ${_clickBeats ~/ 4}',
-                  'Bar $bar / ${_clickBeats ~/ 4}',
-                ),
-          textAlign: TextAlign.center,
-          style: TT.small,
-        ),
-      ],
+        minScene: 130,
+        scene: PulseScene(beat: inBar < 0 ? null : inBar, numbers: true),
+      ),
+      below: const [],
     );
   }
 
   /// No beat is drawn here: a moving pulse would give the tempo away.
-  Widget _silent() => Column(
+  Widget _silent() => HeldStagePage(
     key: const Key('pulse_silent'),
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      const SizedBox(height: 24),
-      Text(
-        tr('Devam et', 'Keep going'),
-        textAlign: TextAlign.center,
-        style: TT.h1,
+    room: _room,
+    stage: JellyStage(
+      title: tr('Devam et', 'Keep going'),
+      text: tr(
+        'Aynı tempoda $innerSilentBeats vuruş. Mikrofon dinliyor.',
+        '$innerSilentBeats beats at the same tempo. The microphone is on.',
       ),
-      const SizedBox(height: 12),
-      Text(
-        tr(
-          'Aynı tempoda $innerSilentBeats vuruş. Mikrofon dinliyor.',
-          '$innerSilentBeats beats at the same tempo. The microphone is on.',
-        ),
-        textAlign: TextAlign.center,
-        style: TT.small,
-      ),
-    ],
+      minScene: 130,
+      scene: const PulseScene(asleep: true),
+    ),
+    below: const [],
   );
 
   String _num(double v) {
@@ -628,63 +632,72 @@ class _ChoirPulseScreenState extends State<ChoirPulseScreen>
 
   Widget _result() {
     final r = _reading;
-    return Column(
+    return HeldStagePage(
       key: const Key('pulse_result'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (!_measured)
-          Text(
-            tr(
-              'Bitti. Mikrofon kapalıydı; ölçüm yapılmadı.',
-              'Done. The microphone was off; nothing was measured.',
+      room: _room,
+      stage: JellyStage(
+        title: !_measured
+            ? tr('Bitti', 'Done')
+            : r == null
+            ? tr('Bu kez okunamadı', 'No reading this time')
+            : tr('İç tempon', 'Your inner tempo'),
+        text: !_measured
+            ? tr(
+                'Mikrofon kapalıydı; ölçüm yapılmadı.',
+                'The microphone was off; nothing was measured.',
+              )
+            : r == null
+            ? tr(
+                'Yeterli vuruş duyulmadı (duyulan ${_onsets.length}, en az '
+                    '$pulseMinOnsets gerekiyor). Tempo gösterilmiyor. Kısa ve '
+                    'vurgulu bir "ta" dene.',
+                'Too few beats heard (${_onsets.length}, at least '
+                    '$pulseMinOnsets needed). No tempo is shown. Try a short, '
+                    'clear "ta".',
+              )
+            : null,
+        textKey: Key(_measured ? 'pulse_too_few' : 'pulse_unmeasured'),
+        minScene: 130,
+        scene: const PulseScene(),
+      ),
+      below: [
+        if (r != null) ...[
+          const SizedBox(height: 12),
+          AppCard(
+            child: Column(
+              children: [
+                _line(
+                  'pulse_target',
+                  tr('Hedef tempo', 'Target tempo'),
+                  tr('$_bpm vuruş/dk', '$_bpm bpm'),
+                ),
+                _line(
+                  'pulse_sung',
+                  tr('Senin tempon', 'Your tempo'),
+                  '${_num(r.sungBpm)} (${r.driftBpm >= 0 ? '+' : '−'}'
+                      '${_num(r.driftBpm.abs())})',
+                ),
+                _line(
+                  'pulse_spread',
+                  tr('Vuruşların dağılması', 'Beat spread'),
+                  tr('±${r.spreadMs.round()} ms', '±${r.spreadMs.round()} ms'),
+                ),
+                _line(
+                  'pulse_heard',
+                  tr('Duyulan vuruş', 'Beats heard'),
+                  r.skipped == 0
+                      ? '${r.heard}'
+                      : tr(
+                          '${r.heard} · ${r.skipped} boş',
+                          '${r.heard} · ${r.skipped} gaps',
+                        ),
+                ),
+              ],
             ),
-            key: const Key('pulse_unmeasured'),
-            style: TT.body,
-          )
-        else if (r == null)
-          Text(
-            tr(
-              'Yeterli vuruş duyulmadı (duyulan ${_onsets.length}, en az '
-                  '$pulseMinOnsets gerekiyor). Tempo gösterilmiyor. Kısa ve '
-                  'vurgulu bir "ta" dene.',
-              'Too few beats heard (${_onsets.length}, at least '
-                  '$pulseMinOnsets needed). No tempo is shown. Try a short, '
-                  'clear "ta".',
-            ),
-            key: const Key('pulse_too_few'),
-            style: TT.body,
-          )
-        else ...[
-          _line(
-            'pulse_target',
-            tr('Hedef tempo', 'Target tempo'),
-            tr('$_bpm vuruş/dk', '$_bpm bpm'),
-          ),
-          _line(
-            'pulse_sung',
-            tr('Senin tempon', 'Your tempo'),
-            '${_num(r.sungBpm)} (${r.driftBpm >= 0 ? '+' : '−'}'
-                '${_num(r.driftBpm.abs())})',
-          ),
-          _line(
-            'pulse_spread',
-            tr('Vuruşların dağılması', 'Beat spread'),
-            tr('±${r.spreadMs.round()} ms', '±${r.spreadMs.round()} ms'),
-          ),
-          _line(
-            'pulse_heard',
-            tr('Duyulan vuruş', 'Beats heard'),
-            r.skipped == 0
-                ? '${r.heard}'
-                : tr(
-                    '${r.heard} · ${r.skipped} boş',
-                    '${r.heard} · ${r.skipped} gaps',
-                  ),
           ),
         ],
-        if (_measured) ...[
-          const SizedBox(height: 8),
-          Text(
+        if (_measured)
+          ResultRule(
             tr(
               'Deneysel: vuruşları alkış için yazılmış bir okuyucu buluyor; '
                   'sesle ve cihazda doğrulanmadı. Puan değildir, '
@@ -693,39 +706,26 @@ class _ChoirPulseScreenState extends State<ChoirPulseScreen>
                   'claps, not validated on voice or on a device. Not a score, '
                   'not stored.',
             ),
-            key: const Key('pulse_unverified'),
-            style: TT.small,
+            textKey: const Key('pulse_unverified'),
           ),
-        ],
-        const SizedBox(height: 20),
-        BigButton(
-          key: const Key('pulse_again'),
-          label: tr('Tekrar', 'Again'),
-          onPressed: _start,
-        ),
-        TextLink(
-          tr('Kapat', 'Close'),
-          onTap: () => Navigator.of(context).pop(),
-        ),
       ],
     );
   }
 
-  Widget _denied() => Column(
+  Widget _denied() => HeldStagePage(
     key: const Key('pulse_denied'),
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text(
-        tr(
-          'Mikrofon izni yok ya da mikrofon açılamadı; ölçüm yapılmadı. '
-              'İzni ayarlardan verebilirsin.',
-          'No microphone permission or the microphone did not open; '
-              'nothing was measured. You can allow it in settings.',
-        ),
-        style: TT.body,
+    room: _room,
+    stage: JellyStage(
+      title: tr('Mikrofon açılamadı', 'The microphone did not open'),
+      text: tr(
+        'Mikrofon izni yok ya da mikrofon açılamadı; ölçüm yapılmadı. '
+            'İzni ayarlardan verebilirsin.',
+        'No microphone permission or the microphone did not open; '
+            'nothing was measured. You can allow it in settings.',
       ),
-      const SizedBox(height: 16),
-      TextLink(tr('Kapat', 'Close'), onTap: () => Navigator.of(context).pop()),
-    ],
+      minScene: 130,
+      scene: const PulseScene(asleep: true),
+    ),
+    below: const [],
   );
 }

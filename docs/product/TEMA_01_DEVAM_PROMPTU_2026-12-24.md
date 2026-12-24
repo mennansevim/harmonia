@@ -1,7 +1,10 @@
-# Görev: TEMA-01'in kalan dilimini kodla (T6)
+# Görev: TEMA-01 (T1–T6 kodlandı, kalan dilim yok)
+
+> **T6 kodlandı (24 Aralık 2026).** Bu belge kurallar ve yöntem için durur. Açık kalanlar: gerçek telefon, mikrofon,
+> kulak ve eğitimci kontrolü. T6'nın commit edilip edilmediğine `git log` ile bak. Koro J2–J5 ayrı onay ister.
 
 > **24 Aralık 2026 durumu:** T3 (`b3ea244`), T4 (`6eb746e`) ve T5 kodlandı; kayıtları `IMPLEMENTATION_LOG.md` başında. T5'in commit edilip edilmediğine
-> `git log` ve `git status` ile bak. Sıradaki dilim **T6**. T3'ün getirdiği ortak parçalar:
+> `git log` ve `git status` ile bak. T3'ün getirdiği ortak parçalar:
 > `lib/trainer/ui/answer_tiles.dart` (şıklar), `lib/trainer/quiz/sound_scene.dart` (`StageSound`, `SoundScene`),
 > `jelly_stage.dart` içinde `BandPill`, `compactStage`, `largeText`, `stageTitleSize`.
 > T4'ünküler: `StageTone.writing` (kil), `lib/trainer/ui/note_motion.dart` (fener ve boncuğun ortak saati),
@@ -122,7 +125,7 @@ T2'de oturan davranışlar, aynen sürsün:
 - Mikrofon yakalama, ölçüm, izin akışı ve kayıt davranışı değişmez. `AGENTS.md`'deki kaynak ayrımı (mock,
   synthetic, microphone, unverified) ve "ölçülmeyen değer null kalır" kuralı görünümde de geçerlidir.
 
-### T6: sonuç ve çerçeve
+### T6: sonuç ve çerçeve (kodlandı)
 
 - **Dosyalar:** `lib/trainer/learn/listen_result.dart`, `session_end.dart`, `package_flow.dart` (seviye kontrolü),
   `lib/trainer/exam/`, `lib/trainer/ranking/duel_screen.dart`, `lib/choir/app/pulse_screen.dart`,
@@ -130,7 +133,7 @@ T2'de oturan davranışlar, aynen sürsün:
   listeler (`lib/trainer/home/home_shell.dart`, `lib/trainer/koro/koro_hub.dart`, `lib/trainer/stats/`).
 - **Hedef:** ortak sonuç düzeni; listelerdeki anlamsız kırmızı ikonlar kalkar. Sonuç metinlerinin anlamı aynen
   korunur (taslak ölçüt, "sıralanır, notlanmaz" gibi ifadeler).
-- **Açık taşmalar (320 px, 2× yazı):** `skill_radar.dart:241`, `stats_tab.dart:820`, `skill_screen.dart:514`,
+- **T6'da kapanan taşmalar (320 px, 2× yazı):** `skill_radar.dart:241`, `stats_tab.dart:820`, `skill_screen.dart:514`,
   `kit.dart:2354` (İngilizce, iki yerde).
 
 ## 5. Değişmeyecekler
@@ -179,5 +182,3 @@ kontrolleri testle geçmiş sayılmaz. Önceki oturumda danışman (`advisor`) a
 Rapor Türkçe ve kısadır: ne değişti, önce/sonra görüntüsü, test sonucu, denenmeyenler.
 
 T1 ve T2'de de denenmeyenler: gerçek iPhone ve Android'de akıcılık, kulakla ses-hareket uyumu, eğitimci görüşü.
-
-İşe T6 ile başla.

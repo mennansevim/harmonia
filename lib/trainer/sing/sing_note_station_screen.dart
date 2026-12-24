@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../app/ui/stage_tone.dart';
 import '../../application/single_tone_session.dart';
 import '../../domain/lang.dart';
 import '../app/scope.dart';

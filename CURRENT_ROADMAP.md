@@ -1,5 +1,14 @@
 # Resonia — Current Roadmap
 
+**2026-12-24 — TEMA-01 T6 (kod tamam, commit edilmedi; telefon, mikrofon ve eğitimci kontrolü açık):**
+Tur sonucu, ders sonu, dikte ve yanlış nota sonucu, seviye kontrolü, deneme sınavı, düello, koro nabzı,
+rehberli blok ve prova ısınması ortak sahnede; mikroders ortak yazı ve renkte. Listelerdeki anlamsız kırmızı
+ikonlar kalktı. Bilinen dört eski taşma kapandı. Puan, ölçüt, ölçüm ve kayıt değişmedi. TEMA-01'in T1–T6
+dilimleri kodlandı; koronun J2–J5 dilimleri ayrı onay bekliyor.
+
+**2026-12-24 — 1.0.67 (67) IPA hazır, yüklenmedi:** `02252e2`'den derlendi (TEMA-01 T1–T5, tek seste
+noktalar). `build/ios/ipa-1.0.67+67/`. App Store incelemesine gönderilmez (koro kaydı izni yok).
+
 **2026-12-24 — Sıra sende, 2. tur (yalnız tasarım; noktalar seçildi):** İyileştirilen kenar ışığı, tutulma ve
 noktalar aynı tek ses ekranında yan yana: `design-exports/sira-sende-isigi-2026-12-24/tur2.html`.
 Kullanıcı **noktalar**ı seçti; tek ses ekranına aktarıldı (T5 maddesi). Öbür ses ekranları için karar yok.

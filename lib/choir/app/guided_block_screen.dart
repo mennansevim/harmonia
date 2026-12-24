@@ -3,9 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../domain/lang.dart';
+import '../../trainer/prepare/voice_scene.dart';
 import '../../trainer/ui/exercise_header.dart';
+import '../../trainer/ui/exercise_page.dart';
+import '../../trainer/ui/jelly_stage.dart';
 import '../../trainer/ui/kit.dart';
+import '../../trainer/ui/result_stage.dart';
 import '../domain/guided_blocks.dart';
+import 'choir_stage.dart';
 
 /// Runs one [GuidedBlock] (KORO-EX-01 Faz 2a): an intro, then each step with
 /// its suggested time, then (cool-down only) the self-check list. Pops with
@@ -80,60 +85,102 @@ class _GuidedBlockScreenState extends State<GuidedBlockScreen> {
     });
   }
 
+  /// A jelly at rest where no movement is shown.
+  static const _resting = VoiceScene(mood: VoiceMood.rest);
+
   @override
   Widget build(BuildContext context) {
-    final title = tr(_block.titleTr, _block.titleEn);
     final steps = _block.steps.length;
-    return Scaffold(
-      backgroundColor: TC.canvas,
-      body: SafeArea(
-        child: Column(
-          children: [
-            ExerciseHeader(
-              category: widget.stepLabel ?? _areaLabel,
-              title: title,
-              onBack: () => Navigator.of(context).pop(_page >= _finishPage),
-              progress: _page < 0
-                  ? 0
-                  : (_page.clamp(0, steps) / steps).clamp(0.0, 1.0),
-              chips: _page < 0
-                  ? [
-                      ExerciseChip(
-                        tr(
-                          'Taslak · eğitimci onayı bekliyor',
-                          'Draft · awaiting educator review',
-                        ),
-                        key: const Key('guided_draft_label'),
-                        warn: true,
-                      ),
-                      ExerciseChip(tr('Mikrofon kapalı', 'Microphone off')),
-                    ]
-                  : const [],
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-                child: switch (_page) {
-                  < 0 => _intro(),
-                  final p when p < steps => _step(_block.steps[p], p),
-                  final p when p == _checkPage && _block.selfCheck =>
-                    _selfCheck(),
-                  _ => _finished(),
-                },
-              ),
-            ),
-          ],
-        ),
+    return ExercisePage(
+      tone: _block.area == BlockArea.rhythm
+          ? StageTone.rhythm
+          : StageTone.voice,
+      header: ExerciseHeader(
+        category: widget.stepLabel ?? _areaLabel,
+        title: tr(_block.titleTr, _block.titleEn),
+        onBack: () => Navigator.of(context).pop(_page >= _finishPage),
+        progress: _page < 0
+            ? 0
+            : (_page.clamp(0, steps) / steps).clamp(0.0, 1.0),
+        chips: _page < 0
+            ? [
+                ExerciseChip(
+                  tr(
+                    'Taslak · eğitimci onayı bekliyor',
+                    'Draft · awaiting educator review',
+                  ),
+                  key: const Key('guided_draft_label'),
+                  warn: true,
+                ),
+                ExerciseChip(tr('Mikrofon kapalı', 'Microphone off')),
+              ]
+            : const [],
       ),
+      body: switch (_page) {
+        < 0 => _intro(),
+        final p when p < steps => _step(_block.steps[p], p),
+        final p when p == _checkPage && _block.selfCheck => _selfCheck(),
+        _ => _finished(),
+      },
+      pinned: [StageActions(_actions())],
     );
   }
 
-  Widget _intro() => Column(
+  List<Widget> _actions() {
+    if (_page < 0) {
+      return [
+        BigButton(
+          key: const Key('guided_start'),
+          label: tr('Başla', 'Start'),
+          icon: Ic.play,
+          onPressed: () => _go(0),
+        ),
+      ];
+    }
+    if (_page >= _finishPage) {
+      return [
+        BigButton(
+          key: const Key('guided_done'),
+          label: widget.stepLabel == null
+              ? tr('Kapat', 'Close')
+              : tr('Rutine dön', 'Back to the routine'),
+          onPressed: () => Navigator.of(context).pop(true),
+        ),
+      ];
+    }
+    final step = _page < _checkPage;
+    return [
+      BigButton(
+        key: const Key('guided_next'),
+        label: _page + 1 >= _finishPage
+            ? tr('Bitir', 'Finish')
+            : tr('Sonraki adım', 'Next step'),
+        onPressed: () => _go(_page + 1),
+      ),
+      if (step) ...[
+        const SizedBox(height: 4),
+        TextLink(
+          tr('Bu adımı atla', 'Skip this step'),
+          key: const Key('guided_skip'),
+          onTap: () {
+            _skipped++;
+            _go(_page + 1);
+          },
+        ),
+      ],
+    ];
+  }
+
+  Widget _intro() => StagePage(
     key: const Key('guided_intro'),
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text(tr(_block.introTr, _block.introEn), style: TT.body),
-      const SizedBox(height: 14),
+    stage: JellyStage(
+      title: tr('${_block.steps.length} adım', '${_block.steps.length} steps'),
+      text: tr(_block.introTr, _block.introEn),
+      minScene: 160,
+      scene: _resting,
+    ),
+    below: [
+      const SizedBox(height: 12),
       for (final (i, s) in _block.steps.indexed)
         Padding(
           padding: const EdgeInsets.only(bottom: 6),
@@ -143,93 +190,50 @@ class _GuidedBlockScreenState extends State<GuidedBlockScreen> {
             style: TT.small,
           ),
         ),
-      const SizedBox(height: 18),
-      BigButton(
-        key: const Key('guided_start'),
-        label: tr('Başla', 'Start'),
-        onPressed: () => _go(0),
-      ),
     ],
   );
 
-  Widget _step(GuidedStep s, int i) {
-    final last = i == _block.steps.length - 1;
-    final clock = '${_left ~/ 60}:${(_left % 60).toString().padLeft(2, '0')}';
-    return Column(
-      key: Key('guided_step_${s.id}'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
+  Widget _step(GuidedStep s, int i) => HeldStagePage(
+    key: Key('guided_step_${s.id}'),
+    room: 48,
+    stage: JellyStage(
+      caps: tr(
+        'Adım ${i + 1} / ${_block.steps.length}',
+        'Step ${i + 1} of ${_block.steps.length}',
+      ),
+      title: tr(s.titleTr, s.titleEn),
+      text: tr(s.howTr, s.howEn),
+      scene: MimeScene(
+        key: const Key('guided_clock'),
+        stepId: s.id,
+        left: _left,
+        total: s.seconds,
+        running: _running,
+      ),
+      band: BandPill(
+        key: const Key('guided_timer'),
+        label: _running
+            ? tr('Süreyi durdur', 'Pause the timer')
+            : tr('Süreyi başlat', 'Start the timer'),
+        icon: _running ? Ic.pause : Ic.play,
+        onTap: _toggleTimer,
+      ),
+    ),
+    below: [
+      if (s.skipIfPain) ...[
+        const SizedBox(height: 10),
         Text(
           tr(
-            'Adım ${i + 1} / ${_block.steps.length}',
-            'Step ${i + 1} of ${_block.steps.length}',
+            'Ağrın ya da bir sakatlığın varsa bu adımı atla.',
+            'Skip this step if you have pain or an injury.',
           ),
-          style: TT.caps,
-        ),
-        const SizedBox(height: 6),
-        Text(tr(s.titleTr, s.titleEn), style: TT.h1),
-        const SizedBox(height: 10),
-        Text(tr(s.howTr, s.howEn), style: TT.body),
-        if (s.skipIfPain) ...[
-          const SizedBox(height: 10),
-          Text(
-            tr(
-              'Ağrın ya da bir sakatlığın varsa bu adımı atla.',
-              'Skip this step if you have pain or an injury.',
-            ),
-            key: const Key('guided_pain_note'),
-            style: TT.small.copyWith(color: TC.warn),
-          ),
-        ],
-        const SizedBox(height: 18),
-        Center(
-          child: Semantics(
-            label: tr('Önerilen süre $clock', 'Suggested time $clock'),
-            excludeSemantics: true,
-            child: Text(
-              clock,
-              key: const Key('guided_clock'),
-              style: TT.display.copyWith(
-                fontSize: 40,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 4),
-        Center(
-          child: TextButton(
-            key: const Key('guided_timer'),
-            onPressed: _toggleTimer,
-            child: Text(
-              _running
-                  ? tr('Süreyi durdur', 'Pause the timer')
-                  : tr('Süreyi başlat', 'Start the timer'),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        BigButton(
-          key: const Key('guided_next'),
-          label: last && !_block.selfCheck
-              ? tr('Bitir', 'Finish')
-              : tr('Sonraki adım', 'Next step'),
-          onPressed: () => _go(i + 1),
-        ),
-        const SizedBox(height: 6),
-        Center(
-          child: TextLink(
-            tr('Bu adımı atla', 'Skip this step'),
-            key: const Key('guided_skip'),
-            onTap: () {
-              _skipped++;
-              _go(i + 1);
-            },
-          ),
+          key: const Key('guided_pain_note'),
+          textAlign: TextAlign.center,
+          style: TT.small.copyWith(color: TC.warn),
         ),
       ],
-    );
-  }
+    ],
+  );
 
   static const _checkItems = [
     ('Ünlülerim açık ve birbirine eşitti.', 'My vowels were open and even.'),
@@ -240,22 +244,20 @@ class _GuidedBlockScreenState extends State<GuidedBlockScreen> {
     ),
   ];
 
-  Widget _selfCheck() => Column(
+  Widget _selfCheck() => ResultBody(
     key: const Key('guided_self_check'),
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text(tr('Öz kontrol', 'Self-check'), style: TT.h1),
-      const SizedBox(height: 6),
-      Text(
-        tr(
-          'Bugünkü çalışmanı düşün. Bu senin değerlendirmen; puan '
-              'üretmez ve kaydedilmez.',
-          'Think back on today. This is your own view; it gives no score '
-              'and is not saved.',
-        ),
-        style: TT.small,
+    stage: ResultStage(
+      title: tr('Öz kontrol', 'Self-check'),
+      text: tr(
+        'Bugünkü çalışmanı düşün. Bu senin değerlendirmen; puan '
+            'üretmez ve kaydedilmez.',
+        'Think back on today. This is your own view; it gives no score '
+            'and is not saved.',
       ),
-      const SizedBox(height: 12),
+      scene: _resting,
+    ),
+    below: [
+      const SizedBox(height: 14),
       for (final (i, (trText, enText)) in _checkItems.indexed) ...[
         Text(tr(trText, enText), style: TT.body),
         const SizedBox(height: 6),
@@ -286,42 +288,25 @@ class _GuidedBlockScreenState extends State<GuidedBlockScreen> {
         ),
         const SizedBox(height: 12),
       ],
-      BigButton(
-        key: const Key('guided_next'),
-        label: tr('Bitir', 'Finish'),
-        onPressed: () => _go(_finishPage),
-      ),
     ],
   );
 
-  Widget _finished() => Column(
+  Widget _finished() => StagePage(
     key: const Key('guided_finished'),
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text(tr('Blok bitti', 'Block finished'), style: TT.h1),
-      const SizedBox(height: 8),
+    stage: JellyStage(
+      title: tr('Blok bitti', 'Block finished'),
       // No claim that the voice is warm or ready: nothing was measured.
-      Text(
-        _skipped == 0
-            ? tr(
-                'Bütün adımlardan geçtin. Ölçüm yapılmadı.',
-                'You went through every step. Nothing was measured.',
-              )
-            : tr(
-                '$_skipped adımı atladın. Ölçüm yapılmadı.',
-                'You skipped $_skipped steps. Nothing was measured.',
-              ),
-        key: const Key('guided_result'),
-        style: TT.body,
-      ),
-      const SizedBox(height: 18),
-      BigButton(
-        key: const Key('guided_done'),
-        label: widget.stepLabel == null
-            ? tr('Kapat', 'Close')
-            : tr('Rutine dön', 'Back to the routine'),
-        onPressed: () => Navigator.of(context).pop(true),
-      ),
-    ],
+      text: _skipped == 0
+          ? tr(
+              'Bütün adımlardan geçtin. Ölçüm yapılmadı.',
+              'You went through every step. Nothing was measured.',
+            )
+          : tr(
+              '$_skipped adımı atladın. Ölçüm yapılmadı.',
+              'You skipped $_skipped steps. Nothing was measured.',
+            ),
+      textKey: const Key('guided_result'),
+      scene: _resting,
+    ),
   );
 }

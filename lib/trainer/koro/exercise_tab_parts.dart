@@ -375,7 +375,9 @@ class ExerciseRow extends StatelessWidget {
     VoidCallback? onTap,
     String? without,
   }) {
-    final (fill, ink) = e.skill != null
+    final (fill, ink) = e.tone != null
+        ? familyTint(e.tone!)
+        : e.skill != null
         ? skillTone(e.skill!)
         : _areaTone(e.category);
     return ExerciseRow(
@@ -532,10 +534,10 @@ class AreaTile extends StatelessWidget {
 }
 
 (Color, Color) _areaTone(ExerciseArea area) => switch (area) {
-  ExerciseArea.rhythm => (TC.coralSoft, TC.coralDeep),
-  ExerciseArea.voice => (TC.greenSoft, TC.green),
+  ExerciseArea.rhythm => familyTint(StageTone.rhythm),
+  ExerciseArea.voice => familyTint(StageTone.voice),
   ExerciseArea.exam => (TC.warnSoft, TC.warn),
-  _ => (TC.primarySoft, TC.primary),
+  _ => familyTint(StageTone.distance),
 };
 
 /// The faces of the coloured squares, in order; each holds white (light

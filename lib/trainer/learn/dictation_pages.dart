@@ -20,6 +20,8 @@ import '../ui/exercise_header.dart';
 import '../ui/exercise_page.dart';
 import '../ui/jelly_stage.dart';
 import '../ui/kit.dart';
+import '../ui/mascot_catalog.dart';
+import '../ui/result_stage.dart';
 import '../ui/shrink_or_scroll.dart';
 import 'compare_buttons.dart';
 import 'dictation_board.dart';
@@ -180,7 +182,7 @@ class _RoundResult extends StatelessWidget {
     required this.clean,
     required this.criterion,
     required this.saved,
-    required this.onAgain,
+    required this.marks,
     this.detail,
   });
   final String headline;
@@ -188,68 +190,70 @@ class _RoundResult extends StatelessWidget {
   final bool clean;
   final String criterion;
   final bool saved;
+  final List<StageMark> marks;
+
+  @override
+  Widget build(BuildContext context) => ResultBody(
+    stage: ResultStage(
+      title: headline,
+      titleKey: const Key('dictation_score'),
+      titleSize: stageTitleSize(context, [headline]),
+      text: clean
+          ? tr(
+              'Temiz tur: ölçüt karşılandı.',
+              'Clean round: the criterion is met.',
+            )
+          : tr(
+              'Bu turda ölçüte ulaşmadın. İlk turlarda bu çok olağan; kulak '
+                  'tekrarla alışır.',
+              'Not at the criterion this round. That is common early on; the '
+                  'ear gets there with practice.',
+            ),
+      mascot: clean ? MascotState.celebrate : MascotState.progress,
+      band: StageMarks(marks, label: _marksLabel(marks)),
+    ),
+    below: [
+      ResultRule(criterion),
+      if (detail != null) ResultRule(detail!),
+      if (!saved)
+        ResultRule(
+          tr(
+            'Sonuç cihaza kaydedilemedi; bu tur ilerlemeye sayılmadı.',
+            'The result could not be saved; this round did not count.',
+          ),
+          warn: true,
+        ),
+    ],
+  );
+}
+
+String _marksLabel(List<StageMark> marks) => [
+  for (final (i, m) in marks.indexed)
+    m == StageMark.right
+        ? tr('${i + 1}. soru doğru', 'question ${i + 1} right')
+        : tr('${i + 1}. soru yanlış', 'question ${i + 1} wrong'),
+].join(', ');
+
+/// The ways on from a dictation's result.
+class _RoundActions extends StatelessWidget {
+  const _RoundActions({required this.clean, required this.onAgain});
+  final bool clean;
   final VoidCallback onAgain;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      const SizedBox(height: 12),
-      AppCard(
-        color: clean ? TC.greenSoft : TC.card,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(headline, key: const Key('dictation_score'), style: TT.h2),
-            if (detail != null) ...[
-              const SizedBox(height: 4),
-              Text(detail!, style: TT.small),
-            ],
-            const SizedBox(height: 6),
-            Text(
-              clean
-                  ? tr(
-                      'Temiz tur: ölçüt karşılandı.',
-                      'Clean round: the criterion is met.',
-                    )
-                  : tr(
-                      'Bu turda ölçüte ulaşmadın. İlk turlarda bu çok '
-                          'olağan; kulak tekrarla alışır.',
-                      'Not at the criterion this round. That is common '
-                          'early on; the ear gets there with practice.',
-                    ),
-              style: TT.body,
-            ),
-            const SizedBox(height: 4),
-            Text(criterion, style: TT.small),
-          ],
-        ),
-      ),
-      if (!saved)
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Text(
-            tr(
-              'Sonuç cihaza kaydedilemedi; bu tur ilerlemeye sayılmadı.',
-              'The result could not be saved; this round did not count.',
-            ),
-            style: TT.small.copyWith(color: TC.red),
-          ),
-        ),
-      const SizedBox(height: 18),
-      BigButton(
-        key: const Key('dictation_done'),
-        label: clean ? tr('Devam et', 'Continue') : tr('Bitti', 'Done'),
-        onPressed: () => Navigator.of(context).pop(true),
-      ),
-      const SizedBox(height: 10),
-      SoftButton(
-        key: const Key('dictation_again'),
-        label: tr('Bir tur daha', 'One more round'),
-        onPressed: onAgain,
-      ),
-    ],
-  );
+  Widget build(BuildContext context) => StageActions([
+    BigButton(
+      key: const Key('dictation_done'),
+      label: clean ? tr('Devam et', 'Continue') : tr('Bitti', 'Done'),
+      onPressed: () => Navigator.of(context).pop(true),
+    ),
+    const SizedBox(height: 10),
+    SoftButton(
+      key: const Key('dictation_again'),
+      label: tr('Bir tur daha', 'One more round'),
+      onPressed: onAgain,
+    ),
+  ]);
 }
 
 // ---- Melodic dictation ----
@@ -435,10 +439,13 @@ class _MelodicDictationPageState extends State<MelodicDictationPage>
       return ExercisePage(
         tone: StageTone.writing,
         header: header,
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-          child: _resultView(result),
-        ),
+        body: _resultView(result),
+        pinned: [
+          _RoundActions(
+            clean: widget.isClean(result),
+            onAgain: () => setState(_newRound),
+          ),
+        ],
       );
     }
     return _question(header);
@@ -495,7 +502,10 @@ class _MelodicDictationPageState extends State<MelodicDictationPage>
             'fully right.',
       ),
       saved: _saved,
-      onAgain: () => setState(_newRound),
+      marks: [
+        for (final (i, m) in _round.melodies.indexed)
+          listEquals(_answers[i], m) ? StageMark.right : StageMark.missed,
+      ],
     );
   }
 
@@ -847,21 +857,23 @@ class _RhythmDictationPageState extends State<RhythmDictationPage>
         counter: result != null ? null : '${_index + 1}/$total',
       ),
       body: result != null
-          ? SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-              child: _RoundResult(
-                headline: tr(
-                  '$total ölçüden ${result.measurements['correct']} doğru',
-                  '${result.measurements['correct']} of $total measures right',
-                ),
-                clean: widget.isClean(result),
-                criterion: tr(
-                  'Ölçüt (taslak): $total sorudan en az ${total - 1} doğru.',
-                  'Criterion (draft): at least ${total - 1} of $total right.',
-                ),
-                saved: _saved,
-                onAgain: () => setState(_newRound),
+          ? _RoundResult(
+              headline: tr(
+                '$total ölçüden ${result.measurements['correct']} doğru',
+                '${result.measurements['correct']} of $total measures right',
               ),
+              clean: widget.isClean(result),
+              criterion: tr(
+                'Ölçüt (taslak): $total sorudan en az ${total - 1} doğru.',
+                'Criterion (draft): at least ${total - 1} of $total right.',
+              ),
+              saved: _saved,
+              marks: [
+                for (final (i, item) in _round.items.indexed)
+                  sameRhythm(_answers[i]!, item.measure)
+                      ? StageMark.right
+                      : StageMark.missed,
+              ],
             )
           // A Builder: the band's height is measured with the text style in
           // effect under the Scaffold.
@@ -880,6 +892,11 @@ class _RhythmDictationPageState extends State<RhythmDictationPage>
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
             child: _actions(),
+          )
+        else
+          _RoundActions(
+            clean: widget.isClean(result),
+            onAgain: () => setState(_newRound),
           ),
       ],
     );

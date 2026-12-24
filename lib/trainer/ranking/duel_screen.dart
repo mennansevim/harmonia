@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../app/ui/jelly.dart';
+import '../../app/ui/stage_tone.dart';
 import '../../application/ranking/ranking_backend.dart';
 import '../../application/ranking/ranking_controller.dart';
 import '../../domain/lang.dart';
@@ -10,7 +12,11 @@ import '../../domain/ranking/melody_duel.dart';
 import '../app/scope.dart';
 import '../koro/melody_echo.dart';
 import '../koro/melody_echo_levels.dart';
+import '../prepare/stair_scene.dart' show JellyMouth, paintJellyFace;
+import '../ui/exercise_header.dart';
+import '../ui/exercise_page.dart';
 import '../ui/kit.dart';
+import '../ui/result_stage.dart';
 import 'ranking_scope.dart';
 
 /// Opens the singer's turn for [melodyId] and calls [onScored] with the
@@ -174,72 +180,65 @@ class _DuelScreenState extends State<DuelScreen> {
   @override
   Widget build(BuildContext context) {
     final c = RankingScope.maybeOf(context);
-    return Scaffold(
-      backgroundColor: TC.canvas,
-      body: SafeArea(
-        child: Column(
-          children: [
-            CrumbBar(
-              crumb: trCaps(tr('Sıralama / Düello', 'Rankings / Duel')),
-              onBack: () => Navigator.of(context).pop(),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
-                children: [
-                  PageTitle(
-                    tr('Ezgi düellosu', 'Melody duel'),
-                    subtitle: tr(
-                      'Bir ezgi söyle, arkadaşına gönder; o da aynı ezgiyi '
-                          'kendi ses aralığında söylesin. İlk ölçülen deneme '
-                          'sayılır.',
-                      'Sing a melody and send it to a friend, who sings the '
-                          'same melody in their own range. The first '
-                          'measured take counts.',
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    tr(
-                      'Yalnız doğru nota sayısı paylaşılır; ses kaydın '
-                          'cihazından çıkmaz. Sonuç cihazda doğrulanmamış bir '
-                          'göstergedir; sıralamaya, seviyeye ve XP\'ye girmez. '
-                          'Yanlış oktav doğru sayılmaz.',
-                      'Only the number of right notes is shared; your '
-                          'recording never leaves the device. The result is '
-                          'a device-unverified indicator; it is not ranked '
-                          'and gives no level or XP. A wrong octave does not '
-                          'count.',
-                    ),
-                    key: const Key('duel_privacy'),
-                    style: TT.small,
-                  ),
-                  const SizedBox(height: 16),
-                  if (_note != null) ...[
-                    Text(_note!, key: const Key('duel_note'), style: TT.body),
-                    const SizedBox(height: 12),
-                  ],
-                  if (c == null || !c.canDuel)
-                    Text(
-                      tr(
-                        'Düello için sıralamaya katılmış olman ve bu sürümde '
-                            'düello sunucusunun açık olması gerekir.',
-                        'Duels need you to have joined the rankings and the '
-                            'duel server to be on in this version.',
-                      ),
-                      key: const Key('duel_off'),
-                      style: TT.body,
-                    )
-                  else ...[
-                    _duelsCard(),
-                    const SizedBox(height: 16),
-                    _friendsCard(),
-                  ],
-                ],
-              ),
-            ),
-          ],
+    return ExercisePage(
+      tone: StageTone.voice,
+      header: ExerciseHeader(
+        category: tr('Sıralama / Düello', 'Rankings / Duel'),
+        title: tr('Ezgi düellosu', 'Melody duel'),
+        onBack: () => Navigator.of(context).pop(),
+      ),
+      body: ResultBody(
+        stage: ResultStage(
+          title: tr('Aynı ezgi, iki ses', 'One melody, two voices'),
+          text: tr(
+            'Bir ezgi söyle, arkadaşına gönder; o da aynı ezgiyi '
+                'kendi ses aralığında söylesin. İlk ölçülen deneme '
+                'sayılır.',
+            'Sing a melody and send it to a friend, who sings the '
+                'same melody in their own range. The first '
+                'measured take counts.',
+          ),
+          scene: const _DuelScene(),
         ),
+        below: [
+          const SizedBox(height: 10),
+          Text(
+            tr(
+              'Yalnız doğru nota sayısı paylaşılır; ses kaydın '
+                  'cihazından çıkmaz. Sonuç cihazda doğrulanmamış bir '
+                  'göstergedir; sıralamaya, seviyeye ve XP\'ye girmez. '
+                  'Yanlış oktav doğru sayılmaz.',
+              'Only the number of right notes is shared; your '
+                  'recording never leaves the device. The result is '
+                  'a device-unverified indicator; it is not ranked '
+                  'and gives no level or XP. A wrong octave does not '
+                  'count.',
+            ),
+            key: const Key('duel_privacy'),
+            style: TT.small,
+          ),
+          const SizedBox(height: 16),
+          if (_note != null) ...[
+            Text(_note!, key: const Key('duel_note'), style: TT.body),
+            const SizedBox(height: 12),
+          ],
+          if (c == null || !c.canDuel)
+            Text(
+              tr(
+                'Düello için sıralamaya katılmış olman ve bu sürümde '
+                    'düello sunucusunun açık olması gerekir.',
+                'Duels need you to have joined the rankings and the '
+                    'duel server to be on in this version.',
+              ),
+              key: const Key('duel_off'),
+              style: TT.body,
+            )
+          else ...[
+            _duelsCard(),
+            const SizedBox(height: 16),
+            _friendsCard(),
+          ],
+        ],
       ),
     );
   }
@@ -374,7 +373,7 @@ class _DuelScreenState extends State<DuelScreen> {
         children: [
           Icon(
             d.outcome == DuelOutcome.won ? Ic.trophy : Ic.micVocal,
-            color: TC.primary,
+            color: familyTint(StageTone.voice).$2,
             size: 18,
           ),
           const SizedBox(width: 8),
@@ -429,7 +428,11 @@ class _DuelScreenState extends State<DuelScreen> {
                         onPressed: _busy
                             ? null
                             : () => unawaited(_challenge(f)),
-                        icon: Icon(Ic.mic, color: TC.primary, size: 18),
+                        icon: Icon(
+                          Ic.mic,
+                          color: familyTint(StageTone.voice).$2,
+                          size: 18,
+                        ),
                         label: Text(tr('Söyle ve gönder', 'Sing and send')),
                       ),
                     ],
@@ -441,4 +444,59 @@ class _DuelScreenState extends State<DuelScreen> {
       ],
     ),
   );
+}
+
+/// Two jellies turned to each other: the same melody, two singers. Nobody
+/// is ahead in it; the scores stand in the list.
+class _DuelScene extends StatelessWidget {
+  const _DuelScene();
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: CustomPaint(
+      size: Size.infinite,
+      painter: _DuelPainter(StageTheme.of(context)),
+    ),
+  );
+}
+
+class _DuelPainter extends CustomPainter {
+  const _DuelPainter(this.stage);
+  final StageColors stage;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final floor = size.height - 40;
+    JellyInk.ground(canvas, size, floor, stage);
+    final half = math.min(52.0, size.width * 0.17);
+    for (final side in const [-1, 1]) {
+      final x = size.width / 2 + side * (half + 14);
+      final shape = JellyShape(
+        x - half,
+        x + half,
+        floor,
+        math.min(floor - 8, 104),
+        JellyBody()..w = -0.5 * side,
+        maxRadius: 36,
+      );
+      canvas.drawPath(
+        shape.path,
+        JellyInk.fill(side < 0 ? Colors.white : JellyColors.ice),
+      );
+      final face = Offset(x + shape.lean * 0.7, shape.top + 44);
+      paintJellyFace(
+        canvas,
+        face,
+        1.1,
+        spread: 17,
+        look: face + Offset(-90.0 * side, 0),
+        mouth: JellyMouth.a,
+        open: 0.4,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DuelPainter old) => old.stage != stage;
 }

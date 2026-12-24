@@ -10,6 +10,7 @@ import '../domain/trainers.dart';
 import 'app_icons.dart';
 import 'motion.dart';
 
+export '../../app/ui/stage_tone.dart' show StageTone;
 export 'app_icons.dart';
 
 /// Vocalart's sky-blue visual system: cool white surfaces, navy typography,
@@ -222,7 +223,7 @@ final class TrainerPalette {
     tints: [
       Color(0xFF6FD3C2),
       Color(0xFF4DA3FF),
-      Color(0xFFFF8A8A),
+      Color(0xFFEDB9E0),
       Color(0xFFFFC96B),
     ],
     orange: Color(0xFFFFA24D),
@@ -297,7 +298,7 @@ final class TrainerPalette {
     tints: [
       Color(0xFF1E7A4F),
       Color(0xFF2A5BB2),
-      Color(0xFFB0233F),
+      Color(0xFF7A436D),
       Color(0xFF8A6400),
     ],
     orange: Color(0xFFE0702A),
@@ -457,13 +458,20 @@ abstract final class TC {
   ];
 }
 
-/// The design's three icon tints, cycled across a row of cards: lavender,
-/// coral, lime.
+/// The design's three icon tints, cycled across a row of cards: blue, plum,
+/// lime. No red: it would read as a warning.
 (Color, Color) toneAt(int i) => switch (i % 3) {
   0 => (TC.primarySoft, TC.primary),
-  1 => (TC.coralSoft, TC.coralDeep),
+  1 => familyTint(StageTone.voice),
   _ => (TC.limeSoft, TC.limeDeep),
 };
+
+/// The soft fill and ink of an exercise family: a list row or icon outside
+/// the exercise is tinted by the family it leads to (TEMA-01).
+(Color, Color) familyTint(StageTone tone) {
+  final c = tone.of(dark: TC.isDark);
+  return (c.soft, c.ink);
+}
 
 /// Rounded icon square in one of the [toneAt] tints.
 class ToneIcon extends StatelessWidget {
@@ -506,16 +514,10 @@ class IconDisc extends StatelessWidget {
 /// skills apart.
 Color trainerColor(TrainerKind kind) => TC.primary;
 
-/// A skill's own tile colours on the Exercises grid (STRAT-04 design 2):
-/// a dark fill and a bright accent for its icon chip, progress and count.
-/// Built from existing tokens only; never used on quiz options.
-(Color fill, Color accent) skillTone(TrainerKind kind) => switch (kind) {
-  TrainerKind.pitch => (TC.primarySoft, TC.sky),
-  TrainerKind.interval => (TC.coralSoft, TC.coralDeep),
-  TrainerKind.chord => (TC.greenSoft, TC.teal),
-  TrainerKind.scale => (TC.heroTile, TC.heroMuted),
-  TrainerKind.progression => (TC.limeSoft, TC.peach),
-};
+/// Every listening skill's lesson page is in the distance family; its icon
+/// tells the skills apart.
+(Color fill, Color accent) skillTone(TrainerKind kind) =>
+    familyTint(StageTone.distance);
 
 IconData trainerIcon(TrainerKind kind) => switch (kind) {
   TrainerKind.pitch => Ic.circleDot,
@@ -2134,18 +2136,30 @@ class TipRow extends StatelessWidget {
 /// DESIGN-19 tinted icon square of a list row: the glyph in [TC.tints]
 /// colour on 12 % of it.
 class TintIcon extends StatelessWidget {
-  const TintIcon(this.icon, {super.key, this.tint = 0, this.size = 40});
+  const TintIcon(
+    this.icon, {
+    super.key,
+    this.tint = 0,
+    this.tone,
+    this.size = 40,
+  });
   final IconData icon;
   final int tint;
+
+  /// The exercise family the row leads to; its colours instead of [tint].
+  final StageTone? tone;
   final double size;
   @override
   Widget build(BuildContext context) {
-    final c = TC.tints[tint % TC.tints.length];
+    final own = TC.tints[tint % TC.tints.length];
+    final (fill, c) = tone == null
+        ? (own.withValues(alpha: 0.12), own)
+        : familyTint(tone!);
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: c.withValues(alpha: 0.12),
+        color: fill,
         borderRadius: BorderRadius.circular(size * 0.3),
       ),
       child: Icon(icon, color: c, size: size * 0.5),
@@ -2388,10 +2402,17 @@ class GroupRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              trailing ??
-                  (onTap == null
-                      ? const SizedBox.shrink()
-                      : Icon(Ic.arrowRight, size: 18, color: TC.muted)),
+              // A word on the right may not push the title out at large text.
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+                ),
+                child:
+                    trailing ??
+                    (onTap == null
+                        ? const SizedBox.shrink()
+                        : Icon(Ic.arrowRight, size: 18, color: TC.muted)),
+              ),
             ],
           ),
         ),

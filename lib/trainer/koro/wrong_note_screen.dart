@@ -18,6 +18,8 @@ import '../ui/exercise_header.dart';
 import '../ui/exercise_page.dart';
 import '../ui/jelly_stage.dart';
 import '../ui/kit.dart';
+import '../ui/mascot_catalog.dart';
+import '../ui/result_stage.dart';
 import '../ui/shrink_or_scroll.dart';
 
 /// The sound of a melody, notes separated slightly so repeated ones are heard
@@ -580,57 +582,67 @@ class _WrongNoteScreenState extends State<WrongNoteScreen>
     final helped = right - _alone;
     final last = _level == wrongNoteLevels.length - 1;
     final need = WrongNoteScreen.passFor(widget.length);
-    return _plain(
-      header: ExerciseHeader(title: _name, category: _kind),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+    return ExercisePage(
+      tone: StageTone.writing,
+      header: ExerciseHeader(title: _name, category: _kind, progress: 1),
+      body: ResultBody(
+        stage: ResultStage(
+          title: '$right / ${_answers.length}',
+          titleKey: const Key('wrong_note_score'),
+          titleLabel: tr(
+            '${_answers.length} sorudan $right doğru',
+            '$right of ${_answers.length} correct',
+          ),
+          titleSize: 36,
+          text: _passed
+              ? last
+                    ? tr(
+                        'En zor kademeyi de geçtin.',
+                        'You passed the hardest step too.',
+                      )
+                    : tr(
+                        'Sıradaki zorluk açıldı.',
+                        'The next difficulty is open.',
+                      )
+              : last
+              ? tr(
+                  'Bu kademe için yardımsız $need doğru gerekiyor.',
+                  'This step takes $need right answers without help.',
+                )
+              : tr(
+                  'Sıradaki zorluk, yardımsız $need doğruyla açılır.',
+                  'The next difficulty opens at $need right answers '
+                      'without help.',
+                ),
+          mascot: _passed ? MascotState.celebrate : MascotState.progress,
+          band: StageMarks(
+            [
+              for (final a in _answers)
+                a.correct ? StageMark.right : StageMark.missed,
+            ],
+            label: [
+              for (final (i, a) in _answers.indexed)
+                a.correct
+                    ? tr('${i + 1}. soru doğru', 'question ${i + 1} right')
+                    : tr('${i + 1}. soru yanlış', 'question ${i + 1} wrong'),
+            ].join(', '),
+          ),
+        ),
+        below: [
+          if (helped > 0)
+            ResultRule(
+              tr(
+                '$helped doğru cevap yardımlıydı.',
+                helped == 1
+                    ? '1 right answer had help.'
+                    : '$helped right answers had help.',
+              ),
+              textKey: const Key('wrong_note_helped'),
+            ),
+          const SizedBox(height: 12),
+          AppCard(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '$right / ${_answers.length}',
-                  key: const Key('wrong_note_score'),
-                  style: TT.h1,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  _passed
-                      ? last
-                            ? tr(
-                                'En zor kademeyi de geçtin.',
-                                'You passed the hardest step too.',
-                              )
-                            : tr(
-                                'Sıradaki zorluk açıldı.',
-                                'The next difficulty is open.',
-                              )
-                      : last
-                      ? tr(
-                          'Bu kademe için yardımsız $need doğru gerekiyor.',
-                          'This step takes $need right answers without help.',
-                        )
-                      : tr(
-                          'Sıradaki zorluk, yardımsız $need doğruyla açılır.',
-                          'The next difficulty opens at $need right answers '
-                              'without help.',
-                        ),
-                  style: TT.body,
-                ),
-                if (helped > 0)
-                  Text(
-                    tr(
-                      '$helped doğru cevap yardımlıydı.',
-                      helped == 1
-                          ? '1 right answer had help.'
-                          : '$helped right answers had help.',
-                    ),
-                    key: const Key('wrong_note_helped'),
-                    style: TT.body,
-                  ),
-                const SizedBox(height: 18),
                 for (final a in _answers)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 7),
@@ -661,32 +673,28 @@ class _WrongNoteScreenState extends State<WrongNoteScreen>
               ],
             ),
           ),
-          const Spacer(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
-            child: Column(
-              children: [
-                BigButton(
-                  key: const Key('wrong_note_again'),
-                  label: _passed && !last
-                      ? tr('Sıradaki zorluğu dene', 'Try the next difficulty')
-                      : tr('Yeni ezgilerle oyna', 'Play with new tunes'),
-                  onPressed: () {
-                    if (_passed && !last) _level = _level! + 1;
-                    _start();
-                  },
-                ),
-                const SizedBox(height: 4),
-                TextLink(
-                  key: const Key('wrong_note_done'),
-                  tr('Bitti', 'Done'),
-                  onTap: () => Navigator.of(context).maybePop(),
-                ),
-              ],
-            ),
-          ),
         ],
       ),
+      pinned: [
+        StageActions([
+          BigButton(
+            key: const Key('wrong_note_again'),
+            label: _passed && !last
+                ? tr('Sıradaki zorluğu dene', 'Try the next difficulty')
+                : tr('Yeni ezgilerle oyna', 'Play with new tunes'),
+            onPressed: () {
+              if (_passed && !last) _level = _level! + 1;
+              _start();
+            },
+          ),
+          const SizedBox(height: 4),
+          TextLink(
+            key: const Key('wrong_note_done'),
+            tr('Bitti', 'Done'),
+            onTap: () => Navigator.of(context).maybePop(),
+          ),
+        ]),
+      ],
     );
   }
 }

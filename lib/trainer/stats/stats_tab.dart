@@ -117,7 +117,7 @@ class StatsTab extends StatelessWidget {
                             value: '${store.streak}',
                             label: tr('gün seri', 'day streak'),
                             icon: Ic.flame,
-                            tint: 2,
+                            tint: 3,
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -823,31 +823,38 @@ class _WeekChart extends StatelessWidget {
                           // The count only over a day with answers; today's
                           // sits in an ink pill (DESIGN-41).
                           if (i == 6 && counts[i] > 0)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 1,
-                              ),
-                              decoration: BoxDecoration(
-                                color: TC.ink,
-                                borderRadius: BorderRadius.circular(99),
-                              ),
-                              child: Text(
-                                '${counts[i]}',
-                                style: TT.small.copyWith(
-                                  fontSize: 11,
-                                  color: TC.canvas,
-                                  fontWeight: FontWeight.w700,
+                            // One line at any text size: two digits would wrap.
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 1,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: TC.ink,
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                                child: Text(
+                                  '${counts[i]}',
+                                  style: TT.small.copyWith(
+                                    fontSize: 11,
+                                    color: TC.canvas,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
                             )
                           else
-                            Text(
-                              counts[i] > 0 ? '${counts[i]}' : '',
-                              style: TT.small.copyWith(
-                                fontSize: 11,
-                                color: TC.muted,
-                                fontWeight: FontWeight.w700,
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                counts[i] > 0 ? '${counts[i]}' : '',
+                                style: TT.small.copyWith(
+                                  fontSize: 11,
+                                  color: TC.muted,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                           const SizedBox(height: 4),
@@ -869,11 +876,14 @@ class _WeekChart extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 8),
-                          Text(
-                            labels[week[i].weekday - 1],
-                            style: TT.small.copyWith(
-                              fontSize: 11,
-                              color: i == 6 ? TC.ink : TC.muted,
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              labels[week[i].weekday - 1],
+                              style: TT.small.copyWith(
+                                fontSize: 11,
+                                color: i == 6 ? TC.ink : TC.muted,
+                              ),
                             ),
                           ),
                         ],
@@ -914,12 +924,12 @@ class _AxisSummary extends StatelessWidget {
       const SizedBox(height: 4),
       RowGroup(
         children: [
-          for (final (i, a) in store.skillAxisSummary.indexed)
+          for (final a in store.skillAxisSummary)
             KeyedSubtree(
               key: Key('axis_${a.axis.name}'),
               child: GroupRow(
                 title: a.axis.title,
-                leading: TintIcon(_axisIcon(a.axis), tint: i % TC.tints.length),
+                leading: TintIcon(_axisIcon(a.axis), tone: axisTone(a.axis)),
                 subtitle: axisLine(a, lessonAnswers: store.totalQuestions > 0),
                 subtitleMaxLines: null,
                 onTap: switch (a.axis) {
@@ -1336,12 +1346,12 @@ class _SkillMap extends StatelessWidget {
       const SizedBox(height: 16),
       RowGroup(
         children: [
-          for (final (i, k) in TrainerKind.values.indexed)
+          for (final k in TrainerKind.values)
             KeyedSubtree(
               key: Key('stats_${k.id}'),
               child: GroupRow(
                 title: k.shortTitle,
-                leading: TintIcon(trainerIcon(k), tint: i % TC.tints.length),
+                leading: TintIcon(trainerIcon(k), tone: StageTone.distance),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [

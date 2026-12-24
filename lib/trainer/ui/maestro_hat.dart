@@ -10,6 +10,7 @@ import '../app/scope.dart';
 import '../domain/music.dart';
 import '../domain/trainers.dart';
 import '../state/trainer_store.dart';
+import '../../app/ui/stage_tone.dart';
 import 'kit.dart';
 
 /// A one-shot curtain call. The brim is a record, the plume a pair of notes.
@@ -101,12 +102,15 @@ class _MaestroRevealState extends State<MaestroReveal>
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(24),
-      gradient: const RadialGradient(
-        center: Alignment(0, -.48),
-        radius: 1.05,
-        colors: [Color(0xff365783), Color(0xff14274b), Color(0xff101d38)],
-      ),
+      borderRadius: BorderRadius.circular(28),
+      color: StageTheme.maybeOf(context)?.field,
+      gradient: StageTheme.maybeOf(context) != null
+          ? null
+          : const RadialGradient(
+              center: Alignment(0, -.48),
+              radius: 1.05,
+              colors: [Color(0xff365783), Color(0xff14274b), Color(0xff101d38)],
+            ),
     ),
     child: Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
@@ -124,7 +128,10 @@ class _MaestroRevealState extends State<MaestroReveal>
             tr('MAESTRO ŞAPKA', 'MAESTRO HAT'),
             style: TT.caps.copyWith(
               fontFamily: 'Manrope',
-              color: const Color(0xffffd993),
+              // Gold reads on the navy card, not on every stage colour.
+              color: StageTheme.maybeOf(context) != null
+                  ? Colors.white
+                  : const Color(0xffffd993),
             ),
           ),
           const SizedBox(height: 4),

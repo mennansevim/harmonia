@@ -23,6 +23,8 @@ class ExerciseHeader extends StatelessWidget {
     this.trailing,
     this.onInfo,
     this.onBack,
+    this.backKey,
+    this.backLabel,
   });
 
   final String title;
@@ -45,6 +47,10 @@ class ExerciseHeader extends StatelessWidget {
   final VoidCallback? onInfo;
   final VoidCallback? onBack;
 
+  /// For a page whose back button says more than "Back".
+  final Key? backKey;
+  final String? backLabel;
+
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
@@ -53,7 +59,7 @@ class ExerciseHeader extends StatelessWidget {
       children: [
         Row(
           children: [
-            BackSquare(onTap: onBack),
+            BackSquare(key: backKey, label: backLabel, onTap: onBack),
             const SizedBox(width: 6),
             Expanded(
               child: Column(

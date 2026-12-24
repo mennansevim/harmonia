@@ -1,5 +1,41 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-24 — TEMA-01 T6: sonuç ve çerçeve (telefon, mikrofon ve eğitimci kontrolü açık)
+
+- Yeni `lib/trainer/ui/result_stage.dart`: `ResultStage`, `StageMarks`, `StageCount`, `ResultBody`,
+  `StageActions`, `ResultRule`. Sonuç beyaz yazıyla sahnede, işaretler bantta, ölçüt sayfada durur. Kaçan soru
+  sahnede sönüktür, kırmızı değildir; her işaretin ayrı ikonu ve sözlü etiketi var.
+- Buna geçenler: tur sonucu, ders sonu, iki dikte, yanlış nota, seviye kontrolü (giriş, yarım kalma, sonuç),
+  program sonu, deneme sınavı ve eser istasyonu, düello. Ana düğmeler altta sabit.
+- Koro: nabızda vuruş başına bir jöle (`PulseScene`); tıklar susunca jöleler gözünü kapatır ve kıpırdamaz, tempo
+  belli olmaz. Rehberli blok ve prova ısınması T5 sahnelerini kullanır; büyük nota adı durur.
+- Mikroders metni ortak başlık, yazı ve renge geçti. Testi yeni parça adlarına uyarlandı.
+- Listeler: satır ikonu açtığı egzersizin ailesinin rengini alır (`familyTint`, `taskTone`, `axisTone`). Dönüşümlü
+  ikon renklerinden kırmızı çıktı. Koro teslim tarihi ancak geçince kırmızı. "Tekrar zamanı" kırmızı noktası
+  kaldı, metinde anlatılıyor.
+- Taşmalar: `skill_radar`, `stats_tab` (7 gün grafiği), `skill_screen`, `GroupRow`; çizimde çıkan iki sınav
+  taşması da kapandı (istasyon satırı ve eser işaret listesi).
+- Metinlerin anlamı, soru, puan, ölçüt, ölçüm, izin ve kayıt değişmedi. Var olan anahtarlar durur.
+- Kontrol: biçim ve analiz temiz. 367 test dosyası altı grupta: 3537 geçti, 16 atlandı. İki test yük altında
+  düştü: `works_screens_test` (bekleme zaman aşımı; grubu yeniden koşunca geçti) ve `range_result_share_test`
+  (grup içinde iki kez düştü, tek başına dört kez geçti; T5'te de yük altında düşebilenler listesindeydi). Son iki
+  küçük düzeltmeden sonra yalnız ilgili testler ve çizimler yeniden koştu.
+- Ekran turu 390 açık TR, 390 koyu EN, 320 2× TR ve EN: taşma 0. Koro turu 390 açık TR: 0. T6 ekranları ayrıca
+  390 açık/koyu ve 320 1×/2× çizildi: 0. Yeni `test/trainer/result_stage_test.dart` (14 test).
+- Yapılmadı: gerçek telefon, mikrofon, kulakla uyum, ekran okuyucuyla elle deneme, eğitimci kontrolü.
+
+## 2026-12-24 · 1.0.67 (67) IPA oluşturuldu (yüklenmedi)
+
+- Kullanıcı "ipa" dedi. Kaynak `tema-01` dalı `02252e2` (TEMA-01 T1–T5, tek seste noktalar) + sürüm
+  artışı, ayrı kopyada derlendi. O sırada ana klasörde süren commit'siz T6 değişiklikleri pakette yok.
+- Biçim ve analiz temiz. Tam test paket için yeniden koşulmadı; T5 oturumu 3523 geçti, 16 atlandı diye bildirdi.
+- `flutter build ipa --release`; define'lar 1.0.66'dakilerle aynı kaynaktan, geçici JSON silindi.
+  `verify_ios_ipa.py` geçti, 1.0.67 / 67. İki koro kaydı pakette ve kaynakla aynı. `Vocalart.ipa`
+  53103195 bayt, SHA-256 `1a4dd222d97f84b80b706cf327977c7974c3abaa70fe1436aee29e569c22d793`;
+  arşiviyle birlikte `build/ios/ipa-1.0.67+67/`.
+- TestFlight'a yüklenmedi, fiziksel cihaz denemesi yok. **Bu paket App Store incelemesine gönderilmez**
+  (koro kaydının yazılı izni yok).
+
 ## 2026-12-24 — TEMA-01 T5 eki: tek ses ekranında noktalar (telefon ve mikrofon kontrolü açık)
 
 - Kullanıcının seçtiği "noktalar" çalışması tek ses ekranındaki halkanın yerine geçti. Karar başka bir oturumda

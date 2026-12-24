@@ -57,6 +57,7 @@ class ExerciseEntry {
     this.tag,
     this.progress,
     this.skill,
+    this.tone,
     this.lab = false,
     this.game = false,
   });
@@ -75,6 +76,9 @@ class ExerciseEntry {
 
   /// A lesson path: drawn as a coloured tile in the skill grid.
   final TrainerKind? skill;
+
+  /// The exercise's family where it is not its [category]'s own.
+  final StageTone? tone;
 
   /// Tagged DENEYSEL or TASLAK: listed under "Deneme aşamasında"
   /// heading, its tag kept (ENVATO-ADAPT-01).
@@ -240,6 +244,7 @@ List<ExerciseEntry> exerciseEntries(BuildContext context, {VoicePart? part}) {
     ExerciseEntry(
       key: const Key('koro_melodic_dictation'),
       category: ExerciseArea.ear,
+      tone: StageTone.writing,
       icon: Ic.music2,
       title: tr('Ezgi diktesi', 'Melodic dictation'),
       subtitle: tr('Notaları klavyeden seç', 'Tap the notes'),
@@ -260,6 +265,7 @@ List<ExerciseEntry> exerciseEntries(BuildContext context, {VoicePart? part}) {
     ExerciseEntry(
       key: const Key('koro_wrong_note'),
       category: ExerciseArea.ear,
+      tone: StageTone.writing,
       icon: Ic.crosshair,
       title: tr('Yanlış notayı bul', 'Find the wrong note'),
       subtitle: tr(

@@ -409,3 +409,187 @@ class _PartPainter extends CustomPainter {
   bool shouldRepaint(_PartPainter old) =>
       old.selected != selected || old.stage != stage;
 }
+
+/// Four jellies, one per beat of the bar. [beat] is the one struck now;
+/// null keeps all four still, so nothing here gives a tempo away.
+class PulseScene extends StatefulWidget {
+  const PulseScene({
+    super.key,
+    this.beat,
+    this.numbers = false,
+    this.asleep = false,
+  });
+  final int? beat;
+
+  /// The beat numbers under the jellies.
+  final bool numbers;
+
+  /// Eyes shut: the singer keeps the beat alone.
+  final bool asleep;
+
+  @override
+  State<PulseScene> createState() => _PulseSceneState();
+}
+
+class _PulseSceneState extends State<PulseScene>
+    with SingleTickerProviderStateMixin {
+  static const _side = 16.0, _gap = 6.0, _band = 46.0;
+
+  late final Ticker _ticker;
+  final _time = ValueNotifier<double>(0);
+  final _bodies = [for (var i = 0; i < 4; i++) JellyBody()];
+  double _base = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Not lazily: leaving before the first beat would create it in dispose.
+    _ticker = createTicker(_tick);
+  }
+
+  void _tick(Duration elapsed) {
+    final now = _base + elapsed.inMicroseconds / 1e6;
+    JellyBody.advance(_bodies, now - _time.value);
+    _time.value = now;
+    if (_bodies.every((b) => b.still)) _ticker.stop();
+  }
+
+  @override
+  void didUpdateWidget(PulseScene old) {
+    super.didUpdateWidget(old);
+    final beat = widget.beat;
+    if (beat == null || beat == old.beat || ResoniaMotion.reduced(context)) {
+      return;
+    }
+    JellyBody.strike(_bodies, beat);
+    if (!_ticker.isActive) {
+      _base = _time.value;
+      _ticker.start();
+    }
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _time.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        RepaintBoundary(
+          child: CustomPaint(
+            painter: _PulsePainter(
+              _bodies,
+              widget.beat,
+              widget.asleep,
+              StageTheme.of(context),
+              _time,
+            ),
+          ),
+        ),
+        if (widget.numbers)
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: _side),
+              child: Row(
+                children: [
+                  for (var i = 0; i < 4; i++)
+                    Expanded(
+                      child: SizedBox(
+                        key: Key('pulse_dot_$i'),
+                        height: _band,
+                        child: Center(
+                          child: Text(
+                            '${i + 1}',
+                            textScaler: TextScaler.noScaling,
+                            style: TT.h3.copyWith(
+                              color: Colors.white,
+                              fontWeight: i == widget.beat
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+class _PulsePainter extends CustomPainter {
+  _PulsePainter(
+    this.bodies,
+    this.beat,
+    this.asleep,
+    this.stage,
+    Listenable time,
+  ) : super(repaint: time);
+  final List<JellyBody> bodies;
+  final int? beat;
+  final bool asleep;
+  final StageColors stage;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    const side = _PulseSceneState._side, gap = _PulseSceneState._gap;
+    final floor = size.height - _PulseSceneState._band;
+    JellyInk.ground(canvas, size, floor, stage);
+    final w = (size.width - side * 2 - gap * 3) / 4;
+    final tall = (floor * 0.56).clamp(56.0, 118.0);
+    for (final (i, body) in bodies.indexed) {
+      final x = side + i * (w + gap);
+      final on = i == beat;
+      final shape = JellyShape(x, x + w, floor, tall, body);
+      canvas.drawPath(
+        shape.path,
+        JellyInk.fill(
+          on ? Colors.white : JellyColors.ice.withValues(alpha: 0.6),
+        ),
+      );
+      JellyInk.shine(canvas, shape, tall * 0.24);
+      final centre = x + w / 2 + shape.lean * 0.7;
+      final face = Offset(centre, shape.top + tall * 0.4);
+      final k = (w / 60).clamp(0.6, 1.1);
+      if (asleep) {
+        final pen = JellyInk.line(JellyColors.face, 2.6 * k);
+        for (final q in const [-1, 1]) {
+          canvas.drawArc(
+            Rect.fromCircle(
+              center: face + Offset(q * 12 * k, 0),
+              radius: 4 * k,
+            ),
+            0,
+            math.pi,
+            false,
+            pen,
+          );
+        }
+      } else {
+        paintJellyFace(canvas, face, k, spread: 13 * k);
+      }
+      if (on) {
+        canvas
+          ..save()
+          ..translate(centre, shape.top - 13);
+        JellyInk.disc(canvas, 0, 0, 13, Colors.white);
+        JellyInk.ballShine(canvas, 13);
+        canvas.restore();
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PulsePainter old) =>
+      old.beat != beat || old.asleep != asleep || old.stage != stage;
+}

@@ -3208,6 +3208,8 @@ class _ChoirDue extends StatelessWidget {
     final next = store?.nextDue();
     if (store == null || next == null) return const SizedBox.shrink();
     final (choir, assignment) = next;
+    // Red only once the date is past; before that it is a plain reminder.
+    final late = assignment.dueAt!.isBefore(store.now);
     final text = CT.of(context);
     return Padding(
       padding: const EdgeInsets.only(top: 12),
@@ -3227,7 +3229,7 @@ class _ChoirDue extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: Row(
                 children: [
-                  const ToneIcon(Ic.users, tone: 1, size: 38),
+                  const TintIcon(Ic.users, tone: StageTone.voice, size: 38),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -3246,13 +3248,13 @@ class _ChoirDue extends StatelessWidget {
                       vertical: 5,
                     ),
                     decoration: ShapeDecoration(
-                      color: TC.coralSoft,
+                      color: late ? TC.coralSoft : TC.warnSoft,
                       shape: StadiumBorder(),
                     ),
                     child: Text(
                       text.dueLabel(store.now, assignment.dueAt!),
                       style: TextStyle(
-                        color: TC.coralDeep,
+                        color: late ? TC.coralDeep : TC.warn,
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                       ),
