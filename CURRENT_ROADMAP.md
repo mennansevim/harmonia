@@ -6,7 +6,7 @@ rehberli blok ve prova ısınması ortak sahnede; mikroders ortak yazı ve renkt
 ikonlar kalktı. Bilinen dört eski taşma kapandı. Puan, ölçüt, ölçüm ve kayıt değişmedi. TEMA-01'in T1–T6
 dilimleri kodlandı; koronun J2–J5 dilimleri ayrı onay bekliyor.
 
-**2026-12-24 — 1.0.67 (67) IPA hazır, yüklenmedi:** `02252e2`'den derlendi (TEMA-01 T1–T5, tek seste
+**2026-12-25 — 1.0.67 (67) TestFlight'a yüklendi:** `02252e2`'den derlendi (TEMA-01 T1–T5, tek seste
 noktalar). `build/ios/ipa-1.0.67+67/`. App Store incelemesine gönderilmez (koro kaydı izni yok).
 
 **2026-12-24 — Sıra sende, 2. tur (yalnız tasarım; noktalar seçildi):** İyileştirilen kenar ışığı, tutulma ve

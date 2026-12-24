@@ -24,17 +24,18 @@
   390 açık/koyu ve 320 1×/2× çizildi: 0. Yeni `test/trainer/result_stage_test.dart` (14 test).
 - Yapılmadı: gerçek telefon, mikrofon, kulakla uyum, ekran okuyucuyla elle deneme, eğitimci kontrolü.
 
-## 2026-12-24 · 1.0.67 (67) IPA oluşturuldu (yüklenmedi)
+## 2026-12-25 · 1.0.67 (67) TestFlight'a yüklendi
 
-- Kullanıcı "ipa" dedi. Kaynak `tema-01` dalı `02252e2` (TEMA-01 T1–T5, tek seste noktalar) + sürüm
+- Kullanıcı "ipa" ve "TestFlight'a yükle" dedi. IPA 24 Aralık'ta oluşturuldu. Kaynak `tema-01` dalı `02252e2` (TEMA-01 T1–T5, tek seste noktalar) + sürüm
   artışı, ayrı kopyada derlendi. O sırada ana klasörde süren commit'siz T6 değişiklikleri pakette yok.
 - Biçim ve analiz temiz. Tam test paket için yeniden koşulmadı; T5 oturumu 3523 geçti, 16 atlandı diye bildirdi.
 - `flutter build ipa --release`; define'lar 1.0.66'dakilerle aynı kaynaktan, geçici JSON silindi.
   `verify_ios_ipa.py` geçti, 1.0.67 / 67. İki koro kaydı pakette ve kaynakla aynı. `Vocalart.ipa`
   53103195 bayt, SHA-256 `1a4dd222d97f84b80b706cf327977c7974c3abaa70fe1436aee29e569c22d793`;
   arşiviyle birlikte `build/ios/ipa-1.0.67+67/`.
-- TestFlight'a yüklenmedi, fiziksel cihaz denemesi yok. **Bu paket App Store incelemesine gönderilmez**
-  (koro kaydının yazılı izni yok).
+- `xcodebuild -exportArchive` (`destination=upload`) 25 Aralık 00:23'te "Upload succeeded"; App Store
+  Connect'te işleniyor. **Bu paket App Store incelemesine gönderilmez** (koro kaydının yazılı izni yok).
+  Fiziksel cihaz denemesi yok.
 
 ## 2026-12-24 — TEMA-01 T5 eki: tek ses ekranında noktalar (telefon ve mikrofon kontrolü açık)
 
