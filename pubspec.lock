@@ -1289,6 +1289,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.2.0"
+  welcome_gate:
+    dependency: "direct dev"
+    description:
+      path: "tool/welcome_gate"
+      relative: true
+    source: path
+    version: "0.0.0"
   win32:
     dependency: transitive
     description:

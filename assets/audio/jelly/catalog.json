@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "kind": "jelly_rhythm_voices",
+  "status": "cleared_partial",
+  "rightsReference": "assets/audio/piano/notes kayıtlarından kesildi (sahibinin kendi piyano kaydı; Vocalart'ta kullanım ve dağıtım izni 2026-11-03'te onaylandı, bkz. ../piano/notes/catalog.json). Sentez ses, perde kaydırma ya da yapay yankı yok.",
+  "source": "design-exports/jole-2026-12-23/kaynak/sesler.js, 'Dolgun' çalışı: nota + bir oktav altı, kısa.",
+  "format": "mono PCM16 48 kHz WAV"
+}

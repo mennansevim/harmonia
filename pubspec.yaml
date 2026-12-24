@@ -90,6 +90,9 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
   fake_async: ^1.3.3
+  # Asset transformer: keeps the uncleared welcome recording out of releases.
+  welcome_gate:
+    path: tool/welcome_gate
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -105,11 +108,23 @@ flutter:
     - assets/audio/piano/chords/catalog.json
     - assets/audio/piano/notes/
     - assets/audio/clap/clap.wav
+    - assets/audio/jelly/
+    # Choir greeting. Until its rights are cleared only debug builds and the
+    # iOS beta channel carry it (assets/audio/welcome/README.md).
+    - path: assets/audio/welcome/
+      transformers:
+        - package: welcome_gate
+          args: ['--permission=pending']
     - assets/mascot/
     - assets/mascot/anim/
     - assets/mascot/clap/
     - assets/today/
     - assets/brand/app_icon.png
+    # Launch scene (ACILIS-01), baked by design-exports/acilis-logo-2026-12-24/
+    # kaynak/pisir.html.
+    - assets/launch/
+  shaders:
+    - shaders/launch_score.frag
 
   # SIL OFL 1.1: licences in assets/fonts/OFL-*.txt. Static Latin subsets cut
   # from the Google Fonts variable sources so FontWeight selects them reliably.

@@ -12,17 +12,7 @@ Pcm16Wav renderClickTrack(
   double frequencyHz = 1000,
   Set<int> accentedIndices = const {},
 }) {
-  if (onsetsMs.isEmpty || onsetsMs.length > 256) {
-    throw ArgumentError('Click track needs 1–256 onsets');
-  }
-  for (var i = 0; i < onsetsMs.length; i++) {
-    if (onsetsMs[i] < 0 || (i > 0 && onsetsMs[i] <= onsetsMs[i - 1])) {
-      throw ArgumentError('Onsets must be non-negative and increasing');
-    }
-  }
-  if (onsetsMs.last > RhythmReferenceClock.maxOnsetMs) {
-    throw ArgumentError('Click track over 30 s');
-  }
+  _checkOnsets(onsetsMs);
   final clickSamples = (0.03 * sampleRateHz).round();
   final length = ((onsetsMs.last + tailMs) * sampleRateHz / 1000).ceil();
   final samples = List<double>.filled(length, 0);
@@ -41,12 +31,61 @@ Pcm16Wav renderClickTrack(
   );
 }
 
+void _checkOnsets(List<int> onsetsMs) {
+  if (onsetsMs.isEmpty || onsetsMs.length > 256) {
+    throw ArgumentError('Click track needs 1–256 onsets');
+  }
+  for (var i = 0; i < onsetsMs.length; i++) {
+    if (onsetsMs[i] < 0 || (i > 0 && onsetsMs[i] <= onsetsMs[i - 1])) {
+      throw ArgumentError('Onsets must be non-negative and increasing');
+    }
+  }
+  if (onsetsMs.last > RhythmReferenceClock.maxOnsetMs) {
+    throw ArgumentError('Click track over 30 s');
+  }
+}
+
+/// The same onsets as [renderClickTrack] with a recorded sound per beat
+/// instead of the click, and a tail long enough for the last note to ring. Overlapping tails are mixed;
+/// a mix that would peak above 0.95 is turned down as a whole, never clipped.
+Pcm16Wav renderVoiceTrack(
+  List<int> onsetsMs,
+  List<double> Function(int index) voiceAt, {
+  int sampleRateHz = 48000,
+  int tailMs = 600,
+}) {
+  _checkOnsets(onsetsMs);
+  final length = ((onsetsMs.last + tailMs) * sampleRateHz / 1000).ceil();
+  final samples = List<double>.filled(length, 0);
+  for (final (index, onset) in onsetsMs.indexed) {
+    final start = (onset * sampleRateHz / 1000).round();
+    final voice = voiceAt(index);
+    for (var i = 0; i < voice.length && start + i < length; i++) {
+      samples[start + i] += voice[i];
+    }
+  }
+  // Long enough that a note cut by a short tail dies away, not clicks.
+  final fade = math.min(length, sampleRateHz * 7 ~/ 100);
+  for (var i = 0; i < fade; i++) {
+    samples[length - 1 - i] *= i / fade;
+  }
+  final peak = samples.fold(0.0, (m, v) => math.max(m, v.abs()));
+  final gain = peak > 0.95 ? 0.95 / peak : 1.0;
+  return Pcm16Wav(
+    sampleRateHz: sampleRateHz,
+    samples: [for (final s in samples) s * gain],
+  );
+}
+
 /// Adds one bar of higher clicks at the group starts. The original track
 /// follows unchanged; the prefix is not part of the answer or its clock.
 Pcm16Wav renderGroupedRhythmPreview(
   List<int> referenceMs, {
   required List<int> groups,
   required double eighthBpm,
+  List<double>? plainVoice,
+  List<double>? accentVoice,
+  int voiceTailMs = 600,
 }) {
   if (groups.isEmpty ||
       groups.length > 4 ||
@@ -63,12 +102,13 @@ Pcm16Wav renderGroupedRhythmPreview(
     eighths += group;
   }
   final barMs = (eighths * 60000 / eighthBpm).round();
-  final intro = renderClickTrack(
-    onsets,
-    tailMs: barMs - onsets.last,
-    frequencyHz: 1600,
-  );
-  final reference = renderClickTrack(referenceMs);
+  final introTail = barMs - onsets.last;
+  final intro = accentVoice == null
+      ? renderClickTrack(onsets, tailMs: introTail, frequencyHz: 1600)
+      : renderVoiceTrack(onsets, (_) => accentVoice, tailMs: introTail);
+  final reference = plainVoice == null
+      ? renderClickTrack(referenceMs)
+      : renderVoiceTrack(referenceMs, (_) => plainVoice, tailMs: voiceTailMs);
   return Pcm16Wav(
     sampleRateHz: reference.sampleRateHz,
     samples: [...intro.samples, ...reference.samples],

@@ -1262,8 +1262,8 @@ LearningPackage _colours(int first) => LearningPackage(
           'colours.l1.s4',
           tr('Yeni: senkop', 'New: syncopation'),
           tr(
-            'Kısa–uzun–kısa; noktasız, kulakla.',
-            'Short–long–short; no dots, by ear.',
+            'Kısa–uzun–kısa; yalnız kulağınla.',
+            'Short–long–short; by ear only.',
           ),
           _rhy,
           'concept-syncopation',
@@ -1524,8 +1524,8 @@ LearningPackage _progressionsModes(int first) => LearningPackage(
           'progressions-modes.l2.s4',
           tr('Yeni: üçleme', 'New: triplets'),
           tr(
-            'Bir vuruşa üç eşit dokunuş; noktasız.',
-            'Three even taps in one beat; no dots.',
+            'Bir vuruşa üç eşit dokunuş; yalnız kulağınla.',
+            'Three even taps in one beat; by ear only.',
           ),
           _rhy,
           'concept-triplets',

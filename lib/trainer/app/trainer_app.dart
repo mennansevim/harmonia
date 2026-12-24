@@ -33,6 +33,7 @@ import '../../infrastructure/ranking/supabase_ranking_backend.dart';
 import '../../infrastructure/storage/file_ranking_persistence.dart';
 import '../ranking/ranking_scope.dart';
 import '../../infrastructure/audio/orphan_audio_cleaner.dart';
+import '../../infrastructure/audio/welcome_sound.dart';
 import '../../infrastructure/coach/http_coach_gateway.dart';
 import '../../infrastructure/notifications/flutter_practice_reminder_platform.dart';
 import '../../infrastructure/purchases/purchase_service.dart'
@@ -50,6 +51,7 @@ import '../onboarding/onboarding_flow.dart';
 import '../state/trainer_store.dart';
 import 'reminder_context.dart';
 import '../ui/kit.dart';
+import '../ui/launch_scene.dart';
 import 'scope.dart';
 import 'store_recovery_screen.dart';
 
@@ -74,7 +76,17 @@ class TrainerApp extends StatefulWidget {
     this.research,
     this.coach,
     this.keptTakes,
+    this.welcome,
+    this.launchArt,
   });
+
+  /// The greeting at launch; a test that injects its store has none unless
+  /// it gives one.
+  final WelcomeSound? welcome;
+
+  /// Loads the launch scene (ACILIS-01); a test that injects its store has
+  /// none unless it gives one.
+  final Future<LaunchArt?> Function()? launchArt;
 
   /// Device-only store of kept melody-echo takes (P3).
   final KeptTakeStore? keptTakes;
@@ -128,6 +140,17 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
             unawaited(CrashReporting.capture(error, stack)),
       );
   late final TrainerAudio _audio = widget.audio ?? TrainerAudio();
+  late final WelcomeSound? _welcome =
+      widget.welcome ?? (widget.store == null ? AssetWelcomeSound() : null);
+  late final _welcomeStop = _WelcomeStop(_endGreeting);
+
+  /// What covers the app at launch; null once the app is through.
+  late final _launch = ValueNotifier<_Launch?>(
+    _loadArt == null ? null : const _Launch(),
+  );
+  late final _loadArt =
+      widget.launchArt ?? (widget.store == null ? LaunchArt.load : null);
+  LaunchArt? _art;
 
   /// Kept takes live on the device only; without live audio (tests,
   /// previews) there is no file store unless one is given.
@@ -238,6 +261,10 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
     super.initState();
     final storeReady = _store.loaded ? Future<void>.value() : _store.load();
     storeReady.then((_) => _audio.timbre = _store.timbre);
+    _audio.playing.addListener(_soundStarted);
+    _welcome?.prepare();
+    final art = _loadArt?.call();
+    storeReady.then((_) => _greet(art), onError: (_) => _launch.value = null);
     // PKG-01: earlier results of exactly a package step's exercise count
     // once (a save from before packages). A history that cannot be read is
     // skipped and tried again on the next start.
@@ -292,6 +319,79 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
     sweep().catchError((Object _) {});
   }
 
+  /// Opens with the logo in daylight and the choir (ACILIS-01,
+  /// KARSILAMA-01): in full at the day's first launch, only the last word
+  /// after that. A launch without sound gets the short scene. Onboarding has
+  /// its own opening, and a save that could not be read is left alone.
+  Future<void> _greet(Future<LaunchArt?>? art) async {
+    if (!mounted ||
+        !_store.loaded ||
+        _store.loadFailed ||
+        !_store.onboardingDone) {
+      return _dropLaunch(art);
+    }
+    final today = dayKey(_store.now), first = _store.welcomeDay != today;
+    final welcome = _store.welcomeSound ? _welcome : null;
+    // Neither a slow player nor a slow decode holds the app back.
+    const patience = Duration(milliseconds: 700);
+    final ready = art?.timeout(patience, onTimeout: () => null);
+    final sounding = welcome == null
+        ? Future.value(false)
+        : welcome.play(short: !first).then((sounds) {
+            if (sounds && first && mounted) {
+              _store
+                ..welcomeDay = today
+                ..save();
+            }
+            return sounds;
+          });
+    // A player still getting ready will sound: the scene goes ahead of it.
+    final sounds = await sounding.timeout(
+      patience,
+      onTimeout: () => welcome?.available ?? false,
+    );
+    final loaded = await ready;
+    final features =
+        WidgetsBinding.instance.platformDispatcher.accessibilityFeatures;
+    if (!mounted ||
+        loaded == null ||
+        _launch.value == null ||
+        features.accessibleNavigation) {
+      return _dropLaunch(art);
+    }
+    _art = loaded;
+    _launch.value = _Launch(
+      art: loaded,
+      cut: first && sounds ? LaunchCut.long : LaunchCut.short,
+      still: features.disableAnimations || features.reduceMotion,
+    );
+  }
+
+  void _dropLaunch(Future<LaunchArt?>? art) {
+    if (mounted) _launch.value = null;
+    art?.then((art) => art?.dispose());
+  }
+
+  void _launchDone() {
+    if (!mounted || _launch.value == null) return;
+    _launch.value = null;
+    final art = _art;
+    _art = null;
+    // The scene leaves the tree in this frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) => art?.dispose());
+  }
+
+  /// A page opened or the app was left.
+  void _endGreeting() {
+    _welcome?.stop();
+    _launchDone();
+  }
+
+  /// A lesson sound never competes with the greeting.
+  void _soundStarted() {
+    if (_audio.playing.value) _welcome?.stop();
+  }
+
   String? _language;
   VoidCallback? _unwatch;
 
@@ -343,6 +443,10 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
     _store.removeListener(_languageChanged);
     _store.removeListener(_appearanceChanged);
     _unwatch?.call();
+    _audio.playing.removeListener(_soundStarted);
+    _welcome?.stop();
+    _launch.dispose();
+    _art?.dispose();
     if (widget.research == null) _research.dispose();
     _audio.dispose();
     _cleanup.dispose();
@@ -389,6 +493,8 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
       }
       return;
     }
+    // Control Center or a call sheet only makes the app inactive.
+    if (state != AppLifecycleState.inactive) _endGreeting();
     // A failed load has nothing trustworthy to plan from.
     if (state != AppLifecycleState.paused ||
         !_store.loaded ||
@@ -431,6 +537,7 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
     keptTakes: _keptTakes,
     liveAudio: widget.liveAudio,
     audioSession: PlatformAudioSession.instance,
+    welcome: _welcome,
     child: AppServices(
       history: _history,
       cleanup: _cleanup,
@@ -441,6 +548,7 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
             title: 'Vocalart',
             debugShowCheckedModeBanner: false,
             navigatorKey: _navigator,
+            navigatorObservers: [_welcomeStop],
             theme: trainerTheme(),
             themeMode: ThemeMode.light,
             // Settings can pin a language; otherwise Turkish on a Turkish
@@ -461,7 +569,24 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
               value: trainerStatusBar(),
               child: MediaQuery.withClampedTextScaling(
                 maxScaleFactor: maxTextScale,
-                child: child!,
+                child: ValueListenableBuilder(
+                  valueListenable: _launch,
+                  child: child,
+                  builder: (context, launch, app) => Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      app!,
+                      if (launch != null)
+                        LaunchScene(
+                          art: launch.art,
+                          cut: launch.cut,
+                          still: launch.still,
+                          onDone: _launchDone,
+                          onSkip: () => _welcome?.stop(),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
             home: ListenableBuilder(
@@ -503,5 +628,30 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
     return _online == null
         ? withPremium
         : OnlineChoirScope(controller: _online, child: withPremium);
+  }
+}
+
+/// The launch scene's state: empty while the save and the art are read.
+class _Launch {
+  const _Launch({this.art, this.cut, this.still = false});
+  final LaunchArt? art;
+  final LaunchCut? cut;
+  final bool still;
+}
+
+/// Opening any page ends the greeting, before that page can play a
+/// reference or open the microphone. Sheets and dialogs leave it.
+class _WelcomeStop extends NavigatorObserver {
+  _WelcomeStop(this.stop);
+  final VoidCallback stop;
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (previousRoute != null && route is PageRoute) stop();
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    if (newRoute is PageRoute) stop();
   }
 }

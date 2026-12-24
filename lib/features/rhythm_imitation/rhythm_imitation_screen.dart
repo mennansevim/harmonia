@@ -1,7 +1,7 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/theme/resonia_theme.dart';
@@ -14,11 +14,13 @@ import '../../domain/content/rhythm_concepts.dart';
 import '../../domain/content/rhythm_patterns.dart';
 import '../../domain/models/exercise_protocol.dart';
 import '../../infrastructure/audio/click_track.dart';
+import '../../infrastructure/audio/jelly_voices.dart';
 import '../../infrastructure/audio/tap_sound.dart';
 import '../../infrastructure/audio/just_audio_clip_player.dart';
 import '../common/ui/resonia_ui.dart';
 import '../learning/next_step_text.dart';
 import '../learning/micro_lesson_screen.dart';
+import 'jelly_scene.dart';
 import 'transient_alignment.dart';
 import '../../domain/lang.dart';
 import '../../domain/learning/rhythm_next_step.dart';
@@ -35,6 +37,7 @@ class RhythmImitationScreen extends StatefulWidget {
     this.initialPatternId,
     this.retentionCheck = false,
     this.tapSound,
+    this.voices,
     this.title,
     this.passPercent,
     this.onLevelPassed,
@@ -58,6 +61,10 @@ class RhythmImitationScreen extends StatefulWidget {
   /// The click heard on each tap. Defaults to the device player only when
   /// the real reference player is used (tests inject their own players).
   final TapSound? tapSound;
+
+  /// The recorded notes of the reference; null loads the app's own with the
+  /// device player and keeps the plain click with an injected [player].
+  final JellyVoices? voices;
   final String? initialPatternId;
   final bool retentionCheck;
   final ReferenceClipPlayer? player;
@@ -71,7 +78,7 @@ class RhythmImitationScreen extends StatefulWidget {
 }
 
 class _RhythmImitationScreenState extends State<RhythmImitationScreen>
-    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
+    with WidgetsBindingObserver {
   late final List<RhythmPattern> patterns = orderedEasyToHard(
     widget.patterns ??
         (widget.passPercent == null
@@ -79,12 +86,15 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
             : rhythmLadderPatterns),
   );
   late final RhythmImitationController controller;
-  late final Ticker _playhead;
   TapSound? _tapSound;
   bool _details = false;
 
-  /// Reference beats already heard while it plays; null otherwise.
-  int? _lit;
+  late JellyVoices? _voices = widget.voices;
+  Timer? _resultSound;
+
+  /// The scene keeps its state when the playing page turns into the result.
+  final _scene = GlobalKey();
+  final _page = ScrollController();
   RhythmImitationPhase? _seenPhase;
 
   @override
@@ -110,65 +120,128 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
       onLevelPassed: widget.onLevelPassed,
     )..retentionCheck = widget.retentionCheck;
     controller.addListener(_onPhase);
-    _playhead = createTicker(_onPlayhead);
     _tapSound =
         widget.tapSound ??
-        (widget.player == null ? (JustAudioTapSound()..warmUp()) : null);
+        (widget.player == null
+            ? (JustAudioTapSound(JellyVoices.shared())..warmUp())
+            : null);
+    if (_voices == null && widget.player == null) {
+      JellyVoices.shared().then((voices) {
+        if (mounted) _voices = voices;
+      });
+    }
     WidgetsBinding.instance.addObserver(this);
+  }
+
+  /// Bar starts sound higher only in package practice. Do not change checks,
+  /// retention, short corrections or non-programme practice.
+  bool get _accented =>
+      widget.packageStep &&
+      !widget.inCheck &&
+      !controller.retentionCheck &&
+      !controller.isGuided;
+
+  /// The note of beat [index], the same for the reference and the learner's
+  /// tap. Metre patterns stay on one note: there a tune would read as bar
+  /// starts, which only the accent may show.
+  String _noteOf(int index) {
+    final id = controller.pattern.exercise.exercise.id;
+    final changing = id == changingMeterConceptId;
+    if (!changing && !aksakPreviewGroups.containsKey(id)) {
+      return JellyVoices.noteAt(index, controller.expectedTaps);
+    }
+    return changing && _accented && changingMeterAccents.contains(index)
+        ? 'C5'
+        : 'E4';
   }
 
   List<int> _renderReference(List<int> onsets) {
     final exercise = controller.pattern.exercise;
-    final groups = aksakPreviewGroups[exercise.exercise.id];
-    // These drafts hide the reference beat track. Do not change checks,
-    // retention, short corrections or non-programme practice.
-    if (!widget.packageStep ||
-        widget.inCheck ||
-        controller.retentionCheck ||
-        controller.isGuided) {
-      return renderClickTrack(onsets).encode();
-    }
-    if (exercise.exercise.id == changingMeterConceptId) {
-      return renderClickTrack(
+    final id = exercise.exercise.id;
+    final voices = _voices;
+    final groups = _accented ? aksakPreviewGroups[id] : null;
+    final tail = JellyVoices.tailMs(60000 / _quarterBpm(exercise.protocol));
+    if (groups != null) {
+      return renderGroupedRhythmPreview(
         onsets,
-        accentedIndices: changingMeterAccents,
+        groups: groups,
+        eighthBpm: exercise.protocol.tempoBpm,
+        plainVoice: voices?.samplesOf('E4'),
+        accentVoice: voices?.samplesOf('C5'),
+        voiceTailMs: tail,
       ).encode();
     }
-    if (groups == null) return renderClickTrack(onsets).encode();
-    return renderGroupedRhythmPreview(
+    if (voices != null) {
+      return renderVoiceTrack(
+        onsets,
+        (i) => voices.samplesOf(_noteOf(i)),
+        tailMs: tail,
+      ).encode();
+    }
+    return renderClickTrack(
       onsets,
-      groups: groups,
-      eighthBpm: exercise.protocol.tempoBpm,
+      accentedIndices: _accented && id == changingMeterConceptId
+          ? changingMeterAccents
+          : const {},
     ).encode();
   }
 
-  /// Lights the reference beats in time while the reference plays.
+  /// A short close after a measured, scored round; silent otherwise.
   void _onPhase() {
     final phase = controller.phase;
     if (phase == _seenPhase) return;
     _seenPhase = phase;
-    if (phase == RhythmImitationPhase.listening) {
-      _lit = 0;
-      if (_playhead.isActive) _playhead.stop();
-      _playhead.start();
+    _quietResult();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _follow(phase));
+    final o = controller.outcome;
+    if (phase != RhythmImitationPhase.finished ||
+        o == null ||
+        !o.isMeasured ||
+        controller.isGuided) {
+      return;
+    }
+    final passed = _caught(controller, o);
+    final sound = _tapSound;
+    if (sound == null) return;
+    _resultSound = Timer(
+      Duration(milliseconds: passed ? 350 : 150),
+      () => sound.result(passed: passed),
+    );
+  }
+
+  /// On a small screen or with large text the page scrolls: bring the
+  /// jellies in while they matter and the verdict once it is there.
+  void _follow(RhythmImitationPhase phase) {
+    if (!mounted || controller.phase != phase || !_page.hasClients) return;
+    final to = switch (phase) {
+      RhythmImitationPhase.listening ||
+      RhythmImitationPhase.awaitingTaps => _page.position.maxScrollExtent,
+      RhythmImitationPhase.finished => 0.0,
+      _ => null,
+    };
+    if (to == null || (_page.offset - to).abs() < 1) return;
+    if (ResoniaMotion.reduced(context)) {
+      _page.jumpTo(to);
     } else {
-      _lit = null;
-      if (_playhead.isActive) _playhead.stop();
+      _page.animateTo(
+        to,
+        duration: ResoniaMotion.medium,
+        curve: Curves.easeOutCubic,
+      );
     }
   }
 
-  void _onPlayhead(Duration elapsed) {
-    final ms = elapsed.inMilliseconds;
-    final onsets = controller.referenceOnsetsMs;
-    final lit = onsets.where((o) => o <= ms).length;
-    if (lit != _lit) setState(() => _lit = lit);
-    if (ms > onsets.last + 400) _playhead.stop();
+  void _quietResult() {
+    _resultSound?.cancel();
+    _resultSound = null;
+    _tapSound?.stopResult();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
+      _quietResult();
       unawaited(controller.cancel());
     }
   }
@@ -177,7 +250,8 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     controller.removeListener(_onPhase);
-    _playhead.dispose();
+    _resultSound?.cancel();
+    _page.dispose();
     controller.dispose();
     _tapSound?.close();
     super.dispose();
@@ -230,8 +304,8 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
                           'Draft content: the patterns and the pass criterion await educator approval.',
                         ),
                       tr(
-                        'Zamanlama, ekrana bastığın an ölçülür. Tık sesi ve titreşim yalnız geri bildirimdir, ölçümü geciktirmez.',
-                        'Timing is taken the moment you press the screen. The click and vibration are only feedback and never delay it.',
+                        'Zamanlama, ekrana bastığın an ölçülür. Ses ve titreşim yalnız geri bildirimdir, ölçümü geciktirmez.',
+                        'Timing is taken the moment you press the screen. The sound and vibration are only feedback and never delay it.',
                       ),
                       tr(
                         'Referans çalarken yapılan dokunuşlar değerlendirilmez. Sonuç yalnız bu cihazdaki geçmişe kaydedilir.',
@@ -274,136 +348,74 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
                   ],
                 ),
                 Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 2, 20, 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (patterns.length > 1)
-                          Center(
-                            child: LevelPicker(
-                              keyPrefix: 'rhythm',
-                              choices: [
-                                for (final p in patterns)
-                                  LevelChoice(
-                                    id: p.exercise.exercise.id,
-                                    title: p.title,
-                                    subtitle: p.description,
-                                  ),
-                              ],
-                              selectedId: c.pattern.exercise.exercise.id,
-                              onSelected: selectable
-                                  ? (id) => c.selectPattern(
-                                      patterns.firstWhere(
-                                        (p) => p.exercise.exercise.id == id,
-                                      ),
-                                    )
-                                  : null,
-                            ),
-                          ),
-                        const SizedBox(height: 12),
-                        // The stage: tempo line, then the two-lane track.
-                        AppCard(
-                          key: const Key('rhythm_stage'),
-                          radius: 24,
-                          padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Row(
-                                children: [
-                                  Icon(Ic.music, size: 18, color: TC.koro),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      tr(
-                                        // Tempo in words; BPM is jargon
-                                        // for a beginner (UX benchmark).
-                                        '${c.expectedTaps} vuruş · ${_tempoWord(_quarterBpm(protocol))}',
-                                        '${c.expectedTaps} beats · ${_tempoWord(_quarterBpm(protocol))}',
-                                      ),
-                                      style: TT.title.copyWith(
-                                        fontSize: 13.5,
-                                        fontFeatures: const [
-                                          FontFeature.tabularFigures(),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              if (c.pattern.description.isNotEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 4),
-                                  child: Text(
-                                    c.pattern.description,
-                                    key: const Key('rhythm_description'),
-                                    style: TT.small,
-                                  ),
+                  child: _body(
+                    fill: !finished,
+                    // The whole blue stage takes taps, so while a rhythm is
+                    // being tapped a slipping finger must not scroll it.
+                    locked: c.phase == RhythmImitationPhase.tapping,
+                    top: [
+                      if (patterns.length > 1)
+                        Center(
+                          child: LevelPicker(
+                            keyPrefix: 'rhythm',
+                            choices: [
+                              for (final p in patterns)
+                                LevelChoice(
+                                  id: p.exercise.exercise.id,
+                                  title: p.title,
+                                  subtitle: p.description,
                                 ),
-                              const SizedBox(height: 8),
-                              _track(c),
                             ],
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        Text(
-                          _headline(c),
-                          key: const Key('rhythm_headline'),
-                          textAlign: TextAlign.center,
-                          style: TT.h3,
-                        ),
-                        const SizedBox(height: 4),
-                        Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            _status(c),
-                            key: const Key('rhythm_status'),
-                            textAlign: TextAlign.center,
-                            style: TT.small,
-                          ),
-                        ),
-                        if (c.phase == RhythmImitationPhase.tapping &&
-                            (c.pattern.showsBeats || c.isGuided))
-                          _LiveOffset(controller: c),
-                        if (c.tapsDuringReference > 0 && !finished)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Text(
-                              tr(
-                                'Referans çalarken ${c.tapsDuringReference} dokunuş oldu; bunlar değerlendirilmedi.',
-                                '${c.tapsDuringReference} taps came while the reference played; they were not assessed.',
-                              ),
-                              textAlign: TextAlign.center,
-                              style: TT.small,
-                            ),
-                          ),
-                        if (c.playbackFailed)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Text(
-                              tr(
-                                'Referans çalınamadı. Yeniden deneyebilirsin.',
-                                'The reference could not play. You can try again.',
-                              ),
-                              key: const Key('rhythm_playback_error'),
-                              textAlign: TextAlign.center,
-                              style: TT.small.copyWith(color: TC.coralDeep),
-                            ),
-                          ),
-                        if (o != null && finished) ...[
-                          const SizedBox(height: 14),
-                          _Result(
-                            outcome: o,
-                            clean: c.isLadder ? c.passed : _clean(o),
-                            passPercent: c.isLadder && !c.isGuided
-                                ? c.passPercent
+                            selectedId: c.pattern.exercise.exercise.id,
+                            onSelected: selectable
+                                ? (id) => c.selectPattern(
+                                    patterns.firstWhere(
+                                      (p) => p.exercise.exercise.id == id,
+                                    ),
+                                  )
                                 : null,
                           ),
-                          if (!c.isGuided) ..._resultActions(c, o),
-                        ],
+                        ),
+                      const SizedBox(height: 10),
+                    ],
+                    stage: finished
+                        ? _Stage(
+                            controller: c,
+                            tempo: _tempoWord(_quarterBpm(protocol)),
+                            scene: SizedBox(height: 250, child: _track(c)),
+                          )
+                        : _TapStage(
+                            controller: c,
+                            onTap: (index) => _tapSound?.tap(_noteOf(index)),
+                            child: _Stage(
+                              controller: c,
+                              tempo: _tempoWord(_quarterBpm(protocol)),
+                              scene: Expanded(
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minHeight: 250,
+                                  ),
+                                  child: _TapArea(
+                                    active: c.acceptsTaps,
+                                    child: _track(c),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                    below: [
+                      if (o != null && finished) ...[
+                        const SizedBox(height: 14),
+                        _Result(
+                          outcome: o,
+                          clean: c.isLadder ? c.passed : _clean(o),
+                          passPercent: c.isLadder && !c.isGuided
+                              ? c.passPercent
+                              : null,
+                        ),
+                        if (!c.isGuided) ..._resultActions(c, o),
                       ],
-                    ),
+                    ],
                   ),
                 ),
                 // Like the lesson result: the one primary action is pinned
@@ -468,11 +480,9 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
                   ),
                 if (!finished)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
                     child: Column(
                       children: [
-                        _TapPad(controller: c, sound: _tapSound),
-                        const SizedBox(height: 10),
                         if (c.phase == RhythmImitationPhase.tapping)
                           BigButton(
                             key: const Key('rhythm_finish'),
@@ -507,58 +517,88 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
     );
   }
 
-  Widget _track(RhythmImitationController c) {
-    final o = c.outcome;
-    // Guided segments are re-based slices; only the full pattern sits on
-    // the beat grid (onsets are beat × beatMs from 0).
-    final beatMs = c.isGuided
-        ? null
-        : 60000 / c.pattern.exercise.protocol.tempoBpm;
-    if (o != null &&
-        c.phase == RhythmImitationPhase.finished &&
-        o.isMeasured &&
-        o.referenceOnsetsMs.isNotEmpty) {
-      return RhythmTrack(
-        reference: o.referenceOnsetsMs,
-        taps: o.userOnsetsMs,
-        goodMs: o.onTimeToleranceUsedMs,
-        windowMs: o.matchToleranceUsedMs,
-        beatMs: o.guided ? null : beatMs,
-        links: [
-          for (final e in o.timeline)
-            if (e.referenceIndex != null && e.userIndex != null)
-              RhythmLink(
-                e.referenceIndex!,
-                e.userIndex!,
-                e.verdict == BeatVerdict.anchor ? null : e.offsetMs,
-              ),
+  /// One scrolling page. While a round is on, [stage] fills what the rest
+  /// leaves free; a small screen or large text scrolls instead.
+  Widget _body({
+    required bool fill,
+    required bool locked,
+    required List<Widget> top,
+    required Widget stage,
+    required List<Widget> below,
+  }) => LayoutBuilder(
+    builder: (context, box) {
+      final column = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ...top,
+          if (fill) Expanded(child: stage) else stage,
+          ...below,
         ],
       );
-    }
-    if (!c.pattern.showsBeats && !c.isGuided) {
-      // Upper levels: nothing to read the rhythm from, only the ear.
-      return Container(
-        key: const Key('rhythm_blind'),
-        height: 150,
-        alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        child: Text(
-          tr(
-            'Bu seviyede noktalar yok. Ritmi kulağınla tut.',
-            'No dots on this level. Keep the rhythm by ear.',
-          ),
-          textAlign: TextAlign.center,
-          style: TT.small.copyWith(color: TC.muted),
-        ),
+      return SingleChildScrollView(
+        controller: _page,
+        padding: EdgeInsets.fromLTRB(16, 2, 16, fill ? 0 : 16),
+        physics: locked ? const NeverScrollableScrollPhysics() : null,
+        child: fill
+            ? ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: math.max(0, box.maxHeight - 2),
+                ),
+                child: IntrinsicHeight(child: column),
+              )
+            : column,
       );
+    },
+  );
+
+  Widget _track(RhythmImitationController c) {
+    final o = c.outcome;
+    final judged =
+        o != null &&
+        c.phase == RhythmImitationPhase.finished &&
+        o.isMeasured &&
+        o.referenceOnsetsMs.isNotEmpty;
+    // Upper levels: nothing to read the rhythm from until it is judged.
+    final hidden = !c.pattern.showsBeats && !c.isGuided && !judged;
+    final onsets = judged ? o.referenceOnsetsMs : c.referenceOnsetsMs;
+    final verdicts = List.filled(onsets.length, JellyVerdict.missed);
+    final extras = <int>[];
+    if (judged) {
+      for (final e in o.timeline) {
+        final beat = e.referenceIndex, tap = e.userIndex;
+        switch (e.verdict) {
+          case BeatVerdict.anchor || BeatVerdict.onTime when beat != null:
+            verdicts[beat] = JellyVerdict.caught;
+          case BeatVerdict.early || BeatVerdict.late when beat != null:
+            verdicts[beat] = JellyVerdict.shifted;
+          case BeatVerdict.extra when tap != null:
+            extras.add(o.userOnsetsMs[tap]);
+          default:
+        }
+      }
     }
-    return RhythmTrack(
-      reference: c.referenceOnsetsMs,
-      taps: c.phase == RhythmImitationPhase.tapping ? c.liveTapsMs : const [],
-      lit: _lit,
-      goodMs: RhythmImitationOutcome.onTimeToleranceMs,
-      windowMs: RhythmImitationOutcome.matchToleranceMs,
-      beatMs: beatMs,
+    return KeyedSubtree(
+      key: Key(hidden ? 'rhythm_blind' : 'rhythm_track'),
+      child: JellyScene(
+        key: _scene,
+        onsetsMs: onsets,
+        lastBeatMs: 60000 / _quarterBpm(c.pattern.exercise.protocol),
+        mode: switch (c.phase) {
+          RhythmImitationPhase.idle ||
+          RhythmImitationPhase.closed => JellyMode.idle,
+          RhythmImitationPhase.listening => JellyMode.listening,
+          RhythmImitationPhase.awaitingTaps ||
+          RhythmImitationPhase.tapping ||
+          RhythmImitationPhase.evaluating => JellyMode.answering,
+          RhythmImitationPhase.finished => JellyMode.finished,
+        },
+        started: c.referenceStarted,
+        taps: c.liveTapsMs.length,
+        hidden: hidden,
+        verdicts: judged ? verdicts : null,
+        extrasMs: extras,
+        passed: judged && _caught(c, o),
+      ),
     );
   }
 
@@ -665,6 +705,10 @@ bool _clean(RhythmImitationOutcome o) {
           RhythmNextStepPolicy.maxMeanAbsOffsetMs;
 }
 
+/// The round counts as caught: the ladder's pass mark, else a clean echo.
+bool _caught(RhythmImitationController c, RhythmImitationOutcome o) =>
+    c.isLadder && !c.isGuided ? c.passed : _clean(o);
+
 String _headline(RhythmImitationController c) {
   switch (c.phase) {
     case RhythmImitationPhase.idle:
@@ -688,7 +732,7 @@ String _headline(RhythmImitationController c) {
       if (o == null || !o.isMeasured) {
         return tr('Ölçüm alınamadı', 'No measurement');
       }
-      if (c.isLadder && !c.isGuided ? c.passed : _clean(o)) {
+      if (_caught(c, o)) {
         return tr('Ritmi yakaladın', 'You caught the rhythm');
       }
       final a = o.analysis!;
@@ -708,7 +752,7 @@ class _LiveOffset extends StatelessWidget {
   Widget build(BuildContext context) {
     final taps = controller.liveTapsMs;
     if (taps.length < 2) {
-      return const SizedBox(height: 28);
+      return const SizedBox(height: 38);
     }
     final off = RhythmTrack.liveOffsets(
       controller.referenceOnsetsMs,
@@ -791,6 +835,11 @@ String? _saveText(RhythmImitationController c) {
   };
 }
 
+String _tappingStatus(int taps, int of) => tr(
+  '$taps/$of vuruş. Bitince “Bitirdim”e bas ya da kısa bir süre bekle.',
+  '$taps/$of taps. Then press “I am done” or wait a moment.',
+);
+
 String _status(RhythmImitationController c) => switch (c.phase) {
   RhythmImitationPhase.idle => tr(
     'Önce ritmi dinle.',
@@ -801,13 +850,10 @@ String _status(RhythmImitationController c) => switch (c.phase) {
     'Listen… (taps are not assessed)',
   ),
   RhythmImitationPhase.awaitingTaps => tr(
-    'Hazır olunca dokunmaya başla.',
-    'Start tapping when you are ready.',
+    'Hazır olunca mavi alanın her yerine dokunabilirsin.',
+    'When you are ready, tap anywhere on the blue area.',
   ),
-  RhythmImitationPhase.tapping => tr(
-    '${c.tapCount}/${c.expectedTaps} vuruş. Bitince “Bitirdim”e bas; son vuruştan sonra kısa bir sessizlikte kendiliğinden biter.',
-    '${c.tapCount}/${c.expectedTaps} taps. Press “I am done”, or pause briefly after the last tap and it ends by itself.',
-  ),
+  RhythmImitationPhase.tapping => _tappingStatus(c.tapCount, c.expectedTaps),
   RhythmImitationPhase.evaluating => tr('Karşılaştırılıyor…', 'Comparing…'),
   RhythmImitationPhase.finished =>
     c.isGuided
@@ -819,170 +865,175 @@ String _status(RhythmImitationController c) => switch (c.phase) {
   RhythmImitationPhase.closed => tr('Kapandı.', 'Closed.'),
 };
 
-class _TapPad extends StatefulWidget {
-  const _TapPad({required this.controller, this.sound});
+/// The blue stage: what to do in white, the jelly scene under it.
+class _Stage extends StatelessWidget {
+  const _Stage({
+    required this.controller,
+    required this.tempo,
+    required this.scene,
+  });
   final RhythmImitationController controller;
-  final TapSound? sound;
-  @override
-  State<_TapPad> createState() => _TapPadState();
-}
-
-/// Big thumb target. Timing comes from the pointer-down engine timestamp;
-/// the ring and haptic are feedback only and never delay the measurement.
-class _TapPadState extends State<_TapPad> with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 320),
-  );
-
-  @override
-  void dispose() {
-    _pulse.dispose();
-    super.dispose();
-  }
+  final String tempo;
+  final Widget scene;
 
   @override
   Widget build(BuildContext context) {
-    final c = widget.controller;
-    final active = c.acceptsTaps;
-    return Semantics(
-      button: true,
-      enabled: active,
-      label: tr('Vuruş alanı', 'Tap area'),
-      hint: tr(
-        'Ekran okuyucu açıkken dokunma zamanlaması değişebilir.',
-        'Tap timing may change while a screen reader is on.',
+    final c = controller;
+    final finished = c.phase == RhythmImitationPhase.finished;
+    final small = TT.small.copyWith(color: JellyColors.ice);
+    Text line(String text, {Key? key, TextStyle? style}) => Text(
+      text,
+      key: key,
+      textAlign: TextAlign.center,
+      style: style ?? small,
+    );
+    return Container(
+      key: const Key('rhythm_stage'),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: JellyColors.field,
+        borderRadius: BorderRadius.circular(28),
       ),
-      child: Listener(
-        key: const Key('rhythm_tap_pad'),
-        behavior: HitTestBehavior.opaque,
-        // Engine timestamp of the pointer-down: monotonic, frame-independent.
-        onPointerDown: (event) {
-          c.registerTap(event.timeStamp);
-          if (!active) return;
-          widget.sound?.tap();
-          if (ResoniaHapticsScope.enabled(context)) {
-            HapticFeedback.lightImpact();
-          }
-          if (!ResoniaMotion.reduced(context)) _pulse.forward(from: 0);
-        },
-        child: AnimatedBuilder(
-          animation: _pulse,
-          builder: (context, child) {
-            final t = Curves.easeOutCubic.transform(_pulse.value);
-            final pressed = _pulse.isAnimating && _pulse.value < 0.25;
-            // Taller on roomy phones, never below the old 132. At 22% the
-            // pinned pad squeezed the scroll on an 874 pt phone and clipped
-            // the live-offset chip (simulator check, 2026-11-22).
-            final height = (MediaQuery.sizeOf(context).height * 0.17).clamp(
-              132.0,
-              176.0,
-            );
-            // DESIGN-42: a round pastel disc, the whole row stays the tap
-            // target (the Listener spans the full width).
-            final face = TC.deckTints[1];
-            return SizedBox(
-              height: height + 6,
-              width: double.infinity,
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: Container(
-                  height: height,
-                  width: height,
-                  margin: EdgeInsets.only(top: pressed ? 6 : 0),
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(
-                    color: active ? face : TC.card,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: active ? TC.sun : TC.line,
-                      width: active ? 2 : 1.5,
-                    ),
-                    boxShadow: [
-                      if (!pressed)
-                        BoxShadow(
-                          color: active
-                              ? Color.alphaBlend(
-                                  TC.ink.withValues(alpha: 0.08),
-                                  face,
-                                )
-                              : TC.cardShadow,
-                          offset: const Offset(0, 6),
-                        ),
-                    ],
-                  ),
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      if (_pulse.isAnimating)
-                        Opacity(
-                          opacity: (1 - t) * 0.9,
-                          child: Container(
-                            width: 90 + 200 * t,
-                            height: 90 + 200 * t,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: TC.card.withValues(alpha: 0.7),
-                            ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                line(
+                  _headline(c),
+                  key: const Key('rhythm_headline'),
+                  style: TT.h2.copyWith(color: Colors.white),
+                ),
+                const SizedBox(height: 4),
+                // Room for the longest line and the live chip from the start
+                // of the answer, so the jellies do not jump away from the
+                // finger with the first tap.
+                Stack(
+                  alignment: Alignment.topCenter,
+                  children: [
+                    if (c.acceptsTaps)
+                      ExcludeSemantics(
+                        child: Opacity(
+                          opacity: 0,
+                          child: line(
+                            _tappingStatus(c.expectedTaps, c.expectedTaps),
                           ),
                         ),
-                      // Inset so a line of text clears the round edge.
-                      Padding(
-                        padding: EdgeInsets.all(height * 0.16),
-                        child: child,
                       ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: active ? TC.card : TC.canvas,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Ic.pointer,
-                    size: 28,
-                    color: active ? TC.sunInk : TC.faint,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  active
-                      ? tr('Dokun', 'Tap')
-                      : tr(
-                          'Dinledikten sonra açılır',
-                          'Opens after you listen',
-                        ),
-                  textAlign: TextAlign.center,
-                  style: TT.h2.copyWith(color: active ? TC.ink : TC.faint),
-                ),
-                if (c.phase == RhythmImitationPhase.tapping)
-                  Text(
-                    tr(
-                      '${c.tapCount} / ${c.expectedTaps} vuruş',
-                      '${c.tapCount} / ${c.expectedTaps} beats',
+                    Semantics(
+                      liveRegion: true,
+                      child: line(_status(c), key: const Key('rhythm_status')),
                     ),
-                    style: TT.small.copyWith(
+                  ],
+                ),
+                if (c.acceptsTaps && (c.pattern.showsBeats || c.isGuided))
+                  _LiveOffset(controller: c)
+                else ...[
+                  const SizedBox(height: 6),
+                  // Tempo in words; BPM is jargon for a beginner (UX
+                  // benchmark).
+                  line(
+                    tr(
+                      '${c.expectedTaps} vuruş · $tempo',
+                      '${c.expectedTaps} beats · $tempo',
+                    ),
+                    style: small.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
                       fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  if (c.pattern.description.isNotEmpty && !finished)
+                    line(
+                      c.pattern.description,
+                      key: const Key('rhythm_description'),
+                    ),
+                ],
+                if (c.tapsDuringReference > 0 && !finished)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: line(
+                      tr(
+                        'Referans çalarken ${c.tapsDuringReference} dokunuş oldu; bunlar değerlendirilmedi.',
+                        '${c.tapsDuringReference} taps came while the reference played; they were not assessed.',
+                      ),
+                    ),
+                  ),
+                if (c.playbackFailed)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: line(
+                      tr(
+                        'Referans çalınamadı. Yeniden deneyebilirsin.',
+                        'The reference could not play. You can try again.',
+                      ),
+                      key: const Key('rhythm_playback_error'),
+                      style: small.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
               ],
             ),
           ),
-        ),
+          scene,
+        ],
       ),
     );
   }
+}
+
+/// Takes taps anywhere on the stage. Timing comes from the pointer-down
+/// engine timestamp; sound and haptic are feedback only and never delay the
+/// measurement.
+class _TapStage extends StatelessWidget {
+  const _TapStage({
+    required this.controller,
+    required this.onTap,
+    required this.child,
+  });
+  final RhythmImitationController controller;
+
+  /// Called with the index of the tap just taken.
+  final void Function(int index) onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    key: const Key('rhythm_tap_pad'),
+    behavior: HitTestBehavior.opaque,
+    // Engine timestamp of the pointer-down: monotonic, frame-independent.
+    onPointerDown: (event) {
+      final active = controller.acceptsTaps;
+      controller.registerTap(event.timeStamp);
+      if (!active) return;
+      onTap(controller.tapCount - 1);
+      if (ResoniaHapticsScope.enabled(context)) HapticFeedback.lightImpact();
+    },
+    child: child,
+  );
+}
+
+class _TapArea extends StatelessWidget {
+  const _TapArea({required this.active, required this.child});
+  final bool active;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    enabled: active,
+    label: tr('Vuruş alanı', 'Tap area'),
+    hint: tr(
+      'Ekran okuyucu açıkken dokunma zamanlaması değişebilir.',
+      'Tap timing may change while a screen reader is on.',
+    ),
+    child: child,
+  );
 }
 
 class _Result extends StatelessWidget {

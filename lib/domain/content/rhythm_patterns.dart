@@ -119,7 +119,7 @@ const _ladderBeats = <List<double>>[
 ];
 
 /// Master round after the 16-beat level: 10 to 16 beats again, denser
-/// off-beat entries, no dots and a single listen.
+/// off-beat entries, by ear and a single listen.
 const _masterBeats = <List<double>>[
   [0, 0.5, 1.5, 2, 3, 3.5, 4.5, 5, 6, 7],
   [0, 1, 1.5, 2.5, 3, 3.5, 4.5, 5, 5.5, 6.5, 7],
@@ -145,8 +145,8 @@ List<RhythmPattern> _buildLadder() {
                 '${beats.length} beats mixing quarters and eighths.',
               )
             : tr(
-                'Noktasız: ${beats.length} vuruşu yalnız kulağınla tekrar et.',
-                'No dots: echo ${beats.length} beats by ear alone.',
+                '${beats.length} vuruşu yalnız kulağınla tekrar et.',
+                'Echo ${beats.length} beats by ear alone.',
               ),
         beats,
         // After the two drafts (difficulty 1), so the easy→hard order is
@@ -159,8 +159,8 @@ List<RhythmPattern> _buildLadder() {
         'ladder-rhythm-master-${beats.length}',
         tr('Usta · ${beats.length} vuruş', 'Master · ${beats.length} beats'),
         tr(
-          'Tek dinleme, noktasız: senkoplu ${beats.length} vuruş.',
-          'One listen, no dots: ${beats.length} syncopated beats.',
+          'Tek dinleme, yalnız kulağınla: senkoplu ${beats.length} vuruş.',
+          'One listen, by ear only: ${beats.length} syncopated beats.',
         ),
         beats,
         difficulty: 100 + beats.length,

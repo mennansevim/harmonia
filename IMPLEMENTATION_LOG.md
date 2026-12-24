@@ -1,5 +1,375 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-24 — ACILIS-01: açılış sahnesi uygulamada (cihaz ve kulak kontrolü açık)
+
+- Kullanıcı 17. turdaki önerilen seçimleri korudu: Baştan mavi, Uzun + Kısa, koro ve piyano.
+- `lib/trainer/ui/launch_scene.dart`, `shaders/launch_score.frag`, `assets/launch/`
+  (dört doku, yaklaşık 265 KB; `kaynak/pisir.html` ile üretildi). Sahne uygulamanın
+  üstünde durur, ana ekran altında hazırlanır.
+- Kural: günün ilk açılışında uzun sahne ve 9 sn kayıt; aynı gün sonraki soğuk
+  açılışlarda kısa sahne ve `welcome_short.mp3` (3,5 sn). Ses çalmayacaksa (kapalı, pakette
+  yok, başka uygulama çalıyor) kısa sahne sessiz oynar. Arka plandan dönüşte oynamaz.
+- Dokunma sahneyi ve sesi bitirir; sayfa açılması ve uygulamadan çıkma da. Yeni gelen,
+  okunamayan kayıt ve ekran okuyucuda sahne yok; hareketi azaltta duran resim (0,9 sn).
+  Ses ya da görsel 0,7 sn'de hazır değilse uygulama bekletilmez.
+- Tasarımdan fark: uzun sürümün başı aydınlatıldı; açık renkli iOS ilk ekranından
+  sonra kararma gibi duruyordu.
+- Simülatör (iPhone 17, debug): uzun ve kısa sahne baştan sona kaydedildi, tasarımla uyumlu.
+- Açık: (1) uygulama arka planda kapanmışsa iOS önce son ekranın resmini gösteriyor;
+  `ignoreSnapshotOnNextApplicationLaunch` denendi, etkisi olmadı, geri alındı. (2) Debug
+  açılışında sahneden önce kısa gri/siyah kare iki kez görüldü; nedeni bilinmiyor, yayın
+  derlemesinde bakılacak. (3) Gerçek telefonda akıcılık, ses ve Android denenmedi.
+- Kontrol: format ve analyze temiz. Son tam turda 3410 test geçti, 1 test düştü
+  (`works_screens_test`, geçici klasör silinmişti; makine aşırı yüklüydü), tek başına
+  yeniden çalıştırıldı ve geçti.
+- Yazılı izin kapısı kısa ses için de geçerli.
+
+## 2026-12-24 — Açılış logosu, 17. tur (ışık maviye bağlandı; seçim açık, commit yok)
+
+- Kullanıcı introyu çok sarı, mavi ekrana geçişi uyumsuz buldu.
+- `design-exports/acilis-logo-2026-12-24/tur17.html`: duvar, geçiş anında Bugün
+  ekranının zemin mavisine varıyor. İki çeşit: "Baştan mavi", "Güneşten maviye".
+  Logo ve yazı renkleri değişmedi. Telefonda ve kulakla denenmedi; `lib/` değişmedi.
+
+## 2026-12-24 — Açılış logosu, 16. tur (beyaz duvar kaldırıldı; uygulamaya aktarma onayı açık, commit yok)
+
+- Kullanıcı, sonda beyaz zemine dönmeden geçilmesini istedi.
+- `design-exports/acilis-logo-2026-12-24/tur16.html`: güneşli partisyondan uygulamaya,
+  sol üstten yayılan yumuşak kenarlı ışıkla geçiş. Uzun 4,8 sn, Kısa 1,9 sn, En kısa 1,3 sn.
+- Masaüstünde ses kapalı oynatıldı, kare ortancası 16,7 ms. Bir ölçümde 1 sn'lik
+  duraklama görüldü, yinelemede yok; nedeni kesin değil. Telefonda ve kulakla
+  denenmedi; `lib/` değişmedi.
+
+## 2026-12-24 — Açılış logosu, 15. tur (tasarım kilitlendi; kısa sürüm seçimi açık, commit yok)
+
+- Kullanıcı kilitledi: Partisyon, Comfortaa, üstten alta bal → kehribar, Belirgin
+  derinlik. İlk açılışta uzun gösterim; sonrakilerde hızlı geçiş ve yalnız "uzak" sesi.
+- Kayıtta "uzak" iki kez geçiyor (tiz "z" izleri 0,7 ve 3,4 sn). Kısa ses ikincisi:
+  ham kayıttan 2,65 sn'den itibaren 3,5 sn, sönerek biter. İki çeşit:
+  `koro-kayit/kisa-koro-piyano.*`, `kisa-koro.*` (git dışında; yaklaşık -19,6 LUFS, uzunla eşit).
+- `design-exports/acilis-logo-2026-12-24/tur15.html`: Uzun 5,5 sn, Kısa 2,4 sn, En kısa
+  1,5 sn. Kısa sürümlerde ses uygulama açıldıktan sonra sönerek sürer.
+- Kontrol: üçü masaüstünde ses kapalı oynatıldı, kare ortancası 16,7 ms. Kulakla ve
+  telefonda denenmedi; `lib/` ve `assets/` değişmedi. Yazılı izin kapısı kısa ses için de geçerli.
+
+## 2026-12-24 — Açılış logosu, 14. tur (kehribar + bal; birleşim seçimi açık, commit yok)
+
+- Kullanıcı kehribar ile balın birlikte denenmesini istedi.
+- `design-exports/acilis-logo-2026-12-24/tur14.html`: iki bölünmüş, iki geçişli
+  birleşim ve karşılaştırma için iki tek renk. Tavsiye: üstten alta (üst bal, alt kehribar).
+- Telefonda ve kulakla denenmedi; `lib/` değişmedi.
+
+## 2026-12-24 — Açılış logosu, 13. tur (renk yeniden açık, commit yok)
+
+- Kullanıcı bal renginden emin olamadı; daha çok renk ve tavsiye istedi.
+- `design-exports/acilis-logo-2026-12-24/tur13.html`: 3B Comfortaa için 18 tek, 2
+  iki renkli seçenek. Tavsiye: Denim, sonra Petrol, Kiremit, Kehribar.
+- Telefonda ve kulakla denenmedi; `lib/` değişmedi.
+
+## 2026-12-24 — Açılış logosu, 12. tur (Partisyon + bal rengi Comfortaa; derinlik onayı açık, commit yok)
+
+- Kullanıcı bal rengini seçti ve yazının biraz 3B olmasını istedi.
+- `design-exports/acilis-logo-2026-12-24/tur12.html`: üç derinlik (Hafif, Belirgin,
+  Dolgun), üç bal tonu; yazı ekran genişliğinin %60'ı.
+- Telefonda ve kulakla denenmedi; `lib/` değişmedi. Sonraki adım Flutter.
+
+## 2026-12-24 — Açılış logosu, 11. tur (Partisyon + Comfortaa seçildi; renk ve boy açık, commit yok)
+
+- Kullanıcı 10. turdan "Partisyon"u ve Comfortaa'yı seçti; yazının daha açık,
+  daha küçük olmasını ve renk çeşidi istedi.
+- `design-exports/acilis-logo-2026-12-24/tur11.html`: 12 açık renk, üç boy (ekran
+  genişliğinin %50/%58/%66'sı; önceki %80). Harf gölgesi yumuşatıldı, güneş
+  ışığında rengin kayması azaltıldı.
+- Partisyondaki notalar temsili. Telefonda ve kulakla denenmedi; `lib/` değişmedi.
+
+## 2026-12-24 — Açılış logosu, 10. tur (yalnız tasarım; seçim açık, commit yok)
+
+- Kullanıcı 9. turdan "Yaprak" ve "Bulut"u seçti; yaprak yerine SATB notalarının
+  gölgesini, dört sesin hissedilmesini istedi.
+- `design-exports/acilis-logo-2026-12-24/tur10.html`: Nota dalı, Mobil, Partisyon,
+  Bulut, Işık notalar, Yaprak dökümü. Soprano küçük/net/üstte, bas büyük/yumuşak/
+  altta; partisyonda S ve T sapı yukarı, A ve B sapı aşağı. Partisyondaki notalar
+  temsili bir I–IV–I dizisidir, kaydın notaya dökümü değildir.
+- Sesler 0,80 / 1,28 / 1,76 / 2,77'de girer (bas→soprano; eşleme bizim, kayıtta
+  sesler ayrı girmiyor). Telefonda ve kulakla denenmedi; `lib/` değişmedi.
+
+## 2026-12-24 — Açılış logosu, 9. tur (yalnız tasarım; seçim açık, commit yok)
+
+- Kullanıcı 8. turun yazılarını sevmedi; ilk "Gün ışığı" ve "Huzme"yi beğendi,
+  dört rengin şart olmadığını söyledi, karma 10 deneme ve font araştırması istedi.
+- `design-exports/acilis-logo-2026-12-24/tur9.html`: Pencere, Kapı, Huzme, Kemer,
+  Jaluzi, Yaprak, Kolaj, Çapraz, Bulut, Vitray. Yazı artık sahnenin içinde bir
+  nesne: ışık alır, gölge düşürür (kabartma, nota sarısı, kreşendo, oyma, bant
+  etiketi, fırça, dolgun, nota başı, ince, mine; kullanıcı isteğiyle Comfortaa
+  sarı ve lacivert). Işık ve yazı ayrı seçilir.
+- Masaüstü tarayıcıda (404 px) ortanca kare 16,7 ms. Telefonda ve kulakla
+  denenmedi; `lib/` değişmedi. Font lisansı seçimden sonra denetlenecek.
+
+## 2026-12-24 — Açılış logosu, 8. tur (yalnız tasarım; seçim açık, commit yok)
+
+- Kullanıcı bölünen ışıkları beğendi; biraz daha loş ışık, daha çok yazı çeşidi
+  ve altı sanatsal örnek istedi.
+- `design-exports/acilis-logo-2026-12-24/tur8.html`: Sütun, Çeyrek, Huzme, Eğik,
+  Dalga, Girdap; her birinin kendi paleti ve eşleşen yazısı var, 12 yazı ayrıca
+  seçilir. Aday havuzu `yazi-adaylari-2.html` (36 yazı).
+- Masaüstü tarayıcıda ortanca kare 16,7 ms. Telefonda ve kulakla denenmedi;
+  `lib/` değişmedi. Font lisansı seçimden sonra denetlenecek.
+
+## 2026-12-24 — Açılış logosu, 7. tur (yalnız tasarım; seçim açık, commit yok)
+
+- Kullanıcı 6. turdan "Dört ışık"ı seçti; ekranın dört eşit parçaya bölünüp
+  birleşmesini ve "Vocalart" yazısının logo gibi durmasını istedi.
+- `design-exports/acilis-logo-2026-12-24/tur7.html`: ışık "Sütun", "Çeyrek",
+  "Huzme", "Eğik"; yazı Gloock, Bodoni Moda, Fraunces, Yeseva One, Shrikhand ve
+  bantlı Gloock. Işık ve yazı ayrı ayrı seçilir. Adaylar: `yazi-adaylari.html`.
+- Masaüstü tarayıcıda ortanca kare 16,7 ms. Telefonda ve kulakla denenmedi;
+  `lib/` değişmedi. Yazılar çalışmada Google Fonts'tan yüklenir; seçilen font
+  lisansı denetlenip pakete eklenecek.
+
+## 2026-12-24 — Açılış logosu, 6. tur (yalnız tasarım; seçim açık, commit yok)
+
+- Kullanıcı 5. turdan "Gün ışığı" ve "Stüdyo ışığı"nı seçti; dört sesin gölgede
+  ya da yansımada temsil edilmesini istedi.
+- `design-exports/acilis-logo-2026-12-24/tur6.html`: "Dört cam", "Dört gölge"
+  (gün ışığı); "Dört ışık", "Dört yansıma" (stüdyo). Girişler 0,80 / 1,28 / 1,76 /
+  2,77; birleşme 3,54 Mi majör; uygulama 5,0–5,5 sn. Son kare özgün logodur.
+- `lib/` değişmedi. Telefonda ve kulakla denenmedi.
+
+## 2026-12-24 — Açılış logosu, 5. tur (yalnız tasarım; seçim açık, commit yok)
+
+- Kullanıcı 4. turu fazla basit buldu; farklı, profesyonel tasarım ve araştırma
+  istedi. Bulgu: Apple TV (gerçek cam) ve HBO (pirinç) açılışlarında logo değil
+  ışık ve kamera hareket ediyor.
+- `design-exports/acilis-logo-2026-12-24/tur5.html`: "Stüdyo ışığı", "Gün
+  ışığı", "Bant", "Odak". Özgün görüntü, çıkarılan yükseklik haritasıyla
+  (`kaynak/derinlik.js`) ışıklandırılır; son kare `logo_master.webp`'dir. Yalnız
+  "Bant" hareket sırasında ayrılmış nota ve bant katmanlarını kullanır.
+- Logo 3,54 Mi majörde tamam, uygulama 4,85–5,35 sn. Masaüstü tarayıcıda 538 px
+  genişlikte ortanca kare 16,7 ms. Telefonda ve kulakla denenmedi; `lib/`
+  değişmedi.
+
+## 2026-12-24 — Açılış logosu, 4. tur (yalnız tasarım; seçim açık, commit yok)
+
+- Kullanıcı 3. turun hiçbirini beğenmedi: çoğunda logo özgün değildi ve fazla
+  süslüydü. Uygulama örnekleri incelendi (düz zemin, ortada logo, kısa süre).
+- `design-exports/acilis-logo-2026-12-24/tur4.html`: "Yalnız logo", "Logo ve
+  isim", "Simgeden açılış". Logo, `logo_master.webp` dosyasının birebir
+  kopyasıdır. Uygulama 2,25. saniyede tam görünür, ses altta sürer.
+- `lib/` değişmedi. Telefonda ve kulakla denenmedi.
+
+## 2026-12-24 — Açılış logosu, 3. tur (yalnız tasarım; seçim açık, commit yok)
+
+- Kullanıcı yönü: koronun dört sesi taklit edilsin, animasyon az ve sakin olsun,
+  sanatsal bir eda taşısın; birbirinden farklı on çalışma.
+  `design-exports/acilis-logo-2026-12-24/tur3.html`: Ebru, Kâğıt oyma, Titreşen
+  kum, Mürekkep, Dört tel, Bakış açısı, Dört şarkıcı, Gün doğumu, Denge, Dört
+  baskı.
+- Girişler bas 0,80, tenor 1,28, alto 1,76, soprano 2,77; logo 3,54 Mi majörde,
+  uygulama 5,00–5,85 sn arasında görünür. Kayıtta sesler ayrı ayrı girmez; sıra,
+  kayıttaki dört belirgin ana oturtulan bir yorumdur.
+- Hepsi 2B tuval yolu ve zamana bağlıdır (Flutter CustomPainter'a taşınabilir).
+  Masaüstü tarayıcıda ses kapalı oynatıldı: ortanca kare 16,7 ms. "Mürekkep"
+  takılıyordu, biten darbeler saklanınca düzeldi (%95: 17,4 ms). Telefonda ve
+  kulakla denenmedi. `lib/` değişmedi.
+
+## 2026-12-24 — Açılış logosu, 2. tur (yalnız tasarım; onay açık, commit yok)
+
+- Kullanıcı 1. turu yetersiz buldu ("daha iyisini yapabilirsin").
+  `design-exports/acilis-logo-2026-12-24/tur2.html`: tek çalışma, "Sesler
+  birleşir, nota doğar". Jöle damla her girişte bölünür (1–6), 3,54 Mi majörde
+  notaya akar ve ekran aydınlanır; 4,02 bant; 4,98 nota "Hemen çalış" düğmesine
+  atlar, "Bugün" oradan açılır.
+- Damlaların titreşimi ve zemindeki halkalar kaydın ölçülen ses düzeyinden gelir.
+  Biçim, notanın uzaklık haritasıyla parça gölgelendiricide çizilir
+  (`kaynak/uzaklik.js`).
+- Masaüstü tarayıcıda ses kapalı sonuna kadar oynadı: ortanca kare 16,7 ms, en
+  uzun 17,7 ms, ses–görüntü farkı en çok 0,03 sn. Telefonda ve kulakla
+  denenmedi. `lib/` değişmedi.
+
+## 2026-12-24 — Açılış logosu, 1. tur (yalnız tasarım; seçim açık, commit yok)
+
+- Kullanıcı isteği: ses uygulama açılırken çalsın, logo gösterme animasyonu
+  birlikte çalışılsın. `design-exports/acilis-logo-2026-12-24/index.html`: "Bant
+  tutuyor", "Dört ses, bir nota", "Harfler söylüyor".
+- Hareketler kaydın akorlarına oturur (0,80 Fa; 2,77 Sol; 3,54 Mi majör);
+  uygulama 4,75–5,30 sn arasında görünür, ses altta sürer. Çizim yalnız zamana
+  bağlıdır. Uygulama simgesi nota ve bant katmanlarına ayrıldı (`kaynak/katman.js`).
+- `lib/` değişmedi. Üç çalışma tarayıcıda ses kapalı sonuna kadar oynadı; kareler
+  görüntüyle denetlendi. Telefonda ve kulakla denenmedi.
+
+## 2026-12-23 — KARSILAMA-01: karşılama sesi uygulamada (hak izni açık)
+
+- Kullanıcı kararı: ses eklensin, TestFlight sürümünde bulunsun; izinleri kendisi
+  alacak. Ses: önce "Koro ve Dönüş", 2026-12-24'te kullanıcının isteğiyle **"Koro ve
+  piyano"**, 9 sn (`assets/audio/welcome/welcome.mp3`, git dışında).
+- `lib/infrastructure/audio/welcome_sound.dart`, `trainer_app.dart`: günün ilk
+  soğuk açılışında, kayıt bittikten sonra ana ekranla birlikte başlar; hiçbir şeyi
+  bekletmez. Tanıtımda, okunamayan kayıtta ve başka ses çalarken susar. Yeni sayfa,
+  ders sesi ya da uygulamadan çıkış sesi kısarak durdurur. Uygulamanın ses oturumu
+  değiştirilmez, böylece çalışma sesleri etkilenmez.
+- Ayarlar > Uygulama > Karşılama sesi. Ses pakette yoksa anahtar görünmez. Yeni
+  kayıt alanları: `prefs.welcomeSound`, `welcomeDay`.
+- Kilit: `tool/welcome_gate` sesi yalnız debug derlemesine ve iOS beta kanalına
+  (`RESONIA_CHANNEL=beta`) koyar; öbür yayın derlemelerinde dosya boştur.
+  **Beta paketi App Store incelemesine gönderilmez.** Kural ve izin adımı:
+  `assets/audio/welcome/README.md`.
+- Kontrol: format ve analyze temiz. Tüm testler üç parçada: 1146 ve 1126 geçti;
+  üçüncüde 1145 geçti, `works_screens_test` "fits a small phone with large text"
+  yük altında bir kez düştü, tek başına iki kez geçti. Yeni testler:
+  `welcome_sound_test`, `welcome_gate_test`.
+- İmzasız iki iOS yayın derlemesi: `RESONIA_CHANNEL=beta` paketinde ses 290106
+  bayt, kanalsız pakette 0 bayt. IPA üretilmedi, TestFlight'a yükleme yapılmadı.
+- iPhone 17 simülatörü: ses 9 sn çaldı ve temizlendi; aynı gün ikinci açılışta
+  çalmadı; derse girince durdu; ardından ders sesi çaldı; ayar göründü.
+- 2026-12-24: piyanolu ses konduktan sonra simülatör derlemesinde dosya özeti
+  kaynakla aynı; ses baştan sona çaldı. Yayın derlemesi yinelenmedi (kilit aynı).
+- Denenmedi: gerçek telefon, sessiz anahtarı, Bluetooth, başka uygulamada müzik
+  çalarken açılış, Android, kulakla dinleme.
+
+## 2026-12-23 — Karşılama sesi, 6. tur (uzun çeşit seçildi; hak izni açık, commit yok)
+
+- Kullanıcı kendi koro kaydından 7,8 saniyelik "uzak" kesitini verdi ve süslenmesini
+  istedi. `design-exports/karsilama-2026-12-23/tur6.html`, `tur6.js`. Kayıt
+  `koro-kayit/` altında ve `.gitignore` ile git dışında; dış hizmete yüklenmedi.
+- Ölçüm: Fa majör yedili (0,80 sn), Sol (2,77), Mi majör (3,54); akort +9 sent.
+- Üç kısa (6,4 sn), iki uzun (9 sn) düzen ve dokunulmamış hali. Eklenenler: kullanıcının
+  piyano kayıtları, ElevenLabs arşivindeki çan sesiyle "Dönüş" (Mi majörde), salon
+  yankısı (yapay efekt).
+- Açık kapı: önceki mesajdaki "Güzelleme" (Hasan Uçarsu) ise besteci, söz yazarı
+  tarafı, koro/şef ve kaydı yapan için yazılı izin gerekir. İzin netleşmeden
+  uygulamaya girmez. `lib/` ve `assets/` değişmedi.
+- Seçim: kullanıcı uzun, kaydın tamamını istedi ("Koro ve Dönüş", 9 sn). Dosya:
+  `koro-kayit/karsilama-uzun.wav` ve `.mp3` (git dışında).
+- Kontrol: çan notaları, düzeyler ve kırpılma ölçüldü; altı düğme ses kapalı sonuna
+  kadar çaldı (son düzey ayarından önce). Kulakla dinlenmedi.
+
+## 2026-12-23 — Karşılama sesi, 5. tur (yalnız tasarım; seçim açık, commit yok)
+
+- Kullanıcı serbest kullanılabilen, dört ya da altı sesin tınladığı kısa bir an
+  istedi. Kaynak: United States Army Chorus, "Silent Night", 2010
+  (commons.wikimedia.org/wiki/File:Silent_Night_(choral).ogg). Commons etiketi:
+  PD-USGov-Military-Army (kayıt), PD-old-100 (eser). Kamu malı dayanağı ABD federal
+  eser kuralı; ABD dışı için ayrıca hukuki doğrulama yapılmadı.
+- `design-exports/karsilama-2026-12-23/tur5.html`, `tur5.js`: üç an (141,35; 17,75;
+  57,85. saniyeler) ve "Dönüş" ile dört düzen. Koro Re majör; koroya dokunulmadı,
+  "Dönüş" 2,42 yarım ses yukarı taşındı.
+- Dosya indirilmedi, `lib/` ve `assets/` değişmedi. Commons art arda isteği
+  sınırladı; aynı topluluğun öbür kayıtları taranamadı.
+- Kontrol: akor ve bitişler ölçüldü, yedi düğme ses kapalı sonuna kadar çaldı.
+  Kulakla dinlenmedi. Kullanıcının kendi koro kaydı seçeneği de açık.
+
+## 2026-12-23 — Karşılama sesi, 4. tur (yalnız tasarım; seçim açık, commit yok)
+
+- Kullanıcı en çok "Dönüş"ü (Mi Sol La Do) beğendi, hazır koro sesi istedi.
+  `design-exports/karsilama-2026-12-23/tur4.html`, `tur4.js`: aynı ezgi beş koro
+  düzeniyle. `lib/` ve `assets/` değişmedi, dosya indirilmedi, kredi harcanmadı.
+- Mixkit 655 "Bless choir", 656 "Choir bell bless", 663 "Cinematic angelical
+  choir": üçü de Do'da, perde kaydırılmadı. Mixkit Sound Effects Free License:
+  ticari projede ücretsiz, atıf istemiyor; tek başına dağıtılamaz. Seslerin
+  gerçek koro kaydı olduğu sitede yazmıyor.
+- Gerçek şarkıcı seçeneği: github.com/thepok/epic-choir (VocalSet'in 20
+  şarkıcısı, CC BY 4.0, atıf zorunlu). Sayfada yalnız örneği çalar. Dönüş'ü
+  söyletmek için örnek dosyaları indirmek gerekir; kullanıcı izni bekliyor.
+- Freesound robots.txt otomatik erişimi yasakladığı için kullanılmadı.
+- Kontrol: akor ve nota uyumu spektrumdan, altı düğme ses kapalı sonuna kadar.
+  Örnek yalnız hazırlanma ve başlangıç açısından denendi. Kulakla dinlenmedi.
+
+## 2026-12-23 — Karşılama sesi, 3. tur (yalnız tasarım; seçim açık, commit yok)
+
+- Kullanıcı ikinci turdan "Piyano ve koro"yu çeşitlendirmemi, "Dört nota"nın
+  ezgisini değiştirmemi istedi. `design-exports/karsilama-2026-12-23/tur3.html`,
+  `tur3.js`; `kaynak/piyano.js` dört yeni piyano ezgisi yazar. `lib/` değişmedi.
+- Piyano ve koro: Soru ve cevap, Büyük giriş, Önce koro, Sakin (ilk hali de var).
+  Piyano kullanıcının kaydı; Sakin'de koro iki, Büyük giriş'te bir yarım ses indi.
+- Dört nota: Dönüş (Mi Sol La Do), Kayan (La Mi Re Do), Merdiven (Sol La Re Do),
+  Kapanış (Mi Re Sol Do). Kaydın kendi iki vuruşu ayrılıp en çok yedi yarım ses
+  kaydırıldı; yeni ton üretilmedi.
+- ElevenLabs kayıtları tarayıcıda kaynağından okunur, projeye yazılmadı. Yeni
+  kredi harcanmadı.
+- Kontrol: nota sıraları spektrumdan doğrulandı, on düğme ses kapalı sonuna kadar
+  çaldı, kırpılma yok. Kulakla dinlenmedi.
+
+## 2026-12-23 — Karşılama sesi, 2. tur (yalnız tasarım; seçim açık, commit yok)
+
+- Kapsam: `design-exports/karsilama-2026-12-23/` (`index.html`, `sesler/`,
+  `kaynak/piyano.js`). `lib/`, `assets/` ve `pubspec.yaml` değişmedi.
+- ElevenLabs'ta 18 kredi kalmıştı; `eleven_text_to_sound_v3` ile üç ses üretildi
+  (6 + 5 + 5 kredi): Üç ses, Marimba, Islık. Yenilenme: 12 Ocak 2027. Müzik modeli
+  tahmini: 3 sn 37,5, 6 sn 75 kredi.
+- Kullanıcının kendi piyano kayıtlarından yeni ezgi: `cagri.wav` (Do),
+  `cagri-re.wav` (Re, koronun altına). Sentez ve perde kaydırma yok.
+- ElevenLabs hazır arşivinden iki koro ve bir cıngıl sayfada kaynağından çalar;
+  projeye indirilmedi. Adresler `index.html` içinde. Site koşullarına göre ücretli
+  planda ticari uygulama içinde kullanılabilir, tek başına dosya olarak
+  dağıtılamaz, lisans münhasır değildir. Hesap: starter.
+- Kontrol: sekiz düğme de tarayıcıda hatasız sonuna kadar çaldı (ses kapalı);
+  başlangıç/bitiş ve yükseklik ölçüldü. Kulakla dinlenmedi: ezginin güzelliği,
+  sözlerin anlaşılırlığı ve yapaylık hissi kullanıcı kararı.
+- Rakipler: beş mağaza tanıtımının ilk ~5 saniyesi ve Rotori karşılaması ölçüldü.
+  Bunlar uygulama açılış sesi değildir. Duolingo, Yousician, Simply Piano/Sing için
+  tanıtım sesi bulunamadı; Duolingo bilgisi ses tasarımcısının kendi sayfasından
+  (ambroseyu.com/work/duolingo-sonic-identity).
+
+## 2026-12-23 — RITIM-JOLE-01: jöle, dokunarak ritim ekranında
+
+Kullanıcı jöle için "dolgun" piyano sesini seçti; yalnız `RhythmImitationScreen`.
+
+- Yeni `jelly_scene.dart`: vuruş başına bir jöle, genişlik = bekleme. Yalnız
+  gösterir. Kulakla seviyelerde sonuç gelene kadar tek jöle. Az hareket: top
+  uçmaz. Her şey durunca çizim de durur.
+- Mavi sahnenin tamamı dokunma alanı (eski yuvarlak düğme kalktı). Zaman yine
+  pointer-down motor damgası; skor, tolerans, geçme ölçütü değişmedi.
+- `assets/audio/jelly/`: 4 nota + 2 sonuç sesi, kullanıcının kendi piyano
+  kaydından. Dosya okunamazsa eski tık. Referans ve dokunuş aynı notayı çalar.
+- Aksak ve değişen ölçü ezgisiz, tek nota; tiz ölçü başı yalnız program
+  çalışmasında (kontrolde yok). Metinde "tiz tık" → "tiz ses".
+- Sonuç sesi yalnız ölçülmüş, puanlanan turda. Top, oynatıcı klibi alınca
+  başlar (`referenceStarted`).
+- Kontrol: format ve analyze temiz; tüm testler parça parça koştu.
+  `range_ladder_test` "play-and-listen run…" yük altında bir kez zaman aşımı
+  verdi, tek başına 22/22 geçti. 11 yeni test. iPhone 17 simülatöründe tam tur.
+- Son düzeltme (tam koşudan sonra): son notanın kuyruğu tempoya bağlandı
+  (400–600 ms); 5/8 ve 7/8'de vuruş 545 ms, sabit 600 ms erken ilk dokunuşu
+  yutardı. "Noktasız" → "yalnız kulağınla". Sonra format, analyze ve ilgili 278
+  test yeniden koştu; tam paket yeniden koşmadı.
+- Sınır: ses kulakla dinlenmedi; ses–görüntü gecikmesi ve dokunuş sesi gerçek
+  cihazda ölçülmedi; ezginin ritim öğrenmeye etkisi eğitimci onayı bekliyor.
+
+## 2026-12-23 — Jöle: sentez yerine gerçek piyano kaydı
+
+- Kullanıcı kararı: zemin jöle; ses yapay (AI) hissi vermemeli.
+- `design-exports/jole-2026-12-23/`: Dolgun (öneri), Kısa, Yumuşak. Vuruş,
+  sayım, başardın ve olmadı sesleri `assets/audio/piano/notes` kayıtlarından
+  (hak: `cleared_partial`, sahibi onaylı); perde kaydırma, yankı, sentez yok.
+- Kullanıcı "İndir ve ekle" dedi: `kaynak/vsco2-ce/` altında 8 `VlnEns_Pizz`
+  kaydı ve CC0 metni; depo özetleriyle birebir. Dosya adları gerçek perdenin
+  bir oktav altında. Pizzicato = keman + bir oktav pes kısık piyano; la ve do
+  komşu notadan iki yarım ses kaydırıldı.
+- `clap.wav` lisansı teyit bekliyor, prototipe alınmadı. Alkış ekranında
+  sıra öğrencideyken ses çalmaz. `lib/` değişmedi, Flutter kontrolleri
+  çalıştırılmadı; kulak ve cihaz onayı yok.
+
+## 2026-12-23 — Sekme animasyonu, 2. tur
+
+- Kullanıcı kararı: sekme fikri ve şimdiki mavi palet kalır; ilk animasyon
+  beğenilmedi, ses efektli özgün animasyon istendi.
+- `design-exports/sekme-2026-12-23/`: jöle (öneri), su, gergin tel. Sesler
+  kodla üretilir, dış ses yok. Fizik 60/30/7 karede karşılaştırıldı.
+- Alkış ekranında sıra öğrencideyken efekt çalmaz; mikrofona karışma etkisi
+  cihazda ölçülmedi. `lib/` değişmedi, Flutter kontrolleri çalıştırılmadı.
+
+## 2026-12-23 — Alkış/ritim, mavi ve karşılama müziği tasarım çalışmaları
+
+- Kullanıcı isteğiyle 33 uygulamanın mağaza görselleri ve açıklamaları
+  incelendi; uygulamalar elde denenmedi.
+- `design-exports/ritim-alkis-ses-2026-12-23/`: üç yön, üç ekran, dört palet
+  (biri şimdiki). Öneri: Sekiş + Kobalt + Yankı. **Seçim kullanıcıda.**
+- Karşılama sesleri kullanıcının piyano kayıtlarından, koro sentez. Tek
+  ElevenLabs denemesinin dağıtım hakkı doğrulanmadı. Sesli karşılama
+  onaylanırsa 20 Kasım'daki sessiz karşılama kararının yerine geçer.
+- Prototip tarayıcıda denendi. `lib/` değişmedi; format, analyze ve test
+  çalıştırılmadı. Mikrofonla alkış ve fiziksel cihaz denenmedi.
+
 ## 2026-12-23 · 1.0.63 (63) TestFlight'a yüklendi
 
 - Kullanıcı "ipa testflight" ve "girdim, TestFlight'a yükle" dedi. Kaynak

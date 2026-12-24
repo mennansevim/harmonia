@@ -90,4 +90,18 @@ class PlatformAudioSession implements AudioSessionPort {
     final session = await AudioSession.instance;
     await session.configure(const AudioSessionConfiguration.music());
   }
+
+  /// Whether another app is playing now. Reads only; opens nothing.
+  Future<bool> otherAudioPlaying() async {
+    if (Platform.isIOS) return AVAudioSession().isOtherAudioPlaying;
+    if (Platform.isAndroid) return AndroidAudioManager().isMusicActive();
+    return false;
+  }
+
+  /// Android attributes for a sound that follows the ringer mode; the media
+  /// stream would play on a silenced phone.
+  static const followsRingerMode = AndroidAudioAttributes(
+    contentType: AndroidAudioContentType.sonification,
+    usage: AndroidAudioUsage.assistanceSonification,
+  );
 }

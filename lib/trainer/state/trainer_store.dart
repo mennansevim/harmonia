@@ -240,6 +240,13 @@ class TrainerStore extends ChangeNotifier {
   /// Short interface sounds (taps, choices, steps). Never reference pitches.
   bool uiSounds = true;
 
+  /// The choir greeting at launch (KARSILAMA-01).
+  bool welcomeSound = true;
+
+  /// Day key of the last full greeting; later launches that day get the
+  /// short one.
+  String? welcomeDay;
+
   /// "Sonraki" in a listening round starts the new item's sound by itself.
   /// Off until the learner ticks it; saves without the key keep it off.
   bool listenAutoPlay = false;
@@ -863,6 +870,8 @@ class TrainerStore extends ChangeNotifier {
     hintsPromptShown = false;
     notifications = false;
     uiSounds = true;
+    welcomeSound = true;
+    welcomeDay = null;
     listenAutoPlay = false;
     showMascot = true;
     mascotId = 'lovebird';
@@ -1451,6 +1460,7 @@ class TrainerStore extends ChangeNotifier {
       'hintsPromptShown': hintsPromptShown,
       'notifications': notifications,
       'uiSounds': uiSounds,
+      'welcomeSound': welcomeSound,
       'listenAutoPlay': listenAutoPlay,
       'showMascot': showMascot,
       'mascotId': mascotId,
@@ -1502,6 +1512,7 @@ class TrainerStore extends ChangeNotifier {
     },
     'stepReviews': stepReviews.toJson(),
     'breathDay': breathDay,
+    'welcomeDay': welcomeDay,
     'sessionDay': sessionDay,
     'lastRangeDay': lastRangeDay,
     'sessionPick': sessionPick,
@@ -1553,6 +1564,7 @@ class TrainerStore extends ChangeNotifier {
     hintsPromptShown = get<bool>(prefs, 'hintsPromptShown') ?? false;
     notifications = get<bool>(prefs, 'notifications') ?? false;
     uiSounds = get<bool>(prefs, 'uiSounds') ?? true;
+    welcomeSound = get<bool>(prefs, 'welcomeSound') ?? true;
     listenAutoPlay = get<bool>(prefs, 'listenAutoPlay') ?? false;
     showMascot = get<bool>(prefs, 'showMascot') ?? true;
     mascotId = get<String>(prefs, 'mascotId') ?? 'lovebird';
@@ -1686,6 +1698,7 @@ class TrainerStore extends ChangeNotifier {
     });
     stepReviews = StepReviews.fromJson(doc['stepReviews']);
     breathDay = get<String>(doc, 'breathDay');
+    welcomeDay = get<String>(doc, 'welcomeDay');
     sessionDay = get<String>(doc, 'sessionDay');
     lastRangeDay = get<String>(doc, 'lastRangeDay');
     sessionPick = get<int>(doc, 'sessionPick');

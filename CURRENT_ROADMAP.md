@@ -1,5 +1,125 @@
 # Resonia — Current Roadmap
 
+**2026-12-24 — ACILIS-01 (kod tamam; gerçek telefon, kulak ve Android kontrolü açık):**
+Açılış sahnesi uygulamada: günün ilk açılışında uzun (4,8 sn), sonrakilerde kısa (1,9 sn)
+ve yalnız "uzak" sesi. Açık noktalar `IMPLEMENTATION_LOG.md` ACILIS-01 kaydında.
+
+**2026-12-24 — Açılış logosu, 17. tur (Baştan mavi seçildi):** Duvar
+uygulamanın mavisine bağlandı: `design-exports/acilis-logo-2026-12-24/tur17.html`.
+
+**2026-12-24 — Açılış logosu, 16. tur (uygulamaya aktarma onayı açık):** Beyaz duvar
+yok, güneşli sahneden doğrudan uygulamaya: `design-exports/acilis-logo-2026-12-24/tur16.html`.
+
+**2026-12-24 — Açılış logosu, 15. tur (tasarım kilitlendi; kısa sürüm seçimi açık):**
+İlk açılışta uzun, sonrakilerde kısa sürüm ve yalnız "uzak" sesi:
+`design-exports/acilis-logo-2026-12-24/tur15.html`. Sonraki adım Flutter.
+
+**2026-12-24 — Açılış logosu, 14. tur (yalnız tasarım; üstten alta seçildi):**
+Kehribar + bal 3B yazı: `design-exports/acilis-logo-2026-12-24/tur14.html`.
+
+**2026-12-24 — Açılış logosu, 13. tur (yalnız tasarım; renk açık):** 3B yazı için
+20 renk ve tavsiyeler: `design-exports/acilis-logo-2026-12-24/tur13.html`.
+
+**2026-12-24 — Açılış logosu, 12. tur (yalnız tasarım; renk yeniden açıldı):**
+Bal rengi 3B Comfortaa: `design-exports/acilis-logo-2026-12-24/tur12.html`.
+
+**2026-12-24 — Açılış logosu, 11. tur (yalnız tasarım; bal rengi seçildi):**
+"Partisyon" + Comfortaa seçildi; 12 açık renk ve üç küçük boy:
+`design-exports/acilis-logo-2026-12-24/tur11.html`. Sonraki adım Flutter'a aktarma.
+
+**2026-12-24 — Açılış logosu, 10. tur (yalnız tasarım; "Partisyon" seçildi):** Yaprak ve
+bulut ışığında SATB nota gölgeleri, altı deneme:
+`design-exports/acilis-logo-2026-12-24/tur10.html`.
+
+**2026-12-24 — Açılış logosu, 9. tur (yalnız tasarım; "Yaprak" ve "Bulut" seçildi):** Gün ışığı
+ve huzme karması 10 açılış, duvarın parçası olan 12 yazı (Comfortaa dahil):
+`design-exports/acilis-logo-2026-12-24/tur9.html`.
+
+**2026-12-24 — Açılış logosu, 8. tur (yalnız tasarım; yazılar beğenilmedi):** Daha loş
+altı sanatsal örnek ve 12 yazı:
+`design-exports/acilis-logo-2026-12-24/tur8.html`.
+
+**2026-12-24 — Açılış logosu, 7. tur (yalnız tasarım; ışıklar beğenildi, daha loş istendi):** Ekranı
+dört eşit ışığa bölüp birleştiren dört çalışma ve altı yazı seçeneği:
+`design-exports/acilis-logo-2026-12-24/tur7.html`.
+
+**2026-12-24 — Açılış logosu, 6. tur (yalnız tasarım; "Dört ışık" seçildi):** Beğenilen
+gün ışığı ve stüdyo ışığına dört koro sesi eklendi:
+`design-exports/acilis-logo-2026-12-24/tur6.html`.
+
+**2026-12-24 — Açılış logosu, 5. tur (yalnız tasarım; gün ışığı ve stüdyo ışığı seçildi):** Özgün
+logoyu gerçek ışık, gölge ve kamerayla açan dört sinematik çalışma
+`design-exports/acilis-logo-2026-12-24/tur5.html` sayfasında.
+
+**2026-12-24 — Açılış logosu, 4. tur (yalnız tasarım; beğenilmedi):** Özgün
+logoyla üç sade, yaklaşık 2 saniyelik açılış
+`design-exports/acilis-logo-2026-12-24/tur4.html` sayfasında.
+
+**2026-12-24 — Açılış logosu, 3. tur (yalnız tasarım; beğenilmedi):** Dört koro
+sesini anlatan on sakin, sanatsal çalışma
+`design-exports/acilis-logo-2026-12-24/tur3.html` sayfasında. Seçilen uygulamaya
+yazılacak; telefonda kare hızı o zaman ölçülecek.
+
+**2026-12-24 — Açılış logosu, 2. tur (yalnız tasarım; 3. tur istendi):** 1. tur
+yetersiz bulundu. Yeni çalışma `design-exports/acilis-logo-2026-12-24/tur2.html`:
+jöle damlalar kaydın akorlarıyla çoğalır, notaya birleşir. Onaydan sonra
+uygulamaya yazılacak; telefonda kare hızı o zaman ölçülecek.
+
+**2026-12-24 — Açılış logosu, 1. tur (yalnız tasarım; beğenilmedi):** Karşılama
+sesine eş üç logo açılışı `design-exports/acilis-logo-2026-12-24/index.html`
+sayfasında. Seçilince uygulamaya yazılacak.
+
+**2026-12-23 — KARSILAMA-01 (kod hazır; hak izni ve cihaz kontrolü açık):** Koro
+karşılaması günün ilk açılışında çalar, Ayarlar'dan kapanır. TestFlight (iOS beta)
+paketinde var; öbür yayın derlemelerinde yazılı izin gelene kadar boş. Beta paketi
+App Store incelemesine gönderilmez.
+
+**2026-12-23 — Karşılama sesi, 6. tur (uzun "Koro ve Dönüş" seçildi; hak izni açık):**
+Kullanıcının koro kaydı "Dönüş" ile süslendi, 9 sn:
+`design-exports/karsilama-2026-12-23/tur6.html`. Yayından önce eser ve icra için
+yazılı izin gerekir. `lib/` değişmedi.
+
+**2026-12-23 — Karşılama sesi, 5. tur (yalnız tasarım; seçim açık):** Kamu malı
+bir koro kaydından üç akor anı ve "Dönüş" ile dört düzen
+`design-exports/karsilama-2026-12-23/tur5.html` sayfasında. Kullanıcının kendi
+koro kaydı da seçenek. `lib/` değişmedi.
+
+**2026-12-23 — Karşılama sesi, 4. tur (yalnız tasarım; seçim açık):** En
+beğenilen ezgi "Dönüş". Hazır korolarla beş düzen
+`design-exports/karsilama-2026-12-23/tur4.html` sayfasında. `lib/` değişmedi.
+
+**2026-12-23 — Karşılama sesi, 3. tur (yalnız tasarım; seçim açık):** Kullanıcı
+"Piyano ve koro" ile "Dört nota"yı seçip çeşit istedi; dörder yeni çeşit
+`design-exports/karsilama-2026-12-23/tur3.html` sayfasında. `lib/` değişmedi.
+
+**2026-12-23 — Karşılama sesi, 2. tur (yalnız tasarım; seçim açık):** Kullanıcı
+ilk turdaki karşılama seslerini beğenmedi, akılda kalan alternatif ve etkileyici
+bir koro istedi. Sekiz aday `design-exports/karsilama-2026-12-23/` sayfasında.
+ElevenLabs üretim kotası 12 Ocak 2027'ye kadar dolu. `lib/` değişmedi.
+
+**2026-12-23 — RITIM-JOLE-01 dokunarak ritim ekranı jöleyle (kullanıcı isteği;
+commit yok):** `RhythmImitationScreen` jöle sahnesi ve kullanıcının kendi piyano
+kaydından "Dolgun" sesle çalışıyor; ölçüm ve ölçüt aynı. Format, analyze, testler
+ve simülatör turu tamam. **Açık:** gerçek cihazda ses/gecikme, eğitimci onayı,
+alkış ekranı ve karşılama müziği kararı.
+
+**2026-12-23 — Jöle seçildi, sesi gerçek kayda geçti (yalnız tasarım; çalış
+seçimi açık):** Kullanıcı jöleyi beğendi, sentez sesi yapay buldu. Yeni
+prototip `design-exports/jole-2026-12-23/`; bütün sesler kullanıcının izinli
+piyano kayıtlarından kesildi, sentez yok. Kullanıcı onayıyla 8 CC0 keman
+pizzicato kaydı (VSCO 2 CE) dördüncü ses olarak eklendi. Üretim kodu değişmedi.
+
+**2026-12-23 — Sekme animasyonu, 2. tur (yalnız tasarım; jöle seçildi):**
+Kullanıcı sekme fikrini ve **şimdiki mavi paleti** seçti, ilk animasyonu
+beğenmedi. Üç yeni zemin (jöle, su, gergin tel), her biri kendi fiziği ve ses
+efektiyle `design-exports/sekme-2026-12-23/` içinde. Üretim kodu değişmedi.
+
+**2026-12-23 — Alkış/ritim ekranı, mavi ve karşılama müziği çalışmaları
+(yalnız tasarım; seçim açık):** Üç yön (Sekiş, Dev eller, Atışma), üç yeni
+mavi palet ve dört karşılama sesi `design-exports/ritim-alkis-ses-2026-12-23/`
+içinde çalışan prototip olarak duruyor. Üretim kodu değişmedi. Alkış
+dokunuşla temsil ediliyor; mikrofon, cihaz ve kulak onayı yok.
+
 **2026-12-23 — 1.0.63 (63) TestFlight'a yüklendi:** `acaeea8`'den derlendi;
 yeni koro girişi (KORO-GIRIS-01/02) içinde. App Store Connect işliyor. Açık:
 gerçek telefonda onay → koro ana sayfası ve iki telefonda şef–korist denemesi.

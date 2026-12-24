@@ -471,6 +471,24 @@ class SettingsTab extends StatelessWidget {
                         ..save(),
                     ),
                   ),
+                  if (TrainerScope.of(context).welcome case final welcome?
+                      when welcome.available)
+                    _Toggle(
+                      key: const Key('welcome_sound_toggle'),
+                      icon: Ic.music2,
+                      title: tr('Karşılama sesi', 'Welcome sound'),
+                      subtitle: tr(
+                        'Uygulama açılırken kısa bir koro',
+                        'A short choir when the app opens',
+                      ),
+                      value: store.welcomeSound,
+                      onChanged: (v) {
+                        if (!v) welcome.stop();
+                        store
+                          ..welcomeSound = v
+                          ..save();
+                      },
+                    ),
                   _Toggle(
                     key: const Key('mascot_toggle'),
                     icon: Ic.sparkles,

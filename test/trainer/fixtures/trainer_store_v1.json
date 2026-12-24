@@ -24,6 +24,7 @@
     "hintsPromptShown": true,
     "notifications": true,
     "uiSounds": false,
+    "welcomeSound": false,
     "listenAutoPlay": true,
     "showMascot": false,
     "mascotId": "lovebird"
@@ -95,6 +96,7 @@
     "count": 2
   },
   "breathDay": "2026-12-17",
+  "welcomeDay": "2026-12-17",
   "sessionDay": "2026-12-17",
   "lastRangeDay": "2026-12-17",
   "sessionPick": 2,

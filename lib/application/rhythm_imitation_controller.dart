@@ -125,6 +125,10 @@ class RhythmImitationController extends ChangeNotifier {
   int referencePlays = 0;
   int tapsDuringReference = 0;
   bool playbackFailed = false;
+
+  /// The reference is really sounding: set once the player has taken the
+  /// clip, so a picture of the beats does not run ahead of the sound.
+  bool referenceStarted = false;
   final List<Duration> _taps = [];
   int get tapCount => _taps.length;
   Timer? _idle;
@@ -251,11 +255,14 @@ class RhythmImitationController extends ChangeNotifier {
     _attemptId ??= _newAttemptId();
     referencePlays++;
     playbackFailed = false;
+    referenceStarted = false;
     _set(RhythmImitationPhase.listening);
     try {
       final handle = await player.playWav(renderReference(_referenceMs));
       if (epoch != _epoch || _closed) return;
       final wake = _wake = Completer<void>();
+      referenceStarted = true;
+      notifyListeners();
       await Future.any([handle.completed, wake.future]);
     } catch (_) {
       if (epoch != _epoch || _closed) return;

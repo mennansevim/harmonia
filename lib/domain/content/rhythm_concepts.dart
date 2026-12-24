@@ -185,13 +185,13 @@ List<RhythmPattern> _buildConcepts() => List.unmodifiable([
     meter: 6,
     unit: 8,
   ),
-  // Seviye 9: syncopation (eighth–quarter–eighth), no dots from here.
+  // Seviye 9: syncopation (eighth–quarter–eighth), by ear from here.
   _concept(
     'concept-syncopation',
     tr('Senkop', 'Syncopation'),
     tr(
-      'Kısa–uzun–kısa: vurgu vuruşun arasına kayar. Noktasız.',
-      'Short–long–short: the weight moves between beats. No dots.',
+      'Kısa–uzun–kısa: vurgu vuruşun arasına kayar. Yalnız kulağınla.',
+      'Short–long–short: the weight moves between beats. By ear only.',
     ),
     [0, 0.5, 1.5, 2, 3, 4, 4.5, 5.5, 6, 7, 8],
     difficulty: 9,
@@ -202,8 +202,8 @@ List<RhythmPattern> _buildConcepts() => List.unmodifiable([
     'concept-aksak-5-8',
     '5/8 · 2+3',
     tr(
-      'Kısa–uzun grup: her grubun başında bir dokunuş. Noktasız.',
-      'Short–long groups: one tap at the start of each. No dots.',
+      'Kısa–uzun grup: her grubun başında bir dokunuş. Yalnız kulağınla.',
+      'Short–long groups: one tap at the start of each. By ear only.',
     ),
     [0, 2, 5, 7, 10, 12, 15, 17, 20],
     difficulty: 10,
@@ -216,8 +216,8 @@ List<RhythmPattern> _buildConcepts() => List.unmodifiable([
     'concept-aksak-7-8',
     '7/8 · 2+2+3 · 3+2+2',
     tr(
-      'İki ölçü kısa–kısa–uzun, sonra bir ölçü uzun–kısa–kısa. Noktasız.',
-      'Two bars short–short–long, then one bar long–short–short. No dots.',
+      'İki ölçü kısa–kısa–uzun, sonra bir ölçü uzun–kısa–kısa. Yalnız kulağınla.',
+      'Two bars short–short–long, then one bar long–short–short. By ear only.',
     ),
     [0, 2, 4, 7, 9, 11, 14, 17, 19, 21],
     difficulty: 11,
@@ -230,8 +230,8 @@ List<RhythmPattern> _buildConcepts() => List.unmodifiable([
     'concept-aksak-9-8',
     '9/8 · 2+2+2+3',
     tr(
-      'Üç kısa grup ve bir uzun grup, iki kez. Noktasız.',
-      'Three short groups and one long group, twice. No dots.',
+      'Üç kısa grup ve bir uzun grup, iki kez. Yalnız kulağınla.',
+      'Three short groups and one long group, twice. By ear only.',
     ),
     [0, 2, 4, 6, 9, 11, 13, 15, 18],
     difficulty: 12,
@@ -245,8 +245,8 @@ List<RhythmPattern> _buildConcepts() => List.unmodifiable([
     'concept-triplets',
     tr('Üçleme', 'Triplets'),
     tr(
-      'Bir vuruşa üç eşit dokunuş, dörtlüklerin arasında. Noktasız.',
-      'Three even taps in one beat, between quarters. No dots.',
+      'Bir vuruşa üç eşit dokunuş, dörtlüklerin arasında. Yalnız kulağınla.',
+      'Three even taps in one beat, between quarters. By ear only.',
     ),
     [0, 1, 4 / 3, 5 / 3, 2, 3, 4, 13 / 3, 14 / 3, 5, 6],
     difficulty: 13,
@@ -257,10 +257,10 @@ List<RhythmPattern> _buildConcepts() => List.unmodifiable([
     changingMeterConceptId,
     tr('Değişen ölçü · 2/4 → 3/4', 'Changing metre · 2/4 → 3/4'),
     tr(
-      'Tiz tık yeni ölçüyü başlatır: iki, üç, iki, üç. Her tıka '
+      'Tiz ses yeni ölçüyü başlatır: iki, üç, iki, üç. Her sese '
           'dokun; vurgunun gücü puanlanmaz.',
-      'Each higher click starts a new bar: two, three, two, three. '
-          'Tap every click; accent strength is not scored.',
+      'Each higher sound starts a new bar: two, three, two, three. '
+          'Tap every sound; accent strength is not scored.',
     ),
     List.generate(
       changingMeterBars.reduce((a, b) => a + b),
