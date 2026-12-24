@@ -1,5 +1,21 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-24 · 1.0.66 (66) TestFlight'a yüklendi
+
+- Kullanıcı "1.0.66'yı yükle" dedi. Kaynak `138898b` (RITIM-JOLE-02 ve AUD-DEV-02) +
+  sürüm artışı, geçici kopyada derlendi.
+- Biçim ve analiz temiz. Değişen ekranların testleri (31 dosya): 325 geçti, 1 atlandı. Tam
+  test paket için yeniden koşulmadı; derlemeyi yapan oturum aynı kodun 11:46'daki tam
+  koşusunu 3433 geçti, 16 atlandı, 1 düştü diye bildirdi (düşen dosya tek başına 12/12).
+- `verify_ios_ipa.py` geçti, 1.0.66 / 66. İki koro kaydı pakette ve kaynakla aynı.
+  `Vocalart.ipa` 53053685 bayt, SHA-256
+  `452eeb95fc87bf7e550beeb5a0271520b57e3fb5f567d9d58557ecd3d1cba4f0`; kopyası
+  `build/ios/ipa-1.0.66+66/`.
+- İlk yükleme 12:53'te dosya gönderilmeden kesildi. Aynı arşivle ikinci deneme
+  (`xcodebuild -exportArchive`, `destination=upload`) 13:34'te "Upload succeeded"; App
+  Store Connect'te işleniyor. **Bu paket App Store incelemesine gönderilmez** (koro
+  kaydının yazılı izni yok). Fiziksel cihaz denemesi yok.
+
 ## 2026-12-24 — RITIM-JOLE-02: alkış ve ritim diktesi jöle sahnesinde (cihaz ve kulak açık)
 
 - İstek: iki ekran ritim ekranının tasarımına uysun, işleyişleri de yeniden düzenlensin.

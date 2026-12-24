@@ -1,5 +1,10 @@
 # Resonia — Current Roadmap
 
+**2026-12-24 — 1.0.66 (66) TestFlight'a yüklendi:** `138898b`'den derlendi; jöle sahnesinde
+alkış ve ritim diktesi (RITIM-JOLE-02) ile AUD-DEV-02 içinde. App Store Connect işliyor.
+Yazılı izin gelene kadar App Store incelemesine gönderilmez. Açık: gerçek telefonda alkış
+algılama, top/ses uyumu.
+
 **2026-12-24 — RITIM-JOLE-02 (kod tamam; telefon, kulak, Android ve eğitimci kontrolü
 açık):** Alkışla ritim ve Ritim diktesi ritim ekranının mavi jöle sahnesine taşındı,
 akışları sadeleşti. Ölçüm, pencere, geçme ölçütü ve merdiven aynı. Alkış ekranı
