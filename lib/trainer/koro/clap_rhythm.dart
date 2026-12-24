@@ -17,6 +17,7 @@ import '../app/scope.dart';
 import '../domain/skill_axes.dart';
 import '../ui/beat_counts.dart';
 import '../ui/exercise_header.dart';
+import '../ui/exercise_page.dart';
 import '../ui/jelly_stage.dart';
 import '../ui/kit.dart';
 import '../ui/motion.dart';
@@ -216,38 +217,32 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
       final step = _round.step;
       final result = _round.result;
       final finished = step == ClapStep.result;
-      return Scaffold(
-        backgroundColor: TC.canvas,
-        body: SafeArea(
-          child: Column(
-            children: [
-              _header(),
-              Expanded(
-                child: StagePage(
-                  controller: _page,
-                  stage: _stage(),
-                  below: [
-                    if (finished && result != null) ...[
-                      const SizedBox(height: 12),
-                      _ClapResult(
-                        round: _round,
-                        result: result,
-                        passed: _passed(result),
-                        passPercent: TrainerScope.of(context).store.passPercent,
-                        details: _details,
-                        onDetails: () => setState(() => _details = !_details),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
-                child: _actions(),
+      return ExercisePage(
+        tone: StageTone.rhythm,
+        header: _header(),
+        body: StagePage(
+          controller: _page,
+          stage: _stage(),
+          below: [
+            if (finished && result != null) ...[
+              const SizedBox(height: 12),
+              _ClapResult(
+                round: _round,
+                result: result,
+                passed: _passed(result),
+                passPercent: TrainerScope.of(context).store.passPercent,
+                details: _details,
+                onDetails: () => setState(() => _details = !_details),
               ),
             ],
-          ),
+          ],
         ),
+        pinned: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
+            child: _actions(),
+          ),
+        ],
       );
     },
   );
@@ -267,7 +262,6 @@ class _ClapRhythmScreenState extends State<ClapRhythmScreen>
       title: tr('Alkışla ritim', 'Clap the rhythm'),
       category: tr('Ritim, mikrofonla', 'Rhythm, with the microphone'),
       progress: _lesson ? null : (_level + 1) / _ladder.length,
-      progressColor: TC.koro,
       onInfo: () => showExerciseInfoSheet(
         context,
         title: tr('Bu egzersiz hakkında', 'About this exercise'),

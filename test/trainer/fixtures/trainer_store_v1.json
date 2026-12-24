@@ -26,6 +26,7 @@
     "uiSounds": false,
     "welcomeSound": false,
     "listenAutoPlay": true,
+    "listenAutoPlayTold": true,
     "showMascot": false,
     "mascotId": "lovebird"
   },

@@ -35,6 +35,7 @@ import '../ranking/daily_challenge_view.dart';
 import 'dictation_pages.dart';
 import 'level_path.dart';
 import 'listen_choice_screen.dart';
+import 'listen_stage.dart';
 import 'listen_result.dart';
 
 /// Test hook: the player package exercises use. Null = the device player.
@@ -105,7 +106,10 @@ Widget packageExercise(
       final firstExamples = task.exerciseId == 'draft-perc-highlow-200';
       return ListenChoiceScreen(
         title: title,
+        category: category,
         stepLabel: stepLabel,
+        // Two half steps fill the scene, so the closer pairs look closer.
+        stage: const ListenStage.direction(span: 2),
         // The music words "tiz / pes" (user decision 2026-12-06), not
         // "yükseldi / alçaldı": in everyday Turkish a sound that "rises" is
         // louder, the classic beginner mix-up. The examples teach the words.
@@ -154,7 +158,9 @@ Widget packageExercise(
       final level = contourLevel(task.exerciseId);
       return ListenChoiceScreen(
         title: title,
+        category: category,
         stepLabel: stepLabel,
+        stage: ListenStage.direction(notes: level.noteCount),
         prompt: level.noteCount == 3
             ? tr(
                 'Ezgi tizleşiyor mu, pesleşiyor mu?',
@@ -191,7 +197,20 @@ Widget packageExercise(
       final level = task.stepSizeLevel;
       return ListenChoiceScreen(
         title: title,
+        category: category,
         stepLabel: stepLabel,
+        // Whole or half step still asks by direction's look (balloons);
+        // from the thirds on the question is a distance (lanterns).
+        stage: level.steps.length == 2
+            ? ListenStage.direction(
+                span: 2,
+                halfSteps: true,
+                line: level.tonicContext ? _keyThenPair : null,
+              )
+            : ListenStage.interval(
+                span: _widest(level),
+                line: level.tonicContext ? _keyThenPair : null,
+              ),
         prompt: level.steps.length == 2
             ? tr(
                 'İkinci ses tam ses mi, yarım ses mi yukarıda?',
@@ -251,13 +270,10 @@ Widget packageExercise(
       final level = task.scaleDegreeLevel;
       return ListenChoiceScreen(
         title: title,
+        category: category,
         stepLabel: stepLabel,
-        prompt: tr(
-          'Önce ton kurulur, kısa bir sessizlikten sonra tek bir nota '
-              'çalar. O nota tonun kaçıncı derecesi?',
-          'First the key is set, then after a short silence one note '
-              'sounds. Which degree of the key is it?',
-        ),
+        stage: ListenStage.degree(line: _keyThenNote),
+        prompt: _degreePrompt,
         options: [
           for (final d in level.degrees)
             (label: degreeLabel(d), icon: Ic.music2, shape: null),
@@ -293,8 +309,10 @@ Widget packageExercise(
       final level = task.scaleChoiceLevel;
       return ListenChoiceScreen(
         title: title,
+        category: category,
         stepLabel: stepLabel,
-        prompt: tr('Hangi dizi çaldı?', 'Which scale was played?'),
+        stage: const ListenStage.scale(),
+        prompt: _scalePrompt,
         options: [
           for (final k in level.scales)
             (label: Scales.byId(k.id).name, icon: Ic.listMusic, shape: null),
@@ -326,6 +344,7 @@ Widget packageExercise(
       return mixedChoiceScreen(
         level: level,
         title: title,
+        category: category,
         stepLabel: stepLabel,
         history: history,
         isClean: task.isClean,
@@ -374,6 +393,8 @@ Widget packageExercise(
     case PackageTaskKind.meterChoice:
       return ListenChoiceScreen(
         title: title,
+        category: category,
+        stage: const ListenStage.metre(),
         prompt: tr(
           'Tiz tıklar kaç vuruşta bir geliyor?',
           'How many beats between the higher clicks?',
@@ -423,6 +444,7 @@ Widget packageExercise(
 Widget mixedChoiceScreen({
   required MixedLevel level,
   required String title,
+  String? category,
   String? stepLabel,
   required ResultHistoryRepository history,
   required bool Function(ExerciseResult) isClean,
@@ -446,21 +468,27 @@ Widget mixedChoiceScreen({
   ];
   return ListenChoiceScreen(
     title: title,
+    category: category,
     stepLabel: stepLabel,
+    stageFor: (i) => switch (current!.kindOf(i)) {
+      MixedKind.interval => ListenStage.interval(
+        span: _widest(level.intervals),
+        caps: tr('Aralık', 'Interval'),
+      ),
+      MixedKind.degree => ListenStage.degree(
+        caps: tr('Derece', 'Degree'),
+        line: _keyThenNote,
+      ),
+      MixedKind.scale => ListenStage.scale(caps: tr('Dizi', 'Scale')),
+    },
     prompt: tr('Ne duydun?', 'What did you hear?'),
     promptFor: (i) => switch (current!.kindOf(i)) {
       MixedKind.interval => tr(
-        'Aralık: iki ses arasındaki aralık hangisi?',
-        'Interval: which interval lies between the tones?',
+        'İki ses arasındaki aralık hangisi?',
+        'Which interval lies between the tones?',
       ),
-      MixedKind.degree => tr(
-        'Derece: ton kurulduktan sonra çalan nota kaçıncı derece?',
-        'Degree: after the key is set, which degree is the note?',
-      ),
-      MixedKind.scale => tr(
-        'Dizi: hangi dizi çaldı?',
-        'Scale: which scale was played?',
-      ),
+      MixedKind.degree => _degreePrompt,
+      MixedKind.scale => _scalePrompt,
     },
     options: intervalOptions,
     optionsFor: (i) => switch (current!.kindOf(i)) {
@@ -480,6 +508,26 @@ Widget mixedChoiceScreen({
     challengeId: level.challengeId,
   );
 }
+
+String get _degreePrompt => tr(
+  'Son nota tonun kaçıncı derecesi?',
+  'Which degree of the key is the last note?',
+);
+String get _scalePrompt => tr('Hangi dizi çaldı?', 'Which scale was played?');
+
+/// How the sound is built, under the question.
+String get _keyThenNote => tr(
+  'Önce ton kurulur, kısa bir sessizlikten sonra tek nota çalar.',
+  'The key is set first; after a short silence one note sounds.',
+);
+String get _keyThenPair => tr(
+  'Önce ton kurulur, sonra iki nota çalar.',
+  'The key is set first, then the two notes sound.',
+);
+
+/// The widest interval [level] offers, in half steps.
+double _widest(StepSizeLevel level) =>
+    level.steps.map((s) => s.semitones).reduce(max).toDouble();
 
 /// The shared one-mistake rule in words.
 String _criterion(int items) => tr(
@@ -638,13 +686,13 @@ class _PackagePracticePageState extends State<PackagePracticePage> {
     super.initState();
     final scope = TrainerScope.read(context);
     final store = scope.store;
+    final level = widget.package.levelOf(widget.step.id).number;
     _page = packageExercise(
       widget.step.task!,
       title: widget.step.title,
-      category: tr(
-        'Seviye ${widget.package.levelOf(widget.step.id).number} · Söyle',
-        'Level ${widget.package.levelOf(widget.step.id).number} · Sing',
-      ),
+      category: widget.step.task!.kind == PackageTaskKind.sing
+          ? tr('Seviye $level · Söyle', 'Level $level · Sing')
+          : tr('Seviye $level · Dinle', 'Level $level · Listen'),
       history: PackageHistoryTap(
         _historyOf(context),
         (e) => store.recordPackagePractice(widget.package, widget.step, e),
@@ -1924,8 +1972,15 @@ class _LevelCard extends StatelessWidget {
   }) {
     return Material(
       key: Key('pkg_level_${level.number}'),
-      color: current ? TC.primary : TC.card,
-      borderRadius: BorderRadius.circular(22),
+      // Pale with an outline: the button above it is the screen's one blue
+      // block.
+      color: current ? TC.primarySoft : TC.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: current
+            ? BorderSide(color: TC.primary, width: 1.5)
+            : BorderSide.none,
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -1947,7 +2002,7 @@ class _LevelCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TT.caps.copyWith(
-                        color: current ? TC.contrastOn(TC.primary) : TC.muted,
+                        color: current ? TC.primaryDeep : TC.muted,
                       ),
                     ),
                   ),
@@ -1960,20 +2015,14 @@ class _LevelCard extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 level.title,
-                style: TT.h2.copyWith(
-                  color: current ? TC.contrastOn(TC.primary) : TC.ink,
-                ),
+                style: TT.h2.copyWith(color: TC.ink),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 2),
               Text(
                 level.goal,
-                style: TT.small.copyWith(
-                  color: current
-                      ? TC.contrastOn(TC.primary).withValues(alpha: 0.85)
-                      : TC.muted,
-                ),
+                style: TT.small.copyWith(color: current ? TC.body : TC.muted),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -1983,9 +2032,9 @@ class _LevelCard extends StatelessWidget {
                   Expanded(
                     child: ProgressBar(
                       value: pct / 100,
-                      color: current ? TC.contrastOn(TC.primary) : TC.primary,
+                      color: TC.primary,
                       track: current
-                          ? TC.contrastOn(TC.primary).withValues(alpha: 0.25)
+                          ? TC.primary.withValues(alpha: 0.22)
                           : TC.line,
                       height: 6,
                     ),
@@ -1994,9 +2043,7 @@ class _LevelCard extends StatelessWidget {
                   Text(
                     '%$pct',
                     key: Key('pkg_level_pct_${level.number}'),
-                    style: TT.title.copyWith(
-                      color: current ? TC.contrastOn(TC.primary) : TC.ink,
-                    ),
+                    style: TT.title.copyWith(color: TC.ink),
                   ),
                 ],
               ),
@@ -2006,11 +2053,7 @@ class _LevelCard extends StatelessWidget {
                   '$done/${level.required.length} çalışma bitti',
                   '$done/${level.required.length} steps done',
                 ),
-                style: TT.small.copyWith(
-                  color: current
-                      ? TC.contrastOn(TC.primary).withValues(alpha: 0.85)
-                      : TC.muted,
-                ),
+                style: TT.small.copyWith(color: current ? TC.body : TC.muted),
               ),
             ],
           ),

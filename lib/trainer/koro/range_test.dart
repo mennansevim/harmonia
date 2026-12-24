@@ -1216,12 +1216,12 @@ class _ResultStoriesState extends State<_ResultStories> {
   @override
   Widget build(BuildContext context) {
     final n = widget.pages.length;
-    final on = TC.contrastOn(TC.primary);
+    final on = TC.onBlock;
     return Container(
       key: const Key('range_stories'),
       padding: const EdgeInsets.fromLTRB(0, 12, 0, 10),
       decoration: BoxDecoration(
-        color: TC.primary,
+        color: TC.block,
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(color: TC.primaryDeep, offset: const Offset(0, 3)),
@@ -1350,7 +1350,7 @@ class _StoryTitle extends StatelessWidget {
         child: Text(
           text,
           style: TT.small.copyWith(
-            color: TC.contrastOn(TC.primary).withValues(alpha: .8),
+            color: TC.onBlock.withValues(alpha: .8),
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -1372,7 +1372,7 @@ class _StoryText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final on = TC.contrastOn(TC.primary);
+    final on = TC.onBlock;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1399,7 +1399,7 @@ class _PointsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final on = TC.contrastOn(TC.primary);
+    final on = TC.onBlock;
     final total = rangePoints(
       semitones: score.semitones,
       matchScore: score.points,
@@ -1477,7 +1477,7 @@ class _InsightPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final on = TC.contrastOn(TC.primary);
+    final on = TC.onBlock;
     return Column(
       key: const Key('range_insight'),
       crossAxisAlignment: CrossAxisAlignment.start,

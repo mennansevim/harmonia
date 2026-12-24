@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/ui/stage_tone.dart';
 import '../../domain/lang.dart';
 import 'kit.dart';
 
@@ -16,6 +17,7 @@ class ExerciseHeader extends StatelessWidget {
     this.category,
     this.progress,
     this.progressColor,
+    this.counter,
     this.chips = const [],
     this.trailingChip,
     this.trailing,
@@ -29,6 +31,9 @@ class ExerciseHeader extends StatelessWidget {
   /// Level progress (0–1); null hides the bar.
   final double? progress;
   final Color? progressColor;
+
+  /// At the end of the bar: which question of how many ("3/8").
+  final String? counter;
   final List<Widget> chips;
 
   /// Right-aligned item in the chip row (e.g. the pattern picker).
@@ -84,11 +89,31 @@ class ExerciseHeader extends StatelessWidget {
           const SizedBox(height: 10),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: ProgressBar(
-              value: progress!,
-              color: progressColor ?? TC.primary,
-              height: 6,
-              track: TC.line,
+            child: Row(
+              children: [
+                Expanded(
+                  child: ProgressBar(
+                    value: progress!,
+                    color:
+                        progressColor ??
+                        StageTheme.maybeOf(context)?.ink ??
+                        TC.primary,
+                    height: 6,
+                    track: TC.line,
+                  ),
+                ),
+                if (counter case final counter?) ...[
+                  const SizedBox(width: 10),
+                  Text(
+                    counter,
+                    style: TT.small.copyWith(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: TC.body,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ],
@@ -125,13 +150,17 @@ class ExerciseChip extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
     decoration: BoxDecoration(
-      color: warn ? TC.warnSoft : TC.primarySoft,
+      color: warn
+          ? TC.warnSoft
+          : StageTheme.maybeOf(context)?.soft ?? TC.primarySoft,
       borderRadius: BorderRadius.circular(20),
     ),
     child: Text(
       text,
       style: TextStyle(
-        color: warn ? TC.warn : TC.primaryDeep,
+        color: warn
+            ? TC.warn
+            : StageTheme.maybeOf(context)?.ink ?? TC.primaryDeep,
         fontSize: 12,
         fontWeight: FontWeight.w700,
       ),
@@ -163,7 +192,11 @@ class _InfoButton extends StatelessWidget {
           constraints: const BoxConstraints.tightFor(width: 48, height: 48),
           padding: EdgeInsets.zero,
           onPressed: onTap,
-          icon: Icon(Ic.info, color: TC.primary, size: 20),
+          icon: Icon(
+            Ic.info,
+            color: StageTheme.maybeOf(context)?.ink ?? TC.primary,
+            size: 20,
+          ),
         ),
       ],
     ),
@@ -172,10 +205,12 @@ class _InfoButton extends StatelessWidget {
 
 /// Bottom sheet with the screen's longer notes (draft status, how it is
 /// measured). Each paragraph is plain text; nothing here is hidden status.
+/// [footer] is a setting of this screen.
 Future<void> showExerciseInfoSheet(
   BuildContext context, {
   required String title,
   required List<String> paragraphs,
+  Widget? footer,
 }) => showModalBottomSheet<void>(
   context: context,
   backgroundColor: TC.card,
@@ -197,6 +232,7 @@ Future<void> showExerciseInfoSheet(
               const SizedBox(height: 10),
               Text(p, style: TT.body.copyWith(color: TC.ink)),
             ],
+            if (footer != null) ...[const SizedBox(height: 14), footer],
           ],
         ),
       ),

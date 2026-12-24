@@ -32,8 +32,15 @@ abstract interface class ListenChoiceRound {
   /// gives [wavOf]. For comparing after a wrong answer; never scored.
   List<int> wavAs(int item, int option);
 
-  /// The item's tones in Hz, in order (drawn as its shape after answering).
+  /// The item's tones in Hz, in order (drawn after answering).
   List<double> notesOf(int item);
+
+  /// Those tones if [option] were the answer, as [wavAs] plays them.
+  List<double> notesAs(int item, int option);
+
+  /// When each of [notesAs]'s tones starts in [wavAs], in seconds. Only the
+  /// drawing reads it: nothing is timed or scored by it.
+  List<double> onsetsAs(int item, int option);
 
   /// Time to answer once the item was first heard to its end; null = no
   /// limit (Seviye 16–17 "süreli" rounds: 15 s).
@@ -54,6 +61,9 @@ class MeterListenChoiceRound implements ListenChoiceRound {
   MeterListenChoiceRound(Random random) : round = MeterChoice(random);
   final MeterChoice round;
 
+  /// Beats in a bar of [option].
+  int beatsOf(int option) => SimpleMeter.values[option].beats;
+
   static List<int> reference(SimpleMeter meter, int spacing) =>
       renderClickTrack([
         for (var i = 0; i < 12; i++) i * spacing,
@@ -67,6 +77,14 @@ class MeterListenChoiceRound implements ListenChoiceRound {
   int correctOf(int item) => round.items[item].$1.index;
   @override
   List<double> notesOf(int item) => const [];
+  @override
+  List<double> notesAs(int item, int option) => const [];
+
+  /// The clicks: a metre has no pitches.
+  @override
+  List<double> onsetsAs(int item, int option) => [
+    for (var i = 0; i < 12; i++) i * round.items[item].$2 / 1000,
+  ];
   @override
   List<int> wavOf(int item) =>
       reference(round.items[item].$1, round.items[item].$2);
@@ -112,12 +130,8 @@ class PitchPairRound implements ListenChoiceRound {
   @override
   List<int> wavAs(int item, int option) {
     if (option == correctOf(item)) return wavOf(item);
-    // The other direction by the same distance, from the same first tone.
-    final i = round.items[item];
-    return renderTonePair(
-      i.firstHz,
-      i.firstHz * i.firstHz / i.secondHz,
-    ).encode();
+    final [a, b] = notesAs(item, option);
+    return renderTonePair(a, b).encode();
   }
 
   @override
@@ -125,6 +139,18 @@ class PitchPairRound implements ListenChoiceRound {
     round.items[item].firstHz,
     round.items[item].secondHz,
   ];
+
+  /// The other direction by the same distance, from the same first tone.
+  @override
+  List<double> notesAs(int item, int option) {
+    final i = round.items[item];
+    return option == correctOf(item)
+        ? notesOf(item)
+        : [i.firstHz, i.firstHz * i.firstHz / i.secondHz];
+  }
+
+  @override
+  List<double> onsetsAs(int item, int option) => tonePairOnsets;
 
   @override
   ExerciseResult toResult(
@@ -172,13 +198,21 @@ class ContourChoiceRound implements ListenChoiceRound {
   List<int> wavOf(int item) => _render(round.items[item].hz);
 
   @override
-  List<int> wavAs(int item, int option) => _render(
-    contourAs(round.level, round.items[item], round.level.shapes[option]),
-  );
+  List<int> wavAs(int item, int option) => _render(notesAs(item, option));
 
+  @override
+  List<double> notesAs(int item, int option) =>
+      contourAs(round.level, round.items[item], round.level.shapes[option]);
+
+  @override
+  List<double> onsetsAs(int item, int option) => [
+    for (var i = 0; i < round.items[item].hz.length; i++) i * (_note + _gap),
+  ];
+
+  static const _note = 0.45, _gap = 0.12;
   static List<int> _render(List<double> hz) => renderToneSequence([
-    for (final f in hz) (f, 0.45),
-  ], gapsAfter: List.filled(hz.length, 0.12)).encode();
+    for (final f in hz) (f, _note),
+  ], gapsAfter: List.filled(hz.length, _gap)).encode();
 
   @override
   ExerciseResult toResult(
@@ -219,11 +253,21 @@ class StepSizeChoiceRound implements ListenChoiceRound {
 
   @override
   List<int> wavAs(int item, int option) {
-    final (a, b) = stepSizeAs(round.items[item], round.level.steps[option]);
+    final [a, b] = notesAs(item, option);
     return round.level.tonicContext
         ? renderTonicThenPair(a, b)
         : renderTonePair(a, b).encode();
   }
+
+  @override
+  List<double> notesAs(int item, int option) {
+    final (a, b) = stepSizeAs(round.items[item], round.level.steps[option]);
+    return [a, b];
+  }
+
+  @override
+  List<double> onsetsAs(int item, int option) =>
+      round.level.tonicContext ? tonicThenPairOnsets : tonePairOnsets;
 
   @override
   ExerciseResult toResult(
@@ -242,20 +286,48 @@ class StepSizeChoiceRound implements ListenChoiceRound {
 /// Seviye 3–5 tonic context (2026-12-09 revision): the major arpeggio
 /// 1-3-5-8-5-3-1 on the first tone sets the key, a short silence, then the
 /// pair. The question still asks for the interval between the two tones.
-List<int> renderTonicThenPair(double firstHz, double secondHz) {
+List<int> renderTonicThenPair(double firstHz, double secondHz) =>
+    _tonicThenPair(firstHz, secondHz).wav;
+
+_Tones _tonicThenPair(double firstHz, double secondHz) {
   double up(int semis) => firstHz * pow(2, semis / 12).toDouble();
   final context = [
     for (final s in const [0, 4, 7, 12, 7, 4, 0]) up(s),
   ];
-  return renderToneSequence(
+  return _Tones(
     [for (final hz in context) (hz, 0.22), (firstHz, 0.6), (secondHz, 0.6)],
-    gapsAfter: [
+    [
       for (var i = 0; i < context.length - 1; i++) 0.03,
       tonicContextGap,
       0.08,
       0.1,
     ],
-  ).encode();
+  );
+}
+
+/// Where the pair's two tones start: alone, and after the tonic context.
+const tonePairOnsets = [0.0, 0.9];
+final tonicThenPairOnsets = () {
+  final t = _tonicThenPair(440, 440);
+  return [t.startOf(t.tones.length - 2), t.startOf(t.tones.length - 1)];
+}();
+
+/// Tones (Hz, seconds) and the silence after each, so a sound and the
+/// moments its drawing follows come from the same numbers.
+class _Tones {
+  const _Tones(this.tones, this.gaps);
+  final List<(double, double)> tones;
+  final List<double> gaps;
+
+  List<int> get wav => renderToneSequence(tones, gapsAfter: gaps).encode();
+
+  double startOf(int index) {
+    var at = 0.0;
+    for (var i = 0; i < index; i++) {
+      at += tones[i].$2 + gaps[i];
+    }
+    return at;
+  }
 }
 
 /// Silence between the tonic context and the interval pair, in seconds.
@@ -289,7 +361,19 @@ class ScaleDegreeChoiceRound implements ListenChoiceRound {
 
   @override
   List<int> wavAs(int item, int option) =>
-      _degreeAs(round.items[item], round.level.degrees[option]);
+      renderDegreeItem(_degreeAs(round.items[item], option));
+
+  @override
+  List<double> notesAs(int item, int option) =>
+      _degreeNotes(_degreeAs(round.items[item], option));
+
+  /// The key from the start, then the target after its silence.
+  @override
+  List<double> onsetsAs(int item, int option) =>
+      _degreeOnsets(_degreeAs(round.items[item], option));
+
+  ScaleDegreeItem _degreeAs(ScaleDegreeItem item, int option) =>
+      _asDegree(item, round.level.degrees[option]);
 
   @override
   ExerciseResult toResult(
@@ -309,25 +393,31 @@ class ScaleDegreeChoiceRound implements ListenChoiceRound {
 }
 
 /// The context (0.35 s notes), [degreeContextGap] of silence, the target.
-List<int> renderDegreeItem(ScaleDegreeItem item) {
+List<int> renderDegreeItem(ScaleDegreeItem item) => _degreeTones(item).wav;
+
+_Tones _degreeTones(ScaleDegreeItem item) {
   final context = item.contextHz;
-  return renderToneSequence(
+  return _Tones(
     [for (final hz in context) (hz, 0.35), (item.targetHz, 0.9)],
-    gapsAfter: [
-      for (var i = 0; i < context.length - 1; i++) 0.05,
-      degreeContextGap,
-      0.1,
-    ],
-  ).encode();
+    [for (var i = 0; i < context.length - 1; i++) 0.05, degreeContextGap, 0.1],
+  );
+}
+
+List<double> _degreeNotes(ScaleDegreeItem item) => [
+  item.tonicHz,
+  item.targetHz,
+];
+
+List<double> _degreeOnsets(ScaleDegreeItem item) {
+  final t = _degreeTones(item);
+  return [0, t.startOf(t.tones.length - 1)];
 }
 
 /// [item]'s key and context, then [degree] as the target.
-List<int> _degreeAs(ScaleDegreeItem item, int degree) => renderDegreeItem(
-  ScaleDegreeItem(
-    tonicHz: item.tonicHz,
-    degree: degree,
-    contextEnd: item.contextEnd,
-  ),
+ScaleDegreeItem _asDegree(ScaleDegreeItem item, int degree) => ScaleDegreeItem(
+  tonicHz: item.tonicHz,
+  degree: degree,
+  contextEnd: item.contextEnd,
 );
 
 /// Seviye 9+ scales: options are [ScaleChoiceLevel.scales] in order.
@@ -352,8 +442,15 @@ class ScaleChoiceChoiceRound implements ListenChoiceRound {
   List<int> wavOf(int item) => renderScale(round.items[item].hz);
 
   @override
-  List<int> wavAs(int item, int option) =>
+  List<int> wavAs(int item, int option) => renderScale(notesAs(item, option));
+
+  @override
+  List<double> notesAs(int item, int option) =>
       _scaleAs(round.items[item], round.level.scales[option]);
+
+  @override
+  List<double> onsetsAs(int item, int option) =>
+      _scaleOnsets(notesAs(item, option));
 
   @override
   ExerciseResult toResult(
@@ -372,14 +469,20 @@ class ScaleChoiceChoiceRound implements ListenChoiceRound {
   ).toResult(sessionId: sessionId, createdAt: createdAt);
 }
 
+const _scaleNote = 0.3, _scaleGap = 0.04;
+
 /// A scale going up, 0.3 s a note.
 List<int> renderScale(List<double> hz) => renderToneSequence([
-  for (final f in hz) (f, 0.3),
-], gapsAfter: List.filled(hz.length, 0.04)).encode();
+  for (final f in hz) (f, _scaleNote),
+], gapsAfter: List.filled(hz.length, _scaleGap)).encode();
+
+List<double> _scaleOnsets(List<double> hz) => [
+  for (var i = 0; i < hz.length; i++) i * (_scaleNote + _scaleGap),
+];
 
 /// [scale] from [item]'s first note.
-List<int> _scaleAs(ScaleChoiceItem item, ScaleKind scale) =>
-    renderScale(ScaleChoiceItem(rootHz: item.rootHz, scale: scale).hz);
+List<double> _scaleAs(ScaleChoiceItem item, ScaleKind scale) =>
+    ScaleChoiceItem(rootHz: item.rootHz, scale: scale).hz;
 
 /// Seviye 17 mixed round: each item is an interval, degree or scale
 /// question; [correctOf] is the index within that item's own kind's
@@ -421,18 +524,43 @@ class MixedChoiceRound implements ListenChoiceRound {
     };
   }
 
+  ScaleDegreeItem _degreeAs(int item, int option) =>
+      _asDegree(round.items[item].degree!, round.level.degrees.degrees[option]);
+
   @override
-  List<int> wavAs(int item, int option) {
+  List<double> notesAs(int item, int option) {
     final i = round.items[item];
-    final level = round.level;
     switch (i.kind) {
       case MixedKind.interval:
-        final (a, b) = stepSizeAs(i.interval!, level.intervals.steps[option]);
+        final (a, b) = stepSizeAs(
+          i.interval!,
+          round.level.intervals.steps[option],
+        );
+        return [a, b];
+      case MixedKind.degree:
+        return _degreeNotes(_degreeAs(item, option));
+      case MixedKind.scale:
+        return _scaleAs(i.scale!, round.level.scales.scales[option]);
+    }
+  }
+
+  @override
+  List<double> onsetsAs(int item, int option) => switch (kindOf(item)) {
+    MixedKind.interval => tonePairOnsets,
+    MixedKind.degree => _degreeOnsets(_degreeAs(item, option)),
+    MixedKind.scale => _scaleOnsets(notesAs(item, option)),
+  };
+
+  @override
+  List<int> wavAs(int item, int option) {
+    switch (kindOf(item)) {
+      case MixedKind.interval:
+        final [a, b] = notesAs(item, option);
         return renderTonePair(a, b).encode();
       case MixedKind.degree:
-        return _degreeAs(i.degree!, level.degrees.degrees[option]);
+        return renderDegreeItem(_degreeAs(item, option));
       case MixedKind.scale:
-        return _scaleAs(i.scale!, level.scales.scales[option]);
+        return renderScale(notesAs(item, option));
     }
   }
 
@@ -453,6 +581,10 @@ class MixedChoiceRound implements ListenChoiceRound {
 
 /// After a wrong answer: the learner's own answer or the right one.
 enum CompareSide { chosen, correct }
+
+/// What the speaker is really playing now: the item itself, an example, or
+/// one side of a comparison.
+enum ListenSound { item, example, chosen, correct }
 
 enum ListenChoicePhase { idle, playing, answering, feedback, finished, closed }
 
@@ -543,6 +675,18 @@ class ListenChoiceController extends ChangeNotifier {
   int _epoch = 0;
   bool _audioActive = true;
 
+  /// The sound that has really started (its clip is running, not only asked
+  /// for) and how many have started so far, so a drawing can follow it.
+  /// Display only: listens, answer time and results never read them.
+  ListenSound? sounding;
+  int soundsStarted = 0;
+
+  void _sounds(ListenSound sound) {
+    sounding = sound;
+    soundsStarted++;
+    notifyListeners();
+  }
+
   /// Length of the sound started last (the listen ring fills over it).
   Duration lastSoundLength = Duration.zero;
 
@@ -575,6 +719,7 @@ class ListenChoiceController extends ChangeNotifier {
   void _set(ListenChoicePhase next) {
     if (_closed) return;
     phase = next;
+    if (next == ListenChoicePhase.playing) sounding = null;
     notifyListeners();
   }
 
@@ -614,12 +759,14 @@ class ListenChoiceController extends ChangeNotifier {
       final handle = await player.playWav(wav);
       handle.completed.ignore();
       if (epoch != _epoch || _closed) return;
+      _sounds(ListenSound.item);
       await handle.completed;
     } catch (_) {
       if (epoch != _epoch || _closed) return;
       playbackFailed = true;
     }
     if (epoch != _epoch || _closed) return;
+    sounding = null;
     if (!playbackFailed) {
       plays[index]++;
       _heard = true;
@@ -701,6 +848,7 @@ class ListenChoiceController extends ChangeNotifier {
     ++_extraEpoch;
     extraPlaying = false;
     comparing = null;
+    sounding = null;
   }
 
   /// Plays an unscored example before answering (the "listen first"
@@ -721,6 +869,16 @@ class ListenChoiceController extends ChangeNotifier {
     notifyListeners();
     try {
       final handle = await player.playWav(wav);
+      if (!_closed && extra == _extraEpoch) {
+        _sounds(switch (side) {
+          CompareSide.chosen => ListenSound.chosen,
+          CompareSide.correct => ListenSound.correct,
+          null =>
+            phase == ListenChoicePhase.feedback
+                ? ListenSound.item
+                : ListenSound.example,
+        });
+      }
       await handle.completed;
     } catch (_) {
       // An extra listen failing changes nothing in the round.
@@ -728,6 +886,7 @@ class ListenChoiceController extends ChangeNotifier {
     if (_closed || extra != _extraEpoch) return;
     extraPlaying = false;
     comparing = null;
+    sounding = null;
     notifyListeners();
   }
 
@@ -783,6 +942,7 @@ class ListenChoiceController extends ChangeNotifier {
         ++_extraEpoch;
         extraPlaying = false;
       }
+      sounding = null;
       _set(ListenChoicePhase.idle);
       if (autoPlay) await play();
       return;

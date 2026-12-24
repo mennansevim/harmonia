@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 
 import '../../app/theme/resonia_theme.dart';
 import '../../app/ui/jelly.dart';
+import '../../app/ui/stage_tone.dart';
 import '../../domain/lang.dart';
 import '../../trainer/prepare/pattern_guide.dart';
 import '../../trainer/prepare/stair_scene.dart';
@@ -185,6 +186,7 @@ class _MimeSceneState extends State<MimeScene>
             painter: _MimePainter(
               widget.stepId,
               1 - left / math.max(1, widget.total),
+              StageTheme.of(context),
               _time,
             ),
           ),
@@ -216,7 +218,9 @@ class _MimeSceneState extends State<MimeScene>
 }
 
 class _MimePainter extends CustomPainter {
-  _MimePainter(this.stepId, this.done, this.time) : super(repaint: time);
+  _MimePainter(this.stepId, this.done, this.stage, this.time)
+    : super(repaint: time);
+  final StageColors stage;
   final String stepId;
   final double done;
   final ValueNotifier<double> time;
@@ -226,10 +230,10 @@ class _MimePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     final floor = size.height - band, t = time.value;
-    JellyInk.ground(canvas, size, floor);
+    JellyInk.ground(canvas, size, floor, stage);
     canvas.drawRect(
       Rect.fromLTRB(0, floor, size.width * done.clamp(0, 1), size.height),
-      JellyInk.fill(JellyColors.lift.withValues(alpha: 0.55)),
+      JellyInk.fill(stage.lift.withValues(alpha: 0.55)),
     );
     final body = JellyBody();
     // Shoulders rise and drop, head tilts; a jaw that opens by itself;
@@ -265,7 +269,7 @@ class _MimePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_MimePainter old) =>
-      old.done != done || old.stepId != stepId;
+      old.done != done || old.stepId != stepId || old.stage != stage;
 }
 
 /// The four parts side by side: thin and tall for soprano, wide and low for
@@ -329,7 +333,12 @@ class _PartSceneState extends State<PartScene>
     children: [
       RepaintBoundary(
         child: CustomPaint(
-          painter: _PartPainter(_bodies, widget.part.index, _time),
+          painter: _PartPainter(
+            _bodies,
+            widget.part.index,
+            StageTheme.of(context),
+            _time,
+          ),
         ),
       ),
       Padding(
@@ -379,8 +388,9 @@ class _PartSceneState extends State<PartScene>
 }
 
 class _PartPainter extends CustomPainter {
-  _PartPainter(this.bodies, this.selected, Listenable time)
+  _PartPainter(this.bodies, this.selected, this.stage, Listenable time)
     : super(repaint: time);
+  final StageColors stage;
   final List<JellyBody> bodies;
   final int selected;
 
@@ -388,7 +398,7 @@ class _PartPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     final floor = size.height - _PartSceneState._band;
-    JellyInk.ground(canvas, size, floor);
+    JellyInk.ground(canvas, size, floor, stage);
     const widths = _PartSceneState._widths;
     final unit =
         (size.width - _PartSceneState._side * 2 - _PartSceneState._gap * 3) /
@@ -431,5 +441,6 @@ class _PartPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PartPainter old) => old.selected != selected;
+  bool shouldRepaint(_PartPainter old) =>
+      old.selected != selected || old.stage != stage;
 }

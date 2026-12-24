@@ -11,7 +11,7 @@ import 'package:resonia/trainer/domain/learning_package.dart';
 import 'package:resonia/trainer/koro/dictation.dart';
 import 'package:resonia/trainer/learn/dictation_pages.dart';
 import 'package:resonia/trainer/learn/package_flow.dart';
-import 'package:resonia/trainer/ui/shrink_or_scroll.dart';
+import 'package:resonia/trainer/ui/jelly_stage.dart';
 import 'package:resonia/trainer/domain/trainers.dart';
 import 'package:resonia/trainer/quiz/quiz.dart';
 import 'package:resonia/trainer/quiz/quiz_view.dart';
@@ -55,15 +55,11 @@ int answersShown() {
   return n;
 }
 
-/// Where the whole question (prompt, disc, every answer) fits the screen;
-/// elsewhere the middle scrolls, but "Sonraki" stays on screen anyway.
-/// Measured 2026-12-07 at text 1.0: up to four answers fit a 390×844
-/// phone, two answers a 375×667 one too. Elsewhere (smaller phones, larger
-/// text, the 6–12 answers of S15–S17) the middle scrolls.
+/// Where the whole question (stage and every answer) fits the screen;
+/// elsewhere the middle scrolls, but the bottom button stays on screen.
 bool fitsWithoutScroll(Size size, double scale, int answers) =>
     scale == 1.0 &&
-    ((answers <= 4 && size.height >= 844) ||
-        (answers <= 2 && size.height >= 667));
+    (size.height >= 844 || (answers <= 4 && size.height >= 667));
 
 void main() {
   setUpAll(loadTourFonts);
@@ -113,45 +109,61 @@ void main() {
             Rect r(String k) => tester.getRect(find.byKey(Key(k)));
             final count = answersShown();
             final last = find.byKey(Key('listen_option_${count - 1}'));
-            final fits = fitsWithoutScroll(size, scale, count);
-            if (!fits) {
-              await tester.ensureVisible(find.byKey(const Key('listen_play')));
-              await step(300);
-            }
-            // Words keep the learner's text size: only the disc shrinks.
+            // A check's own label takes a row more on a small phone.
+            final fits =
+                fitsWithoutScroll(size, scale, count) &&
+                !(inCheck && (count > 4 || (count > 2 && size.height < 844)));
+            // Words keep the learner's text size.
             final line = 12 * 1.4 * scale - 0.5;
             expect(r('listen_volume_hint').height, greaterThanOrEqualTo(line));
-            // The disc itself (its caption sits under it).
-            await tester.tap(find.byKey(const Key('listen_disc_echo')));
-            await step(500);
-            final viewport = tester.getRect(find.byType(ShrinkOrScroll));
-            if (fits) {
-              // The answers are on screen without scrolling, above the
-              // "Sonraki" bar.
-              expect(
-                tester.getRect(last).bottom,
-                lessThanOrEqualTo(viewport.bottom),
-              );
-            } else {
-              // Scroll fallback: bring the last answer into view.
-              Scrollable.ensureVisible(
-                tester.element(last),
-                alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-              );
-              await step(300);
+            // Listening never needs a scroll.
+            final listen = r('listen_play');
+            expect(listen.top, greaterThanOrEqualTo(0));
+            expect(listen.bottom, lessThanOrEqualTo(size.height));
+            final page = tester.state<ScrollableState>(
+              find
+                  .descendant(
+                    of: find.byType(StagePage),
+                    matching: find.byType(Scrollable),
+                  )
+                  .first,
+            );
+            if (fits) expect(page.position.maxScrollExtent, 0);
+            await tester.tap(find.byKey(const Key('listen_play')));
+            // The answers come into view by themselves while it sounds.
+            for (var i = 0; i < 8; i++) {
+              await step(100);
             }
-            final optBefore = tester.getRect(last);
-            final discBefore = r('listen_play');
+            expect(
+              tester.getRect(last).bottom,
+              lessThanOrEqualTo(r('listen_play').top),
+            );
+            final options = [
+              for (var i = 0; i < count; i++) r('listen_option_$i'),
+            ];
+            final stage = tester.getRect(find.byType(JellyStage));
+            final bar = r('listen_play').top;
             await tester.tap(last);
             await step(900);
             // Nothing moves when the feedback comes.
-            expect(tester.getRect(last), optBefore);
-            expect(r('listen_play'), discBefore);
-            // Right: the listen-again hint. Wrong: the two answers to
-            // compare, big enough to tap and inside the held room.
-            if (find.byKey(const Key('compare_chosen')).evaluate().isEmpty) {
-              expect(r('listen_again_hint').height, greaterThanOrEqualTo(line));
-            } else {
+            expect([
+              for (var i = 0; i < count; i++) r('listen_option_$i'),
+            ], options);
+            expect(tester.getRect(find.byType(JellyStage)), stage);
+            expect(r('listen_next').top, bar);
+            // What the item was, or that it can be heard again.
+            final told = find.byKey(const Key('listen_explained'));
+            expect(
+              r(
+                told.evaluate().isEmpty
+                    ? 'listen_again_hint'
+                    : 'listen_explained',
+              ).height,
+              greaterThanOrEqualTo(line),
+            );
+            // Wrong: the two answers to compare, big enough to tap and
+            // inside the held room.
+            if (find.byKey(const Key('compare_chosen')).evaluate().isNotEmpty) {
               for (final side in ['compare_chosen', 'compare_correct']) {
                 expect(r(side).height, greaterThanOrEqualTo(48));
                 expect(
@@ -248,28 +260,64 @@ void main() {
         await tapIn(tester, 'dictation_next');
       });
 
-      testWidgets('rhythm dictation $profile', (tester) async {
-        await setUp(tester);
-        const level = draftRhythmDictationB1;
-        await tester.pumpWidget(
-          MaterialApp(
-            home: RhythmDictationPage(
-              level: level,
-              title: 'Ritim diktesi',
-              player: FakeClipPlayer()..end.complete(),
-              history: InMemoryResultHistory(),
-              isClean: RhythmDictationMeasuredExercise(level).isClean,
-              random: Random(3),
+      for (final level in [draftRhythmDictationB1, draftRhythmDictationB3]) {
+        testWidgets('rhythm dictation ${level.mode.name} $profile', (
+          tester,
+        ) async {
+          await setUp(tester);
+          final round = RhythmDictationRound.generate(level, Random(3));
+          await tester.pumpWidget(
+            MaterialApp(
+              home: RhythmDictationPage(
+                level: level,
+                title: 'Ritim diktesi',
+                player: FakeClipPlayer()..end.complete(),
+                history: InMemoryResultHistory(),
+                isClean: RhythmDictationMeasuredExercise(level).isClean,
+                random: Random(3),
+              ),
             ),
-          ),
-        );
-        await tester.pump(const Duration(milliseconds: 300));
-        expect(tester.takeException(), isNull);
-        await tapIn(tester, 'rhythm_dictation_listen');
-        await tapIn(tester, 'rhythm_dictation_option_0');
-        onScreen(tester, 'rhythm_dictation_next');
-        await tapIn(tester, 'rhythm_dictation_next');
-      });
+          );
+          await tester.pump(const Duration(milliseconds: 300));
+          expect(tester.takeException(), isNull);
+          onScreen(tester, 'rhythm_dictation_listen');
+          await tapIn(tester, 'rhythm_dictation_listen');
+          final stage = find.byType(JellyStage);
+          final Rect before;
+          if (level.mode == RhythmDictationMode.choose) {
+            final option = find.byKey(const Key('rhythm_dictation_option_0'));
+            await tester.ensureVisible(option);
+            await tester.pump(const Duration(milliseconds: 300));
+            before = tester.getRect(stage);
+            await tester.tap(option);
+          } else {
+            for (final b in round.items.first.measure) {
+              await tapIn(tester, 'rhythm_box_${b.name}');
+            }
+            before = tester.getRect(stage);
+            onScreen(tester, 'rhythm_dictation_check');
+            await tester.tap(find.byKey(const Key('rhythm_dictation_check')));
+          }
+          for (var i = 0; i < 5; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+            expect(tester.takeException(), isNull);
+          }
+          if (level.mode == RhythmDictationMode.choose) {
+            expect(tester.getRect(stage), before);
+          } else {
+            // The boxes leave, so the page goes back up to the result.
+            expect(tester.getSize(stage), before.size);
+            final page = tester.getRect(find.byType(StagePage));
+            final told = tester.getRect(
+              find.byKey(const Key('rhythm_dictation_feedback')),
+            );
+            expect(told.top, greaterThanOrEqualTo(page.top));
+            expect(told.bottom, lessThanOrEqualTo(page.bottom));
+          }
+          onScreen(tester, 'rhythm_dictation_next');
+          await tapIn(tester, 'rhythm_dictation_next');
+        });
+      }
 
       Future<void> pushOnApp(WidgetTester tester, Widget screen) async {
         final store = memoryStore({'onboardingDone': true, 'setupDone': true});

@@ -2,12 +2,16 @@
 name: Vocalart
 description: Ear, rhythm, memory and voice training: a sky-blue deck where every sound is a card.
 colors:
-  action-blue: "#2458BB"
-  action-blue-deep: "#17449B"
+  action-blue: "#3A6CC4"
+  action-blue-deep: "#2C59A8"
+  ink-blue: "#2A5BB2"
+  stage-voice: "#925483"
+  stage-voice-deep: "#7A436D"
+  stage-voice-soft: "#F6E4F1"
   on-action: "#FFFFFF"
   selection-sky: "#DCE9FF"
   selection-mist: "#E8F0FF"
-  eyebrow-blue: "#2458BB"
+  eyebrow-blue: "#2A5BB2"
   sky-canvas: "#F3F7FC"
   card-white: "#FFFFFF"
   navy-ink: "#121F3D"
@@ -231,13 +235,32 @@ A cool, low-saturation sky world with one confident action blue. Semantic
 colours appear only to carry their meaning.
 
 ### Primary
-- **Action Blue** (action-blue): every primary action fill (`BigButton`,
-  hero actions), the brand accent for text, icons and outlines, the eyebrow
-  labels, and the focused input border. It always carries white. The compat
-  token names `TC.sun`, `TC.primary` and `TC.sunInk` all resolve here in the
-  light palette.
+- **Action Blue** (action-blue, `TC.sun`): every primary action fill
+  (`BigButton`, hero actions) outside an exercise. It always carries white.
+  `TC.block` is for a large surface (story card, front card, play button):
+  the same blue in light, the pale dark-accent in dark, with `TC.onBlock` for
+  what sits on it.
+- **Ink Blue** (ink-blue, `TC.primary`, `TC.sunInk`): text, icons, outlines,
+  eyebrow labels and the focused input border. Never a large fill.
 - **Deep Action Blue** (action-blue-deep): the pressed and shadow tone under
   blue actions.
+
+### Exercise Families (TEMA-01)
+An exercise page takes its family's tone (`StageTone`): stage, main button,
+progress bar and chips together. Lightness and saturation stay close to the
+action blue; only the hue turns, so blue does not rule every screen (user
+decision 2026-12-24).
+- **Rhythm:** the action blue. **Voice** (stage-voice): choir warm-up and part
+  lessons, a muted plum.
+- **Direction** (petrol): which way it goes; pitch pairs, tune shapes, half or
+  whole step. Notes are balloons.
+- **Distance** (violet): how far; intervals, degrees, scales, the mixed round.
+  Notes are hanging lanterns.
+- Clay for dictation exists only in the design study until its screens move.
+- Before the answer every object has the same size and height, and their
+  number never depends on the item. The answer lifts them to their pitch.
+- No family uses green, amber or red: mint, honey and red carry the verdict.
+- To change a colour, edit `lib/app/ui/stage_tone.dart` only.
 
 ### Secondary
 - **Selection Sky** (selection-sky): selected chips, segments, mode and
@@ -288,8 +311,8 @@ keyboard legend), and only under large bold glyphs.
 
 ### Dark Palette
 Ocean surfaces: dark-canvas, dark-card and dark-line, with dark-ink text.
-Text, icons and thin strokes switch to the pale dark-accent blue, while the
-action fill stays action-blue with white text. Roles are identical; screens
+Text, icons and thin strokes switch to the pale dark-accent blue. The action
+fill and every stage go one step darker (action blue #2F5AA6) with white text. Roles are identical; screens
 read `TC` tokens and never pick a palette.
 
 ### Named Rules
@@ -383,7 +406,7 @@ and the hero card's diffuse drop.
 ### Shadow Vocabulary
 - **Deck ledge** (`0 5px 0 deck-shadow`, no blur): under every pressable
   `DeckCard`. On press the card drops onto it (translateY 5 px, 90 ms).
-- **Action lift** (`0 4px 10px rgba(36,88,187,0.16)`): under the blue
+- **Action lift** (`0 4px 10px`, the button's own colour at 16 %): under the
   primary button, which also carries a very subtle diagonal gradient.
 - **Hero drop** (`0 8px 24px -6px rgba(0,0,0,0.12)`): the single hero card.
 
@@ -410,7 +433,8 @@ and the hero's decorative ring orbs.
 ### Buttons
 Confident but quiet: a full-width pill with a slight squeeze on press.
 - **Shape:** 56 px tall, 19 px radius (18 px for neutral fills).
-- **Primary (`BigButton`):** action blue with white 17 px Inter Bold,
+- **Primary (`BigButton`):** action blue, or the exercise family's tone on an
+  exercise page, with white 17 px Inter Bold,
   optional leading icon and trailing chevron, a subtle top-left → bottom-right
   gradient and the action lift. Busy shows three pulsing dots.
 - **Press:** `Pressable` squeeze, to 0.97 over 120 ms ease-out, with the
@@ -491,9 +515,10 @@ ivory keys carrying navy glyphs. It is used for the note-name keyboard and
 teaching diagrams. A pressed key sinks.
 
 ### Rhythm Stage (RITIM-JOLE-01, RITIM-JOLE-02, signature)
-Tap echo, clap echo and rhythm dictation share one layout: `ExerciseHeader`,
-the blue jelly stage (`JellyStage`, 28 px radius, the same colours in light
-and dark), then one pinned row with the action. One jelly per beat, as wide
+Tap echo, clap echo and rhythm dictation, and the choir's warm-up and part
+lessons, share one page (`ExercisePage`): `ExerciseHeader`, the stage in the
+family's tone (`JellyStage`, 28 px radius), then one pinned row with the
+action. One jelly per beat, as wide
 as the wait until the next one; a white ball bounces over them.
 
 - White words on the stage: a small line (rhythm, clap count, tempo in words),
@@ -545,7 +570,8 @@ appears on a correct answer. A user setting hides it. When it's hidden the
   new tokens to both palettes first.
 - **Do** give pressable cards the 5 px deck ledge, and keep status cards
   flat.
-- **Do** keep one primary blue action per screen, and use `SoftButton` or
+- **Do** keep at most one large blue surface per screen.
+- **Do** keep one primary action per screen, and use `SoftButton` or
   `TextLink` for the second.
 - **Do** keep body text at 15 pt and route capitals through `trCaps`.
 - **Do** make every animation instant under Reduce Motion. In tests, use

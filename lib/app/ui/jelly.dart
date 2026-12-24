@@ -2,15 +2,15 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'stage_tone.dart';
+
 /// What the jelly scenes share: the rhythm screen's beats, the choir's
 /// notes and parts. Colours, the squash and lean physics, the body's
 /// outline and the ball. Display only.
 
-/// Colours of the blue stage, the same in light and dark mode.
+/// What the bodies are painted with, the same on every stage and in light
+/// and dark mode. The stage's own colours come from [StageColors].
 abstract final class JellyColors {
-  static const field = Color(0xFF2458BB);
-  static const deep = Color(0xFF17449B);
-  static const lift = Color(0xFF5C86D6);
   static const ice = Color(0xFFDCE9FF);
   static const caught = Color(0xFF5FF0C0);
   static const shifted = Color(0xFFFFD27A);
@@ -148,16 +148,16 @@ abstract final class JellyInk {
   }
 
   /// The pale half circle behind the bodies and the dark band they stand on.
-  static void ground(Canvas c, Size size, double floor) {
+  static void ground(Canvas c, Size size, double floor, StageColors stage) {
     c
       ..drawCircle(
         Offset(size.width / 2, floor),
         math.min(floor, math.min(250, size.width * 0.72)),
-        fill(JellyColors.lift.withValues(alpha: 0.22)),
+        fill(stage.lift.withValues(alpha: 0.16)),
       )
       ..drawRect(
         Rect.fromLTRB(0, floor, size.width, size.height),
-        fill(JellyColors.deep),
+        fill(stage.deep),
       );
   }
 

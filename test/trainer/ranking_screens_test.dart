@@ -123,7 +123,7 @@ void main() {
       RankedAttempt(correct: 8, total: 8, answerMs: 1, at: DateTime.utc(2026)),
     );
     await pump(tester, DailyChallengePage(day: store.now, tier: tier));
-    expect(find.text('GÜNÜN MEYDAN OKUMASI'), findsOneWidget);
+    expect(find.text('Günün meydan okuması'), findsOneWidget);
     await playChallenge(tester, tier, wrong: 1);
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byKey(const Key('listen_score')), findsOneWidget);

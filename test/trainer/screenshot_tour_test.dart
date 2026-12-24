@@ -131,16 +131,9 @@ Future<void> _firstLesson(_Tour t) async {
   await t.shot('lesson_examples');
   final level = draftPitchLevels.first;
   final round = PitchPairRound(level, math.Random(_seed));
-  // The disc's own circle: under large text it shrinks to its smallest
-  // size above its caption, and the middle of the pair is empty page.
-  final disc = find.descendant(
-    of: t.key('listen_play'),
-    matching: find.byType(FittedBox),
-  );
   for (var i = 0; i < PitchPairRound.items; i++) {
     await t.toTop();
-    await t.revealFinder(disc);
-    await t.tapFinder(disc, 'listen disc', ms: 300);
+    await t.tap('listen_play', ms: 300);
     if (i == 0) {
       await t.shotOnce('lesson_listening');
       t.player.end.complete();

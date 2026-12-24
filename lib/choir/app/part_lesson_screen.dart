@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../app/ui/stage_tone.dart';
 import '../../domain/lang.dart';
 import '../../trainer/app/scope.dart';
 import '../../trainer/domain/music.dart';
 import '../../trainer/koro/melody_echo_levels.dart' show echoRange;
 import '../../trainer/prepare/pattern_guide.dart';
 import '../../trainer/ui/exercise_header.dart';
+import '../../trainer/ui/exercise_page.dart';
 import '../../trainer/ui/jelly_stage.dart';
 import '../../trainer/ui/kit.dart';
 import '../../trainer/ui/screen_awake.dart';
@@ -129,50 +131,45 @@ class _PartLessonScreenState extends State<PartLessonScreen>
       },
       child: ScreenAwake(
         on: _turn == _Turn.running,
-        child: Scaffold(
-          backgroundColor: TC.canvas,
-          body: SafeArea(
-            child: Column(
-              children: [
-                ExerciseHeader(
-                  category: index == null
-                      ? tr('Partim', 'My part')
-                      : '$name · ${index + 1} / ${block.steps.length}',
-                  title: index == null
-                      ? tr('Parti dersi', 'Part lesson')
-                      : _exercises[index].pattern.title,
-                  onBack: () =>
-                      index == null ? Navigator.of(context).pop() : _open(null),
-                  progress: index == null
-                      ? null
-                      : (index + (_turn == _Turn.done ? 1 : 0)) /
-                            block.steps.length,
-                  chips: index == null
-                      ? [
-                          ExerciseChip(
-                            tr(
-                              'Taslak · eğitimci onayı bekliyor',
-                              'Draft · awaiting educator review',
-                            ),
-                            key: const Key('part_lesson_draft'),
-                            warn: true,
-                          ),
-                          ExerciseChip(tr('Mikrofon kapalı', 'Microphone off')),
-                        ]
-                      : const [],
-                ),
-                Expanded(child: index == null ? _overview() : _step(index)),
-                if (index != null) ...[
-                  if (_turn != _Turn.done)
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(20, 0, 20, 10),
-                      child: StopNote(),
+        child: ExercisePage(
+          tone: StageTone.voice,
+          header: ExerciseHeader(
+            category: index == null
+                ? tr('Partim', 'My part')
+                : '$name · ${index + 1} / ${block.steps.length}',
+            title: index == null
+                ? tr('Parti dersi', 'Part lesson')
+                : _exercises[index].pattern.title,
+            onBack: () =>
+                index == null ? Navigator.of(context).pop() : _open(null),
+            progress: index == null
+                ? null
+                : (index + (_turn == _Turn.done ? 1 : 0)) / block.steps.length,
+            chips: index == null
+                ? [
+                    ExerciseChip(
+                      tr(
+                        'Taslak · eğitimci onayı bekliyor',
+                        'Draft · awaiting educator review',
+                      ),
+                      key: const Key('part_lesson_draft'),
+                      warn: true,
                     ),
-                  _actions(index),
-                ],
-              ],
-            ),
+                    ExerciseChip(tr('Mikrofon kapalı', 'Microphone off')),
+                  ]
+                : const [],
           ),
+          body: index == null ? _overview() : _step(index),
+          pinned: [
+            if (index != null) ...[
+              if (_turn != _Turn.done)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(20, 0, 20, 10),
+                  child: StopNote(),
+                ),
+              _actions(index),
+            ],
+          ],
         ),
       ),
     );
@@ -332,7 +329,10 @@ class _StepRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: Row(
             children: [
-              Text('$number', style: TT.section.copyWith(color: TC.primary)),
+              Text(
+                '$number',
+                style: TT.section.copyWith(color: StageTheme.of(context).ink),
+              ),
               const SizedBox(width: 14),
               Expanded(child: Text(title, style: TT.section)),
               Icon(Ic.chevronRight, size: 20, color: TC.muted),

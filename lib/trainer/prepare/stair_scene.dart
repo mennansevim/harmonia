@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 
 import '../../app/theme/resonia_theme.dart';
 import '../../app/ui/jelly.dart';
+import '../../app/ui/stage_tone.dart';
 import 'sung_pattern.dart';
 
 /// Who has the pattern now.
@@ -221,7 +222,7 @@ class _StairSceneState extends State<StairScene>
             : (d) => _touch(d.localPosition, context.size!),
         child: CustomPaint(
           size: Size.infinite,
-          painter: _StairPainter(this, _frame),
+          painter: _StairPainter(this, StageTheme.of(context), _frame),
         ),
       ),
     ),
@@ -263,14 +264,15 @@ class _StairLayout {
 }
 
 class _StairPainter extends CustomPainter {
-  _StairPainter(this.s, Listenable frame) : super(repaint: frame);
+  _StairPainter(this.s, this.stage, Listenable frame) : super(repaint: frame);
   final _StairSceneState s;
+  final StageColors stage;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     final box = _StairLayout(s._p, size);
-    JellyInk.ground(canvas, size, box.floor);
+    JellyInk.ground(canvas, size, box.floor, stage);
     if (s._p.glide) return _hill(canvas, box);
 
     final p = s._p, mode = s.widget.mode, t = s._shown;

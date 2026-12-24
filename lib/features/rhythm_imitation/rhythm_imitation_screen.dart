@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/theme/resonia_theme.dart';
-import '../../app/ui/jelly.dart';
 import '../../application/result_history.dart';
 import '../../application/rhythm_imitation_controller.dart';
 import '../../domain/audio/audio_capture.dart';
@@ -27,6 +26,8 @@ import '../../domain/lang.dart';
 import '../../domain/learning/rhythm_next_step.dart';
 import '../../trainer/ui/beat_counts.dart';
 import '../../trainer/ui/exercise_header.dart';
+import '../../trainer/ui/exercise_page.dart';
+import '../../trainer/ui/jelly_stage.dart';
 import '../../trainer/ui/kit.dart';
 import '../../trainer/ui/rhythm_track.dart';
 
@@ -285,235 +286,214 @@ class _RhythmImitationScreenState extends State<RhythmImitationScreen>
         // A history still writing must finish before the page closes, or the
         // package would not see the round.
         final saved = widget.history == null || c.recordOutcome != null;
-        return Scaffold(
-          backgroundColor: TC.canvas,
-          body: SafeArea(
-            child: Column(
-              children: [
-                ExerciseHeader(
-                  title: widget.title ?? tr('Ritim tekrarı', 'Rhythm echo'),
-                  category: tr('Kulak eğitimi, ritim', 'Ear training, rhythm'),
-                  progress: (index + 1) / patterns.length,
-                  progressColor: TC.koro,
-                  onInfo: () => showExerciseInfoSheet(
-                    context,
-                    title: tr('Bu egzersiz hakkında', 'About this exercise'),
-                    paragraphs: [
-                      if (c.pattern.review !=
-                          ContentReviewStatus.educatorApproved)
-                        tr(
-                          'Taslak içerik: desenler ve geçme ölçütü eğitimci onayı bekliyor.',
-                          'Draft content: the patterns and the pass criterion await educator approval.',
-                        ),
-                      tr(
-                        'Zamanlama, ekrana bastığın an ölçülür. Ses ve titreşim yalnız geri bildirimdir, ölçümü geciktirmez.',
-                        'Timing is taken the moment you press the screen. The sound and vibration are only feedback and never delay it.',
-                      ),
-                      tr(
-                        'Referans çalarken yapılan dokunuşlar değerlendirilmez. Sonuç yalnız bu cihazdaki geçmişe kaydedilir.',
-                        'Taps made while the reference plays are not assessed. Results are saved only to the history on this device.',
-                      ),
-                    ],
+        return ExercisePage(
+          tone: StageTone.rhythm,
+          header: ExerciseHeader(
+            title: widget.title ?? tr('Ritim tekrarı', 'Rhythm echo'),
+            category: tr('Kulak eğitimi, ritim', 'Ear training, rhythm'),
+            progress: (index + 1) / patterns.length,
+            onInfo: () => showExerciseInfoSheet(
+              context,
+              title: tr('Bu egzersiz hakkında', 'About this exercise'),
+              paragraphs: [
+                if (c.pattern.review != ContentReviewStatus.educatorApproved)
+                  tr(
+                    'Taslak içerik: desenler ve geçme ölçütü eğitimci onayı bekliyor.',
+                    'Draft content: the patterns and the pass criterion await educator approval.',
                   ),
-                  chips: [
-                    // One pattern (a package step): no "level 1/1" and no
-                    // picker; the step title says what it is.
-                    if (patterns.length > 1)
-                      ExerciseChip(
-                        tr(
-                          'Seviye ${index + 1}/${patterns.length}',
-                          'Level ${index + 1}/${patterns.length}',
+                tr(
+                  'Zamanlama, ekrana bastığın an ölçülür. Ses ve titreşim yalnız geri bildirimdir, ölçümü geciktirmez.',
+                  'Timing is taken the moment you press the screen. The sound and vibration are only feedback and never delay it.',
+                ),
+                tr(
+                  'Referans çalarken yapılan dokunuşlar değerlendirilmez. Sonuç yalnız bu cihazdaki geçmişe kaydedilir.',
+                  'Taps made while the reference plays are not assessed. Results are saved only to the history on this device.',
+                ),
+              ],
+            ),
+            chips: [
+              // One pattern (a package step): no "level 1/1" and no
+              // picker; the step title says what it is.
+              if (patterns.length > 1)
+                ExerciseChip(
+                  tr(
+                    'Seviye ${index + 1}/${patterns.length}',
+                    'Level ${index + 1}/${patterns.length}',
+                  ),
+                ),
+              if (c.pattern.review != ContentReviewStatus.educatorApproved)
+                ExerciseChip(
+                  tr(
+                    'Taslak, eğitimci onayı bekliyor',
+                    'Draft, awaiting educator approval',
+                  ),
+                  key: const Key('rhythm_draft_label'),
+                  warn: true,
+                ),
+              if (c.retentionCheck)
+                ExerciseChip(
+                  tr('Tek dinleme', 'Single listen'),
+                  key: const Key('rhythm_retention_label'),
+                  warn: true,
+                ),
+              if (c.isGuided)
+                ExerciseChip(
+                  tr('Hedefli tekrar', 'Targeted repeat'),
+                  key: const Key('rhythm_guided_label'),
+                  warn: true,
+                ),
+            ],
+          ),
+          body: _body(
+            fill: !finished,
+            // The whole stage takes taps, so while a rhythm is
+            // being tapped a slipping finger must not scroll it.
+            locked: c.phase == RhythmImitationPhase.tapping,
+            top: [
+              if (patterns.length > 1)
+                Center(
+                  child: LevelPicker(
+                    keyPrefix: 'rhythm',
+                    choices: [
+                      for (final p in patterns)
+                        LevelChoice(
+                          id: p.exercise.exercise.id,
+                          title: p.title,
+                          subtitle: p.description,
+                        ),
+                    ],
+                    selectedId: c.pattern.exercise.exercise.id,
+                    onSelected: selectable
+                        ? (id) => c.selectPattern(
+                            patterns.firstWhere(
+                              (p) => p.exercise.exercise.id == id,
+                            ),
+                          )
+                        : null,
+                  ),
+                ),
+              const SizedBox(height: 10),
+            ],
+            stage: finished
+                ? _Stage(
+                    controller: c,
+                    tempo: tempoWord(_quarterBpm(protocol)),
+                    scene: _track(c),
+                  )
+                : _TapStage(
+                    controller: c,
+                    onTap: (index) => _tapSound?.tap(_noteOf(index)),
+                    child: _Stage(
+                      controller: c,
+                      tempo: tempoWord(_quarterBpm(protocol)),
+                      scene: _TapArea(active: c.acceptsTaps, child: _track(c)),
+                    ),
+                  ),
+            below: [
+              if (o != null && finished) ...[
+                const SizedBox(height: 14),
+                _Result(
+                  outcome: o,
+                  clean: c.isLadder ? c.passed : _clean(o),
+                  passPercent: c.isLadder && !c.isGuided ? c.passPercent : null,
+                ),
+                if (!c.isGuided) ..._resultActions(c, o),
+              ],
+            ],
+          ),
+          pinned: [
+            // Like the lesson result: the one primary action is pinned
+            // under the scroll, everything else is a quiet option above.
+            if (o != null && finished)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
+                child: stepDone
+                    ? Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          BigButton(
+                            key: const Key('rhythm_step_done'),
+                            onPressed: saved
+                                ? () => Navigator.of(context).pop(true)
+                                : null,
+                            icon: Ic.arrowRight,
+                            label: tr('Devam et', 'Continue'),
+                          ),
+                          if (!widget.inCheck)
+                            TextLink(
+                              tr(
+                                'Tekrar dinle ve dene',
+                                'Listen and try again',
+                              ),
+                              key: const Key('rhythm_retry'),
+                              onTap: c.retry,
+                            ),
+                        ],
+                      )
+                    : c.isGuided
+                    ? _GuidedActions(controller: c)
+                    : c.passed && c.followingPattern != null
+                    ? BigButton(
+                        key: const Key('rhythm_next_level'),
+                        onPressed: c.advanceAndListen,
+                        icon: Ic.arrowRight,
+                        label: tr(
+                          'Sonraki seviye: ${c.followingPattern!.title}',
+                          'Next level: ${c.followingPattern!.title}',
+                        ),
+                      )
+                    : !widget.packageStep &&
+                          c.nextStep != null &&
+                          nextStepText(c.nextStep!).$3.isNotEmpty
+                    ? BigButton(
+                        key: const Key('rhythm_apply_next'),
+                        onPressed: c.applyNextStep,
+                        icon: Ic.arrowRight,
+                        label: nextStepText(c.nextStep!).$3,
+                      )
+                    : BigButton(
+                        key: const Key('rhythm_retry'),
+                        onPressed: c.retry,
+                        icon: Ic.rotateCcw,
+                        label: tr(
+                          'Tekrar dinle ve dene',
+                          'Listen and try again',
                         ),
                       ),
-                    if (c.pattern.review !=
-                        ContentReviewStatus.educatorApproved)
-                      ExerciseChip(
-                        tr(
-                          'Taslak, eğitimci onayı bekliyor',
-                          'Draft, awaiting educator approval',
-                        ),
-                        key: const Key('rhythm_draft_label'),
-                        warn: true,
-                      ),
-                    if (c.retentionCheck)
-                      ExerciseChip(
-                        tr('Tek dinleme', 'Single listen'),
-                        key: const Key('rhythm_retention_label'),
-                        warn: true,
-                      ),
-                    if (c.isGuided)
-                      ExerciseChip(
-                        tr('Hedefli tekrar', 'Targeted repeat'),
-                        key: const Key('rhythm_guided_label'),
-                        warn: true,
+              ),
+            if (!finished)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
+                child: Column(
+                  children: [
+                    if (c.phase == RhythmImitationPhase.tapping)
+                      BigButton(
+                        key: const Key('rhythm_finish'),
+                        onPressed: c.finish,
+                        icon: Ic.check,
+                        label: tr('Bitirdim', 'I am done'),
+                      )
+                    else
+                      BigButton(
+                        key: const Key('rhythm_listen'),
+                        onPressed: c.canListen ? c.listen : null,
+                        icon: Ic.volume2,
+                        color: c.referencePlays == 0 ? null : TC.card,
+                        label: c.referencePlays == 0
+                            ? tr(
+                                'Dinle (0/${c.maxReferencePlays})',
+                                'Listen (0/${c.maxReferencePlays})',
+                              )
+                            : tr(
+                                'Tekrar dinle (${c.referencePlays}/${c.maxReferencePlays})',
+                                'Listen again (${c.referencePlays}/${c.maxReferencePlays})',
+                              ),
                       ),
                   ],
                 ),
-                Expanded(
-                  child: _body(
-                    fill: !finished,
-                    // The whole blue stage takes taps, so while a rhythm is
-                    // being tapped a slipping finger must not scroll it.
-                    locked: c.phase == RhythmImitationPhase.tapping,
-                    top: [
-                      if (patterns.length > 1)
-                        Center(
-                          child: LevelPicker(
-                            keyPrefix: 'rhythm',
-                            choices: [
-                              for (final p in patterns)
-                                LevelChoice(
-                                  id: p.exercise.exercise.id,
-                                  title: p.title,
-                                  subtitle: p.description,
-                                ),
-                            ],
-                            selectedId: c.pattern.exercise.exercise.id,
-                            onSelected: selectable
-                                ? (id) => c.selectPattern(
-                                    patterns.firstWhere(
-                                      (p) => p.exercise.exercise.id == id,
-                                    ),
-                                  )
-                                : null,
-                          ),
-                        ),
-                      const SizedBox(height: 10),
-                    ],
-                    stage: finished
-                        ? _Stage(
-                            controller: c,
-                            tempo: tempoWord(_quarterBpm(protocol)),
-                            scene: SizedBox(height: 250, child: _track(c)),
-                          )
-                        : _TapStage(
-                            controller: c,
-                            onTap: (index) => _tapSound?.tap(_noteOf(index)),
-                            child: _Stage(
-                              controller: c,
-                              tempo: tempoWord(_quarterBpm(protocol)),
-                              scene: Expanded(
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    minHeight: 250,
-                                  ),
-                                  child: _TapArea(
-                                    active: c.acceptsTaps,
-                                    child: _track(c),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                    below: [
-                      if (o != null && finished) ...[
-                        const SizedBox(height: 14),
-                        _Result(
-                          outcome: o,
-                          clean: c.isLadder ? c.passed : _clean(o),
-                          passPercent: c.isLadder && !c.isGuided
-                              ? c.passPercent
-                              : null,
-                        ),
-                        if (!c.isGuided) ..._resultActions(c, o),
-                      ],
-                    ],
-                  ),
-                ),
-                // Like the lesson result: the one primary action is pinned
-                // under the scroll, everything else is a quiet option above.
-                if (o != null && finished)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
-                    child: stepDone
-                        ? Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              BigButton(
-                                key: const Key('rhythm_step_done'),
-                                onPressed: saved
-                                    ? () => Navigator.of(context).pop(true)
-                                    : null,
-                                icon: Ic.arrowRight,
-                                label: tr('Devam et', 'Continue'),
-                              ),
-                              if (!widget.inCheck)
-                                TextLink(
-                                  tr(
-                                    'Tekrar dinle ve dene',
-                                    'Listen and try again',
-                                  ),
-                                  key: const Key('rhythm_retry'),
-                                  onTap: c.retry,
-                                ),
-                            ],
-                          )
-                        : c.isGuided
-                        ? _GuidedActions(controller: c)
-                        : c.passed && c.followingPattern != null
-                        ? BigButton(
-                            key: const Key('rhythm_next_level'),
-                            onPressed: c.advanceAndListen,
-                            icon: Ic.arrowRight,
-                            label: tr(
-                              'Sonraki seviye: ${c.followingPattern!.title}',
-                              'Next level: ${c.followingPattern!.title}',
-                            ),
-                          )
-                        : !widget.packageStep &&
-                              c.nextStep != null &&
-                              nextStepText(c.nextStep!).$3.isNotEmpty
-                        ? BigButton(
-                            key: const Key('rhythm_apply_next'),
-                            onPressed: c.applyNextStep,
-                            icon: Ic.arrowRight,
-                            label: nextStepText(c.nextStep!).$3,
-                          )
-                        : BigButton(
-                            key: const Key('rhythm_retry'),
-                            onPressed: c.retry,
-                            icon: Ic.rotateCcw,
-                            label: tr(
-                              'Tekrar dinle ve dene',
-                              'Listen and try again',
-                            ),
-                          ),
-                  ),
-                if (!finished)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
-                    child: Column(
-                      children: [
-                        if (c.phase == RhythmImitationPhase.tapping)
-                          BigButton(
-                            key: const Key('rhythm_finish'),
-                            onPressed: c.finish,
-                            icon: Ic.check,
-                            label: tr('Bitirdim', 'I am done'),
-                          )
-                        else
-                          BigButton(
-                            key: const Key('rhythm_listen'),
-                            onPressed: c.canListen ? c.listen : null,
-                            icon: Ic.volume2,
-                            color: c.referencePlays == 0 ? TC.sun : TC.card,
-                            label: c.referencePlays == 0
-                                ? tr(
-                                    'Dinle (0/${c.maxReferencePlays})',
-                                    'Listen (0/${c.maxReferencePlays})',
-                                  )
-                                : tr(
-                                    'Tekrar dinle (${c.referencePlays}/${c.maxReferencePlays})',
-                                    'Listen again (${c.referencePlays}/${c.maxReferencePlays})',
-                                  ),
-                          ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
+              ),
+          ],
         );
       },
     );
@@ -852,8 +832,8 @@ String _status(RhythmImitationController c) => switch (c.phase) {
     'Listen… (taps are not assessed)',
   ),
   RhythmImitationPhase.awaitingTaps => tr(
-    'Hazır olunca mavi alanın her yerine dokunabilirsin.',
-    'When you are ready, tap anywhere on the blue area.',
+    'Hazır olunca renkli alanın her yerine dokunabilirsin.',
+    'When you are ready, tap anywhere on the coloured area.',
   ),
   RhythmImitationPhase.tapping => _tappingStatus(c.tapCount, c.expectedTaps),
   RhythmImitationPhase.evaluating => tr('Karşılaştırılıyor…', 'Comparing…'),
@@ -867,7 +847,8 @@ String _status(RhythmImitationController c) => switch (c.phase) {
   RhythmImitationPhase.closed => tr('Kapandı.', 'Closed.'),
 };
 
-/// The blue stage: what to do in white, the jelly scene under it.
+/// The shared stage with the rhythm's own lines: the status, the live chip,
+/// tempo and notes.
 class _Stage extends StatelessWidget {
   const _Stage({
     required this.controller,
@@ -882,108 +863,100 @@ class _Stage extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = controller;
     final finished = c.phase == RhythmImitationPhase.finished;
-    final small = TT.small.copyWith(color: JellyColors.ice);
+    final small = TT.small.copyWith(color: Colors.white);
     Text line(String text, {Key? key, TextStyle? style}) => Text(
       text,
       key: key,
       textAlign: TextAlign.center,
       style: style ?? small,
     );
-    return Container(
+    return JellyStage(
       key: const Key('rhythm_stage'),
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: JellyColors.field,
-        borderRadius: BorderRadius.circular(28),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+      title: _headline(c),
+      titleKey: const Key('rhythm_headline'),
+      // Its first headline is long: at this size it stays on one line, so
+      // the jellies do not move when it changes to "Listen".
+      titleSize: TT.h2.fontSize!,
+      titleLive: false,
+      minScene: 250,
+      fill: !finished,
+      scene: scene,
+      details: Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Room for the longest line and the live chip from the start
+            // of the answer, so the jellies do not jump away from the
+            // finger with the first tap.
+            Stack(
+              alignment: Alignment.topCenter,
               children: [
-                line(
-                  _headline(c),
-                  key: const Key('rhythm_headline'),
-                  style: TT.h2.copyWith(color: Colors.white),
+                if (c.acceptsTaps)
+                  ExcludeSemantics(
+                    child: Opacity(
+                      opacity: 0,
+                      child: line(
+                        _tappingStatus(c.expectedTaps, c.expectedTaps),
+                      ),
+                    ),
+                  ),
+                Semantics(
+                  liveRegion: true,
+                  child: line(_status(c), key: const Key('rhythm_status')),
                 ),
-                const SizedBox(height: 4),
-                // Room for the longest line and the live chip from the start
-                // of the answer, so the jellies do not jump away from the
-                // finger with the first tap.
-                Stack(
-                  alignment: Alignment.topCenter,
-                  children: [
-                    if (c.acceptsTaps)
-                      ExcludeSemantics(
-                        child: Opacity(
-                          opacity: 0,
-                          child: line(
-                            _tappingStatus(c.expectedTaps, c.expectedTaps),
-                          ),
-                        ),
-                      ),
-                    Semantics(
-                      liveRegion: true,
-                      child: line(_status(c), key: const Key('rhythm_status')),
-                    ),
-                  ],
-                ),
-                if (c.acceptsTaps && (c.pattern.showsBeats || c.isGuided))
-                  _LiveOffset(controller: c)
-                else ...[
-                  const SizedBox(height: 6),
-                  // Tempo in words; BPM is jargon for a beginner (UX
-                  // benchmark).
-                  line(
-                    tr(
-                      '${c.expectedTaps} vuruş · $tempo',
-                      '${c.expectedTaps} beats · $tempo',
-                    ),
-                    style: small.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  if (c.pattern.description.isNotEmpty && !finished)
-                    line(
-                      c.pattern.description,
-                      key: const Key('rhythm_description'),
-                    ),
-                ],
-                if (c.tapsDuringReference > 0 && !finished)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: line(
-                      tr(
-                        'Referans çalarken ${c.tapsDuringReference} dokunuş oldu; bunlar değerlendirilmedi.',
-                        '${c.tapsDuringReference} taps came while the reference played; they were not assessed.',
-                      ),
-                    ),
-                  ),
-                if (c.playbackFailed)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: line(
-                      tr(
-                        'Referans çalınamadı. Yeniden deneyebilirsin.',
-                        'The reference could not play. You can try again.',
-                      ),
-                      key: const Key('rhythm_playback_error'),
-                      style: small.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
               ],
             ),
-          ),
-          scene,
-        ],
+            if (c.acceptsTaps && (c.pattern.showsBeats || c.isGuided))
+              _LiveOffset(controller: c)
+            else ...[
+              const SizedBox(height: 6),
+              // Tempo in words; BPM is jargon for a beginner (UX
+              // benchmark).
+              line(
+                tr(
+                  '${c.expectedTaps} vuruş · $tempo',
+                  '${c.expectedTaps} beats · $tempo',
+                ),
+                style: small.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              if (c.pattern.description.isNotEmpty && !finished)
+                line(
+                  c.pattern.description,
+                  key: const Key('rhythm_description'),
+                ),
+            ],
+            if (c.tapsDuringReference > 0 && !finished)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: line(
+                  tr(
+                    'Referans çalarken ${c.tapsDuringReference} dokunuş oldu; bunlar değerlendirilmedi.',
+                    '${c.tapsDuringReference} taps came while the reference played; they were not assessed.',
+                  ),
+                ),
+              ),
+            if (c.playbackFailed)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: line(
+                  tr(
+                    'Referans çalınamadı. Yeniden deneyebilirsin.',
+                    'The reference could not play. You can try again.',
+                  ),
+                  key: const Key('rhythm_playback_error'),
+                  style: small.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

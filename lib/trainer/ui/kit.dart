@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../../app/theme/resonia_theme.dart';
 import '../../app/ui/pressable.dart';
+import '../../app/ui/stage_tone.dart';
 import '../../domain/lang.dart';
 import '../domain/trainers.dart';
 import 'app_icons.dart';
@@ -38,6 +39,7 @@ final class TrainerPalette {
     required this.primaryFill,
     required this.primaryDeep,
     required this.primarySoft,
+    required this.block,
     required this.sun,
     required this.onSun,
     required this.sunInk,
@@ -100,6 +102,7 @@ final class TrainerPalette {
   final Color primaryFill;
   final Color primaryDeep;
   final Color primarySoft;
+  final Color block;
   final Color sun;
   final Color onSun;
 
@@ -169,10 +172,11 @@ final class TrainerPalette {
     primaryFill: Color(0xFF3F7FE8),
     primaryDeep: Color(0xFFBBD5FF),
     primarySoft: Color(0xFF1D3E73),
-    sun: Color(0xFF2458BB),
+    block: Color(0xFF9CC2FF),
+    sun: Color(0xFF2F5AA6),
     onSun: Color(0xFFFFFFFF),
     sunInk: Color(0xFF9CC2FF),
-    limeShadow: Color(0xFF153D86),
+    limeShadow: Color(0xFF234784),
     limeSoft: Color(0xFF1D3E73),
     limeDeep: Color(0xFFBBD5FF),
     coral: Color(0xFFE5455F),
@@ -239,16 +243,17 @@ final class TrainerPalette {
   /// Sky palette. Blue actions carry white, pale-blue selections carry navy.
   static const light = TrainerPalette(
     brightness: Brightness.light,
-    primary: Color(0xFF2458BB),
-    primaryFill: Color(0xFF2458BB),
-    primaryDeep: Color(0xFF17449B),
+    primary: Color(0xFF2A5BB2),
+    primaryFill: Color(0xFF3A6CC4),
+    primaryDeep: Color(0xFF234C99),
     primarySoft: Color(0xFFDCE9FF),
-    sun: Color(0xFF2458BB),
+    block: Color(0xFF3A6CC4),
+    sun: Color(0xFF3A6CC4),
     onSun: Color(0xFFFFFFFF),
-    sunInk: Color(0xFF2458BB),
-    limeShadow: Color(0xFF17449B),
+    sunInk: Color(0xFF2A5BB2),
+    limeShadow: Color(0xFF2C59A8),
     limeSoft: Color(0xFFE8F0FF),
-    limeDeep: Color(0xFF2458BB),
+    limeDeep: Color(0xFF2A5BB2),
     coral: Color(0xFFD83A55),
     coralDeep: Color(0xFFB0233F),
     coralSoft: Color(0xFFFDE5EA),
@@ -282,7 +287,7 @@ final class TrainerPalette {
     heroGlass: Color(0x8CFFFFFF),
     navBar: Color(0xFFFFFFFF),
     navPill: Color(0xFFDCE9FF),
-    eyebrow: Color(0xFF2458BB),
+    eyebrow: Color(0xFF2A5BB2),
     heroFrom: Color(0xFFF0F5FF),
     heroTo: Color(0xFFE1ECFE),
     heroLine: Color(0xFFCCDDF6),
@@ -291,7 +296,7 @@ final class TrainerPalette {
     bar: Color(0xFFC5DAFA),
     tints: [
       Color(0xFF1E7A4F),
-      Color(0xFF2458BB),
+      Color(0xFF2A5BB2),
       Color(0xFFB0233F),
       Color(0xFF8A6400),
     ],
@@ -332,6 +337,11 @@ abstract final class TC {
   static Color get primaryDeep => _p.primaryDeep;
   static Color get primarySoft => _p.primarySoft;
   static Color get koro => _p.primary;
+
+  /// A large surface in the brand blue (a story card, the front card, the
+  /// play button). At most one per screen. Text on it: [onBlock].
+  static Color get block => _p.block;
+  static Color get onBlock => contrastOn(_p.block);
 
   /// Blue primary action fill. Always carries [onSun].
   static Color get sun => _p.sun;
@@ -818,7 +828,8 @@ class BigButton extends StatefulWidget {
   /// Text and icon colour when lit; null picks it from the fill.
   final Color? foreground;
 
-  /// Null uses the blue action fill, including on a [HeroCard].
+  /// Null uses the exercise page's own colour ([StageTheme]), elsewhere the
+  /// blue action fill, including on a [HeroCard].
   final Color? color;
   final IconData? icon;
   final bool chevron;
@@ -833,12 +844,13 @@ class _BigButtonState extends State<BigButton> {
   Widget build(BuildContext context) {
     final enabled = widget.onPressed != null && !widget.busy;
     final lit = enabled || widget.busy;
-    final base = widget.color ?? TC.sun;
+    final stage = StageTheme.maybeOf(context)?.field;
+    final base = widget.color ?? stage ?? TC.sun;
     final fill = lit ? base : TC.line;
     final plain = base == Colors.white || base == TC.card;
-    // Brand actions carry a subtle gradient and blue shadow; neutral
+    // Brand actions carry a subtle gradient and tinted shadow; neutral
     // secondary buttons keep their outlined surface.
-    final soft = lit && (base == TC.sun || base == TC.primary);
+    final soft = lit && (base == TC.sun || base == TC.primary || base == stage);
     final fg = !lit ? TC.muted : widget.foreground ?? TC.contrastOn(base);
     // Its own node with its own action: inside a list item the button would
     // otherwise melt into the item and VoiceOver could not activate it.

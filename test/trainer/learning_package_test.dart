@@ -35,6 +35,7 @@ import 'package:resonia/trainer/prepare/breath_screen.dart';
 import 'package:resonia/trainer/learn/package_flow.dart';
 import 'package:resonia/trainer/state/trainer_store.dart';
 import 'package:resonia/trainer/ui/kit.dart' show BigButton;
+import 'package:resonia/trainer/ui/note_scene.dart';
 
 import '../support/fake_clip_player.dart';
 import 'trainer_app_test.dart' show app, packageStore, settle, tapKey;
@@ -1770,16 +1771,23 @@ void main() {
       player.end.complete();
       await tapKey(tester, 'listen_play', settleMs: 200);
       await tapKey(tester, 'listen_option_0', settleMs: 200);
-      expect(
-        find.text('Diske dokun, bir daha dinle (sayılmaz)'),
-        findsOneWidget,
-      );
-      expect(find.byKey(const Key('listen_shape')), findsOneWidget);
+      // Once ever: where the auto-play switch lives now.
+      expect(find.byKey(const Key('listen_autoplay_tip')), findsOneWidget);
+      expect(store.listenAutoPlayTold, isFalse);
+      // The notes have risen to their pitches.
+      NoteScene scene() => tester.widget(find.byType(NoteScene));
+      expect(scene().heights, hasLength(2));
       final before = player.calls.where((c) => c == 'play').length;
       await tapKey(tester, 'listen_play', settleMs: 200);
       expect(player.calls.where((c) => c == 'play').length, before + 1);
       // Still on the feedback of the same item.
-      expect(find.byKey(const Key('listen_next')), findsOneWidget);
+      await tapKey(tester, 'listen_next', settleMs: 200);
+      expect(store.listenAutoPlayTold, isTrue);
+      expect(scene().heights, isNull);
+      await tapKey(tester, 'listen_play', settleMs: 200);
+      await tapKey(tester, 'listen_option_0', settleMs: 200);
+      expect(find.byKey(const Key('listen_autoplay_tip')), findsNothing);
+      expect(find.text('Yeniden dinleyebilirsin, sayılmaz.'), findsOneWidget);
     });
 
     testWidgets('"Otomatik çal" makes Sonraki start the next sound', (
@@ -1803,7 +1811,11 @@ void main() {
       await tapKey(tester, 'listen_next', settleMs: 300);
       expect(plays(), 1);
 
+      await tapKey(tester, 'exercise_info', settleMs: 400);
       await tapKey(tester, 'listen_autoplay', settleMs: 200);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
       expect(store.listenAutoPlay, isTrue);
       // Ticking plays nothing by itself.
       expect(plays(), 1);

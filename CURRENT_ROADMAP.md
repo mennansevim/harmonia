@@ -1,5 +1,19 @@
 # Resonia — Current Roadmap
 
+**2026-12-24 — TEMA-01 T2 (kod tamam; telefon, kulak ve eğitimci kontrolü açık):**
+Renkler onaylandı. Programın yedi dinle-seç turu ve ritim diktesi ortak sahnede: yön, ezgi şekli,
+tam/yarım ses balonla (petrol); aralık, derece, dizi, karma tur fenerle (menekşe); ölçü ve ritim
+diktesi jöleyle (mavi). Orta disk kalktı, çalma düğmesi altta. "Otomatik çal" bilgi düğmesinde.
+Sorular, puan ve geçme ölçütü değişmedi. Sıradaki dilim **T3** (soru ekranı).
+
+**2026-12-24 — TEMA-01 T1 (kod tamam; telefon ve göz kontrolü açık):** Tema
+onaylandı; kullanıcı kararı: mavi her yere hâkim olmasın. Ritim ailesi yumuşak mavi, söyleme
+(koro ısınması, parti dersleri) mürdüm. Renkler tek yerde: `lib/app/ui/stage_tone.dart`. Beş
+sahneli ekran ortak `ExercisePage` iskeletinde. Sıradaki dilim **T2** (dinle-seç turları,
+petrol ve menekşe; çalma düğmesi altta). Plan: `docs/product/TEMA_BUTUNLUGU_PLANI_2026-12-24.md`.
+T1'in notu, T6 için: 320 px, 2× yazı, İngilizcede Gelişim ve beceri ekranlarında beş eski taşma var. Türkçede ses
+aralığı girişindeki ilk bilgi kartı da taşıyor.
+
 **2026-12-24 — 1.0.66 (66) TestFlight'a yüklendi:** `138898b`'den derlendi; jöle sahnesinde
 alkış ve ritim diktesi (RITIM-JOLE-02) ile AUD-DEV-02 içinde. App Store Connect işliyor.
 Yazılı izin gelene kadar App Store incelemesine gönderilmez. Açık: gerçek telefonda alkış

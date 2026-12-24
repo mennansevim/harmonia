@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../app/theme/resonia_theme.dart';
 import '../../app/ui/jelly.dart';
 import '../../domain/audio/audio_capture.dart';
 import '../../domain/lang.dart';
@@ -11,6 +10,7 @@ import '../../features/rhythm_imitation/jelly_scene.dart';
 import '../../infrastructure/audio/just_audio_clip_player.dart';
 import '../app/scope.dart';
 import '../ui/exercise_header.dart';
+import '../ui/exercise_page.dart';
 import '../ui/jelly_stage.dart';
 import '../ui/kit.dart';
 import 'clap_ladder.dart';
@@ -199,18 +199,7 @@ class _RhythmDictationState extends State<RhythmDictationScreen>
   /// On a small screen or with large text the page scrolls: while a new
   /// rhythm plays, bring the options in.
   void _showOptions() {
-    if (!mounted || _chosen != null || !_page.hasClients) return;
-    final end = _page.position.maxScrollExtent;
-    if (end - _page.offset < 1) return;
-    if (ResoniaMotion.reduced(context)) {
-      _page.jumpTo(end);
-    } else {
-      _page.animateTo(
-        end,
-        duration: ResoniaMotion.medium,
-        curve: Curves.easeOutCubic,
-      );
-    }
+    if (mounted && _chosen == null) showUnderStage(context, _page);
   }
 
   void _pick(int i) {
@@ -245,128 +234,118 @@ class _RhythmDictationState extends State<RhythmDictationScreen>
   @override
   Widget build(BuildContext context) {
     final answered = _chosen != null;
-    return Scaffold(
-      backgroundColor: TC.canvas,
-      body: SafeArea(
-        child: Column(
-          children: [
-            ExerciseHeader(
-              title: tr('Ritim diktesi', 'Rhythmic dictation'),
-              category: tr('Kulak eğitimi, ritim', 'Ear training, rhythm'),
-              progress: _topLevel
-                  ? 1
-                  : (_level + _streak / rhythmDictationStreakToLevel) /
-                        rhythmDictationLevels,
-              progressColor: TC.koro,
-              onInfo: () => showExerciseInfoSheet(
-                context,
-                title: tr('Bu egzersiz hakkında', 'About this exercise'),
-                paragraphs: [
-                  tr(
-                    'Bir ritim çalar, üç çizimden hangisi olduğunu bulursun. Bir blok bir alkıştır; blok ne kadar genişse sonraki alkış o kadar geç gelir.',
-                    'A rhythm plays and you find it among three drawings. One block is one clap; the wider the block, the later the next clap comes.',
-                  ),
-                  tr(
-                    'Üst üste $rhythmDictationStreakToLevel doğru bir üst seviyeyi açar. Yanlış cevap seriyi sıfırlar, seviyeyi düşürmez.',
-                    '$rhythmDictationStreakToLevel right answers in a row open the next level. A wrong answer resets the run, not the level.',
-                  ),
-                  tr(
-                    'Taslak: eğitimci onayı bekliyor. Dokunmalı pratiktir; puan, XP ya da not vermez.',
-                    'Draft: awaiting an educator. Tap practice; it gives no score, XP or mark.',
-                  ),
-                ],
-              ),
-              chips: [
-                ExerciseChip(
-                  tr(
-                    'Seviye ${_level + 1}/$rhythmDictationLevels',
-                    'Level ${_level + 1}/$rhythmDictationLevels',
-                  ),
-                ),
-                // Pinned, unlike the stage's words on a small screen.
-                ExerciseChip(
-                  _opened
-                      ? tr(
-                          'Seviye ${_level + 2} açık',
-                          'Level ${_level + 2} open',
-                        )
-                      : _topLevel
-                      ? tr('Üst üste $_streak', '$_streak in a row')
-                      : tr(
-                          'Üst üste $_streak/$rhythmDictationStreakToLevel',
-                          '$_streak/$rhythmDictationStreakToLevel in a row',
-                        ),
-                  key: const Key('rhythm_dictation_streak'),
-                ),
-                ExerciseChip(
-                  tr('Taslak', 'Draft'),
-                  key: const Key('rhythm_dictation_draft'),
-                  warn: true,
-                ),
-              ],
+    return ExercisePage(
+      tone: StageTone.rhythm,
+      header: ExerciseHeader(
+        title: tr('Ritim diktesi', 'Rhythmic dictation'),
+        category: tr('Kulak eğitimi, ritim', 'Ear training, rhythm'),
+        progress: _topLevel
+            ? 1
+            : (_level + _streak / rhythmDictationStreakToLevel) /
+                  rhythmDictationLevels,
+        onInfo: () => showExerciseInfoSheet(
+          context,
+          title: tr('Bu egzersiz hakkında', 'About this exercise'),
+          paragraphs: [
+            tr(
+              'Bir ritim çalar, üç çizimden hangisi olduğunu bulursun. Bir blok bir alkıştır; blok ne kadar genişse sonraki alkış o kadar geç gelir.',
+              'A rhythm plays and you find it among three drawings. One block is one clap; the wider the block, the later the next clap comes.',
             ),
-            Expanded(
-              child: StagePage(
-                controller: _page,
-                stage: _stage(),
-                below: [
-                  const SizedBox(height: 10),
-                  for (var i = 0; i < _question.options.length; i++)
-                    _Option(
-                      key: Key('rhythm_option_$i'),
-                      letter: _letter(i),
-                      rhythm: _question.options[i],
-                      right: answered && i == _question.answer,
-                      wrong: _chosen == i && !_right,
-                      sounding: answered && _playing == i,
-                      audible: answered && _needsListening,
-                      onTap: answered
-                          ? (_needsListening ? () => _play(i) : null)
-                          : _canPick
-                          ? () => _pick(i)
-                          : null,
-                    ),
-                ],
-              ),
+            tr(
+              'Üst üste $rhythmDictationStreakToLevel doğru bir üst seviyeyi açar. Yanlış cevap seriyi sıfırlar, seviyeyi düşürmez.',
+              '$rhythmDictationStreakToLevel right answers in a row open the next level. A wrong answer resets the run, not the level.',
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
-              child: answered
-                  ? Row(
-                      children: [
-                        ListenAgainButton(
-                          key: const Key('rhythm_dictation_play'),
-                          label: tr('Duyduğunu tekrar dinle', 'Hear it again'),
-                          onPressed: () => _play(_question.answer),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: BigButton(
-                            key: const Key('rhythm_dictation_next'),
-                            label: tr('Sonraki ritim', 'Next rhythm'),
-                            icon: Ic.arrowRight,
-                            onPressed: _next,
-                          ),
-                        ),
-                      ],
-                    )
-                  : BigButton(
-                      key: const Key('rhythm_dictation_play'),
-                      label: _playing != null
-                          ? tr('Çalıyor…', 'Playing…')
-                          : _heard
-                          ? tr('Tekrar dinle', 'Listen again')
-                          : tr('Dinle', 'Listen'),
-                      icon: Ic.volume2,
-                      color: _heard ? TC.card : TC.sun,
-                      onPressed: _playing != null
-                          ? null
-                          : () => _play(_question.answer),
-                    ),
+            tr(
+              'Taslak: eğitimci onayı bekliyor. Dokunmalı pratiktir; puan, XP ya da not vermez.',
+              'Draft: awaiting an educator. Tap practice; it gives no score, XP or mark.',
             ),
           ],
         ),
+        chips: [
+          ExerciseChip(
+            tr(
+              'Seviye ${_level + 1}/$rhythmDictationLevels',
+              'Level ${_level + 1}/$rhythmDictationLevels',
+            ),
+          ),
+          // Pinned, unlike the stage's words on a small screen.
+          ExerciseChip(
+            _opened
+                ? tr('Seviye ${_level + 2} açık', 'Level ${_level + 2} open')
+                : _topLevel
+                ? tr('Üst üste $_streak', '$_streak in a row')
+                : tr(
+                    'Üst üste $_streak/$rhythmDictationStreakToLevel',
+                    '$_streak/$rhythmDictationStreakToLevel in a row',
+                  ),
+            key: const Key('rhythm_dictation_streak'),
+          ),
+          ExerciseChip(
+            tr('Taslak', 'Draft'),
+            key: const Key('rhythm_dictation_draft'),
+            warn: true,
+          ),
+        ],
       ),
+      body: StagePage(
+        controller: _page,
+        stage: _stage(),
+        below: [
+          const SizedBox(height: 10),
+          for (var i = 0; i < _question.options.length; i++)
+            _Option(
+              key: Key('rhythm_option_$i'),
+              letter: _letter(i),
+              rhythm: _question.options[i],
+              right: answered && i == _question.answer,
+              wrong: _chosen == i && !_right,
+              sounding: answered && _playing == i,
+              audible: answered && _needsListening,
+              onTap: answered
+                  ? (_needsListening ? () => _play(i) : null)
+                  : _canPick
+                  ? () => _pick(i)
+                  : null,
+            ),
+        ],
+      ),
+      pinned: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
+          child: answered
+              ? Row(
+                  children: [
+                    ListenAgainButton(
+                      key: const Key('rhythm_dictation_play'),
+                      label: tr('Duyduğunu tekrar dinle', 'Hear it again'),
+                      onPressed: () => _play(_question.answer),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: BigButton(
+                        key: const Key('rhythm_dictation_next'),
+                        label: tr('Sonraki ritim', 'Next rhythm'),
+                        icon: Ic.arrowRight,
+                        onPressed: _next,
+                      ),
+                    ),
+                  ],
+                )
+              : BigButton(
+                  key: const Key('rhythm_dictation_play'),
+                  label: _playing != null
+                      ? tr('Çalıyor…', 'Playing…')
+                      : _heard
+                      ? tr('Tekrar dinle', 'Listen again')
+                      : tr('Dinle', 'Listen'),
+                  icon: Ic.volume2,
+                  color: _heard ? TC.card : null,
+                  onPressed: _playing != null
+                      ? null
+                      : () => _play(_question.answer),
+                ),
+        ),
+      ],
     );
   }
 
@@ -609,7 +588,7 @@ class RhythmBlocks extends StatelessWidget {
     height: 32,
     child: CustomPaint(
       size: Size.infinite,
-      painter: _BlocksPainter(rhythm, TC.koro),
+      painter: _BlocksPainter(rhythm, TC.block),
     ),
   );
 }

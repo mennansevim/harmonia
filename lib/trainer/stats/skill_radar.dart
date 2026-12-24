@@ -72,14 +72,14 @@ class _SkillRadarCardState extends State<SkillRadarCard> {
     final axes = [for (final a in _order) ?byAxis[a]];
     final count = axes.length + 1;
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
-    final on = TC.contrastOn(TC.primary);
+    final on = TC.onBlock;
     // Outside: the story card (design E); inside: one ring card per muscle
     // (design B), user choice 2026-12-06.
     return Container(
       key: const Key('skill_radar'),
       padding: const EdgeInsets.fromLTRB(0, 14, 0, 4),
       decoration: BoxDecoration(
-        color: TC.primary,
+        color: TC.block,
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(color: TC.primaryDeep, offset: const Offset(0, 3)),

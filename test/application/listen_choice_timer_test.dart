@@ -114,6 +114,9 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     expect(find.text('15 sn'), findsOneWidget);
     player.end.complete();
+    // The stage is at rest and asks for no frames: the first pump ends the
+    // sound, the second draws the clock's start.
+    await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 10500));
     expect(find.text('5 sn'), findsOneWidget);

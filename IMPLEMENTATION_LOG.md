@@ -1,5 +1,60 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-24 — TEMA-01 T2: dinle-seç turları ve ritim diktesi sahnede (telefon kontrolü açık)
+
+- Karar: "renkler güzel, ikinci adıma başla". Petrol ve menekşe `StageTone`'a eklendi.
+- `lib/trainer/ui/note_scene.dart` balon ve feneri çizer; `lib/trainer/learn/listen_stage.dart` hangi
+  soruda hangi sahnenin görüneceğini tutar. `listen_choice_screen.dart` ortak iskelete geçti.
+- **Cevap sızmaz:** cevaptan önce nesneler aynı boyda ve aynı yükseklikte bekler. Dizi (5 ya da 7
+  nota) ve derece tek fener, ölçü ve ritim tek kapalı jöle olarak bekler.
+- Cevaptan sonra notalar gerçek yüksekliğine çıkar. Aralıkta aradaki yarım ses sayısı yazılır,
+  derecede bütün basamaklar, ölçüde 1 2 3 sayıları görünür. Ritimde sus boşluk olarak kalır.
+- Alttaki tek düğme: Dinle, Tekrar dinle, Sonraki. Küçük ekranda ses çalarken şıklar kendiliğinden
+  görünür yere kayar; ölçü kurmada cevapla birlikte sonuca geri dönülür.
+- "Otomatik çal" bilgi sayfasına taşındı; ilk cevapta bir kez hatırlatılır (`listenAutoPlayTold`).
+- `ListenChoiceRound` artık notaların başlama anını da verir (`onsetsAs`). Yalnız çizim kullanır;
+  soru üretimi, ses, puan, cevap süresi, dinleme sayısı ve kayıt biçimi değişmedi.
+- Yeni `listen_stage_test.dart`: farklı doğru cevaplarda bekleyen ve çalan sahne pikseli pikseline
+  aynı; çizimin zamanı üretilen sesle eşleşiyor; hareket bitince kare istenmiyor.
+  `answer_layout_test.dart`: cevap gelince sahne, şıklar ve alt düğme yerinden oynamıyor.
+- Kontrol: biçim ve analiz temiz; bütün takım üç parça halinde koştu, 3482 test geçti, 16 atlandı.
+  Ekran turu 390 açık ve koyu 118'er kare, taşma yok. 320 px, 2× yazıda bu ekranlarda taşma yok;
+  başka ekranlarda Türkçede dört, İngilizcede beş taşma duruyor (T6). Dördünden biri yeni görüldü:
+  ses aralığı girişindeki ilk bilgi kartı (`first_time_tip.dart`, bu işte değişmedi).
+- Yapılmadı: gerçek telefon, Android, kulakla ses-hareket uyumu, eğitimci kontrolü.
+
+## 2026-12-24 — TEMA-01 T1: aile renkleri ve ortak egzersiz sayfası (telefon kontrolü açık)
+
+- Karar: tema uygun, "sadece mavi renk hâkim olmasın"; renk sonradan değişebilir. Taslakta seçili
+  ayarlar: Yumuşak mavi, çalma düğmesi altta.
+- `lib/app/ui/stage_tone.dart`: `StageTone` (ritim mavi, söyleme mürdüm; açık ve koyu değerler) ve
+  sayfaya dağıtan `StageTheme`. Sahne, ana düğme, ilerleme, etiket ve bilgi ikonu tonu buradan alır.
+- `lib/trainer/ui/exercise_page.dart`: ortak iskelet. Ritim tekrarı, alkış, ritim diktesi, koro
+  ısınması ve parti dersi buna geçti; ritim tekrarı kendi sahne kopyasını bırakıp `JellyStage`
+  kullanıyor. Dokunma zamanı, ölçüm, puan, geçme ölçütü ve anahtarlar değişmedi.
+- Mavi: dolgu `#3A6CC4`, yazı `#2A5BB2`, koyu temada dolgu `#2F5AA6`. Büyük yüzeyler için
+  `TC.block` ayrıldı. Egzersizler'deki şimdiki seviye kartı açık zemine geçti. Sahnedeki küçük
+  yazı beyaz. "Mavi alana dokun" metni "renkli alana" oldu.
+- Taslağa "Aile renkleri / Hep mavi" seçeneği eklendi; petrol, menekşe ve kil yalnız taslakta.
+- Kontrol: `dart tool/quality_check.dart` geçti: biçim ve analiz temiz, 3440 test geçti, 16 atlandı.
+  Yeni `stage_tone_test.dart` her tonun kontrastını iki temada sınar. Ekran turu 390
+  açık ve koyu: 120'şer kare, taşma yok; koro turu 47 kare. Isınma ve parti dersi ayrıca
+  390 açık/koyu ve 320'de çizildi. 320 px, 2×, İngilizce turda beş taşma var; değişiklikten
+  önceki kodda da aynı beşi çıktı (`skill_radar`, `kit` satırı, `stats_tab`, `skill_screen`).
+- Yapılmadı: gerçek telefon, Android, eğitimci kontrolü.
+
+## 2026-12-24 — TEMA-01: tek tema çalışması ve refactor planı (kod değişmedi)
+
+- İstek: alkış ve ritim ekranlarının tasarım bütünlüğü bütün egzersizlere yayılsın, mavi biraz
+  yumuşasın, refactor planı çıksın.
+- Ekranlar geçici kopyada çizildi: 390 px açık tur, 320 px tur, koyu ritim turu ve turda olmayan
+  43 kare (açık ve koyu). Bulgular ve envanter `docs/product/TEMA_BUTUNLUGU_PLANI_2026-12-24.md`.
+- Önerilen mavi (`#3A6CC4`) kopyada denendi: ekran turu geçti; sahnedeki buz rengi küçük yazı
+  4,16'ya düşüp erişilebilirlik testini kırdı, beyaz yapılınca o test geçti (5/5). Tam test
+  koşulmadı; ana klasörde `lib/` ve `test/` değişmedi.
+- Prototip `design-exports/tema-butunluk-2026-12-24/`: sekiz ekran, dört mavi, 390/320, açık/koyu.
+  Tarayıcıda dinle-cevap-sonuç akışı denendi. Ses kulakla, hareket telefonda denenmedi.
+
 ## 2026-12-24 · 1.0.66 (66) TestFlight'a yüklendi
 
 - Kullanıcı "1.0.66'yı yükle" dedi. Kaynak `138898b` (RITIM-JOLE-02 ve AUD-DEV-02) +

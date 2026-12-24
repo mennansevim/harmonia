@@ -21,13 +21,13 @@ class StudyPageHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = TC.contrastOn(TC.primary);
+    final foreground = TC.onBlock;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: foreground.computeLuminance() > 0.5
           ? SystemUiOverlayStyle.light
           : SystemUiOverlayStyle.dark,
       child: ColoredBox(
-        color: TC.primary,
+        color: TC.block,
         child: SafeArea(
           bottom: false,
           child: Padding(

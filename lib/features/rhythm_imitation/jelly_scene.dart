@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 
 import '../../app/theme/resonia_theme.dart';
 import '../../app/ui/jelly.dart';
+import '../../app/ui/stage_tone.dart';
 import '../../domain/lang.dart';
 
 enum JellyMode { idle, listening, answering, finished }
@@ -35,6 +36,8 @@ class JellyScene extends StatefulWidget {
     this.extrasMs = const [],
     this.passed = false,
     this.leadInMs = 0,
+    this.lengthsMs,
+    this.counts = const [],
     this.label,
     this.bandHeight = 62,
   });
@@ -43,6 +46,13 @@ class JellyScene extends StatefulWidget {
 
   /// Silence the reference clip starts with, before the first onset.
   final int leadInMs;
+
+  /// How long each beat sounds, where a rest may follow it: the jelly is
+  /// that wide and the rest stays an empty space.
+  final List<double>? lengthsMs;
+
+  /// The beat number under each jelly (1 2 3 1 2 3); each 1 is marked.
+  final List<int> counts;
 
   /// Read by a screen reader instead of the beat counts. Needed where the
   /// count itself would give the answer away.
@@ -314,7 +324,7 @@ class _JellySceneState extends State<JellyScene>
         child: RepaintBoundary(
           child: CustomPaint(
             size: Size.infinite,
-            painter: _JellyPainter(this, _frame),
+            painter: _JellyPainter(this, StageTheme.of(context), _frame),
           ),
         ),
       ),
@@ -323,8 +333,9 @@ class _JellySceneState extends State<JellyScene>
 }
 
 class _JellyPainter extends CustomPainter {
-  _JellyPainter(this.s, Listenable frame) : super(repaint: frame);
+  _JellyPainter(this.s, this.stage, Listenable frame) : super(repaint: frame);
   final _JellySceneState s;
+  final StageColors stage;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -338,7 +349,7 @@ class _JellyPainter extends CustomPainter {
     final floor = size.height - w.bandHeight;
     final surface = floor - tall;
 
-    JellyInk.ground(canvas, size, floor);
+    JellyInk.ground(canvas, size, floor, stage);
 
     // One time axis: a beat's jelly runs from its onset to the next one.
     final total = math.max(1.0, w.onsetsMs.last + w.lastBeatMs);
@@ -350,7 +361,14 @@ class _JellyPainter extends CustomPainter {
             for (var i = 0; i < n; i++)
               (
                 x(w.onsetsMs[i]) + gap,
-                x(i + 1 < n ? w.onsetsMs[i + 1] : total) - gap,
+                x(
+                      w.lengthsMs != null
+                          ? w.onsetsMs[i] + w.lengthsMs![i]
+                          : i + 1 < n
+                          ? w.onsetsMs[i + 1]
+                          : total,
+                    ) -
+                    gap,
               ),
           ];
     final xs = [
@@ -387,7 +405,7 @@ class _JellyPainter extends CustomPainter {
         color: switch (verdict) {
           JellyVerdict.caught => JellyColors.caught,
           JellyVerdict.shifted => JellyColors.shifted,
-          JellyVerdict.missed => JellyColors.lift,
+          JellyVerdict.missed => stage.lift,
           null => on ? Colors.white : JellyColors.ice.withValues(alpha: 0.8),
         },
         sad: verdict == JellyVerdict.missed,
@@ -423,6 +441,12 @@ class _JellyPainter extends CustomPainter {
     }
     if (v != null && !w.hidden) {
       _marks(canvas, v, xs, x, floor + 18, narrow, width);
+    }
+
+    if (!w.hidden) {
+      for (final (i, count) in w.counts.take(n).indexed) {
+        _count(canvas, count, Offset(xs[i], floor + 17), narrow);
+      }
     }
 
     _paintBall(
@@ -510,6 +534,26 @@ class _JellyPainter extends CustomPainter {
     return y + dent;
   }
 
+  /// A beat's number; the first of a group is dark on white.
+  void _count(Canvas c, int count, Offset at, double narrow) {
+    final r = (narrow * 0.5).clamp(7.0, 12.0);
+    if (count == 1) JellyInk.disc(c, at.dx, at.dy, r, Colors.white);
+    final text = TextPainter(
+      text: TextSpan(
+        text: '$count',
+        style: TextStyle(
+          fontFamily: 'Inter',
+          color: count == 1 ? JellyColors.face : Colors.white,
+          fontSize: r * 1.25,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    text.paint(c, at - Offset(text.width / 2, text.height / 2));
+    text.dispose();
+  }
+
   /// Under each jelly: a check, a diamond (early/late) or an empty ring, and
   /// a cross where an extra tap fell. Shapes, so colour is never alone.
   void _marks(
@@ -584,7 +628,7 @@ class _JellyPainter extends CustomPainter {
       c.drawCircle(
         Offset.zero,
         r - 1.2,
-        JellyInk.line(JellyColors.lift.withValues(alpha: 0.55), 2.4),
+        JellyInk.line(stage.lift.withValues(alpha: 0.55), 2.4),
       );
     }
     c.restore();

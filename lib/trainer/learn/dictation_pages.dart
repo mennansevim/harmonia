@@ -15,6 +15,10 @@ import '../../infrastructure/audio/click_track.dart';
 import '../../infrastructure/audio/just_audio_clip_player.dart';
 import '../domain/music.dart';
 import '../quiz/quiz_view.dart' show PianoAnswer;
+import '../../features/rhythm_imitation/jelly_scene.dart';
+import '../ui/exercise_header.dart';
+import '../ui/exercise_page.dart';
+import '../ui/jelly_stage.dart';
 import '../ui/kit.dart';
 import '../ui/shrink_or_scroll.dart';
 import 'compare_buttons.dart';
@@ -30,10 +34,12 @@ String _id() =>
 Future<void> _playReferenceToEnd(
   ReferenceClipPlayer player,
   List<int> wav,
+  VoidCallback started,
 ) async {
   final handle = player is JustAudioClipPlayer
       ? await player.playWav(wav, naturalCompletion: true)
       : await player.playWav(wav);
+  started();
   await handle.completed;
 }
 
@@ -45,6 +51,9 @@ mixin _DictationPlayback<T extends StatefulWidget>
   var _playRevision = 0;
   var _audioActive = true;
   var _listening = false;
+
+  /// The clip is really running, not only asked for (display only).
+  var _sounding = false;
   var _listenFailed = false;
 
   @override
@@ -63,6 +72,7 @@ mixin _DictationPlayback<T extends StatefulWidget>
       _audioActive = active;
       if (!active && _listening) {
         _listening = false;
+        _sounding = false;
         _comparing = null;
         _listenFailed = true;
       }
@@ -90,6 +100,7 @@ mixin _DictationPlayback<T extends StatefulWidget>
     if (_comparing == null) return;
     _playRevision++;
     _listening = false;
+    _sounding = false;
     _comparing = null;
     _clipPlayer.stop().ignore();
   }
@@ -102,11 +113,16 @@ mixin _DictationPlayback<T extends StatefulWidget>
     final revision = ++_playRevision;
     setState(() {
       _listening = true;
+      _sounding = false;
       _listenFailed = false;
     });
     var completed = false;
     try {
-      await _playReferenceToEnd(_clipPlayer, render());
+      await _playReferenceToEnd(_clipPlayer, render(), () {
+        if (mounted && revision == _playRevision) {
+          setState(() => _sounding = true);
+        }
+      });
       completed = true;
     } catch (_) {
       // Failed or interrupted playback is not a listen.
@@ -114,6 +130,7 @@ mixin _DictationPlayback<T extends StatefulWidget>
     if (!mounted || revision != _playRevision) return;
     setState(() {
       _listening = false;
+      _sounding = false;
       _comparing = null;
       _listenFailed = !completed;
       if (completed) credit();
@@ -865,10 +882,10 @@ String rhythmBoxLabel(RhythmBox b) => switch (b) {
   RhythmBox.syncopation => tr('Senkop', 'Syncopation'),
 };
 
-/// A measure drawn as a four-beat strip: beat lines, a bar per note from
+/// A measure drawn as a four-beat strip: beat lines, a block per note from
 /// its start for its length; rests stay empty.
 class RhythmStrip extends StatelessWidget {
-  const RhythmStrip(this.boxes, {super.key, this.color, this.height = 36});
+  const RhythmStrip(this.boxes, {super.key, this.color, this.height = 30});
   final List<RhythmBox> boxes;
   final Color? color;
   final double height;
@@ -877,41 +894,38 @@ class RhythmStrip extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
     height: height,
     child: CustomPaint(
-      painter: _StripPainter(measureNotes(boxes), color ?? TC.primary),
+      painter: _StripPainter(measureNotes(boxes), color ?? TC.block, TC.line),
       size: Size.infinite,
     ),
   );
 }
 
 class _StripPainter extends CustomPainter {
-  _StripPainter(this.notes, this.color);
+  _StripPainter(this.notes, this.color, this.line);
   final List<(double, double)> notes;
-  final Color color;
+  final Color color, line;
 
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width / rhythmMeasureBeats;
-    final line = Paint()
-      ..color = const Color(0x33000000)
-      ..strokeWidth = 1;
+    final pen = Paint()
+      ..color = line
+      ..strokeWidth = 1.5;
     for (var b = 0; b <= rhythmMeasureBeats; b++) {
-      canvas.drawLine(Offset(b * w, 0), Offset(b * w, size.height), line);
+      canvas.drawLine(Offset(b * w, 0), Offset(b * w, size.height), pen);
     }
     final fill = Paint()..color = color;
     for (final (start, length) in notes) {
-      final r = RRect.fromRectAndRadius(
-        Rect.fromLTWH(
-          start * w + 2,
-          size.height * 0.3,
-          length * w - 4,
-          size.height * 0.4,
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(
+            start * w + 1.5,
+            size.height * 0.1,
+            length * w - 3,
+            size.height * 0.8,
+          ),
+          const Radius.circular(7),
         ),
-        const Radius.circular(6),
-      );
-      canvas.drawRRect(r, fill);
-      canvas.drawCircle(
-        Offset(start * w + 6, size.height / 2),
-        size.height * 0.22,
         fill,
       );
     }
@@ -919,7 +933,7 @@ class _StripPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_StripPainter old) =>
-      old.color != color || !listEquals(old.notes, notes);
+      old.color != color || old.line != line || !listEquals(old.notes, notes);
 }
 
 /// B1: pick the measure from three strips. B2–B3: build it from boxes.
@@ -988,6 +1002,7 @@ class _RhythmDictationPageState extends State<RhythmDictationPage>
   @override
   void dispose() {
     _closed = true;
+    _page.dispose();
     super.dispose();
   }
 
@@ -1016,6 +1031,7 @@ class _RhythmDictationPageState extends State<RhythmDictationPage>
         _answered = false;
         _listenFailed = false;
       });
+      if (_page.hasClients) _page.jumpTo(0);
       return;
     }
     final r = RhythmDictationOutcome(
@@ -1028,222 +1044,369 @@ class _RhythmDictationPageState extends State<RhythmDictationPage>
     if (!_closed) setState(() => _saved = saved);
   }
 
+  final _page = ScrollController();
+
+  bool get _heard => _plays[_index] > 0;
+  bool get _right => sameRhythm(_answers[_index]!, _item.measure);
+
+  void _start() {
+    unawaited(_listen());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_answered) showUnderStage(context, _page);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final total = _round.items.length;
     final result = _result;
-    return Scaffold(
-      backgroundColor: TC.canvas,
-      body: SafeArea(
-        child: Column(
-          children: [
-            TopBar(
-              title: widget.title,
-              progress: result != null
-                  ? 1
-                  : (_index + (_answered ? 1 : 0)) / total,
-              counter: result != null ? null : '${_index + 1}/$total',
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-                child: result != null
-                    ? _RoundResult(
-                        headline: tr(
-                          '$total ölçüden ${result.measurements['correct']} '
-                              'doğru',
-                          '${result.measurements['correct']} of $total '
-                              'measures right',
-                        ),
-                        clean: widget.isClean(result),
-                        criterion: tr(
-                          'Ölçüt (taslak): $total sorudan en az '
-                              '${total - 1} doğru.',
-                          'Criterion (draft): at least ${total - 1} of '
-                              '$total right.',
-                        ),
-                        saved: _saved,
-                        onAgain: () => setState(_newRound),
-                      )
-                    : _question(),
-              ),
-            ),
-            // "Sonraki" under the scroll, always on screen once answered.
-            if (result == null && _answered)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (!sameRhythm(_answers[_index]!, _item.measure)) ...[
-                      CompareButtons(
-                        playing: _comparing,
-                        written: _build,
-                        onPlay: (side) => _compare(
-                          side,
-                          renderRhythmMeasure(
-                            side == CompareSide.chosen
-                                ? _answers[_index]!
-                                : _item.measure,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                    ],
-                    BigButton(
-                      key: const Key('rhythm_dictation_next'),
-                      label: _index < _round.items.length - 1
-                          ? tr('Sonraki', 'Next')
-                          : tr('Sonucu gör', 'See the result'),
-                      icon: Ic.arrowRight,
-                      onPressed: _listening && _comparing == null
-                          ? null
-                          : _next,
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
+    return ExercisePage(
+      tone: StageTone.rhythm,
+      header: ExerciseHeader(
+        title: widget.title,
+        category: tr('Kulak eğitimi, ritim', 'Ear training, rhythm'),
+        progress: result != null ? 1 : (_index + (_answered ? 1 : 0)) / total,
+        counter: result != null ? null : '${_index + 1}/$total',
       ),
-    );
-  }
-
-  Widget _question() {
-    final heard = !_listening && _plays[_index] > 0;
-    final given = _answers[_index];
-    final right = given != null && sameRhythm(given, _item.measure);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          _build
-              ? tr(
-                  'Dört tıktan sonra bir ölçü çalar. Kutulardan dokunarak '
-                      'aynısını kur.',
-                  'After four clicks one measure plays. Build it from the '
-                      'boxes.',
-                )
-              : tr(
-                  'Dört tıktan sonra bir ölçü çalar. Hangi çizim?',
-                  'After four clicks one measure plays. Which drawing?',
+      body: result != null
+          ? SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+              child: _RoundResult(
+                headline: tr(
+                  '$total ölçüden ${result.measurements['correct']} doğru',
+                  '${result.measurements['correct']} of $total measures right',
                 ),
-          style: TT.body,
-        ),
-        const SizedBox(height: 12),
-        BigButton(
-          key: const Key('rhythm_dictation_listen'),
-          label: _listening && _comparing == null
-              ? tr('Ritim çalıyor…', 'Playing rhythm…')
-              : tr('Dinle', 'Listen'),
-          icon: Ic.play,
-          onPressed: !_audioActive || _listening ? null : _listen,
-        ),
-        if (_listenFailed)
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              tr(
-                'Ritim tamamlanmadı. Yeniden dene.',
-                'Playback did not finish. Try again.',
+                clean: widget.isClean(result),
+                criterion: tr(
+                  'Ölçüt (taslak): $total sorudan en az ${total - 1} doğru.',
+                  'Criterion (draft): at least ${total - 1} of $total right.',
+                ),
+                saved: _saved,
+                onAgain: () => setState(_newRound),
               ),
-              key: const Key('rhythm_dictation_listen_failed'),
-              style: TT.small,
+            )
+          // A Builder: the band's height is measured with the text style in
+          // effect under the Scaffold.
+          : Builder(
+              builder: (context) => StagePage(
+                controller: _page,
+                stage: _stage(context),
+                below: [
+                  const SizedBox(height: 10),
+                  if (_build) ..._buildArea() else ..._chooseArea(),
+                ],
+              ),
             ),
+      pinned: [
+        if (result == null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
+            child: _actions(),
           ),
-        const SizedBox(height: 14),
-        if (_build) ..._buildArea(heard) else ..._chooseArea(heard),
-        if (_answered) ...[
-          const SizedBox(height: 10),
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              right
-                  ? tr('Doğru!', 'Right!')
-                  : tr('Doğrusu bu:', 'This was it:'),
-              key: const Key('rhythm_dictation_feedback'),
-              style: TT.title.copyWith(color: right ? TC.green : TC.coralDeep),
-            ),
-          ),
-          if (!right) ...[
-            const SizedBox(height: 6),
-            RhythmStrip(_item.measure, color: TC.green),
-          ],
-        ],
       ],
     );
   }
 
-  List<Widget> _chooseArea(bool heard) => [
-    for (final (i, o) in _item.options.indexed)
-      Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Semantics(
-          button: true,
-          label: tr('Çizim ${i + 1}', 'Drawing ${i + 1}'),
-          child: GestureDetector(
-            key: Key('rhythm_dictation_option_$i'),
-            onTap: heard && !_answered ? () => _answer(o) : null,
-            child: AppCard(
-              color: !_answered
-                  ? TC.card
-                  : i == _item.answerIndex
-                  ? TC.greenSoft
-                  : sameRhythm(o, _answers[_index]!)
-                  ? TC.coralSoft
-                  : TC.card,
-              child: RhythmStrip(o),
-            ),
-          ),
+  /// The one main button; once there is something else to press, listening
+  /// moves to the square beside it.
+  Widget _actions() {
+    final listen = !_audioActive || _listening ? null : _start;
+    if (!_answered && !(_build && _heard)) {
+      return BigButton(
+        key: const Key('rhythm_dictation_listen'),
+        label: _listening
+            ? tr('Çalıyor…', 'Playing…')
+            : _heard
+            ? tr('Tekrar dinle', 'Listen again')
+            : tr('Dinle', 'Listen'),
+        icon: Ic.volume2,
+        color: _heard ? TC.card : null,
+        onPressed: listen,
+      );
+    }
+    return Row(
+      children: [
+        ListenAgainButton(
+          key: const Key('rhythm_dictation_listen'),
+          label: tr('Yeniden dinle', 'Hear it again'),
+          onPressed: listen,
         ),
-      ),
-  ];
+        const SizedBox(width: 10),
+        Expanded(
+          child: _answered
+              ? BigButton(
+                  key: const Key('rhythm_dictation_next'),
+                  label: _index < _round.items.length - 1
+                      ? tr('Sonraki', 'Next')
+                      : tr('Sonucu gör', 'See the result'),
+                  icon: Ic.arrowRight,
+                  onPressed: _listening && _comparing == null ? null : _next,
+                )
+              : BigButton(
+                  key: const Key('rhythm_dictation_check'),
+                  label: tr('Kontrol et', 'Check'),
+                  onPressed:
+                      !_listening && measureBeats(_built) == rhythmMeasureBeats
+                      ? () {
+                          _answer(_built);
+                          // The boxes are gone; the result is on the stage.
+                          showStage(context, _page);
+                        }
+                      : null,
+                ),
+        ),
+      ],
+    );
+  }
 
-  List<Widget> _buildArea(bool heard) => [
-    AppCard(
-      child: _built.isEmpty
-          ? SizedBox(
-              height: 36,
-              child: Center(
-                child: Text(
-                  tr('Ölçü boş', 'The measure is empty'),
-                  style: TT.small,
+  Widget _stage(BuildContext context) {
+    final question = _build
+        ? tr('Dinle, sonra ölçüyü kur', 'Listen, then build the measure')
+        : tr('Dinle, sonra çalanı bul', 'Listen, then find it');
+    final legend = tr(
+      'Geniş jöle uzun nota, boşluk sus demek.',
+      'A wide jelly is a long note, a gap is a rest.',
+    );
+    final clicks = tr(
+      'Dört tıktan sonra bir ölçü çalar.',
+      'After four clicks one measure plays.',
+    );
+    final failed = tr(
+      'Ritim tamamlanmadı. Yeniden dene.',
+      'Playback did not finish. Try again.',
+    );
+    final compact = MediaQuery.sizeOf(context).height < 720;
+    final (line, key) = _listenFailed
+        ? (failed, 'rhythm_dictation_listen_failed')
+        : _answered
+        ? (legend, 'rhythm_dictation_line')
+        : (clicks, 'rhythm_dictation_line');
+    final width = MediaQuery.sizeOf(context).width - 2 * 16 - 2 * 12;
+    return JellyStage(
+      title: !_answered
+          ? question
+          : _right
+          ? tr('Doğru!', 'Right!')
+          : _build
+          ? tr('Doğrusu bu', 'This was it')
+          : tr(
+              'Çalan ${_letter(_item.answerIndex)} idi',
+              'It was ${_letter(_item.answerIndex)}',
+            ),
+      titleKey: Key(
+        _answered ? 'rhythm_dictation_feedback' : 'rhythm_dictation_question',
+      ),
+      titleRoom: [question],
+      titleSize: compact ? 21 : 25,
+      text: line,
+      textKey: Key(key),
+      textRoom: [legend, clicks, failed],
+      minScene: compact ? 108 : 170,
+      scene: _scene(),
+      band: Stack(
+        alignment: Alignment.topCenter,
+        children: [
+          SizedBox(
+            width: double.infinity,
+            height: CompareButtons.heightFor(context, width),
+          ),
+          if (_answered && !_right)
+            CompareButtons(
+              width: width,
+              playing: _comparing,
+              written: _build,
+              onPlay: (side) => _compare(
+                side,
+                renderRhythmMeasure(
+                  side == CompareSide.chosen
+                      ? _answers[_index]!
+                      : _item.measure,
                 ),
               ),
-            )
-          : RhythmStrip(_built, key: const Key('rhythm_dictation_built')),
-    ),
-    const SizedBox(height: 10),
-    if (!_answered) ...[
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final b in widget.level.boxes)
-            ActionChip(
-              key: Key('rhythm_box_${b.name}'),
-              label: Text(rhythmBoxLabel(b)),
-              onPressed: heard && boxFits(_built, b)
-                  ? () => setState(() => _built.add(b))
-                  : null,
             ),
         ],
       ),
-      const SizedBox(height: 10),
-      SoftButton(
-        key: const Key('rhythm_dictation_check'),
-        label: tr('Kontrol et', 'Check'),
-        onPressed: heard && measureBeats(_built) == rhythmMeasureBeats
-            ? () => _answer(_built)
-            : null,
-      ),
-      if (_built.isNotEmpty)
-        TextLink(
-          tr('Son kutuyu sil', 'Remove the last box'),
-          key: const Key('rhythm_dictation_undo'),
-          onTap: () => setState(_built.removeLast),
+    );
+  }
+
+  /// One closed jelly until the answer, so the rhythm is only in the sound;
+  /// then the measure on its time axis, rests left empty.
+  Widget _scene() {
+    final beat = rhythmDictationBeatSeconds * 1000;
+    if (!_answered) {
+      return ExcludeSemantics(
+        child: JellyScene(
+          onsetsMs: const [0],
+          lastBeatMs: beat,
+          mode: _sounding ? JellyMode.listening : JellyMode.idle,
+          started: _sounding,
+          hidden: true,
+          bandHeight: 12,
         ),
-    ],
+      );
+    }
+    final shown = _comparing == CompareSide.chosen
+        ? _answers[_index]!
+        : _item.measure;
+    final notes = measureNotes(shown);
+    return JellyScene(
+      label: _spoken(shown),
+      onsetsMs: [for (final (start, _) in notes) (start * beat).round()],
+      lengthsMs: [for (final (_, length) in notes) length * beat],
+      lastBeatMs: notes.isEmpty
+          ? beat
+          : (rhythmMeasureBeats - notes.last.$1) * beat,
+      leadInMs: (4 * beat).round(),
+      mode: _sounding ? JellyMode.listening : JellyMode.finished,
+      started: _sounding,
+      passed: _right,
+      bandHeight: 12,
+    );
+  }
+
+  static String _letter(int i) => String.fromCharCode(65 + i);
+  static String _spoken(List<RhythmBox> measure) =>
+      measure.map(rhythmBoxLabel).join(', ');
+
+  List<Widget> _chooseArea() => [
+    for (final (i, o) in _item.options.indexed)
+      Padding(
+        padding: EdgeInsets.only(bottom: i + 1 < _item.options.length ? 8 : 0),
+        child: _option(i, o),
+      ),
   ];
+
+  Widget _option(int i, List<RhythmBox> o) {
+    final right = _answered && i == _item.answerIndex;
+    final wrong = _answered && !right && sameRhythm(o, _answers[_index]!);
+    final open = _heard && !_listening && !_answered;
+    final ink = right
+        ? TC.green
+        : wrong
+        ? TC.coralDeep
+        : null;
+    void pick() {
+      tapHaptic(context);
+      _answer(o);
+    }
+
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: open,
+      selected: right || wrong,
+      label: '${_letter(i)}. ${_spoken(o)}',
+      onTap: open ? pick : null,
+      excludeSemantics: true,
+      child: GestureDetector(
+        key: Key('rhythm_dictation_option_$i'),
+        onTap: open ? pick : null,
+        child: AppCard(
+          lift: false,
+          color: right
+              ? TC.greenSoft
+              : wrong
+              ? TC.coralSoft
+              : TC.card,
+          border:
+              ink ??
+              (open ? StageTone.rhythm.of(dark: TC.isDark).ink : TC.line),
+          padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 28,
+                // The letter keeps its room, so nothing moves with large text.
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    HeldRoom(
+                      visible: ink == null,
+                      child: Text(_letter(i), style: TT.title),
+                    ),
+                    if (ink != null)
+                      Icon(right ? Ic.circleCheck : Ic.circleX, color: ink),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(child: RhythmStrip(o)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _buildArea() {
+    final open = _heard && !_listening && !_answered;
+    return [
+      AppCard(
+        lift: false,
+        border: !_answered
+            ? TC.line
+            : _right
+            ? TC.green
+            : TC.coralDeep,
+        padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
+        child: _built.isEmpty
+            ? SizedBox(
+                height: 30,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    tr('Ölçü boş', 'The measure is empty'),
+                    style: TT.small,
+                  ),
+                ),
+              )
+            : Semantics(
+                label: _spoken(_built),
+                child: RhythmStrip(
+                  _built,
+                  key: const Key('rhythm_dictation_built'),
+                ),
+              ),
+      ),
+      const SizedBox(height: 10),
+      // Its room stays after the answer, so the stage keeps its size.
+      HeldRoom(
+        visible: !_answered,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              alignment: WrapAlignment.center,
+              children: [
+                for (final b in widget.level.boxes)
+                  ActionChip(
+                    key: Key('rhythm_box_${b.name}'),
+                    // With very large text a long name takes a second line.
+                    label: Text(
+                      rhythmBoxLabel(b),
+                      softWrap: true,
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                    ),
+                    onPressed: open && boxFits(_built, b)
+                        ? () => setState(() => _built.add(b))
+                        : null,
+                  ),
+              ],
+            ),
+            HeldRoom(
+              visible: _built.isNotEmpty,
+              child: TextLink(
+                tr('Son kutuyu sil', 'Remove the last box'),
+                key: const Key('rhythm_dictation_undo'),
+                onTap: () => setState(_built.removeLast),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
 }

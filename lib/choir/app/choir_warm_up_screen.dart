@@ -10,6 +10,7 @@ import '../../trainer/prepare/breath_screen.dart';
 import '../../trainer/prepare/pattern_guide.dart';
 import '../../trainer/prepare/sung_pattern.dart';
 import '../../trainer/ui/exercise_header.dart';
+import '../../trainer/ui/exercise_page.dart';
 import '../../trainer/ui/jelly_stage.dart';
 import '../../trainer/ui/kit.dart';
 import '../../trainer/ui/screen_awake.dart';
@@ -219,102 +220,96 @@ class _ChoirWarmUpScreenState extends State<ChoirWarmUpScreen>
     final running = _phase == _Phase.change || _phase == _Phase.step;
     return ScreenAwake(
       on: running && !_paused,
-      child: Scaffold(
-        backgroundColor: TC.canvas,
-        body: SafeArea(
-          child: Column(
-            children: [
-              ExerciseHeader(
-                category: running ? _label : tr('SESLİ ISINMA', 'SUNG WARM-UP'),
-                title: running
-                    ? titleOf(_step)
-                    : tr(
-                        '${widget.warmUp.minutes} dakikalık ısınma',
-                        '${widget.warmUp.minutes}-minute warm-up',
-                      ),
-                onBack: () => Navigator.of(context).pop(),
-                progress: _phase == _Phase.finished
-                    ? 1
-                    : running
-                    ? _index / _steps.length
-                    : 0,
-                chips: _phase == _Phase.intro
-                    ? [
-                        ExerciseChip(
-                          tr(
-                            'Taslak · eğitimci onayı bekliyor',
-                            'Draft · awaiting educator review',
-                          ),
-                          key: const Key('choir_warmup_draft'),
-                          warn: true,
-                        ),
-                        ExerciseChip(tr('Mikrofon kapalı', 'Microphone off')),
-                      ]
-                    : const [],
-              ),
-              Expanded(
-                child: switch (_phase) {
-                  _Phase.intro => _intro(),
-                  _Phase.change => _change(),
-                  _Phase.step => switch (_step) {
-                    TalkStep(:final block) => _talk(block.steps[_page]),
-                    BreathStep() => const SizedBox.shrink(),
-                    final SungStep s => _sung(_patternOf(s)),
-                  },
-                  _Phase.finished => _finished(),
-                },
-              ),
-              if (_phase == _Phase.step && _step is SungStep)
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(20, 0, 20, 10),
-                  child: StopNote(key: Key('choir_warmup_stop_note')),
+      child: ExercisePage(
+        tone: StageTone.voice,
+        header: ExerciseHeader(
+          category: running ? _label : tr('SESLİ ISINMA', 'SUNG WARM-UP'),
+          title: running
+              ? titleOf(_step)
+              : tr(
+                  '${widget.warmUp.minutes} dakikalık ısınma',
+                  '${widget.warmUp.minutes}-minute warm-up',
                 ),
-              if (!running)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                  child: _phase == _Phase.intro
+          onBack: () => Navigator.of(context).pop(),
+          progress: _phase == _Phase.finished
+              ? 1
+              : running
+              ? _index / _steps.length
+              : 0,
+          chips: _phase == _Phase.intro
+              ? [
+                  ExerciseChip(
+                    tr(
+                      'Taslak · eğitimci onayı bekliyor',
+                      'Draft · awaiting educator review',
+                    ),
+                    key: const Key('choir_warmup_draft'),
+                    warn: true,
+                  ),
+                  ExerciseChip(tr('Mikrofon kapalı', 'Microphone off')),
+                ]
+              : const [],
+        ),
+        body: switch (_phase) {
+          _Phase.intro => _intro(),
+          _Phase.change => _change(),
+          _Phase.step => switch (_step) {
+            TalkStep(:final block) => _talk(block.steps[_page]),
+            BreathStep() => const SizedBox.shrink(),
+            final SungStep s => _sung(_patternOf(s)),
+          },
+          _Phase.finished => _finished(),
+        },
+        pinned: [
+          if (_phase == _Phase.step && _step is SungStep)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 0, 20, 10),
+              child: StopNote(key: Key('choir_warmup_stop_note')),
+            ),
+          if (!running)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+              child: _phase == _Phase.intro
+                  ? BigButton(
+                      key: const Key('choir_warmup_start'),
+                      label: tr('Başla', 'Start'),
+                      icon: Ic.play,
+                      onPressed: () => _goTo(0),
+                    )
+                  : BigButton(
+                      key: const Key('choir_warmup_close'),
+                      label: tr('Kapat', 'Close'),
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+            ),
+          if (running)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+              child: Column(
+                children: [
+                  _paused
                       ? BigButton(
-                          key: const Key('choir_warmup_start'),
-                          label: tr('Başla', 'Start'),
+                          key: const Key('choir_warmup_resume'),
+                          label: tr('Devam et', 'Carry on'),
                           icon: Ic.play,
-                          onPressed: () => _goTo(0),
+                          onPressed: _runStep,
                         )
                       : BigButton(
-                          key: const Key('choir_warmup_close'),
-                          label: tr('Kapat', 'Close'),
-                          onPressed: () => Navigator.of(context).pop(),
+                          key: const Key('choir_warmup_pause'),
+                          label: tr('Duraklat', 'Pause'),
+                          icon: Ic.pause,
+                          onPressed: _pause,
                         ),
-                ),
-              if (running)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                  child: Column(
-                    children: [
-                      _paused
-                          ? BigButton(
-                              key: const Key('choir_warmup_resume'),
-                              label: tr('Devam et', 'Carry on'),
-                              icon: Ic.play,
-                              onPressed: _runStep,
-                            )
-                          : BigButton(
-                              key: const Key('choir_warmup_pause'),
-                              label: tr('Duraklat', 'Pause'),
-                              icon: Ic.pause,
-                              onPressed: _pause,
-                            ),
-                      const SizedBox(height: 6),
-                      TextLink(
-                        tr('Bu adımı atla', 'Skip this step'),
-                        key: const Key('choir_warmup_skip'),
-                        onTap: _skip,
-                      ),
-                    ],
+                  const SizedBox(height: 6),
+                  TextLink(
+                    tr('Bu adımı atla', 'Skip this step'),
+                    key: const Key('choir_warmup_skip'),
+                    onTap: _skip,
                   ),
-                ),
-            ],
-          ),
-        ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }

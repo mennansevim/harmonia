@@ -639,7 +639,7 @@ class _NavBar extends StatelessWidget {
         height: _play + 10,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: TC.primary,
+          color: TC.block,
           border: Border.all(color: TC.navBar, width: 5),
           boxShadow: [
             BoxShadow(
@@ -650,7 +650,7 @@ class _NavBar extends StatelessWidget {
           ],
         ),
         alignment: Alignment.center,
-        child: Icon(Ic.circlePlay, size: 26, color: TC.contrastOn(TC.primary)),
+        child: Icon(Ic.circlePlay, size: 26, color: TC.onBlock),
       ),
     ),
   );
@@ -2020,8 +2020,8 @@ class _StepCard extends StatelessWidget {
       _ => (null, index + 1),
     };
     final tints = TC.deckTints;
-    final fill = front ? TC.primary : tints[tintIndex % tints.length];
-    final ink = front ? TC.contrastOn(TC.primary) : TC.ink;
+    final fill = front ? TC.block : tints[tintIndex % tints.length];
+    final ink = front ? TC.onBlock : TC.ink;
     final bird = front && showBird ? _stepMascot(step.id) : null;
     final card = Material(
       color: fill,
@@ -2256,9 +2256,9 @@ class _DoneCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = TC.contrastOn(TC.primary);
+    final ink = TC.onBlock;
     return Material(
-      color: TC.primary,
+      color: TC.block,
       borderRadius: BorderRadius.circular(30),
       clipBehavior: Clip.antiAlias,
       child: Stack(

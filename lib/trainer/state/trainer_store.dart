@@ -251,6 +251,9 @@ class TrainerStore extends ChangeNotifier {
   /// Off until the learner ticks it; saves without the key keep it off.
   bool listenAutoPlay = false;
 
+  /// The one-time line saying where that switch is has been shown.
+  bool listenAutoPlayTold = false;
+
   /// Shows the helper character (the bird) in lessons and feedback. Off
   /// removes it everywhere; saves without the key keep it on. Separate from
   /// the system's reduce-motion choice.
@@ -873,6 +876,7 @@ class TrainerStore extends ChangeNotifier {
     welcomeSound = true;
     welcomeDay = null;
     listenAutoPlay = false;
+    listenAutoPlayTold = false;
     showMascot = true;
     mascotId = 'lovebird';
     nodes.clear();
@@ -1462,6 +1466,7 @@ class TrainerStore extends ChangeNotifier {
       'uiSounds': uiSounds,
       'welcomeSound': welcomeSound,
       'listenAutoPlay': listenAutoPlay,
+      'listenAutoPlayTold': listenAutoPlayTold,
       'showMascot': showMascot,
       'mascotId': mascotId,
     },
@@ -1566,6 +1571,7 @@ class TrainerStore extends ChangeNotifier {
     uiSounds = get<bool>(prefs, 'uiSounds') ?? true;
     welcomeSound = get<bool>(prefs, 'welcomeSound') ?? true;
     listenAutoPlay = get<bool>(prefs, 'listenAutoPlay') ?? false;
+    listenAutoPlayTold = get<bool>(prefs, 'listenAutoPlayTold') ?? false;
     showMascot = get<bool>(prefs, 'showMascot') ?? true;
     mascotId = get<String>(prefs, 'mascotId') ?? 'lovebird';
     nodes.clear();
