@@ -1,5 +1,8 @@
 # Resonia — Current Roadmap
 
+**2026-12-25 — 1.0.68 (68) TestFlight'a yüklendi:** `0634779`'dan derlendi (TEMA-01 T1–T6). Telefon denemesi
+açık. App Store incelemesine gönderilmez (koro kaydı izni yok).
+
 **2026-12-24 — TEMA-01 T6 (kod tamam, commit edilmedi; telefon, mikrofon ve eğitimci kontrolü açık):**
 Tur sonucu, ders sonu, dikte ve yanlış nota sonucu, seviye kontrolü, deneme sınavı, düello, koro nabzı,
 rehberli blok ve prova ısınması ortak sahnede; mikroders ortak yazı ve renkte. Listelerdeki anlamsız kırmızı

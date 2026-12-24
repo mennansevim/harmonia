@@ -1,5 +1,19 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-25 · 1.0.68 (68) TestFlight'a yüklendi
+
+- Kullanıcı "1.0.68 ipa oluştur, T6 da olsun" ve "bitince TestFlight'a yükle" dedi. Kaynak `tema-01` dalı
+  `0634779` (TEMA-01 T1–T6) + sürüm artışı, ayrı kopyada derlendi.
+- Biçim ve analiz temiz. Beş test dosyası derlemeden önce koştu: 39 geçti. T6 oturumunda yük altında düşen
+  `works_screens_test` ve `range_result_share_test` bunların içinde. Tam test paket için yeniden koşulmadı.
+- `flutter build ipa --release`; define'lar 1.0.67'dekilerle aynı, geçici JSON silindi. `verify_ios_ipa.py`
+  geçti, 1.0.68 / 68. İki koro kaydı pakette ve kaynakla aynı. `Vocalart.ipa` 53102302 bayt, SHA-256
+  `873af9af7340de12d7996c33cb733d07331ee906fc27bc4e7275a42b9b1d6c88`; arşiviyle birlikte
+  `build/ios/ipa-1.0.68+68/`.
+- `xcodebuild -exportArchive` (`destination=upload`) 00:35'te "Upload succeeded"; App Store Connect'te
+  işleniyor. **Bu paket App Store incelemesine gönderilmez** (koro kaydının yazılı izni yok). Fiziksel cihaz
+  denemesi yok.
+
 ## 2026-12-24 — TEMA-01 T6: sonuç ve çerçeve (telefon, mikrofon ve eğitimci kontrolü açık)
 
 - Yeni `lib/trainer/ui/result_stage.dart`: `ResultStage`, `StageMarks`, `StageCount`, `ResultBody`,
