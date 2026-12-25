@@ -7,6 +7,7 @@ import 'package:resonia/application/result_history.dart';
 import 'package:resonia/domain/learning/measured_exercise.dart';
 import 'package:resonia/domain/perception/melodic_dictation.dart';
 import 'package:resonia/domain/perception/rhythm_dictation.dart';
+import 'package:resonia/infrastructure/audio/tone_clip.dart';
 import 'package:resonia/trainer/domain/learning_package.dart';
 import 'package:resonia/trainer/learn/dictation_pages.dart';
 import 'package:resonia/trainer/learn/package_flow.dart';
@@ -607,4 +608,74 @@ void main() {
       );
     });
   }
+
+  Future<void> pumpMelodic(
+    WidgetTester tester,
+    FakeClipPlayer player,
+    ToneRenderer tones,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 2400);
+    addTearDown(tester.view.reset);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final level = melodicDictationLevels.last;
+    await tester.pumpWidget(
+      _host(
+        MelodicDictationPage(
+          level: level,
+          title: 'Ezgi diktesi',
+          tones: tones,
+          player: player,
+          isClean: MelodicDictationMeasuredExercise(level).isClean,
+        ),
+      ),
+    );
+  }
+
+  testWidgets('melody: a sound still being made never starts after leaving '
+      'the app, and is no listen', (tester) async {
+    final player = FakeClipPlayer();
+    final made = Completer<List<int>?>();
+    await pumpMelodic(tester, player, (_) => made.future);
+    await _tap(tester, 'dictation_listen');
+    expect(player.calls, isEmpty);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    made.complete(List.filled(100, 0));
+    await tester.pumpAndSettle();
+    expect(player.calls, isNot(contains('play')));
+    expect(find.byKey(const Key('dictation_listen_failed')), findsOneWidget);
+  });
+
+  testWidgets('melody: quick key taps sound only the last key', (tester) async {
+    final player = FakeClipPlayer();
+    final asked = <ToneClip>[];
+    final making = <Completer<List<int>?>>[];
+    await pumpMelodic(tester, player, (clip) {
+      asked.add(clip);
+      making.add(Completer());
+      return making.last.future;
+    });
+    await _tap(tester, 'dictation_listen');
+    making.last.complete(List.filled(100, 0));
+    player.end.complete();
+    await tester.pumpAndSettle();
+    player.calls.clear();
+    final piano = tester.widget<PianoAnswer>(
+      find.byKey(const Key('dictation_piano')),
+    );
+    piano.onTap!(0);
+    await tester.pump();
+    tester.widget<PianoAnswer>(find.byKey(const Key('dictation_piano'))).onTap!(
+      4,
+    );
+    expect(asked, hasLength(3));
+    // The first key's sound is ready last: it must stay silent.
+    making[2].complete(List.filled(300, 0));
+    await tester.pump();
+    making[1].complete(List.filled(200, 0));
+    await tester.pumpAndSettle();
+    expect(player.calls, ['play']);
+    expect(player.lastBytes, 300);
+  });
 }

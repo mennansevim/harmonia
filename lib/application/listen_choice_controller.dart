@@ -13,6 +13,7 @@ import '../domain/perception/scale_choice.dart';
 import '../domain/perception/scale_degree.dart';
 import '../domain/perception/step_size.dart';
 import '../infrastructure/audio/click_track.dart';
+import '../infrastructure/audio/tone_clip.dart';
 import 'result_history.dart';
 
 /// One generated round of a "listen, then pick an answer" perception task.
@@ -31,6 +32,10 @@ abstract interface class ListenChoiceRound {
   /// the item as possible (same start, key or tempo). The right option
   /// gives [wavOf]. For comparing after a wrong answer; never scored.
   List<int> wavAs(int item, int option);
+
+  /// [wavAs] as notes, for an instrument to sound; null when the item has
+  /// no pitches (the metre's clicks).
+  ToneClip? clipAs(int item, int option);
 
   /// The item's tones in Hz, in order (drawn after answering).
   List<double> notesOf(int item);
@@ -92,6 +97,8 @@ class MeterListenChoiceRound implements ListenChoiceRound {
   List<int> wavAs(int item, int option) =>
       reference(SimpleMeter.values[option], round.items[item].$2);
   @override
+  ToneClip? clipAs(int item, int option) => null;
+  @override
   ExerciseResult toResult(
     List<int?> answers,
     List<int> plays, {
@@ -122,16 +129,15 @@ class PitchPairRound implements ListenChoiceRound {
   int correctOf(int item) =>
       round.items[item].correct == PitchAnswer.second ? 0 : 1;
   @override
-  List<int> wavOf(int item) {
-    final i = round.items[item];
-    return renderTonePair(i.firstHz, i.secondHz).encode();
-  }
+  List<int> wavOf(int item) => wavAs(item, correctOf(item));
 
   @override
-  List<int> wavAs(int item, int option) {
-    if (option == correctOf(item)) return wavOf(item);
+  List<int> wavAs(int item, int option) => clipAs(item, option).sine();
+
+  @override
+  ToneClip clipAs(int item, int option) {
     final [a, b] = notesAs(item, option);
-    return renderTonePair(a, b).encode();
+    return tonePairClip(a, b);
   }
 
   @override
@@ -195,10 +201,13 @@ class ContourChoiceRound implements ListenChoiceRound {
   List<double> notesOf(int item) => round.items[item].hz;
 
   @override
-  List<int> wavOf(int item) => _render(round.items[item].hz);
+  List<int> wavOf(int item) => contourClip(round.items[item].hz).sine();
 
   @override
-  List<int> wavAs(int item, int option) => _render(notesAs(item, option));
+  List<int> wavAs(int item, int option) => clipAs(item, option).sine();
+
+  @override
+  ToneClip clipAs(int item, int option) => contourClip(notesAs(item, option));
 
   @override
   List<double> notesAs(int item, int option) =>
@@ -206,13 +215,9 @@ class ContourChoiceRound implements ListenChoiceRound {
 
   @override
   List<double> onsetsAs(int item, int option) => [
-    for (var i = 0; i < round.items[item].hz.length; i++) i * (_note + _gap),
+    for (var i = 0; i < round.items[item].hz.length; i++)
+      i * (_contourNote + _contourGap),
   ];
-
-  static const _note = 0.45, _gap = 0.12;
-  static List<int> _render(List<double> hz) => renderToneSequence([
-    for (final f in hz) (f, _note),
-  ], gapsAfter: List.filled(hz.length, _gap)).encode();
 
   @override
   ExerciseResult toResult(
@@ -229,6 +234,13 @@ class ContourChoiceRound implements ListenChoiceRound {
     plays: plays,
   ).toResult(sessionId: sessionId, createdAt: createdAt);
 }
+
+const _contourNote = 0.45, _contourGap = 0.12;
+
+/// A short tune, 0.45 s a note.
+ToneClip contourClip(List<double> hz) => ToneClip([
+  for (final f in hz) (f, _contourNote),
+], List.filled(hz.length, _contourGap));
 
 /// PKG-02 whole tone or semitone: options are [StepSizeLevel.steps] in order.
 class StepSizeChoiceRound implements ListenChoiceRound {
@@ -252,11 +264,14 @@ class StepSizeChoiceRound implements ListenChoiceRound {
   List<int> wavOf(int item) => wavAs(item, correctOf(item));
 
   @override
-  List<int> wavAs(int item, int option) {
+  List<int> wavAs(int item, int option) => clipAs(item, option).sine();
+
+  @override
+  ToneClip clipAs(int item, int option) {
     final [a, b] = notesAs(item, option);
     return round.level.tonicContext
-        ? renderTonicThenPair(a, b)
-        : renderTonePair(a, b).encode();
+        ? tonicThenPairClip(a, b)
+        : tonePairClip(a, b);
   }
 
   @override
@@ -287,14 +302,14 @@ class StepSizeChoiceRound implements ListenChoiceRound {
 /// 1-3-5-8-5-3-1 on the first tone sets the key, a short silence, then the
 /// pair. The question still asks for the interval between the two tones.
 List<int> renderTonicThenPair(double firstHz, double secondHz) =>
-    _tonicThenPair(firstHz, secondHz).wav;
+    tonicThenPairClip(firstHz, secondHz).sine();
 
-_Tones _tonicThenPair(double firstHz, double secondHz) {
+ToneClip tonicThenPairClip(double firstHz, double secondHz) {
   double up(int semis) => firstHz * pow(2, semis / 12).toDouble();
   final context = [
     for (final s in const [0, 4, 7, 12, 7, 4, 0]) up(s),
   ];
-  return _Tones(
+  return ToneClip(
     [for (final hz in context) (hz, 0.22), (firstHz, 0.6), (secondHz, 0.6)],
     [
       for (var i = 0; i < context.length - 1; i++) 0.03,
@@ -305,30 +320,16 @@ _Tones _tonicThenPair(double firstHz, double secondHz) {
   );
 }
 
+/// Two tones, as [renderTonePair] plays them.
+ToneClip tonePairClip(double firstHz, double secondHz) =>
+    ToneClip([(firstHz, 0.6), (secondHz, 0.6)], const [0.3, 0.2]);
+
 /// Where the pair's two tones start: alone, and after the tonic context.
 const tonePairOnsets = [0.0, 0.9];
 final tonicThenPairOnsets = () {
-  final t = _tonicThenPair(440, 440);
+  final t = tonicThenPairClip(440, 440);
   return [t.startOf(t.tones.length - 2), t.startOf(t.tones.length - 1)];
 }();
-
-/// Tones (Hz, seconds) and the silence after each, so a sound and the
-/// moments its drawing follows come from the same numbers.
-class _Tones {
-  const _Tones(this.tones, this.gaps);
-  final List<(double, double)> tones;
-  final List<double> gaps;
-
-  List<int> get wav => renderToneSequence(tones, gapsAfter: gaps).encode();
-
-  double startOf(int index) {
-    var at = 0.0;
-    for (var i = 0; i < index; i++) {
-      at += tones[i].$2 + gaps[i];
-    }
-    return at;
-  }
-}
 
 /// Silence between the tonic context and the interval pair, in seconds.
 const tonicContextGap = 0.7;
@@ -364,6 +365,10 @@ class ScaleDegreeChoiceRound implements ListenChoiceRound {
       renderDegreeItem(_degreeAs(round.items[item], option));
 
   @override
+  ToneClip clipAs(int item, int option) =>
+      degreeClip(_degreeAs(round.items[item], option));
+
+  @override
   List<double> notesAs(int item, int option) =>
       _degreeNotes(_degreeAs(round.items[item], option));
 
@@ -393,11 +398,11 @@ class ScaleDegreeChoiceRound implements ListenChoiceRound {
 }
 
 /// The context (0.35 s notes), [degreeContextGap] of silence, the target.
-List<int> renderDegreeItem(ScaleDegreeItem item) => _degreeTones(item).wav;
+List<int> renderDegreeItem(ScaleDegreeItem item) => degreeClip(item).sine();
 
-_Tones _degreeTones(ScaleDegreeItem item) {
+ToneClip degreeClip(ScaleDegreeItem item) {
   final context = item.contextHz;
-  return _Tones(
+  return ToneClip(
     [for (final hz in context) (hz, 0.35), (item.targetHz, 0.9)],
     [for (var i = 0; i < context.length - 1; i++) 0.05, degreeContextGap, 0.1],
   );
@@ -409,7 +414,7 @@ List<double> _degreeNotes(ScaleDegreeItem item) => [
 ];
 
 List<double> _degreeOnsets(ScaleDegreeItem item) {
-  final t = _degreeTones(item);
+  final t = degreeClip(item);
   return [0, t.startOf(t.tones.length - 1)];
 }
 
@@ -445,6 +450,9 @@ class ScaleChoiceChoiceRound implements ListenChoiceRound {
   List<int> wavAs(int item, int option) => renderScale(notesAs(item, option));
 
   @override
+  ToneClip clipAs(int item, int option) => scaleClip(notesAs(item, option));
+
+  @override
   List<double> notesAs(int item, int option) =>
       _scaleAs(round.items[item], round.level.scales[option]);
 
@@ -472,9 +480,11 @@ class ScaleChoiceChoiceRound implements ListenChoiceRound {
 const _scaleNote = 0.3, _scaleGap = 0.04;
 
 /// A scale going up, 0.3 s a note.
-List<int> renderScale(List<double> hz) => renderToneSequence([
+List<int> renderScale(List<double> hz) => scaleClip(hz).sine();
+
+ToneClip scaleClip(List<double> hz) => ToneClip([
   for (final f in hz) (f, _scaleNote),
-], gapsAfter: List.filled(hz.length, _scaleGap)).encode();
+], List.filled(hz.length, _scaleGap));
 
 List<double> _scaleOnsets(List<double> hz) => [
   for (var i = 0; i < hz.length; i++) i * (_scaleNote + _scaleGap),
@@ -552,15 +562,18 @@ class MixedChoiceRound implements ListenChoiceRound {
   };
 
   @override
-  List<int> wavAs(int item, int option) {
+  List<int> wavAs(int item, int option) => clipAs(item, option).sine();
+
+  @override
+  ToneClip clipAs(int item, int option) {
     switch (kindOf(item)) {
       case MixedKind.interval:
         final [a, b] = notesAs(item, option);
-        return renderTonePair(a, b).encode();
+        return tonePairClip(a, b);
       case MixedKind.degree:
-        return renderDegreeItem(_degreeAs(item, option));
+        return degreeClip(_degreeAs(item, option));
       case MixedKind.scale:
-        return renderScale(notesAs(item, option));
+        return scaleClip(notesAs(item, option));
     }
   }
 
@@ -596,6 +609,7 @@ class ListenChoiceController extends ChangeNotifier {
     required this.player,
     this.ownsPlayer = false,
     required this.newRound,
+    this.tones,
     this.history,
     Random? random,
     DateTime Function()? clock,
@@ -613,6 +627,9 @@ class ListenChoiceController extends ChangeNotifier {
   final ReferenceClipPlayer player;
   final bool ownsPlayer;
   final ListenChoiceRound Function(Random rng) newRound;
+
+  /// The instrument the questions sound on; null = the plain sine.
+  final ToneRenderer? tones;
   final ResultHistoryRepository? history;
   final Random _random;
   final DateTime Function() _now;
@@ -748,13 +765,24 @@ class ListenChoiceController extends ChangeNotifier {
     _set(ListenChoicePhase.idle);
   }
 
+  /// [item] as if [option] were its answer, on [tones] where it has pitches.
+  FutureOr<List<int>> _soundAs(int item, int option) {
+    final render = tones,
+        clip = render == null ? null : round.clipAs(item, option);
+    if (render == null || clip == null) return round.wavAs(item, option);
+    return soundOf(clip, render);
+  }
+
   Future<void> play() async {
     if (!canPlay) return;
     final epoch = ++_epoch;
     playbackFailed = false;
     _set(ListenChoicePhase.playing);
     try {
-      final wav = round.wavOf(index);
+      final sound = _soundAs(index, round.correctOf(index));
+      final wav = sound is List<int> ? sound : await sound;
+      // Left, cut or timed out while the sound was being made.
+      if (epoch != _epoch || _closed) return;
       lastSoundLength = _lengthOf(wav);
       final handle = await player.playWav(wav);
       handle.completed.ignore();
@@ -789,8 +817,9 @@ class ListenChoiceController extends ChangeNotifier {
 
   /// Plays the answered item once more. Not counted as a listen and not
   /// part of the result: the answer is already given.
-  Future<void> replayAfterAnswer() =>
-      phase == ListenChoicePhase.feedback ? _extra(round.wavOf(index)) : _done;
+  Future<void> replayAfterAnswer() => phase == ListenChoicePhase.feedback
+      ? _extra(() => _soundAs(index, round.correctOf(index)))
+      : _done;
 
   /// The side of the wrong-answer comparison sounding now.
   CompareSide? comparing;
@@ -811,7 +840,7 @@ class ListenChoiceController extends ChangeNotifier {
     final option = side == CompareSide.chosen
         ? answers[index]!
         : round.correctOf(index);
-    return _extra(round.wavAs(index, option), side: side);
+    return _extra(() => _soundAs(index, option), side: side);
   }
 
   /// The items the finished round got wrong (a timeout too), in order.
@@ -832,7 +861,7 @@ class ListenChoiceController extends ChangeNotifier {
         : round.correctOf(item);
     if (option == null) return _done;
     _cutExtra();
-    return _extra(round.wavAs(item, option), side: side);
+    return _extra(() => _soundAs(item, option), side: side);
   }
 
   /// Ends a comparison still sounding (the learner moved on from it).
@@ -853,21 +882,34 @@ class ListenChoiceController extends ChangeNotifier {
 
   /// Plays an unscored example before answering (the "listen first"
   /// panel). Not counted and never in the result.
-  Future<void> playExample(List<int> wav) =>
+  Future<void> playExample(FutureOr<List<int>> Function() wav) =>
       phase == ListenChoicePhase.idle || phase == ListenChoicePhase.answering
       ? _extra(wav)
       : _done;
 
   static final Future<void> _done = Future<void>.value();
 
-  Future<void> _extra(List<int> wav, {CompareSide? side}) async {
+  Future<void> _extra(
+    FutureOr<List<int>> Function() make, {
+    CompareSide? side,
+  }) async {
     if (!_audioActive || extraPlaying || _closed) return;
-    final extra = ++_extraEpoch;
+    final extra = ++_extraEpoch, item = index;
     extraPlaying = true;
     comparing = side;
-    lastSoundLength = _lengthOf(wav);
-    notifyListeners();
     try {
+      final sound = make();
+      if (sound is List<int>) lastSoundLength = _lengthOf(sound);
+      notifyListeners();
+      final wav = sound is List<int> ? sound : await sound;
+      // Left or cut while the sound was being made: it never starts.
+      if (_closed || extra != _extraEpoch) return;
+      if (item != index) {
+        _cutExtra();
+        notifyListeners();
+        return;
+      }
+      lastSoundLength = _lengthOf(wav);
       final handle = await player.playWav(wav);
       if (!_closed && extra == _extraEpoch) {
         _sounds(switch (side) {

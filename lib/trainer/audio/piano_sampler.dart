@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import '../../infrastructure/audio/pcm16_wav.dart';
 import '../domain/trainers.dart';
@@ -11,7 +12,7 @@ class PianoSource {
   final List<double> samples;
   final int sampleRateHz;
 
-  /// Wanted MIDI minus recorded MIDI; 0 or ±1.
+  /// Wanted MIDI minus recorded MIDI; 0 or ±1, and -2 for A5.
   final int shift;
 }
 
@@ -26,10 +27,6 @@ class PianoSampler {
   PianoSampler(this.bank);
   final PianoNoteBank bank;
 
-  /// Recordings cover white keys; a black key borrows a neighbour moved by
-  /// one semitone (about 6 % shorter or longer, inaudible as a timbre change).
-  static const maxShift = 1;
-
   /// Fade at the end of each note's written length, like the synth's release.
   static const releaseSeconds = 0.12;
 
@@ -43,15 +40,22 @@ class PianoSampler {
   final _sources = <int, Future<_Recorded?>>{};
 
   /// The source for [midi]: its own recording, else the white key above
-  /// (moved down), else the one below (moved up). Null when none is cleared.
+  /// (moved down), else the one below (moved up): recordings cover white
+  /// keys, and a semitone is about 6 % shorter or longer, inaudible as a
+  /// timbre change. A white key missing between two recorded ones (A5: no
+  /// take of it exists) borrows the one above, a whole tone down. Null when
+  /// none is cleared.
   Future<PianoSource?> sourceFor(int midi) async {
     for (final shift in const [0, -1, 1]) {
-      if (shift.abs() > maxShift) continue;
-      final rec = await (_sources[midi - shift] ??= _load(midi - shift));
+      final rec = await _recorded(midi - shift);
       if (rec != null) return PianoSource(rec.samples, rec.rate, shift);
     }
-    return null;
+    final above = await _recorded(midi + 2);
+    if (above == null || await _recorded(midi - 2) == null) return null;
+    return PianoSource(above.samples, above.rate, -2);
   }
+
+  Future<_Recorded?> _recorded(int midi) => _sources[midi] ??= _load(midi);
 
   Future<_Recorded?> _load(int midi) async {
     if (PianoNoteBank.noteName(midi) == null) return null;
@@ -60,7 +64,8 @@ class PianoSampler {
     try {
       final wav = Pcm16Wav.decode(bytes);
       return _Recorded(
-        trimOnset(wav.samples, rate: wav.sampleRateHz),
+        // PCM16 fits a 32-bit float exactly, in half the memory.
+        Float32List.fromList(trimOnset(wav.samples, rate: wav.sampleRateHz)),
         wav.sampleRateHz,
       );
     } catch (_) {

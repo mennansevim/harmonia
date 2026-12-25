@@ -145,7 +145,6 @@ void main() {
         expect(source!.samples.length / source.sampleRateHz, greaterThan(1));
       }
       expect(await sampler.sourceFor(recordedNotes.$1 - 1), isNull);
-      expect(await sampler.sourceFor(recordedNotes.$2 + 1), isNull);
     });
 
     test('each pattern renders from the recordings, never the synth', () async {

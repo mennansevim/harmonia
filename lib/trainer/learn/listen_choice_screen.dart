@@ -9,6 +9,7 @@ import '../../domain/audio/audio_capture.dart';
 import '../../domain/lang.dart';
 import '../../domain/models/exercise_result.dart';
 import '../../domain/perception/melodic_contour.dart';
+import '../../infrastructure/audio/tone_clip.dart';
 import '../../app/ui/stage_tone.dart';
 import '../app/scope.dart';
 import '../home/today_steps.dart';
@@ -34,7 +35,7 @@ typedef ListenExample = ({
   String label,
   IconData icon,
   ContourShape? shape,
-  List<int> Function() wav,
+  FutureOr<List<int>> Function() wav,
 });
 
 /// "Listen, then pick" round in the trainer look (PKG-01): pitch direction
@@ -47,6 +48,7 @@ class ListenChoiceScreen extends StatefulWidget {
     required this.prompt,
     required this.options,
     required this.newRound,
+    this.tones,
     required this.player,
     this.ownsPlayer = false,
     required this.isClean,
@@ -90,6 +92,9 @@ class ListenChoiceScreen extends StatefulWidget {
   final String prompt;
   final List<ListenOption> options;
   final ListenChoiceRound Function(Random rng) newRound;
+
+  /// The instrument of the questions; null = the plain sine.
+  final ToneRenderer? tones;
   final ReferenceClipPlayer player;
 
   /// A screen-owned player is closed on exit; borrowed players are only stopped.
@@ -119,6 +124,7 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
     player: widget.player,
     ownsPlayer: widget.ownsPlayer,
     newRound: widget.newRound,
+    tones: widget.tones,
     history: widget.history,
     random: widget.random,
   );
@@ -438,7 +444,7 @@ class _ListenChoiceScreenState extends State<ListenChoiceScreen>
               busy: c.extraPlaying || c.phase == ListenChoicePhase.playing,
               onPlay: (i) {
                 _example = i;
-                c.playExample(examples[i].wav());
+                c.playExample(examples[i].wav);
               },
             ),
           ),

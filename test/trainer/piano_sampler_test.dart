@@ -43,8 +43,12 @@ void main() {
   setUp(() => sampler = PianoSampler(PianoNoteBank()));
 
   test('white and black keys sound their own pitch, not a neighbour', () async {
-    // C3, F♯3 (moved), C4, C♯4 (moved), E4, B♭4 (moved), G5, G♯5 (moved).
-    for (final midi in [48, 54, 60, 61, 64, 70, 79, 80]) {
+    // C3, F♯3 (moved), C4, C♯4 (moved), E4, B♭4 (moved), G5, G♯5 (moved),
+    // A5 (moved a whole tone), B♭5 (moved), B5, D6, C7.
+    for (final midi in [
+      ...[48, 54, 60, 61, 64, 70, 79, 80],
+      ...[81, 82, 83, 86, 96],
+    ]) {
       final wav = (await sampler.render(_note(midi)))!;
       final body = wav.samples.sublist(
         (0.1 * wav.sampleRateHz).round(),
@@ -59,9 +63,17 @@ void main() {
         );
       }
       final source = (await sampler.sourceFor(midi))!;
-      // A black key is always a neighbour moved by one semitone (G♯5 borrows
-      // G5 because A5 is held back); a white key is its own recording.
-      expect(source.shift.abs(), PianoNoteBank.noteName(midi) == null ? 1 : 0);
+      // A black key is a neighbour moved by one semitone (G♯5 borrows G5:
+      // there is no take of A5); a white key is its own recording, and A5
+      // is B5 a whole tone down.
+      expect(
+        source.shift,
+        midi == 81
+            ? -2
+            : PianoNoteBank.noteName(midi) == null
+            ? anyOf(-1, 1)
+            : 0,
+      );
     }
   });
 
@@ -76,13 +88,12 @@ void main() {
         ),
         isNull,
       );
-      // A5 is held back (ADR-040) and B5 above the cleared range: the whole
-      // melody stays on the synth rather than switching instrument mid-way.
+      // D7 is above the recordings (they end at C7): the whole melody stays on the synth rather than switching instrument mid-way.
       expect(
         await sampler.render(
           const SoundSpec([
             ToneEvent(0, 0.5, [72]),
-            ToneEvent(0.6, 0.5, [83]),
+            ToneEvent(0.6, 0.5, [98]),
           ]),
         ),
         isNull,
@@ -136,10 +147,9 @@ void main() {
 
   test('no note pops: every reachable note eases in from and out to '
       'silence', () async {
-    // E1 (28) … G♯5 (80): white keys and moved black keys alike.
-    for (var midi = 28; midi <= 80; midi++) {
-      final wav = await sampler.render(_note(midi, seconds: 0.5));
-      if (wav == null) continue; // held back (A5+): synth instead
+    // E1 (28) … C♯7 (97): white keys and moved ones alike.
+    for (var midi = 28; midi <= 97; midi++) {
+      final wav = (await sampler.render(_note(midi, seconds: 0.5)))!;
       final x = wav.samples;
       final ms = wav.sampleRateHz ~/ 1000;
       double jump(int from, int to) {

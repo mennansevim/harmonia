@@ -73,8 +73,9 @@ double _comb(List<double> x, int rate, num midi, {double offset = 0}) {
   return sum / count;
 }
 
-/// Notes whose files sounded one white key high on 2026-11-03 (ADR-040).
-const heldBack = ['A5', 'B5', 'C6', 'D6', 'E6', 'F6', 'G6', 'A6', 'B6', 'C7'];
+/// The source files A5–C7 sounded one white key high (ADR-040); since
+/// 2026-12-25 they go by the note they sound, which leaves no take of A5.
+const missing = ['A5'];
 
 /// Why the WAV at [path] does not sound [name], or null when it does.
 String? labelProblem(String name, String path) {
@@ -115,13 +116,14 @@ void main() {
       jsonDecode(File(PianoNoteBank.catalogPath).readAsStringSync()) as Map;
   final notes = (catalog['notes'] as Map).cast<String, String>();
 
-  test('the catalog is cleared and holds back the mislabelled top notes', () {
+  test('the catalog is cleared and says which note has no take', () {
     expect(catalog['kind'], 'prerecorded_piano_notes');
     expect((catalog['rightsReference'] as String).trim(), isNotEmpty);
-    expect((catalog['heldBack'] as Map)['notes'], heldBack);
+    expect((catalog['missing'] as Map).keys, missing);
+    expect(catalog.containsKey('heldBack'), isFalse);
     expect(notes.keys.toSet(), {
       for (final m in rangeLadderNotes)
-        if (!heldBack.contains(PianoNoteBank.noteName(m)))
+        if (!missing.contains(PianoNoteBank.noteName(m)))
           PianoNoteBank.noteName(m)!,
     });
     final onDisk = Directory('assets/audio/piano/notes')

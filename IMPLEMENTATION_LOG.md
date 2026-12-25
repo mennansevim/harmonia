@@ -1,5 +1,65 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-25 · SINAV-JURI-01: jüri önünde sınav araştırması ve tıklanabilir prova (uygulama kodu yok)
+
+- Kılavuzlar, sınav canlandırmaları, karakter üretim yolları ve benzer uygulamalar incelendi. Notlar:
+  `docs/research/research_notes/Konservatuvar jüri sınavı simülasyonu/`; öneri:
+  `docs/product/JURI_SINAVI_ONERI_2026-12-25.md`.
+- Sınırlar: gerçek konservatuvar jürisi kaydı bulunamadı; videoların sesi duyulmadı; MEB 2026 ana GSL
+  kılavuzu okunmadı. Jürinin eseri bir oktav alttan istediğine kaynak bulunamadı.
+- Tıklanabilir prova (`design-exports/juri-sinavi-2026-12-25/`): kapıdan kapanışa dokuz bölüm, kullanıcının piyano
+  kayıtları, yazılı jüri sözleri, çizim yer tutucular. `klipler/` klasörüne konan klip kendiliğinden oynar.
+  `klipler.html`: 26 klip, iki hareketsiz görüntü ve hazır istemler. Tarayıcıda baştan sona geçildi, klip yuvası
+  geçici deneme videosuyla sınandı; mikrofon ve ölçüm yok, ses kulakla dinlenmedi.
+- `lib/`, test ve içerik değişmedi; medya üretilmedi, ücretli servis kullanılmadı, commit yok.
+
+## 2026-12-25 · DERS-PIYANO-02: tiz piyano kayıtları doğru adlarıyla eklendi (cihaz ve kulak kontrolü açık)
+
+- Kullanıcı onayı: "Adları düzelt". Kaynaktaki (`agoravoiceweb`, yalnız okundu) A5–B6 adlı dokuz dosya çaldıkları
+  notanın adıyla `assets/audio/piano/notes/` altına kopyalandı: B5, C6, D6, E6, F6, G6, A6, B6, C7. İçerik bayt
+  bayt aynı. Ölçülen sapma +2…+11 sent, kırpılma yok. Kaynaktaki `C7.wav` (gerçekte D7) alınmadı: hiçbir ekran
+  o kadar tize çıkmıyor.
+- **Gerçek La5 kaydı yok.** La5, Si5 kaydı iki yarım ses indirilerek çalar; bu kural yalnız iki yanı da kayıtlı
+  bir boşlukta işler (`PianoSampler.sourceFor`).
+- Programın bütün perdeli soruları ve bütün cevap seçenekleri artık kayıtlardan çalar; DERS-PIYANO-01'deki
+  "tiz soru sentetikte" ayrımı koddan kalktı. Tek istisna yine çeyrek ton ısınması (sinüs).
+- Yan etki: piyano tınısıyla çalan diğer tek nota sesleri ve ses aralığı testi de La5–Do7 arasında artık kayıt
+  çalar. Koro alıştırmalarının üst sınırı (Sol♯5) ve yanlış nota oyununun aralığı bilerek değişmedi.
+- Paket yaklaşık 2,3 MB büyür. Katalog: `heldBack` kalktı; `relabelled` (kaynak adları) ve `missing` (A5) geldi.
+- Ölçüm: Re5'ten Re6'ya dizide nota yükseklikleri 1 dB içinde eşit, La5 dahil.
+- Kontrol: format ve analyze temiz. Tam test iki parçada: 3561 geçti, 16 atlandı, 3 düştü (`works_screens_test`
+  1, `range_result_share_test` 2: `pumpAndSettle` zaman aşımı; makinenin yük ortalaması ~180'di). İki dosya
+  tek başına art arda üç kez koşuldu, üçünde de 17/17 geçti; paylaşım testi ses koduna dokunmaz.
+- Denenmedi: simülatör, gerçek telefon, Android, kulakla dinleme, eğitimci. İndirilen La5'in tınısı özellikle
+  dinlenmeli: `design-exports/ders-piyanosu-2026-12-25/` 5 ve 6 numaralı örnekler (git dışında).
+
+## 2026-12-25 · DERS-PIYANO-01: dinleme soruları ve ezgi diktesi kayıtlı piyanoya geçti (cihaz ve kulak kontrolü açık)
+
+- Kullanıcı isteği: "Piyanoya geçir". Ses yönü, melodi şekli, aralık, derece, dizi ve karışık turlar, bunların
+  örnekleri ve cevap karşılaştırması, günün meydan okuması ve ezgi diktesi artık kullanıcının piyano
+  kayıtlarını çalıyor. Ortak parça: `lib/trainer/audio/lesson_piano.dart` (`LessonPiano`), notalar
+  `lib/infrastructure/audio/tone_clip.dart` (`ToneClip`).
+- Değişmeyen: sorular, notaların başlangıcı ve uzunluğu, ölçütler, puanlama, `contentVersion`. Yalnız son
+  notanın ardındaki sessizlik 0,1 sn'ye kadar kısaldı. Eski sonuçlar sinüsle, yenileri piyanoyla
+  duyulmuş sorulardan gelir; geçmişte bu ayrım işaretlenmez.
+- (Aynı gün DERS-PIYANO-02 ile kalktı.) Kayıtlar Sol5'in yarım ses üstüne kadar yeter. Daha tize çıkabilen sorular bütünüyle `TrainerSynth` piyanosuyla
+  çalar: `draft-interval-twelve-mixed` %23, `draft-degree-register` %37, `draft-scale-register` %35, karışık
+  turlar %7 (300 tohum). Bir ses içinde iki çalgı karışmaz. Karar sorunun en pes notası ile seviyenin en geniş
+  cevabından verilir, doğru cevaptan değil; çalgı cevabı ele vermez (test var).
+- Çeyrek ton ısınması (`draft-perc-highlow-50`, isteğe bağlı) sinüste kaldı: piyanoda o notalar yok.
+- Kayıt yüklenemezse soru sessiz kalmaz: sentetik piyano, o da olmazsa eski sinüs çalar. Ses hazırlanırken
+  uygulamadan çıkılır ya da soru geçilirse geç gelen ses başlamaz ve dinleme sayılmaz.
+- Kapsam dışı (hâlâ sentetik): metre tıkları, ritim diktesi, "Söyle", ezgi yankısı, ilk açılıştaki iki nota,
+  eski `lib/features/` ekranları. "Söyle" metni "Piyanodan" demeye devam ediyor.
+- Ölçüm: her seviyenin farklı notaları çıktıda ölçüldü, hepsi 18 sent içinde ve zamanında. Re4 komşusuyla eşit
+  yükseklikte (1,5 dB içinde). Yeni ses eskisinden ~3 dB yüksek. Hazırlama bu Mac'te ilk seferde en çok 71 ms.
+- Dinleme örnekleri: `design-exports/ders-piyanosu-2026-12-25/` (eski sinüs dahil; git dışında).
+- Kontrol: format ve analyze temiz. Tam test iki parçada: 3546 geçti, 16 atlandı, 1 düştü (`works_screens_test`,
+  MIDI yükleme; makine yük altındaydı, tek başına yeniden koşulunca geçti). Sonra yalnız test eklendi: 18 yeni
+  test (ekran bağlantısı, geç gelen ses) ve bulundukları dosyalar geçti.
+- Denenmedi: simülatör, gerçek telefon, Android, kulakla dinleme, eğitimci. Dizide ve ton girişinde notalar
+  0,03–0,05 sn arayla geldiği için 0,12 sn'lik sönüş sonrakine taşar; bunu kulakla dinlemek gerekir.
+
 ## 2026-12-25 · KARSILAMA-02: açılışta koro yerine özgün piyano ezgisi (cihaz ve kulak kontrolü açık)
 
 - Kullanıcı iki adaydan "A · Sabah"ı seçti. `welcome.mp3` ve `welcome_short.mp3` değişti. Koro kaydının

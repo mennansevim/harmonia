@@ -13,6 +13,7 @@ import '../../domain/perception/melodic_dictation.dart';
 import '../../domain/perception/rhythm_dictation.dart';
 import '../../infrastructure/audio/click_track.dart';
 import '../../infrastructure/audio/just_audio_clip_player.dart';
+import '../../infrastructure/audio/tone_clip.dart';
 import '../domain/music.dart';
 import '../quiz/quiz_view.dart' show PianoAnswer;
 import '../../features/rhythm_imitation/jelly_scene.dart';
@@ -91,11 +92,14 @@ mixin _DictationPlayback<T extends StatefulWidget>
 
   /// Plays the learner's answer or the right one: no credit, no budget.
   /// Tapping during a comparison switches to the new sound.
-  Future<void> _compare(CompareSide side, List<int> wav) async {
+  Future<void> _compare(
+    CompareSide side,
+    FutureOr<List<int>> Function() wav,
+  ) async {
     if (_listening && _comparing == null) return;
     _listening = false;
     _comparing = side;
-    await _listenTo(() => wav, () {});
+    await _listenTo(wav, () {});
   }
 
   /// Leaves a running comparison before the next question.
@@ -109,7 +113,7 @@ mixin _DictationPlayback<T extends StatefulWidget>
   }
 
   Future<void> _listenTo(
-    List<int> Function() render,
+    FutureOr<List<int>> Function() render,
     VoidCallback credit,
   ) async {
     if (!_audioActive || _listening) return;
@@ -121,7 +125,11 @@ mixin _DictationPlayback<T extends StatefulWidget>
     });
     var completed = false;
     try {
-      await _playReferenceToEnd(_clipPlayer, render(), () {
+      final sound = render();
+      final wav = sound is List<int> ? sound : await sound;
+      // Left or cut while the sound was being made: it never starts.
+      if (!mounted || revision != _playRevision) return;
+      await _playReferenceToEnd(_clipPlayer, wav, () {
         if (mounted && revision == _playRevision) {
           setState(() => _sounding = true);
         }
@@ -156,9 +164,14 @@ double _hzOfOffset(MelodicDictationKey key, int offset) =>
 List<int> renderMelody(
   List<int> offsets, {
   MelodicDictationKey key = MelodicDictationKey.cMajor,
-}) => renderToneSequence([
+}) => melodyClip(offsets, key: key).sine();
+
+ToneClip melodyClip(
+  List<int> offsets, {
+  MelodicDictationKey key = MelodicDictationKey.cMajor,
+}) => ToneClip([
   for (final offset in offsets) (_hzOfOffset(key, offset), 0.55),
-], gapsAfter: List.filled(offsets.length, 0.15)).encode();
+], List.filled(offsets.length, 0.15));
 
 /// Saves [result] and says whether the history kept it.
 Future<bool> _record(ResultHistoryRepository? history, ExerciseResult r) async {
@@ -266,6 +279,7 @@ class MelodicDictationPage extends StatefulWidget {
     super.key,
     required this.level,
     required this.title,
+    this.tones,
     required this.player,
     required this.isClean,
     this.history,
@@ -274,6 +288,9 @@ class MelodicDictationPage extends StatefulWidget {
   });
   final MelodicDictationLevel level;
   final String title;
+
+  /// The instrument of the melodies and keys; null = the plain sine.
+  final ToneRenderer? tones;
   final ReferenceClipPlayer player;
 
   /// An owned player is closed on exit; a borrowed one is only stopped.
@@ -343,25 +360,38 @@ class _MelodicDictationPageState extends State<MelodicDictationPage>
       _round.key == MelodicDictationKey.fMajor && pc == 10
       ? 'Si♭'
       : PitchClass.name(pc, NoteNotation.solfege);
-  List<int> _renderNote(int offset) =>
-      renderToneSequence([(_hzOfOffset(_round.key, offset), 0.45)]).encode();
+
+  /// Short notes in a row: a key's own sound, a bead's.
+  ToneClip _notes(List<int> offsets) => ToneClip([
+    for (final offset in offsets) (_hzOfOffset(_round.key, offset), 0.45),
+  ], List.filled(offsets.length, 0.1));
   int? get _listensLeft => widget.level.maxListens == null
       ? null
       : widget.level.maxListens! - _plays[_index];
 
-  Future<void> _play(List<int> wav) async {
+  /// Counts the short sounds asked for, so only the last one starts.
+  int _noteEpoch = 0;
+
+  Future<void> _play(ToneClip clip) async {
     if (!_audioActive) return;
+    final epoch = ++_noteEpoch, revision = _playRevision;
     try {
+      final render = widget.tones;
+      final wav = render == null ? clip.sine() : await soundOf(clip, render);
+      // A newer tap, a listen, or leaving while it was being made.
+      if (!mounted || epoch != _noteEpoch || revision != _playRevision) return;
       await widget.player.playWav(wav);
     } catch (_) {}
   }
 
+  FutureOr<List<int>> _melodySound(List<int> offsets) {
+    final clip = melodyClip(offsets, key: _round.key), render = widget.tones;
+    return render == null ? clip.sine() : soundOf(clip, render);
+  }
+
   Future<void> _listen() async {
     if (_listensLeft == 0 || _marks != null) return;
-    await _listenTo(
-      () => renderMelody(_melody, key: _round.key),
-      () => _plays[_index]++,
-    );
+    await _listenTo(() => _melodySound(_melody), () => _plays[_index]++);
   }
 
   void _tap(int pc) {
@@ -372,7 +402,7 @@ class _MelodicDictationPageState extends State<MelodicDictationPage>
       return;
     }
     setState(() => _answer.add(pc));
-    unawaited(_play(_renderNote(pc)));
+    unawaited(_play(_notes([pc])));
   }
 
   void _check() => setState(() {
@@ -381,6 +411,7 @@ class _MelodicDictationPageState extends State<MelodicDictationPage>
   });
 
   Future<void> _next() async {
+    _noteEpoch++;
     _cutComparison();
     if (_index < _round.melodies.length - 1) {
       setState(() {
@@ -572,9 +603,8 @@ class _MelodicDictationPageState extends State<MelodicDictationPage>
           : tr('Sonucu gör', 'See the result'),
       onCompare: (side) => _compare(
         side,
-        renderMelody(
+        () => _melodySound(
           side == CompareSide.chosen ? _answers[_index]! : _melody,
-          key: _round.key,
         ),
       ),
       onBead: _replay,
@@ -586,20 +616,11 @@ class _MelodicDictationPageState extends State<MelodicDictationPage>
     if (_listening) return;
     final marks = _marks;
     if (marks == null) {
-      if (slot < _answer.length) unawaited(_play(_renderNote(_answer[slot])));
+      if (slot < _answer.length) unawaited(_play(_notes([_answer[slot]])));
       return;
     }
     final s = marks.slots[slot];
-    unawaited(
-      _play(
-        s.given == null
-            ? _renderNote(s.target)
-            : renderToneSequence([
-                (_hzOfOffset(_round.key, s.target), 0.45),
-                (_hzOfOffset(_round.key, s.given!), 0.45),
-              ]).encode(),
-      ),
-    );
+    unawaited(_play(_notes([s.target, ?s.given])));
   }
 }
 
@@ -1012,7 +1033,7 @@ class _RhythmDictationPageState extends State<RhythmDictationPage>
               written: _build,
               onPlay: (side) => _compare(
                 side,
-                renderRhythmMeasure(
+                () => renderRhythmMeasure(
                   side == CompareSide.chosen
                       ? _answers[_index]!
                       : _item.measure,

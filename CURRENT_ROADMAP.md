@@ -1,5 +1,16 @@
 # Resonia — Current Roadmap
 
+**2026-12-25 — SINAV-JURI-01 (araştırma, öneri ve tıklanabilir prova; uygulama kodu yok):** İki kişilik jüri önünde
+sınav canlandırması için gerçek sınavlar, videolar, karakter üretimi ve rakipler araştırıldı. Öneri:
+`docs/product/JURI_SINAVI_ONERI_2026-12-25.md`. Tıklanabilir prova:
+`design-exports/juri-sinavi-2026-12-25/index.html`; jüri yerinde yer tutucu var, klipleri kullanıcı yapay
+zekâyla üretecek. `lib/` değişmedi. Açık: akış ve kadraj onayı, kararlar, eğitimci görüşü, 2/3/4 ses kayıtları.
+
+**2026-12-25 — DERS-PIYANO-01/02 (kod tamam; telefon, kulak, Android ve eğitimci kontrolü açık):**
+Programın dinleme soruları, örnekleri ve ezgi diktesi saf sinüs yerine kayıtlı piyanoyu çalıyor. Tiz
+kayıtlar doğru adlarıyla eklendi (Si5–Do7); La5'in kaydı yok, Si5'ten indirilerek çalıyor. Çeyrek ton
+ısınması sinüste. Sorular, süreler ve ölçütler aynı. "Söyle", ezgi yankısı ve ritim diktesi kapsam dışı.
+
 **2026-12-25 — KARSILAMA-02 (kod tamam; telefon, kulak ve Android kontrolü açık):** Açılıştaki koro
 kaydı çıktı; yerine özgün piyano ezgisi "A · Sabah" kondu (uzun 9 sn, kısa 3,5 sn). İzin kilidi
 kaldırıldı; ses bütün derlemelerde çalar. 1.0.68 ve öncesi hâlâ koro kaydını taşır ve App Store

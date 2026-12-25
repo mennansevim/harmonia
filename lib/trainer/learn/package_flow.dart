@@ -16,9 +16,10 @@ import '../../domain/perception/scale_choice.dart';
 import '../../domain/perception/scale_degree.dart';
 import '../../domain/perception/step_size.dart';
 import '../../features/rhythm_imitation/rhythm_imitation_screen.dart';
-import '../../infrastructure/audio/click_track.dart';
 import '../../infrastructure/audio/just_audio_clip_player.dart';
+import '../../infrastructure/audio/tone_clip.dart';
 import '../app/scope.dart';
+import '../audio/lesson_piano.dart';
 import '../domain/learning_package.dart';
 import '../domain/step_review.dart';
 import '../domain/music.dart' show Scales;
@@ -52,6 +53,15 @@ ReferenceClipPlayer _player({bool naturalCompletion = false}) =>
       fadeOnInterrupt: true,
       requireNaturalCompletion: naturalCompletion,
     );
+
+/// Test hook: the instrument of the questions. Null = the piano; with a test
+/// player and no hook, the plain sine (no recordings to load).
+@visibleForTesting
+ToneRenderer? packageTonesOverride;
+
+ToneRenderer? get _tones =>
+    packageTonesOverride ??
+    (packagePlayerOverride == null ? lessonPiano.render : null);
 
 /// Test hook: the random source of listening rounds. Null = unseeded.
 @visibleForTesting
@@ -144,13 +154,16 @@ Widget packageExercise(
                     wav: () {
                       final a = 261.63;
                       final b = a * pow(2, level.centsStep / 1200);
-                      return (up ? renderTonePair(a, b) : renderTonePair(b, a))
-                          .encode();
+                      return soundOf(
+                        up ? tonePairClip(a, b) : tonePairClip(b, a),
+                        _tones,
+                      );
                     },
                   ),
               ],
         random: packageRandomOverride?.call(),
         newRound: (rng) => PitchPairRound(level, rng),
+        tones: _tones,
         player: _player(naturalCompletion: true),
         ownsPlayer: true,
         history: history,
@@ -183,13 +196,13 @@ Widget packageExercise(
                     label: tr('Örnek: ', 'Example: ') + _shapeLabel(s),
                     icon: _shapeIcon(s),
                     shape: s,
-                    wav: () => renderToneSequence([
-                      for (final hz in contourExample(level, s)) (hz, 0.45),
-                    ], gapsAfter: List.filled(level.noteCount, 0.12)).encode(),
+                    wav: () =>
+                        soundOf(contourClip(contourExample(level, s)), _tones),
                   ),
               ],
         random: packageRandomOverride?.call(),
         newRound: (rng) => ContourChoiceRound(level, rng),
+        tones: _tones,
         player: _player(naturalCompletion: true),
         ownsPlayer: true,
         history: history,
@@ -253,14 +266,18 @@ Widget packageExercise(
                         st,
                         down: level.direction == StepDirection.down,
                       );
-                      return level.tonicContext
-                          ? renderTonicThenPair(hz[0], hz[1])
-                          : renderTonePair(hz[0], hz[1]).encode();
+                      return soundOf(
+                        level.tonicContext
+                            ? tonicThenPairClip(hz[0], hz[1])
+                            : tonePairClip(hz[0], hz[1]),
+                        _tones,
+                      );
                     },
                   ),
               ],
         random: packageRandomOverride?.call(),
         newRound: (rng) => StepSizeChoiceRound(level, rng),
+        tones: _tones,
         player: _player(naturalCompletion: true),
         ownsPlayer: true,
         history: history,
@@ -289,17 +306,21 @@ Widget packageExercise(
                     label: tr('Örnek: ', 'Example: ') + degreeLabel(d),
                     icon: Ic.music2,
                     shape: null,
-                    wav: () => renderDegreeItem(
-                      ScaleDegreeItem(
-                        tonicHz: stepSizeExampleRoot,
-                        degree: d,
-                        contextEnd: 0,
+                    wav: () => soundOf(
+                      degreeClip(
+                        ScaleDegreeItem(
+                          tonicHz: stepSizeExampleRoot,
+                          degree: d,
+                          contextEnd: 0,
+                        ),
                       ),
+                      _tones,
                     ),
                   ),
               ],
         random: packageRandomOverride?.call(),
         newRound: (rng) => ScaleDegreeChoiceRound(level, rng),
+        tones: _tones,
         player: _player(naturalCompletion: true),
         ownsPlayer: true,
         history: history,
@@ -327,13 +348,20 @@ Widget packageExercise(
                     label: tr('Örnek: ', 'Example: ') + Scales.byId(k.id).name,
                     icon: Ic.listMusic,
                     shape: null,
-                    wav: () => renderScale(
-                      ScaleChoiceItem(rootHz: stepSizeExampleRoot, scale: k).hz,
+                    wav: () => soundOf(
+                      scaleClip(
+                        ScaleChoiceItem(
+                          rootHz: stepSizeExampleRoot,
+                          scale: k,
+                        ).hz,
+                      ),
+                      _tones,
                     ),
                   ),
               ],
         random: packageRandomOverride?.call(),
         newRound: (rng) => ScaleChoiceChoiceRound(level, rng),
+        tones: _tones,
         player: _player(naturalCompletion: true),
         ownsPlayer: true,
         history: history,
@@ -356,6 +384,7 @@ Widget packageExercise(
     case PackageTaskKind.melodicDictation:
       return MelodicDictationPage(
         level: task.melodicDictationLevel,
+        tones: _tones,
         title: title,
         player: _player(),
         ownsPlayer: true,
@@ -415,6 +444,7 @@ Widget packageExercise(
             ),
         ],
         newRound: MeterListenChoiceRound.new,
+        tones: _tones,
         player: _player(naturalCompletion: true),
         ownsPlayer: true,
         history: history,
@@ -501,6 +531,7 @@ Widget mixedChoiceScreen({
     random: packageRandomOverride?.call(),
     newRound: (rng) =>
         current = MixedChoiceRound(level, rngFor?.call(rng) ?? rng),
+    tones: _tones,
     player: _player(naturalCompletion: true),
     ownsPlayer: true,
     history: history,

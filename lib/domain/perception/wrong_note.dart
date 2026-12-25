@@ -115,7 +115,7 @@ class WrongNoteQuestion {
 }
 
 /// The recorded piano has every note of this range (white keys, or a white
-/// neighbour one semitone away); A5 and above are held back.
+/// neighbour one semitone away). They go on to C7; the tunes stay here.
 const wrongNoteLowest = 52, wrongNoteHighest = 79;
 
 /// Every change [level] allows in [tune], as (note index, semitones).

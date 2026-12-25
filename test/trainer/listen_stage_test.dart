@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:resonia/infrastructure/audio/tone_clip.dart';
 import 'package:resonia/application/listen_choice_controller.dart';
 import 'package:resonia/application/result_history.dart';
 import 'package:resonia/domain/models/exercise_result.dart';
@@ -102,6 +103,8 @@ class _As implements ListenChoiceRound {
   List<int> wavOf(int item) => inner.wavAs(item, option);
   @override
   List<int> wavAs(int item, int o) => inner.wavAs(item, o);
+  @override
+  ToneClip? clipAs(int item, int o) => inner.clipAs(item, o);
   @override
   List<double> notesOf(int item) => inner.notesAs(item, option);
   @override

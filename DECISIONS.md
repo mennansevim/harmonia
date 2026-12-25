@@ -435,6 +435,8 @@ olmalıdır.
 - **Piyano notaları**: `assets/audio/piano/notes/catalog.json`
   `rightsReference` dolu olmadan hiçbir kayıt çalınmaz; o zamana kadar sentez
   piyano. Agora'daki 41 WAV hak zinciri teyit edilmeden kopyalanmadı.
+  *Güncelleme 2026-12-25:* kaynakta A5–C7 adlı dosyalar bir beyaz tuş tiz çalıyor; kullanıcı onayıyla
+  çaldıkları notanın adıyla alındı (B5–C7). La5 kaydı yok, Si5'ten iki yarım ses indirilir.
 
 ## ADR-041 — Koro sunucusu: Supabase meta veri + koronun Google Drive'ı dosya deposu
 

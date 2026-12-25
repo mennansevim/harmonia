@@ -238,8 +238,9 @@ int? sungStepAt(SungPattern p, double seconds) {
   return i < p.steps.length ? i : null;
 }
 
-/// Notes the piano recordings can sound: E1 to G5, and one semitone either
-/// side of a recorded key.
+/// The lowest and highest note a sung pattern may ask for. The recordings
+/// begin at E1 (one semitone under it by moving it) and go on above G♯5; the
+/// top stays here because it also decides how high a singer is taken.
 const recordedNotes = (27, 80);
 
 /// Whether [p] from [root] can be played from the piano recordings alone.
