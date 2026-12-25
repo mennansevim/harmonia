@@ -4,7 +4,7 @@
 sınav canlandırması için gerçek sınavlar, videolar, karakter üretimi ve rakipler araştırıldı. Öneri:
 `docs/product/JURI_SINAVI_ONERI_2026-12-25.md`. Tıklanabilir prova:
 `design-exports/juri-sinavi-2026-12-25/index.html`; jüri yerinde yer tutucu var, klipleri kullanıcı yapay
-zekâyla üretecek. `lib/` değişmedi. Açık: akış ve kadraj onayı, kararlar, eğitimci görüşü, 2/3/4 ses kayıtları.
+zekâyla üretecek. `lib/` değişmedi. Kadraj kararı: ikisi yan yana, hep karşıda. Jüri sözleri onaylandı (`metin.js`). Açık: sınav türü ve tekrar hakkı kararı, uygulamaya aktarma (kullanıcı "beklet" dedi; devir notu: `docs/product/JURI_SINAVI_DEVIR_2026-12-25.md`), eğitimci görüşü, 2/3/4 ses kayıtları.
 
 **2026-12-25 — DERS-PIYANO-01/02 (kod tamam; telefon, kulak, Android ve eğitimci kontrolü açık):**
 Programın dinleme soruları, örnekleri ve ezgi diktesi saf sinüs yerine kayıtlı piyanoyu çalıyor. Tiz

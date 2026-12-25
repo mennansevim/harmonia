@@ -1,5 +1,9 @@
 # Resonia — Model devir ve genel işleyiş notu
 
+**2026-12-25 SINAV-JURI-01 (beklemede):** İki kişilik jüri önünde sınav canlandırması. Araştırma, öneri ve
+tarayıcı provası hazır, uygulama kodu yok; kullanıcı "beklet" dedi. Sürdürecek olan önce
+`docs/product/JURI_SINAVI_DEVIR_2026-12-25.md` dosyasını okusun.
+
 **2026-11-22 DESIGN-30:** Kullanıcı iki açık mavi görseli harmanlayıp tüm
 uygulamayı giydirmeyi istedi. Güncel görünüm açık gök/beyaz/lacivert/mavi;
 limon CTA kararı bu istekle değişti. `sun`/`lime*` token adları uyumluluk

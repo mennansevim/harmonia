@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Vocalart, jüri klip listesi</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<main class="liste">
+  <p><a href="index.html">Provaya dön</a></p>
+  <h1>Jüri klip listesi</h1>
+  <p id="ozet"></p>
+  <h2>Önce bunları dene</h2>
+  <p>İki kişinin birer hareketsiz görüntüsünü üret, <b>A.png</b> ve <b>P.png</b> adıyla <b>klipler</b> klasörüne koy. Yüzleri beğenince bütün klipleri aynı görüntüden başlat; kişi klipten klibe değişmesin.</p>
+  <p>İkisi ekranda hep yan yana durur. Önce A.png'yi üret, sonra onu örnek oda olarak verip P.png'yi üret: duvar rengi, ışık, kişinin boyu ve göz hizası aynı olsun.</p>
+  <h2>Her klip için</h2>
+  <ul class="not">
+    <li>Dikey 9:16, sabit kamera. Kişi kadrajın ortasındaki %60'lık alanda kalsın; yan yana durdukları için kenarlar kesilir.</li>
+    <li>Aynı nötr duruşta başlasın ve bitsin. Klipler böyle dikişsiz bağlanır.</li>
+    <li>Yanıttan sonra gülümseme, baş sallama ya da kaş çatma olmasın; doğru ya da yanlış ipucu verir.</li>
+    <li>Piyanistin elleri nota sehpasının arkasında kalsın. Piyano sesi uygulamadan gelir.</li>
+    <li>Dinleme, yazma ve çalma döngüleri sessiz olsun, yaklaşık 10 saniye sürsün.</li>
+    <li>Yüzler gerçek bir hocaya benzemesin.</li>
+    <li>Google'ın modellerinde (Veo gibi) 18 yaş altının kullanabileceği uygulamalara sınır var. Yayından önce seçtiğin aracın ticari kullanım şartını kontrol et.</li>
+  </ul>
+  <div id="liste"></div>
+</main>
+<script src="metin.js"></script>
+<script>
+const idler = [...Object.keys(DONGU), ...Object.keys(SOZ)], simdilik = idler.filter(i => !SONRA.includes(i)), grup = [['Hareketsiz görüntüler', ['A', 'P']], ['Sessiz döngüler', Object.keys(DONGU)], [KISI.A.ad, Object.keys(SOZ).filter(i => i[0] === 'A')], [KISI.P.ad, Object.keys(SOZ).filter(i => i[0] === 'P' && !SONRA.includes(i))], ['Piyano kayıtları gelince', SONRA]];
+const topla = Object.keys(SOZ).filter(i => !SONRA.includes(i)).reduce((t, i) => t + sozSuresi(i), 0);
+document.querySelector('#ozet').textContent = `Prova için ${simdilik.length} klip: ${Object.keys(DONGU).length} sessiz döngü ve ${simdilik.length - Object.keys(DONGU).length} konuşma. Konuşmaların toplamı yaklaşık ${Math.round(topla)} saniye (yazı uzunluğundan tahmin).`;
+document.querySelector('#liste').innerHTML = grup.map(([ad, l]) => `<h2>${ad}</h2>` + l.map(i => `<div class="klip"><div><b>${i}.${KISI[i] ? 'png' : 'mp4'}</b><p>${SOZ[i] || (KISI[i] ? KISI[i].ad : DONGU[i][0])}</p><small>${KISI[i] ? 'bütün klipler bundan başlasın' : SOZ[i] ? 'yaklaşık ' + String(sozSuresi(i)).replace('.', ',') + ' sn' : 'döngü, yaklaşık 10 sn, sessiz'}</small></div><button data-id="${i}">İstemi kopyala</button></div>`).join('')).join('');
+document.querySelector('#liste').onclick = async (e) => { const b = e.target.closest('button'); if (!b) return; const t = istem(b.dataset.id); try { await navigator.clipboard.writeText(t); b.textContent = 'Kopyalandı'; setTimeout(() => b.textContent = 'İstemi kopyala', 1600); } catch { let p = b.parentElement.querySelector('pre'); if (!p) { p = document.createElement('pre'); b.parentElement.append(p); } p.textContent = t; } };
+</script>
+</body>
+</html>
