@@ -1,5 +1,10 @@
 # Resonia — Current Roadmap
 
+**2026-12-25 — KARSILAMA-02 (kod tamam; telefon, kulak ve Android kontrolü açık):** Açılıştaki koro
+kaydı çıktı; yerine özgün piyano ezgisi "A · Sabah" kondu (uzun 9 sn, kısa 3,5 sn). İzin kilidi
+kaldırıldı; ses bütün derlemelerde çalar. 1.0.68 ve öncesi hâlâ koro kaydını taşır ve App Store
+incelemesine gönderilmez. Yeni paket üretilmedi.
+
 **2026-12-25 — 1.0.68 (68) TestFlight'a yüklendi:** `0634779`'dan derlendi (TEMA-01 T1–T6). Telefon denemesi
 açık. App Store incelemesine gönderilmez (koro kaydı izni yok).
 

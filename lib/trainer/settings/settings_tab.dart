@@ -478,8 +478,8 @@ class SettingsTab extends StatelessWidget {
                       icon: Ic.music2,
                       title: tr('Karşılama sesi', 'Welcome sound'),
                       subtitle: tr(
-                        'Uygulama açılırken kısa bir koro',
-                        'A short choir when the app opens',
+                        'Uygulama açılırken kısa bir piyano ezgisi',
+                        'A short piano melody when the app opens',
                       ),
                       value: store.welcomeSound,
                       onChanged: (v) {

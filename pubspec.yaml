@@ -90,9 +90,6 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
   fake_async: ^1.3.3
-  # Asset transformer: keeps the uncleared welcome recording out of releases.
-  welcome_gate:
-    path: tool/welcome_gate
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -109,12 +106,9 @@ flutter:
     - assets/audio/piano/notes/
     - assets/audio/clap/clap.wav
     - assets/audio/jelly/
-    # Choir greeting. Until its rights are cleared only debug builds and the
-    # iOS beta channel carry it (assets/audio/welcome/README.md).
-    - path: assets/audio/welcome/
-      transformers:
-        - package: welcome_gate
-          args: ['--permission=pending']
+    # Piano greeting at launch (assets/audio/welcome/README.md).
+    - assets/audio/welcome/welcome.mp3
+    - assets/audio/welcome/welcome_short.mp3
     - assets/mascot/
     - assets/mascot/anim/
     - assets/mascot/clap/

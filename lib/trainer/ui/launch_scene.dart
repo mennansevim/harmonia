@@ -9,7 +9,7 @@ import 'package:flutter/services.dart';
 import 'kit.dart';
 
 /// Timing of one launch scene, in seconds. The voices come in from the bass
-/// up, on the choir recording that plays with it.
+/// up, close to the note entries of the piano greeting that plays with it.
 class LaunchCut {
   const LaunchCut._({
     required this.voices,
@@ -42,8 +42,8 @@ class LaunchCut {
     ends: 4.8,
   );
 
-  /// Later launches: only "uzak". Tenor and bass on "u", the upper voices
-  /// on "zak".
+  /// Later launches: only the last phrase; two voices on its first chord,
+  /// two on the closing one.
   static const short = LaunchCut._(
     voices: [.06, .20, .70, .82],
     before: .10,

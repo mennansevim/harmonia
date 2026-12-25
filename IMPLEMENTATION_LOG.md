@@ -1,5 +1,31 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-25 · KARSILAMA-02: açılışta koro yerine özgün piyano ezgisi (cihaz ve kulak kontrolü açık)
+
+- Kullanıcı iki adaydan "A · Sabah"ı seçti. `welcome.mp3` ve `welcome_short.mp3` değişti. Koro kaydının
+  birebir aynı kopyası (SHA-256 eşit) `design-exports/karsilama-2026-12-23/koro-kayit/` altında, git dışında.
+- `tool/welcome_gate`, testi, `pubspec` dönüştürücüsü ve `.gitignore` satırı kaldırıldı: koruduğu kayıt artık
+  yok. Yerine `welcome_asset_test`: paketteki iki ses bu ezgi değilse test düşer. Ses artık Android ve App
+  Store derlemelerinde de çalar; önceden oralarda dosya boştu.
+- Ayar metni: "Uygulama açılırken kısa bir piyano ezgisi". Sahnenin zamanları değişmedi; kısa sahnede ışık ile
+  nota girişleri arasında en çok yaklaşık 0,16 sn fark var.
+- Kontrol: format ve analyze temiz. Yayın paketi içeriğinde iki yeni ses var, koro kaydı yok. Tam test üç
+  parçada: 3533 geçti, 2 düştü (`works_screens_test` geçici klasör silme, `badges_test` rozet paylaşımı);
+  makine yük altındaydı, ikisi de tek başına yeniden koşulunca geçti.
+- Denenmedi: simülatör, gerçek telefon, Android, kulakla dinleme. IPA üretilmedi.
+
+## 2026-12-25 · Açılış piyano melodisi ve genel inceleme (`lib/` ve `assets/` değişmedi)
+
+- Melodi: iki aday, yalnız kullanıcının piyano kayıtlarından; `uret.py` + `EZGILER.md`. Her notanın perdesi
+  çıktıda ölçüldü (±15 sent içinde), kırpılma yok, yaklaşık -20 LUFS. Kulakla ve telefonda denenmedi.
+- Piyano kayıtları: Do4–Sol5 -3,5…+0,5 sent, baslarda en çok yaklaşık -11 sent; Re4 komşularından ~6 dB kısık.
+- Programın dinle-seç turları ve ezgi diktesi bu kayıtları değil saf sinüs çalıyor (`renderToneSequence`);
+  "Söyle" adımı "Piyanodan" diyor ama `TrainerSynth` çalıyor.
+- Seviye simülasyonu güncel kodla yinelendi: Seviye 17'ye 146 gün (yalnız Bugün, hep temiz), 278 (%80, haftada
+  5 gün), 89 (10 dk/gün, %80, haftada 5 gün). Öğrenci verisi değildir.
+- Ekran turu: açık, koyu ve 320 px + 2× yazıda 0 taşma. Kusurlar: koyu temada "Kendin ayarla" seçili düğme
+  yazısı 1,81 kontrast; soruda P4/P5/P8 kısaltması; `package_flow.dart:137,140` "(ince)/(kalın)".
+
 ## 2026-12-25 · 1.0.68 (68) TestFlight'a yüklendi
 
 - Kullanıcı "1.0.68 ipa oluştur, T6 da olsun" ve "bitince TestFlight'a yükle" dedi. Kaynak `tema-01` dalı

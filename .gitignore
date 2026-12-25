@@ -71,6 +71,3 @@ docs/product/ekran_turu_STRAT03.pdf
 
 # OAuth client files downloaded from Google — never commit
 client_secret_*.json
-
-# Choir recording: rights not cleared yet (assets/audio/welcome/README.md)
-assets/audio/welcome/*.mp3

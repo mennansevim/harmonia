@@ -319,8 +319,8 @@ class _TrainerAppState extends State<TrainerApp> with WidgetsBindingObserver {
     sweep().catchError((Object _) {});
   }
 
-  /// Opens with the logo in daylight and the choir (ACILIS-01,
-  /// KARSILAMA-01): in full at the day's first launch, only the last word
+  /// Opens with the logo in daylight and the piano (ACILIS-01,
+  /// KARSILAMA-02): in full at the day's first launch, only the last phrase
   /// after that. A launch without sound gets the short scene. Onboarding has
   /// its own opening, and a save that could not be read is left alone.
   Future<void> _greet(Future<LaunchArt?>? art) async {

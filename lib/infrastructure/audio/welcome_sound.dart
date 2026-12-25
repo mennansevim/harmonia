@@ -8,7 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'platform_audio_session.dart';
 
-/// The short choir greeting at launch (KARSILAMA-01). Decoration only: it
+/// The short piano greeting at launch (KARSILAMA-02). Decoration only: it
 /// never delays a screen, and a failure stays silent.
 abstract interface class WelcomeSound {
   /// Whether this build carries the recording; known after [prepare].
@@ -17,7 +17,7 @@ abstract interface class WelcomeSound {
   Future<void> prepare();
 
   /// Starts the greeting once; true when it is sounding. [short] is only its
-  /// last word, for launches after the day's first.
+  /// last phrase, for launches after the day's first.
   Future<bool> play({bool short = false});
 
   /// Fades out and lets the player go. Safe at any time, also while loading.
@@ -55,7 +55,7 @@ class AssetWelcomeSound implements WelcomeSound {
   Future<Uint8List?> _load(String asset) async {
     try {
       final data = await _bundle.load(asset);
-      // Empty without the rights holders' permission (tool/welcome_gate).
+      // An empty file counts as no greeting.
       return data.lengthInBytes > 0 ? Uint8List.sublistView(data) : null;
     } catch (_) {
       // A checkout without the recording opens silently.
