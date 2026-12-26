@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8">
+<!-- Paylaşım görseli. site/ altına geçici kopyalanıp ?en ile 1200x630 ekran görüntüsü alınır. -->
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="landing.css">
+<style>body{width:1200px;height:630px;overflow:hidden}.stage{margin:0;border-radius:0;width:1200px;height:630px;display:grid;grid-template:1fr 84px/680px 1fr}.words{align-self:center;padding:60px 0 0 72px!important}h1{font-size:74px;line-height:1.04;letter-spacing:-.036em;white-space:nowrap}.words p{font-size:27px;margin-top:22px!important}.band{grid-column:1/-1;display:flex;align-items:center;gap:16px;padding:0 72px;font:800 30px Manrope}.band img{border-radius:12px}</style>
+<div class="stage" data-tone="direction"><div class="words"><h1></h1><p></p></div><div class="scene"><canvas id="og"></canvas></div><div class="band"><img src="icon-96.png" width="46" height="46">Vocalart</div></div>
+<script src="scenes.js"></script>
+<script>
+var en = location.search === '?en';
+document.querySelector('h1').innerHTML = en ? 'Listen. Sing.<br>See what slipped.' : 'Dinle. Söyle.<br>Neyin kaçtığını gör.';
+document.querySelector('p').textContent = en ? 'Ear, rhythm and voice, 10 minutes a day.' : 'Kulak, ritim ve ses, günde 10 dakika.';
+VocalartScenes.make('og', 'balloons', { n: 2, pitch: [-.7, .7], result: 'wrong' });
+</script>

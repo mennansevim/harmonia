@@ -2,7 +2,8 @@
 // phone, in Turkish and English. Writes PNGs only when SITE_SHOTS names a
 // folder:
 //   flutter test --no-pub test/site/site_shots_test.dart \
-//     --dart-define=SITE_SHOTS=$PWD/site/img/app
+//     --dart-define=SITE_SHOTS=/absolute/output/dir
+// The site uses WebP; the conversion is in tool/site/README.md.
 import 'dart:io';
 import 'dart:ui' as ui;
 

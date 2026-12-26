@@ -2,9 +2,267 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Vocalart: conservatory prep, vocal range test and breathing exercises</title>
-<link rel="canonical" href="https://vocalart.app/?lang=en">
-<meta http-equiv="refresh" content="0; url=/?lang=en">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vocalart: ear, rhythm and voice training</title>
+<meta name="description" content="Train your ear, rhythm and voice in about 10 minutes a day. Vocalart shows what slipped. Conservatory prep, vocal range test, breathing and choir.">
+<meta name="theme-color" content="#F3F7FC">
+<link rel="canonical" href="https://vocalart.app/en">
+<link rel="alternate" hreflang="tr" href="https://vocalart.app/">
+<link rel="alternate" hreflang="en" href="https://vocalart.app/en">
+<link rel="alternate" hreflang="x-default" href="https://vocalart.app/">
+<link rel="icon" href="icon-96.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Vocalart">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://vocalart.app/en">
+<meta property="og:title" content="Listen. Sing. See what slipped.">
+<meta property="og:description" content="Ear, rhythm and voice training. About 10 minutes a day.">
+<meta property="og:image" content="https://vocalart.app/img/og_en.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="fonts/Manrope-ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=d862d647">
+<link rel="stylesheet" href="landing.css?v=d862d647">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"MobileApplication","name":"Vocalart","operatingSystem":"iOS","applicationCategory":"MusicApplication","inLanguage":["tr","en"],"url":"https://vocalart.app/en","description":"Ear, rhythm, memory and voice training app."}</script>
 </head>
-<body><p><a href="/?lang=en">Vocalart in English</a></p></body>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M4 17l6-6 3.5 3.5L20 8M14.5 7.5H20V13"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M4 7l6 6 3.5-3.5L20 16M14.5 16.500H20V11"/></symbol>
+</defs></svg>
+
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="logo" href="#main"><img src="icon-96.png" alt="" width="40" height="40">Vocalart</a>
+  <nav aria-label="Main menu">
+    <a href="#calis">Practice</a>
+    <a href="#program">Programme</a>
+    <a href="#koro">Choir</a>
+    <a href="#veli">Parents</a>
+    <a href="#sss">Questions</a>
+  </nav>
+  <a class="lang" href="index.html" hreflang="tr" lang="tr">Türkçe</a>
+  <a class="btn small" href="#beta">Join the beta</a>
+</header>
+
+<main id="main">
+  <section class="stage hero" id="direction" data-tone="direction">
+    <div class="words">
+      <h1><span>Listen. Sing.</span> <span>See what slipped.</span></h1>
+      <p>Vocalart trains your ear, rhythm and voice in about 10 minutes a day. You don’t need to read music: the first question is right here.</p>
+      <a class="btn white" href="#beta">Join the beta list</a>
+    </div>
+    <div class="scene"><canvas id="direction-scene" aria-hidden="true"></canvas></div>
+    <div class="band">
+      <p class="ask" aria-live="polite">Listen, then choose: is the second sound higher or lower?</p>
+      <div class="controls">
+        <button class="play" type="button" data-icon="sound"><svg class="i-sound" aria-hidden="true"><use href="#i-sound"/></svg><svg class="i-next" aria-hidden="true"><use href="#i-next"/></svg><svg class="i-stop" aria-hidden="true"><use href="#i-stop"/></svg><svg class="i-play" aria-hidden="true"><use href="#i-play"/></svg><span>Listen</span></button>
+        <button class="again" type="button" hidden aria-label="Listen again"><svg aria-hidden="true"><use href="#i-sound"/></svg></button>
+        <div class="answers" role="group" aria-label="Answers"></div>
+      </div>
+    </div>
+  </section>
+  <p class="silent">No sound on iPhone? Turn off silent mode. Your voice isn’t recorded and the microphone never opens.</p>
+
+  <section class="wide why">
+    <figure class="screen"><img src="img/app/lesson_en.webp" width="585" height="1266" alt="A screen from the app: the answer was wrong and the two balloons have moved to the real height of the sounds. Your answer and the correct one can both be played again." loading="lazy"></figure>
+    <div>
+      <h2>Got it wrong? Hear why.</h2>
+      <p class="lead">After you answer, the objects move to the real height of the sounds. Play your answer and the correct one side by side and find the difference by ear.</p>
+      <dl class="facts">
+        <div><dt>Note, octave and timing apart</dt><dd>It tells you which note, which octave or which beat slipped.</dd></div>
+        <div><dt>A wrong octave never counts</dt><dd>If you find the note but sing it an octave low, you’ll see exactly that.</dd></div>
+        <div><dt>No score without a measurement</dt><dd>If the room is noisy or no sound came in, it says so instead of inventing a number.</dd></div>
+        <div><dt>What you learned comes back</dt><dd>Finished levels return for a short review after 14, 30, 60 and 120 days.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="stage beat" id="calis" data-tone="rhythm">
+    <div id="rhythm">
+      <div class="words row">
+        <h2>Hear the beat, tap it back.</h2>
+        <p>In the app you tap or clap the rhythm back, and in dictation you find the one you heard among three.</p>
+      </div>
+      <div class="scene"><canvas id="rhythm-scene" aria-hidden="true"></canvas></div>
+      <div class="band">
+        <p class="ask" aria-live="polite">Listen first, then tap the same rhythm.</p>
+        <div class="controls">
+          <button class="play" type="button" data-icon="sound"><svg class="i-sound" aria-hidden="true"><use href="#i-sound"/></svg><svg class="i-next" aria-hidden="true"><use href="#i-next"/></svg><svg class="i-stop" aria-hidden="true"><use href="#i-stop"/></svg><svg class="i-play" aria-hidden="true"><use href="#i-play"/></svg><span>Listen</span></button>
+          <button class="tap" type="button" disabled>Tap</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="pair">
+    <section class="stage" id="distance" data-tone="distance">
+      <div class="words">
+        <h2>How far apart are two sounds?</h2>
+        <p>Intervals, chords, scales and degrees. Each dot between them is a semitone.</p>
+      </div>
+      <div class="scene"><canvas id="distance-scene" aria-hidden="true"></canvas></div>
+      <div class="band">
+        <p class="ask" aria-live="polite">Listen, then name the interval.</p>
+        <div class="controls">
+          <button class="play" type="button" data-icon="sound"><svg class="i-sound" aria-hidden="true"><use href="#i-sound"/></svg><svg class="i-next" aria-hidden="true"><use href="#i-next"/></svg><svg class="i-stop" aria-hidden="true"><use href="#i-stop"/></svg><svg class="i-play" aria-hidden="true"><use href="#i-play"/></svg><span>Listen</span></button>
+          <button class="again" type="button" hidden aria-label="Listen again"><svg aria-hidden="true"><use href="#i-sound"/></svg></button>
+          <div class="answers four" role="group" aria-label="Answers"></div>
+        </div>
+      </div>
+    </section>
+    <section class="stage" id="dictation" data-tone="dictation">
+      <div class="words">
+        <h2>Write the tune you hear.</h2>
+        <p>Short dictations first, then a game: find the one note that changed in a tune you know.</p>
+      </div>
+      <div class="scene"><canvas id="dictation-scene" aria-hidden="true"></canvas></div>
+      <div class="band">
+        <p class="ask" aria-live="polite">Listen to three notes, then write them on the keys.</p>
+        <div class="controls">
+          <button class="play" type="button" data-icon="sound"><svg class="i-sound" aria-hidden="true"><use href="#i-sound"/></svg><svg class="i-next" aria-hidden="true"><use href="#i-next"/></svg><svg class="i-stop" aria-hidden="true"><use href="#i-stop"/></svg><svg class="i-play" aria-hidden="true"><use href="#i-play"/></svg><span>Listen</span></button>
+        </div>
+        <div class="keys" role="group" aria-label="Piano keys"><button type="button" data-sharp><span></span></button><button type="button" data-sharp><span></span></button><button type="button"><span></span></button><button type="button" data-sharp><span></span></button><button type="button" data-sharp><span></span></button><button type="button" data-sharp><span></span></button><button type="button"><span></span></button><button type="button"><span></span></button></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="pair sing">
+    <section class="stage" id="voice" data-tone="voice" data-turn="rest">
+      <div class="words">
+        <h2>When the stage goes dark, sing.</h2>
+        <p>While the piano plays, the dots gather into a sphere. In the app the microphone opens and the sphere grows with your voice.</p>
+      </div>
+      <div class="scene"><canvas id="voice-scene" aria-hidden="true"></canvas><b class="note" aria-hidden="true"></b></div>
+      <div class="band">
+        <p class="ask" aria-live="polite">Hear one note, then sing the same one.</p>
+        <div class="controls"><button class="play" type="button" data-icon="sound"><svg class="i-sound" aria-hidden="true"><use href="#i-sound"/></svg><svg class="i-next" aria-hidden="true"><use href="#i-next"/></svg><svg class="i-stop" aria-hidden="true"><use href="#i-stop"/></svg><svg class="i-play" aria-hidden="true"><use href="#i-play"/></svg><span>Listen and sing</span></button></div>
+      </div>
+    </section>
+    <section class="range" id="aralik">
+      <h2>Measure your range, share the card.</h2>
+      <p>You hold each note you hear on “yaa”, first going up, then down. The card carries no name, account or recording.</p>
+      <figure><img src="img/app/range_card_en.webp" width="720" height="1280" loading="lazy" alt="Sample vocal range card: A2 to E4, 19 semitones"><figcaption>Sample values. The card shows a measured range, not a voice type or talent. Your conductor or teacher decides your part.</figcaption></figure>
+    </section>
+  </div>
+
+  <section class="wide day" id="breath">
+    <div class="text">
+      <h2>Three small steps a day.</h2>
+      <p class="lead">The Today page sets the order: breath, a lesson, a review. It takes about 10 minutes and you can skip any step.</p>
+    </div>
+    <div class="ring">
+      <canvas id="breath-scene" aria-hidden="true"></canvas>
+      <p><b class="count" aria-hidden="true"></b><span class="verb" aria-live="polite">Start when you are ready</span></p>
+    </div>
+    <div class="guide">
+      <div class="phases" aria-hidden="true"><span style="--n:4">In 4<i></i></span><span style="--n:2">Hold 2<i></i></span><span style="--n:6">Out 6<i></i></span></div>
+      <button class="btn play" type="button" data-icon="play"><svg class="i-sound" aria-hidden="true"><use href="#i-sound"/></svg><svg class="i-next" aria-hidden="true"><use href="#i-next"/></svg><svg class="i-stop" aria-hidden="true"><use href="#i-stop"/></svg><svg class="i-play" aria-hidden="true"><use href="#i-play"/></svg><span>Start</span></button>
+      <p class="fine">Stop and breathe normally if it strains you or you feel dizzy. Breathing isn’t measured or scored, and it isn’t medical advice.</p>
+    </div>
+    <figure class="screen"><img src="img/app/today_en.webp" width="780" height="1688" loading="lazy" alt="The Today page in the app: 3 steps, about 10 minutes, starting with breath"></figure>
+  </section>
+
+  <section class="wide programme" id="program">
+    <div class="split">
+      <h2><span>17 levels,</span> <span>97 short exercises.</span></h2>
+      <p class="lead">It starts with telling which of two sounds is higher and ends with a mixed hearing trial. An exercise is complete once you do it cleanly on two separate days.</p>
+    </div>
+    <div class="stair" id="stair" role="group" aria-label="Levels: each step plays a note"><button type="button" style="--i:1" aria-pressed="false" aria-label="Level 1: Direction and beat"><span>1</span></button><button type="button" style="--i:2" aria-pressed="false" aria-label="Level 2: Short motifs"><span>2</span></button><button type="button" style="--i:3" aria-pressed="false" aria-label="Level 3: Whole step, half step"><span>3</span></button><button type="button" style="--i:4" aria-pressed="false" aria-label="Level 4: Thirds"><span>4</span></button><button type="button" style="--i:5" aria-pressed="false" aria-label="Level 5: Fifth and fourth"><span>5</span></button><button type="button" style="--i:6" aria-pressed="false" aria-label="Level 6: Degrees 1, 3 and 5"><span>6</span></button><button type="button" style="--i:7" aria-pressed="false" aria-label="Level 7: The steps of the scale"><span>7</span></button><button type="button" style="--i:8" aria-pressed="false" aria-label="Level 8: Leading tone and octave"><span>8</span></button><button type="button" style="--i:9" aria-pressed="false" aria-label="Level 9: Sixths and the first scales"><span>9</span></button><button type="button" style="--i:10" aria-pressed="false" aria-label="Level 10: Harmonic minor, both ways"><span>10</span></button><button type="button" style="--i:11" aria-pressed="false" aria-label="Level 11: Sevenths"><span>11</span></button><button type="button" style="--i:12" aria-pressed="false" aria-label="Level 12: The tritone and two modes"><span>12</span></button><button type="button" style="--i:13" aria-pressed="false" aria-label="Level 13: Altered degrees"><span>13</span></button><button type="button" style="--i:14" aria-pressed="false" aria-label="Level 14: Low and high"><span>14</span></button><button type="button" style="--i:15" aria-pressed="false" aria-label="Level 15: The mixed pool"><span>15</span></button><button type="button" style="--i:16" aria-pressed="false" aria-label="Level 16: Against the clock"><span>16</span></button><button type="button" style="--i:17" aria-pressed="false" aria-label="Level 17: Mixed hearing trial"><span>17</span></button></div>
+    <p id="stair-name" aria-live="polite">Tap the steps: the stairs play a scale.</p>
+    <ol class="packs"><li><b>Music Basics</b><ol start="1"><li>Direction and beat</li><li>Short motifs</li></ol></li><li><b>Steps and Leaps</b><ol start="3"><li>Whole step, half step</li><li>Thirds</li><li>Fifth and fourth</li></ol></li><li><b>Tonal Centre</b><ol start="6"><li>Degrees 1, 3 and 5</li><li>The steps of the scale</li><li>Leading tone and octave</li></ol></li><li><b>Colours</b><ol start="9"><li>Sixths and the first scales</li><li>Harmonic minor, both ways</li><li>Sevenths</li></ol></li><li><b>Progressions and Modes</b><ol start="12"><li>The tritone and two modes</li><li>Altered degrees</li><li>Low and high</li></ol></li><li><b>Mixed Rehearsal</b><ol start="15"><li>The mixed pool</li><li>Against the clock</li><li>Mixed hearing trial</li></ol></li></ol>
+  </section>
+
+  <section class="wide exam" id="sinav">
+    <h2>Rehearse the conservatory hearing exam at home.</h2>
+    <div>
+      <p class="lead">An unscored mock exam gets you used to the order. You set the pace, or practise one station at a time.</p>
+      <ul class="stations">
+        <li><b>Single note</b>You hear one piano note and sing it back.</li>
+        <li><b>Melody echo</b>You hear a short melody and sing it back.</li>
+        <li><b>Rhythm echo</b>You clap back the rhythm you hear.</li>
+        <li><b>Prepared piece</b>You sing your prepared piece as if for the jury.</li>
+      </ul>
+      <p class="fine">Vocalart doesn’t replace your teacher or guarantee a pass. Follow your school’s current exam guide.</p>
+    </div>
+  </section>
+
+  <section class="choir" id="koro">
+    <div class="wide" id="choir">
+      <div class="head">
+        <h2>Singers arrive knowing their part.</h2>
+        <p class="lead">Choir is the invite-only side of the app. The conductor sets it up and singers join with a code.</p>
+      </div>
+      <div class="arc"><svg viewBox="0 0 600 330" aria-hidden="true"><g data-part="s"><circle cx="172.1" cy="279.4" r="15"/><circle cx="102.8" cy="268.2" r="15"/><circle cx="33.4" cy="257.0" r="15"/><circle cx="56.0" cy="184.5" r="15"/><circle cx="131.0" cy="193.3" r="15"/><circle cx="97.8" cy="121.1" r="15"/></g><g data-part="a"><circle cx="216.0" cy="201.3" r="15"/><circle cx="186.4" cy="135.6" r="15"/><circle cx="155.6" cy="71.9" r="15"/><circle cx="224.8" cy="40.7" r="15"/><circle cx="260.0" cy="104.2" r="15"/><circle cx="300.0" cy="170.4" r="15"/></g><g data-part="t"><circle cx="300.0" cy="30.0" r="15"/><circle cx="340.0" cy="104.2" r="15"/><circle cx="375.2" cy="40.7" r="15"/><circle cx="444.4" cy="71.9" r="15"/><circle cx="413.6" cy="135.6" r="15"/><circle cx="384.0" cy="201.3" r="15"/></g><g data-part="b"><circle cx="502.2" cy="121.1" r="15"/><circle cx="469.0" cy="193.3" r="15"/><circle cx="544.0" cy="184.5" r="15"/><circle cx="427.9" cy="279.4" r="15"/><circle cx="497.2" cy="268.2" r="15"/><circle cx="566.6" cy="257.0" r="15"/></g><rect x="272" y="296" width="56" height="16" rx="8"/></svg>
+        <div class="parts" role="group" aria-label="Voice parts"><button type="button" data-part="s" aria-pressed="false">Soprano</button><button type="button" data-part="a" aria-pressed="false">Alto</button><button type="button" data-part="t" aria-pressed="false">Tenor</button><button type="button" data-part="b" aria-pressed="false">Bass</button></div>
+        <p class="ask" aria-live="polite">Tap the parts one by one and build the chord.</p>
+      </div>
+      <dl class="roles">
+        <div><dt>Conductor</dt><dd>Uploads the piece, parts and assignment and sets the rehearsal calendar. Listens to each recording and leaves a note at the exact second.</dd></div>
+        <div><dt>Section leader</dt><dd>Hears their own section first and forwards what’s ready to the conductor.</dd></div>
+        <div><dt>Singer</dt><dd>Practises the part with the piano, checks the take and sends it. Says whether they’re coming to rehearsal.</dd></div>
+      </dl>
+      <figure class="note-card"><figcaption>Sample conductor’s note</figcaption><blockquote>The breath escapes in bar 18, connect the phrase. Very good entries.</blockquote><p><span>00:32 Breath leak</span><span>01:11 Pitch</span></p></figure>
+      <div class="pilot">
+        <p>Recordings stay in the choir’s own Google Drive and are never scored automatically.</p>
+        <a class="btn" href="mailto:destek@vocalart.app?subject=Vocalart%20koro%20pilotu">Apply for the choir pilot</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="wide parents" id="veli">
+    <h2>For parents: calm and open.</h2>
+    <ul>
+      <li><b>No ads</b>The app shows no advertising and sells no data.</li>
+      <li><b>Ages 13–17 need your consent</b>Choir, rankings and Premium open after you approve by email. Under-13s use the app without an account.</li>
+      <li><b>Recordings don’t leave on their own</b>No recording leaves the phone unless your child presses send.</li>
+      <li><b>AI never gives the score</b>Results come from measurement. AI may only turn the progress summary into a short explanation.</li>
+      <li><b>No pressure</b>No countdowns or fake discounts. If sales open, price, renewal and cancellation show first.</li>
+    </ul>
+  </section>
+
+  <section class="wide faq" id="sss">
+    <h2>Good to know</h2>
+    <div>
+      <details><summary>Do I need to read music?</summary><p>No. The first lessons start with telling two sounds apart. Conservatory applicants and choir singers use the same app at their own level.</p></details>
+      <details><summary>Is it free?</summary><p>All practice is free today. When membership goes on sale, free practice, the daily route and the first stage of every skill stay free; Premium opens the rest of the lessons.</p></details>
+      <details><summary>Which phones does it run on?</summary><p>The beta runs on iPhone through TestFlight for now. The Android version is in preparation. The app is in Turkish and English.</p></details>
+      <details><summary>Is a phone microphone enough?</summary><p>Most exercises don’t use it. Singing and clapping results are indicative; headphones and a quiet room help.</p></details>
+      <details><summary>Will it tell me my voice type?</summary><p>No. The test only shows a measured range. Ask a teacher or your conductor about voice type and part.</p></details>
+      <details><summary>Where does my voice go?</summary><p>In personal practice your voice is processed on the phone. In a choir, a take goes to the choir’s Google Drive only when you send it. Your voice isn’t used to train models. Details are in the <a href="privacy.html">privacy policy</a>.</p></details>
+      <details><summary>Does it replace my teacher?</summary><p>No. It fills the days between lessons.</p></details>
+    </div>
+  </section>
+
+  <section class="stage close" id="beta" data-tone="direction">
+    <div class="words">
+      <h2>A little, every day.</h2>
+      <p>The beta list runs by email. Write to us and we’ll send a TestFlight invite when it’s your turn.</p>
+      <div class="actions">
+        <a class="btn white" href="mailto:destek@vocalart.app?subject=Vocalart%20beta%20listesi&amp;body=Hi%2C%20I%27d%20like%20to%20join%20the%20beta%20list.%0AMy%20phone%3A%20">Join by email</a>
+        <button class="btn ghost copy" type="button" hidden><span>Copy the address</span></button>
+      </div>
+      <p class="address">destek@vocalart.app</p>
+    </div>
+    <img src="img/bird_sing.webp" width="373" height="420" alt="" loading="lazy">
+    <div class="band" aria-hidden="true"></div>
+  </section>
+</main>
+<footer class="foot">
+  <span>© 2026 Vocalart</span>
+  <a href="support.html">Support</a>
+  <a href="privacy.html">Privacy policy</a>
+  <a href="support.html#hesap-sil">Delete account</a>
+  <a href="mailto:destek@vocalart.app">destek@vocalart.app</a>
+</footer>
+
+<script src="scenes.js?v=d862d647" defer></script>
+<script src="site.js?v=d862d647" defer></script>
+</body>
 </html>

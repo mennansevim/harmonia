@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="[[tr||en]]">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+[[<script>if (new URLSearchParams(location.search).get('lang') === 'en') location.replace('en.html');</script>
+||]]<title>[[Vocalart: kulak, ritim ve ses çalışması||Vocalart: ear, rhythm and voice training]]</title>
+<meta name="description" content="[[Günde yaklaşık 10 dakikada kulak, ritim ve ses çalış. Vocalart neyin kaçtığını gösterir. Konservatuvara hazırlık, ses aralığı testi, nefes ve koro.||Train your ear, rhythm and voice in about 10 minutes a day. Vocalart shows what slipped. Conservatory prep, vocal range test, breathing and choir.]]">
+<meta name="theme-color" content="#F3F7FC">
+<link rel="canonical" href="https://vocalart.app/[[||en]]">
+<link rel="alternate" hreflang="tr" href="https://vocalart.app/">
+<link rel="alternate" hreflang="en" href="https://vocalart.app/en">
+<link rel="alternate" hreflang="x-default" href="https://vocalart.app/">
+<link rel="icon" href="icon-96.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Vocalart">
+<meta property="og:locale" content="[[tr_TR||en_US]]">
+<meta property="og:url" content="https://vocalart.app/[[||en]]">
+<meta property="og:title" content="[[Dinle. Söyle. Neyin kaçtığını gör.||Listen. Sing. See what slipped.]]">
+<meta property="og:description" content="[[Kulak, ritim ve ses çalışması. Günde yaklaşık 10 dakika.||Ear, rhythm and voice training. About 10 minutes a day.]]">
+<meta property="og:image" content="https://vocalart.app/img/og_[[tr||en]].png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="fonts/Manrope-ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v={{v}}">
+<link rel="stylesheet" href="landing.css?v={{v}}">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"MobileApplication","name":"Vocalart","operatingSystem":"iOS","applicationCategory":"MusicApplication","inLanguage":["tr","en"],"url":"https://vocalart.app/[[||en]]","description":"[[Kulak, ritim, hafıza ve ses çalışması uygulaması.||Ear, rhythm, memory and voice training app.]]"}</script>
+</head>
+<body>
+{{icons}}
+<a class="skip" href="#main">[[İçeriğe geç||Skip to content]]</a>
+<header class="top">
+  <a class="logo" href="#main"><img src="icon-96.png" alt="" width="40" height="40">Vocalart</a>
+  <nav aria-label="[[Ana menü||Main menu]]">
+    <a href="#calis">[[Çalışmalar||Practice]]</a>
+    <a href="#program">Program[[||me]]</a>
+    <a href="#koro">[[Koro||Choir]]</a>
+    <a href="#veli">[[Veliler||Parents]]</a>
+    <a href="#sss">[[Sorular||Questions]]</a>
+  </nav>
+  <a class="lang" href="[[en.html||index.html]]" hreflang="[[en||tr]]" lang="[[en||tr]]">[[English||Türkçe]]</a>
+  <a class="btn small" href="#beta">[[Betaya katıl||Join the beta]]</a>
+</header>
+
+<main id="main">
+  <section class="stage hero" id="direction" data-tone="direction">
+    <div class="words">
+      <h1><span>[[Dinle. Söyle.||Listen. Sing.]]</span> <span>[[Neyin kaçtığını gör.||See what slipped.]]</span></h1>
+      <p>[[Vocalart kulağını, ritmini ve sesini günde yaklaşık 10 dakikada çalıştırır. Nota bilmen gerekmez: ilk soru tam burada.||Vocalart trains your ear, rhythm and voice in about 10 minutes a day. You don’t need to read music: the first question is right here.]]</p>
+      <a class="btn white" href="#beta">[[Beta listesine katıl||Join the beta list]]</a>
+    </div>
+    <div class="scene"><canvas id="direction-scene" aria-hidden="true"></canvas></div>
+    <div class="band">
+      <p class="ask" aria-live="polite">[[Dinle, sonra seç: ikinci ses daha tiz mi, daha pes mi?||Listen, then choose: is the second sound higher or lower?]]</p>
+      <div class="controls">
+        <button class="play" type="button" data-icon="sound">{{playicons}}<span>[[Dinle||Listen]]</span></button>
+        <button class="again" type="button" hidden aria-label="[[Yeniden dinle||Listen again]]"><svg aria-hidden="true"><use href="#i-sound"/></svg></button>
+        <div class="answers" role="group" aria-label="[[Cevaplar||Answers]]"></div>
+      </div>
+    </div>
+  </section>
+  <p class="silent">[[iPhone’da ses gelmiyorsa sessiz modu kapat. Sesin kaydedilmez, mikrofon açılmaz.||No sound on iPhone? Turn off silent mode. Your voice isn’t recorded and the microphone never opens.]]</p>
+
+  <section class="wide why">
+    <figure class="screen"><img src="img/app/lesson_[[tr||en]].webp" width="585" height="1266" alt="[[Uygulamadan bir ekran: cevap yanlış, iki balon seslerin gerçek yüksekliğine çıkmış. Senin seçtiğin ve doğrusu yeniden dinlenebiliyor.||A screen from the app: the answer was wrong and the two balloons have moved to the real height of the sounds. Your answer and the correct one can both be played again.]]" loading="lazy"></figure>
+    <div>
+      <h2>[[Yanlış mı oldu? Nedenini duy.||Got it wrong? Hear why.]]</h2>
+      <p class="lead">[[Cevaptan sonra nesneler seslerin gerçek yüksekliğine çıkar. Kendi seçtiğini ve doğrusunu arka arkaya dinler, farkı kulağınla bulursun.||After you answer, the objects move to the real height of the sounds. Play your answer and the correct one side by side and find the difference by ear.]]</p>
+      <dl class="facts">
+        <div><dt>[[Nota, oktav ve zaman ayrı||Note, octave and timing apart]]</dt><dd>[[Hangi notanın, hangi oktavın ya da hangi vuruşun kaçtığını ayrı ayrı söyler.||It tells you which note, which octave or which beat slipped.]]</dd></div>
+        <div><dt>[[Yanlış oktav doğru sayılmaz||A wrong octave never counts]]</dt><dd>[[Sesi doğru bulup bir oktav pes söylersen bunu görürsün.||If you find the note but sing it an octave low, you’ll see exactly that.]]</dd></div>
+        <div><dt>[[Ölçemezse puan vermez||No score without a measurement]]</dt><dd>[[Ortam gürültülüyse ya da ses gelmediyse “ölçülemedi” yazar, sayı uydurmaz.||If the room is noisy or no sound came in, it says so instead of inventing a number.]]</dd></div>
+        <div><dt>[[Öğrendiğin geri gelir||What you learned comes back]]</dt><dd>[[Biten seviyeler 14, 30, 60 ve 120 gün sonra kısa bir tekrarla karşına çıkar.||Finished levels return for a short review after 14, 30, 60 and 120 days.]]</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="stage beat" id="calis" data-tone="rhythm">
+    <div id="rhythm">
+      <div class="words row">
+        <h2>[[Vuruşu duy, dokunarak sürdür.||Hear the beat, tap it back.]]</h2>
+        <p>[[Uygulamada ritmi dokunarak ya da alkışlayarak tekrar edersin; dikte sorularında duyduğun ritmi üç seçenek arasından bulursun.||In the app you tap or clap the rhythm back, and in dictation you find the one you heard among three.]]</p>
+      </div>
+      <div class="scene"><canvas id="rhythm-scene" aria-hidden="true"></canvas></div>
+      <div class="band">
+        <p class="ask" aria-live="polite">[[Önce dinle, sonra aynı ritmi dokun.||Listen first, then tap the same rhythm.]]</p>
+        <div class="controls">
+          <button class="play" type="button" data-icon="sound">{{playicons}}<span>[[Dinle||Listen]]</span></button>
+          <button class="tap" type="button" disabled>[[Dokun||Tap]]</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="pair">
+    <section class="stage" id="distance" data-tone="distance">
+      <div class="words">
+        <h2>[[İki ses arasında ne kadar yol var?||How far apart are two sounds?]]</h2>
+        <p>[[Aralık, akor, dizi ve derece. Aradaki her nokta bir yarım ses.||Intervals, chords, scales and degrees. Each dot between them is a semitone.]]</p>
+      </div>
+      <div class="scene"><canvas id="distance-scene" aria-hidden="true"></canvas></div>
+      <div class="band">
+        <p class="ask" aria-live="polite">[[Dinle, sonra aralığın adını seç.||Listen, then name the interval.]]</p>
+        <div class="controls">
+          <button class="play" type="button" data-icon="sound">{{playicons}}<span>[[Dinle||Listen]]</span></button>
+          <button class="again" type="button" hidden aria-label="[[Yeniden dinle||Listen again]]"><svg aria-hidden="true"><use href="#i-sound"/></svg></button>
+          <div class="answers four" role="group" aria-label="[[Cevaplar||Answers]]"></div>
+        </div>
+      </div>
+    </section>
+    <section class="stage" id="dictation" data-tone="dictation">
+      <div class="words">
+        <h2>[[Duyduğun ezgiyi yaz.||Write the tune you hear.]]</h2>
+        <p>[[Önce kısa dikteler, sonra bildiğin bir ezgide değişen tek notayı bulma oyunu.||Short dictations first, then a game: find the one note that changed in a tune you know.]]</p>
+      </div>
+      <div class="scene"><canvas id="dictation-scene" aria-hidden="true"></canvas></div>
+      <div class="band">
+        <p class="ask" aria-live="polite">[[Üç notalık ezgiyi dinle, sonra tuşlarla yaz.||Listen to three notes, then write them on the keys.]]</p>
+        <div class="controls">
+          <button class="play" type="button" data-icon="sound">{{playicons}}<span>[[Dinle||Listen]]</span></button>
+        </div>
+        <div class="keys" role="group" aria-label="[[Piyano tuşları||Piano keys]]">{{keys}}</div>
+      </div>
+    </section>
+  </div>
+
+  <div class="pair sing">
+    <section class="stage" id="voice" data-tone="voice" data-turn="rest">
+      <div class="words">
+        <h2>[[Sahne kararınca sıra sende.||When the stage goes dark, sing.]]</h2>
+        <p>[[Piyano çalarken noktalar bir küreye toplanır. Uygulamada mikrofon açılınca küre sesinle büyür.||While the piano plays, the dots gather into a sphere. In the app the microphone opens and the sphere grows with your voice.]]</p>
+      </div>
+      <div class="scene"><canvas id="voice-scene" aria-hidden="true"></canvas><b class="note" aria-hidden="true"></b></div>
+      <div class="band">
+        <p class="ask" aria-live="polite">[[Piyanodan bir nota duy, aynı sesi söyle.||Hear one note, then sing the same one.]]</p>
+        <div class="controls"><button class="play" type="button" data-icon="sound">{{playicons}}<span>[[Dinle ve söyle||Listen and sing]]</span></button></div>
+      </div>
+    </section>
+    <section class="range" id="aralik">
+      <h2>[[Ses aralığını ölç, kartını paylaş.||Measure your range, share the card.]]</h2>
+      <p>[[Piyanodan duyduğun notayı “yaa” diye tutarsın; önce tize, sonra pese gidilir. Kartta ad, hesap ya da ses kaydı bulunmaz.||You hold each note you hear on “yaa”, first going up, then down. The card carries no name, account or recording.]]</p>
+      <figure><img src="img/app/range_card_[[tr||en]].webp" width="720" height="1280" loading="lazy" alt="[[Örnek ses aralığı kartı: La2 ile Mi4 arası, 19 yarım ses||Sample vocal range card: A2 to E4, 19 semitones]]"><figcaption>[[Örnek değerler. Kart ölçülen aralığı gösterir; ses tipini ya da yeteneği söylemez. Partini şefin ya da eğitimcin belirler.||Sample values. The card shows a measured range, not a voice type or talent. Your conductor or teacher decides your part.]]</figcaption></figure>
+    </section>
+  </div>
+
+  <section class="wide day" id="breath">
+    <div class="text">
+      <h2>[[Her gün üç küçük adım.||Three small steps a day.]]</h2>
+      <p class="lead">[[Bugün sayfası sırayı kurar: nefes, bir ders, bir tekrar. Yaklaşık 10 dakika sürer; istediğin adımı atlayabilirsin.||The Today page sets the order: breath, a lesson, a review. It takes about 10 minutes and you can skip any step.]]</p>
+    </div>
+    <div class="ring">
+      <canvas id="breath-scene" aria-hidden="true"></canvas>
+      <p><b class="count" aria-hidden="true"></b><span class="verb" aria-live="polite">[[Hazır olunca başla||Start when you are ready]]</span></p>
+    </div>
+    <div class="guide">
+      <div class="phases" aria-hidden="true"><span style="--n:4">[[Al||In]] 4<i></i></span><span style="--n:2">[[Tut||Hold]] 2<i></i></span><span style="--n:6">[[Ver||Out]] 6<i></i></span></div>
+      <button class="btn play" type="button" data-icon="play">{{playicons}}<span>[[Başla||Start]]</span></button>
+      <p class="fine">[[Zorlanırsan ya da başın dönerse dur ve normal nefes al. Nefes çalışması ölçülmez, puanlanmaz; tıbbi tavsiye değildir.||Stop and breathe normally if it strains you or you feel dizzy. Breathing isn’t measured or scored, and it isn’t medical advice.]]</p>
+    </div>
+    <figure class="screen"><img src="img/app/today_[[tr||en]].webp" width="780" height="1688" loading="lazy" alt="[[Uygulamanın Bugün sayfası: 3 adım, yaklaşık 10 dakika; ilk adım nefes||The Today page in the app: 3 steps, about 10 minutes, starting with breath]]"></figure>
+  </section>
+
+  <section class="wide programme" id="program">
+    <div class="split">
+      <h2><span>[[17 seviye,||17 levels,]]</span> <span>[[97 kısa çalışma.||97 short exercises.]]</span></h2>
+      <p class="lead">[[İki sesin yönünü bulmakla başlar, karma işitme denemesiyle biter. Bir çalışma, iki ayrı günde temiz yapınca tamamlanır; ezberleyip geçilmez.||It starts with telling which of two sounds is higher and ends with a mixed hearing trial. An exercise is complete once you do it cleanly on two separate days.]]</p>
+    </div>
+    <div class="stair" id="stair" role="group" aria-label="[[Seviyeler: her basamak bir nota çalar||Levels: each step plays a note]]">{{stair}}</div>
+    <p id="stair-name" aria-live="polite">[[Basamaklara dokun: merdiven bir dizi çalar.||Tap the steps: the stairs play a scale.]]</p>
+    <ol class="packs">{{packs}}</ol>
+  </section>
+
+  <section class="wide exam" id="sinav">
+    <h2>[[Konservatuvar sınavının işitme bölümünü evde prova et.||Rehearse the conservatory hearing exam at home.]]</h2>
+    <div>
+      <p class="lead">[[Puansız deneme sınavı seni sıraya alıştırır. Süreyi sen belirlersin, istersen tek bir istasyonu çalışırsın.||An unscored mock exam gets you used to the order. You set the pace, or practise one station at a time.]]</p>
+      <ul class="stations">
+        <li><b>[[Tek ses||Single note]]</b>[[Piyanodan bir ses duyarsın, aynı sesi söylersin.||You hear one piano note and sing it back.]]</li>
+        <li><b>[[Ezgi tekrarı||Melody echo]]</b>[[Kısa bir ezgiyi dinler, aynısını söylersin.||You hear a short melody and sing it back.]]</li>
+        <li><b>[[Ritim tekrarı||Rhythm echo]]</b>[[Duyduğun ritmi alkışla tekrar edersin.||You clap back the rhythm you hear.]]</li>
+        <li><b>[[Eser seslendirme||Prepared piece]]</b>[[Hazırladığın eseri jüri karşısındaymış gibi söylersin.||You sing your prepared piece as if for the jury.]]</li>
+      </ul>
+      <p class="fine">[[Vocalart hocanın yerini tutmaz ve sınavı geçmeyi garanti etmez. Okulunun güncel sınav kılavuzunu esas al.||Vocalart doesn’t replace your teacher or guarantee a pass. Follow your school’s current exam guide.]]</p>
+    </div>
+  </section>
+
+  <section class="choir" id="koro">
+    <div class="wide" id="choir">
+      <div class="head">
+        <h2>[[Korist provaya partisini bilerek gelir.||Singers arrive knowing their part.]]</h2>
+        <p class="lead">[[Koro, uygulamanın davetle girilen bölümüdür. Şef koroyu kurar, koristler kodla katılır.||Choir is the invite-only side of the app. The conductor sets it up and singers join with a code.]]</p>
+      </div>
+      <div class="arc">{{arc}}
+        <div class="parts" role="group" aria-label="[[Partiler||Voice parts]]"><button type="button" data-part="s" aria-pressed="false">Soprano</button><button type="button" data-part="a" aria-pressed="false">Alto</button><button type="button" data-part="t" aria-pressed="false">Tenor</button><button type="button" data-part="b" aria-pressed="false">[[Bas||Bass]]</button></div>
+        <p class="ask" aria-live="polite">[[Partilere tek tek dokun, akoru sen kur.||Tap the parts one by one and build the chord.]]</p>
+      </div>
+      <dl class="roles">
+        <div><dt>[[Şef||Conductor]]</dt><dd>[[Eseri, partileri ve ödevi yükler, prova takvimini kurar. Gelen kaydı dinler, tam o saniyeye not bırakır.||Uploads the piece, parts and assignment and sets the rehearsal calendar. Listens to each recording and leaves a note at the exact second.]]</dd></div>
+        <div><dt>[[Partisyon şefi||Section leader]]</dt><dd>[[Kendi partisinin kayıtlarını önce dinler, hazır olanı şefe iletir.||Hears their own section first and forwards what’s ready to the conductor.]]</dd></div>
+        <div><dt>[[Korist||Singer]]</dt><dd>[[Partisini piyanoyla çalışır, kaydını kontrol edip gönderir. Provaya gelip gelmeyeceğini bildirir.||Practises the part with the piano, checks the take and sends it. Says whether they’re coming to rehearsal.]]</dd></div>
+      </dl>
+      <figure class="note-card"><figcaption>[[Örnek şef notu||Sample conductor’s note]]</figcaption><blockquote>[[18. ölçüde nefes kaçıyor, cümleyi bağla. Girişler çok iyi.||The breath escapes in bar 18, connect the phrase. Very good entries.]]</blockquote><p><span>00:32 [[Nefes kaçağı||Breath leak]]</span><span>01:11 [[Perde||Pitch]]</span></p></figure>
+      <div class="pilot">
+        <p>[[Kayıtlar koronun kendi Google Drive’ında durur, otomatik puanlanmaz.||Recordings stay in the choir’s own Google Drive and are never scored automatically.]]</p>
+        <a class="btn" href="mailto:destek@vocalart.app?subject=Vocalart%20koro%20pilotu">[[Koro pilotuna başvur||Apply for the choir pilot]]</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="wide parents" id="veli">
+    <h2>[[Veliler için: sakin ve açık.||For parents: calm and open.]]</h2>
+    <ul>
+      <li><b>[[Reklam yok||No ads]]</b>[[Uygulamada reklam gösterilmez, veri satılmaz.||The app shows no advertising and sells no data.]]</li>
+      <li><b>[[13–17 yaş sizin onayınızla||Ages 13–17 need your consent]]</b>[[Koro, sıralama ve Premium, size gelen e-postadaki onaydan sonra açılır. 13 yaş altı uygulamayı hesapsız kullanır.||Choir, rankings and Premium open after you approve by email. Under-13s use the app without an account.]]</li>
+      <li><b>[[Ses kaydı kendiliğinden gitmez||Recordings don’t leave on their own]]</b>[[Çocuğunuz “gönder” demeden hiçbir ses kaydı telefondan çıkmaz.||No recording leaves the phone unless your child presses send.]]</li>
+      <li><b>[[Puanı yapay zekâ vermez||AI never gives the score]]</b>[[Sonuçlar ölçümle hesaplanır. Yapay zekâ yalnız ilerleme özetini kısa bir açıklamaya çevirebilir.||Results come from measurement. AI may only turn the progress summary into a short explanation.]]</li>
+      <li><b>[[Baskı yok||No pressure]]</b>[[Geri sayım ve sahte indirim yok. Satış açılırsa fiyat, yenileme ve iptal önceden görünür.||No countdowns or fake discounts. If sales open, price, renewal and cancellation show first.]]</li>
+    </ul>
+  </section>
+
+  <section class="wide faq" id="sss">
+    <h2>[[Merak edilenler||Good to know]]</h2>
+    <div>
+      <details><summary>[[Nota bilmem gerekiyor mu?||Do I need to read music?]]</summary><p>[[Hayır. İlk dersler iki sesi ayırt etmekle başlar. Konservatuvar adayları ve koristler aynı uygulamayı kendi seviyelerinde kullanır.||No. The first lessons start with telling two sounds apart. Conservatory applicants and choir singers use the same app at their own level.]]</p></details>
+      <details><summary>[[Ücretsiz mi?||Is it free?]]</summary><p>[[Bugün tüm çalışmalar ücretsiz. Üyelik satışa açıldığında serbest çalışma, günlük rota ve her becerinin ilk basamağı ücretsiz kalacak; Premium derslerin devamını açacak.||All practice is free today. When membership goes on sale, free practice, the daily route and the first stage of every skill stay free; Premium opens the rest of the lessons.]]</p></details>
+      <details><summary>[[Hangi telefonlarda çalışıyor?||Which phones does it run on?]]</summary><p>[[Beta şu an iPhone’da, TestFlight üzerinden. Android sürümü hazırlanıyor. Uygulama Türkçe ve İngilizce.||The beta runs on iPhone through TestFlight for now. The Android version is in preparation. The app is in Turkish and English.]]</p></details>
+      <details><summary>[[Telefon mikrofonu yeterli mi?||Is a phone microphone enough?]]</summary><p>[[Çoğu çalışma mikrofonsuzdur. Söyleme ve alkış sonuçları gösterge niteliğindedir; kulaklık ve sessiz bir oda sonucu iyileştirir.||Most exercises don’t use it. Singing and clapping results are indicative; headphones and a quiet room help.]]</p></details>
+      <details><summary>[[Ses tipimi söyler mi?||Will it tell me my voice type?]]</summary><p>[[Hayır. Test yalnız ölçülen aralığı gösterir. Ses tipi ve parti için bir eğitimciye ya da şefine danış.||No. The test only shows a measured range. Ask a teacher or your conductor about voice type and part.]]</p></details>
+      <details><summary>[[Sesim nereye gidiyor?||Where does my voice go?]]</summary><p>[[Kişisel çalışmada ses telefonunda işlenir. Koroda kayıt, yalnız sen gönderince koronun Google Drive’ına gider. Sesin model eğitmek için kullanılmaz. Ayrıntılar <a href="gizlilik.html">gizlilik politikasında</a>.||In personal practice your voice is processed on the phone. In a choir, a take goes to the choir’s Google Drive only when you send it. Your voice isn’t used to train models. Details are in the <a href="privacy.html">privacy policy</a>.]]</p></details>
+      <details><summary>[[Hocamın yerini tutar mı?||Does it replace my teacher?]]</summary><p>[[Hayır. Ders arasındaki günleri doldurur.||No. It fills the days between lessons.]]</p></details>
+    </div>
+  </section>
+
+  <section class="stage close" id="beta" data-tone="direction">
+    <div class="words">
+      <h2>[[Az ama her gün.||A little, every day.]]</h2>
+      <p>[[Beta listesi e-postayla yürüyor. Bize yaz, sıra gelince TestFlight davetini gönderelim.||The beta list runs by email. Write to us and we’ll send a TestFlight invite when it’s your turn.]]</p>
+      <div class="actions">
+        <a class="btn white" href="mailto:destek@vocalart.app?subject=Vocalart%20beta%20listesi&amp;body=[[Merhaba%2C%20beta%20listesine%20kat%C4%B1lmak%20istiyorum.%0ATelefonum%3A%20||Hi%2C%20I%27d%20like%20to%20join%20the%20beta%20list.%0AMy%20phone%3A%20]]">[[E-postayla katıl||Join by email]]</a>
+        <button class="btn ghost copy" type="button" hidden><span>[[Adresi kopyala||Copy the address]]</span></button>
+      </div>
+      <p class="address">destek@vocalart.app</p>
+    </div>
+    <img src="img/bird_sing.webp" width="373" height="420" alt="" loading="lazy">
+    <div class="band" aria-hidden="true"></div>
+  </section>
+</main>
+{{footer}}
+<script src="scenes.js?v={{v}}" defer></script>
+<script src="site.js?v={{v}}" defer></script>
+</body>
+</html>

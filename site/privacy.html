@@ -3,45 +3,78 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vocalart — Privacy policy</title>
+<title>Privacy policy · Vocalart</title>
+<link rel="canonical" href="https://vocalart.app/privacy">
+<link rel="alternate" hreflang="tr" href="https://vocalart.app/gizlilik">
+<link rel="icon" href="icon-96.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main>
+<header class="top">
+  <a class="logo" href="en.html"><img src="icon-96.png" alt="" width="40" height="40">Vocalart</a>
+  <a class="lang" href="gizlilik.html" hreflang="tr" lang="tr">Türkçe</a>
+</header>
+<main class="doc">
   <h1>Privacy policy</h1>
-  <p class="meta">Last updated: 5 December 2026 · <a href="gizlilik.html">Türkçe (KVKK)</a> · <a href="index.html">Home</a></p>
+  <p class="meta">Last updated: 26 December 2026</p>
 
   <h2>1. Who is responsible</h2>
   <p>Mennan Sevim, the developer of Vocalart, is the data controller. Contact: <a href="mailto:destek@vocalart.app">destek@vocalart.app</a>.</p>
 
   <h2>2. What stays on your phone</h2>
-  <p>Personal practice (exercises, results, range test, progress) is kept only on your phone and is not sent to us. Microphone audio is processed on your phone; only a take you choose to send to your choir leaves it.</p>
+  <p>Without an account, your exercises, results, range test and progress are kept only on your phone. With an account they are still not sent automatically; the only things that leave the phone are those listed below, when you use the feature.</p>
+  <p>Microphone audio is processed on your phone. A recording leaves it only when you press send in a choir.</p>
 
-  <h2>3. What the online choir processes</h2>
+  <h2>3. What accounts and online features process</h2>
+  <h3>Account</h3>
   <table>
     <tr><th>Data</th><th>Why</th></tr>
-    <tr><td>Email address</td><td>To send sign-in codes and identify your account</td></tr>
+    <tr><td>Email address; if you sign in with Apple or Google, the name and profile details that account passes on</td><td>To sign you in and identify your account</td></tr>
+    <tr><td>Birth year</td><td>To keep under-13s from opening an account and to ask for parental consent at 13–17</td></tr>
+    <tr><td>Parent’s email (ages 13–17)</td><td>To send the consent link. The full address is not written to the database; only a masked form (p***@g***.com), the consent status and its times are kept</td></tr>
+    <tr><td>Subscription record: product, status, purchase and expiry dates, store transaction id</td><td>To verify Premium. Card details never reach us</td></tr>
+  </table>
+
+  <h3>Online choir</h3>
+  <table>
+    <tr><th>Data</th><th>Why</th></tr>
     <tr><td>Your display name in the choir, your part and role</td><td>To show the roster and decide who sees what</td></tr>
     <tr><td>Account id, join requests, invite codes</td><td>Membership and permissions</td></tr>
     <tr><td>Recordings and voice notes you send</td><td>So your part, its section leader and (once forwarded) the conductor can listen</td></tr>
-    <tr><td>Assignments, take status, written feedback</td><td>To run the choir's work</td></tr>
+    <tr><td>Assignments, take status, your “ready” marks, written feedback</td><td>To run the choir's work</td></tr>
+    <tr><td>Your rehearsal and concert answer (coming, maybe, not coming) and any note you add</td><td>So the conductor can see attendance</td></tr>
+    <tr><td>If you share it with your choir: your vocal range result</td><td>Shown to the conductor and to singers who shared theirs. You can remove it at any time</td></tr>
+    <tr><td>If you share it with your choir: your number of practice days in a week and your accuracy percentage</td><td>The choir league. The conductor sees every report; singers see each other’s once they share their own week</td></tr>
   </table>
+
+  <h3>Rankings and melody duels (optional)</h3>
+  <table>
+    <tr><th>Data</th><th>Why</th></tr>
+    <tr><td>The nickname you choose, your friend code and the friends you add</td><td>To appear in rankings and find friends</td></tr>
+    <tr><td>Round results (correct answers, number of questions, time) and weekly points</td><td>To work out the ranking. People who joined see only your nickname and result, never your email or name</td></tr>
+    <tr><td>The id of the melody in a duel and both sides’ results</td><td>Shown only to the two people in the duel. No recording is sent</td></tr>
+  </table>
+  <p>Leaving the rankings deletes your nickname, scores, friendships and duels.</p>
   <p>No ads, profiling, tracking or sale of data. Takes are not scored automatically.</p>
+  <h3>Website (vocalart.app)</h3>
+  <p>We use Cloudflare Web Analytics to see the number of visits and page speed. It measures the page you open, the site you came from, your country, browser, operating system, device type and the page load time. It uses no cookies. The part of the address after “?” or “#” is not sent for measurement. The website does not record your voice or open the microphone.</p>
 
   <h2>4. Where data is kept</h2>
   <ul>
-    <li><strong>Supabase</strong> (Supabase Inc.): accounts, memberships, assignments and status; servers in India (Mumbai).</li>
-    <li><strong>Resend</strong> (Resend Inc.): sends the sign-in code email; your email address is processed for this, from its Japan region.</li>
-    <li><strong>OpenAI</strong> (OpenAI, L.L.C., USA): only for signed-in users whose age/parental consent is settled, a summary of listening lessons (weakest skill name, first-try accuracy, right/wrong counts, names of exercises it may suggest) is sent for the short explanation on the Progress page. No recording, name, email or account id is sent; the AI gives no score and measures nothing. Daily calls are limited.</li>
+    <li><strong>Supabase</strong> (Supabase Inc.): accounts, birth year and consent status, subscription records, memberships, assignments, rankings and duels; servers in India (Mumbai).</li>
+    <li><strong>Resend</strong> (Resend Inc.): sends the sign-in code and parental consent emails; your address and your parent’s are processed for this, from its Japan region.</li>
+    <li><strong>OpenAI</strong> (OpenAI, L.L.C., USA): only for signed-in users whose age/parental consent is settled, a summary of listening lessons (weakest skill name, first-try accuracy, right/wrong counts, names of exercises it may suggest) is sent for the short explanation on the Progress page. No recording, name, email or account id is sent; the AI gives no score and measures nothing. For the daily limit, only the number of calls made that day is kept on your account.</li>
     <li><strong>Sentry</strong> (Functional Software, Inc.): if the app crashes or hits an unexpected error, an error report (error type, code lines, device model, OS and app version) is sent. No name, email, account id, recording, screenshot or server address is sent.</li>
     <li><strong>RevenueCat</strong> (RevenueCat, Inc., USA): if you buy a Premium subscription, the App Store transaction (product, price, purchase and renewal dates, transaction id) and your account id are shared so we can see subscription revenue (renewals, trial conversions, cancellations). RevenueCat only observes; your access is decided by our own server after Apple verifies the purchase. No recording, name or email is sent, and nothing is used for ads or tracking.</li>
     <li><strong>Google Drive</strong>: recordings, voice notes, MIDI and scores are stored in the choir's own Google Drive. Files are not shared with anyone; the app reads a file only after checking who may hear it.</li>
+    <li><strong>Cloudflare</strong> (Cloudflare, Inc., USA): only for hosting the website and measuring visits. It also processes your IP address to deliver the page. Your practice and recordings in the app are not sent there.</li>
   </ul>
   <p>Signing in to the online choir includes your explicit consent to these transfers. Without it you cannot use the online choir; the rest of the app keeps working.</p>
 
   <h2>5. Retention and deletion</h2>
   <ul>
-    <li>Delete your account any time in the app (Choir → Delete account). Your email, memberships, requests, takes, your own recording files in the choir's Drive and the notes you wrote are deleted.</li>
+    <li>Delete your account any time in the app (Choir → Delete account). Your email, birth year and consent record, subscription record, memberships, requests, takes, your own recording files in the choir's Drive, the notes you wrote and your ranking and duel data are deleted. Step by step: <a href="support.html#hesap-sil">delete your account</a>.</li>
+    <li>Deleting your account does not cancel an App Store subscription; cancel it separately in your store account.</li>
     <li>A conductor deletes their choir before their account.</li>
     <li>Deleting a choir removes its records from the server; files in the choir's Drive stay with the owner of that Google account.</li>
   </ul>
@@ -50,7 +83,14 @@
   <p>You may ask to access, correct or delete your data, object to processing, or ask who it was shared with, at <a href="mailto:destek@vocalart.app">destek@vocalart.app</a>. We answer within 30 days.</p>
 
   <h2>7. Children</h2>
-  <p>The online choir is not designed for children under 13; users under 18 should use it with a parent's permission.</p>
+  <p>Children under 13 cannot open an account; they can use the app without one. Ages 13–17 can open an account, but creating or joining a choir, joining rankings and buying Premium stay closed until a parent confirms through the link sent to them by email. A parent can withdraw consent or ask for their child’s data to be deleted at <a href="mailto:destek@vocalart.app">destek@vocalart.app</a>.</p>
 </main>
+<footer class="foot">
+  <span>© 2026 Vocalart</span>
+  <a href="en.html">Home</a>
+  <a href="support.html">Support</a>
+  <a href="support.html#hesap-sil">Delete account</a>
+  <a href="mailto:destek@vocalart.app">destek@vocalart.app</a>
+</footer>
 </body>
 </html>

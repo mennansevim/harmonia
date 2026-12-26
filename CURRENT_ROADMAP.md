@@ -1,5 +1,11 @@
 # Resonia — Current Roadmap
 
+**2026-12-26 — SITE-02 (tanıtım sitesi baştan tasarlandı; vocalart.app'te yayında):**
+`site/` uygulamanın TEMA-01 görünümüne geçti: her çalışma ailesi kendi renginde, sayfada denenebilen
+bir sahne. İngilizce ana sayfa, destek/hesap silme ve 404 sayfaları eklendi; gizlilik metinleri
+hesap, sıralama, düello ve velilik akışına göre güncellendi. Açık: gizlilik metninin hukuki
+incelemesi, gerçek telefon ve kulak kontrolü. Kaynak: `tool/site/README.md`.
+
 **2026-12-25 — SINAV-JURI-01 (araştırma, öneri ve tıklanabilir prova; uygulama kodu yok):** İki kişilik jüri önünde
 sınav canlandırması için gerçek sınavlar, videolar, karakter üretimi ve rakipler araştırıldı. Öneri:
 `docs/product/JURI_SINAVI_ONERI_2026-12-25.md`. Tıklanabilir prova:

@@ -1,27 +1,71 @@
-:root { color-scheme: light dark; --fg: #1d1d1f; --muted: #5f5f66; --bg: #fff; --link: #0b57d0; }
-@media (prefers-color-scheme: dark) { :root { --fg: #f2f2f4; --muted: #a8a8b0; --bg: #121214; --link: #8ab4f8; } }
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
-main { max-width: 720px; margin: 0 auto; padding: 40px 16px 64px; }
-h1 { font-size: 2rem; margin: 0 0 8px; }
-h2 { font-size: 1.15rem; margin: 32px 0 8px; }
-.lead, .meta { color: var(--muted); }
-a { color: var(--link); }
-table { border-collapse: collapse; width: 100%; font-size: .95rem; }
-th, td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid color-mix(in srgb, var(--fg) 15%, transparent); }
-.links { margin-top: 40px; }
+/* Vocalart — ortak zemin: yazı, üst çubuk, düğmeler, metin sayfaları.
+   Renkler uygulamadan: DESIGN.md ve lib/app/ui/stage_tone.dart. */
+@font-face { font-family: Manrope; font-weight: 700; font-display: swap; src: url(fonts/Manrope-Bold.woff2) format("woff2"); }
+@font-face { font-family: Manrope; font-weight: 800; font-display: swap; src: url(fonts/Manrope-ExtraBold.woff2) format("woff2"); }
+@font-face { font-family: Inter; font-weight: 400; font-display: swap; src: url(fonts/Inter-Regular.woff2) format("woff2"); }
+@font-face { font-family: Inter; font-weight: 600; font-display: swap; src: url(fonts/Inter-SemiBold.woff2) format("woff2"); }
 
-/* Landing (index.html, en.html) */
-.brand { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
-.brand img { width: 48px; height: 48px; border-radius: 12px; }
-.brand span { font-weight: 700; font-size: 1.1rem; }
-.lang { margin-left: auto; font-size: .9rem; }
-.hero h1 { font-size: 2.2rem; line-height: 1.2; }
-.cta { display: inline-block; margin: 16px 0 6px; padding: 12px 20px; border-radius: 999px; background: var(--link); color: var(--bg); font-weight: 700; text-decoration: none; }
-.small { font-size: .9rem; color: var(--muted); }
-.axes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; padding: 0; list-style: none; }
-.axes li { padding: 12px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--fg) 15%, transparent); }
-.axes strong { display: block; }
-.note { padding: 12px 14px; border-left: 3px solid var(--link); background: color-mix(in srgb, var(--link) 8%, transparent); border-radius: 0 8px 8px 0; }
-dt { font-weight: 700; margin-top: 14px; }
-dd { margin: 4px 0 0; color: var(--muted); }
+:root {
+  color-scheme: light;
+  --canvas: #F3F7FC; --card: #fff; --ink: #121F3D; --body: #344363; --muted: #526382;
+  --hair: #D5E0F0; --ledge: #DCE6F5; --mist: #E8F0FF; --sky: #DCE9FF;
+  --blue: #3A6CC4; --blue-deep: #2C59A8; --blue-ink: #2A5BB2;
+  --gutter: clamp(20px, 5vw, 72px);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 88px; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--canvas); color: var(--body); font: 400 1.0625rem/1.6 Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { margin: 0; color: var(--ink); font-family: Manrope, Inter, sans-serif; font-weight: 800; line-height: 1.1; letter-spacing: -.025em; text-wrap: balance; }
+p { margin: 0; text-wrap: pretty; }
+a { color: var(--blue-ink); text-decoration-thickness: 1px; text-underline-offset: .2em; }
+a:hover { text-decoration-thickness: 2px; }
+b { color: inherit; font-weight: 600; }
+img { display: block; max-width: 100%; height: auto; }
+button { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+::selection { background: #CFE0FF; color: var(--ink); }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; border-radius: 8px; }
+.skip { position: absolute; left: 16px; top: -60px; z-index: 20; padding: 10px 16px; border-radius: 12px; background: var(--ink); color: #fff; }
+.skip:focus { top: 12px; }
+
+.top { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 8px 20px; padding: 12px var(--gutter); background: var(--canvas); }
+.logo { display: flex; align-items: center; gap: 11px; margin-right: auto; color: var(--ink); font: 800 1.3rem/1 Manrope, sans-serif; letter-spacing: -.02em; text-decoration: none; }
+.logo img { border-radius: 11px; }
+.top nav { display: flex; gap: 2px; }
+.top nav a, .lang { padding: 10px 12px; border-radius: 12px; color: var(--body); font-size: .98rem; font-weight: 600; text-decoration: none; }
+.top nav a:hover, .lang:hover { background: var(--sky); color: var(--ink); }
+.lang { color: var(--muted); }
+
+/* Basılabilen yüzey uygulamadaki gibi ince bir basamak taşır. */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 0 26px; border: 0; border-radius: 19px; background: var(--blue); color: #fff; box-shadow: 0 4px 0 var(--blue-deep); font-weight: 600; line-height: 1.2; text-align: center; text-decoration: none; cursor: pointer; transition: transform .12s, box-shadow .12s, background .15s; }
+.btn:hover { background: #3564B8; }
+.btn:active { transform: translateY(4px); box-shadow: 0 0 0 var(--blue-deep); }
+.btn.small { min-height: 46px; padding: 0 18px; border-radius: 15px; }
+.btn:disabled { background: var(--hair); color: var(--muted); box-shadow: none; cursor: default; }
+
+.foot { display: flex; flex-wrap: wrap; gap: 6px 26px; padding: 36px var(--gutter) 48px; color: var(--muted); font-size: .95rem; }
+.foot a { color: var(--body); padding: 6px 0; }
+.foot span { padding: 6px 0; margin-right: auto; }
+
+/* Metin sayfaları: gizlilik, destek, onay, 404 */
+.doc { max-width: 760px; margin: 0 auto; padding: 48px 20px 72px; }
+.doc h1 { font-size: clamp(2rem, 6vw, 2.9rem); margin-bottom: 14px; }
+.doc h2 { font-size: 1.35rem; margin: 48px 0 10px; scroll-margin-top: 96px; }
+.doc h3 { font-size: 1.05rem; margin: 26px 0 4px; letter-spacing: -.01em; }
+.doc p + p { margin-top: 12px; }
+.doc ul, .doc ol { margin: 12px 0; padding-left: 22px; }
+.doc li { margin: 8px 0; padding-left: 4px; }
+.doc li::marker { color: var(--blue); }
+.doc strong { color: var(--ink); font-weight: 600; }
+.doc .meta, .doc .lead { color: var(--muted); }
+.doc .lead { font-size: 1.15rem; }
+.doc .btn { margin-top: 24px; }
+.doc table { width: 100%; margin: 14px 0 18px; border-collapse: collapse; font-size: .98rem; }
+.doc th, .doc td { padding: 12px 14px 12px 0; border-bottom: 1px solid var(--hair); text-align: left; vertical-align: top; }
+.doc th { color: var(--ink); font-weight: 600; }
+.doc .bird { width: 180px; margin-bottom: 20px; }
+
+@media (max-width: 960px) { .top nav { display: none; } }
+@media (max-width: 420px) { .top { gap: 4px; padding: 10px 16px; } .logo { font-size: 1.15rem; gap: 8px; } .logo img { width: 34px; height: 34px; } .lang { padding: 10px 8px; } .btn.small { padding: 0 14px; font-size: .95rem; } }
+@media (max-width: 360px) { .top { padding-inline: 12px; } .logo { font-size: 1.05rem; gap: 6px; } .logo img { width: 30px; height: 30px; } .lang { padding: 10px 4px; font-size: .9rem; } .btn.small { padding: 0 11px; font-size: .88rem; white-space: nowrap; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; animation: none !important; } }

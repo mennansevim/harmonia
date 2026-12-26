@@ -1,5 +1,26 @@
 # Resonia — Uygulama kaydı
 
+## 2026-12-26 — SITE-02 tanıtım sitesi yeniden tasarımı
+
+- Ana sayfa, destek ve 404 tek iki dilli kaynaktan üretilir: `tool/site/*.html` → `tool/site/build.py`.
+  Sayfada denenebilenler: yön, ritim, aralık, dikte, tek ses, nefes, seviye merdiveni, koro akoru. Ses
+  tarayıcıda üretilir; kullanıcı kayıtları kullanılmadı, mikrofon açılmaz.
+- `gizlilik.html` ve `privacy.html` migration'larla karşılaştırılarak güncellendi; hukuki inceleme değildir.
+  "Sertifika yakında" bölümü, dayanağı bulunamadığı için kaldırıldı. `drive.html` ve `veli-onayi.html`
+  betikleri ve kimlikleri değişmedi.
+- Kontrol: dokuz sayfa 320–1440 px arasında 11 genişlikte tarandı. Türkçe başlığın 821–1100 px taşması,
+  dar liste sütunu ve 320 px üst çubuğu düzeltildi; ana sayfalar 22 genişlikte yeniden ölçüldü. Yerel
+  bağlantılar, konsol, oyunların doğru/yanlış akışı ve Drive sayfasının beş durumu geçti.
+- `/range` (menzil kartı bağlantısı, yalnız pazarlama planında) `_redirects` ile ses aralığı bölümüne gider.
+  `test/site` biçim ve analiz temiz, 4 test geçti; Dart'ta yalnız yorum satırı değiştiği için tam paket koşulmadı.
+- Yapılmadı: gerçek telefon, kulakla dinleme, canlı veli onayı, azaltılmış hareket ayarı.
+- Yayın: kullanıcının "Yayımla" onayıyla 2026-12-26'da Cloudflare Pages'e yüklendi (`d14148c3`); önceki
+  sürüm `f57f0061`. Canlıda sayfalar, başlıklar, 404 ve `/range` yönlendirmesi doğrulandı. Cloudflare
+  e-posta adreslerini gizler ve Web Analytics betiğini kendisi ekler.
+- İkinci yayın (`3bf47ce1`, kullanıcı onaylı): "hiçbir şey kaydedilmez" cümlesi "Sesin kaydedilmez" oldu, gizlilik
+  metinlerine ziyaret ölçümü eklendi. Betiğin gönderimi yerelde yakalandı: adresin `?` ve `#` sonrası
+  gitmiyor, veli onayı kodu ölçüme sızmıyor. Eski görseller ile TTF yazı tipleri `site/` içinde kullanılmadan duruyor.
+
 ## 2026-12-25 · SINAV-JURI-01: jüri önünde sınav araştırması ve tıklanabilir prova (uygulama kodu yok)
 
 - Kılavuzlar, sınav canlandırmaları, karakter üretim yolları ve benzer uygulamalar incelendi. Notlar:
